@@ -1,0 +1,974 @@
+{
+  "stitchProject": "projects/14319523404461837560",
+  "stitchProjectTitle": "EAGLES — UI Makeover (v2)",
+  "designSystem": "DESIGN.md (repo root, v2)",
+  "statusLegend": {
+    "candidate": "under review",
+    "approved": "final; HTML + PNG saved in this folder, ready to build",
+    "rejected": "kept only as history; never build from it"
+  },
+  "screens": [
+    {
+      "no": "01",
+      "slug": "sign-in",
+      "name": "Sign in",
+      "route": "/sign-in",
+      "module": "Welcome",
+      "repoTarget": "src/features/authentication/components/sign-in-screen.tsx",
+      "status": "approved",
+      "approved": {
+        "version": 11,
+        "stitchScreenId": "3de45a991e41460c9ed4b0efa3ec3b7a",
+        "date": "2026-11-13",
+        "folder": "docs/05_UI/stitch/01-sign-in/",
+        "builtIn": null,
+        "buildStatus": "not started (design phase)"
+      },
+      "versions": [
+        {
+          "v": 1,
+          "stitchScreenId": "4acaf1729fee49fbbeeffcd6a2984e6b",
+          "title": "SCREEN 01 — EAGLES Sign In",
+          "status": "rejected",
+          "keep": "right-hand sign-in card (expanded email form)",
+          "drop": "invented badge/stats, flat light wash, heavy headline"
+        },
+        {
+          "v": 2,
+          "stitchScreenId": "22deac9f07e240b6baef9f469b9896e2",
+          "title": "SCREEN 01 — EAGLES Sign In (SaaS Landing Redesign)",
+          "status": "rejected",
+          "keep": "copy, logo lockup, floating cluster, feature row",
+          "drop": "gradient too dark at top, collapsed email form"
+        },
+        {
+          "v": "2b",
+          "stitchScreenId": "1c9179b0575d48d8a109791459cf6cbd",
+          "title": "SCREEN 01 — EAGLES Sign In (Asymmetric Dynamic Left, Sign In Right)",
+          "status": "rejected",
+          "keep": "layout and widget composition (base for v4)",
+          "drop": ""
+        },
+        {
+          "v": "2p",
+          "stitchScreenId": "26a8da1da7754b4490d986e95122a599",
+          "title": "SCREEN 01 — EAGLES Sign In (SaaS Landing Redesign) [prototype]",
+          "status": "rejected",
+          "keep": "",
+          "drop": "prototype duplicate"
+        },
+        {
+          "v": 3,
+          "stitchScreenId": "dc09546b25bd4d939c1239800f9b5891",
+          "title": "SCREEN 01 — Sign In v3",
+          "status": "rejected",
+          "keep": "right sign-in card (used in v4)",
+          "drop": "navy text on left"
+        },
+        {
+          "v": 4,
+          "stitchScreenId": "f884d17e3aee44fe987549f63e380a40",
+          "title": "SCREEN 01 — Sign In v4",
+          "status": "rejected",
+          "keep": "60/40 split, gradient blend, v3 card on white",
+          "drop": "white text unreadable on light top; invented v4.2 badge + SAML",
+          "notes": "60/40 split, 11-stop sky→ocean gradient, white left text with shadow, v3 sign-in card on pure white"
+        },
+        {
+          "v": "5a",
+          "stitchScreenId": "5ee9764a04b24ccaa7d7397d65e0749b",
+          "title": "SCREEN 01 — Sign In v5a",
+          "status": "rejected",
+          "keep": "glass panel idea (fallback if light-top gradient is ever wanted)",
+          "drop": "heavy glass box; timesheet hides sprint stats"
+        },
+        {
+          "v": "5b",
+          "stitchScreenId": "d6ed64031bca4e45a5bdb61140346033",
+          "title": "SCREEN 01 — Sign In v5b (flipped gradient)",
+          "status": "rejected",
+          "keep": "flipped dark→light gradient, white top text, navy feature row",
+          "drop": "widgets cover burn-up; broken bar heights; starburst logo"
+        },
+        {
+          "v": 6,
+          "stitchScreenId": "9eb83ee594924de99dc53cfe9fed2e11",
+          "title": "SCREEN 01 — Sign In v6",
+          "status": "rejected",
+          "keep": "base for v7+",
+          "drop": "light gradient band behind widgets; sprint card too large",
+          "notes": "open nits: logo glyph too small/plane-like; sprint title + On track pill wrap; '3h 30m so far' pill sits over Thu not Fri"
+        },
+        {
+          "v": 7,
+          "stitchScreenId": "abe357981522406c8135cb16b4bc2754",
+          "title": "SCREEN 01 — Sign In v7",
+          "status": "rejected",
+          "keep": "15-shade gradient (dark hold 0–32%, fade 32–92%), 85% sprint card, layout",
+          "drop": "glass too transparent; kanban solid white"
+        },
+        {
+          "v": "7b",
+          "stitchScreenId": "039949a9953642509a9bb9145765f2cf",
+          "title": "SCREEN 01 — Sign In v7b (frosted glass)",
+          "status": "rejected",
+          "keep": "frosted glass look",
+          "drop": "sprint card grew; timesheet/kanban squeezed and wrapping"
+        },
+        {
+          "v": 8,
+          "stitchScreenId": "db189f325c0b4741bdf88988991b5969",
+          "title": "SCREEN 01 — Sign In v8",
+          "status": "rejected",
+          "keep": "eagle SVG logo",
+          "drop": "glass classes never defined -> transparent cards"
+        },
+        {
+          "v": 9,
+          "stitchScreenId": "6ce12451596a4a538ceac986bbc59e1c",
+          "title": "SCREEN 01 — Sign In v9",
+          "status": "rejected",
+          "keep": "",
+          "drop": "Stitch strips custom CSS rules; all widgets transparent"
+        },
+        {
+          "v": 10,
+          "stitchScreenId": "1fb60b0760f441168c5748983a389d35",
+          "title": "SCREEN 01 — Sign In v10",
+          "status": "rejected",
+          "keep": " | base for v11",
+          "drop": "",
+          "notes": "glass applied as inline styles (Stitch drops custom <style> rules). Open nit: '3h 30m so far' pill sits slightly left of Friday — fix in code."
+        },
+        {
+          "v": 11,
+          "stitchScreenId": "3de45a991e41460c9ed4b0efa3ec3b7a",
+          "title": "SCREEN 01 — Sign In v11",
+          "status": "approved",
+          "keep": "v10 gradient/copy/sign-in card; sprint card at ~70%; compact tall timesheet card; organic tilted constellation with 18-34px gaps; inline glass",
+          "drop": "timesheet bars render too short (needs inline px heights ~80-110px); stray dot after 'My timesheet'; billable rows lack colour dots — fixed in code build",
+          "files": {
+            "screenshot": "projects/14319523404461837560/files/0cf835a28cef45afba34ee132d620442",
+            "html": "projects/14319523404461837560/files/4d4c03ca68fb48f78e133f568c1f99e3"
+          }
+        }
+      ]
+    },
+    {
+      "no": "02",
+      "slug": "home",
+      "name": "Home",
+      "route": "/home",
+      "module": "Overview",
+      "repoTarget": "src/app/(app)/home/page.tsx + src/features/home/components/*",
+      "status": "approved",
+      "approved": {
+        "version": 14,
+        "stitchScreenId": "e1255ec9e3d34cd6ba372ebe3c44bee7",
+        "date": "2026-11-14",
+        "folder": "docs/05_UI/stitch/02-home/"
+      },
+      "versions": [
+        {
+          "v": 1,
+          "stitchScreenId": "23e0fabb985e42638054fc3f0eb11983",
+          "title": "SCREEN 02 — EAGLES Home (/home)",
+          "status": "unreviewed",
+          "keep": "",
+          "drop": ""
+        },
+        {
+          "v": "1a",
+          "stitchScreenId": "2aa67367903545faab28dde3b3df7383",
+          "title": "Variant 1: Command Center & Metric Strip",
+          "status": "unreviewed",
+          "keep": "",
+          "drop": ""
+        },
+        {
+          "v": "1c",
+          "stitchScreenId": "fc3d4b6dc9974891b39b3bacbd6524aa",
+          "title": "Variant 3: Executive Split-Wing Workspace",
+          "status": "unreviewed",
+          "keep": "",
+          "drop": ""
+        },
+        {
+          "v": "loading",
+          "stitchScreenId": "354eb50b11ff4fa5841c8c6499ba7cc1",
+          "title": "Loading Skeleton State",
+          "status": "unreviewed",
+          "keep": "",
+          "drop": "",
+          "state": "loading"
+        },
+        {
+          "v": 4,
+          "stitchScreenId": null,
+          "title": "Home v4 (built in code)",
+          "status": "rejected",
+          "source": "code",
+          "files": "docs/05_UI/stitch/02-home/",
+          "keep": "hero gradient band shared with Sign In; KPI cards in 5 accents; 24px cards; fixed-width non-wrapping table",
+          "drop": "gradient hero banner on an app screen (user: blue gradient only where blue is functional); built in code, which is not the agreed workflow"
+        },
+        {
+          "v": 5,
+          "stitchScreenId": null,
+          "title": "SCREEN 02 — Home v5",
+          "status": "rejected",
+          "drop": "user: long scroll, weak KPI style and colours"
+        },
+        {
+          "v": 6,
+          "stitchScreenId": null,
+          "title": "SCREEN 02 — Home v6",
+          "status": "rejected",
+          "keep": "≤1100px tall; pastel KPI cards (octet Dashboard KPIs: #FDF3DC/#EFE8F7 + #F4C155/#9A85B8, ink #2A282D); data-viz slate #A2B1BA, good #4BC58F, bad #F78555; blue gradient only on functional blue",
+          "drop": "user 2/10: 5 different pastel fills look like a nursery art book; no fixed nav"
+        },
+        {
+          "v": 7,
+          "stitchScreenId": null,
+          "title": "SCREEN 02 — Home v7",
+          "status": "rejected",
+          "brief": "02-home/brief.md",
+          "keep": "white KPI cards, one brand blue, highlight-one-grey-the-rest, fixed 72px icon rail (hover-expand), Shopeers-style anatomy",
+          "drop": "user: better, wants denser info + priority ordering"
+        },
+        {
+          "v": 8,
+          "stitchScreenId": "36468faf90514d89ad2b17b36133a55d",
+          "title": "SCREEN 02 — Home v8",
+          "status": "rejected",
+          "files": {
+            "screenshot": "projects/14319523404461837560/files/c758e360913f404aa1c3263ab6c2674b",
+            "html": "projects/14319523404461837560/files/b8d1ac08e0ae4726a6590ba87ecaecda"
+          },
+          "keep": "5-tier priority layout, focus strip, 6 KPIs, burn-up+work mix, my week, table, workload, projects health, 14-day timeline, approvals/agenda/activity",
+          "drop": "airplane logo, invented docked footer, Roboto Flex, High coloured red, inconsistent KPI anatomy, no hover-expand nav, heavy workload bars"
+        },
+        {
+          "v": 9,
+          "stitchScreenId": "151ed93747954d8ca4d78eb7a9f81418",
+          "title": "SCREEN 02 — Home v9",
+          "status": "rejected",
+          "base": "v8 + 9 fixes",
+          "drop": "duplicate Team workload replaced My week"
+        },
+        {
+          "v": 10,
+          "stitchScreenId": null,
+          "title": "SCREEN 02 — Home v10",
+          "status": "rejected",
+          "drop": "user 4.5/10: coral/green/blue palette clash; low-contrast greys make text blend"
+        },
+        {
+          "v": 11,
+          "stitchScreenId": "72ba96f013e9429ba48dfe4f6a356881",
+          "title": "SCREEN 02 — Home v11",
+          "status": "rejected",
+          "files": {
+            "screenshot": "projects/14319523404461837560/files/236b8103b5ec499dacceb4d78abc8d08",
+            "html": "projects/14319523404461837560/files/2fe937a2f1e7401f95ee9ad8ffb29fc3"
+          },
+          "keep": "contrast system (#101828/#344054/#667085, borders #E4E7EC), single blue ramp, right rail from production",
+          "drop": "right rail overlapped main column; KPI labels truncated; status pills wrapped"
+        },
+        {
+          "v": 12,
+          "stitchScreenId": null,
+          "title": "SCREEN 02 — Home v12",
+          "status": "rejected",
+          "base": "v11 + layout grid fix (KPIs full width, 1fr/340px grid, sticky rail)",
+          "drop": "user: overlapping cards (sticky rail), empty bottom-right, dull blue, tabs used as card titles, red star, big left search, too much grey"
+        },
+        {
+          "v": 13,
+          "stitchScreenId": "0f2557a3e16a46ad878ab44cc83caf7f",
+          "title": "SCREEN 02 — Home v13",
+          "status": "superseded",
+          "files": {
+            "screenshot": "projects/14319523404461837560/files/81bf69b3a4a344c781302aa5d08645ba",
+            "html": "projects/14319523404461837560/files/2f4b8644a2d04c9aa90fb456a8c45e68"
+          },
+          "keep": "ClickUp-style: white page, uniform 3-col grid with fixed row heights (no overlap), every widget has a title, vivid validated palette #2F7EDA/#F76707/#7950F2/#40C057/#E64980/#15AABF, golden star #F5B400, compact search on right"
+        },
+        {
+          "v": 14,
+          "stitchScreenId": "e1255ec9e3d34cd6ba372ebe3c44bee7",
+          "title": "SCREEN 02 — Home v14",
+          "status": "approved",
+          "files": {
+            "screenshot": "projects/14319523404461837560/files/fab7dd3120e648b6bb66b3c2006ca535",
+            "html": "projects/14319523404461837560/files/691b9086cd2d421ba38941fdb4b162fd"
+          },
+          "keep": "v13 + custom duotone KPI icons (docs/05_UI/stitch/02-home/kpi-icons.html)"
+        }
+      ]
+    },
+    {
+      "name": "Command palette",
+      "number": "03",
+      "status": "approved",
+      "brief": "03-command-palette/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "title": "SCREEN 03 — Command palette v1",
+          "status": "rejected",
+          "drop": "palette narrower than 880px; ACTIONS group cut off"
+        },
+        {
+          "v": 2,
+          "title": "SCREEN 03 — Command palette v2",
+          "status": "rejected",
+          "drop": "scrim not full height (white strip at bottom)"
+        },
+        {
+          "v": 3,
+          "title": "SCREEN 03 — Command palette v3 (+03b empty, 03c no results)",
+          "status": "approved"
+        }
+      ],
+      "approved": {
+        "version": 3,
+        "states": [
+          "03b empty query",
+          "03c no results"
+        ],
+        "date": "2026-11-14",
+        "folder": "docs/05_UI/stitch/03-command-palette/"
+      }
+    },
+    {
+      "name": "Inbox",
+      "number": "04",
+      "status": "approved",
+      "brief": "04-inbox/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "title": "SCREEN 04 — Inbox v1",
+          "status": "rejected",
+          "drop": "left accent bar on hovered row"
+        },
+        {
+          "v": 2,
+          "title": "SCREEN 04 — Inbox v2 (+04b bell popover, 04c empty)",
+          "status": "approved"
+        }
+      ],
+      "approved": {
+        "version": 2,
+        "states": [
+          "04b bell popover over Home v14",
+          "04c empty: You're all caught up"
+        ],
+        "date": "2026-11-15",
+        "folder": "docs/05_UI/stitch/04-inbox/",
+        "knownNits": "04c: empty card shorter than right column; rail badge should hide at 0 unread (fix at build time)"
+      }
+    },
+    {
+      "name": "Projects",
+      "number": "05",
+      "status": "approved",
+      "brief": "05-projects/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "title": "SCREEN 05 — Projects v1",
+          "status": "approved",
+          "drop": null,
+          "stitchScreenId": "e6b3ad50ee3a4722900e42b4d50db818",
+          "note": "looked blank only due to lazy canvas render"
+        },
+        {
+          "v": 2,
+          "title": "SCREEN 05 — Projects v2",
+          "status": "superseded",
+          "drop": "lead names and 'Open issues' header wrap"
+        },
+        {
+          "v": 3,
+          "title": "SCREEN 05 — Projects v3",
+          "stitchScreenId": "4c5e33274bee4a8997373396e8c4e0b7",
+          "status": "deleted_by_user",
+          "keep": "nowrap table, eagle logo, white page"
+        }
+      ],
+      "states": [
+        {
+          "id": "05b",
+          "title": "SCREEN 05b — Create project",
+          "stitchScreenId": "1496f8e5aa28490db5c272eee86dee1e"
+        },
+        {
+          "id": "05c",
+          "title": "SCREEN 05c — Projects empty v2",
+          "stitchScreenId": "66279b1a7eea49689414bbe8bc365b89",
+          "note": "old 'SCREEN 05c — Projects empty' (2b186fa2…) is broken/blank: delete"
+        }
+      ],
+      "approved": {
+        "version": 1,
+        "states": [
+          "05b Create project",
+          "05c Projects empty v2"
+        ],
+        "date": "2026-11-15",
+        "folder": "docs/05_UI/stitch/05-projects/",
+        "knownNits": "v1 rail logo is a generic cube: use the eagle mark at build (as in v3/05b/05c)"
+      }
+    },
+    {
+      "name": "Project issues",
+      "number": "06",
+      "status": "approved",
+      "brief": "06-project-issues/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "title": "SCREEN 06 — Project issues v1",
+          "stitchScreenId": "812d2738170e4a60adffb0fd8c3c0b2e",
+          "status": "superseded",
+          "drop": null,
+          "note": "user approved v1 (footer to be dropped at build)"
+        },
+        {
+          "v": 2,
+          "title": "SCREEN 06 — Project issues v2",
+          "stitchScreenId": "5d7a5099ecb64c34997e90a9f0d092b6",
+          "status": "not_chosen",
+          "keep": "no footer, one-row nowrap filters, Labels/Epic + density/columns moved under + Filter / card menu"
+        },
+        {
+          "v": 3,
+          "title": "SCREEN 06 — Project issues v3",
+          "stitchScreenId": "7a35826b7b2d4aa1b4a0b93adb6c4c41",
+          "status": "approved",
+          "keep": "v1 + column headers, status column, per-group paging (Showing 1–5 of 1,248 · Show 25 more · View all · pager), no points, no footer, one-line filters"
+        }
+      ],
+      "states": [
+        {
+          "id": "06b",
+          "title": "SCREEN 06b — Bulk select",
+          "stitchScreenId": "96b85adcf3264125ab04d2f494ef93ed"
+        },
+        {
+          "id": "06c",
+          "title": "SCREEN 06c — No results",
+          "stitchScreenId": "5d786c0f95d84e84b54a06ebcbd9ee61",
+          "nit": "filter row overflows by one pill when 2 active chips; at build, overflow chips collapse into '+2 filters'"
+        }
+      ],
+      "approved": {
+        "version": 3,
+        "stitchScreenId": "7a35826b7b2d4aa1b4a0b93adb6c4c41",
+        "states": [
+          "06b Bulk select",
+          "06c No results"
+        ],
+        "date": "2026-11-15",
+        "folder": "docs/05_UI/stitch/06-project-issues/",
+        "note": "06b/06c predate the headers+paging rule; apply rule at build"
+      }
+    },
+    {
+      "name": "Board",
+      "number": "07",
+      "status": "approved",
+      "brief": "07-board/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "title": "SCREEN 07 — Board v1",
+          "status": "deleted_by_user",
+          "drop": "only Done blocked during drag; workflow also forbids To Do → In Review; 'Dragging' chip; lifted card covered PL-120"
+        },
+        {
+          "v": 2,
+          "title": "SCREEN 07 — Board v2",
+          "status": "approved",
+          "keep": "workflow-aware drag: In Review + Done locked when dragging from To Do; per-column Load 20 more; no points"
+        }
+      ],
+      "states": [
+        "07b Board read-only (viewer banner, no create)",
+        "07c Board empty (filters + create)"
+      ],
+      "approved": {
+        "version": 2,
+        "states": [
+          "07b",
+          "07c"
+        ],
+        "date": "2026-11-15",
+        "folder": "docs/05_UI/stitch/07-board/"
+      }
+    },
+    {
+      "name": "Backlog + sprint planning",
+      "number": "08",
+      "status": "approved",
+      "brief": "08-backlog/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "title": "SCREEN 08 — Backlog v1",
+          "status": "superseded",
+          "drop": "no row checkboxes, generic type icons, blue keys"
+        },
+        {
+          "v": 2,
+          "title": "SCREEN 08 — Backlog v2",
+          "stitchScreenId": "512dd99371814f288305386722efe100",
+          "status": "approved"
+        }
+      ],
+      "states": [
+        {
+          "id": "08b",
+          "stitchScreenId": "98ec7bd524ba485c986f1a13cb43b096"
+        },
+        {
+          "id": "08c",
+          "stitchScreenId": "af985358a1034e098b9865c5ded8dd1a"
+        }
+      ],
+      "knownNits": "epic chips render blue in some rows; use violet #F3F0FF/#6741D9 at build. Pager totals in 08c should follow rows-per-page.",
+      "approved": {
+        "version": 2,
+        "states": [
+          "08b",
+          "08c"
+        ],
+        "date": "2026-11-15",
+        "folder": "docs/05_UI/stitch/08-backlog/"
+      }
+    },
+    {
+      "name": "Start / complete sprint dialogs",
+      "number": "09",
+      "status": "approved",
+      "brief": "09-sprint-dialogs/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "status": "approved",
+          "states": [
+            {
+              "id": "09a",
+              "title": "SCREEN 09a — Start sprint dialog",
+              "stitchScreenId": "2c604e063d9e46fca3fc0ee51f17ac6e"
+            },
+            {
+              "id": "09b",
+              "title": "SCREEN 09b — Complete sprint dialog",
+              "stitchScreenId": "c6eee8e1f09646979b4fdef4bc42310a"
+            },
+            {
+              "id": "09c",
+              "title": "SCREEN 09c — Start sprint blocked",
+              "stitchScreenId": "899743e83ded4e81ab0cfe461d5ea23b"
+            }
+          ]
+        }
+      ],
+      "approved": {
+        "version": 1,
+        "states": [
+          "09a",
+          "09b",
+          "09c"
+        ],
+        "date": "2026-11-17",
+        "folder": "docs/05_UI/stitch/09-sprint-dialogs/"
+      }
+    },
+    {
+      "name": "Issue detail drawer",
+      "number": "10",
+      "status": "approved",
+      "brief": "10-issue-drawer/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "status": "superseded",
+          "states": [
+            {
+              "id": "10",
+              "title": "SCREEN 10 — Issue drawer v1",
+              "stitchScreenId": "4069a49b97874561bf6b14d582aabea8"
+            },
+            {
+              "id": "10c",
+              "title": "SCREEN 10c — Issue drawer time",
+              "stitchScreenId": "8f64cc1dae164f2689eda9bbe21f990d"
+            }
+          ]
+        },
+        {
+          "v": 2,
+          "status": "superseded",
+          "states": [
+            {
+              "id": "10",
+              "title": "SCREEN 10 — Issue drawer v2",
+              "stitchScreenId": "5739b3d9d5f54dd999b6189c1cf4db6a",
+              "image": "10-issue-drawer-v2.png"
+            },
+            {
+              "id": "10b",
+              "title": "SCREEN 10b — Issue drawer comments",
+              "stitchScreenId": "b4968754b95848a58eb4100dc11de890",
+              "image": "10b-issue-drawer-comments.png"
+            },
+            {
+              "id": "10c",
+              "title": "SCREEN 10c — Issue drawer time v3",
+              "stitchScreenId": "12684a3fd1ca4adf9ac6c58962604d10",
+              "image": "10c-issue-drawer-time-v3.png"
+            }
+          ]
+        },
+        {
+          "v": 3,
+          "status": "approved",
+          "states": [
+            {
+              "id": "10",
+              "title": "SCREEN 10 — Issue drawer v3",
+              "stitchScreenId": "82e6a342bb5b4a029ecf8106f90092f1",
+              "image": "10-issue-drawer-v3.png"
+            },
+            {
+              "id": "10b",
+              "title": "SCREEN 10b — Issue drawer comments",
+              "stitchScreenId": "b4968754b95848a58eb4100dc11de890",
+              "image": "10b-issue-drawer-comments.png"
+            },
+            {
+              "id": "10c",
+              "title": "SCREEN 10c — Issue drawer time v3",
+              "stitchScreenId": "12684a3fd1ca4adf9ac6c58962604d10",
+              "image": "10c-issue-drawer-time-v3.png"
+            }
+          ]
+        }
+      ],
+      "knownNits": [
+        "10 v3: duplicate Attachments in meta column fixed in place 2026-11-17 (Start date restored) — verify on canvas",
+        "10b rail logo is the cube glyph",
+        "Board behind drawer shows PL-142 in To Do column while drawer status is In Progress (all 10x screens).",
+        "Activity events today: status, estimate, comments, attachments, work logs, automation. Assignee/priority/due/sprint/label/title changes are NOT audited in backend.",
+        "10c v3 kept by user: work-log page totals 6h 30m but header says 9 entries (v4 fixed this, not kept).",
+        "10d v1: TODAY events not newest-first; status history does not chain to current status; \"created this issue\" (Nov 3) sits under NOV 14; dev note about untracked fields shown in UI — fix at build time.",
+        "Log time duration must be Hours + Minutes inputs (DurationFields), not a \"1h 30m\" text box."
+      ],
+      "approved": {
+        "version": 3,
+        "states": [
+          "10",
+          "10b",
+          "10c",
+          "10d"
+        ],
+        "date": "2026-11-18",
+        "folder": "docs/05_UI/stitch/10-issue-drawer/",
+        "ids": {
+          "10": "82e6a342bb5b4a029ecf8106f90092f1",
+          "10b": "b4968754b95848a58eb4100dc11de890",
+          "10c": "12684a3fd1ca4adf9ac6c58962604d10 (v3)",
+          "10d": "b5cb28237e974180bb39eb208c9e20c2 (v1 — canvas copy kept by user; v2 deleted)"
+        }
+      }
+    },
+    {
+      "name": "Issue full page",
+      "number": "11",
+      "status": "approved",
+      "brief": "11-issue-page/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "stitchScreenId": "6b74d08e01fe44419bcf350147fd754c",
+          "status": "superseded"
+        },
+        {
+          "v": 2,
+          "status": "superseded",
+          "note": "edit; id not captured"
+        },
+        {
+          "v": 3,
+          "status": "superseded",
+          "note": "generate timed out; id not captured"
+        },
+        {
+          "v": 4,
+          "status": "in_review",
+          "stitchScreenId": "3aed3c14056248aebfc731090a53e96e",
+          "image": "11-issue-page-v4.png",
+          "note": "bounded Development panel + view-all links"
+        }
+      ],
+      "states": [
+        {
+          "id": "11b",
+          "title": "SCREEN 11b — Development view all",
+          "stitchScreenId": "unknown (generate timed out)",
+          "route": "/projects/:id/issues/:issueId/development"
+        }
+      ],
+      "approved": {
+        "version": 4,
+        "states": [
+          "11",
+          "11b"
+        ],
+        "date": "2026-11-19",
+        "folder": "docs/05_UI/stitch/11-issue-page/",
+        "ids": {
+          "11": "3aed3c14056248aebfc731090a53e96e",
+          "11b": "verified on canvas by user screenshot 2026-11-19"
+        }
+      },
+      "backendAdditions": [
+        "GET /api/issues/{issueId}/code-links/summary → per-kind counts + top-N (2 MR, 1 branch, 3 commits)",
+        "GET /api/issues/{issueId}/code-links?kind=&q=&repository=&cursor=&limit= → paged list for 11b",
+        "Drawer 10 + page 11 both read the summary endpoint"
+      ],
+      "knownNits": [
+        "Log time duration must be Hours + Minutes inputs (DurationFields), not a \"1h 30m\" text box."
+      ]
+    },
+    {
+      "name": "Create issue dialog",
+      "number": "12",
+      "status": "approved",
+      "brief": "12-create-issue/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "status": "superseded",
+          "states": [
+            {
+              "id": "12",
+              "title": "SCREEN 12 — Create issue dialog",
+              "stitchScreenId": "a2bcb64e484f4aa99ebbecd0931a6d6a",
+              "image": "12-create-issue.png"
+            },
+            {
+              "id": "12b",
+              "title": "SCREEN 12b — Create issue validation",
+              "stitchScreenId": "7d32a8b4138d477fa204ffcc403bd351",
+              "image": "12b-create-issue-validation.png"
+            }
+          ]
+        },
+        {
+          "v": 2,
+          "status": "superseded",
+          "note": "12 v2 generated blank on canvas — delete"
+        },
+        {
+          "v": 3,
+          "status": "approved",
+          "states": [
+            {
+              "id": "12",
+              "title": "SCREEN 12 — Create issue dialog v3",
+              "stitchScreenId": "72f7dea9488f4028a4c2e40cc22ceac9",
+              "image": "12-create-issue-v3.png"
+            },
+            {
+              "id": "12b",
+              "title": "SCREEN 12b — Create issue validation v2",
+              "stitchScreenId": "88cd730692d645c28fb3c4fdc684c7cd",
+              "image": "12b-create-issue-validation-v2.png"
+            },
+            {
+              "id": "12c",
+              "title": "SCREEN 12c — Create issue success v2",
+              "stitchScreenId": "ac996532da7a4280b985c4b4f38c2077",
+              "image": "12c-create-issue-success.png"
+            }
+          ]
+        }
+      ],
+      "knownNits": [
+        "12 v3: label suggestion \"regression\" shows a checkmark though it is not yet selected — should be a hover highlight, no check.",
+        "12 v3: \"Highest\" text is dark; elsewhere (11) it is red #C92A2A — use red at build.",
+        "12c: dimmed board behind does not show the new PL-157 in To Do (background only)."
+      ],
+      "designOnly": "Backend for labels/components/sprint at create is implemented separately by Claude Code; this repo work is screens only.",
+      "approved": {
+        "version": 3,
+        "states": [
+          "12",
+          "12b",
+          "12c"
+        ],
+        "date": "2026-11-20",
+        "folder": "docs/05_UI/stitch/12-create-issue/",
+        "ids": {
+          "12": "72f7dea9488f4028a4c2e40cc22ceac9",
+          "12b": "88cd730692d645c28fb3c4fdc684c7cd",
+          "12c": "ac996532da7a4280b985c4b4f38c2077"
+        }
+      }
+    },
+    {
+      "name": "Issues workspace",
+      "number": "13",
+      "status": "approved",
+      "brief": "13-issues-workspace/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "stitchScreenId": "0c884e6ab6dc44dea1b0dae7531b19b4",
+          "status": "superseded",
+          "note": "overflowed 1280; invented \"Priority: High+\" range filter"
+        },
+        {
+          "v": 2,
+          "stitchScreenId": "951b6dbe5c7844649c47a5df8e48ab4d",
+          "status": "approved",
+          "image": "13-issues-workspace-v2.png"
+        }
+      ],
+      "knownNits": [
+        "Footer says \"Showing 1–50 of 312\" while the frame shows 12 rows (page cropped)."
+      ],
+      "states": [
+        {
+          "id": "13b",
+          "title": "SCREEN 13b — Save view dialog",
+          "stitchScreenId": "d111ffa4995e4b509c08a7b2b0b29ea7",
+          "image": "13b-save-view-dialog.png"
+        },
+        {
+          "id": "13c",
+          "title": "SCREEN 13c — Issues no results + broken view v2",
+          "stitchScreenId": "7632ec4e333542729793cf4bcb0f93ab",
+          "image": "13c-issues-no-results-v2.png",
+          "supersedes": "20d5d658e7f04cf78ccde43f5322f123 (v1: invented \"Sprint 24 no longer exists\" as cause — a deleted sprint does not fail validation)"
+        }
+      ],
+      "approved": {
+        "version": 2,
+        "states": [
+          "13",
+          "13b",
+          "13c"
+        ],
+        "date": "2026-11-20",
+        "folder": "docs/05_UI/stitch/13-issues-workspace/",
+        "ids": {
+          "13": "951b6dbe5c7844649c47a5df8e48ab4d",
+          "13b": "d111ffa4995e4b509c08a7b2b0b29ea7",
+          "13c": "7632ec4e333542729793cf4bcb0f93ab"
+        }
+      }
+    },
+    {
+      "name": "Timeline",
+      "number": "14",
+      "status": "in_review",
+      "brief": "14-timeline/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "stitchScreenId": "2cae829b9d3f42a9ba55881905708c1e",
+          "status": "superseded",
+          "note": "keys wrapped; invented \"Day 7 of 10\" + \"Q4 sprint cycle\"; sprint labels over bars"
+        },
+        {
+          "v": 2,
+          "status": "superseded",
+          "stitchScreenId": "unknown (edit timed out; on canvas right of v1)",
+          "image": "14-timeline-v2.png (canvas capture, low-res)"
+        },
+        {
+          "v": 3,
+          "status": "in_review",
+          "stitchScreenId": "60b48fb5b8ed4a838536326379ff7591",
+          "image": "14-timeline-v3.png"
+        }
+      ],
+      "pending": [
+        "14b: \"Timeline dragging\" (bar too short, tooltip hides PL-145 arrow), \"dragging v2\" (blank), \"dragging v3\" (generate timed out — unverified)",
+        "14c: \"month + truncated\" (wrong unscheduled list), \"v2\" (keys wrap, bars as text), \"v3\" (generate timed out — unverified)"
+      ],
+      "knownNits": [
+        "Bar x-positions are approximate (Today line and PL-131/PL-157 ~1 day off); code places bars by date."
+      ],
+      "reviewV3": {
+        "date": "2026-12-03",
+        "fixesForV4": [
+          "PL-157 (due Nov 28 only) drawn as grey '28' chip; must be a one-day bar >=30px with its key",
+          "PL-145 bar labelled '145'; must read 'PL-145'",
+          "'Dependency conflict' label and AY avatar overlap PL-142 bar text; move off the bar (header pill already counts it)",
+          "Unscheduled rows ~108px tall; must be 44px table rows with a header row; 'This week' as a chip"
+        ]
+      }
+    }
+  ],
+  "lessons": [
+    "Stitch drops custom CSS rules from <style>; ask for inline style attributes for anything custom (glass, exact heights).",
+    "Stitch invents badges/options (v4.2, SAML) — always re-check copy.",
+    "Stitch screenshot = truth for review; read HTML when something looks off.",
+    "Edited screens (edit_screens output) do not appear in list_screens/get_project screenInstances right away; track new ids from the edit result and use get_screen.",
+    "Workflow: Stitch canvas is the source of truth; no production code during the design phase; export from Stitch (HTML/Figma) when implementing.",
+    "Colour: the blue gradient goes only on functional blue (buttons, active tabs, progress, main series); no full-width gradient banners on app screens.",
+    "Study the reference mockups (anatomy, restraint, type), not just their hex codes. Several pastel fills side by side look childish; keep cards white and put colour only in charts and deltas.",
+    "Navigation: fixed 72px icon rail that expands to 248px as an overlay on hover; only the content area scrolls.",
+    "To get a screen id when the API list is stale: in the Stitch tab, read the batchexecute 'uYEY6' network response; it contains the screen id and file ids (screenshot + html), which download_file can fetch.",
+    "Never use sticky/absolute side rails in Stitch prompts; use one CSS grid with fixed row heights and spans to guarantee no overlaps or holes.",
+    "Every widget needs a title; tabs go under the title and never replace it.",
+    "Favourite star is golden #F5B400.",
+    "The search bar is a compact pill on the right side of the top bar.",
+    "Palette v13 passed the dataviz validator (CVD and normal vision); its contrast warning is handled with direct labels and legends.",
+    "When the API can't see new screens, select the screen on the canvas and send edits through Stitch's own chat; review with canvas zoom (zoom menu → Zoom in). Stitch chat cannot report real screen IDs (it made one up).",
+    "Canvas thumbnails lazy-render: at low zoom or right after generation they look blank; reload and zoom in before judging. API-generated screens can render blank; regenerate via Stitch chat.",
+    "Stitch in-place edits can break a screen to blank (h-screen/h-full/flex-1 combos). Ask for a NEW screen copied from a good one, no h-screen/h-full/sticky. list_screens/get_screen + download_file now work for verifying.",
+    "Stitch filter rows: always demand white-space:nowrap + flex-shrink:0 and a fixed item list; check the right edge against the card below.",
+    "Stitch API screenshot can come back blank/partial even when the HTML is fine (captured before fonts load). Verify on the canvas instead.",
+    "generate_screen_from_text now returns within the timeout and includes screen + screenshot IDs; prefer it over Stitch chat for new screens.",
+    "list_screens can lag several minutes; trust generate/edit return IDs and get_screen.",
+    "Before showing a screen: every tab/button must have a designed destination, and every number on the screen must add up."
+  ],
+  "palettes_added": {
+    "dashboard_kpis": [
+      "#FAFAFB",
+      "#DFD4EA",
+      "#F4C155",
+      "#DDB5F6",
+      "#9A85B8",
+      "#2A282D"
+    ],
+    "data_viz": [
+      "#FDFDFE",
+      "#E9ECF3",
+      "#DAD1D2",
+      "#A2B1BA",
+      "#4BC58F",
+      "#F78555"
+    ],
+    "text_safe": {
+      "butter_text": "#8A6200",
+      "lavender_text": "#6B5590",
+      "coral_text": "#B4472A",
+      "mint_text": "#1F7A52"
+    }
+  },
+  "lockedRules": [
+    "LISTS SCALE: any list/group can hold 1000s of rows. Never render all, never rely on scroll. Each group is collapsible and shows a bounded page (default 25 rows) with a footer: 'Showing 1–25 of 1,000 · Show 25 more · View all →' plus page controls (‹ 1 2 3 … 40 ›) and a rows-per-page select (25/50/100). Group headers show the total count.",
+    "TABLE HEADERS: every list/table shows a column header row (12px, 600, uppercase, +4% tracking, #5F6672 on #F8F9FA, 40px) e.g. TYPE · KEY · TITLE · STATUS · PRIORITY · ASSIGNEE · DUE. Do NOT show a story-points column in lists.",
+    "GROUP HEADERS: no '+ Add issue' (or any action) on the right of group header rows; they collide with the last column. Creation lives only in the '+ Create issue' row at the bottom of each group.",
+    "Every section that can grow (development, subtasks, linked issues, attachments, comments, activity, work log) shows a bounded top-N and a \"View all N →\" link to a designed full page."
+  ]
+}
