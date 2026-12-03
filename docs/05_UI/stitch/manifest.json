@@ -894,17 +894,25 @@
         },
         {
           "v": 3,
-          "status": "in_review",
+          "status": "superseded",
           "stitchScreenId": "60b48fb5b8ed4a838536326379ff7591",
           "image": "14-timeline-v3.png"
+        },
+        {
+          "v": 4,
+          "status": "in_review",
+          "stitchScreenId": "86ed3264e0d345c5899f8324dff9fa28",
+          "image": "14-timeline-v4.png",
+          "date": "2026-12-03",
+          "note": "all 4 v3 fixes applied: PL-157 one-day bar with key, full PL-145 label, nothing on PL-142 bar, Unscheduled as 44px table with header row"
         }
       ],
       "pending": [
-        "14b: \"Timeline dragging\" (bar too short, tooltip hides PL-145 arrow), \"dragging v2\" (blank), \"dragging v3\" (generate timed out — unverified)",
-        "14c: \"month + truncated\" (wrong unscheduled list), \"v2\" (keys wrap, bars as text), \"v3\" (generate timed out — unverified)"
+        "14b and 14c to be generated from v4 after approval. Old 14b v3 (ebad505d…) and 14c v3 (15fa7a5a…) exist on canvas but have no screenshot file (timed-out generations) — hide/delete."
       ],
       "knownNits": [
-        "Bar x-positions are approximate (Today line and PL-131/PL-157 ~1 day off); code places bars by date."
+        "Bar x-positions are approximate (Today line and PL-131/PL-157 ~1 day off); code places bars by date.",
+        "v4: 'PL-145' label is tight inside its 3-day bar (renders 'PL·145'); code should let labels overflow outside short bars like PL-157."
       ],
       "reviewV3": {
         "date": "2026-12-03",
@@ -939,7 +947,8 @@
     "Stitch API screenshot can come back blank/partial even when the HTML is fine (captured before fonts load). Verify on the canvas instead.",
     "generate_screen_from_text now returns within the timeout and includes screen + screenshot IDs; prefer it over Stitch chat for new screens.",
     "list_screens can lag several minutes; trust generate/edit return IDs and get_screen.",
-    "Before showing a screen: every tab/button must have a designed destination, and every number on the screen must add up."
+    "Before showing a screen: every tab/button must have a designed destination, and every number on the screen must add up.",
+    "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit."
   ],
   "palettes_added": {
     "dashboard_kpis": [
