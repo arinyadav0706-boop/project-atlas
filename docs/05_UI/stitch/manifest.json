@@ -1042,7 +1042,8 @@
     "list_screens can lag several minutes; trust generate/edit return IDs and get_screen.",
     "Before showing a screen: every tab/button must have a designed destination, and every number on the screen must add up.",
     "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit.",
-    "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1)."
+    "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1).",
+    "update_project(screen_instances) REPLACES the whole canvas list — a partial list removes every other screen from the canvas (screens survive, placements don't). To hide screens: get_project first, send the FULL list with hidden:true on the ones to drop, then verify the response. There is no delete-screen API; hiding is the cleanup."
   ],
   "palettes_added": {
     "dashboard_kpis": [
@@ -1073,5 +1074,31 @@
     "TABLE HEADERS: every list/table shows a column header row (12px, 600, uppercase, +4% tracking, #5F6672 on #F8F9FA, 40px) e.g. TYPE · KEY · TITLE · STATUS · PRIORITY · ASSIGNEE · DUE. Do NOT show a story-points column in lists.",
     "GROUP HEADERS: no '+ Add issue' (or any action) on the right of group header rows; they collide with the last column. Creation lives only in the '+ Create issue' row at the bottom of each group.",
     "Every section that can grow (development, subtasks, linked issues, attachments, comments, activity, work log) shows a bounded top-N and a \"View all N →\" link to a designed full page."
-  ]
+  ],
+  "canvasCleanup": {
+    "date": "2026-12-04",
+    "hidden": [
+      "14 v2",
+      "14 v3",
+      "14b",
+      "14b v2",
+      "14b v3",
+      "14c",
+      "14c v2",
+      "14c v3",
+      "15c drag + overflow",
+      "EAGLES Agile OS Dashboard & Workflow Prototype"
+    ],
+    "visibleTimelineCalendar": [
+      "14 v4",
+      "14b v4",
+      "14c v4",
+      "14d",
+      "14e",
+      "15 v1",
+      "15b",
+      "15c v2",
+      "15d (needs popover fix)"
+    ]
+  }
 }
