@@ -907,9 +907,7 @@
           "note": "all 4 v3 fixes applied: PL-157 one-day bar with key, full PL-145 label, nothing on PL-142 bar, Unscheduled as 44px table with header row"
         }
       ],
-      "pending": [
-        "14e review. Then user deletes old '14b — Timeline dragging' (45594b4b…) and '14b — Timeline dragging v2' (a29f514a…); their PNGs kept as 14b-timeline-dragging-v1/v2.png for reference (built on v3: carry the 4 v3 bugs)."
-      ],
+      "pending": [],
       "knownNits": [
         "Bar x-positions are approximate (Today line and PL-131/PL-157 ~1 day off); code places bars by date.",
         "v4: 'PL-145' label is tight inside its 3-day bar (renders 'PL·145'); code should let labels overflow outside short bars like PL-157."
@@ -932,12 +930,13 @@
           "14b": "850b9dc2740046dd91f1d56a8d6a7b5e",
           "14c": "cc5cf0e314ae42efb801cba59cf1bdf9",
           "14d": "a7faf952137f41ae9f4267d1eb2f6c66",
-          "14e": "pending (drag into conflict, generating)"
+          "14e": "b0898061e6134ddfa41fedf9c4353c1e"
         },
         "states": [
           "14b dragging v4",
           "14c month + truncated v4",
-          "14d empty"
+          "14d empty",
+          "14e drag into conflict"
         ]
       },
       "states": [
@@ -962,8 +961,9 @@
         {
           "id": "14e",
           "title": "SCREEN 14e — Timeline drag into conflict",
-          "status": "generating",
-          "base": "v4 + conflict ideas from old 14b v1/v2 (red arrow, live conflict count, warning tooltip, 'Moving…' chip, release hint)"
+          "stitchScreenId": "b0898061e6134ddfa41fedf9c4353c1e",
+          "image": "14e-timeline-drag-conflict.png",
+          "status": "approved"
         }
       ]
     },
@@ -997,14 +997,20 @@
         {
           "id": "15c v2",
           "title": "SCREEN 15c — Calendar drag v2",
-          "status": "generating",
-          "base": "15 v1"
+          "status": "in_review",
+          "base": "15 v1",
+          "stitchScreenId": "61296570141a4cb3af750739204ec88f",
+          "image": "15c-calendar-drag-v2.png",
+          "nit": "drag card overhangs into the Nov 23 row and covers the 27/28 day numbers"
         },
         {
           "id": "15d",
           "title": "SCREEN 15d — Calendar overflow",
-          "status": "generating",
-          "base": "15 v1"
+          "status": "needs_fix",
+          "base": "15 v1",
+          "stitchScreenId": "79837763dc5d4ff3afadcad1438881e9",
+          "image": "15d-calendar-overflow.png",
+          "drop": "popover opens below the row and is cut off by the 2300px frame; should open inside the empty Thu–Sun area of the same row"
         }
       ],
       "knownNits": [
