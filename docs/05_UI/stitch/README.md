@@ -68,8 +68,9 @@ still records which version is final.
 | 11 | Issue full page (+11b development view all) | ✅ approved v4 (+11b) | not started | bounded sections + view-all routes |
 | 12 | Create issue dialog (+12b validation, 12c success) | ✅ approved v3 | not started | real create fields only; estimate LEAD-only; required custom fields |
 | 13 | Issues workspace (cross-project + saved views) | ✅ approved v2 (+13b, 13c v2) | not started | view rail bounded, keyset paging, Save/Save as |
-| 14 | Timeline | 🟡 v4 in review (fixes applied); 14b/14c next | not started | bars, roll-up epics, red conflict arrows, sprint bands, unscheduled tray |
-| 15+ | see prompt pack | ⬜ | ⬜ | |
+| 14 | Timeline | ✅ approved v4 (14b, 14c, 14d in review) | not started | bars, roll-up epics, red conflict arrows, sprint bands, unscheduled tray |
+| 15 | Calendar | 🟡 v1 + 15b, 15c generating | not started | tinted bars + 3px accent, sidebar unscheduled, overflow only past 12 |
+| 16+ | see prompt pack | ⬜ | ⬜ | |
 
 ## Workflow (agreed 2026-11-13)
 1. **Design in Stitch, one screen at a time.** The Stitch canvas is the source of truth. Every version is logged in `manifest.json` (candidate → rejected or approved).

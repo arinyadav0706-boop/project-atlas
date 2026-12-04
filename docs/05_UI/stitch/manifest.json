@@ -877,7 +877,7 @@
     {
       "name": "Timeline",
       "number": "14",
-      "status": "in_review",
+      "status": "approved",
       "brief": "14-timeline/brief.md",
       "versions": [
         {
@@ -900,7 +900,7 @@
         },
         {
           "v": 4,
-          "status": "in_review",
+          "status": "approved",
           "stitchScreenId": "86ed3264e0d345c5899f8324dff9fa28",
           "image": "14-timeline-v4.png",
           "date": "2026-12-03",
@@ -908,7 +908,7 @@
         }
       ],
       "pending": [
-        "14b and 14c to be generated from v4 after approval. Old 14b v3 (ebad505d…) and 14c v3 (15fa7a5a…) exist on canvas but have no screenshot file (timed-out generations) — hide/delete."
+        "Review 14b v4 / 14c v4 / 14d on canvas (user). Old 14b/14c versions to be deleted by user."
       ],
       "knownNits": [
         "Bar x-positions are approximate (Today line and PL-131/PL-157 ~1 day off); code places bars by date.",
@@ -922,7 +922,42 @@
           "'Dependency conflict' label and AY avatar overlap PL-142 bar text; move off the bar (header pill already counts it)",
           "Unscheduled rows ~108px tall; must be 44px table rows with a header row; 'This week' as a chip"
         ]
+      },
+      "approved": {
+        "version": 4,
+        "date": "2026-12-04",
+        "folder": "docs/05_UI/stitch/14-timeline/",
+        "ids": {
+          "14": "86ed3264e0d345c5899f8324dff9fa28",
+          "14b": "pending (dragging v4, on canvas; API lagging)",
+          "14c": "pending (month + truncated v4)",
+          "14d": "pending (empty, new)"
+        }
       }
+    },
+    {
+      "name": "Calendar",
+      "number": "15",
+      "status": "in_progress",
+      "brief": "15-calendar/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "status": "generating",
+          "title": "SCREEN 15 — Calendar v1",
+          "base": "copied from Timeline v4"
+        }
+      ],
+      "states": [
+        {
+          "id": "15b",
+          "title": "SCREEN 15b — Calendar week"
+        },
+        {
+          "id": "15c",
+          "title": "SCREEN 15c — Calendar drag + overflow"
+        }
+      ]
     }
   ],
   "lessons": [

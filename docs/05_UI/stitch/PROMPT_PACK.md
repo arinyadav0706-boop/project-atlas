@@ -252,8 +252,8 @@ Approved IDs and states are recorded in `manifest.json`; this table is the summa
 | 12 | Create issue dialog | modal from + Create | Work | ✅ v3 + 12b v2, 12c v2 (20 Nov) |
 | 13 | Issues workspace (saved views, bulk edit) | `/issues` | Work | ✅ v2 + 13b, 13c v2 (20 Nov) |
 | **C — Plan** | | | | |
-| 14 | Timeline (Gantt) | `/projects/:id/timeline` | Plan | 🟡 v3 in review; 14b, 14c pending |
-| 15 | Calendar | `/projects/:id/calendar` | Plan | ⬜ |
+| 14 | Timeline (Gantt) | `/projects/:id/timeline` | Plan | ✅ v4 (4 Dec); 14b, 14c, 14d in review |
+| 15 | Calendar | `/projects/:id/calendar` | Plan | 🟡 v1 + 15b, 15c generating |
 | **D — Measure** | | | | |
 | 16 | Project reports | `/projects/:id/reports` | Insights | ⬜ |
 | 17 | Dashboards + Add widget drawer | `/dashboards` | Insights | ⬜ |
