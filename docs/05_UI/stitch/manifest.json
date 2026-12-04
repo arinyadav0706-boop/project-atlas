@@ -908,7 +908,7 @@
         }
       ],
       "pending": [
-        "Review 14b v4 / 14c v4 / 14d on canvas (user). Old 14b/14c versions to be deleted by user."
+        "14e review. Then user deletes old '14b — Timeline dragging' (45594b4b…) and '14b — Timeline dragging v2' (a29f514a…); their PNGs kept as 14b-timeline-dragging-v1/v2.png for reference (built on v3: carry the 4 v3 bugs)."
       ],
       "knownNits": [
         "Bar x-positions are approximate (Today line and PL-131/PL-157 ~1 day off); code places bars by date.",
@@ -929,11 +929,43 @@
         "folder": "docs/05_UI/stitch/14-timeline/",
         "ids": {
           "14": "86ed3264e0d345c5899f8324dff9fa28",
-          "14b": "pending (dragging v4, on canvas; API lagging)",
-          "14c": "pending (month + truncated v4)",
-          "14d": "pending (empty, new)"
+          "14b": "850b9dc2740046dd91f1d56a8d6a7b5e",
+          "14c": "cc5cf0e314ae42efb801cba59cf1bdf9",
+          "14d": "a7faf952137f41ae9f4267d1eb2f6c66",
+          "14e": "pending (drag into conflict, generating)"
+        },
+        "states": [
+          "14b dragging v4",
+          "14c month + truncated v4",
+          "14d empty"
+        ]
+      },
+      "states": [
+        {
+          "id": "14b",
+          "stitchScreenId": "850b9dc2740046dd91f1d56a8d6a7b5e",
+          "image": "14b-timeline-dragging-v4.png",
+          "status": "approved"
+        },
+        {
+          "id": "14c",
+          "stitchScreenId": "cc5cf0e314ae42efb801cba59cf1bdf9",
+          "image": "14c-timeline-month-truncated-v4.png",
+          "status": "approved"
+        },
+        {
+          "id": "14d",
+          "stitchScreenId": "a7faf952137f41ae9f4267d1eb2f6c66",
+          "image": "14d-timeline-empty.png",
+          "status": "approved"
+        },
+        {
+          "id": "14e",
+          "title": "SCREEN 14e — Timeline drag into conflict",
+          "status": "generating",
+          "base": "v4 + conflict ideas from old 14b v1/v2 (red arrow, live conflict count, warning tooltip, 'Moving…' chip, release hint)"
         }
-      }
+      ]
     },
     {
       "name": "Calendar",
@@ -943,20 +975,40 @@
       "versions": [
         {
           "v": 1,
-          "status": "generating",
-          "title": "SCREEN 15 — Calendar v1",
-          "base": "copied from Timeline v4"
+          "status": "in_review",
+          "stitchScreenId": "4e9653fd65fe4dbaaac1d275e8f3fc9b",
+          "image": "15-calendar-v1.png"
         }
       ],
       "states": [
         {
           "id": "15b",
-          "title": "SCREEN 15b — Calendar week"
+          "stitchScreenId": "1c6203b7043f41728ebcd09c138660b8",
+          "image": "15b-calendar-week.png",
+          "status": "in_review"
         },
         {
-          "id": "15c",
-          "title": "SCREEN 15c — Calendar drag + overflow"
+          "id": "15c v1",
+          "stitchScreenId": "0d7fdaee14bb4e67be3379eb7a0d5742",
+          "image": "15c-calendar-drag-overflow.png",
+          "status": "rejected",
+          "drop": "uneven columns in Nov 23 row; PL-139 drawn over 12th bar and +3 more; popover hides PL-157; drag card covers PL-150; bold keys"
+        },
+        {
+          "id": "15c v2",
+          "title": "SCREEN 15c — Calendar drag v2",
+          "status": "generating",
+          "base": "15 v1"
+        },
+        {
+          "id": "15d",
+          "title": "SCREEN 15d — Calendar overflow",
+          "status": "generating",
+          "base": "15 v1"
         }
+      ],
+      "knownNits": [
+        "Lane packing: non-overlapping bars must share a lane (PL-150 Nov 19–22 belongs in PL-145's lane); 15 v1/15b put it in a new lane — BR-4 at build."
       ]
     }
   ],
@@ -983,7 +1035,8 @@
     "generate_screen_from_text now returns within the timeout and includes screen + screenshot IDs; prefer it over Stitch chat for new screens.",
     "list_screens can lag several minutes; trust generate/edit return IDs and get_screen.",
     "Before showing a screen: every tab/button must have a designed destination, and every number on the screen must add up.",
-    "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit."
+    "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit.",
+    "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1)."
   ],
   "palettes_added": {
     "dashboard_kpis": [
