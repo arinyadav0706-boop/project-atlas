@@ -1006,15 +1006,48 @@
         {
           "id": "15d",
           "title": "SCREEN 15d — Calendar overflow",
-          "status": "needs_fix",
+          "status": "superseded",
           "base": "15 v1",
           "stitchScreenId": "79837763dc5d4ff3afadcad1438881e9",
           "image": "15d-calendar-overflow.png",
           "drop": "popover opens below the row and is cut off by the 2300px frame; should open inside the empty Thu–Sun area of the same row"
+        },
+        {
+          "id": "15d v2",
+          "stitchScreenId": "2156da1746384702ab9b8327cb6cb60f",
+          "image": "15d-calendar-overflow-v2.png",
+          "status": "approved"
         }
       ],
       "knownNits": [
         "Lane packing: non-overlapping bars must share a lane (PL-150 Nov 19–22 belongs in PL-145's lane); 15 v1/15b put it in a new lane — BR-4 at build."
+      ]
+    },
+    {
+      "name": "Reports",
+      "number": "16",
+      "status": "in_progress",
+      "brief": "16-reports/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "stitchScreenId": "041f81aaf75447deb275ea6512beb77e",
+          "image": "16-reports-v1.png",
+          "status": "superseded",
+          "drop": "basis said '62 pts committed' (committed is not stored, BR-1); uneven y-axis ticks 0/20/40/60/70"
+        },
+        {
+          "v": 2,
+          "status": "generating",
+          "title": "SCREEN 16 — Reports v2"
+        }
+      ],
+      "states": [
+        {
+          "id": "16b",
+          "title": "SCREEN 16b — Reports new project",
+          "status": "generating"
+        }
       ]
     }
   ],
