@@ -1026,7 +1026,7 @@
     {
       "name": "Reports",
       "number": "16",
-      "status": "in_review",
+      "status": "approved",
       "brief": "16-reports/brief.md",
       "versions": [
         {
@@ -1047,10 +1047,12 @@
         },
         {
           "v": 3,
-          "status": "generating",
+          "status": "approved",
           "title": "SCREEN 16 — Reports v3",
           "base": "Calendar v1",
-          "note": "colourful KPI strip + richer charts; motion spec in brief"
+          "note": "colourful KPI strip + richer charts; motion spec in brief",
+          "stitchScreenId": "ca98072ce6a245c1aa6c20120726e471",
+          "image": "16-reports-v3.png"
         }
       ],
       "states": [
@@ -1062,12 +1064,28 @@
             "9970681e341948b4bb4df71a194da6f4",
             "ab32aca892f74bbfae936345d06f66c1"
           ]
+        },
+        {
+          "id": "16b v2",
+          "title": "SCREEN 16b — Reports new project v2",
+          "status": "generating",
+          "base": "16 v3"
         }
       ],
       "knownNits": [
-        "Burndown basis must read '62 pts in the sprint now' — never 'committed' (committedPoints not stored, BR-1).",
-        "Burndown and velocity y-axes: even ticks 0–70 step 10."
-      ]
+        "Burndown tooltip must show the true ideal: 62→0 over 11 days, so Nov 14 ideal ≈ 39 (design shows 31 — prompt error).",
+        "Velocity 'avg 54 pts' label pill sits at the right end of the line; it must not cover a bar's value label (covers Sprint 18 '48' in design).",
+        "Velocity bars show a faint darker stripe at the base — render artifact, ignore."
+      ],
+      "approved": {
+        "version": 3,
+        "date": "2026-12-13",
+        "folder": "docs/05_UI/stitch/16-reports/",
+        "ids": {
+          "16": "ca98072ce6a245c1aa6c20120726e471",
+          "16b": "pending (v2, v3 style)"
+        }
+      }
     }
   ],
   "lessons": [
@@ -1096,7 +1114,8 @@
     "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit.",
     "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1).",
     "update_project(screen_instances) REPLACES the whole canvas list — a partial list removes every other screen from the canvas (screens survive, placements don't). To hide screens: get_project first, send the FULL list with hidden:true on the ones to drop, then verify the response. There is no delete-screen API; hiding is the cleanup.",
-    "edit_screens can land DAYS late and resends then create duplicates (16 v2 ×2, 16b ×3 appeared a week later). Before resending, wait; after resending, expect duplicates and hide them."
+    "edit_screens can land DAYS late and resends then create duplicates (16 v2 ×2, 16b ×3 appeared a week later). Before resending, wait; after resending, expect duplicates and hide them.",
+    "When the API lags, get_project output (saved to a file when large) lists screenInstances sooner than list_screens; grep it for the label to get the new id."
   ],
   "palettes_added": {
     "dashboard_kpis": [
