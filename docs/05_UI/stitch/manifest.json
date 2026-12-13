@@ -1032,15 +1032,15 @@
         "states": {
           "15b": {
             "stitchScreenId": "1c6203b7043f41728ebcd09c138660b8",
-            "image": ""
+            "image": "15b-calendar-week.png"
           },
           "15c": {
             "stitchScreenId": "61296570141a4cb3af750739204ec88f",
-            "image": ""
+            "image": "15c-calendar-drag-v2.png"
           },
           "15d": {
             "stitchScreenId": "2156da1746384702ab9b8327cb6cb60f",
-            "image": ""
+            "image": "15d-calendar-overflow-v2.png"
           }
         },
         "remaining": []
