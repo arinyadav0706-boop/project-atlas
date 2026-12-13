@@ -1181,7 +1181,8 @@
     "LISTS SCALE: any list/group can hold 1000s of rows. Never render all, never rely on scroll. Each group is collapsible and shows a bounded page (default 25 rows) with a footer: 'Showing 1–25 of 1,000 · Show 25 more · View all →' plus page controls (‹ 1 2 3 … 40 ›) and a rows-per-page select (25/50/100). Group headers show the total count.",
     "TABLE HEADERS: every list/table shows a column header row (12px, 600, uppercase, +4% tracking, #5F6672 on #F8F9FA, 40px) e.g. TYPE · KEY · TITLE · STATUS · PRIORITY · ASSIGNEE · DUE. Do NOT show a story-points column in lists.",
     "GROUP HEADERS: no '+ Add issue' (or any action) on the right of group header rows; they collide with the last column. Creation lives only in the '+ Create issue' row at the bottom of each group.",
-    "Every section that can grow (development, subtasks, linked issues, attachments, comments, activity, work log) shows a bounded top-N and a \"View all N →\" link to a designed full page."
+    "Every section that can grow (development, subtasks, linked issues, attachments, comments, activity, work log) shows a bounded top-N and a \"View all N →\" link to a designed full page.",
+    "DURATION ENTRY (refined 2026-12-13): dialogs and forms use separate Hours + Minutes inputs; the timesheet grid keeps its shipped single free-text cell (accepts 1:30, 1.5, 1h 30m) because a grid of paired inputs is unusable at 7×N cells."
   ],
   "canvasCleanup": {
     "date": "2026-12-04",
