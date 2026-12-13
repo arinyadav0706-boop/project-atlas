@@ -1026,41 +1026,48 @@
     {
       "name": "Reports",
       "number": "16",
-      "status": "approved",
+      "status": "in_review",
       "brief": "16-reports/brief.md",
       "versions": [
         {
           "v": 1,
           "stitchScreenId": "041f81aaf75447deb275ea6512beb77e",
           "image": "16-reports-v1.png",
-          "status": "approved"
+          "status": "superseded",
+          "drop": "user: too basic"
         },
         {
           "v": 2,
-          "status": "abandoned",
-          "note": "edit failed twice (2026-12-04, 2026-12-06); fixes carried as build notes instead"
+          "status": "superseded",
+          "stitchScreenIds": [
+            "3cdf7c5701c9475db2cae0818344e3b0",
+            "928a70569ce443cb9e765ed14ddbe181"
+          ],
+          "note": "edits from 12-04/12-06 landed late as duplicates; old style"
+        },
+        {
+          "v": 3,
+          "status": "generating",
+          "title": "SCREEN 16 — Reports v3",
+          "base": "Calendar v1",
+          "note": "colourful KPI strip + richer charts; motion spec in brief"
         }
       ],
       "states": [
         {
-          "id": "16b",
-          "title": "SCREEN 16b — Reports new project",
-          "status": "generating (retry 3)"
+          "id": "16b (old style)",
+          "status": "superseded",
+          "stitchScreenIds": [
+            "ac994d266e6b462fa6dd5f3485025ea4",
+            "9970681e341948b4bb4df71a194da6f4",
+            "ab32aca892f74bbfae936345d06f66c1"
+          ]
         }
       ],
       "knownNits": [
         "Burndown basis must read '62 pts in the sprint now' — never 'committed' (committedPoints not stored, BR-1).",
         "Burndown and velocity y-axes: even ticks 0–70 step 10."
-      ],
-      "approved": {
-        "version": 1,
-        "date": "2026-12-13",
-        "folder": "docs/05_UI/stitch/16-reports/",
-        "ids": {
-          "16": "041f81aaf75447deb275ea6512beb77e",
-          "16b": "pending (retry 3, model GEMINI_3_8_FLASH)"
-        }
-      }
+      ]
     }
   ],
   "lessons": [
@@ -1089,7 +1096,7 @@
     "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit.",
     "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1).",
     "update_project(screen_instances) REPLACES the whole canvas list — a partial list removes every other screen from the canvas (screens survive, placements don't). To hide screens: get_project first, send the FULL list with hidden:true on the ones to drop, then verify the response. There is no delete-screen API; hiding is the cleanup.",
-    "Repeated edit_screens on the same source can silently fail (16 v1 edits failed 2026-12-04 and -06). If an edit has not landed after ~20 min AND two days later, carry trivial fixes as build notes instead of looping."
+    "edit_screens can land DAYS late and resends then create duplicates (16 v2 ×2, 16b ×3 appeared a week later). Before resending, wait; after resending, expect duplicates and hide them."
   ],
   "palettes_added": {
     "dashboard_kpis": [
