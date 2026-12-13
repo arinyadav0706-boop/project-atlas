@@ -970,7 +970,7 @@
     {
       "name": "Calendar",
       "number": "15",
-      "status": "in_progress",
+      "status": "approved",
       "brief": "15-calendar/brief.md",
       "versions": [
         {
@@ -1021,7 +1021,30 @@
       ],
       "knownNits": [
         "Lane packing: non-overlapping bars must share a lane (PL-150 Nov 19–22 belongs in PL-145's lane); 15 v1/15b put it in a new lane — BR-4 at build."
-      ]
+      ],
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "4e9653fd65fe4dbaaac1d275e8f3fc9b",
+          "image": "15-calendar-v1.png"
+        },
+        "states": {
+          "15b": {
+            "stitchScreenId": "1c6203b7043f41728ebcd09c138660b8",
+            "image": ""
+          },
+          "15c": {
+            "stitchScreenId": "61296570141a4cb3af750739204ec88f",
+            "image": ""
+          },
+          "15d": {
+            "stitchScreenId": "2156da1746384702ab9b8327cb6cb60f",
+            "image": ""
+          }
+        },
+        "remaining": []
+      }
     },
     {
       "name": "Reports",
@@ -1078,14 +1101,23 @@
         "Velocity bars show a faint darker stripe at the base — render artifact, ignore."
       ],
       "approved": {
-        "version": 3,
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
-        "folder": "docs/05_UI/stitch/16-reports/",
-        "ids": {
-          "16": "ca98072ce6a245c1aa6c20120726e471",
-          "16b": "pending (v2, v3 style)"
-        }
-      }
+        "main": {
+          "stitchScreenId": "ca98072ce6a245c1aa6c20120726e471",
+          "image": "16-reports-v3.png"
+        },
+        "states": {
+          "16b": {
+            "stitchScreenId": "088ba238d0254268bc876f3e7a744fc3",
+            "image": "16b-reports-new-project-v2.png"
+          }
+        },
+        "remaining": []
+      },
+      "buildNotes": [
+        "16b: keep 'Mon Dec 7' on one line"
+      ]
     },
     {
       "name": "Dashboards",
@@ -1095,33 +1127,132 @@
       "versions": [
         {
           "v": 1,
-          "status": "generating",
-          "title": "SCREEN 17 — Dashboards v1",
-          "base": "Reports v3 (shell/style)"
+          "status": "superseded",
+          "drop": "assignee bars totalled 86 from a bugs view with 23 open bugs; \"Other\" shown below 12 groups"
+        },
+        {
+          "v": 2,
+          "status": "approved",
+          "stitchScreenId": "7fd0843b24694fc597d38d1f2e5dcc58"
         }
       ],
-      "states": [
-        {
-          "id": "17c",
-          "title": "SCREEN 17c — Dashboards add widget dialog",
-          "status": "generating"
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "7fd0843b24694fc597d38d1f2e5dcc58",
+          "image": "17-dashboards-v2.png"
         },
-        {
-          "id": "17b",
-          "status": "todo",
-          "note": "edit mode"
+        "states": {},
+        "remaining": [
+          "17b",
+          "17c",
+          "17d",
+          "17e"
+        ]
+      }
+    },
+    {
+      "name": "Project settings",
+      "number": "22",
+      "brief": "22-project-settings/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "49002aeb668a4282b9716567de09d4f3",
+          "image": "22-general-v1.png"
         },
-        {
-          "id": "17d",
-          "status": "todo",
-          "note": "read-only + Unavailable widget"
+        "states": {},
+        "remaining": [
+          "22b",
+          "22c",
+          "22d",
+          "22e",
+          "22f",
+          "22g",
+          "22h",
+          "22i"
+        ]
+      }
+    },
+    {
+      "name": "Admin: Organization, Users, Teams",
+      "number": "24",
+      "brief": "24-admin-org-users-teams/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "912bd3fe55594364b91a9590b33cb712",
+          "image": "24-organization-v1.png"
         },
-        {
-          "id": "17e",
-          "status": "todo",
-          "note": "empty"
-        }
-      ]
+        "states": {
+          "24b": {
+            "stitchScreenId": "9965c08cfc9e49588a3ecb5e8aec2777",
+            "image": "24b-users-v1.png"
+          }
+        },
+        "remaining": [
+          "24c",
+          "24d",
+          "24e",
+          "24f",
+          "24g"
+        ]
+      }
+    },
+    {
+      "name": "Admin: Custom fields, Code, Flags, Audit",
+      "number": "25",
+      "brief": "25-admin-governance/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "a19023a8a97b427a8d60fcf5991e33a7",
+          "image": "25-custom-fields-v1.png"
+        },
+        "states": {},
+        "remaining": [
+          "25b",
+          "25c",
+          "25d",
+          "25e",
+          "25f",
+          "25g",
+          "25h"
+        ]
+      }
+    },
+    {
+      "name": "System states",
+      "number": "28",
+      "brief": "28-system-states/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "7b8ce6b64f37418a8b20a1ef6a2dfc2b",
+          "image": "28-not-found-v1.png"
+        },
+        "states": {
+          "28b": {
+            "stitchScreenId": "62010d6a428940debf49b31f5a5c2163",
+            "image": "28b-error-boundary-v1.png"
+          }
+        },
+        "remaining": [
+          "28c",
+          "28d",
+          "28e",
+          "28f"
+        ]
+      }
     }
   ],
   "lessons": [
@@ -1151,7 +1282,11 @@
     "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1).",
     "update_project(screen_instances) REPLACES the whole canvas list — a partial list removes every other screen from the canvas (screens survive, placements don't). To hide screens: get_project first, send the FULL list with hidden:true on the ones to drop, then verify the response. There is no delete-screen API; hiding is the cleanup.",
     "edit_screens can land DAYS late and resends then create duplicates (16 v2 ×2, 16b ×3 appeared a week later). Before resending, wait; after resending, expect duplicates and hide them.",
-    "When the API lags, get_project output (saved to a file when large) lists screenInstances sooner than list_screens; grep it for the label to get the new id."
+    "When the API lags, get_project output (saved to a file when large) lists screenInstances sooner than list_screens; grep it for the label to get the new id.",
+    "The built-in mcp edit/generate tools time out before Stitch finishes. Call tools/call edit_screens over HTTP directly with a long timeout: it returns the screen id and screenshot in 80-170 s.",
+    "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 were fine; we now use 2.",
+    "Screens made by direct calls are not placed on the canvas. Add them with a full-list update_project (id + sourceScreen + x/y/width/height), then verify nothing was lost.",
+    "Before resending a timed-out request, check list_screens for the title: it may have landed late."
   ],
   "palettes_added": {
     "dashboard_kpis": [
@@ -1211,55 +1346,6 @@
     ]
   },
   "queue": {
-    "note": "Stitch generation stalled since ~08:45 on 2026-12-13; requests sent but not landed. Do NOT resend — they land late (see lessons).",
-    "sent": [
-      {
-        "screen": "16b v2",
-        "source": "16 v3",
-        "at": "08:40"
-      },
-      {
-        "screen": "17 Dashboards v1",
-        "source": "16 v3 edit + generate_screen_from_text",
-        "at": "08:50/09:05"
-      },
-      {
-        "screen": "17c add widget dialog",
-        "source": "16 v3",
-        "at": "08:50"
-      },
-      {
-        "screen": "18 Workload v1",
-        "source": "15 v1",
-        "at": "09:15"
-      },
-      {
-        "screen": "19 Workload people v1",
-        "source": "15 v1",
-        "at": "09:50"
-      },
-      {
-        "screen": "20 My team v1",
-        "source": "15 v1",
-        "at": "09:50"
-      }
-    ],
-    "next": [
-      "17b edit mode",
-      "17d read-only",
-      "17e empty",
-      "18b by week",
-      "18c-e",
-      "19b-d",
-      "20b-c",
-      "21",
-      "22",
-      "23",
-      "24",
-      "25",
-      "26",
-      "27",
-      "28"
-    ]
+    "note": "Generation runs through direct HTTP calls to the Stitch MCP (see lessons). At most 2 in parallel."
   }
 }
