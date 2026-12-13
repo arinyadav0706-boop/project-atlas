@@ -22,7 +22,7 @@ Every artboard sits inside the normal shell (64px rail, top bar with pill search
   5. Search — "No results for "webhok"." — helper "Type at least 2 characters to search." — no action.
   6. Issues — "Nothing matches this filter" — "Try widening the filter, or clear it to see everything." — no button (shipped).
 - Toasts (stacked bottom-right, newest on top): success "Project archived" · Undo; warning "3 updated · 1 unchanged · 1 couldn't be changed" with "PL-139: …" (stays 10 s); error (OCC copy above); info "Some assignment notifications were skipped to avoid flooding inboxes."
-- Read-only: Sarah Chen, Viewer on Platform (a Viewer can still be an assignee, 04_issues BR-3), Board Sprint 24 (same cards as 07: PL-142, PL-145, PL-131…), tooltip "View only — ask a project lead for Member access to move issues."
+- Read-only: Rohit Mehra, Viewer on Platform (as on 22) (a Viewer can still be an assignee, 04_issues BR-3), Board Sprint 24 (same cards as 07: PL-142, PL-145, PL-131…), tooltip "View only — ask a project lead for Member access to move issues."
 
 ## States
 - 28 — 404 inside the shell: abstract soft-blue rounded shapes (no characters) above the copy, "Back to home" pill.

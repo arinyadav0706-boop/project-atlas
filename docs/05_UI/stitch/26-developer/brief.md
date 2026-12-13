@@ -37,7 +37,7 @@ Deliveries for ops.example.com (Showing 1–8 of 50): issue.updated Delivered HT
 - 26d — Auto-disabled webhook close-up: legacy-sync row with the full amber reason (wraps, never truncated), switch off, hover tooltip on the switch "Turn on — clears the reason and the failure count".
 - 26e — New webhook created → one-time signing secret dialog with the HMAC recipe.
 - 26f — Deliveries dialog with the **Failed** "No response within 10s." row expanded (attempts 6 of 6, no further retry, delivery id).
-- 26g — Member view (Priya Sharma, not admin): tokens only, no Webhooks card; empty tokens "No tokens yet." + New token.
+- 26g — Member view (Sarah Chen, org Member; Priya is an org admin on 24): tokens only, no Webhooks card; empty tokens "No tokens yet." + New token.
 
 ## v3 visual direction
 - KPI strip on top: 3 duotone 40px icon tiles (key #2F7EDA, webhook #7950F2, alert #F76707), numbers from the lists below.

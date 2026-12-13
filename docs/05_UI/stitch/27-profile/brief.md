@@ -26,7 +26,7 @@ Shell copied from Reports v3.
 - 27c — name cleared → inline error "Name must be 1–100 characters.", input coral ring, Save disabled.
 - 27d — notifications switched **off**: switch grey, helper unchanged, toast "Notifications off." bottom-right.
 - 27e — avatar rejected: no photo (initials "AY", Upload pill), error toast "Image is too large — the limit is 2 MB."; avatar unchanged (AC-4).
-- 27f — Priya Sharma (Member, no admin): "Member" pill, memberships PL Platform — Member, MA Mobile App — Lead, BA Billing API — Viewer; same page otherwise (Developer pill still shown — tokens are personal).
+- 27f — Sarah Chen (org Member, no photo so initials "SC" + Upload): "Member" pill, memberships PL Platform — Member, MA Mobile App — Lead, BA Billing API — Viewer; same page otherwise (Developer pill still shown — tokens are personal).
 
 ## v3 visual direction
 - Each card header gets a 40px duotone icon tile from the validated palette: Identity #2F7EDA (user), Notifications #F76707 (bell), Access #7950F2 (shield). Cards stay white 14px.

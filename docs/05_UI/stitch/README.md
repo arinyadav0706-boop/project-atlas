@@ -12,14 +12,18 @@ Stitch is the scratchpad; this folder is the record. Nothing is built from Stitc
 
 ```
 docs/05_UI/stitch/
-├── README.md          ← this file
-├── manifest.json      ← every screen, every Stitch version, its status and what to keep/drop
-└── NN-slug/           ← created only when a screen is APPROVED
-    ├── final.html     ← Stitch HTML of the approved version (reference markup, Tailwind classes)
-    ├── final.png      ← screenshot of the approved version
-    ├── states/        ← approved extra states (error, empty, loading, dialog) as html/png
-    └── notes.md       ← decisions, deviations from DESIGN.md, components to build/reuse
+├── README.md          ← this file (status board)
+├── manifest.json      ← every screen: Stitch screen ids, approved images, build notes, lessons
+├── QUALITY_BAR.md     ← the gates a screen must pass
+├── PROMPT_PACK.md     ← prompts, locked rules, roadmap
+└── NN-slug/
+    ├── brief.md       ← real rules, sample data, states, motion spec (read this before building)
+    └── NN*.png        ← approved screenshots: main + one per state
 ```
+
+Stitch HTML is not stored here; export it per screen when its build starts, using the ids in `manifest.json`.
+
+**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, starting with step 1 (tokens) below.**
 
 ## The loop (one screen at a time)
 
@@ -27,7 +31,7 @@ docs/05_UI/stitch/
 2. **Review**: Claude checks every screen against [QUALITY_BAR.md](QUALITY_BAR.md) and the module doc (since 2026-12-13; before that Arin reviewed).
 3. **Revise**: one consolidated edit per round, which creates a new version, `vN`.
 4. **Record**: every version is added to `manifest.json` with status `candidate` / `rejected` and a one-line keep/drop note, so good ideas from rejected versions are not lost.
-5. **Approve**: Claude approves when every gate passes. Claude downloads `final.html` and `final.png` from Stitch into `NN-slug/`, writes `notes.md`, and sets the status to `approved`.
+5. **Approve**: Claude approves when every gate passes. Claude saves the PNG into `NN-slug/`, records the Stitch id and any build notes in `manifest.json`, and sets the status to `approved`.
 6. **Next screen.**
 
 Naming in Stitch: `SCREEN NN — Name vN` (states: `SCREEN NN — Name · Error`). Rejected versions may be hidden or deleted in Stitch once recorded here.
@@ -43,10 +47,10 @@ We build in this order:
 2. **Primitives**: update `src/shared/components/ui/*` (Button pill, Input pill, Card 24px, StatTile, Badge, Tabs,
    SegmentedControl, Drawer 28px, Toast) so they look like the approved screens.
 3. **Shell from Home (02)**: `sidebar.tsx`, `top-bar.tsx`, `PageHeader`; then every page inherits it.
-4. **Screen by screen**: for each approved folder, Claude Code / Antigravity reads `final.html` + `final.png` +
-   `notes.md` and rebuilds the layout with existing feature components and primitives, wired to the existing
+4. **Screen by screen**: for each approved folder, Claude Code / Antigravity reads `brief.md`, the PNGs and the
+   `buildNotes` in `manifest.json` and rebuilds the layout with existing feature components and primitives, wired to the existing
    services/APIs. Never touch prisma, services, repositories, API routes or RBAC.
-5. **Verify**: compare the running page with `final.png` at 1440 and 1920 wide, then typecheck, lint and run the tests.
+5. **Verify**: compare the running page with the approved PNG at 1440 and 1920 wide, then typecheck, lint and run the tests.
 
 Stitch can also export to Figma or code from its Export menu if a designer wants to tweak by hand. This folder
 still records which version is final.
@@ -71,18 +75,18 @@ still records which version is final.
 | 14 | Timeline | ✅ approved v4 (+14b–14e) | not started | bars, roll-up epics, red conflict arrows, sprint bands, unscheduled tray |
 | 15 | Calendar | ✅ approved | not started | all states: 15b, 15c, 15d |
 | 16 | Reports | ✅ approved | not started | all states: 16b |
-| 17 | Dashboards | 🟡 main approved | not started | left: 17b |
+| 17 | Dashboards | ✅ approved | not started | all states: 17b, 17c, 17d, 17e |
 | 18 | Workload | ✅ approved | not started | all states: 18b, 18c, 18d, 18e |
 | 19 | Workload people & projects | ✅ approved | not started | all states: 19b, 19c, 19d |
-| 20 | My team | ⬜ in generation | not started | left: 20b, 20c |
-| 21 | My timesheet | ⬜ in generation | not started | left: 21b, 21c, 21d, 21e, 21f, 21g, 21g2, 21h, 21i |
-| 22 | Project settings | 🟡 main approved | not started | left: 22c |
-| 23 | Automations + Recurring work | 🟡 main approved | not started | left: 23e |
-| 24 | Admin: Organization, Users, Teams | 🟡 main approved | not started | left: 24c, 24d, 24f, 24g |
-| 25 | Admin: Custom fields, Code, Flags, Audit | 🟡 main approved | not started | left: 25b, 25c, 25d, 25e, 25f, 25g, 25h |
-| 26 | Developer | 🟡 main approved | not started | left: 26b, 26c, 26d, 26e, 26f, 26g |
-| 27 | Profile | 🟡 main approved | not started | left: 27b, 27c, 27d, 27e, 27f |
-| 28 | System states | 🟡 main approved | not started | left: 28c, 28d, 28f |
+| 20 | My team | ✅ approved | not started | all states: 20b, 20c |
+| 21 | My timesheet | ✅ approved | not started | all states: 21b, 21c, 21d, 21e, 21f, 21g, 21g2, 21h, 21i |
+| 22 | Project settings | ✅ approved | not started | all states: 22b, 22c, 22d, 22e, 22f, 22g, 22h, 22i |
+| 23 | Automations + Recurring work | ✅ approved | not started | all states: 23b, 23c, 23d, 23e, 23f, 23g |
+| 24 | Admin: Organization, Users, Teams | ✅ approved | not started | all states: 24b, 24c, 24d, 24e, 24f, 24g |
+| 25 | Admin: Custom fields, Code, Flags, Audit | ✅ approved | not started | all states: 25b, 25c, 25d, 25e, 25f, 25g, 25h |
+| 26 | Developer | ✅ approved | not started | all states: 26b, 26c, 26d, 26e, 26f, 26g |
+| 27 | Profile | ✅ approved | not started | all states: 27b, 27c, 27d, 27e, 27f |
+| 28 | System states | ✅ approved | not started | all states: 28b, 28c, 28d, 28e, 28f |
 
 ## Workflow (agreed 2026-11-13)
 1. **Design in Stitch, one screen at a time.** The Stitch canvas is the source of truth. Every version is logged in `manifest.json` (candidate → rejected or approved).

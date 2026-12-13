@@ -4,12 +4,12 @@ From 2026-12-13 Claude approves screens without manual review. A screen or state
 
 ## Gate 1 — Truth (blocking)
 1. Every feature, field, control and label maps to the module doc in `docs/02_Modules/` (and the brief). Nothing invented: no extra widgets, options, metrics, AI, upsells, forecasts.
-2. Every number adds up and agrees with other screens' sample data (sprint 24 = 62 pts, 42 done, today Tue Nov 17 2026, same people/keys).
+2. Every number adds up and agrees with other screens' sample data; a person keeps the same org role and project role everywhere (org admins: Arin, Priya, Rahul; Platform: Arin + Priya Lead, Rahul + Sarah + Anil Member, Rohit Viewer) (sprint 24 = 62 pts, 42 done, today Tue Nov 17 2026, same people/keys).
 3. Rules from the doc are visible where they matter (limits, caveats, read-only, unavailable, empty).
 
 ## Gate 2 — Layout (blocking)
 4. Nothing overlaps or clips: no label over a bar/value, no text cut mid-word in titles, no popover hiding the content it explains.
-5. Shell identical to approved screens: 64px icon rail, header pattern, tabs where the page has them.
+5. Shell identical to approved screens: 64px icon rail that reaches the bottom of the frame, header pattern, tabs where the page has them. Which rail items a person sees is decided by role in `sidebar.tsx` (My team: team managers; Workload: managers + org admins; Admin: org admins); artboards share one drawn rail, the build follows the role rule.
 6. Lists bounded (top-N + "View all"/paging); tables have header rows; group headers carry no actions.
 7. Frame tall enough to show everything the state is about.
 

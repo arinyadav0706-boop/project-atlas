@@ -1122,7 +1122,7 @@
     {
       "name": "Dashboards",
       "number": "17",
-      "status": "in_progress",
+      "status": "approved",
       "brief": "17-dashboards/brief.md",
       "versions": [
         {
@@ -1144,6 +1144,10 @@
           "image": "17-dashboards-v2.png"
         },
         "states": {
+          "17b": {
+            "stitchScreenId": "d81a70e8d09c46e4a25ca005740f84a1",
+            "image": "17b-edit-mode.png"
+          },
           "17c": {
             "stitchScreenId": "bf3b12ad7eb84a13b1209252d37ee406",
             "image": "17c-edit-card-dialog.png"
@@ -1157,16 +1161,14 @@
             "image": "17e-empty.png"
           }
         },
-        "remaining": [
-          "17b"
-        ]
+        "remaining": []
       }
     },
     {
       "name": "Project settings",
       "number": "22",
       "brief": "22-project-settings/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
@@ -1178,6 +1180,10 @@
           "22b": {
             "stitchScreenId": "4d9a4a0c213f4af5a2120c6f703bf1e6",
             "image": "22b-members.png"
+          },
+          "22c": {
+            "stitchScreenId": "10aef36770684e7d892873a46471d5af",
+            "image": "22c-statuses.png"
           },
           "22d": {
             "stitchScreenId": "ed3bfe1952d0436ea6b0bc60bad843ed",
@@ -1192,7 +1198,7 @@
             "image": "22f-custom-fields.png"
           },
           "22g": {
-            "stitchScreenId": "3ed031361a58407a93fdc570b427db38",
+            "stitchScreenId": "ebe1ac7a9307449d94fd1abe70beeab1",
             "image": "22g-read-only.png"
           },
           "22h": {
@@ -1204,9 +1210,7 @@
             "image": "22i-delete-project.png"
           }
         },
-        "remaining": [
-          "22c"
-        ]
+        "remaining": []
       },
       "buildNotes": [
         "Avatar colours come from the shared avatar component (same person, same colour everywhere); 22e shows paler tints.",
@@ -1217,37 +1221,48 @@
       "name": "Admin: Organization, Users, Teams",
       "number": "24",
       "brief": "24-admin-org-users-teams/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
         "main": {
-          "stitchScreenId": "912bd3fe55594364b91a9590b33cb712",
-          "image": "24-organization-v1.png"
+          "stitchScreenId": "2299ae79b8c54c10ad107d756439de4b",
+          "image": "24-organization-v2.png"
         },
         "states": {
           "24b": {
             "stitchScreenId": "9965c08cfc9e49588a3ecb5e8aec2777",
             "image": "24b-users-v1.png"
           },
+          "24c": {
+            "stitchScreenId": "85d82d40adec4c5f822859c8be674740",
+            "image": "24c-invite-user.png"
+          },
+          "24d": {
+            "stitchScreenId": "083176d62f504a5f8fe24d83e029cb8f",
+            "image": "24d-own-row-protected.png"
+          },
           "24e": {
-            "stitchScreenId": "a92647dd356e462b8b1114981da5c8e6",
-            "image": "24e-teams-v2.png"
+            "stitchScreenId": "6a43b79e8c7b43bba990f1e8a95ad4c6",
+            "image": "24e-teams-v3.png"
+          },
+          "24f": {
+            "stitchScreenId": "0b4f16f10da244f894c6a259335cdd36",
+            "image": "24f-edit-team.png"
+          },
+          "24g": {
+            "stitchScreenId": "e7139c1e3c23479993490b738195a1e6",
+            "image": "24g-delete-team.png"
           }
         },
-        "remaining": [
-          "24c",
-          "24d",
-          "24f",
-          "24g"
-        ]
+        "remaining": []
       }
     },
     {
       "name": "Admin: Custom fields, Code, Flags, Audit",
       "number": "25",
       "brief": "25-admin-governance/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
@@ -1255,46 +1270,81 @@
           "stitchScreenId": "a19023a8a97b427a8d60fcf5991e33a7",
           "image": "25-custom-fields-v1.png"
         },
-        "states": {},
-        "remaining": [
-          "25b",
-          "25c",
-          "25d",
-          "25e",
-          "25f",
-          "25g",
-          "25h"
-        ]
-      }
+        "states": {
+          "25b": {
+            "stitchScreenId": "a0a05573e6ce41d09b1875a64ac9cc8e",
+            "image": "25b-edit-field.png"
+          },
+          "25c": {
+            "stitchScreenId": "789238fb77ee4f8baaf233f80546ee7c",
+            "image": "25c-feature-flags.png"
+          },
+          "25d": {
+            "stitchScreenId": "d1e9ca29c2fa44989c9f975d1c5f0d12",
+            "image": "25d-audit-log-v3.png"
+          },
+          "25e": {
+            "stitchScreenId": "64f1df12c40d4bb3b0720a16c4e8bfc7",
+            "image": "25e-audit-filtered.png"
+          },
+          "25f": {
+            "stitchScreenId": "49cd0679e4664d6ab6505ed39e48a3a7",
+            "image": "25f-code-connections.png"
+          },
+          "25g": {
+            "stitchScreenId": "92c26be185fd4fa39729ac07ad462fc7",
+            "image": "25g-connection-created.png"
+          },
+          "25h": {
+            "stitchScreenId": "b895c970b90147dca1626d6bed3b78c8",
+            "image": "25h-backfill-paused.png"
+          }
+        },
+        "remaining": []
+      },
+      "buildNotes": [
+        "25d: body cells sit 10px left of the footer padding; use one 20px cell padding for header, body and footer."
+      ]
     },
     {
       "name": "System states",
       "number": "28",
       "brief": "28-system-states/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
         "main": {
-          "stitchScreenId": "7b8ce6b64f37418a8b20a1ef6a2dfc2b",
-          "image": "28-not-found-v1.png"
+          "stitchScreenId": "bb4b9721c3dc45b59de55717faff5114",
+          "image": "28-not-found-v2.png"
         },
         "states": {
           "28b": {
-            "stitchScreenId": "62010d6a428940debf49b31f5a5c2163",
-            "image": "28b-error-boundary-v1.png"
+            "stitchScreenId": "d7245e6c18fd491e97f543087ac5c7df",
+            "image": "28b-error-boundary-v2.png"
+          },
+          "28c": {
+            "stitchScreenId": "43a0e4da032d47cb91b7c63b46881bde",
+            "image": "28c-empty-states.png"
+          },
+          "28d": {
+            "stitchScreenId": "7d92915281a94be48dafa773160dff4e",
+            "image": "28d-skeletons.png"
           },
           "28e": {
             "stitchScreenId": "668be3cc705a440188a287903da326f0",
             "image": "28e-toasts.png"
+          },
+          "28f": {
+            "stitchScreenId": "ab78959526fc4459bb0c2f580aa346b2",
+            "image": "28f-read-only-board.png"
           }
         },
-        "remaining": [
-          "28c",
-          "28d",
-          "28f"
-        ]
-      }
+        "remaining": []
+      },
+      "buildNotes": [
+        "28f is drawn on the approved Board 07 shell (top bar with search); the build uses the one shared shell."
+      ]
     },
     {
       "name": "Workload",
@@ -1361,14 +1411,14 @@
         "remaining": []
       },
       "buildNotes": [
-        "Mobile App shows one segment for two people because the second person has only unestimated work; tooltip should say so."
+        "Mobile App shows one segment for two people because Sarah's only issue there is unestimated (0h); the tooltip should say so."
       ]
     },
     {
       "name": "Automations + Recurring work",
       "number": "23",
       "brief": "23-automations/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
@@ -1389,6 +1439,10 @@
             "stitchScreenId": "a74e6be20b8b4889a511bb5cf49bfcbb",
             "image": "23d-recurring-work.png"
           },
+          "23e": {
+            "stitchScreenId": "33dd2c1d5cf4408383f223c681c8867e",
+            "image": "23e-schedule-dialog.png"
+          },
           "23f": {
             "stitchScreenId": "c6806c470d3f446cb011fbbea9988ec6",
             "image": "23f-read-only.png"
@@ -1398,16 +1452,14 @@
             "image": "23g-empty.png"
           }
         },
-        "remaining": [
-          "23e"
-        ]
+        "remaining": []
       }
     },
     {
       "name": "Developer",
       "number": "26",
       "brief": "26-developer/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
@@ -1415,22 +1467,40 @@
           "stitchScreenId": "c003942a31f343f9b3117de04e7ae638",
           "image": "26-developer-v1.png"
         },
-        "states": {},
-        "remaining": [
-          "26b",
-          "26c",
-          "26d",
-          "26e",
-          "26f",
-          "26g"
-        ]
+        "states": {
+          "26b": {
+            "stitchScreenId": "6f6b8c30cecb43cba0e6f238ae5034e8",
+            "image": "26b-new-token.png"
+          },
+          "26c": {
+            "stitchScreenId": "edbcfe89ead841f093d30d50e683e07f",
+            "image": "26c-token-secret.png"
+          },
+          "26d": {
+            "stitchScreenId": "0358a97876fe4892b0ab21916dbc03cd",
+            "image": "26d-webhook-disabled.png"
+          },
+          "26e": {
+            "stitchScreenId": "2a758e3b256f415eb42d976b0d3c9726",
+            "image": "26e-signing-secret.png"
+          },
+          "26f": {
+            "stitchScreenId": "d1b33b0c19234b1ca282b92f463648b1",
+            "image": "26f-deliveries.png"
+          },
+          "26g": {
+            "stitchScreenId": "5db70171139b4e1d923091b3c10b7fcd",
+            "image": "26g-member-view.png"
+          }
+        },
+        "remaining": []
       }
     },
     {
       "name": "Profile",
       "number": "27",
       "brief": "27-profile/brief.md",
-      "status": "in_progress",
+      "status": "approved",
       "approved": {
         "by": "Claude (auto-approval, QUALITY_BAR.md)",
         "date": "2026-12-13",
@@ -1438,15 +1508,114 @@
           "stitchScreenId": "e946943fa5354487910414d4e1501654",
           "image": "27-profile-v1.png"
         },
-        "states": {},
-        "remaining": [
-          "27b",
-          "27c",
-          "27d",
-          "27e",
-          "27f"
-        ]
+        "states": {
+          "27b": {
+            "stitchScreenId": "0c369b8fea0b4fd09db119dbd4100805",
+            "image": "27b-name-edited.png"
+          },
+          "27c": {
+            "stitchScreenId": "07794a11f9ea46998065f39fa734b4b5",
+            "image": "27c-name-error.png"
+          },
+          "27d": {
+            "stitchScreenId": "076bd511c11a4728a1d3e8bbdd59a214",
+            "image": "27d-notifications-off.png"
+          },
+          "27e": {
+            "stitchScreenId": "c9a2645c32514b42a1481e022319e64b",
+            "image": "27e-avatar-rejected.png"
+          },
+          "27f": {
+            "stitchScreenId": "6f6231918aa843708999ca506983f976",
+            "image": "27f-member.png"
+          }
+        },
+        "remaining": []
       }
+    },
+    {
+      "name": "My team",
+      "number": "20",
+      "brief": "20-my-team/brief.md",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "5abfc6bec5bc409298e366c95c477077",
+          "image": "20-my-team-v4.png"
+        },
+        "states": {
+          "20b": {
+            "stitchScreenId": "be60a2d49f46450bab33001c4906605c",
+            "image": "20b-search-no-match.png"
+          },
+          "20c": {
+            "stitchScreenId": "f2749f5acb7a4580aa9c080f4f17edae",
+            "image": "20c-not-a-manager.png"
+          }
+        },
+        "remaining": []
+      },
+      "buildNotes": [
+        "Sample data: 20/22 use @company.com, 24 uses @atlasworks.com, 26/27 use @example.com, and 24's team list has no 'Platform squad' (18-20). Seed data decides at build; no design impact."
+      ]
+    },
+    {
+      "name": "My timesheet",
+      "number": "21",
+      "brief": "21-timesheets/brief.md",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "4b145f3ca9cf4f17aaf8aae41316c6d7",
+          "image": "21-timesheet-v3.png"
+        },
+        "states": {
+          "21b": {
+            "stitchScreenId": "0874766221c94f518fdf688c482712a1",
+            "image": "21b-submit-blocked.png"
+          },
+          "21c": {
+            "stitchScreenId": "da993412760c4a3f92488137fa6570d3",
+            "image": "21c-returned.png"
+          },
+          "21d": {
+            "stitchScreenId": "30acc052b5794a19933a9f9fe83340b4",
+            "image": "21d-approved-locked.png"
+          },
+          "21e": {
+            "stitchScreenId": "d1b06de6369842179d5310831050a3bc",
+            "image": "21e-submitted.png"
+          },
+          "21f": {
+            "stitchScreenId": "25e45ce8b2d14d1bbda1276f8af08145",
+            "image": "21f-empty-week.png"
+          },
+          "21g": {
+            "stitchScreenId": "72ea8a68e2564a299d6187933fb2bd28",
+            "image": "21g-add-activity.png"
+          },
+          "21g2": {
+            "stitchScreenId": "e56c1581d24948d19cb49b0d34094116",
+            "image": "21g2-tag-project.png"
+          },
+          "21h": {
+            "stitchScreenId": "d2ca7ec6854e4e218ed0e026e8515f0b",
+            "image": "21h-approver-view.png"
+          },
+          "21i": {
+            "stitchScreenId": "4afd27632d1542b79914c61860ad2dc7",
+            "image": "21i-unlock-dialog.png"
+          }
+        },
+        "remaining": []
+      },
+      "buildNotes": [
+        "21b: the titles of rows 1-2 came back in a lighter weight; use the row title style of 21 (14px, 500, #0B0D12)."
+      ]
     }
   ],
   "lessons": [
@@ -1481,7 +1650,10 @@
     "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 were fine; we now use 2.",
     "Screens made by direct calls are not placed on the canvas. Add them with a full-list update_project (id + sourceScreen + x/y/width/height), then verify nothing was lost.",
     "Before resending a timed-out request, check list_screens for the title: it may have landed late.",
-    "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 are steady; use 3."
+    "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 are steady; use 3.",
+    "Short pages: Stitch's frame is at least 1024px tall, so a 900px root leaves the rail short. Always set root and rail to the exact frame height, and check screenshots by script.",
+    "Every fix is an edit that can shift something else (font size, weight): compare the whole screen with its parent after each round.",
+    "Keep one roster for sample people (org role, project role, team) in the bar; state-by-state briefs drifted (Priya/Rahul admin vs member)."
   ],
   "palettes_added": {
     "dashboard_kpis": [
@@ -1541,6 +1713,6 @@
     ]
   },
   "queue": {
-    "note": "Generation runs through direct HTTP calls to the Stitch MCP (see lessons). At most 3 in parallel."
+    "note": "Empty. All 28 screens approved 2026-12-13; next phase is implementation."
   }
 }

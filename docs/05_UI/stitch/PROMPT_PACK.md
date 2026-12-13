@@ -256,20 +256,20 @@ Approved IDs and states are recorded in `manifest.json`; this table is the summa
 | 15 | Calendar | `/projects/:id/calendar` | Plan | ✅ + 15b, 15c, 15d (13 Dec) |
 | **D — Measure** | | | | |
 | 16 | Project reports | `/projects/:id/reports` | Insights | ✅ + 16b (13 Dec) |
-| 17 | Dashboards + Add widget drawer | `/dashboards` | Insights | 🟡 main ✅; left 17b (13 Dec) |
+| 17 | Dashboards + Add widget drawer | `/dashboards` | Insights | ✅ + 17b, 17c, 17d, 17e (13 Dec) |
 | **E — People & time** | | | | |
 | 18 | Workload overview | `/workload` | People & time | ✅ + 18b, 18c, 18d, 18e (13 Dec) |
 | 19 | Workload people detail | `/workload/people` (+ `/workload/projects`) | People & time | ✅ + 19b, 19c, 19d (13 Dec) |
-| 20 | My team | `/my-team` | People & time | ⬜ |
-| 21 | My timesheet (Draft, Blocked, Approved, No-HR) | `/timesheets` | People & time | ⬜ |
+| 20 | My team | `/my-team` | People & time | ✅ + 20b, 20c (13 Dec) |
+| 21 | My timesheet (Draft, Blocked, Approved, No-HR) | `/timesheets` | People & time | ✅ + 21b, 21c, 21d, 21e, 21f, 21g, 21g2, 21h, 21i (13 Dec) |
 | **F — Configure** | | | | |
-| 22 | Project settings | `/projects/:id/settings` | Work | 🟡 main ✅; left 22c (13 Dec) |
-| 23 | Automations + rule builder + recurring work | Project settings tabs | Platform | 🟡 main ✅; left 23e (13 Dec) |
-| 24 | Admin: Organization, Users, Teams | `/admin/*` | Admin | 🟡 main ✅; left 24c, 24d, 24f, 24g (13 Dec) |
-| 25 | Admin: Custom fields, Feature flags, Audit log, Code | `/admin/*` | Admin | 🟡 main ✅; left 25b, 25c, 25d, 25e, 25f, 25g, 25h (13 Dec) |
-| 26 | Developer: API tokens, Webhooks | `/developer` | Platform | 🟡 main ✅; left 26b, 26c, 26d, 26e, 26f, 26g (13 Dec) |
-| 27 | Profile + notification preferences | `/profile` | Personal | 🟡 main ✅; left 27b, 27c, 27d, 27e, 27f (13 Dec) |
-| 28 | System states: 404, error, empty, loading, toasts | `not-found`, `error` | Overview | 🟡 main ✅; left 28c, 28d, 28f (13 Dec) |
+| 22 | Project settings | `/projects/:id/settings` | Work | ✅ + 22b, 22c, 22d, 22e, 22f, 22g, 22h, 22i (13 Dec) |
+| 23 | Automations + rule builder + recurring work | Project settings tabs | Platform | ✅ + 23b, 23c, 23d, 23e, 23f, 23g (13 Dec) |
+| 24 | Admin: Organization, Users, Teams | `/admin/*` | Admin | ✅ + 24b, 24c, 24d, 24e, 24f, 24g (13 Dec) |
+| 25 | Admin: Custom fields, Feature flags, Audit log, Code | `/admin/*` | Admin | ✅ + 25b, 25c, 25d, 25e, 25f, 25g, 25h (13 Dec) |
+| 26 | Developer: API tokens, Webhooks | `/developer` | Platform | ✅ + 26b, 26c, 26d, 26e, 26f, 26g (13 Dec) |
+| 27 | Profile + notification preferences | `/profile` | Personal | ✅ + 27b, 27c, 27d, 27e, 27f (13 Dec) |
+| 28 | System states: 404, error, empty, loading, toasts | `not-found`, `error` | Overview | ✅ + 28b, 28c, 28d, 28e, 28f (13 Dec) |
 
 Timesheets (21) are live in production (`/timesheets`, module doc `37_timesheets.md`); the PDF's "V2, no route yet"
 note is out of date. Design 21 against the shipped module and its approved four-state mockup, and invent nothing it
