@@ -1026,29 +1026,41 @@
     {
       "name": "Reports",
       "number": "16",
-      "status": "in_progress",
+      "status": "approved",
       "brief": "16-reports/brief.md",
       "versions": [
         {
           "v": 1,
           "stitchScreenId": "041f81aaf75447deb275ea6512beb77e",
           "image": "16-reports-v1.png",
-          "status": "superseded",
-          "drop": "basis said '62 pts committed' (committed is not stored, BR-1); uneven y-axis ticks 0/20/40/60/70"
+          "status": "approved"
         },
         {
           "v": 2,
-          "status": "generating",
-          "title": "SCREEN 16 — Reports v2"
+          "status": "abandoned",
+          "note": "edit failed twice (2026-12-04, 2026-12-06); fixes carried as build notes instead"
         }
       ],
       "states": [
         {
           "id": "16b",
           "title": "SCREEN 16b — Reports new project",
-          "status": "generating"
+          "status": "generating (retry 3)"
         }
-      ]
+      ],
+      "knownNits": [
+        "Burndown basis must read '62 pts in the sprint now' — never 'committed' (committedPoints not stored, BR-1).",
+        "Burndown and velocity y-axes: even ticks 0–70 step 10."
+      ],
+      "approved": {
+        "version": 1,
+        "date": "2026-12-13",
+        "folder": "docs/05_UI/stitch/16-reports/",
+        "ids": {
+          "16": "041f81aaf75447deb275ea6512beb77e",
+          "16b": "pending (retry 3, model GEMINI_3_8_FLASH)"
+        }
+      }
     }
   ],
   "lessons": [
@@ -1076,7 +1088,8 @@
     "Before showing a screen: every tab/button must have a designed destination, and every number on the screen must add up.",
     "edit_screens often times out client-side but still completes; the new screen appears in get_project screenInstances after ~5 min (list_screens lags longer). Never resend the edit.",
     "One state per screen: combining drag + overflow in one artboard broke column widths and lanes (15c v1).",
-    "update_project(screen_instances) REPLACES the whole canvas list — a partial list removes every other screen from the canvas (screens survive, placements don't). To hide screens: get_project first, send the FULL list with hidden:true on the ones to drop, then verify the response. There is no delete-screen API; hiding is the cleanup."
+    "update_project(screen_instances) REPLACES the whole canvas list — a partial list removes every other screen from the canvas (screens survive, placements don't). To hide screens: get_project first, send the FULL list with hidden:true on the ones to drop, then verify the response. There is no delete-screen API; hiding is the cleanup.",
+    "Repeated edit_screens on the same source can silently fail (16 v1 edits failed 2026-12-04 and -06). If an edit has not landed after ~20 min AND two days later, carry trivial fixes as build notes instead of looping."
   ],
   "palettes_added": {
     "dashboard_kpis": [
