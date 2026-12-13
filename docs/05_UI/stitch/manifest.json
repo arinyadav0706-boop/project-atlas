@@ -1086,6 +1086,42 @@
           "16b": "pending (v2, v3 style)"
         }
       }
+    },
+    {
+      "name": "Dashboards",
+      "number": "17",
+      "status": "in_progress",
+      "brief": "17-dashboards/brief.md",
+      "versions": [
+        {
+          "v": 1,
+          "status": "generating",
+          "title": "SCREEN 17 — Dashboards v1",
+          "base": "Reports v3 (shell/style)"
+        }
+      ],
+      "states": [
+        {
+          "id": "17c",
+          "title": "SCREEN 17c — Dashboards add widget dialog",
+          "status": "generating"
+        },
+        {
+          "id": "17b",
+          "status": "todo",
+          "note": "edit mode"
+        },
+        {
+          "id": "17d",
+          "status": "todo",
+          "note": "read-only + Unavailable widget"
+        },
+        {
+          "id": "17e",
+          "status": "todo",
+          "note": "empty"
+        }
+      ]
     }
   ],
   "lessons": [
