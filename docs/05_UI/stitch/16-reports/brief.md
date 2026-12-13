@@ -21,3 +21,20 @@ Today Tue Nov 17 2026. Sprint 24 Nov 10–21 (active), 62 pts.
 ## States
 - 16 — main.
 - 16b — new project: velocity "No completed sprints yet — velocity appears after your first sprint", burndown "Sprint 1 hasn't started — the burndown begins on its start date", cycle time "Not enough data — no issues reached Done in the last 30 days", status donut with real counts (never fake zeros).
+
+## v3 visual direction (2026-12-13, Arin: "too basic — beautiful, professional, colourful, animated")
+Same four reports and the same real data; only the presentation gets richer. Nothing new is computed except facts already in these reports.
+- **KPI strip on top (4 tiles, duotone 40px icon tiles as on Home v14)** — every number comes from the reports below:
+  Sprint 24 progress **68%** (42 / 62 pts, from burndown) · Average velocity **54 pts** (6 sprints) · Cycle time **3.4 days** (37 issues) · Open issues **98** of 148 (from status breakdown).
+- **Colour:** the validated chart palette in order (#2F7EDA, #F76707, #7950F2, #40C057, #E64980, #15AABF); KPI tiles each take one palette colour as a 12% tint + solid glyph. Cards stay white with 14px radius; colour lives in charts, icons and deltas, never in card backgrounds.
+- **Burndown:** blue gradient area under Remaining, dashed Ideal, today marker pill, end-of-sprint projection shown only as the ideal (no invented forecast). Small "68% done" ring in the card header.
+- **Velocity:** gradient bars (#2F7EDA → #6AA5EB), latest sprint full colour, earlier sprints 70% opacity, avg line with label, value labels.
+- **Status breakdown:** thick donut with rounded segment ends + a 100%-stacked horizontal bar under the legend for the same counts.
+- **Cycle time:** big number with an umber accent ring and the sample size; still a stat, not a chart.
+
+## Motion spec (for the build; Stitch is static)
+- On first paint: cards fade+rise 8px, staggered 60ms; line draws left→right 700ms; bars grow from baseline 500ms staggered 40ms; donut sweeps clockwise 700ms; all ease-out (cubic-bezier(.2,.8,.2,1)).
+- Numbers count up only when their value changes (locked rule) — not on every load.
+- Hover: tooltip with exact value; hovered bar/segment lifts, others dim to 60%.
+- Switching Points/Issues/Hours or sprint: chart morphs 300ms, no full reload.
+- `prefers-reduced-motion`: no draw/grow/sweep; instant render.
