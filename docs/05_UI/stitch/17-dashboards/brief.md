@@ -22,7 +22,7 @@ Widgets (7 of 12):
 3. STAT S "Unassigned" 9 — "no assignee · not Done · 3 projects".
 4. BREAKDOWN M "Open work by status" — To do 112, In progress 74, In review 31 — "not Done · by status · 3 projects".
 5. BREAKDOWN S "By priority" — Highest 9, High 41, Medium 112, Low 55 (= 217, same set as widget 4) — "not Done · by priority · 3 projects".
-6. BREAKDOWN M "Open by assignee" — Priya Sharma 18, Rahul Mehta 15, Arin Yadav 12, Sarah Chen 11, Anil Kumar 9, Rohit Mehra 7, Other 14 — "saved view: Platform bugs".
+6. BREAKDOWN M "Open by assignee" — Priya Sharma 9, Rahul Mehta 7, Arin Yadav 6, Sarah Chen 3 (= 25, same as Workload 18) — "saved view: Platform squad work". (v1 totalled 86 from a bugs view holding 23 bugs, and showed "Other" below 12 groups.)
 7. LIST S "Oldest open bugs" 8 rows (PL-118, MA-204, BA-77 …) — "type = Bug · oldest first · 3 projects".
 
 ## States

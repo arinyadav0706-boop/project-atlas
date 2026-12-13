@@ -71,18 +71,18 @@ still records which version is final.
 | 14 | Timeline | ✅ approved v4 (+14b–14e) | not started | bars, roll-up epics, red conflict arrows, sprint bands, unscheduled tray |
 | 15 | Calendar | ✅ approved | not started | all states: 15b, 15c, 15d |
 | 16 | Reports | ✅ approved | not started | all states: 16b |
-| 17 | Dashboards | 🟡 main approved | not started | left: 17b, 17c, 17d, 17e |
-| 18 | Workload | ⬜ in generation | not started | left: 18b, 18c, 18d, 18e |
-| 19 | Workload people & projects | ⬜ in generation | not started | left: 19b, 19c, 19d |
+| 17 | Dashboards | 🟡 main approved | not started | left: 17b |
+| 18 | Workload | ✅ approved | not started | all states: 18b, 18c, 18d, 18e |
+| 19 | Workload people & projects | ✅ approved | not started | all states: 19b, 19c, 19d |
 | 20 | My team | ⬜ in generation | not started | left: 20b, 20c |
 | 21 | My timesheet | ⬜ in generation | not started | left: 21b, 21c, 21d, 21e, 21f, 21g, 21g2, 21h, 21i |
-| 22 | Project settings | 🟡 main approved | not started | left: 22b, 22c, 22d, 22e, 22f, 22g, 22h, 22i |
-| 23 | Automations + Recurring work | ⬜ in generation | not started | left: 23b, 23c, 23d, 23e, 23f, 23g |
-| 24 | Admin: Organization, Users, Teams | 🟡 main approved | not started | left: 24c, 24d, 24e, 24f, 24g |
+| 22 | Project settings | 🟡 main approved | not started | left: 22c |
+| 23 | Automations + Recurring work | 🟡 main approved | not started | left: 23e |
+| 24 | Admin: Organization, Users, Teams | 🟡 main approved | not started | left: 24c, 24d, 24f, 24g |
 | 25 | Admin: Custom fields, Code, Flags, Audit | 🟡 main approved | not started | left: 25b, 25c, 25d, 25e, 25f, 25g, 25h |
-| 26 | Developer | ⬜ in generation | not started | left: 26b, 26c, 26d, 26e, 26f, 26g |
-| 27 | Profile | ⬜ in generation | not started | left: 27b, 27c, 27d, 27e, 27f |
-| 28 | System states | 🟡 main approved | not started | left: 28c, 28d, 28e, 28f |
+| 26 | Developer | 🟡 main approved | not started | left: 26b, 26c, 26d, 26e, 26f, 26g |
+| 27 | Profile | 🟡 main approved | not started | left: 27b, 27c, 27d, 27e, 27f |
+| 28 | System states | 🟡 main approved | not started | left: 28c, 28d, 28f |
 
 ## Workflow (agreed 2026-11-13)
 1. **Design in Stitch, one screen at a time.** The Stitch canvas is the source of truth. Every version is logged in `manifest.json` (candidate → rejected or approved).

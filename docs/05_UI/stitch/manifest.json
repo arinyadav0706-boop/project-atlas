@@ -1143,12 +1143,22 @@
           "stitchScreenId": "7fd0843b24694fc597d38d1f2e5dcc58",
           "image": "17-dashboards-v2.png"
         },
-        "states": {},
+        "states": {
+          "17c": {
+            "stitchScreenId": "bf3b12ad7eb84a13b1209252d37ee406",
+            "image": "17c-edit-card-dialog.png"
+          },
+          "17d": {
+            "stitchScreenId": "8145ca7a74e644f3972e7223ef2e0d7f",
+            "image": "17d-read-only.png"
+          },
+          "17e": {
+            "stitchScreenId": "20b816f196754e3d930a4a266991fedd",
+            "image": "17e-empty.png"
+          }
+        },
         "remaining": [
-          "17b",
-          "17c",
-          "17d",
-          "17e"
+          "17b"
         ]
       }
     },
@@ -1164,18 +1174,44 @@
           "stitchScreenId": "49002aeb668a4282b9716567de09d4f3",
           "image": "22-general-v1.png"
         },
-        "states": {},
+        "states": {
+          "22b": {
+            "stitchScreenId": "4d9a4a0c213f4af5a2120c6f703bf1e6",
+            "image": "22b-members.png"
+          },
+          "22d": {
+            "stitchScreenId": "ed3bfe1952d0436ea6b0bc60bad843ed",
+            "image": "22d-labels.png"
+          },
+          "22e": {
+            "stitchScreenId": "414a5f99e50c4a8eb6f981a3e414e92e",
+            "image": "22e-components.png"
+          },
+          "22f": {
+            "stitchScreenId": "3b471b103c174c2bb4bf42bd8b79daf9",
+            "image": "22f-custom-fields.png"
+          },
+          "22g": {
+            "stitchScreenId": "3ed031361a58407a93fdc570b427db38",
+            "image": "22g-read-only.png"
+          },
+          "22h": {
+            "stitchScreenId": "11bc94547eff4909a9ec8028681a6ef6",
+            "image": "22h-add-member.png"
+          },
+          "22i": {
+            "stitchScreenId": "dda65b997b1f4af29286b05885fbdeb1",
+            "image": "22i-delete-project.png"
+          }
+        },
         "remaining": [
-          "22b",
-          "22c",
-          "22d",
-          "22e",
-          "22f",
-          "22g",
-          "22h",
-          "22i"
+          "22c"
         ]
-      }
+      },
+      "buildNotes": [
+        "Avatar colours come from the shared avatar component (same person, same colour everywhere); 22e shows paler tints.",
+        "Solid coral confirm buttons need a darker coral for white-text contrast (AA)."
+      ]
     },
     {
       "name": "Admin: Organization, Users, Teams",
@@ -1193,12 +1229,15 @@
           "24b": {
             "stitchScreenId": "9965c08cfc9e49588a3ecb5e8aec2777",
             "image": "24b-users-v1.png"
+          },
+          "24e": {
+            "stitchScreenId": "a92647dd356e462b8b1114981da5c8e6",
+            "image": "24e-teams-v2.png"
           }
         },
         "remaining": [
           "24c",
           "24d",
-          "24e",
           "24f",
           "24g"
         ]
@@ -1244,13 +1283,168 @@
           "28b": {
             "stitchScreenId": "62010d6a428940debf49b31f5a5c2163",
             "image": "28b-error-boundary-v1.png"
+          },
+          "28e": {
+            "stitchScreenId": "668be3cc705a440188a287903da326f0",
+            "image": "28e-toasts.png"
           }
         },
         "remaining": [
           "28c",
           "28d",
-          "28e",
           "28f"
+        ]
+      }
+    },
+    {
+      "name": "Workload",
+      "number": "18",
+      "brief": "18-workload/brief.md",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "ee57e721490241e5bb52f1b311f89286",
+          "image": "18-workload-v2.png"
+        },
+        "states": {
+          "18b": {
+            "stitchScreenId": "11cb16c544bb44de999abe678696ce42",
+            "image": "18b-by-week.png"
+          },
+          "18c": {
+            "stitchScreenId": "8b1a189ebaca4c5db3fa33213f0f0824",
+            "image": "18c-empty-team.png"
+          },
+          "18d": {
+            "stitchScreenId": "d9ae0a51e05a47229e69d4ad3d36f02c",
+            "image": "18d-no-scope.png"
+          },
+          "18e": {
+            "stitchScreenId": "b5134547954f4f2ebf911e4c527cd585",
+            "image": "18e-nobody-has-work.png"
+          }
+        },
+        "remaining": []
+      },
+      "buildNotes": [
+        "Axis label 2 must sit exactly under its dashed line; keep the Platform caption inside the card padding."
+      ]
+    },
+    {
+      "name": "Workload people & projects",
+      "number": "19",
+      "brief": "19-workload-people/brief.md",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "762972a69140485eaafb96b605c2a1ff",
+          "image": "19-workload-people-v2.png"
+        },
+        "states": {
+          "19b": {
+            "stitchScreenId": "2ea04aefe77f4accb9482bfb2118f992",
+            "image": "19b-project-balance.png"
+          },
+          "19c": {
+            "stitchScreenId": "791d9320818245afb4b5a666374edb91",
+            "image": "19c-empty-team.png"
+          },
+          "19d": {
+            "stitchScreenId": "55bff64a3519477d87e4185e383e3b6b",
+            "image": "19d-no-open-issues.png"
+          }
+        },
+        "remaining": []
+      },
+      "buildNotes": [
+        "Mobile App shows one segment for two people because the second person has only unestimated work; tooltip should say so."
+      ]
+    },
+    {
+      "name": "Automations + Recurring work",
+      "number": "23",
+      "brief": "23-automations/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "f47281eec85842d2b1e7fe6682d605b8",
+          "image": "23-automations-v2.png"
+        },
+        "states": {
+          "23b": {
+            "stitchScreenId": "78d749f757e74e5a9708ba55b1c04ee2",
+            "image": "23b-rule-builder.png"
+          },
+          "23c": {
+            "stitchScreenId": "f8bed32ebced4a2ca0940fb585fe18a1",
+            "image": "23c-run-log.png"
+          },
+          "23d": {
+            "stitchScreenId": "a74e6be20b8b4889a511bb5cf49bfcbb",
+            "image": "23d-recurring-work.png"
+          },
+          "23f": {
+            "stitchScreenId": "c6806c470d3f446cb011fbbea9988ec6",
+            "image": "23f-read-only.png"
+          },
+          "23g": {
+            "stitchScreenId": "8f8e6b761e5b4cdf82f3575911ad01f9",
+            "image": "23g-empty.png"
+          }
+        },
+        "remaining": [
+          "23e"
+        ]
+      }
+    },
+    {
+      "name": "Developer",
+      "number": "26",
+      "brief": "26-developer/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "c003942a31f343f9b3117de04e7ae638",
+          "image": "26-developer-v1.png"
+        },
+        "states": {},
+        "remaining": [
+          "26b",
+          "26c",
+          "26d",
+          "26e",
+          "26f",
+          "26g"
+        ]
+      }
+    },
+    {
+      "name": "Profile",
+      "number": "27",
+      "brief": "27-profile/brief.md",
+      "status": "in_progress",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-13",
+        "main": {
+          "stitchScreenId": "e946943fa5354487910414d4e1501654",
+          "image": "27-profile-v1.png"
+        },
+        "states": {},
+        "remaining": [
+          "27b",
+          "27c",
+          "27d",
+          "27e",
+          "27f"
         ]
       }
     }
@@ -1286,7 +1480,8 @@
     "The built-in mcp edit/generate tools time out before Stitch finishes. Call tools/call edit_screens over HTTP directly with a long timeout: it returns the screen id and screenshot in 80-170 s.",
     "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 were fine; we now use 2.",
     "Screens made by direct calls are not placed on the canvas. Add them with a full-list update_project (id + sourceScreen + x/y/width/height), then verify nothing was lost.",
-    "Before resending a timed-out request, check list_screens for the title: it may have landed late."
+    "Before resending a timed-out request, check list_screens for the title: it may have landed late.",
+    "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 are steady; use 3."
   ],
   "palettes_added": {
     "dashboard_kpis": [
@@ -1346,6 +1541,6 @@
     ]
   },
   "queue": {
-    "note": "Generation runs through direct HTTP calls to the Stitch MCP (see lessons). At most 2 in parallel."
+    "note": "Generation runs through direct HTTP calls to the Stitch MCP (see lessons). At most 3 in parallel."
   }
 }

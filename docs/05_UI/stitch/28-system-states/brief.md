@@ -22,7 +22,7 @@ Every artboard sits inside the normal shell (64px rail, top bar with pill search
   5. Search — "No results for "webhok"." — helper "Type at least 2 characters to search." — no action.
   6. Issues — "Nothing matches this filter" — "Try widening the filter, or clear it to see everything." — no button (shipped).
 - Toasts (stacked bottom-right, newest on top): success "Project archived" · Undo; warning "3 updated · 1 unchanged · 1 couldn't be changed" with "PL-139: …" (stays 10 s); error (OCC copy above); info "Some assignment notifications were skipped to avoid flooding inboxes."
-- Read-only: Sarah Chen, Viewer on Platform (a Viewer can still be an assignee, 04_issues BR-3), Board Sprint 24 (same cards as 07: PL-142, PL-145, PL-131…), tooltip on PL-145 "View only — ask a project lead for Member access to move issues."
+- Read-only: Sarah Chen, Viewer on Platform (a Viewer can still be an assignee, 04_issues BR-3), Board Sprint 24 (same cards as 07: PL-142, PL-145, PL-131…), tooltip "View only — ask a project lead for Member access to move issues."
 
 ## States
 - 28 — 404 inside the shell: abstract soft-blue rounded shapes (no characters) above the copy, "Back to home" pill.
@@ -30,7 +30,7 @@ Every artboard sits inside the normal shell (64px rail, top bar with pill search
 - 28c — Empty states set: the six cards above in a 3×2 grid.
 - 28d — Loading skeletons: KPI strip (4 tiles), table (header row + 8 rows), board (4 columns × 3 cards), chart card (title + bars) — rounded pills.
 - 28e — Toasts: the four toasts over the Issues workspace (13), page not dimmed.
-- 28f — Read-only Board for a Viewer: no grips, no "+ Create issue", "View only" pill in header, tooltip open on PL-145.
+- 28f — Read-only Board for a Viewer: no grips, no "+ Create issue", "View only" pill in header, tooltip shown in free space under the In Review column (on the dragged card PL-134) so it covers no other card.
 
 ## v3 visual direction
 - Illustrations are flat rounded shapes in the palette (#2F7EDA, #6AA5EB, #EAF2FC) only; no characters, no gradients outside functional blue.
