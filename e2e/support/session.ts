@@ -53,7 +53,7 @@ export async function authenticate(
   await page.goto("/sign-in");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: /sign in with email/i }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   // A refused sign-in redirects back with ?error=, which would otherwise be
   // saved as an empty session and fail later in a much less obvious place.

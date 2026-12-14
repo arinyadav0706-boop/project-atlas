@@ -3,34 +3,15 @@ import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
 import { env, getAllowedEmailDomains } from "@/shared/lib/env";
+import { clientIp } from "@/shared/lib/rate-limit";
 import { UserRepository } from "@/features/authentication/repositories/user.repository";
-import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { SignInService } from "@/features/authentication/services/sign-in.service";
+import { signInErrorPath } from "@/features/authentication/types/sign-in-errors";
 import { credentialsSchema } from "@/features/authentication/validation/credentials.schema";
-import { checkRateLimit, clientIp, RateLimitRules } from "@/shared/lib/rate-limit";
-import { canAutoProvisionSsoUser } from "@/features/authentication/services/provisioning";
 
 // ADR-0003 (SSO-first, password fallback) + ADR-0005 (deferred, config-
 // driven domain restriction). See docs/02_Modules/01_authentication.md.
-
-function emailDomain(email: string): string {
-  return email.split("@")[1]?.toLowerCase() ?? "";
-}
-
-async function rejectAndLog(reason: string, email: string) {
-  const org = await UserRepository.findDefaultOrganization();
-  if (org) {
-    await AuditLogService.record({
-      organizationId: org.id,
-      actorId: null,
-      action: reason,
-      entityType: "User",
-      entityId: email,
-    });
-  }
-  return false;
-}
 
 export const authConfig: NextAuthConfig = {
   // F2 (ADR-0029): the per-request recheck in getActor is the primary revocation
@@ -64,81 +45,33 @@ export const authConfig: NextAuthConfig = {
         const parsed = credentialsSchema.safeParse(rawCredentials);
         if (!parsed.success) return null;
 
-        // Rate-limit brute force / password spraying by IP+email BEFORE any DB
-        // lookup or bcrypt compare (ADR-0028). Exceeding the bucket fails like
-        // any invalid credential — no signal that the account exists.
-        const ip = request?.headers ? clientIp(request.headers) : "unknown";
-        const identifier = `${ip}:${parsed.data.email.toLowerCase()}`;
-        const { allowed } = await checkRateLimit(
-          "auth",
-          identifier,
-          RateLimitRules.authAttempt,
-        );
-        if (!allowed) {
-          await rejectAndLog("SIGNIN_RATE_LIMITED", parsed.data.email);
-          return null;
-        }
-
-        const user = await UserRepository.findByEmail(parsed.data.email);
-        if (!user || !user.passwordHash || !user.isActive) return null;
-
-        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
-        if (!valid) return null;
-
-        return { id: user.id, email: user.email, name: user.name };
+        return SignInService.checkPassword({
+          ...parsed.data,
+          ip: request?.headers ? clientIp(request.headers) : "unknown",
+        });
       },
     }),
   ],
   callbacks: {
     async signIn({ user, account }) {
-      if (!user.email) return false;
-
-      const allowedDomains = getAllowedEmailDomains();
-      if (allowedDomains.length > 0 && !allowedDomains.includes(emailDomain(user.email))) {
-        return rejectAndLog("SIGNIN_REJECTED_DOMAIN", user.email);
-      }
-
-      let dbUser = await UserRepository.findByEmail(user.email);
-
-      if (!dbUser && account?.provider !== "credentials") {
-        // F6: auto-provision a NEW SSO identity only when its domain is
-        // explicitly trusted. With no allowlist set, SSO is invite-only —
-        // fail closed rather than silently admit any Google/MS account.
-        if (!canAutoProvisionSsoUser(user.email, allowedDomains)) {
-          return rejectAndLog("SIGNIN_REJECTED_NO_PROVISIONING", user.email);
-        }
-        const org = await UserRepository.findDefaultOrganization();
-        if (!org) return false;
-        dbUser = await UserRepository.createFromProvider({
-          organizationId: org.id,
+      const refusal = await SignInService.admit(
+        {
           email: user.email,
-          name: user.name ?? user.email,
-          avatarUrl: user.image,
-        });
-      }
-
-      if (!dbUser) return false;
-
-      if (!dbUser.isActive) {
-        return rejectAndLog("SIGNIN_REJECTED_DEACTIVATED", user.email);
-      }
-
-      if (account && account.provider !== "credentials") {
-        const existingLink = await UserRepository.findAuthAccount(
-          account.provider === "google" ? "GOOGLE" : "MICROSOFT_ENTRA",
-          account.providerAccountId,
-        );
-        if (!existingLink) {
-          await UserRepository.linkAuthAccount(
-            dbUser.id,
-            account.provider === "google" ? "GOOGLE" : "MICROSOFT_ENTRA",
-            account.providerAccountId,
-          );
-        }
-      }
-
-      await UserRepository.updateLastLogin(dbUser.id);
-      return true;
+          name: user.name,
+          image: user.image,
+          sso:
+            account && account.provider !== "credentials"
+              ? {
+                  provider: account.provider === "google" ? "GOOGLE" : "MICROSOFT_ENTRA",
+                  providerAccountId: account.providerAccountId,
+                }
+              : undefined,
+        },
+        getAllowedEmailDomains(),
+      );
+      // Returning `false` would send the person to Auth.js's own error page,
+      // with no reason on it (BR-7).
+      return refusal ? signInErrorPath(refusal) : true;
     },
 
     async jwt({ token, user, trigger }) {
@@ -178,6 +111,7 @@ export const authConfig: NextAuthConfig = {
   },
   pages: {
     signIn: "/sign-in",
+    error: "/sign-in",
   },
 };
 

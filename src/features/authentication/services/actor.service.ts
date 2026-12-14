@@ -40,6 +40,15 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   };
 });
 
+// Somebody deactivated in the middle of a session lands on the sign-in page with
+// a session that no longer works. This is how that page can say why (BR-4).
+export async function isSessionDeactivated(): Promise<boolean> {
+  const session = await getSession();
+  if (!session?.user?.id) return false;
+  const state = await UserRepository.findActorState(session.user.id);
+  return state?.isActive === false;
+}
+
 // The standard guard for authenticated Route Handlers: resolve the caller or
 // fail with 401. Because it funnels through getActor, every caller inherits the
 // F2 revocation/role recheck for free — a route physically cannot forget it.

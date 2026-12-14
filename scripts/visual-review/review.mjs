@@ -51,7 +51,7 @@ async function capture() {
       await page.goto(`${BASE_URL}/sign-in`, { timeout: 120_000 });
       await page.locator("#email").fill(LOGIN.email);
       await page.locator("#password").fill(LOGIN.password);
-      await page.getByRole("button", { name: /sign in with email/i }).click();
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await page.waitForURL(/\/home/, { timeout: 120_000 });
       await ctx.storageState({ path: STATE });
     }

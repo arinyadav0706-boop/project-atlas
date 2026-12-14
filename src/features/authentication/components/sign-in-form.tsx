@@ -1,0 +1,201 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import {
+  signInWithCredentials,
+  signInWithGoogle,
+  signInWithMicrosoft,
+} from "@/features/authentication/api/sign-in-actions";
+import { credentialsSchema } from "@/features/authentication/validation/credentials.schema";
+import { GoogleIcon, MicrosoftIcon } from "@/shared/components/brand/provider-icons";
+import { Button } from "@/shared/components/ui/button";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { Input } from "@/shared/components/ui/input";
+import { toast } from "@/shared/lib/toast";
+
+const FIELD = "h-11 rounded-full px-4 text-body";
+const LINK =
+  "rounded-chip font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+// The email of the last try. A refusal changes the address, and Next builds the
+// page again for it, so nothing kept inside the form would survive.
+let lastTriedEmail = "";
+
+/** Every way to sign in: Google, Microsoft, or a work email and password. */
+export function SignInForm({ refused }: { refused: boolean }) {
+  // Coming Back from Google can restore this page exactly as it was left, with a
+  // button still spinning. Starting the forms again clears that.
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setVisit((n) => n + 1);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  return (
+    <div key={visit}>
+      <div className="space-y-2.5">
+        <form action={signInWithGoogle}>
+          <ProviderButton icon={<GoogleIcon className="size-[18px]" />} label="Continue with Google" />
+        </form>
+        <form action={signInWithMicrosoft}>
+          <ProviderButton
+            icon={<MicrosoftIcon className="size-[18px]" />}
+            label="Continue with Microsoft"
+          />
+        </form>
+      </div>
+
+      <div className="my-4 flex items-center gap-3 text-meta font-medium text-muted-foreground">
+        <span className="h-px flex-1 bg-border" aria-hidden />
+        or
+        <span className="h-px flex-1 bg-border" aria-hidden />
+      </div>
+
+      <PasswordForm refused={refused} />
+    </div>
+  );
+}
+
+function ProviderButton({ icon, label }: { icon: React.ReactNode; label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button
+      type="submit"
+      variant="outline"
+      loading={pending}
+      className="h-11 w-full gap-3 text-body"
+    >
+      {!pending && icon}
+      {label}
+    </Button>
+  );
+}
+
+function PasswordForm({ refused }: { refused: boolean }) {
+  // The email stays after a wrong password, and the password goes. Only after a
+  // refusal, so signing out does not show the next person who was here. Not a
+  // controlled field, which could wipe what the browser filled in before React
+  // started.
+  const [sentEmail, setSentEmail] = useState(() => (refused ? lastTriedEmail : ""));
+  // Used once, so it can't turn up in front of somebody else later.
+  useEffect(() => {
+    lastTriedEmail = "";
+  }, []);
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    const parsed = credentialsSchema.safeParse(
+      Object.fromEntries(new FormData(event.currentTarget)),
+    );
+    if (parsed.success) {
+      lastTriedEmail = parsed.data.email;
+      setSentEmail(parsed.data.email);
+      setErrors({});
+      return;
+    }
+    // Stops the server action too, so nothing is sent.
+    event.preventDefault();
+    const { email: [emailError] = [], password: [passwordError] = [] } =
+      parsed.error.flatten().fieldErrors;
+    setErrors({ email: emailError, password: passwordError });
+    (emailError ? emailRef : passwordRef).current?.focus();
+  }
+
+  return (
+    // `noValidate`: our own messages instead of the browser's bubbles.
+    <form action={signInWithCredentials} onSubmit={onSubmit} noValidate className="space-y-3">
+      <div>
+        <label htmlFor="email" className="mb-1.5 block text-label font-semibold text-foreground">
+          Work email
+        </label>
+        <Input
+          ref={emailRef}
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="name@company.com"
+          defaultValue={sentEmail}
+          onChange={() => setErrors((prev) => ({ ...prev, email: undefined }))}
+          aria-invalid={errors.email ? true : undefined}
+          aria-describedby={errors.email ? "email-error" : undefined}
+          className={FIELD}
+        />
+        <FieldError id="email-error">{errors.email}</FieldError>
+      </div>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-3">
+          <label htmlFor="password" className="text-label font-semibold text-foreground">
+            Password
+          </label>
+          <button
+            type="button"
+            onClick={() => toast.info("Password resets are handled by your workspace administrator.")}
+            className={`text-label ${LINK}`}
+          >
+            Forgot password?
+          </button>
+        </div>
+        <div className="relative">
+          <Input
+            ref={passwordRef}
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            onChange={() => setErrors((prev) => ({ ...prev, password: undefined }))}
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? "password-error" : undefined}
+            className={`${FIELD} pr-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((shown) => !shown)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            {showPassword ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+          </button>
+        </div>
+        <FieldError id="password-error">{errors.password}</FieldError>
+      </div>
+
+      <SubmitButton />
+    </form>
+  );
+}
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" loading={pending} className="!mt-5 h-11 w-full text-body">
+      Sign in
+      {!pending && <ArrowRight className="size-[18px]" aria-hidden />}
+    </Button>
+  );
+}
+
+export function AskAdmin() {
+  return (
+    <p className="mt-5 text-center text-body text-muted-foreground">
+      Need access?{" "}
+      <button
+        type="button"
+        onClick={() => toast.info("New accounts are created by your workspace administrator.")}
+        className={LINK}
+      >
+        Ask your EAGLES admin
+      </button>
+    </p>
+  );
+}

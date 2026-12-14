@@ -139,9 +139,12 @@ const config: Config = {
       },
       keyframes: {
         sheen: { from: { backgroundPosition: "130% 0" }, to: { backgroundPosition: "-70% 0" } },
+        // `translate`, not `transform`, so a tilted card keeps its tilt.
+        float: { "50%": { translate: "0 var(--float)" } },
       },
       animation: {
         sheen: "sheen 1.2s linear infinite",
+        float: "float 8s ease-in-out infinite",
       },
       fontFamily: {
         sans: [
