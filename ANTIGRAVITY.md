@@ -5,6 +5,10 @@
 > **Aesthetic Mandate:** Modern Enterprise Workflow Management System designed as if **Google and Apple collaborated**.  
 > **Guiding Principle:** **Strict Presentation-Layer Masking.** Never touch backend core functionality, databases, services, or APIs.
 
+> **Superseded in part (2026-12-14).** [DESIGN.md](DESIGN.md) v3 replaces every colour, size, corner radius and shell
+> measurement in this file. Screens are now built by `docs/05_UI/08_Implementation_Plan.md`, which also allows API
+> additions in their own commits, docs first.
+
 ---
 
 ## 1. Executive Mandate

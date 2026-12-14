@@ -41,11 +41,9 @@ Naming in Stitch: `SCREEN NN — Name vN` (states: `SCREEN NN — Name · Error`
 Stitch HTML is a *visual reference*, not code to paste. It uses its own Tailwind classes and invented markup.
 We build in this order:
 
-1. **Tokens first (once)**: map DESIGN.md v2 into `src/app/globals.css` CSS variables and `tailwind.config.ts`
-   (colours, module accents, radii 12/16/20/24/28/pill, shadows, Google Sans Flex/Inter).
-   Every screen inherits this.
-2. **Primitives**: update `src/shared/components/ui/*` (Button pill, Input pill, Card 24px, StatTile, Badge, Tabs,
-   SegmentedControl, Drawer 28px, Toast) so they look like the approved screens.
+1. **Tokens first (once)**: the values in [DESIGN.md](../../../DESIGN.md) v3 go into `src/app/globals.css` and
+   `tailwind.config.ts`. Every screen inherits this.
+2. **Primitives**: update `src/shared/components/ui/*` so they look like the approved screens.
 3. **Shell from Home (02)**: `sidebar.tsx`, `top-bar.tsx`, `PageHeader`; then every page inherits it.
 4. **Screen by screen**: for each approved folder, Claude Code / Antigravity reads `brief.md`, the PNGs and the
    `buildNotes` in `manifest.json` and rebuilds the layout with existing feature components and primitives, wired to the existing

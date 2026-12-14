@@ -34,3 +34,36 @@ place — supersede it with a new numbered ADR that links back.
 | [0025](0025-navigation-two-rail-registry.md) | Navigation — Registry-Driven Two-Rail Sidebar | Accepted |
 | [0026](0026-issue-hierarchy-epic.md) | Issue Hierarchy — Single-Level Epic → Child, Detach-on-Delete | Accepted |
 | [0027](0027-profile-self-service-account.md) | Profile — Self-Service Account Settings on the Existing User Row | Accepted |
+| [0028](0028-rate-limiting.md) | Rate limiting (DB-backed, portable) | Accepted |
+| [0029](0029-session-revocation.md) | Session revocation via per-request state recheck | Accepted |
+| [0030](0030-time-tracking.md) | Time tracking model (estimate + work logs) | Accepted |
+| [0031](0031-org-team-model.md) | Org / Team model (people axis, matrix org) | Accepted |
+| [0032](0032-manager-visibility.md) | Manager visibility (a third authorization axis) | Accepted |
+| [0033](0033-demo-seed-data.md) | Demo / seed data as a single deletable organization | Accepted |
+| [0034](0034-workload-model.md) | Workload measured as remaining effort against a weekly reference | Accepted |
+| [0035](0035-workload-time-phasing.md) | Time-phased workload (the people × weeks grid) | Accepted |
+| [0036](0036-charting-library.md) | Apache ECharts is the single charting standard | Accepted |
+| [0037](0037-sprint-burndown.md) | Sprint burndown — replaying history we actually have | Accepted |
+| [0038](0038-mentions-and-threads.md) | Mentions, participation, and comment threads | Accepted |
+| [0039](0039-next16-react19-upgrade.md) | Next 16 / React 19, and a version policy so this is the last forced one | Accepted |
+| [0040](0040-saved-views-and-cross-project-queries.md) | Saved views and cross-project issue queries | Accepted |
+| [0041](0041-bulk-edit.md) | Bulk edit: partial success, and no per-issue version | Accepted |
+| [0042](0042-custom-fields.md) | Custom fields: an org library, per-project enablement, typed EAV | Accepted |
+| [0043](0043-custom-field-filtering.md) | Filtering by custom fields | Accepted |
+| [0044](0044-dashboards.md) | Dashboards | Accepted |
+| [0045](0045-subtasks.md) | Subtasks: a second hierarchy level, Jira's model | Accepted |
+| [0046](0046-issue-dependencies.md) | Issue Dependencies: typed links, one cycle rule, warn-don't-block | Accepted |
+| [0047](0047-timeline.md) | Timeline: a start date, a bounded axis, and conflicts nobody else shows free | Accepted |
+| [0048](0048-calendar.md) | Calendar | Accepted |
+| [0049](0049-custom-statuses-and-workflow.md) | Custom statuses and workflow | Accepted |
+| [0050](0050-automations.md) | Automations | Accepted |
+| [0051](0051-recurring-issues.md) | Recurring issues | Accepted |
+| [0052](0052-public-api-and-webhooks.md) | Public REST API and webhooks | Accepted |
+| [0053](0053-code-integration.md) | Code integration (GitLab first, provider-agnostic) | Accepted |
+| [0054](0054-backfill-and-provider-auth.md) | Backfill, and authenticating to the git host | Accepted |
+| [0055](0055-v1-v2-ui-transition.md) | Shipping the V2 UI without forking the product | Superseded by 0060 |
+| [0056](0056-time-reporting.md) | Time reporting for HR: who logged what, against what capacity | Proposed; section 4 superseded by 0059 |
+| [0057](0057-home-personal-work-dashboard.md) | Home becomes a personal work dashboard (supersedes ADR-0012's frozen section set) | Accepted |
+| [0058](0058-unify-ui-branches-on-main.md) | One UI on `main` — this branch's design system, main's pages | Accepted |
+| [0059](0059-timesheets-and-activities.md) | Weekly timesheets, org-defined activities, and approval | Accepted |
+| [0060](0060-ui-rollout-local-branches.md) | Roll out the new UI from local branches, without a flag | Accepted |

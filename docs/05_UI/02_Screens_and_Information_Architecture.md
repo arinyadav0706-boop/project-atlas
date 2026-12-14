@@ -83,19 +83,10 @@ graph TB
 | Avatars | `avatar` |
 | Data tables (admin user list, reports) | `table` |
 
-## 5. Theming Tokens (implements `01_UI_Design_Principles.md §2-3`)
+## 5. Theming Tokens
 
-| Token | Light (default) value |
-|---|---|
-| `--background` | `#FFFFFF` |
-| `--surface` (cards/panels) | `#FAFAFA` |
-| `--foreground` (primary text) | `#1D1D1F` |
-| `--border` | `#E5E5EA` |
-| `--accent` (primary actions/links/focus) | single brand accent — exact hex to be chosen by founders before Phase 3 (placeholder: `#0A84FF`, Apple's system blue, until a brand color is confirmed) |
-| Status colors | small, distinct set for `TODO`/`IN_PROGRESS`/`IN_REVIEW`/`DONE` — muted, never a full-bleed background fill (Design Principles §2) |
-
-Dark-mode token values are deferred to when/if dark mode is actually built
-(secondary priority per Design Principles §2).
+Token values, light and dark, are in [DESIGN.md](../../DESIGN.md). The brand
+blue is `#2F7EDA`; the Apple blue placeholder is gone.
 
 ## 6. Open Items Before Phase 3
 

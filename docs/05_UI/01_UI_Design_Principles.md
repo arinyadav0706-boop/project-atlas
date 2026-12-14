@@ -9,6 +9,10 @@ inferred per-screen.
 
 ---
 
+> **Values moved (2026-12-14).** Colours, sizes, corners and the shell are now
+> stated only in [DESIGN.md](../../DESIGN.md) v3. Where a value below differs,
+> DESIGN.md wins. The principles and the reasons here still apply.
+
 ## 1. Direction
 
 **Apple-level polish, not Jira/Atlassian-level density.** The bar is: does

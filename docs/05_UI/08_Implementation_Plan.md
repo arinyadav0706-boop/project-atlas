@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 has not started.
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 in progress since 2026-12-14 on `feat/ui-step-1-base`.
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -53,7 +53,7 @@ For each module:
 
 ADR-0055 proposed a per-user on/off flag for the new UI. It was never built: the flag isn't in the registry, and `feature_flags` can only store one value per organization, so per-user switching needs a migration.
 
-**Decided:** no flag. One short local branch per module, merged into a local integration branch. `main` stays as it is until Arin decides to release. This is simpler, and it fits because we aren't live yet. The cost is that urgent production fixes must be merged into the integration branch too. A short new ADR supersedes ADR-0055 before step 1.
+**Decided:** no flag. One short local branch per module, merged into a local integration branch. `main` stays as it is until Arin decides to release. This is simpler, and it fits because we aren't live yet. The cost is that urgent production fixes must be merged into the integration branch too. Recorded in [ADR-0060](../11_ADR/0060-ui-rollout-local-branches.md), which supersedes ADR-0055.
 
 ## 3. Step 0: fix what was wrong (done 2026-12-14)
 

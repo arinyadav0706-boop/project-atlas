@@ -111,10 +111,13 @@ One meaning per colour across the product:
 
 | Meaning | Token |
 |---|---|
-| Neutral / default series | `accent` |
+| Default series, in progress | `brand` |
+| Several series | the six category colours, in DESIGN.md order |
+| In review | `cat-violet` |
 | Good, complete, healthy | `success` |
-| Needs attention, over capacity, overdue | `destructive` |
-| Warning / in review / approaching a limit | `warning` |
+| Needs attention, over capacity, overdue | `danger` |
+| Warning, approaching a limit | `warning` |
+| To do, ideal line | `neutral` |
 | Absent, unknown, unestimated | `muted-foreground` at reduced opacity, plus a text label |
 
 Sequential intensities (heat grid) use a single hue's opacity ramp — never a

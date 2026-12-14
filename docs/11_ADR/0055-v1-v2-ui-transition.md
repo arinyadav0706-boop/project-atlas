@@ -1,6 +1,6 @@
 # ADR-0055 — Shipping the V2 UI without forking the product
 
-- **Status:** PROPOSED — awaiting approval. **No branches have been created.**
+- **Status:** Superseded by [ADR-0060](0060-ui-rollout-local-branches.md) (2026-12-14). Never approved or built.
 - **Date:** 2026-09-02
 - **Supersedes:** nothing
 - **Related:** `docs/05_UI/04_Modernization_Audit.md`,
