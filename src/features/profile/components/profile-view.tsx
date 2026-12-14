@@ -37,6 +37,9 @@ function initialsOf(name: string): string {
 export function ProfileView({ profile }: { profile: ProfileDto }) {
   const router = useRouter();
   const { update: updateSession } = useSession();
+  // The argument matters: without one Auth.js only re-reads the current session,
+  // and the server never reloads the name and avatar.
+  const refreshSession = () => updateSession({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(profile.name);
@@ -65,7 +68,7 @@ export function ProfileView({ profile }: { profile: ProfileDto }) {
       setName(updated.name);
       // Refresh the JWT-backed session so the top bar reflects the new name
       // (ADR-0027), then re-render server components reading the User row.
-      await updateSession();
+      await refreshSession();
       router.refresh();
       toast.success("Name updated.");
     } catch (error) {
@@ -117,7 +120,7 @@ export function ProfileView({ profile }: { profile: ProfileDto }) {
       }
       const updated = (await response.json()) as ProfileDto;
       setAvatarUrl(updated.avatarUrl);
-      await updateSession();
+      await refreshSession();
       router.refresh();
       toast.success("Avatar updated.");
     } catch (error) {
@@ -133,7 +136,7 @@ export function ProfileView({ profile }: { profile: ProfileDto }) {
     try {
       const updated = await apiRequest<ProfileDto>("/api/users/me/avatar", { method: "DELETE" });
       setAvatarUrl(updated.avatarUrl);
-      await updateSession();
+      await refreshSession();
       router.refresh();
       toast.success("Avatar removed.");
     } catch (error) {

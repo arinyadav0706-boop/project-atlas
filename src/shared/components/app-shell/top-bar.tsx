@@ -24,7 +24,7 @@ export function TopBar({
 }) {
   // Prefer the live client session over the server-rendered props so a profile
   // edit (name/avatar) reflects here immediately after the page calls
-  // useSession().update() — no re-login, no full navigation (ADR-0027). The
+  // useSession().update({}) — no re-login, no full navigation (ADR-0027). The
   // props are the SSR fallback for the first paint before the session loads.
   const { data: session } = useSession();
   const name = session?.user?.name ?? userName;

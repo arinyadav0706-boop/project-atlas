@@ -91,7 +91,8 @@ from the top-bar account menu ("Profile"). A single settings page:
   informational, mirroring what an ADMIN sees, so a user understands their own
   access without being able to change it (BR-3).
 
-On save the client refreshes its session (`useSession().update()`) so the
+On save the client refreshes its session (`useSession().update({})`; without an
+argument Auth.js does not re-read the user) so the
 top-bar name/avatar update immediately without a re-login (ADR-0027) — the rest
 of the app already reads live from the `User` row.
 

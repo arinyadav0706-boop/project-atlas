@@ -51,7 +51,7 @@ so the top bar updates without a re-login.
   - Avatars stay portable (StorageAdapter) and tenant-safe (org-scoped proxy,
     F-1), reusing the exact seam attachments already proved.
   - Edits propagate everywhere for free — one `User` row, no denormalized copies
-    (AC-1) — and the top bar refreshes via `useSession().update()`.
+    (AC-1) — and the top bar refreshes via `useSession().update({})`.
 - **Negative / trade-offs accepted:**
   - The avatar proxy re-reads bytes per request (no CDN/signed URL yet); fine at
     this scale, and the ADR-0017 signed-URL seam is the documented upgrade path.

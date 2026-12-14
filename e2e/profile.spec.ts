@@ -18,6 +18,12 @@ const PNG_1PX = Buffer.from(
   "base64",
 );
 
+// Other specs look for "Kavya Iyer", so put the name back even when a test fails.
+test.afterEach(async ({ page }) => {
+  const res = await page.request.patch("/api/users/me", { data: { name: "Kavya Iyer" } });
+  expect(res.ok()).toBe(true);
+});
+
 test("save name via button and flip notifications instantly; both persist", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await page.goto("/profile");
@@ -31,6 +37,8 @@ test("save name via button and flip notifications instantly; both persist", asyn
   await page.getByLabel("Name", { exact: true }).fill(newName);
   await page.getByRole("button", { name: /save changes/i }).click();
   await expect(page.getByText(/name updated/i)).toBeVisible({ timeout: 15000 });
+  // The top bar follows without a reload (ADR-0027).
+  await expect(page.locator("header").getByText(newName)).toBeVisible({ timeout: 15000 });
 
   // The notifications switch is its own save — flipping it persists immediately,
   // no button press.
@@ -69,4 +77,5 @@ test("upload and remove an avatar", async ({ page }) => {
   // Remove it.
   await page.getByRole("button", { name: /remove avatar/i }).click();
   await expect(page.getByText(/avatar removed/i)).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('header img[src*="/avatar"]')).toHaveCount(0, { timeout: 15000 });
 });
