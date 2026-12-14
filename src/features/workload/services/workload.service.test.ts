@@ -321,6 +321,7 @@ describe("drill-in scope (BR-11)", () => {
   beforeEach(() => {
     repo.userInOrg.mockResolvedValue({ id: "u1" } as never);
     repo.memberUserIdsByTeams.mockResolvedValue([{ userId: "u1" }] as never);
+    repo.openEstimatesForUser.mockResolvedValue([] as never);
     repo.openIssuesForUserDetailed.mockResolvedValue([] as never);
   });
 
@@ -349,6 +350,10 @@ describe("drill-in scope (BR-11)", () => {
   });
 
   it("orders issues by remaining effort, most first", async () => {
+    repo.openEstimatesForUser.mockResolvedValue([
+      { id: "i1", estimateMinutes: 60 },
+      { id: "i2", estimateMinutes: 900 },
+    ] as never);
     repo.openIssuesForUserDetailed.mockResolvedValue([
       {
         id: "i1", key: "A-1", title: "small", type: "TASK", status: "TODO", priority: "LOW",

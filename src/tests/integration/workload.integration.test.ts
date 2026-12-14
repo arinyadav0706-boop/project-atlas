@@ -259,6 +259,20 @@ describe("drill-in (BR-11)", () => {
     expect(issues[0]!.projectName).toBe("Beta");
   });
 
+  it("never leaves out the largest issue when there are more than 50", async () => {
+    const s = await seed("wx");
+    for (let n = 0; n < 50; n++) {
+      const small = await s.issue({ projectId: s.alpha.id, key: `A-${n}`, assigneeId: s.ana.id, estimateMinutes: 60 });
+      await prisma.issue.update({ where: { id: small.id }, data: { priority: "HIGHEST" } });
+    }
+    const big = await s.issue({ projectId: s.beta.id, key: "B-BIG", assigneeId: s.ana.id, estimateMinutes: 4800 });
+    await prisma.issue.update({ where: { id: big.id }, data: { priority: "LOWEST" } });
+
+    const issues = await WorkloadService.getUserIssues(s.mgrActor, s.ana.id);
+    expect(issues).toHaveLength(50);
+    expect(issues[0]!.key).toBe("B-BIG");
+  });
+
   it("404s a person outside the manager's scope", async () => {
     const s = await seed("wo");
     await expect(

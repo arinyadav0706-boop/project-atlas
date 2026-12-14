@@ -33,9 +33,9 @@ import type {
 // (BR-8).
 
 const DRILL_IN_LIMIT = 50;
-// A safety bound on one person's open issues; above it Home says the totals
-// are a floor rather than reading an unbounded list.
-const MY_QUEUE_CAP = 500;
+// A safety bound on one person's open issues, for totalling (Home, which says
+// when the totals are a floor) and for ranking (the drill-in).
+const PERSON_QUEUE_CAP = 500;
 
 // Four week columns, fixed (ADR-0035 §3). Twelve would be quarter-planning
 // nobody has asked for, on a page that is already dense.
@@ -447,17 +447,34 @@ export const WorkloadService = {
   async getUserIssues(actor: Actor, userId: string): Promise<WorkloadIssueDto[]> {
     await this.assertCanSeeUser(actor, userId);
 
-    const issues = await WorkloadRepository.openIssuesForUserDetailed(
+    // Rank first, cut second. Remaining effort needs logged time, which the
+    // issue query can't sort by, so taking 50 there by priority could leave out
+    // the largest piece of work a person has.
+    const open = await WorkloadRepository.openEstimatesForUser(
       userId,
       actor.organizationId,
-      DRILL_IN_LIMIT,
+      PERSON_QUEUE_CAP,
     );
-    if (issues.length === 0) return [];
-
-    const grouped = await WorkloadRepository.loggedByIssue(issues.map((i) => i.id));
+    if (open.length === 0) return [];
+    const grouped = await WorkloadRepository.loggedByIssue(open.map((i) => i.id));
     const loggedByIssue = new Map(grouped.map((g) => [g.issueId, g._sum.minutes ?? 0]));
+    const top = open
+      .map((i) => ({
+        id: i.id,
+        remaining: remainingMinutes(i.estimateMinutes, loggedByIssue.get(i.id) ?? 0),
+      }))
+      .sort((a, b) => b.remaining - a.remaining)
+      .slice(0, DRILL_IN_LIMIT);
 
-    return issues
+    const rows = await WorkloadRepository.openIssuesForUserDetailed(
+      userId,
+      actor.organizationId,
+      top.map((i) => i.id),
+    );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+
+    return top
+      .flatMap((t) => byId.get(t.id) ?? [])
       .map((i) => {
         const logged = loggedByIssue.get(i.id) ?? 0;
         return {
@@ -475,8 +492,7 @@ export const WorkloadService = {
           remainingMinutes: remainingMinutes(i.estimateMinutes, logged),
           dueDate: i.dueDate ? i.dueDate.toISOString() : null,
         };
-      })
-      .sort((a, b) => b.remainingMinutes - a.remainingMinutes);
+      });
   },
 
   // The caller's own queue, for Home (02_home.md BR-17). Always allowed — it is
@@ -484,10 +500,10 @@ export const WorkloadService = {
   async getMyQueue(actor: Actor): Promise<PersonalWorkloadDto> {
     const [week, issues, scope] = await Promise.all([
       workingWeekFor(actor.organizationId),
-      WorkloadRepository.openEstimatesForUser(actor.userId, actor.organizationId, MY_QUEUE_CAP + 1),
+      WorkloadRepository.openEstimatesForUser(actor.userId, actor.organizationId, PERSON_QUEUE_CAP + 1),
       resolveScope(actor),
     ]);
-    const counted = issues.slice(0, MY_QUEUE_CAP);
+    const counted = issues.slice(0, PERSON_QUEUE_CAP);
     const grouped = counted.length
       ? await WorkloadRepository.loggedByIssue(counted.map((i) => i.id))
       : [];
@@ -504,7 +520,7 @@ export const WorkloadService = {
       weeksOfWork: weeks,
       status: workloadStatus(weeks, counted.length),
       workingWeek: toWorkingWeekDto(week),
-      truncated: issues.length > MY_QUEUE_CAP,
+      truncated: issues.length > PERSON_QUEUE_CAP,
       canViewTeam: scope === null || scope.length > 0,
     };
   },

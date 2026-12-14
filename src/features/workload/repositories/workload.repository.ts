@@ -92,8 +92,9 @@ export const WorkloadRepository = {
     });
   },
 
-  // Home's personal panel: just enough of one person's open issues to total
-  // their remaining effort.
+  // Just enough of one person's open issues to total or rank their remaining
+  // effort (Home's personal panel, the drill-in). Highest priority first, which
+  // decides ties in that ranking.
   openEstimatesForUser(userId: string, organizationId: string, take: number) {
     return prisma.issue.findMany({
       where: {
@@ -103,15 +104,17 @@ export const WorkloadRepository = {
         project: { organizationId, deletedAt: null },
       },
       select: { id: true, estimateMinutes: true },
-      orderBy: { id: "asc" },
+      orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
       take,
     });
   },
 
-  // The person drill-in (BR-11): their open issues with project context.
-  openIssuesForUserDetailed(userId: string, organizationId: string, take: number) {
+  // The person drill-in (BR-11): the chosen open issues with project context.
+  // Still filtered by person and organization; the ids only narrow it.
+  openIssuesForUserDetailed(userId: string, organizationId: string, issueIds: string[]) {
     return prisma.issue.findMany({
       where: {
+        id: { in: issueIds },
         assigneeId: userId,
         status: { not: "DONE" },
         deletedAt: null,
@@ -128,10 +131,6 @@ export const WorkloadRepository = {
         estimateMinutes: true,
         project: { select: { id: true, key: true, name: true } },
       },
-      // A stable, cheap DB-side order; the service re-sorts by remaining effort
-      // once logged time is known (that can't be expressed in this query).
-      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
-      take,
     });
   },
 };
