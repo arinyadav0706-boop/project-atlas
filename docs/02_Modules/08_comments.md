@@ -31,8 +31,11 @@ visibility, real-time, AI summaries.
 
 - **BR-1 (create):** any project `MEMBER`/`LEAD` may comment on an issue in a project
   they can see (F-1 tenant scope). Body is required, trimmed, 1–10 000 chars.
-- **BR-2 (list):** comments for an issue, oldest-first, **keyset-paginated** (threads
-  grow large). Soft-deleted comments are excluded.
+- **BR-2 (list):** comments for an issue, **keyset-paginated** (threads grow large),
+  chronological inside every page. The issue page opens on the **newest** page and
+  loads earlier ones above it; the API's default, and the public API, start from the
+  oldest. Soft-deleted comments are excluded, and deleting the comment a page ended
+  on never makes the next page skip one.
 - **BR-3 (edit):** the **author** may edit their own comment; sets `editedAt` and bumps
   `version` (OCC, ADR-0011 — a stale edit gets `409`). Body constraints as BR-1.
 - **BR-4 (delete):** the **author** may delete their own comment; a **`LEAD`** may
@@ -75,8 +78,8 @@ covered). See `docs/03_Database/01_Database_Design.md`.
 
 ## API
 
-- **`GET /api/issues/{issueId}/comments?cursor=&take=`** — keyset-paginated list,
-  oldest-first. Returns `CommentDto[]` + `nextCursor` + `canComment`.
+- **`GET /api/issues/{issueId}/comments?cursor=&take=&order=`** — keyset-paginated
+  list; `order` is `oldest` (default) or `newest` (BR-2). Returns `CommentDto[]` + `nextCursor` + `canComment`.
 - **`POST /api/issues/{issueId}/comments`** — create; body `{ body, parentCommentId? }`.
 - **`PATCH /api/comments/{commentId}`** — edit own; body `{ body, expectedVersion }`.
 - **`DELETE /api/comments/{commentId}`** — delete own (or any, as `LEAD`).

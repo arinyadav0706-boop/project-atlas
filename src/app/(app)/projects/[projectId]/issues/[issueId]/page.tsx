@@ -40,7 +40,7 @@ export default async function IssueDetailPage(props: {
     Promise.all([
       IssueService.get(actor, params.issueId),
       ProjectService.listMembers(actor, params.projectId),
-      CommentService.list(actor, params.issueId, {}),
+      CommentService.list(actor, params.issueId, { order: "newest" }),
       AttachmentService.list(actor, params.issueId),
       LabelService.list(actor),
       ComponentService.list(actor, params.projectId),

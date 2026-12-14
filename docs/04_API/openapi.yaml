@@ -817,8 +817,12 @@ paths:
       - $ref: "#/components/parameters/IssueIdParam"
     get:
       tags: [comments]
-      summary: List comments on an issue, oldest-first, keyset-paginated
+      summary: List comments on an issue, keyset-paginated, chronological within a page
       parameters:
+        - name: order
+          in: query
+          description: Which end of the thread paging starts from. A `newest` cursor pages back in time.
+          schema: { type: string, enum: [oldest, newest], default: oldest }
         - name: cursor
           in: query
           schema: { type: string }

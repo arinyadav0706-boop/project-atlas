@@ -56,7 +56,12 @@ export interface CommentDto {
   replies: CommentDto[];
 }
 
-// One keyset-paginated page of top-level comments (oldest-first) plus the cursor.
+// Which end of the thread paging starts from. Items inside a page are always
+// chronological.
+export const COMMENT_ORDERS = ["oldest", "newest"] as const;
+export type CommentOrder = (typeof COMMENT_ORDERS)[number];
+
+// One keyset-paginated page of top-level comments plus the cursor.
 export interface CommentPageDto {
   items: CommentDto[];
   nextCursor: string | null;

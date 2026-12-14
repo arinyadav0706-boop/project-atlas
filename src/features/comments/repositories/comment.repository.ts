@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/lib/db";
 import type { Prisma } from "@prisma/client";
+import type { CommentOrder } from "@/features/comments/types/comment.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // The comment write path is small and single-owner; RBAC + audit live in the service.
@@ -36,20 +37,27 @@ export const MAX_COMMENT_PAGE_SIZE = 100;
 export const REPLY_PREVIEW_SIZE = 3;
 
 export const CommentRepository = {
-  // One page of an issue's **top-level** comments, oldest-first. Fetches
-  // `take + 1` so the service can detect a further page.
+  // One page of an issue's **top-level** comments. Returns up to `take + 1` rows
+  // so the service can detect a further page.
   //
   // `parentCommentId: null` is the change from flat rendering: replies are no
   // longer interleaved into the main list, they hang off their root.
-  listByIssue(issueId: string, page: { cursor?: string; take?: number } = {}) {
+  async listByIssue(
+    issueId: string,
+    page: { cursor?: string; take?: number; order?: CommentOrder } = {},
+  ) {
     const take = Math.min(page.take ?? DEFAULT_COMMENT_PAGE_SIZE, MAX_COMMENT_PAGE_SIZE);
-    return prisma.comment.findMany({
+    const direction = page.order === "newest" ? "desc" : "asc";
+    const rows = await prisma.comment.findMany({
       where: { issueId, parentCommentId: null, deletedAt: null },
       select: commentSelect,
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: take + 1,
-      ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
+      orderBy: [{ createdAt: direction }, { id: direction }],
+      take: take + 1 + (page.cursor ? 1 : 0),
+      ...(page.cursor ? { cursor: { id: page.cursor } } : {}),
     });
+    // Not `skip: 1`: once the cursor comment is deleted it is no longer in the
+    // result, and a blind skip would drop a real comment instead of it.
+    return rows.filter((r) => r.id !== page.cursor).slice(0, take + 1);
   },
 
   // Live reply counts for a bounded set of roots, in one grouped query rather

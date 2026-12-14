@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COMMENT_ORDERS } from "@/features/comments/types/comment.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/08_comments.md §Validation.
@@ -10,6 +11,8 @@ export const createCommentSchema = z.object({
   // Threading backbone (ADR-0016); accepted now, flat in the MVP UI.
   parentCommentId: z.string().nullable().optional(),
 });
+
+export const commentOrderSchema = z.enum(COMMENT_ORDERS).optional();
 
 export const updateCommentSchema = z.object({
   body,

@@ -92,12 +92,12 @@ export function CommentsSection({
     setLoadingMore(true);
     try {
       const page = await apiRequest<CommentPageDto>(
-        `/api/issues/${issueId}/comments?cursor=${encodeURIComponent(nextCursor)}`,
+        `/api/issues/${issueId}/comments?order=newest&cursor=${encodeURIComponent(nextCursor)}`,
       );
-      setItems((prev) => [...prev, ...page.items]);
+      setItems((prev) => [...page.items, ...prev]);
       setNextCursor(page.nextCursor);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't load more comments.");
+      toast.error(error instanceof Error ? error.message : "Couldn't load earlier comments.");
     } finally {
       setLoadingMore(false);
     }

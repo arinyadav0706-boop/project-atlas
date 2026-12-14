@@ -22,6 +22,7 @@ import { elevate, canWriteContent } from "@/features/authorization/permission";
 import type {
   CommentAuthorDto,
   CommentDto,
+  CommentOrder,
   CommentPageDto,
   CommentThreadDto,
   MentionableListDto,
@@ -144,12 +145,15 @@ async function recordEvent(
 }
 
 export const CommentService = {
-  // BR-2: an issue's comments, oldest-first, keyset-paginated. Any org member who
-  // can see the project may read (F-1); `canComment` gates the composer.
+  // BR-2: an issue's comments, keyset-paginated. Any org member who can see the
+  // project may read (F-1); `canComment` gates the composer.
+  //
+  // `order` defaults to oldest because the public API documents that. The issue
+  // page asks for "newest", so a long thread opens at the live end.
   async list(
     actor: Actor,
     issueId: string,
-    page: { cursor?: string; take?: number } = {},
+    page: { cursor?: string; take?: number; order?: CommentOrder } = {},
   ): Promise<CommentPageDto> {
     const issue = await IssueRepository.findProjectId(issueId);
     if (!issue) throw new NotFoundError("Issue not found.");
@@ -159,10 +163,12 @@ export const CommentService = {
     const rows = await CommentRepository.listByIssue(issueId, {
       cursor: page.cursor,
       take: pageSize,
+      order: page.order,
     });
     const hasMore = rows.length > pageSize;
     const items = hasMore ? rows.slice(0, pageSize) : rows;
     const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
+    if (page.order === "newest") items.reverse();
 
     // Reply counts and previews for this page's roots only — both are bounded
     // by the page size, so the issue view costs the same whether a thread has

@@ -72,6 +72,33 @@ describe("Comments integration", () => {
     expect(second.items.map((c) => c.body)).toEqual(["n2", "n3"]);
   });
 
+  it("opens a long thread at its newest comments and pages back to the first", async () => {
+    const { issue, asMember } = await seed("nw");
+    for (let n = 0; n < 5; n++) await CommentService.create(asMember, issue.id, { body: `n${n}` });
+
+    const latest = await CommentService.list(asMember, issue.id, { take: 2, order: "newest" });
+    // Reads top to bottom like any conversation; only WHICH page comes first changes.
+    expect(latest.items.map((c) => c.body)).toEqual(["n3", "n4"]);
+    expect(latest.totalCount).toBe(5);
+    const earlier = await CommentService.list(asMember, issue.id, { take: 2, order: "newest", cursor: latest.nextCursor! });
+    expect(earlier.items.map((c) => c.body)).toEqual(["n1", "n2"]);
+    const first = await CommentService.list(asMember, issue.id, { take: 2, order: "newest", cursor: earlier.nextCursor! });
+    expect(first.items.map((c) => c.body)).toEqual(["n0"]);
+    expect(first.nextCursor).toBeNull();
+  });
+
+  it("skips nothing when the comment a page ended on is deleted before the next page", async () => {
+    const { issue, asMember } = await seed("cd");
+    for (let n = 0; n < 5; n++) await CommentService.create(asMember, issue.id, { body: `n${n}` });
+
+    for (const order of ["oldest", "newest"] as const) {
+      const page = await CommentService.list(asMember, issue.id, { take: 2, order });
+      await CommentService.delete(asMember, page.nextCursor!);
+      const next = await CommentService.list(asMember, issue.id, { take: 1, order, cursor: page.nextCursor! });
+      expect(next.items.map((c) => c.body)).toEqual(["n2"]);
+    }
+  });
+
   it("edits the author's own comment and sets editedAt; stale edit → 409", async () => {
     const { issue, asMember } = await seed("ed");
     const c = await CommentService.create(asMember, issue.id, { body: "typo" });
