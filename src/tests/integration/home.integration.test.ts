@@ -184,6 +184,25 @@ describe("Summary counts (BR-10)", () => {
     });
   });
 
+  it("counts work finished before statuses had names, but not a status only named DONE", async () => {
+    const { org, actor, user, p1 } = await seed();
+    const legacy = await assignIssue(p1.id, user.id, "old-format history");
+    const misnamed = await assignIssue(p1.id, user.id, "reviewed in a column called DONE");
+    await prisma.issue.updateMany({
+      where: { id: { in: [legacy.id, misnamed.id] } },
+      data: { status: "DONE", statusId: await statusFor(p1.id, "DONE") },
+    });
+    const row = { organizationId: org.id, action: "ISSUE_STATUS_CHANGED", entityType: "Issue" };
+    await prisma.auditLog.createMany({
+      data: [
+        { ...row, entityId: legacy.id, afterData: { status: "DONE" } },
+        { ...row, entityId: misnamed.id, afterData: { status: "DONE", category: "IN_REVIEW" } },
+      ],
+    });
+    const ids = await HomeService.memberProjectIds(actor);
+    expect((await HomeService.summary(actor, ids)).completedLast30Days).toBe(1);
+  });
+
   it("does not count a DONE issue that never passed through a recorded transition", async () => {
     const { actor, user, p1 } = await seed();
     const silent = await assignIssue(p1.id, user.id, "set to done directly");

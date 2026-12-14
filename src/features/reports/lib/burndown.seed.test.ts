@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateVerus } from "../../../../prisma/verus/generate";
+import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import { buildBurndown, type BurndownIssue, type StatusTransition } from "./burndown";
 
 // The regression this file exists for.
@@ -31,8 +32,8 @@ const transitions: StatusTransition[] = dataset.auditLogs
   .filter((a) => a.action === "ISSUE_STATUS_CHANGED")
   .map((a) => ({
     issueId: a.entityId,
-    from: (a.beforeData as { status?: string } | null)?.status ?? null,
-    to: (a.afterData as { status?: string } | null)?.status ?? null,
+    from: statusCategoryOf(a.beforeData),
+    to: statusCategoryOf(a.afterData),
     at: new Date(a.createdAt),
   }));
 

@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Reports are READ-ONLY over existing tables — no aggregate/materialized tables
@@ -105,25 +106,38 @@ export const ReportRepository = {
 
     const doneRecent = await prisma.auditLog.findMany({
       where: {
+        entityType: "Issue",
         action: "ISSUE_STATUS_CHANGED",
         entityId: { in: issueIds },
         createdAt: { gte: since },
-        afterData: { path: ["status"], equals: "DONE" },
+        // Both row shapes. The second arm also matches a status merely NAMED
+        // "DONE", so statusCategoryOf has the last word below.
+        OR: [
+          { afterData: { path: ["category"], equals: "DONE" } },
+          { afterData: { path: ["status"], equals: "DONE" } },
+        ],
       },
-      select: { entityId: true },
-      distinct: ["entityId"],
+      select: { entityId: true, afterData: true },
     });
-    const doneIds = doneRecent.map((d) => d.entityId);
+    const doneIds = [
+      ...new Set(
+        doneRecent.filter((d) => statusCategoryOf(d.afterData) === "DONE").map((d) => d.entityId),
+      ),
+    ];
     if (doneIds.length === 0) return [];
 
     const logs = await prisma.auditLog.findMany({
-      where: { action: "ISSUE_STATUS_CHANGED", entityId: { in: doneIds } },
+      where: {
+        entityType: "Issue",
+        action: "ISSUE_STATUS_CHANGED",
+        entityId: { in: doneIds },
+      },
       select: { entityId: true, afterData: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     });
     return logs.map((l) => ({
       entityId: l.entityId,
-      status: (l.afterData as { status?: string } | null)?.status ?? null,
+      status: statusCategoryOf(l.afterData),
       createdAt: l.createdAt,
     }));
   },

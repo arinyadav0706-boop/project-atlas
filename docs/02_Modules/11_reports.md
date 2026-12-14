@@ -40,7 +40,8 @@ is the documented scale seam.
     verbatim — issues added or removed mid-sprint are not reflected.
   - **Status is replayed exactly**, not approximated: `ISSUE_STATUS_CHANGED`
     rows carry `beforeData` as well as `afterData`, so the state before the
-    first recorded change is known rather than assumed.
+    first recorded change is known rather than assumed. History is read by
+    status category, so renamed statuses count (12_Metrics §Shared vocabulary).
   - **Unit is the viewer's choice** — `points` (default, matching velocity) ·
     `issues` (always populated, for teams that don't estimate) · `hours`.
     Nulls contribute 0 and are counted, never imputed.

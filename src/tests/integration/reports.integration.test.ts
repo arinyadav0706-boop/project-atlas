@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { ReportService } from "@/features/reports/services/report.service";
+import { IssueService } from "@/features/issues/services/issue.service";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import type {
+  BurndownData,
   CycleTimeData,
   StatusBreakdownData,
   VelocityData,
@@ -124,6 +126,146 @@ describe("Reports integration", () => {
     const data = result.data as CycleTimeData;
     expect(data.sampleSize).toBe(1);
     expect(data.averageDays).toBe(2); // 5d ago → 3d ago = 2 days
+  });
+
+  // The history these reports replay, written by the code that really writes it.
+  // Hand-made fixtures used the pre-2026-08-22 shape and stayed green while
+  // both reports ignored every status change the app recorded (UI-28).
+  describe("status history as the app writes it", () => {
+    const DAY = 86_400_000;
+
+    async function walk(actor: Actor, projectId: string, issueId: string, path: ("IN_PROGRESS" | "IN_REVIEW" | "DONE")[]) {
+      let { version } = await prisma.issue.findUniqueOrThrow({ where: { id: issueId }, select: { version: true } });
+      for (const category of path) {
+        ({ version } = await IssueService.transition(actor, issueId, await statusFor(projectId, category), version));
+      }
+    }
+
+    // Transitions stamp "now"; spread them out so there is a duration to measure.
+    async function backdate(issueId: string, daysAgo: number[]) {
+      const rows = await prisma.auditLog.findMany({
+        where: { entityId: issueId, action: "ISSUE_STATUS_CHANGED" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      expect(rows).toHaveLength(daysAgo.length);
+      for (const [i, row] of rows.entries()) {
+        await prisma.auditLog.update({
+          where: { id: row.id },
+          data: { createdAt: new Date(Date.now() - daysAgo[i]! * DAY) },
+        });
+      }
+    }
+
+    async function member(tag: string) {
+      const s = await seed(tag);
+      await prisma.projectMember.create({
+        data: { projectId: s.project.id, userId: s.user.id, role: "LEAD" },
+      });
+      return s;
+    }
+
+    it("cycle time counts an issue finished through a renamed Done status", async () => {
+      const { project, actor } = await member("h1");
+      await prisma.workflowStatus.update({
+        where: { id: await statusFor(project.id, "DONE") },
+        data: { name: "Shipped" },
+      });
+      const issue = await makeIssue(project.id, { key: "H1-1", status: "TODO" });
+      await walk(actor, project.id, issue.id, ["IN_PROGRESS", "DONE"]);
+      await backdate(issue.id, [5, 2]);
+
+      const { data } = await ReportService.runReport(actor, project.id, "cycle-time");
+      expect(data).toMatchObject({ sampleSize: 1, averageDays: 3 });
+    });
+
+    it("cycle time averages old-format and new-format history together", async () => {
+      const { org, project, actor } = await member("h2");
+      const recent = await makeIssue(project.id, { key: "H2-1", status: "TODO" });
+      await walk(actor, project.id, recent.id, ["IN_PROGRESS", "DONE"]);
+      await backdate(recent.id, [5, 1]); // 4 days
+      const legacy = await makeIssue(project.id, { key: "H2-2", status: "DONE" });
+      await prisma.auditLog.createMany({
+        data: [
+          { from: "TODO", to: "IN_PROGRESS", daysAgo: 8 },
+          { from: "IN_PROGRESS", to: "DONE", daysAgo: 6 }, // 2 days
+        ].map((r) => ({
+          organizationId: org.id,
+          action: "ISSUE_STATUS_CHANGED",
+          entityType: "Issue",
+          entityId: legacy.id,
+          beforeData: { status: r.from },
+          afterData: { status: r.to },
+          createdAt: new Date(Date.now() - r.daysAgo * DAY),
+        })),
+      });
+
+      const { data } = await ReportService.runReport(actor, project.id, "cycle-time");
+      expect(data).toMatchObject({ sampleSize: 2, averageDays: 3 });
+    });
+
+    it("a status merely NAMED \"DONE\" does not finish an issue", async () => {
+      const { project, actor } = await member("h3");
+      await prisma.workflowStatus.update({
+        where: { id: await statusFor(project.id, "DONE") },
+        data: { name: "Released" },
+      });
+      await prisma.workflowStatus.update({
+        where: { id: await statusFor(project.id, "IN_REVIEW") },
+        data: { name: "DONE" },
+      });
+      const issue = await makeIssue(project.id, { key: "H3-1", status: "TODO" });
+      await walk(actor, project.id, issue.id, ["IN_PROGRESS", "IN_REVIEW"]);
+      await backdate(issue.id, [5, 2]);
+
+      const { data } = await ReportService.runReport(actor, project.id, "cycle-time");
+      expect(data).toMatchObject({ sampleSize: 0, averageDays: null });
+    });
+
+    it("burndown goes down on the day work was finished", async () => {
+      const { project, actor } = await member("h4");
+      const sprint = await prisma.sprint.create({
+        data: {
+          projectId: project.id,
+          name: "Sprint 1",
+          status: "ACTIVE",
+          startDate: new Date(Date.now() - 4 * DAY),
+          endDate: new Date(Date.now() + 4 * DAY),
+          createdBy: actor.userId,
+        },
+        select: { id: true },
+      });
+      const a = await makeIssue(project.id, { key: "H4-1", status: "TODO", points: 5, sprintId: sprint.id });
+      await makeIssue(project.id, { key: "H4-2", status: "TODO", points: 3, sprintId: sprint.id });
+      await walk(actor, project.id, a.id, ["IN_PROGRESS", "DONE"]);
+      await backdate(a.id, [3, 2]);
+
+      const { data } = await ReportService.runReport(actor, project.id, "burndown", { sprintId: sprint.id });
+      const burndown = data as BurndownData;
+      expect(burndown.series?.points.map((p) => p.remaining)).toEqual([8, 8, 3, 3, 3]);
+      expect(burndown).toMatchObject({ untrackedDone: 0, flatReason: null });
+    });
+
+    it("burndown puts finished work back when it is reopened", async () => {
+      const { project, actor } = await member("h5");
+      const sprint = await prisma.sprint.create({
+        data: {
+          projectId: project.id,
+          name: "Sprint 1",
+          status: "ACTIVE",
+          startDate: new Date(Date.now() - 4 * DAY),
+          endDate: new Date(Date.now() + 4 * DAY),
+          createdBy: actor.userId,
+        },
+        select: { id: true },
+      });
+      const a = await makeIssue(project.id, { key: "H5-1", status: "TODO", points: 5, sprintId: sprint.id });
+      await walk(actor, project.id, a.id, ["IN_PROGRESS", "DONE", "IN_PROGRESS"]);
+      await backdate(a.id, [4, 3, 1]);
+
+      const { data } = await ReportService.runReport(actor, project.id, "burndown", { sprintId: sprint.id });
+      expect((data as BurndownData).series?.points.map((p) => p.remaining)).toEqual([5, 0, 0, 5, 5]);
+    });
   });
 
   it("cycle time reports null with an empty sample", async () => {

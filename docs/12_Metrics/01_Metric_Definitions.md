@@ -45,6 +45,7 @@ These terms mean exactly this, everywhere:
 | **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
+| **Status in history** | The **category** in an `ISSUE_STATUS_CHANGED` row, never the status name. Rows since 2026-08-22 store `{status: name, category}`; older rows store the category in `status`. Both are permanent, so always read them through `statusCategoryOf` (`features/workflow/lib/status-history.ts`). |
 | **Estimate** | `Issue.estimateMinutes` — original effort in **minutes**, set by a project LEAD (ADR-0030). May be `null`. |
 | **Logged** | `SUM(WorkLog.minutes)` for live work logs on the issue. Time actually spent. |
 | **Remaining** | `max(estimate − logged, 0)` for an estimated issue; **0** for an unestimated one, which is counted separately. |
@@ -150,8 +151,8 @@ These terms mean exactly this, everywhere:
 - **Formula:** `remaining(D) = Σ size(i) for each cohort issue i whose replayed
   status at 23:59:59.999Z on day D is not DONE`.
 - **Status replay is exact, not assumed.** For issue `i` at time `T`:
-  1. the `afterData.status` of the latest `ISSUE_STATUS_CHANGED` at or before `T`; else
-  2. the `beforeData.status` of the **earliest** recorded transition — the true
+  1. the `afterData` category of the latest `ISSUE_STATUS_CHANGED` at or before `T`; else
+  2. the `beforeData` category of the **earliest** recorded transition — the true
      prior state, which is why no starting status is ever guessed; else
   3. the issue's current status (it has never changed).
 - **Ideal line:** straight, `scope → 0` across the same days. A reference, not a

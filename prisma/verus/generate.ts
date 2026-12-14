@@ -282,6 +282,12 @@ export function generateVerus(): VerusDataset {
   let icCounter = 0;
   let ilCounter = 0;
   const memberSizeByKey: Record<string, number> = { VWP: 70, VMOB: 45, VDP: 45, OPS: 40 };
+  // The shape IssueService writes. Seeding the older one is how both reports
+  // ignored real history while every demo chart looked right (UI-28).
+  const statusSnapshot = (category: StatusCategory) => ({
+    status: DEFAULT_STATUSES.find((s) => s.category === category)!.name,
+    category,
+  });
   const AUDIT_CAP = 3600; // bound the transition history we synthesise
 
   for (const spec of PROJECTS) {
@@ -713,8 +719,8 @@ export function generateVerus(): VerusDataset {
           action: "ISSUE_STATUS_CHANGED",
           entityType: "Issue",
           entityId: id,
-          beforeData: { status: "TODO" },
-          afterData: { status: "IN_PROGRESS" },
+          beforeData: statusSnapshot("TODO"),
+          afterData: statusSnapshot("IN_PROGRESS"),
           createdAt: clampedStarted,
         });
         auditLogs.push({
@@ -724,8 +730,8 @@ export function generateVerus(): VerusDataset {
           action: "ISSUE_STATUS_CHANGED",
           entityType: "Issue",
           entityId: id,
-          beforeData: { status: "IN_PROGRESS" },
-          afterData: { status: "DONE" },
+          beforeData: statusSnapshot("IN_PROGRESS"),
+          afterData: statusSnapshot("DONE"),
           createdAt: clampedDone,
         });
       }

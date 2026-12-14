@@ -1,5 +1,6 @@
 import { ReportRepository } from "@/features/reports/repositories/report.repository";
 import { buildBurndown, type BurndownUnit } from "@/features/reports/lib/burndown";
+import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import type {
   ReportCategory,
   ReportChartType,
@@ -170,8 +171,8 @@ const burndown: ReportDefinition = {
       cohort,
       history.map((h) => ({
         issueId: h.entityId,
-        from: (h.beforeData as { status?: string } | null)?.status ?? null,
-        to: (h.afterData as { status?: string } | null)?.status ?? null,
+        from: statusCategoryOf(h.beforeData),
+        to: statusCategoryOf(h.afterData),
         at: h.createdAt,
       })),
       { startDate: sprint.startDate, endDate: sprint.endDate },

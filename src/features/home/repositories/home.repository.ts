@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 
 // Prisma is imported ONLY in *.repository.ts. Home reads existing entities
 // (issues/projects) scoped to the caller; personalization tables have their own
@@ -140,13 +141,18 @@ export const HomeRepository = {
         action: "ISSUE_STATUS_CHANGED",
         entityId: { in: candidates.map((c) => c.id) },
         createdAt: { gte: since },
-        // The category, not the name: projects rename their Done column.
-        afterData: { path: ["category"], equals: "DONE" },
+        // Both row shapes; statusCategoryOf then rules out a status that is
+        // only NAMED "DONE" (projects rename their columns).
+        OR: [
+          { afterData: { path: ["category"], equals: "DONE" } },
+          { afterData: { path: ["status"], equals: "DONE" } },
+        ],
       },
-      select: { entityId: true },
-      distinct: ["entityId"],
+      select: { entityId: true, afterData: true },
     });
-    return rows.length;
+    return new Set(
+      rows.filter((r) => statusCategoryOf(r.afterData) === "DONE").map((r) => r.entityId),
+    ).size;
   },
 
   // BR-13 "Reported by me": the BR-1 query, keyed on the reporter.
