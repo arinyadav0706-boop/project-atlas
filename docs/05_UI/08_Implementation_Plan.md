@@ -1,0 +1,251 @@
+# 08 — Implementation plan: building the 28 approved screens
+
+- **Status:** PROPOSED, waiting for Arin's approval. No app code has been written for it.
+- **Date:** 2026-12-14
+- **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
+- **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
+- **How it was checked:** each screen's brief and image was compared with the current components, services and Prisma schema. This was code reading. Apart from bug 1 below, nothing was run.
+
+## 1. The plan in short
+
+1. Fix the bugs that would make the new screens show wrong numbers (step 0).
+2. Build the shared base once: colours, components, sidebar and top bar, loading and error states (step 1).
+3. Build 24 modules, one at a time. Each is finished, checked against its approved image and shown to Arin before the next one starts.
+4. Most screens need small API additions and no database change. Features that need a new table or column are listed in section 7 and are **not** built unless Arin picks them.
+5. The Sankey diagram becomes a **Work flow** card on project Reports (section 6).
+
+## 2. Rules for every module
+
+| Rule | What it means |
+|---|---|
+| Docs first | The module doc and `openapi.yaml` are updated before the code (CLAUDE.md rules 1 and 2). |
+| Screen and API stay separate | An API change is its own commit with its own tests. Access checks stay in the service layer. |
+| Real data only | If the design shows something we don't store, we leave it out or add it properly. No sample numbers in the app. |
+| No drop in behaviour | Keyboard use, drag and drop, paging, permissions and error handling that work today must still work. |
+| Nothing is pushed | Work stays on local branches. A push to `main` deploys to production and runs migrations, so it happens only when Arin says so. |
+| Every deferral is logged | In `docs/10_Roadmap/02_Backlog_and_Tech_Debt.md`, in the same commit. |
+
+### How the Stitch code is used
+
+Stitch gives real HTML for every screen, which saves time on exact sizes, spacing and colours. It can't be pasted in: the layout is fixed at 1280px, it loads Tailwind and icons from the internet, and it has no data, permissions, keyboard support or accessibility.
+
+For each module:
+
+1. Download the HTML for the approved screen ids in `manifest.json`, into a temporary folder and not the repo.
+2. Read off the values: widths, row heights, gaps, font sizes, colours, shadows.
+3. Map colours to our tokens and Material icons to `lucide-react`. The icon map is written once in step 1.
+4. Build the layout with our shared components and the real data.
+5. Where the HTML, the image and the brief disagree, the order is: locked rules, then brief, then image, then HTML.
+
+### When a module is done
+
+- [ ] Every state in the screen folder exists: main, empty, loading, error, no access.
+- [ ] Screenshots at 1280, 1440 and 1920 wide are compared with the approved image.
+- [ ] Every number adds up, and matches the same number on other screens.
+- [ ] Tested with long names, no data and 1,000+ rows (VERUS demo data).
+- [ ] Works by keyboard, text contrast is at least 4.5:1, and reduced motion is respected.
+- [ ] Dark theme is still readable. The designs are light only, so dark gets token values and a check, not its own design.
+- [ ] `typecheck`, `lint`, unit, integration and the affected e2e tests pass. New behaviour has new tests.
+- [ ] Docs, `openapi.yaml`, the status board and the backlog are updated.
+- [ ] Arin has seen it running.
+
+### Branches and rollout
+
+ADR-0055 proposed a per-user on/off flag for the new UI. It was never built: the flag isn't in the registry, and `feature_flags` can only store one value per organization, so per-user switching needs a migration.
+
+**Recommended:** no flag. One short local branch per module, merged into a local integration branch. `main` stays as it is until Arin decides to release. This is simpler, and it fits because we aren't live yet. The cost is that urgent production fixes must be merged into the integration branch too. If chosen, ADR-0055 is marked superseded by a short new ADR.
+
+## 3. Step 0: fix what is wrong today
+
+These are in the current app. Fixing them first means the new screens start from correct data.
+
+| # | Bug | Effect | Evidence | Fix |
+|---|---|---|---|---|
+| 1 | Reports look for the status code (`DONE`) in history, but since custom statuses shipped (`3da89a1`) history stores the name ("Done") and keeps the code in a separate `category` field | Burndown stays flat and says nothing was completed. Cycle time misses newly finished issues | Burndown: **proven** by running the calculation with both formats. Cycle time: code reading | Read `category`, falling back to `status` for old rows. Add tests in the format the app writes today. `report.repository.ts`, `report.registry.ts` |
+| 2 | The cycle-time query doesn't filter by `entityType`, so it can't use the history index | Gets slower as history grows | Code reading | Add the filter, as `statusHistory` already does |
+| 3 | Comments load oldest first, 50 at a time, and "Load earlier comments" actually loads newer ones | On a long thread the latest comments are hidden behind a wrong label | Code reading | Load the newest page first and page backwards. `comment.repository.ts`, `comments-section.tsx` |
+| 4 | The Create dialog doesn't show custom fields, but the server rejects an issue if a required one is missing | In a project with a required custom field, nobody can create an issue from this dialog | Code reading | Fixed by module 4; done earlier if it blocks anyone |
+| 5 | "Open" on a dashboard widget that uses a saved view goes to the unfiltered issues list | The list doesn't match the widget | Code reading | Link to the saved view. `widget-card.tsx` |
+| 6 | Bulk edit accepts a completed sprint | Issues can be moved into a finished sprint, which changes past velocity | Code reading | Check the sprint's status. `bulk-edit.service.ts` |
+| 7 | Moving issues to another sprint in bulk, or when completing a sprint, isn't recorded in history | Missing activity entries | Code reading | Record `ISSUE_SPRINT_CHANGED` |
+| 8 | Adding or removing a project member isn't recorded in the audit log | Gap in the audit trail | Code reading | Add both records. `project.service.ts` |
+| 9 | A manager whose teams are empty gets a My team link, but the page says they manage nobody | Confusing page | Code reading | Decide it from the teams they manage. `team.service.ts` |
+| 10 | The workload drill-in takes 50 issues by priority and then sorts by remaining work | Past 50 issues, the largest can be missing | Code reading | Rank by remaining work in the database before taking 50; needs an SQL query, since Prisma can't sort by it |
+
+Bugs 1 and 2 come first because the Sankey reads the same history. Each of the others is reproduced with a failing test before it is fixed.
+
+## 4. Step 1: the shared base
+
+Order matters here, because all 24 modules depend on it.
+
+**1a. Colours and type.** `DESIGN.md` and the locked rules disagree, and **the locked rules win**: white page, white cards with 14px corners and a 1px `#E8EAED` border, a 64px sidebar, and text in `#0B0D12`, `#2E3440` and `#5F6672`. Update `DESIGN.md` so there is one answer, then `globals.css` and `tailwind.config.ts`.
+- Palette: blue `#2F7EDA`, orange `#F76707`, violet `#7950F2`, green `#40C057`, pink `#E64980`, cyan `#15AABF`.
+- Issue types: Epic violet, Story green, Task blue, Bug pink, Subtask cyan. These become tokens, so charts and icons always match. Home's image shows Stories blue and Tasks violet; the build uses the type tokens.
+- Bright orange, green and pink fail contrast as small text, so each gets a darker shade for words.
+- Font: Inter, as in the Stitch HTML checked. Home's image looks like Google Sans Flex, so its line breaks may differ slightly. JetBrains Mono is used for issue keys.
+
+**1b. Shared components** in `src/shared/components/ui`. Restyle: button, input, select, card, badge, tabs, table, pager, drawer, dialog, tooltip, dropdown, stat tile, avatar. Add: segmented control, status pill, issue type icon, project key chip, toast style, bulk action bar, Hours + Minutes field, section card with "View all".
+
+Paging shows only visited pages and Next. Lists page by cursor, so "jump to page 40" isn't possible. `/issues` already works this way.
+
+**1c. Sidebar and top bar.** The 64px sidebar expands on hover and on keyboard focus. Links follow today's role rules. The settings gear appears only for org admins. Approvals gets no link until it has a page (TS-9).
+
+**1d. Loading, empty and error states (screen 28).** Only two loading screens exist today. Add shared skeletons for cards, tables, charts and the board, plus 404, error, no-access and "View only" states.
+
+**1e. Two shared API additions** that many screens need:
+
+| Addition | Used by |
+|---|---|
+| `IssueFilter`: due range, no due date, unassigned, parent issue, search by key. "This week" is stored as a relative value so saved views don't go stale | 6, 8, 11, 12, 13, 14 |
+| Issue card data: due date, epic title, subtask progress, custom status name. The backlog's sprint rows move to this same card | 3, 6, 7, 11 |
+
+**Check:** existing pages still work and look right with the new base before module 1 starts.
+
+## 5. The modules, in build order
+
+Order: small screens first to prove the base, then the issue screens that most others reuse, then Reports and Home, which depend on both, and admin screens last. Size is relative: S, M or L. "Data" lists API work that needs **no** database change.
+
+Numbers in brackets are the Stitch screen numbers.
+
+### Group A: prove the base
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 1 | **Sign in** (01) + **Profile** (27) | M | None | Privacy, Terms and Status links have no pages, so leave them out. Timesheet bars on Sign in need the fix noted in the status board |
+| 2 | **Projects** (05) | M | Lead, member count, issue counts, active sprint and starred on the project list, in grouped queries; sort by starred and activity | No e2e test today, so add one |
+
+### Group B: the issue core
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 3 | **Project issues** (06) | L | Full filter set and sort on the route; bulk delete (soft delete, same permission as single delete) | Projects have their own statuses, so groups come from the workflow, not a fixed four |
+| 4 | **Create issue** (12) | M | Status, sprint, labels and components at creation, saved together or not at all | Custom fields and due date are already accepted by the API. Say "Creates in To Do", since the next key can't be promised. Hide "Assign to me" for non-members. `story-points` e2e changes |
+| 5 | **Issue page + side drawer** (10, 11) | L | `GET /issues/{id}/activity` for project members; sprint and start date in the detail; next and previous issue; code-links summary and paged list; pipeline status on merge requests and commits; work-log total; a read that doesn't count as "viewed" | One set of section components serves both the page and the drawer. Title, priority and date edits aren't recorded today: start recording them, and older edits won't appear. New page: "View all development" |
+| 6 | **Board** (07) | M | Group and sort options | "Can't drop here" shows only when the project enforces its workflow. Drag and drop and its keyboard path must not change |
+| 7 | **Backlog + sprint dialogs** (08, 09) | L | Paging in sprint sections; status split per sprint; filters apply to sprint sections; true epic counts; server counts for unassigned and open issues in the dialogs | The 1,064-line view is split into parts first, with no visible change. Subtasks stay out of sprints (26_subtasks) |
+
+### Group C: reports and Home
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 8 | **Reports + Work flow** (16) | L | Sprint dates; the ideal line to sprint end; the next planned sprint for the empty state; **new `work-flow` report** (section 6) | Design slips to correct: the "avg 54 pts" label covers Sprint 18's value, and the burndown tooltip should say an ideal of about 39, not 31 |
+| 9 | **Home** (02) | L | Period switch; burn-up for my active sprint; more attention sources (blocked, overdue, mentions); list of timesheets waiting for my approval; approve all | Today's doc bars several approved panels, so this needs an ADR first (section 8, decision 1). The donut's sample says 151 but its rows add up to 134 and include Done; build it as open work only. Leave out: trends without history, review requests, calendar sync |
+
+### Group D: planning views
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 10 | **Issues workspace** (13) | L | Capped counts per saved view; people picker limited to who the viewer may see | The saved-view rail was removed on purpose earlier; the approved design brings it back |
+| 11 | **Timeline** (14) | M/L | Epic grouping; total count; unscheduled total; issues with a start but no due date | No e2e test today, so add one before the restyle. Bars are placed by date, not by the image |
+| 12 | **Calendar** (15) | M | Unscheduled total; start-only issues | No e2e test today. Bars that don't overlap share a lane |
+| 13 | **Dashboards** (17) | M | Created date and avatars in widget data; the new filters | "Oldest first" lists need a migration (section 7) |
+
+### Group E: people and time
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 14 | **Workload + people** (18, 19) | M | Team filter behind "View unestimated" | A link to a person must open the page that person is on |
+| 15 | **My team** (20) | S | Hide deactivated people | No e2e test today |
+| 16 | **Timesheets** (21) | M | Category on pinned rows in a new week; don't offer Unlock on weeks locked by age (TS-17) | Recently shipped and live, so this is a restyle only. "Note required" can't appear until TS-5 |
+
+### Group F: finding things
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 17 | **Inbox** (04) | M | Unread, type and project filters with counts; who did it, issue key and title | Digest and weekend mute are future scope, so leave them out |
+| 18 | **Command palette** (03) | M | Type and status on results; counts; recent items | Preview uses the read from module 5, so browsing results doesn't fill "recent". People search needs a doc change |
+
+### Group G: settings and admin
+
+| # | Module | Size | Data needed | Watch for |
+|---|---|---|---|---|
+| 19 | **Project settings** (22) | L | None | One long page becomes sections with their own URLs; old links must still work |
+| 20 | **Automations + recurring** (23) | L | Issue id in the run log; recent issues limited per schedule | "Deactivated person can't be assigned" can't happen today: add the check or change the text. No e2e test today |
+| 21 | **Admin: organization, users, teams** (24) | L | User totals; current team and avatars in the people picker; manager avatar | Team icons come from the team's initials, so no migration |
+| 22 | **Admin: fields, code, flags, audit** (25) | L | Audit log: show real names for people, rules and connections; names for the items; the full action list; date filter including its last day. Editable backfill window; last run per repository | Largest API job outside the issue screens |
+| 23 | **Developer** (26) | M | None | One 836-line file is split first. No e2e test today |
+| 24 | **Final pass** | M | None | Compare all 28 screens side by side, remove unused styles, full test run, speed check against the performance budgets |
+
+## 6. The Sankey: "Work flow" on Reports
+
+![Target](stitch/16-reports/16c-work-flow-target.png)
+
+This target was drawn with our own chart library (ECharts), using sample numbers that match the approved Reports screen: 148 issues. Source: [16c-work-flow-prototype.html](stitch/16-reports/16c-work-flow-prototype.html); replace its `/*ECHARTS*/` marker with the library to run it.
+
+### Why Reports
+
+It answers a question no current report does: **what kind of work comes in, how much of it gets sent back, and where is it now?** In the sample, bugs are a quarter of the work but most of what gets sent back (17 of 28).
+
+| Place | Verdict |
+|---|---|
+| **Project Reports, full width under the KPI cards** | **Build here first (module 8).** The data exists and no migration is needed |
+| Time reports: hours by team, project, kind of work, billable or not | Best second use, once time reports are built (TS-13) |
+| Dashboards, as a widget | Later. Needs a migration for the new widget type |
+| Home | No. It needs full width and study time; Home is for quick action |
+
+### What each column means
+
+| Column | Meaning |
+|---|---|
+| Issues | Every live issue in the project, or in the chosen sprint. Same total as the status chart |
+| Type | Epic, Story, Task, Bug, Subtask. Types with no issues are hidden |
+| Path: **Not started** | In a To do status and never moved out of one |
+| Path: **Sent back** | Moved to an earlier stage at least once. Stages run To do, In progress, In review, Done, so reopening a finished issue counts. Moves between two statuses in the same stage don't count |
+| Path: **Straight through** | Everything else |
+| Now | Current stage. Must equal the status chart exactly |
+
+Issues that moved before history was recorded can't be classified. They count as Straight through, and the card's footer says how many there are whenever it isn't zero.
+
+### How it's built
+
+1. **Docs:** add "Work flow" and "sent back" to `12_Metrics/01_Metric_Definitions.md`, then `11_reports.md` and `openapi.yaml`.
+2. **API:** a new entry in the report registry, served by the existing `GET /projects/{projectId}/reports/work-flow?sprintId=`. It returns counts per type, path and stage, plus `untracked`. The database does the grouping, so a project with thousands of issues doesn't load all its history into the app.
+3. **Calculation:** a pure, unit-tested function. Tests cover old and new history formats, reopened issues, custom statuses, no history and an empty project.
+4. **Chart:** a Sankey option builder in `src/shared/components/charts/options`, colours from tokens only.
+5. **Interaction:** hovering a ribbon highlights its whole path and shows the count. Clicking a type or stage opens the matching issue list. Path blocks aren't clickable at first, because the issue list can't filter by "sent back".
+6. **Motion:** ribbons draw in once, then small dots drift along them. The chart standard says motion is not decoration (rule 9), so it gets a written exception: dots stop with reduced motion, when the card is off screen and in print.
+7. **Accessibility:** a one-sentence summary and a "View as table" option with the same numbers.
+8. **Narrow screens:** below about 900px the table replaces the chart.
+
+**Done when:** it matches the target image, the right column equals the status chart on real data, and it loads within the report time budget on the VERUS demo project.
+
+## 7. Features in the designs that need a database change
+
+Left out unless chosen. Each one would get its own ADR and migration.
+
+| Feature | Screen | Needs | Recommendation |
+|---|---|---|---|
+| **Watch an issue** | 10, 11 | Watchers table + notification rules | Build later; useful but separate from the new UI |
+| **Files attached to a comment** | 10, 11 | Link from attachment to comment | Build with module 5; small and expected |
+| **"Oldest first" lists and key sorting** | 13, 17 | Sort setting on widgets; one more sort value | Build with module 13; small |
+| **Customize Home layout** | 02 | Per-user layout setting | Later |
+| **Inbox status pills** | 04 | Structured notification data | Later; the message text already says it |
+| **Dismiss attention items** | 02 | Per-user dismissals | Later; items clear when the work is done |
+| **Trends on Home's cards** | 02 | Weekly snapshots | Later |
+
+## 8. Decisions for Arin
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Home's approved design adds panels that its doc bars, including team hours and completed work per person, which the doc keeps from people who don't manage a team | Build the approved design, but show team panels only to team managers and org admins |
+| 2 | Rollout: a per-user flag, or local branches until release | Local branches, no flag |
+| 3 | Which features from section 7 to include | Comment files and the two sort options |
+| 4 | Story points were removed from Create, but velocity and burndown use them | Keep them editable on the issue page |
+
+Smaller choices use the recommendation in the module tables, and can be changed when that module starts.
+
+## 9. Risks
+
+| Risk | What we do about it |
+|---|---|
+| Changing the base breaks pages that aren't rebuilt yet | Step 1 ends with a check of every page |
+| Drag and drop or keyboard use is lost in a restyle | Those tests exist or are written before the restyle (board, backlog, timeline, calendar) |
+| Local work drifts from `main` | `main` is merged in before each module |
+| New data makes pages slower | Grouped queries only, checked on VERUS data (about 8,000 issues) |
+| Scope grows in the middle of a module | Anything new goes to the backlog, not into the module |
+
+## 10. How we work through it
+
+For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
+
+**First after approval:** step 0, bugs 1 and 2.

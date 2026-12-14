@@ -23,7 +23,7 @@ docs/05_UI/stitch/
 
 Stitch HTML is not stored here; export it per screen when its build starts, using the ids in `manifest.json`.
 
-**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, starting with step 1 (tokens) below.**
+**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (proposed, waiting for approval).**
 
 ## The loop (one screen at a time)
 
@@ -49,7 +49,8 @@ We build in this order:
 3. **Shell from Home (02)**: `sidebar.tsx`, `top-bar.tsx`, `PageHeader`; then every page inherits it.
 4. **Screen by screen**: for each approved folder, Claude Code / Antigravity reads `brief.md`, the PNGs and the
    `buildNotes` in `manifest.json` and rebuilds the layout with existing feature components and primitives, wired to the existing
-   services/APIs. Never touch prisma, services, repositories, API routes or RBAC.
+   services/APIs. Screen work never touches prisma, services, repositories, API routes or RBAC;
+   API additions a screen needs are separate commits, docs first (implementation plan, section 2).
 5. **Verify**: compare the running page with the approved PNG at 1440 and 1920 wide, then typecheck, lint and run the tests.
 
 Stitch can also export to Figma or code from its Export menu if a designer wants to tweak by hand. This folder

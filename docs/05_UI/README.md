@@ -9,3 +9,4 @@ Per-screen interaction detail for each module lives in that module's
 `docs/02_Modules/<module>.md §UI`, referencing this shared IA rather than
 repeating it.
 | `03_Data_Visualisation.md` | The chart standard: the in-house SVG chart kit, rules (absolute scale, nothing tooltip-only, never colour alone), per-chart specs, colour semantics. |
+| [08_Implementation_Plan.md](08_Implementation_Plan.md) | Plan for building the 28 approved Stitch screens: bug fixes first, shared base, module order, API additions, the Work flow (Sankey) report. Status: proposed. |

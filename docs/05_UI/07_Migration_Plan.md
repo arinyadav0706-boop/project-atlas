@@ -4,6 +4,7 @@
   **Home** are done. `/issues` remains the reference
   (`06_Issues_Gate_Report.md`).
 - **Date:** 2026-09-03 (order revised)
+- **Page order replaced by:** [08_Implementation_Plan.md](08_Implementation_Plan.md) (proposed 2026-12-14)
 - **Strategy:** ADR-0055 — one repository, trunk-based, `FEATURE_UI_V2` selects
   the presentation. Nothing below touches a service, a repository, the schema,
   an API contract or a permission.

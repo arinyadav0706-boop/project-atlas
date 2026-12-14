@@ -305,6 +305,10 @@
           },
           "keep": "v13 + custom duotone KPI icons (docs/05_UI/stitch/02-home/kpi-icons.html)"
         }
+      ],
+      "buildNotes": [
+        "Workload by status: the sample says 151 open but the rows add up to 134 and include Done; build it as open work only.",
+        "Stories are drawn blue and Tasks violet; use the issue type colours (Story green, Task blue, Bug pink)."
       ]
     },
     {
@@ -1116,7 +1120,8 @@
         "remaining": []
       },
       "buildNotes": [
-        "16b: keep 'Mon Dec 7' on one line"
+        "16b: keep 'Mon Dec 7' on one line",
+        "16c-work-flow-target.png is the target for the new Work flow (Sankey) card, drawn in ECharts, not a Stitch screen; see docs/05_UI/08_Implementation_Plan.md section 6."
       ]
     },
     {

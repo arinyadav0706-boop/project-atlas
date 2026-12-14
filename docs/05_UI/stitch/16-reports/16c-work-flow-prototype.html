@@ -1,0 +1,47 @@
+<!doctype html><meta charset=utf8><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel=stylesheet>
+<style>body{margin:0;background:#fff;font-family:Inter,system-ui;color:#0B0D12}.card{margin:16px;border:1px solid #E8EAED;border-radius:14px;padding:20px 24px 16px;position:relative}
+h2{font-size:16px;font-weight:600;margin:0}.sub{font-size:13px;color:#5F6672;margin-top:2px}.hd{display:flex;justify-content:space-between;align-items:flex-start}
+.seg{display:flex;background:#F1F3F5;border-radius:99px;padding:3px;font-size:12px;font-weight:500;color:#5F6672}.seg span{padding:5px 12px;border-radius:99px}.seg .on{background:#fff;color:#0B0D12;box-shadow:0 1px 2px #0001}
+.wrap{position:relative;height:500px;margin-top:10px}#c,#o{position:absolute;inset:0}#o{pointer-events:none;width:100%;height:100%}
+.ft{border-top:1px solid #E8EAED;padding-top:12px;font-size:12px;color:#5F6672;display:flex;justify-content:space-between}</style>
+<div class=card><div class=hd><div><h2>Work flow</h2><div class=sub>What kind of work comes in, whether it gets sent back, and where it is now</div></div><div class=seg><span class=on>All live issues</span><span>Sprint 24</span></div></div>
+<div class=wrap><div id=c></div><svg id=o></svg></div>
+<div class=ft><span>Sent back = moved to an earlier status at least once, from status history</span><span>148 live issues, Done included</span></div></div>
+<script>/*ECHARTS*/</script><script>
+const T={Story:'#40C057',Task:'#2F7EDA',Bug:'#E64980',Subtask:'#15AABF'};
+const P={ns:['Not started','#8A93A0'],ok:['Straight through','#2F7EDA'],bk:['Sent back','#F76707']};
+const W={td:['To do','#A9B1BA'],ip:['In progress','#2F7EDA'],rv:['In review','#7950F2'],dn:['Done','#40C057']};
+// type -> path -> now
+const D={Story:{ns:{td:14},ok:{ip:11,rv:4,dn:17},bk:{td:1,ip:3,rv:2,dn:2}},Task:{ns:{td:15},ok:{ip:10,rv:3,dn:15},bk:{td:1,ip:1,rv:0,dn:1}},Bug:{ns:{td:7},ok:{ip:4,rv:1,dn:7},bk:{td:3,ip:7,rv:3,dn:4}},Subtask:{ns:{td:5},ok:{ip:2,rv:1,dn:4},bk:{}}};
+const sum=o=>typeof o=='number'?o:Object.values(o).reduce((a,b)=>a+sum(b),0); const N=sum(D); console.log('total',N);
+const now={},path={}; for(const t in D)for(const p in D[t]){path[p]=(path[p]||0)+sum(D[t][p]);for(const w in D[t][p])now[w]=(now[w]||0)+D[t][p][w]} console.log(JSON.stringify({path,now,types:Object.fromEntries(Object.keys(D).map(t=>[t,sum(D[t])]))}));
+const pc=n=>Math.round(n/N*100)+'%';
+const halo={textBorderColor:'#fff',textBorderWidth:4};
+const rich={n:{fontSize:13,color:'#0B0D12',fontFamily:'Inter',...halo},b:{fontSize:13,fontWeight:700,color:'#0B0D12',fontFamily:'Inter',...halo},m:{fontSize:13,color:'#5F6672',fontFamily:'Inter',...halo},
+ ct:{fontSize:13,fontWeight:600,color:'#0B0D12',fontFamily:'Inter',lineHeight:20},cs:{fontSize:12,color:'#5F6672',fontFamily:'Inter',lineHeight:18}};
+const nodes=[{name:'all',itemStyle:{color:'#3A4150'},label:{position:'left',formatter:`{n|Issues}\n{b|${N}}`,align:'right',rich,lineHeight:20}}];
+for(const t in D)nodes.push({name:t,itemStyle:{color:T[t]},label:{position:'left',formatter:`{n|${t}} {b|${sum(D[t])}} {m|${pc(sum(D[t]))}}`,rich}});
+for(const p in P)nodes.push({name:p,itemStyle:{color:P[p][1]},label:{position:'left',distance:14,backgroundColor:'#fff',borderColor:'#E8EAED',borderWidth:1,borderRadius:12,padding:[8,12],shadowColor:'rgba(16,24,40,.08)',shadowBlur:12,shadowOffsetY:2,formatter:`{d${p}|●} {ct|${P[p][0]}}\n{cs|${path[p]} issues · ${pc(path[p])}}`,rich:{...rich,['d'+p]:{color:P[p][1],fontSize:13}}}});
+for(const w in W)nodes.push({name:'w'+w,itemStyle:{color:W[w][1]},label:{position:'right',formatter:`{n|${W[w][0]}} {b|${now[w]}} {m|${pc(now[w])}}`,rich}});
+const lab=nodes.map(n=>[n.name,n.label]);nodes.forEach(n=>delete n.label);const links=[],col=[];const L=(s,t,v,c,c2)=>{if(v){links.push({source:s,target:t,value:v,lineStyle:{color:c2?new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:c},{offset:.75,color:c2}]):c,opacity:.36,curveness:.5}});col.push(c2||c)}};
+for(const t in D)L('all',t,sum(D[t]),'#9AA3AF',T[t]);
+for(const t in D)for(const p in P)L(t,p,sum(D[t][p]||{}),T[t]);
+for(const p in P)for(const w in W)for(const t in D)L(p,'w'+w,(D[t][p]||{})[w],T[t]);
+document.fonts.load('600 13px Inter').then(()=>document.fonts.load('400 13px Inter')).then(()=>{const ch=echarts.init(document.getElementById('c'));
+ch.setOption({animationDuration:700,series:[{type:'sankey',left:76,right:150,top:44,bottom:10,nodeWidth:18,nodeGap:16,layoutIterations:0,draggable:false,nodeAlign:'justify',emphasis:{focus:'trajectory',lineStyle:{opacity:.6}},blur:{lineStyle:{opacity:.1}},itemStyle:{borderRadius:5,borderWidth:0},label:{show:false},data:nodes,links}]});
+setTimeout(()=>{const s=ch.getModel().getSeriesByIndex(0),g=s.getGraph(),o=document.getElementById('o');let h='';
+const xs={};g.eachNode(n=>{const l=n.getLayout();xs[l.x]=(xs[l.x]||0)});const X=Object.keys(xs).map(Number).sort((a,b)=>a-b);
+const hd=[`${N} issues`,'by type',`${pc(path.bk)} sent back`,`${now.dn} done · ${N-now.dn} open`];X.forEach((x,i)=>{const cx=x+9+(76);h+=`<text x=${cx} y=14 text-anchor=middle font-size=12 fill=#5F6672 font-family=Inter>${hd[i]}</text><line x1=${cx} x2=${cx} y1=22 y2=38 stroke=#C9CDD3 stroke-dasharray="2 4"/>`});
+let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+g.eachEdge((e,i)=>{const el=s.getData('edge').getItemGraphicEl(e.dataIndex),q=el.shape,off=q.extent/2;const k=Math.max(1,Math.round(links[e.dataIndex].value/12));
+for(let j=0;j<k;j++){const f=.15+.7*rnd();const d=`M${q.x1+76},${q.y1+44+off} C${q.cpx1+76},${q.cpy1+44+off} ${q.cpx2+76},${q.cpy2+44+off} ${q.x2+76},${q.y2+44+off}`;const dur=6+4*rnd();h+=`<circle r=4 fill="${col[e.dataIndex]}" stroke=#fff stroke-width=1.5><animateMotion dur="${dur}s" begin="-${(dur*rnd()).toFixed(2)}s" repeatCount=indefinite path="${d}" ${q.x1<100?'calcMode=linear keyPoints="0;0.6" keyTimes="0;1"':''}/></circle>`}});
+
+const tx=(x,y,a,parts,size=13)=>`<text x=${x} y=${y} text-anchor=${a} font-size=${size} font-family=Inter paint-order=stroke stroke=#fff stroke-width=4 stroke-linejoin=round>${parts.map(([t,w,c],i)=>`<tspan font-weight=${w} fill="${c}" ${i?'dx=5':''}>${t}</tspan>`).join('')}</text>`;
+const I='#0B0D12',M='#5F6672';
+g.eachNode(n=>{const l=n.getLayout(),x=l.x+76,y=l.y+44+l.dy/2,id=n.id;
+if(id=='all'){h+=tx(x-10,y-4,'end',[['Issues',400,I]])+tx(x-10,y+15,'end',[[N,700,I]],15)}
+else if(D[id])h+=tx(x-10,y+4.5,'end',[[id,500,I],[sum(D[id]),700,I],[pc(sum(D[id])),400,M]]);
+else if(P[id]){const w=148,hh=50,X0=x-w-12,Y0=y-hh/2;h+=`<g filter="url(#s)"><rect x=${X0} y=${Y0} width=${w} height=${hh} rx=12 fill=#fff stroke=#E8EAED /></g><circle cx=${X0+17} cy=${Y0+18} r=4.5 fill="${P[id][1]}"/><text x=${X0+29} y=${Y0+22.5} font-size=13 font-weight=600 fill=${I} font-family=Inter>${P[id][0]}</text><text x=${X0+13} y=${Y0+40} font-size=12 fill=${M} font-family=Inter>${path[id]} issues · ${pc(path[id])}</text>`}
+else{const k=id.slice(1);h+=tx(x+18+12,y+4.5,'start',[[W[k][0],500,I],[now[k],700,I],[pc(now[k]),400,M]])}});
+o.innerHTML='<defs><filter id=s x=-20% y=-30% width=140% height=170%><feDropShadow dx=0 dy=3 stdDeviation=5 flood-color=#101828 flood-opacity=.10 /></filter></defs>'+h},1200)});
+</script>
