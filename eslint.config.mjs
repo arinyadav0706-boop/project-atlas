@@ -26,6 +26,8 @@ export default tseslint.config(
       "build/**",
       "next-env.d.ts",
       "src/generated/**",
+      // Design references (Stitch exports), never shipped.
+      "docs/**",
     ],
   },
 
