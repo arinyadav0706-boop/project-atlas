@@ -23,7 +23,7 @@ docs/05_UI/stitch/
 
 Stitch HTML is not stored here; export it per screen when its build starts, using the ids in `manifest.json`.
 
-**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (proposed, waiting for approval).**
+**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (decisions made, not started).**
 
 ## The loop (one screen at a time)
 

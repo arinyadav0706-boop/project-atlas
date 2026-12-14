@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** PROPOSED, waiting for Arin's approval. No app code has been written for it.
+- **Status:** Decisions made 2026-12-14 (section 8). Waiting for Arin's go to start step 0. No app code has been written for it.
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -10,8 +10,8 @@
 
 1. Fix the bugs that would make the new screens show wrong numbers (step 0).
 2. Build the shared base once: colours, components, sidebar and top bar, loading and error states (step 1).
-3. Build 24 modules, one at a time. Each is finished, checked against its approved image and shown to Arin before the next one starts.
-4. Most screens need small API additions and no database change. Features that need a new table or column are listed in section 7 and are **not** built unless Arin picks them.
+3. Build 24 modules, plus two follow-on steps (5b and 9b), one at a time. Each is finished, checked against its approved image and shown to Arin before the next one starts.
+4. Most screens need small API additions and no database change. Four features do need one; Arin chose all four (section 7).
 5. The Sankey diagram becomes a **Work flow** card on project Reports (section 6).
 
 ## 2. Rules for every module
@@ -53,7 +53,7 @@ For each module:
 
 ADR-0055 proposed a per-user on/off flag for the new UI. It was never built: the flag isn't in the registry, and `feature_flags` can only store one value per organization, so per-user switching needs a migration.
 
-**Recommended:** no flag. One short local branch per module, merged into a local integration branch. `main` stays as it is until Arin decides to release. This is simpler, and it fits because we aren't live yet. The cost is that urgent production fixes must be merged into the integration branch too. If chosen, ADR-0055 is marked superseded by a short new ADR.
+**Decided:** no flag. One short local branch per module, merged into a local integration branch. `main` stays as it is until Arin decides to release. This is simpler, and it fits because we aren't live yet. The cost is that urgent production fixes must be merged into the integration branch too. A short new ADR supersedes ADR-0055 before step 1.
 
 ## 3. Step 0: fix what is wrong today
 
@@ -120,7 +120,8 @@ Numbers in brackets are the Stitch screen numbers.
 |---|---|---|---|---|
 | 3 | **Project issues** (06) | L | Full filter set and sort on the route; bulk delete (soft delete, same permission as single delete) | Projects have their own statuses, so groups come from the workflow, not a fixed four |
 | 4 | **Create issue** (12) | M | Status, sprint, labels and components at creation, saved together or not at all | Custom fields and due date are already accepted by the API. Say "Creates in To Do", since the next key can't be promised. Hide "Assign to me" for non-members. `story-points` e2e changes |
-| 5 | **Issue page + side drawer** (10, 11) | L | `GET /issues/{id}/activity` for project members; sprint and start date in the detail; next and previous issue; code-links summary and paged list; pipeline status on merge requests and commits; work-log total; a read that doesn't count as "viewed" | One set of section components serves both the page and the drawer. Title, priority and date edits aren't recorded today: start recording them, and older edits won't appear. New page: "View all development" |
+| 5 | **Issue page + side drawer** (10, 11) | L | `GET /issues/{id}/activity` for project members; sprint and start date in the detail; next and previous issue; code-links summary and paged list; pipeline status on merge requests and commits; work-log total; a read that doesn't count as "viewed" | One set of section components serves both the page and the drawer. Title, priority and date edits aren't recorded today: start recording them, and older edits won't appear. New page: "View all development". Includes **files on comments** (migration). Story points are edited here |
+| 5b | **Watch an issue** | M | Migration: watchers table. Watch and unwatch, watcher count, notifications to watchers | Own step after the issue page, because it changes who gets notified. Needs its own ADR and an update to 10_notifications. A watcher who loses project access stops getting notifications |
 | 6 | **Board** (07) | M | Group and sort options | "Can't drop here" shows only when the project enforces its workflow. Drag and drop and its keyboard path must not change |
 | 7 | **Backlog + sprint dialogs** (08, 09) | L | Paging in sprint sections; status split per sprint; filters apply to sprint sections; true epic counts; server counts for unassigned and open issues in the dialogs | The 1,064-line view is split into parts first, with no visible change. Subtasks stay out of sprints (26_subtasks) |
 
@@ -129,16 +130,17 @@ Numbers in brackets are the Stitch screen numbers.
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
 | 8 | **Reports + Work flow** (16) | L | Sprint dates; the ideal line to sprint end; the next planned sprint for the empty state; **new `work-flow` report** (section 6) | Design slips to correct: the "avg 54 pts" label covers Sprint 18's value, and the burndown tooltip should say an ideal of about 39, not 31 |
-| 9 | **Home** (02) | L | Period switch; burn-up for my active sprint; more attention sources (blocked, overdue, mentions); list of timesheets waiting for my approval; approve all | Today's doc bars several approved panels, so this needs an ADR first (section 8, decision 1). The donut's sample says 151 but its rows add up to 134 and include Done; build it as open work only. Leave out: trends without history, review requests, calendar sync |
+| 9 | **Home** (02) | L | Period switch; burn-up for my active sprint; more attention sources (blocked, overdue, mentions); list of timesheets waiting for my approval; approve all | Today's doc bars several approved panels, so an ADR comes first. Team panels show only to team managers and org admins, and the **server** leaves that data out for everyone else. The donut's sample says 151 but its rows add up to 134 and include Done; build it as open work only. Leave out: trends without history, review requests, calendar sync |
+| 9b | **Customize Home** | M | Migration: saved layout per user | Show, hide and reorder panels, with a reset. Built after Home is finished, so the default layout is settled. A saved layout never reveals a team panel to someone who may not see it |
 
 ### Group D: planning views
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
-| 10 | **Issues workspace** (13) | L | Capped counts per saved view; people picker limited to who the viewer may see | The saved-view rail was removed on purpose earlier; the approved design brings it back |
+| 10 | **Issues workspace** (13) | L | Capped counts per saved view; people picker limited to who the viewer may see; sort by key descending (migration) | The saved-view rail was removed on purpose earlier; the approved design brings it back |
 | 11 | **Timeline** (14) | M/L | Epic grouping; total count; unscheduled total; issues with a start but no due date | No e2e test today, so add one before the restyle. Bars are placed by date, not by the image |
 | 12 | **Calendar** (15) | M | Unscheduled total; start-only issues | No e2e test today. Bars that don't overlap share a lane |
-| 13 | **Dashboards** (17) | M | Created date and avatars in widget data; the new filters | "Oldest first" lists need a migration (section 7) |
+| 13 | **Dashboards** (17) | M | Created date and avatars in widget data; the new filters | Includes "oldest first" lists (migration) |
 
 ### Group E: people and time
 
@@ -209,30 +211,40 @@ Issues that moved before history was recorded can't be classified. They count as
 
 **Done when:** it matches the target image, the right column equals the status chart on real data, and it loads within the report time budget on the VERUS demo project.
 
-## 7. Features in the designs that need a database change
+## 7. Features that need a database change
 
-Left out unless chosen. Each one would get its own ADR and migration.
+Each chosen feature gets its docs, schema change and tests before its screen. Migrations run locally only, and reach production when Arin releases.
 
-| Feature | Screen | Needs | Recommendation |
+| Chosen | Screen | Needs | Built in |
 |---|---|---|---|
-| **Watch an issue** | 10, 11 | Watchers table + notification rules | Build later; useful but separate from the new UI |
-| **Files attached to a comment** | 10, 11 | Link from attachment to comment | Build with module 5; small and expected |
-| **"Oldest first" lists and key sorting** | 13, 17 | Sort setting on widgets; one more sort value | Build with module 13; small |
-| **Customize Home layout** | 02 | Per-user layout setting | Later |
-| **Inbox status pills** | 04 | Structured notification data | Later; the message text already says it |
-| **Dismiss attention items** | 02 | Per-user dismissals | Later; items clear when the work is done |
-| **Trends on Home's cards** | 02 | Weekly snapshots | Later |
+| **Files attached to a comment** | 10, 11 | Link from attachment to comment | Module 5 |
+| **Watch an issue** | 10, 11 | Watchers table + notification rules | Module 5b |
+| **Customize Home** | 02 | Saved layout per user | Module 9b |
+| **Extra sorting** | 13, 17 | One more saved-view sort value; a sort setting on dashboard widgets | Modules 10 and 13 |
 
-## 8. Decisions for Arin
+Left out, and in the backlog (UI-31): Inbox status pills, dismissing attention items, trends on Home's cards.
 
-| # | Question | Recommendation |
+## 8. Decisions (Arin, 2026-12-14)
+
+| # | Question | Decision |
 |---|---|---|
-| 1 | Home's approved design adds panels that its doc bars, including team hours and completed work per person, which the doc keeps from people who don't manage a team | Build the approved design, but show team panels only to team managers and org admins |
-| 2 | Rollout: a per-user flag, or local branches until release | Local branches, no flag |
-| 3 | Which features from section 7 to include | Comment files and the two sort options |
-| 4 | Story points were removed from Create, but velocity and burndown use them | Keep them editable on the issue page |
+| 1 | Who sees the team panels on Home | Team managers and org admins only |
+| 2 | Rollout | Local branches until release, no flag |
+| 3 | Features that need a database change | Files on comments, extra sorting, watch an issue, customize Home |
+| 4 | Where story points are entered | On the issue page only, not in Create |
 
 Smaller choices use the recommendation in the module tables, and can be changed when that module starts.
+
+### ADRs to write, each before its module
+
+| ADR | Before |
+|---|---|
+| Rollout on local branches (supersedes 0055) | Step 1 |
+| Comment attachments | Module 5 |
+| Watchers and who gets notified | Module 5b |
+| Work flow report and the chart motion exception | Module 8 |
+| Home panel set and who sees team panels (amends 0057) | Module 9 |
+| Home layout per user | Module 9b |
 
 ## 9. Risks
 
@@ -248,4 +260,4 @@ Smaller choices use the recommendation in the module tables, and can be changed 
 
 For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
 
-**First after approval:** step 0, bugs 1 and 2.
+**First after Arin's go:** step 0, bugs 1 and 2.
