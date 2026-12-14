@@ -1,8 +1,16 @@
 import * as React from "react";
 import { cn } from "@/shared/lib/utils";
 
+// The header chip carries its area's colour and nothing else on the page does
+// (DESIGN.md, Header chip).
+const TONES = {
+  accent: "bg-accent-tint text-brand",
+  personal: "bg-muted text-foreground-soft",
+} as const;
+
 export function PageHeader({
   icon,
+  tone = "accent",
   title,
   subtitle,
   actions,
@@ -10,6 +18,7 @@ export function PageHeader({
   className,
 }: {
   icon?: React.ReactNode;
+  tone?: keyof typeof TONES;
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
@@ -26,7 +35,12 @@ export function PageHeader({
     >
       <div className="flex items-center gap-3 min-w-0">
         {icon && (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-menu bg-accent-tint text-brand [&>svg]:h-5 [&>svg]:w-5">
+          <span
+            className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-menu [&>svg]:h-5 [&>svg]:w-5",
+              TONES[tone],
+            )}
+          >
             {icon}
           </span>
         )}

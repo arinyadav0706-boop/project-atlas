@@ -91,7 +91,7 @@ const COLOUR_PREFIXES: Record<string, RegExp> = {
   border: /^(0|2|4|8|x|y|t|r|b|l|s|e|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing|inherit|current|transparent|\[)/,
   ring: /^(0|1|2|4|8|inset|offset|opacity|inherit|current|transparent|\[)/,
   divide: /^(x|y|solid|dashed|dotted|double|none|reverse|opacity|inherit|current|transparent|\[)/,
-  fill: /^(none|inherit|current|transparent|\[)/,
+  fill: /^(mode-|none|inherit|current|transparent|\[)/,
   stroke: /^(0|1|2|none|inherit|current|transparent|\[)/,
   outline: /^(0|1|2|4|8|none|dashed|dotted|double|hidden|offset|inherit|current|transparent|\[)/,
   placeholder: /^(opacity|inherit|current|transparent|\[)/,
@@ -175,6 +175,23 @@ describe("colour utilities name colours that exist", () => {
           `or use an existing one. This is exactly how UX-1 shipped four invisible ` +
           `selected states.`,
     ).toEqual([]);
+  });
+});
+
+// The same silence by another route: Tailwind reads the source as text, so a name
+// put together while the app runs is never generated. The toast icons lost their
+// colour this way: `${ICON}:bg-success-tint`.
+describe("class names are written out in full", () => {
+  it("finds no utility or variant built from a variable", () => {
+    const built =
+      /\$\{[^}]*\}:!?(?:bg|text|border|ring|flex|size|rounded|items|justify|shrink|h|w|p|m)[-\s`]|[\s"`:](?:bg|text|border|ring|fill|stroke|rounded|size|h|w|p[xy]?|m[xy]?)-\$\{/;
+    const offences = sourceFiles(join(process.cwd(), "src")).flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => built.test(line))
+        .map((line) => `${relative(process.cwd(), file)}: ${line.trim().slice(0, 120)}`),
+    );
+    expect(offences).toEqual([]);
   });
 });
 

@@ -74,7 +74,7 @@ export function Sidebar({
           className="mx-3 flex h-10 shrink-0 items-center gap-3 rounded-menu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-menu bg-brand">
-            <LogoMark className="h-5 w-7 text-white" />
+            <LogoMark className="w-6 text-white" />
           </span>
           <Label open={open} className="text-base font-semibold tracking-tight text-foreground">
             EAGLES

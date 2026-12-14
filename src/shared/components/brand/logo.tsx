@@ -1,19 +1,13 @@
 import { cn } from "@/shared/lib/utils";
 
-// The EAGLES app mark: a spread-winged eagle in the ink colour, from the
-// approved Home reference. One flat path in `currentColor`, so it stays a
-// server component with zero client JS and follows the theme's foreground.
+/** The EAGLES mark, as drawn on the approved Home and Sign in screens. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 32 24"
-      className={cn("shrink-0 text-foreground", className)}
-      role="img"
-      aria-label="EAGLES"
-    >
+    // The viewBox hugs the shape, so a size means the size of the eagle.
+    <svg viewBox="4 16 56 32" className={cn("shrink-0", className)} role="img" aria-label="EAGLES">
       <path
         fill="currentColor"
-        d="M13.5 8L14.5 5.5L16 3.5L18 4.3L19.8 5.6L17.8 6.1L18.5 8Q24 7 31.5 2.5L27.5 8L29.5 8.5L25.5 11L27.5 11.5L23.5 13.5L25 14.5L20 15L18.5 14L18 18L19 22L16 20.5L13 22L14 18L13.5 14L12 15L7 14.5L8.5 13.5L4.5 11.5L6.5 11L2.5 8.5L4.5 8L0.5 2.5Q8 7 13.5 8Z"
+        d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z"
       />
     </svg>
   );

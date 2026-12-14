@@ -22,6 +22,9 @@ const buttonVariants = cva(
           "bg-destructive font-semibold text-destructive-foreground shadow-card hover:bg-destructive/90",
         "destructive-outline":
           "border border-destructive/30 bg-surface text-destructive hover:bg-danger-tint",
+        // Chosen below, never asked for: a primary button that can't be used yet.
+        unavailable:
+          "bg-surface-sunken font-semibold text-muted-foreground ring-1 ring-inset ring-border disabled:opacity-100",
       },
       size: {
         default: "h-9 px-4",
@@ -38,6 +41,8 @@ const buttonVariants = cva(
     },
   }
 );
+
+const PRIMARY_VARIANTS: unknown[] = [undefined, null, "default", "primary", "accent"];
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -59,9 +64,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         </Slot>
       );
     }
+    // While loading it keeps its blue, so the button doesn't flash grey on click.
+    const unavailable = props.disabled && !loading && PRIMARY_VARIANTS.includes(variant);
     return (
       <button
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(
+          buttonVariants({ variant: unavailable ? "unavailable" : variant, size, className }),
+        )}
         ref={ref}
         {...props}
         // After the spread: an explicit `disabled={false}` used to override
