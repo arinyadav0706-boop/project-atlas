@@ -180,7 +180,7 @@ function BreakdownChart({ slices }: { slices: { key: string; label: string; coun
           s.label === "Done"
             ? "success"
             : s.label === "In Review"
-              ? "warning"
+              ? "review"
               : "accent",
       })),
     [slices],

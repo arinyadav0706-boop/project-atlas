@@ -98,7 +98,7 @@ const COLOUR_PREFIXES: Record<string, RegExp> = {
   caret: /^(inherit|current|transparent|\[)/,
   accent: /^(auto|inherit|current|transparent|\[)/,
   decoration: /^(0|1|2|4|8|solid|double|dotted|dashed|wavy|auto|from-font|none|inherit|current|transparent|slice|clone|\[)/,
-  shadow: /^(sm|md|lg|xl|2xl|inner|none|card|card-hover|pop|\[)/,
+  shadow: /^(sm|md|lg|xl|2xl|inner|none|card|card-hover|pop|overlay|\[)/,
 };
 
 /** `hover:`, `dark:`, `lg:`, `group-hover:`, `data-[state=open]:` … */
@@ -176,38 +176,119 @@ describe("colour utilities name colours that exist", () => {
           `selected states.`,
     ).toEqual([]);
   });
+});
 
-  it("knows the tokens the modernization added, in both themes", () => {
-    // Guards the other direction: a token declared in the config but missing
-    // from globals.css resolves to `hsl()` of nothing, which is equally
-    // invisible and equally silent.
-    const colours = knownColours();
-    for (const name of [
-      "primary",
-      "primary-foreground",
-      "surface-sunken",
-      "surface-raised",
-      "border-subtle",
-      "border-strong",
-      "info",
-    ]) {
-      expect(colours.has(name), `tailwind.config.ts is missing "${name}"`).toBe(true);
-    }
+const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+const darkStart = css.indexOf("\n.dark {");
+const themes = {
+  light: css.slice(css.indexOf(":root"), darkStart),
+  dark: css.slice(darkStart, css.indexOf("\n}", darkStart)),
+};
+type Theme = keyof typeof themes;
 
-    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-    const light = css.slice(css.indexOf(":root"), css.indexOf(".dark"));
-    const dark = css.slice(css.indexOf(".dark"));
-    for (const variable of [
-      "--primary",
-      "--surface-sunken",
-      "--surface-raised",
-      "--border-subtle",
-      "--border-strong",
-      "--info",
-      "--focus-ring",
-    ]) {
-      expect(light.includes(variable), `${variable} missing from the light theme`).toBe(true);
-      expect(dark.includes(variable), `${variable} missing from the dark theme`).toBe(true);
+/** `--name: H S% L%;` as sRGB channels 0–1. */
+function rgb(theme: Theme, name: string): [number, number, number] {
+  const match = themes[theme].match(
+    new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%;`),
+  );
+  if (!match) throw new Error(`--${name} is not defined in the ${theme} theme`);
+  const [h, s, l] = [Number(match[1]), Number(match[2]) / 100, Number(match[3]) / 100];
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+function luminance(colour: [number, number, number]): number {
+  const [r, g, b] = colour.map((c) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+  ) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const WHITE: [number, number, number] = [1, 1, 1];
+
+function contrast(a: [number, number, number], b: [number, number, number]): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const CATEGORIES = ["blue", "orange", "violet", "green", "pink", "cyan"];
+const STATUSES = ["success", "warning", "danger"];
+const GROUNDS = ["background", "surface-raised", "surface-sunken"];
+
+/** Every [words, ground] pair DESIGN.md allows. */
+const TEXT_PAIRS: [string, string][] = [
+  ...GROUNDS.flatMap((ground): [string, string][] =>
+    [
+      "foreground",
+      "foreground-soft",
+      "muted-foreground",
+      "accent",
+      "destructive",
+      ...CATEGORIES.map((c) => `cat-${c}-ink`),
+      ...STATUSES.map((s) => `${s}-ink`),
+      "holiday-ink",
+      "leave-ink",
+    ].map((words) => [words, ground]),
+  ),
+  ["foreground-soft", "muted"],
+  ["muted-foreground", "muted"],
+  ["muted-foreground", "accent-tint"],
+  ["accent", "accent-tint"],
+  ["accent-foreground", "accent"],
+  ["destructive-foreground", "destructive"],
+  ["destructive", "danger-tint"],
+  ...CATEGORIES.map((c): [string, string] => [`cat-${c}-ink`, `cat-${c}-tint`]),
+  ...STATUSES.map((s): [string, string] => [`${s}-ink`, `${s}-tint`]),
+];
+
+/** Grounds that carry white text whatever the theme. */
+const UNDER_WHITE = [
+  "action-from",
+  "action-to",
+  "tooltip",
+  ...CATEGORIES.map((c) => `solid-${c}`),
+];
+
+describe.each(["light", "dark"] as const)("the %s theme", (theme) => {
+  it("defines every token the Tailwind config names", () => {
+    // A token missing here resolves to `hsl()` of nothing: invisible, and
+    // silent in every other check we have.
+    const config = readFileSync(join(process.cwd(), "tailwind.config.ts"), "utf8");
+    const names = [
+      ...[...config.matchAll(/token\("([a-z-]+)"\)/g)].map((m) => m[1]!),
+      ...[...config.matchAll(/trio\("([a-z-]+)"\)/g)].flatMap((m) => [
+        m[1]!,
+        `${m[1]}-ink`,
+        `${m[1]}-tint`,
+      ]),
+    ];
+    expect(names.length).toBeGreaterThan(50);
+    const missing = names.filter((name) => !themes[theme].includes(`--${name}:`));
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps every text pair at 4.5:1 or better", () => {
+    const failures = [
+      ...TEXT_PAIRS.map(([words, ground]) => ({
+        pair: `${words} on ${ground}`,
+        ratio: contrast(rgb(theme, words), rgb(theme, ground)),
+      })),
+      ...UNDER_WHITE.map((ground) => ({
+        pair: `white on ${ground}`,
+        ratio: contrast(WHITE, rgb(theme, ground)),
+      })),
+    ]
+      .filter(({ ratio }) => ratio < 4.5)
+      .map(({ pair, ratio }) => `${pair}: ${ratio.toFixed(2)}`);
+    expect(failures).toEqual([]);
+  });
+
+  it("keeps the focus ring visible against the page", () => {
+    for (const ground of GROUNDS) {
+      expect(contrast(rgb(theme, "focus-ring"), rgb(theme, ground))).toBeGreaterThanOrEqual(3);
     }
   });
 });

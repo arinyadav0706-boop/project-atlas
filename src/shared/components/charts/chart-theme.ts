@@ -14,6 +14,10 @@ export interface ChartTheme {
   success: string;
   warning: string;
   danger: string;
+  /** To do, ideal lines, "everything else". */
+  neutral: string;
+  /** Issues in review. */
+  review: string;
   /** Categorical series order, used when a chart does not name its tones. */
   palette: string[];
 }
@@ -72,46 +76,59 @@ function readToken(styles: CSSStyleDeclaration, name: string, fallback: string):
 // theme in globals.css; the real values replace these on mount. Comma syntax
 // here too — see `normalizeColor`.
 export const FALLBACK_CHART_THEME: ChartTheme = {
-  foreground: "hsl(240, 4%, 12%)",
-  muted: "hsl(240, 4%, 46%)",
-  border: "hsl(240, 6%, 90%)",
-  surface: "hsl(240, 20%, 99%)",
-  accent: "hsl(217, 91%, 55%)",
-  success: "hsl(142, 71%, 40%)",
-  warning: "hsl(38, 92%, 46%)",
-  danger: "hsl(0, 72%, 51%)",
+  foreground: "hsl(222.9, 24.1%, 5.7%)",
+  muted: "hsl(217.9, 9.1%, 41%)",
+  border: "hsl(216, 12.2%, 92%)",
+  surface: "hsl(0, 0%, 100%)",
+  accent: "hsl(212.3, 69.8%, 52%)",
+  success: "hsl(130.8, 50.4%, 50.2%)",
+  warning: "hsl(35.3, 77.8%, 54.1%)",
+  danger: "hsl(1, 72.6%, 67.1%)",
+  neutral: "hsl(210, 10.8%, 71%)",
+  review: "hsl(255.2, 86.2%, 63.1%)",
   palette: [
-    "hsl(217, 91%, 55%)",
-    "hsl(142, 71%, 40%)",
-    "hsl(38, 92%, 46%)",
-    "hsl(0, 72%, 51%)",
+    "hsl(212.3, 69.8%, 52%)",
+    "hsl(24, 94.5%, 49.8%)",
+    "hsl(255.2, 86.2%, 63.1%)",
+    "hsl(130.8, 50.4%, 50.2%)",
+    "hsl(339, 75.8%, 59.4%)",
+    "hsl(187.4, 80.2%, 41.6%)",
   ],
 };
+
+/** Series order for a chart that doesn't name its tones (DESIGN.md, Category colours). */
+const CATEGORY_TOKENS = [
+  "--cat-blue",
+  "--cat-orange",
+  "--cat-violet",
+  "--cat-green",
+  "--cat-pink",
+  "--cat-cyan",
+];
 
 export function resolveChartTheme(element?: HTMLElement): ChartTheme {
   if (typeof window === "undefined") return FALLBACK_CHART_THEME;
   const styles = window.getComputedStyle(element ?? document.documentElement);
-  const accent = readToken(styles, "--accent", FALLBACK_CHART_THEME.accent);
-  const success = readToken(styles, "--success", FALLBACK_CHART_THEME.success);
-  const warning = readToken(styles, "--warning", FALLBACK_CHART_THEME.warning);
-  const danger = readToken(styles, "--destructive", FALLBACK_CHART_THEME.danger);
-  const muted = readToken(styles, "--muted-foreground", FALLBACK_CHART_THEME.muted);
+  const fallback = FALLBACK_CHART_THEME;
   return {
-    foreground: readToken(styles, "--foreground", FALLBACK_CHART_THEME.foreground),
-    muted,
-    border: readToken(styles, "--border", FALLBACK_CHART_THEME.border),
-    surface: readToken(styles, "--surface", FALLBACK_CHART_THEME.surface),
-    accent,
-    success,
-    warning,
-    danger,
-    palette: [accent, success, warning, danger, muted],
+    foreground: readToken(styles, "--foreground", fallback.foreground),
+    muted: readToken(styles, "--muted-foreground", fallback.muted),
+    border: readToken(styles, "--border", fallback.border),
+    surface: readToken(styles, "--surface", fallback.surface),
+    // `brand`, not `accent`: accent is the darker blue that carries words.
+    accent: readToken(styles, "--brand", fallback.accent),
+    success: readToken(styles, "--success", fallback.success),
+    warning: readToken(styles, "--warning", fallback.warning),
+    danger: readToken(styles, "--danger", fallback.danger),
+    neutral: readToken(styles, "--neutral", fallback.neutral),
+    review: readToken(styles, "--cat-violet", fallback.review),
+    palette: CATEGORY_TOKENS.map((name, i) => readToken(styles, name, fallback.palette[i]!)),
   };
 }
 
 // Semantic tones (docs/05_UI/03_Data_Visualisation.md §6) resolved against the
 // live theme. One meaning per colour, product-wide.
-export type ChartTone = "accent" | "success" | "warning" | "danger" | "neutral";
+export type ChartTone = "accent" | "success" | "warning" | "danger" | "neutral" | "review";
 
 export function toneColor(theme: ChartTheme, tone: ChartTone): string {
   switch (tone) {
@@ -122,7 +139,9 @@ export function toneColor(theme: ChartTheme, tone: ChartTone): string {
     case "danger":
       return theme.danger;
     case "neutral":
-      return theme.muted;
+      return theme.neutral;
+    case "review":
+      return theme.review;
     case "accent":
     default:
       return theme.accent;

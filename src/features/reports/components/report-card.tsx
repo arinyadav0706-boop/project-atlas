@@ -224,7 +224,7 @@ function VelocityChart({ data }: { data: VelocityData }) {
 const STATUS_TONE: Record<string, ChartTone> = {
   TODO: "neutral",
   IN_PROGRESS: "accent",
-  IN_REVIEW: "warning",
+  IN_REVIEW: "review",
   DONE: "success",
 };
 

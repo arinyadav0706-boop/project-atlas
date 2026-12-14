@@ -63,7 +63,7 @@ export function burndownLineOption(
 ): EChartsOption {
   const accent = toneColor(theme, "accent");
   // The ideal is a reference, not a second dataset competing for attention.
-  const idealColor = theme.muted;
+  const idealColor = theme.neutral;
   const todayIndex = todayIso ? data.findIndex((d) => d.day === todayIso) : -1;
 
   return {

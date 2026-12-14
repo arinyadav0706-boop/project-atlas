@@ -20,7 +20,7 @@ import {
 // it is to run the colours through the parser ECharts actually uses, so that is
 // what these tests do.
 
-const ALL_TONES: ChartTone[] = ["accent", "success", "warning", "danger", "neutral"];
+const ALL_TONES: ChartTone[] = ["accent", "success", "warning", "danger", "neutral", "review"];
 
 function expectParseable(color: string, label: string) {
   const parsed = echartsColor.parse(color);
@@ -95,7 +95,7 @@ describe("toneColor", () => {
     expect(toneColor(FALLBACK_CHART_THEME, "success")).toBe(FALLBACK_CHART_THEME.success);
     expect(toneColor(FALLBACK_CHART_THEME, "warning")).toBe(FALLBACK_CHART_THEME.warning);
     expect(toneColor(FALLBACK_CHART_THEME, "danger")).toBe(FALLBACK_CHART_THEME.danger);
-    expect(toneColor(FALLBACK_CHART_THEME, "neutral")).toBe(FALLBACK_CHART_THEME.muted);
+    expect(toneColor(FALLBACK_CHART_THEME, "neutral")).toBe(FALLBACK_CHART_THEME.neutral);
     expect(toneColor(FALLBACK_CHART_THEME, "accent")).toBe(FALLBACK_CHART_THEME.accent);
   });
 });
