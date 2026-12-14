@@ -79,5 +79,86 @@ test("upload and remove an avatar", async ({ page }) => {
   // Remove it.
   await page.getByRole("button", { name: /remove avatar/i }).click();
   await expect(page.getByText(/avatar removed/i)).toBeVisible({ timeout: 15000 });
+  // The button that was pressed is gone; the keyboard carries on from the next one.
+  await expect(page.getByRole("button", { name: "Upload" })).toBeFocused();
   await expect(page.locator('header img[src*="/avatar"]')).toHaveCount(0, { timeout: 15000 });
+});
+
+test("a bad name or photo is refused with a reason, and Enter saves a good one", async ({
+  page,
+}) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  await page.goto("/profile");
+  const name = page.getByLabel("Name", { exact: true });
+  const save = page.getByRole("button", { name: /save changes/i });
+  await expect(save).toBeDisabled();
+
+  await name.fill("   ");
+  await expect(page.getByText("Name must be 1–100 characters.")).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  // AC-4: refused before it is sent, and the avatar stays as it was.
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "huge.png",
+    mimeType: "image/png",
+    buffer: Buffer.alloc(2_500_000),
+  });
+  await expect(page.getByText("Image is too large — the limit is 2 MB.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
+
+  const newName = `Kavya ${Date.now().toString(36)}`;
+  await name.fill(newName);
+  await name.press("Enter");
+  await expect(page.getByText(/name updated/i)).toBeVisible({ timeout: 15000 });
+  await expect(save).toBeDisabled();
+});
+
+test("Access lists the projects, the role in each, and links to them", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  await page.goto("/profile");
+  const access = page.getByRole("region", { name: "Access" });
+  // Her role in the organization, which is not her role in a project.
+  await expect(access.getByText("Member", { exact: true }).first()).toBeVisible();
+
+  const row = access.getByRole("row", { name: /EAGLES Demo/ });
+  await expect(row.getByText("Lead", { exact: true })).toBeVisible();
+  await row.getByRole("link").click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/issues/, { timeout: 15000 });
+});
+
+test("what you do while a save is under way is kept", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  await page.goto("/profile");
+  // Slow enough to type and click again before the first answer.
+  const sent: unknown[] = [];
+  await page.route("**/api/users/me", async (route) => {
+    if (route.request().method() === "PATCH") {
+      sent.push(route.request().postDataJSON());
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    await route.continue();
+  });
+
+  const name = page.getByLabel("Name", { exact: true });
+  const save = page.getByRole("button", { name: /save changes/i });
+  await name.fill("Kavya I");
+  await name.press("Enter");
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  await name.press("End");
+  await name.pressSequentially("yer 2");
+  await expect(page.getByText(/name updated/i)).toBeVisible({ timeout: 15000 });
+  await expect(name).toHaveValue("Kavya Iyer 2");
+  await expect(save).toBeEnabled();
+
+  // Flipped twice in a row: the second one counts, and is sent second.
+  const toggle = page.getByRole("switch", { name: /in-app notifications/i });
+  const before = (await toggle.getAttribute("aria-checked")) === "true";
+  sent.length = 0;
+  await toggle.click();
+  await toggle.click();
+  await expect(page.getByText(before ? "Notifications on." : "Notifications off.")).toBeVisible({
+    timeout: 15000,
+  });
+  expect(sent).toEqual([{ notificationsEnabled: !before }, { notificationsEnabled: before }]);
+  await expect(toggle).toHaveAttribute("aria-checked", String(before));
 });
