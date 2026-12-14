@@ -1,20 +1,20 @@
 import Link from "next/link";
-import { FileQuestion } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { MissingPageArt, StatePage } from "@/shared/components/ui/state-page";
 
+// Also what people see for something they may not open: another organization's
+// item is "not found", never "no access" (F-1).
 export default function AppNotFound() {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-muted">
-        <FileQuestion className="h-6 w-6 text-muted-foreground" strokeWidth={1.8} />
-      </div>
-      <h1 className="text-[15px] font-semibold text-foreground">Not found</h1>
-      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        This page doesn&apos;t exist, or the item was deleted.
-      </p>
-      <Button variant="outline" size="sm" className="mt-6" asChild>
-        <Link href="/home">Back to home</Link>
-      </Button>
-    </div>
+    <StatePage
+      art={<MissingPageArt />}
+      title="Not found"
+      description="This page doesn't exist, or the item was deleted."
+      action={
+        <Button size="lg" asChild>
+          <Link href="/home">Back to home</Link>
+        </Button>
+      }
+    />
   );
 }

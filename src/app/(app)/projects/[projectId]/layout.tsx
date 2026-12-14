@@ -3,10 +3,11 @@ import { redirect, notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
-import { RecentItemService } from "@/features/home/services/recent-item.service";
+import { RecordProjectVisit } from "@/features/home/components/record-project-visit";
 import { FavoriteService } from "@/features/home/services/favorite.service";
 import { NotFoundError } from "@/shared/lib/errors";
 import { Badge } from "@/shared/components/ui/badge";
+import { ViewOnlyBadge } from "@/shared/components/ui/view-only-badge";
 import { AppFrame, WorkspaceHeader } from "@/shared/components/layout/app-frame";
 import { ProjectTabs } from "@/features/projects/components/project-tabs";
 import { StarProjectButton } from "@/features/projects/components/star-project-button";
@@ -40,14 +41,11 @@ export default async function ProjectLayout(props: {
     throw error;
   }
 
-  // Best-effort engagement signal for Home's "recent projects" (ADR-0012).
-  // Recorded at the layer that already resolved the project, so ProjectService
-  // stays free of a home dependency.
-  await RecentItemService.record(actor, "PROJECT", params.projectId, "VIEWED");
   const starred = await FavoriteService.isProjectStarred(actor, params.projectId);
 
   return (
     <AppFrame>
+      <RecordProjectVisit projectId={params.projectId} />
       <WorkspaceHeader
         // The back-link becomes a breadcrumb rather than its own line. Same
         // destination, same one click, 28px less chrome on every project page.
@@ -70,6 +68,7 @@ export default async function ProjectLayout(props: {
           <>
             <StarProjectButton projectId={params.projectId} initialStarred={starred} />
             {project.status === "ARCHIVED" && <Badge variant="outline">Archived</Badge>}
+            {project.myRole === "VIEWER" && <ViewOnlyBadge />}
           </>
         }
       />

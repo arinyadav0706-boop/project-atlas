@@ -33,7 +33,7 @@ async function openFreshWeek(page: Page): Promise<string> {
     const monday = randomPastMonday();
     await page.goto(`/timesheets?date=${monday}`);
     await expect(page.getByRole("heading", { name: "My Timesheet" })).toBeVisible();
-    if (await page.getByText("Nothing logged this week yet").isVisible()) return monday;
+    if (await page.getByRole("main").getByText("Nothing logged this week yet").isVisible()) return monday;
   }
   throw new Error("Could not find an empty week to test with");
 }
@@ -78,7 +78,7 @@ test("submit is blocked on an empty week, then submit → approve → locked", a
   await member.getByRole("button", { name: "Submit Timesheet" }).click();
   await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
   // No team manager, so an org admin stands in (Q5) — any admin may act.
-  await expect(member.getByText("Chosen when you submit")).toHaveCount(0);
+  await expect(member.getByRole("main").getByText("Chosen when you submit")).toHaveCount(0);
 
   // The admin approves from her notification.
   const admin = await browser.newPage();
@@ -90,7 +90,7 @@ test("submit is blocked on an empty week, then submit → approve → locked", a
   // BR-27/28: approved, locked, read-only — the cell can no longer be edited.
   await member.reload();
   await expect(member.getByText("Approved", { exact: true }).first()).toBeVisible();
-  await expect(member.getByText("Locked", { exact: true })).toBeVisible();
+  await expect(member.getByRole("main").getByText("Locked", { exact: true })).toBeVisible();
   await expect(member.getByRole("button", { name: /^Internal meeting, Mon, .*: 1h 30m$/ })).toBeDisabled();
   await expect(member.getByRole("button", { name: "Edit timesheet" })).toBeDisabled();
 
@@ -118,8 +118,8 @@ test("a returned line is the only one editable, and resubmitting reopens approva
 
   // BR-26: the member sees why, and only that line can change.
   await member.reload();
-  await expect(member.getByText("Returned for changes")).toBeVisible();
-  await expect(member.getByText("Split this across Monday and Tuesday")).toBeVisible();
+  await expect(member.getByRole("main").getByText("Returned for changes")).toBeVisible();
+  await expect(member.getByRole("main").getByText("Split this across Monday and Tuesday")).toBeVisible();
   const monCell = member.getByRole("button", { name: /^Internal meeting, Mon, .*: 1h 30m$/ });
   await expect(monCell).toBeEnabled();
   await monCell.click();
@@ -129,5 +129,5 @@ test("a returned line is the only one editable, and resubmitting reopens approva
 
   await member.getByRole("button", { name: "Resubmit" }).click();
   await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
-  await expect(member.getByText("Returned for changes")).toHaveCount(0);
+  await expect(member.getByRole("main").getByText("Returned for changes")).toHaveCount(0);
 });

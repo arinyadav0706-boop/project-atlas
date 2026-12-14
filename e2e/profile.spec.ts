@@ -38,7 +38,9 @@ test("save name via button and flip notifications instantly; both persist", asyn
   await page.getByRole("button", { name: /save changes/i }).click();
   await expect(page.getByText(/name updated/i)).toBeVisible({ timeout: 15000 });
   // The top bar follows without a reload (ADR-0027).
-  await expect(page.locator("header").getByText(newName)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: `Account, ${newName}` })).toBeVisible({
+    timeout: 15000,
+  });
 
   // The notifications switch is its own save — flipping it persists immediately,
   // no button press.

@@ -82,3 +82,73 @@ test("a signed-out deep link redirects to sign-in", async ({ page }) => {
   await page.goto("/issues");
   await expect(page).toHaveURL(/\/sign-in/);
 });
+
+test("the sidebar opens for the keyboard, and Escape closes it", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  const width = async () => Math.round((await sidebar.boundingBox())!.width);
+  expect(await width()).toBe(64);
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+
+  // Logo, then Home.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toBeFocused();
+  await expect.poll(width).toBe(248);
+
+  await page.keyboard.press("Escape");
+  await expect.poll(width).toBe(64);
+});
+
+test("the sidebar opens over the page, so nothing under it moves", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  const heading = page.getByRole("heading", { level: 1 });
+  const before = await heading.boundingBox();
+
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await sidebar.getByRole("link", { name: "Issues", exact: true }).hover();
+  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(248);
+  expect(await heading.boundingBox()).toEqual(before);
+});
+
+test("the Admin link is for organization admins only", async ({ page }) => {
+  await signIn(page, DEMO_USERS.member);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await expect(sidebar.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+});
+
+test("a missing page and a missing project both say Not found, inside the app", async ({
+  page,
+}) => {
+  await signIn(page, DEMO_USERS.member);
+  for (const path of ["/no-such-page", "/projects/no-such-project/issues"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page).toHaveURL(/\/home/);
+});
+
+test("a project Viewer is told why there is nothing to change", async ({ page }) => {
+  await signIn(page, DEMO_USERS.viewer);
+  await openFirstProject(page);
+  const badge = page.getByRole("button", { name: "View only" });
+  await badge.focus();
+  await expect(page.getByRole("tooltip")).toContainText("Ask a project lead");
+
+  await signIn(page, DEMO_USERS.member);
+  await openFirstProject(page);
+  await expect(page.getByRole("link", { name: "Board", exact: true })).toBeVisible();
+  await expect(badge).toHaveCount(0);
+});
+
+async function openFirstProject(page: Page) {
+  await page.goto("/projects");
+  await page.getByRole("main").locator('a[href^="/projects/"]').first().click();
+  await page.waitForURL(/\/projects\/[^/]+/);
+}

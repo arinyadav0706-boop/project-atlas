@@ -23,6 +23,11 @@ graph TB
     Sidebar --> S3["Admin (visible only to ADMIN org role)"]
 ```
 
+- **Since 2026-12-14** the sidebar is a 64px strip of icons that opens to 248px
+  over the page on hover or keyboard focus, and closes with Escape. The top bar
+  has search, the bell and the account menu. Sizes are in `DESIGN.md`; the links
+  and who sees them are in `app-shell/nav-items.ts`. The notes below describe
+  the first version.
 - Sidebar is collapsible (icon-only mode) — persistent across all
   authenticated routes, per `src/app/(app)/` layout in the Feature
   Architecture.

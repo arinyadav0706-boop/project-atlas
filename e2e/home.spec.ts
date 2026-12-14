@@ -116,13 +116,34 @@ test("a project tile opens that project", async ({ page }) => {
   await expect(first).toBeVisible({ timeout: 20000 });
   const href = await first.getAttribute("href");
   const projectId = /^\/projects\/([^/?#]+)/.exec(href ?? "")![1]!;
+  const visit = page.waitForResponse((r) => r.url().endsWith(`/projects/${projectId}/visit`));
   await page.goto(`/projects/${projectId}/issues`);
+  expect((await visit).status()).toBe(204);
   await openHome(page);
 
   const tile = panel(page, "Projects").locator(`a[href="/projects/${projectId}/issues"]`);
   await expect(tile).toBeVisible({ timeout: 20000 });
   await tile.click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues`), { timeout: 20000 });
+});
+
+test("looking at the Projects page does not count as opening them", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const visits: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/visit")) visits.push(r.url());
+  });
+  const strip = async () => {
+    await openHome(page);
+    const links = panel(page, "Projects").locator('a[href^="/projects/"]');
+    return links.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  };
+
+  const before = await strip();
+  // Next.js loads parts of every linked project while the page is open.
+  await page.goto("/projects", { waitUntil: "networkidle" });
+  expect(await strip()).toEqual(before);
+  expect(visits).toEqual([]);
 });
 
 test("the project strip shows at most four cards", async ({ page }) => {

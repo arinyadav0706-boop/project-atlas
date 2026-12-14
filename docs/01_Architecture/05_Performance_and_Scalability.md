@@ -118,6 +118,12 @@ when it gains "assigned issues" and "recent activity":
 
 Server/Client split is correct. Watch items:
 
+- **Never write to the database while a page or layout renders.** A route with a
+  `loading.tsx` is loaded ahead of time for every link in view, so its layouts
+  run for pages nobody opened. Send the write from the browser after the page
+  shows (example: `RecordProjectVisit`). Adding a `loading.tsx` turns this on
+  for a route that didn't have it. Put it in a `(list)` route group when pages
+  below must still be able to answer 404.
 - Long lists must be **paginated** (done for issues) and, once page sizes
   climb, **virtualized** (`@tanstack/react-virtual`). Until then, keep row
   entrance animations capped (the issue list caps stagger delay).
