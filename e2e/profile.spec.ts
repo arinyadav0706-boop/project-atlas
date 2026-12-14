@@ -12,6 +12,10 @@ async function signIn(page: Page, email: string) {
   await signInAs(page, email);
 }
 
+// While a page streams in, Next.js keeps a hidden second copy of it for a moment.
+// A lookup by role skips that copy; one by label or CSS finds both.
+const identity = (page: Page) => page.getByRole("region", { name: "Identity" });
+
 // A 1x1 transparent PNG.
 const PNG_1PX = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -29,12 +33,12 @@ test("save name via button and flip notifications instantly; both persist", asyn
   await page.goto("/profile");
 
   // Email is read-only.
-  await expect(page.getByLabel("Email")).toBeDisabled();
+  await expect(identity(page).getByLabel("Email")).toBeDisabled();
 
   // Name is saved via the "Save changes" button.
   const stamp = Date.now().toString(36);
   const newName = `Kavya ${stamp}`;
-  await page.getByLabel("Name", { exact: true }).fill(newName);
+  await identity(page).getByLabel("Name", { exact: true }).fill(newName);
   await page.getByRole("button", { name: /save changes/i }).click();
   await expect(page.getByText(/name updated/i)).toBeVisible({ timeout: 15000 });
   // The top bar follows without a reload (ADR-0027).
@@ -53,7 +57,7 @@ test("save name via button and flip notifications instantly; both persist", asyn
 
   // Reload → both changes stuck.
   await page.reload();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(newName);
+  await expect(identity(page).getByLabel("Name", { exact: true })).toHaveValue(newName);
   await expect(page.getByRole("switch", { name: /in-app notifications/i })).toHaveAttribute(
     "aria-checked",
     after!,
@@ -64,7 +68,7 @@ test("upload and remove an avatar", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await page.goto("/profile");
 
-  await page.locator('input[type="file"]').setInputFiles({
+  await identity(page).locator('input[type="file"]').setInputFiles({
     name: "avatar.png",
     mimeType: "image/png",
     buffer: PNG_1PX,
@@ -89,7 +93,7 @@ test("a bad name or photo is refused with a reason, and Enter saves a good one",
 }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await page.goto("/profile");
-  const name = page.getByLabel("Name", { exact: true });
+  const name = identity(page).getByLabel("Name", { exact: true });
   const save = page.getByRole("button", { name: /save changes/i });
   await expect(save).toBeDisabled();
 
@@ -98,7 +102,7 @@ test("a bad name or photo is refused with a reason, and Enter saves a good one",
   await expect(save).toBeDisabled();
 
   // AC-4: refused before it is sent, and the avatar stays as it was.
-  await page.locator('input[type="file"]').setInputFiles({
+  await identity(page).locator('input[type="file"]').setInputFiles({
     name: "huge.png",
     mimeType: "image/png",
     buffer: Buffer.alloc(2_500_000),
@@ -139,7 +143,7 @@ test("what you do while a save is under way is kept", async ({ page }) => {
     await route.continue();
   });
 
-  const name = page.getByLabel("Name", { exact: true });
+  const name = identity(page).getByLabel("Name", { exact: true });
   const save = page.getByRole("button", { name: /save changes/i });
   await name.fill("Kavya I");
   await name.press("Enter");
