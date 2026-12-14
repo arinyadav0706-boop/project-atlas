@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Epic hierarchy UX (ADR-0026): create an Epic, associate a Story via the
@@ -33,13 +34,7 @@ test("create an epic, link a story to it, and see the hierarchy both ways", asyn
 
   const stamp = Date.now().toString(36);
   const key = ("H" + stamp.toUpperCase()).slice(0, 8);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(`Hierarchy ${stamp}`);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: /Hierarchy/i }).first().click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
+  await createProject(page, `Hierarchy ${stamp}`, key);
 
   const epicTitle = `Platform epic ${stamp}`;
   const storyTitle = `Login story ${stamp}`;

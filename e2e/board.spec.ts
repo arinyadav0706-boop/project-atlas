@@ -135,10 +135,12 @@ test("searching narrows the board and clearing restores it", async ({ page }) =>
   const before = await total();
   expect(before).toBeGreaterThan(0);
 
-  await page.getByLabel("Search board cards").fill("zzz-matches-nothing");
+  // By role, which ignores the hidden copy Next keeps while a page streams in.
+  const search = page.getByRole("textbox", { name: "Search board cards" });
+  await search.fill("zzz-matches-nothing");
   await expect.poll(total, { timeout: 20000 }).toBe(0);
 
-  await page.getByLabel("Search board cards").fill("");
+  await search.fill("");
   await expect.poll(total, { timeout: 20000 }).toBe(before);
 });
 

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Sprint UI flows against a real browser. Kavya is an org member who becomes
@@ -11,18 +12,6 @@ async function signIn(page: Page, email: string) {
   // credentials here would trip the 8-per-15-min auth limiter across a
   // full run (see e2e/support/session.ts).
   await signInAs(page, email);
-}
-
-// Create a fresh project and land on its Issues tab. The creator is its LEAD.
-async function createProject(page: Page, name: string) {
-  const key = ("E" + Date.now().toString(36).toUpperCase()).slice(0, 10);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(name);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: new RegExp(name, "i") }).click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
 }
 
 // Assumes we're on the project's Issues tab (where the create control lives).
@@ -43,7 +32,10 @@ async function createSprint(page: Page, name: string) {
   await page.getByRole("button", { name: /create sprint/i }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByRole("button", { name: /^create$/i }).click();
-  await expect(page.getByText(/sprint created/i)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/sprint created/i).first()).toBeVisible({ timeout: 15000 });
+  // A drag started while the dialog fades out grabs its overlay, not the card.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("section").filter({ hasText: name })).toBeVisible({ timeout: 15000 });
 }
 
 // dnd-kit uses a PointerSensor with a 5px activation distance, so a plain

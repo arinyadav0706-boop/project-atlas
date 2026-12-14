@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Notifications end-to-end (10_notifications.md, ADR-0019). Two browser
@@ -21,14 +22,7 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   await signIn(kavya, "kavya.iyer@consint.ai");
 
   const key = ("N" + stamp.toString(36).toUpperCase()).slice(0, 10);
-  await kavya.goto("/projects");
-  await kavya.getByRole("button", { name: /new project/i }).click();
-  await kavya.locator("#new-project-key").fill(key);
-  await kavya.locator("#new-project-name").fill(`Notify ${stamp}`);
-  await kavya.getByRole("button", { name: /create project/i }).click();
-  await kavya.getByRole("link", { name: new RegExp(`Notify ${stamp}`, "i") }).click();
-  await kavya.waitForURL(/\/projects\/.+\/issues/);
-  const projectId = kavya.url().match(/projects\/([^/]+)/)![1];
+  const projectId = await createProject(kavya, `Notify ${stamp}`, key);
 
   // Add Aditi as a project member (she's a seeded user).
   await kavya.goto(`/projects/${projectId}/settings`);
@@ -65,9 +59,10 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
 
   // Open it and click the assignment notification → navigates to the issue.
   await bell.click();
-  await expect(aditi.getByText(new RegExp(`You were assigned .*${title.slice(0, 12)}`, "i")))
-    .toBeVisible({ timeout: 15000 });
-  await aditi.getByText(/You were assigned/i).first().click();
+  // Matched on the full title: Aditi may still have notifications from earlier runs.
+  const notification = aditi.getByText(new RegExp(`You were assigned .*${title}`, "i"));
+  await expect(notification).toBeVisible({ timeout: 15000 });
+  await notification.click();
   await aditi.waitForURL(/\/issues\/.+/, { timeout: 15000 });
 
   await kavyaCtx.close();

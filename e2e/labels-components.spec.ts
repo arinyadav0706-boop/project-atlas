@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Labels & Components on the issue detail + Project Settings (ADR-0018).
@@ -11,24 +12,14 @@ async function signIn(page: Page, email: string) {
   await signInAs(page, email);
 }
 
-async function createProject(page: Page, name: string) {
-  const key = ("E" + Date.now().toString(36).toUpperCase()).slice(0, 10);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(name);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: new RegExp(name, "i") }).click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
-  return page.url().match(/projects\/([^/]+)/)![1];
-}
-
 test("manage a component + label, then classify an issue (auto-assign)", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   const projectId = await createProject(page, `Classify ${Date.now()}`);
 
   // --- Settings: create a component with Kavya as lead, and a label. ---
-  await page.goto(`/projects/${projectId}/settings`);
+  // Cards above Components load their own data and push it down the page, which
+  // can leave a menu opened too early outside the window.
+  await page.goto(`/projects/${projectId}/settings`, { waitUntil: "networkidle" });
 
   const componentsCard = page.locator("section").filter({ hasText: "Components" });
   await componentsCard.getByLabel("New component name").fill("Payments");
@@ -52,8 +43,10 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await page.getByRole("link", { name: title }).click();
   await page.waitForURL(/\/issues\/.+/);
 
-  // Reporter is Kavya; assignee is empty → exactly one "Kavya Iyer" on the page.
-  await expect(page.getByText("Kavya Iyer")).toHaveCount(1, { timeout: 15000 });
+  // Reporter is Kavya; assignee is empty → exactly one "Kavya Iyer" in
+  // the page body (the top bar and sidebar also show the signed-in name).
+  const names = page.getByRole("main").getByText("Kavya Iyer");
+  await expect(names).toHaveCount(1, { timeout: 15000 });
 
   // --- Apply the label via the picker. ---
   await page.getByRole("button", { name: "Add label" }).click();
@@ -69,7 +62,7 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await expect(page.getByLabel("Remove component Payments")).toBeVisible({ timeout: 15000 });
 
   // Now Kavya is both reporter and (auto-assigned) assignee → two occurrences.
-  await expect(page.getByText("Kavya Iyer")).toHaveCount(2, { timeout: 15000 });
+  await expect(names).toHaveCount(2, { timeout: 15000 });
 
   // --- Board: the card shows the label + component chips, and the label
   // filter narrows to it. ---
@@ -79,8 +72,8 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await expect(page.getByText("frontend").first()).toBeVisible();
 
   // The label filter control narrows the board; the labeled card stays.
-  await page.getByRole("button", { name: /^Labels/ }).click();
-  await page.getByRole("menuitem", { name: /^frontend$/i }).click();
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "frontend", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText(title)).toBeVisible({ timeout: 15000 });
 });

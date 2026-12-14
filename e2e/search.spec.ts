@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Global search palette (12_search.md, ADR-0021). Kavya is LEAD of any project
@@ -16,13 +17,7 @@ test("the palette finds an issue and navigates to it", async ({ page }) => {
 
   const stamp = Date.now();
   const key = ("S" + stamp.toString(36).toUpperCase()).slice(0, 10);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(`Search ${stamp}`);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: /Search/i }).first().click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
+  await createProject(page, `Search ${stamp}`, key);
 
   // A distinctive title so the query matches this issue and nothing else.
   const token = `zephyr${stamp.toString(36)}`;

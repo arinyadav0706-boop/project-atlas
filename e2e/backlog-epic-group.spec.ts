@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Backlog "Group by epic" view (ADR-0026): toggling the view splits the backlog
@@ -36,13 +37,7 @@ test("group the backlog by epic: child under its parent, orphan under No epic, c
 
   const stamp = Date.now().toString(36);
   const key = ("G" + stamp.toUpperCase()).slice(0, 8);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(`Grouping ${stamp}`);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: /Grouping/i }).first().click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
+  await createProject(page, `Grouping ${stamp}`, key);
 
   const epicTitle = `Checkout epic ${stamp}`;
   const childTitle = `Pay button ${stamp}`;

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Comments on the issue detail page. Kavya is LEAD of any project she creates.
@@ -9,17 +10,6 @@ async function signIn(page: Page, email: string) {
   // credentials here would trip the 8-per-15-min auth limiter across a
   // full run (see e2e/support/session.ts).
   await signInAs(page, email);
-}
-
-async function createProject(page: Page, name: string) {
-  const key = ("E" + Date.now().toString(36).toUpperCase()).slice(0, 10);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(name);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: new RegExp(name, "i") }).click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
 }
 
 // Create an issue and open its detail page.
@@ -63,4 +53,34 @@ test("post, edit, and delete a comment; body is escaped", async ({ page }) => {
   // Delete the first comment.
   await comments.getByRole("button", { name: /^delete$/i }).first().click();
   await expect(comments.getByText("Hello edited")).toHaveCount(0, { timeout: 15000 });
+});
+
+test("a long thread opens at the newest comments and loads earlier ones above", async ({ page }) => {
+  test.setTimeout(90000);
+  await signIn(page, "kavya.iyer@consint.ai");
+  await createProject(page, `Thread ${Date.now()}`);
+  await openNewIssue(page, `Long talk ${Date.now()}`);
+  const issueId = page.url().split("/issues/")[1]!.split(/[?#/]/)[0]!;
+  // One more than a page (50).
+  for (let n = 1; n <= 51; n++) {
+    const res = await page.request.post(`/api/issues/${issueId}/comments`, {
+      data: { body: `note ${n} of 51` },
+    });
+    expect(res.status()).toBe(201);
+  }
+  await page.reload();
+
+  // Scoped to main: right after a load, Next keeps a hidden copy of the streamed
+  // page outside it for a moment, and every comment would match twice.
+  const comments = page.getByRole("main").locator("section").filter({ hasText: "Comments" });
+  await expect(comments.getByText("note 51 of 51")).toBeVisible({ timeout: 15000 });
+  await expect(comments.getByText("note 1 of 51")).toHaveCount(0);
+
+  await comments.getByRole("button", { name: "Load earlier comments" }).click();
+  const first = comments.getByText("note 1 of 51");
+  await expect(first).toBeVisible({ timeout: 15000 });
+  await expect(comments.getByRole("button", { name: "Load earlier comments" })).toHaveCount(0);
+  const top = async (text: string) => (await comments.getByText(text).boundingBox())!.y;
+  expect(await top("note 1 of 51")).toBeLessThan(await top("note 2 of 51"));
+  expect(await top("note 2 of 51")).toBeLessThan(await top("note 51 of 51"));
 });

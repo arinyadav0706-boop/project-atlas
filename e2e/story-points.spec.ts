@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Story points can be set on create and shown on the issue detail (unblocks
@@ -15,13 +16,7 @@ test("story points can be set on create and appear on the issue", async ({ page 
   await signIn(page, "kavya.iyer@consint.ai");
 
   const key = ("P" + Date.now().toString(36).toUpperCase()).slice(0, 10);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(`Points ${Date.now()}`);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: new RegExp(`Points`, "i") }).first().click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
+  await createProject(page, `Points ${Date.now()}`, key);
 
   const title = `Estimate me ${Date.now()}`;
   await page.getByRole("button", { name: /new issue/i }).first().click();

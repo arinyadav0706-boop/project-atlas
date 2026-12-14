@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // Attachments on the issue detail page. Kavya is LEAD of any project she creates.
@@ -9,17 +10,6 @@ async function signIn(page: Page, email: string) {
   // credentials here would trip the 8-per-15-min auth limiter across a
   // full run (see e2e/support/session.ts).
   await signInAs(page, email);
-}
-
-async function createProject(page: Page, name: string) {
-  const key = ("E" + Date.now().toString(36).toUpperCase()).slice(0, 10);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: /new project/i }).click();
-  await page.locator("#new-project-key").fill(key);
-  await page.locator("#new-project-name").fill(name);
-  await page.getByRole("button", { name: /create project/i }).click();
-  await page.getByRole("link", { name: new RegExp(name, "i") }).click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
 }
 
 async function openNewIssue(page: Page, title: string) {
