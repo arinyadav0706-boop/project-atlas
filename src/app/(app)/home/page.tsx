@@ -151,12 +151,12 @@ function Greeting({ name }: { name: string }) {
     <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pb-1 pl-2 pt-2.5">
       <span
         aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-tint text-warning-ink"
       >
         <Sun className="size-5" strokeWidth={1.8} />
       </span>
       <div className="min-w-0">
-        <h1 className="text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-foreground">
+        <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.02em] text-foreground">
           {`${greeting()}, ${name}`}
         </h1>
         <p className="mt-0.5 text-[14px] leading-5 text-muted-foreground">
@@ -190,9 +190,9 @@ function today(): string {
 // Same grid and tile height as SummarySection, so streaming in shifts nothing.
 function SummarySkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
       {Array.from({ length: 5 }).map((_, i) => (
-        <Skeleton key={i} className="h-[103px] rounded-panel" />
+        <Skeleton key={i} className="h-[120px] rounded-card" />
       ))}
     </div>
   );
@@ -203,8 +203,8 @@ function SummarySkeleton() {
 // a layout shift with extra steps.
 function SectionSkeleton({ rows, grid = false }: { rows: number; grid?: boolean }) {
   return (
-    <div className="h-full overflow-hidden rounded-panel border border-border bg-background">
-      <div className="flex h-11 items-center px-4">
+    <div className="h-full overflow-hidden rounded-card border border-border bg-surface shadow-card">
+      <div className="flex h-12 items-center px-5">
         <Skeleton className="h-3.5 w-28" />
       </div>
       <div className="p-2">

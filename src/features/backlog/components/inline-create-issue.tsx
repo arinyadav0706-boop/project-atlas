@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";
@@ -61,7 +61,7 @@ export function InlineCreateIssue({
         variant="outline"
         onClick={submit}
         disabled={!title.trim() || submitting}
-        className="shrink-0 h-6 px-2 text-[11px]"
+        className="shrink-0 h-6 px-2 text-micro"
       >
         Add
       </Button>

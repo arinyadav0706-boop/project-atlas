@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Minus, Plus, SlidersHorizontal } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { hasOptions } from "@/features/custom-fields/types/custom-field.types";
@@ -178,7 +178,7 @@ function Row({
         <span className="block truncate text-[13px] font-medium text-foreground">
           {field.name}
         </span>
-        <span className="block text-[11px] text-muted-foreground">
+        <span className="block text-micro text-muted-foreground">
           {field.type.replace("_", "-").toLowerCase()}
           {hasOptions(field.type) ? ` · ${field.options.length} options` : ""}
           {field.required ? " · required on new issues" : ""}

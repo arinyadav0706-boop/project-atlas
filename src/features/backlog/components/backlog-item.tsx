@@ -5,7 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   IssueTypeIcon,
   PriorityIcon,
@@ -98,19 +98,12 @@ export function BacklogItem({
         <StatusDot status={item.status} />
         {statusLabel(item.status)}
       </span>
-      <span className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-mono font-medium text-muted-foreground bg-muted/50">
+      <span className="shrink-0 rounded px-1.5 py-0.5 text-micro font-mono font-medium text-muted-foreground bg-muted/50">
         {item.key}
       </span>
       <PriorityIcon priority={item.priority} className="shrink-0" />
       {item.assignee && (
-        <Avatar className="h-5 w-5 shrink-0 ring-1 ring-border/50">
-          {item.assignee.avatarUrl && (
-            <AvatarImage src={item.assignee.avatarUrl} alt={item.assignee.name} />
-          )}
-          <AvatarFallback className="text-[10px]">
-            {item.assignee.name.charAt(0).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-6 shrink-0" alt={item.assignee.name} />
       )}
       {trailing}
     </div>

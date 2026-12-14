@@ -26,7 +26,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
@@ -255,7 +255,7 @@ export function DashboardsWorkspace({
         actions={
           dashboard && (
             <>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-micro font-medium text-muted-foreground">
                 {dashboard.visibility === "SHARED" ? (
                   <>
                     <Globe className="h-3 w-3" /> Shared

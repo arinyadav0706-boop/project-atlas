@@ -13,7 +13,7 @@ import {
   Trash2,
   Webhook as WebhookIcon,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -107,8 +107,8 @@ function SecretOnce({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
         <div className="mt-4 space-y-3">
-          <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-ink" />
             <p className="text-xs text-foreground">
               Copy this now — it will never be shown again. If you lose it, revoke this
               one and create another.
@@ -162,7 +162,7 @@ function Chips<T extends string>({
             </span>
             <span className="min-w-0">
               <span className="block font-mono text-xs text-foreground">{option}</span>
-              <span className="block text-[11px] text-muted-foreground">
+              <span className="block text-micro text-muted-foreground">
                 {describe[option]}
               </span>
             </span>
@@ -268,11 +268,11 @@ function TokenList({
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
                   {token.name}
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-micro text-muted-foreground">
                     …{token.hint}
                   </code>
                   {token.revokedAt && (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-micro">
                       Revoked
                     </span>
                   )}
@@ -280,7 +280,7 @@ function TokenList({
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {token.scopes.join(" · ")}
                 </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-micro text-muted-foreground">
                   Last used {when(token.lastUsedAt)}
                   {token.expiresAt &&
                     ` · expires ${new Date(token.expiresAt).toLocaleDateString()}`}
@@ -472,9 +472,9 @@ function DeliveriesDialog({
             >
               <span
                 className={cn(
-                  "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                  "shrink-0 rounded-full px-2 py-0.5 text-micro font-semibold",
                   row.status === "SUCCEEDED" &&
-                    "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                    "bg-success-tint text-success-ink",
                   row.status === "PENDING" && "bg-muted text-muted-foreground",
                   row.status === "FAILED" && "bg-destructive/10 text-destructive",
                 )}
@@ -493,7 +493,7 @@ function DeliveriesDialog({
                   {row.error && ` · ${row.error}`}
                 </p>
               </div>
-              <span className="shrink-0 text-[11px] text-muted-foreground">
+              <span className="shrink-0 text-micro text-muted-foreground">
                 {when(row.createdAt)}
               </span>
             </div>
@@ -588,7 +588,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
           value={`curl -H "Authorization: Bearer eag_…" ${baseUrl}/api/v1/me`}
           label="example request"
         />
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="mt-2 text-micro text-muted-foreground">
           Every list is cursor-paginated and every response carries your remaining rate
           budget in <code className="font-mono">X-RateLimit-Remaining</code>.
         </p>
@@ -767,7 +767,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
                 onChange={(e) => setHookUrl(e.target.value)}
                 placeholder="https://example.com/hooks/eagles"
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-micro text-muted-foreground">
                 Must be reachable from the internet — private and local addresses are
                 refused.
               </p>

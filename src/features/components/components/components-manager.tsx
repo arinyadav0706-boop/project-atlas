@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { Trash2, Pencil, Check, X, Search } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -239,7 +239,7 @@ function ComponentRow({
     <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-background px-3 py-2 text-xs transition-colors hover:border-border hover:bg-muted/30">
       <span className="flex-1 font-medium text-foreground">{component.name}</span>
       {component.owner && (
-        <span className="rounded bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span className="rounded bg-muted px-2 py-0.5 text-micro text-muted-foreground">
           {component.owner.name}
         </span>
       )}

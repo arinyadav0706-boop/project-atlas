@@ -27,6 +27,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppProviders>
+      {/* The sidebar comes first on every page; this lets a keyboard user pass it. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-20 focus:top-3 focus:z-50 focus:rounded-full focus:bg-surface focus:px-4 focus:py-2 focus:text-control focus:font-medium focus:text-accent focus:shadow-pop focus:outline-none focus:ring-2 focus:ring-focus"
+      >
+        Skip to content
+      </a>
       <div className="flex h-screen">
         <Sidebar
           isOrgAdmin={actor.orgRole === "ADMIN"}
@@ -49,9 +56,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             userImage={session.user.image}
             searchEnabled={searchEnabled}
           />
-          {/* Canvas, not background: cards are white and need something to sit
-              on. See globals.css --canvas. */}
-          <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-8 py-7">
+          {/* `relative`: hidden screen-reader text is positioned absolutely, and
+              would otherwise escape this scroll area and stretch the page. */}
+          <main
+            id="main"
+            tabIndex={-1}
+            className="relative min-h-0 flex-1 overflow-y-auto bg-canvas p-6 focus:outline-none"
+          >
             {children}
           </main>
         </div>

@@ -23,7 +23,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
@@ -670,7 +670,7 @@ export function SprintPlanningView({
               Showing {backlogItems.length} of {total} issues
             </span>
             {nextCursor && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-micro font-semibold text-primary">
                 More in backlog
               </span>
             )}
@@ -686,7 +686,7 @@ export function SprintPlanningView({
               Load next 50 issues
             </Button>
           ) : (
-            <span className="text-[11px] text-muted-foreground">All backlog issues loaded</span>
+            <span className="text-micro text-muted-foreground">All backlog issues loaded</span>
           )}
         </div>
       </section>
@@ -846,7 +846,7 @@ function SprintSection({
             style={{ width: `${pct}%` }}
           />
         </div>
-        <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+        <span className="text-micro font-medium tabular-nums text-muted-foreground">
           {done}/{total} done ({pct}%)
         </span>
       </div>

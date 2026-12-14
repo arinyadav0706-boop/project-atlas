@@ -150,13 +150,13 @@ function Body({
             href={`/projects/${item.projectId}/issues/${item.id}`}
             className="flex items-center gap-2 py-1.5 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <span className="w-12 shrink-0 truncate rounded bg-muted px-1 text-center font-mono text-[10px] text-muted-foreground">
+            <span className="w-12 shrink-0 truncate rounded bg-muted px-1 text-center font-mono text-micro text-muted-foreground">
               {item.projectKey}
             </span>
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
               {item.title}
             </span>
-            <span className="hidden shrink-0 items-center gap-1 text-[11px] text-muted-foreground sm:flex">
+            <span className="hidden shrink-0 items-center gap-1 text-micro text-muted-foreground sm:flex">
               <StatusDot status={item.status} />
               {statusLabel(item.status)}
             </span>
@@ -233,13 +233,13 @@ function Footer({
 
   return (
     <div className="flex items-center gap-2 border-t border-border px-4 py-2">
-      <p className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+      <p className="min-w-0 flex-1 truncate text-micro text-muted-foreground">
         {source} · {scope}
         {extra}
       </p>
       <Link
         href={href}
-        className="shrink-0 text-[11px] font-medium text-accent hover:text-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="shrink-0 text-micro font-medium text-accent hover:text-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         Open
       </Link>

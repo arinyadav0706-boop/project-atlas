@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GripVertical, Loader2, Plus, Star, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -156,7 +156,7 @@ export function StatusManager({ projectId }: { projectId: string }) {
                 onClick={() => move(i, -1)}
                 disabled={i === 0 || busy}
                 aria-label={`Move ${status.name} up`}
-                className="px-1 text-[9px] leading-none text-muted-foreground hover:text-foreground disabled:opacity-30"
+                className="px-1 text-micro leading-none text-muted-foreground hover:text-foreground disabled:opacity-30"
               >
                 ▲
               </button>
@@ -165,7 +165,7 @@ export function StatusManager({ projectId }: { projectId: string }) {
                 onClick={() => move(i, 1)}
                 disabled={i === data.statuses.length - 1 || busy}
                 aria-label={`Move ${status.name} down`}
-                className="px-1 text-[9px] leading-none text-muted-foreground hover:text-foreground disabled:opacity-30"
+                className="px-1 text-micro leading-none text-muted-foreground hover:text-foreground disabled:opacity-30"
               >
                 ▼
               </button>
@@ -216,7 +216,7 @@ export function StatusManager({ projectId }: { projectId: string }) {
               }
             />
 
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-micro tabular-nums text-muted-foreground">
               {status.issueCount} {status.issueCount === 1 ? "issue" : "issues"}
             </span>
 
@@ -245,7 +245,7 @@ export function StatusManager({ projectId }: { projectId: string }) {
                 <Star
                   className={cn(
                     "h-3.5 w-3.5",
-                    status.isDefault && "fill-amber-400 text-amber-500",
+                    status.isDefault && "fill-warning text-warning",
                   )}
                 />
               </Button>
@@ -514,7 +514,7 @@ function DeleteStatusDialog({
         </DialogDescription>
 
         {candidates.length === 0 ? (
-          <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-400">
+          <p className="mt-4 rounded-lg border border-warning/40 bg-warning-tint px-3 py-2 text-[12px] text-warning-ink">
             This is the only <b>{CATEGORY_LABEL[status.category].toLowerCase()}</b> status.
             Add another one before deleting this.
           </p>
@@ -651,7 +651,7 @@ function TransitionSection({
       </div>
 
       {enforce && allowed.size === 0 && (
-        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-400">
+        <p className="mt-3 rounded-lg border border-warning/40 bg-warning-tint px-3 py-2 text-[12px] text-warning-ink">
           Tick at least one move below to turn this on. Until then nothing is
           restricted.
         </p>

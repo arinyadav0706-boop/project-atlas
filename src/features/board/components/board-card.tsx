@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/shared/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { IssueTypeIcon, PriorityIcon } from "@/features/issues/components/issue-meta";
 import { IssueChips } from "@/features/issues/components/issue-chips";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
@@ -73,14 +73,7 @@ export function BoardCard({
           {item.key}
         </span>
         {item.assignee && (
-          <Avatar className="size-5" title={item.assignee.name}>
-            {item.assignee.avatarUrl && (
-              <AvatarImage src={item.assignee.avatarUrl} alt={item.assignee.name} />
-            )}
-            <AvatarFallback className="text-micro">
-              {item.assignee.name.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-6" title={item.assignee.name} alt={item.assignee.name} />
         )}
       </div>
     </div>

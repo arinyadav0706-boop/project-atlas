@@ -2,9 +2,12 @@ import { ListChecks } from "lucide-react";
 import { HomeService } from "@/features/home/services/home.service";
 import { HomeSection, HomeEmpty } from "@/features/home/components/home-section";
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
-import { IssueTypeIcon } from "@/features/issues/components/issue-meta";
-import { PriorityPill, StatusPill } from "@/features/home/components/issue-pills";
+import { UserAvatar } from "@/shared/components/ui/avatar";
+import {
+  IssueTypeIcon,
+  PriorityLabel,
+  StatusPill,
+} from "@/features/issues/components/issue-meta";
 import { cn } from "@/shared/lib/utils";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 import { PanelTabs } from "@/features/home/components/panel-tabs";
@@ -106,7 +109,7 @@ function MyWorkTable({ items, showAssignee }: { items: IssueListItemDto[]; showA
         role="row"
         className={cn(
           // Sticky: the rows scroll under it inside the fixed-height panel.
-          "sticky top-0 z-10 grid h-8 items-center gap-3 border-b border-border bg-background px-4 text-[11px] font-medium text-muted-foreground",
+          "sticky top-0 z-10 grid h-8 items-center gap-3 border-b border-border bg-background px-4 text-micro font-medium text-muted-foreground",
           columns,
         )}
       >
@@ -132,24 +135,24 @@ function MyWorkTable({ items, showAssignee }: { items: IssueListItemDto[]; showA
         >
           <span role="cell" className="flex min-w-0 items-center gap-2">
             <IssueTypeIcon type={item.type} className="size-3.5 shrink-0" />
-            <span className="shrink-0 text-[11px] font-medium text-accent">{item.key}</span>
+            <span className="shrink-0 text-micro font-medium text-accent">{item.key}</span>
             <span className="min-w-0 truncate text-[12px] text-foreground">{item.title}</span>
           </span>
-          <span role="cell" className="truncate text-[11px] text-muted-foreground" title={item.projectName}>
+          <span role="cell" className="truncate text-micro text-muted-foreground" title={item.projectName}>
             {item.projectName ?? "—"}
           </span>
           <span role="cell" className="flex items-center">
             <StatusPill status={item.status} />
           </span>
           <span role="cell" className="flex items-center">
-            <PriorityPill priority={item.priority} />
+            <PriorityLabel priority={item.priority} />
           </span>
           <span
             role="cell"
             className={cn(
-              "text-right text-[11px] tabular-nums whitespace-nowrap",
+              "text-right text-micro tabular-nums whitespace-nowrap",
               // Overdue is decided by the service against one request clock.
-              item.dueOverdue ? "font-medium text-rose-700" : "text-foreground/80",
+              item.dueOverdue ? "font-medium text-destructive" : "text-foreground/80",
             )}
           >
             {item.dueDate ? formatDue(item.dueDate) : "—"}
@@ -157,12 +160,7 @@ function MyWorkTable({ items, showAssignee }: { items: IssueListItemDto[]; showA
           {showAssignee && (
             <span role="cell">
               {item.assignee ? (
-                <Avatar className="size-[22px]" title={item.assignee.name}>
-                  {item.assignee.avatarUrl && <AvatarImage src={item.assignee.avatarUrl} alt="" />}
-                  <AvatarFallback className="text-micro">
-                    {item.assignee.name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-[22px]" title={item.assignee.name} alt={item.assignee.name} />
               ) : (
                 <span className="sr-only">Unassigned</span>
               )}

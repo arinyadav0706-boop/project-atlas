@@ -11,13 +11,14 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       type={type}
       ref={ref}
       className={cn(
-        "w-full rounded-md border border-border bg-surface text-foreground transition-all duration-150",
-        "placeholder:text-muted-foreground/70",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary",
+        "w-full rounded-field border border-border bg-surface text-foreground transition-colors duration-150 hover:border-border-strong",
+        "placeholder:text-muted-foreground",
+        "focus-visible:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-focus/30",
+        "aria-[invalid=true]:border-destructive",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        inputSize === "sm" && "h-7 px-2.5 text-[11px]",
-        inputSize === "default" && "h-8 px-3 text-xs",
-        inputSize === "lg" && "h-9 px-3.5 text-sm",
+        inputSize === "sm" && "h-8 px-2.5 text-control",
+        inputSize === "default" && "h-9 px-3 text-control",
+        inputSize === "lg" && "h-10 px-3 text-body",
         className
       )}
       {...props}

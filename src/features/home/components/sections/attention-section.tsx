@@ -51,11 +51,11 @@ export async function AttentionSection({ actor, projectIds }: { actor: Actor; pr
 // Each kind gets its own glyph and tint, as in the reference — severity reads
 // before the words do. The sentence says why the item is here.
 const KIND: Record<AttentionKind, { icon: typeof Inbox; tone: string; why: string }> = {
-  ASSIGNED: { icon: UserPlus, tone: "bg-blue-50 text-blue-700", why: "Assigned to you" },
-  UPDATED: { icon: RefreshCw, tone: "bg-amber-50 text-amber-700", why: "Changed since you last looked" },
-  MENTION: { icon: AtSign, tone: "bg-violet-50 text-violet-700", why: "You were mentioned" },
-  REVIEW_REQUEST: { icon: GitPullRequest, tone: "bg-blue-50 text-blue-700", why: "Your review was requested" },
-  APPROVAL: { icon: CircleCheck, tone: "bg-emerald-50 text-emerald-700", why: "Waiting for your approval" },
+  ASSIGNED: { icon: UserPlus, tone: "bg-cat-blue-tint text-cat-blue-ink", why: "Assigned to you" },
+  UPDATED: { icon: RefreshCw, tone: "bg-warning-tint text-warning-ink", why: "Changed since you last looked" },
+  MENTION: { icon: AtSign, tone: "bg-cat-violet-tint text-cat-violet-ink", why: "You were mentioned" },
+  REVIEW_REQUEST: { icon: GitPullRequest, tone: "bg-cat-blue-tint text-cat-blue-ink", why: "Your review was requested" },
+  APPROVAL: { icon: CircleCheck, tone: "bg-success-tint text-success-ink", why: "Waiting for your approval" },
 };
 
 function AttentionRow({ item }: { item: AttentionItemDto }) {
@@ -80,10 +80,10 @@ function AttentionRow({ item }: { item: AttentionItemDto }) {
         {/* Two lines for the title rather than a few words and an ellipsis:
             this panel is narrow, and a cut-off title says nothing. */}
         <span className="line-clamp-2 text-[12px] leading-4 font-semibold text-foreground">
-          {key && <span className="mr-1.5 text-[11px] font-medium text-accent">{key}</span>}
+          {key && <span className="mr-1.5 text-micro font-medium text-accent">{key}</span>}
           {title}
         </span>
-        <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{kind.why}</span>
+        <span className="mt-0.5 block text-micro leading-4 text-muted-foreground">{kind.why}</span>
       </span>
     </Link>
   );

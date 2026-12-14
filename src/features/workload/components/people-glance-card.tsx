@@ -52,13 +52,13 @@ export function PeopleAtAGlanceCard({
                 >
                   <Icon className="h-3 w-3" />
                 </span>
-                <p className="mt-1.5 text-lg font-bold leading-none tracking-tight text-foreground">
+                <p className="mt-1.5 text-lg font-semibold leading-none tracking-tight text-foreground">
                   {countByStatus(rows, status)}
                 </p>
-                <p className="mt-1 whitespace-nowrap text-[11px] font-medium leading-tight tracking-tight text-foreground">
+                <p className="mt-1 whitespace-nowrap text-micro font-medium leading-tight tracking-tight text-foreground">
                   {meta.label}
                 </p>
-                <p className="mt-0.5 whitespace-nowrap text-[10px] leading-tight text-muted-foreground">
+                <p className="mt-0.5 whitespace-nowrap text-micro leading-tight text-muted-foreground">
                   {meta.band}
                 </p>
               </div>

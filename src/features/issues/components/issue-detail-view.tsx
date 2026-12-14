@@ -4,19 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import {
   Check,
   ChevronDown,
   ChevronRight,
-  GitBranch,
+  CornerDownRight,
   Pencil,
   Repeat,
   Trash2,
 } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -136,7 +136,7 @@ export function IssueDetailView({
               className="mb-2 inline-flex max-w-full items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-accent focus-visible:outline-none focus-visible:underline"
             >
               <IssueTypeIcon type={issue.parent.type} className="h-3.5 w-3.5" />
-              <span className="font-mono text-[11px]">{issue.parent.key}</span>
+              <span className="font-mono text-micro">{issue.parent.key}</span>
               <span className="min-w-0 truncate">{issue.parent.title}</span>
               <ChevronRight className="h-3 w-3 shrink-0" />
             </Link>
@@ -233,12 +233,7 @@ export function IssueDetailView({
         <Field label="Assignee">
           {issue.assignee ? (
             <span className="flex items-center gap-2 text-sm text-foreground">
-              <Avatar className="h-6 w-6">
-                <AvatarImage src={issue.assignee.avatarUrl ?? undefined} alt="" />
-                <AvatarFallback className="text-[10px]">
-                  {initials(issue.assignee.name)}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar name={issue.assignee.name} src={issue.assignee.avatarUrl} className="size-6" />
               {issue.assignee.name}
             </span>
           ) : (
@@ -249,12 +244,7 @@ export function IssueDetailView({
         <Field label="Reporter">
           {issue.reporter ? (
             <span className="flex items-center gap-2 text-sm text-foreground">
-              <Avatar className="h-6 w-6">
-                <AvatarImage src={issue.reporter.avatarUrl ?? undefined} alt="" />
-                <AvatarFallback className="text-[10px]">
-                  {initials(issue.reporter.name)}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-6" />
               {issue.reporter.name}
             </span>
           ) : (
@@ -302,7 +292,7 @@ export function IssueDetailView({
                 className="justify-start"
                 onClick={() => setConverting(true)}
               >
-                <GitBranch className="h-4 w-4" />
+                <CornerDownRight className="h-4 w-4" />
                 {issue.type === "SUBTASK" ? "Convert to issue" : "Convert to subtask"}
               </Button>
             )}
@@ -481,15 +471,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </div>
   );
-}
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 function formatDate(iso: string) {

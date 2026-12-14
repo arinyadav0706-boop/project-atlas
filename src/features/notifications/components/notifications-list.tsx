@@ -110,7 +110,7 @@ export function NotificationsList({ initial }: { initial: NotificationListDto })
           >
             <span>Unread</span>
             {unreadCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 py-0.2 text-[10px] font-bold text-primary-foreground">
+              <span className="rounded-full bg-primary px-1.5 py-0.2 text-micro font-semibold text-primary-foreground">
                 {unreadCount}
               </span>
             )}
@@ -166,11 +166,11 @@ export function NotificationsList({ initial }: { initial: NotificationListDto })
                     <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors">
                       {n.message}
                     </span>
-                    <Badge variant="outline" className="font-mono text-[9px] uppercase tracking-wider">
+                    <Badge variant="outline" className="font-mono text-micro uppercase tracking-wider">
                       {n.type.replace(/_/g, " ")}
                     </Badge>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <div className="mt-1 flex items-center gap-2 text-micro text-muted-foreground">
                     <span className="tabular-nums">
                       {new Date(n.createdAt).toLocaleString(undefined, {
                         month: "short",

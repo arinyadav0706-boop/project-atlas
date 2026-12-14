@@ -15,19 +15,19 @@ import type {
 // reading the clock here would be impure.
 
 const PRIORITY_DOT: Record<IssuePriorityDto, string> = {
-  HIGHEST: "bg-rose-600",
-  HIGH: "bg-rose-600",
-  MEDIUM: "bg-amber-500",
-  LOW: "bg-sky-500",
-  LOWEST: "bg-slate-400",
+  HIGHEST: "bg-destructive",
+  HIGH: "bg-cat-orange",
+  MEDIUM: "bg-cat-blue",
+  LOW: "bg-neutral",
+  LOWEST: "bg-neutral",
 };
 
 const PRIORITY_TEXT: Record<IssuePriorityDto, string> = {
-  HIGHEST: "text-rose-700",
-  HIGH: "text-rose-700",
-  MEDIUM: "text-amber-800",
-  LOW: "text-sky-700",
-  LOWEST: "text-slate-600",
+  HIGHEST: "text-destructive",
+  HIGH: "text-cat-orange-ink",
+  MEDIUM: "text-accent",
+  LOW: "text-muted-foreground",
+  LOWEST: "text-muted-foreground",
 };
 
 export function FocusList({ items }: { items: IssueListItemDto[] }) {
@@ -55,7 +55,7 @@ function FocusRow({ item }: { item: IssueListItemDto }) {
           <span className="block truncate text-[12px] font-medium leading-4 text-foreground">
             {item.title}
           </span>
-          <span className="mt-1 flex items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
+          <span className="mt-1 flex items-center gap-1.5 text-micro leading-4 text-muted-foreground">
             <span className="shrink-0">{item.key}</span>
             <span aria-hidden>·</span>
             <span className={cn("flex items-center gap-1", PRIORITY_TEXT[item.priority])}>
@@ -69,8 +69,8 @@ function FocusRow({ item }: { item: IssueListItemDto }) {
         {item.dueDate && (
           <span
             className={cn(
-              "shrink-0 text-[11px] leading-4 tabular-nums whitespace-nowrap",
-              item.dueOverdue ? "font-medium text-rose-700" : "text-muted-foreground",
+              "shrink-0 text-micro leading-4 tabular-nums whitespace-nowrap",
+              item.dueOverdue ? "font-medium text-destructive" : "text-muted-foreground",
             )}
           >
             {new Date(item.dueDate).toLocaleDateString(undefined, {

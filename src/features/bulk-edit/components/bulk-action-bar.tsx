@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Loader2, X } from "lucide-react";
+import { Check } from "lucide-react";
+import { BulkBar } from "@/shared/components/ui/bulk-bar";
 import { Button } from "@/shared/components/ui/button";
 import {
   Select,
@@ -14,10 +15,6 @@ import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types
 import type { BulkEditChanges } from "@/features/bulk-edit/validation/bulk-edit.schemas";
 
 // The bulk action bar (23_bulk_edit.md §5).
-//
-// Sticky at the bottom so a selection made at the top of a long list is still
-// actionable after scrolling — the alternative is scrolling back up to a
-// toolbar you can no longer see, which is what makes bulk edit feel broken.
 const NONE = "__none__";
 
 // Labels are "Set …", not "Status"/"Priority": the filter bar above already
@@ -79,13 +76,25 @@ export function BulkActionBar({
   }
 
   return (
-    <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-background/95 px-4 py-3 shadow-pop backdrop-blur">
-      <span className="text-[13px] font-semibold text-foreground">
-        {count} selected
-      </span>
-
-      <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-
+    <BulkBar
+      count={count}
+      onClear={onClear}
+      busy={applying}
+      trailing={
+        <Button
+          size="sm"
+          disabled={!hasChanges}
+          loading={applying}
+          onClick={() => {
+            onApply(changes);
+            reset();
+          }}
+        >
+          {!applying && <Check className="size-3.5" aria-hidden />}
+          Apply to {count}
+        </Button>
+      }
+    >
       {statuses.length > 0 && (
       <Field
         label="Set status"
@@ -122,29 +131,7 @@ export function BulkActionBar({
           { value: "__unassigned__", label: "Unassign" },
         ]}
       />
-
-      <div className="ml-auto flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onClear} disabled={applying}>
-          <X className="h-3.5 w-3.5" />
-          Clear
-        </Button>
-        <Button
-          size="sm"
-          disabled={!hasChanges || applying}
-          onClick={() => {
-            onApply(changes);
-            reset();
-          }}
-        >
-          {applying ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Check className="h-3.5 w-3.5" />
-          )}
-          Apply to {count}
-        </Button>
-      </div>
-    </div>
+    </BulkBar>
   );
 }
 
@@ -161,7 +148,7 @@ function Field({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="h-8 w-auto min-w-[8.5rem] text-[13px]">
+      <SelectTrigger aria-label={label} className="h-8 w-auto min-w-[8.5rem]">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

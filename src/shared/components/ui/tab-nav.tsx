@@ -25,7 +25,7 @@ export function TabNav({ items, className }: { items: TabItem[]; className?: str
   const pathname = usePathname();
 
   return (
-    <nav className={cn("flex gap-1 border-b border-border", className)}>
+    <nav className={cn("flex gap-6 border-b border-border", className)}>
       {items.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
@@ -34,9 +34,9 @@ export function TabNav({ items, className }: { items: TabItem[]; className?: str
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-              active ? "text-foreground font-semibold" : "text-muted-foreground hover:text-foreground",
+              "relative flex items-center gap-1.5 rounded-t-control py-2.5 text-control font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              active ? "font-semibold text-accent" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {item.icon && (
@@ -46,7 +46,7 @@ export function TabNav({ items, className }: { items: TabItem[]; className?: str
             {/* Sits ON the border rather than replacing it, so the rule below
                 the tab strip stays unbroken as the marker moves. */}
             {active && (
-              <span className="absolute inset-x-1.5 -bottom-px h-0.5 rounded-full bg-primary" />
+              <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-brand" />
             )}
           </Link>
         );

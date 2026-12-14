@@ -15,7 +15,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Bleed, Toolbar, Workspace } from "@/shared/components/layout/app-frame";
 import { BoardColumn, COLUMN_DROP_PREFIX } from "./board-column";

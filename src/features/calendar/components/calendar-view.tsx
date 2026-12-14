@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
+import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { cn } from "@/shared/lib/utils";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
@@ -43,6 +43,11 @@ import type {
 // The Calendar (29_calendar.md §5, ADR-0048).
 
 type Mode = "MONTH" | "WEEK";
+
+const MODES = [
+  { value: "MONTH", label: "Month" },
+  { value: "WEEK", label: "Week" },
+] as const satisfies readonly { value: Mode; label: string }[];
 
 const MONTH_LABEL = { month: "long", year: "numeric", timeZone: "UTC" } as const;
 const RANGE_LABEL = { day: "numeric", month: "short", timeZone: "UTC" } as const;
@@ -216,27 +221,17 @@ export function CalendarView({
         </div>
         <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
 
-        <div className="ml-auto inline-flex rounded-lg border border-border p-0.5">
-          {(["MONTH", "WEEK"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-              className={cn(
-                "rounded-md px-3 py-1 text-[12px] font-medium transition-colors",
-                mode === m
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {m === "MONTH" ? "Month" : "Week"}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Calendar view"
+          value={mode}
+          options={MODES}
+          onChange={setMode}
+          className="ml-auto"
+        />
       </div>
 
       {data?.truncated && (
-        <p className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-400">
+        <p className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning-tint px-3 py-2 text-[12px] text-warning-ink">
           <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
           More issues fall in this window than the calendar draws. Narrow the filter to see
           the rest.
@@ -269,7 +264,7 @@ export function CalendarView({
                 // An empty calendar and a narrow filter look identical, and the
                 // calendar opens narrow on purpose. Say which one this is.
                 filter.assigneeId === currentUserId
-                  ? "The calendar opens on your own open work. Turn off \u201cAssigned to me\u201d to see the whole project, or try another month."
+                  ? "The calendar opens on your own open work. Set Assignee to \u201cAny assignee\u201d to see the whole project, or try another month."
                   : "No issues fall in this window. Try another month, or widen the filter."
               }
             />

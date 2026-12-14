@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { ListTodo, Search } from "lucide-react";
-import { cn } from "@/shared/lib/utils";
+import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { Card } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { EmptyState as EmptyStatePrimitive } from "@/shared/components/ui/empty-state";
@@ -172,31 +172,12 @@ export function IssuesView({
     <div className="space-y-4">
       {/* Control Bar: Status Tabs + Search + Action */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Segmented Status Filter Tabs */}
-        <div
-          className="flex flex-wrap items-center rounded-lg border border-border bg-muted/30 p-0.5 text-xs select-none"
-          role="group"
-          aria-label="Filter by status"
-        >
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => setFilter(f.value)}
-              className={cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all",
-                filter === f.value
-                  ? "bg-surface font-semibold text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <span>{f.label}</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                {liveCounts[f.value]}
-              </span>
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Filter by status"
+          value={filter}
+          options={FILTERS.map((f) => ({ ...f, count: liveCounts[f.value] }))}
+          onChange={setFilter}
+        />
 
         <div className="flex items-center gap-2">
           {/* Quick Search */}
@@ -232,14 +213,14 @@ export function IssuesView({
       ) : (
         <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
           {/* Sticky Table Header */}
-          <div className="sticky top-0 z-10 flex h-9 items-center gap-2.5 border-b border-border bg-muted/40 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
+          <div className="sticky top-0 z-10 flex h-9 items-center gap-2.5 border-b border-border bg-muted/40 px-3 text-micro font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
             <span className="w-8 text-center">Type</span>
             <span className="w-20">Key</span>
             <span className="flex-1">Title</span>
             <span className="hidden w-28 sm:block">Status</span>
             <span className="w-8 text-center">Pri</span>
             <span className="hidden w-16 text-right sm:block">Points</span>
-            <span className="w-8 text-right">Assignee</span>
+            <span className="w-16 text-right">Assignee</span>
           </div>
 
           {/* Table Rows */}
@@ -278,7 +259,7 @@ export function IssuesView({
                     {item.title}
                   </span>
 
-                  <span className="hidden w-28 shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
+                  <span className="hidden w-28 shrink-0 items-center gap-1.5 text-micro text-muted-foreground sm:flex">
                     <StatusDot status={item.status} />
                     <span className="truncate">{statusLabel(item.status)}</span>
                   </span>
@@ -287,20 +268,15 @@ export function IssuesView({
                     <PriorityIcon priority={item.priority} />
                   </span>
 
-                  <span className="hidden w-16 shrink-0 text-right font-mono text-[11px] text-muted-foreground sm:block">
+                  <span className="hidden w-16 shrink-0 text-right font-mono text-micro text-muted-foreground sm:block">
                     {item.storyPoints !== null ? `${item.storyPoints} pts` : "—"}
                   </span>
 
-                  <span className="flex w-8 shrink-0 items-center justify-end">
+                  <span className="flex w-16 shrink-0 items-center justify-end">
                     {item.assignee ? (
-                      <Avatar className="h-5 w-5 ring-1 ring-border">
-                        <AvatarImage src={item.assignee.avatarUrl ?? undefined} alt="" />
-                        <AvatarFallback className="text-[9px]">
-                          {initials(item.assignee.name)}
-                        </AvatarFallback>
-                      </Avatar>
+                      <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-6" />
                     ) : (
-                      <span className="h-5 w-5 rounded-full border border-dashed border-border" />
+                      <span className="size-6 rounded-full border border-dashed border-border" />
                     )}
                   </span>
                 </Link>
@@ -325,15 +301,6 @@ export function IssuesView({
       )}
     </div>
   );
-}
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 }
 
 function EmptyState({

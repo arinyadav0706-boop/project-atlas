@@ -1,8 +1,8 @@
 "use client";
 
+import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { useCallback, useMemo, useState } from "react";
 import { apiRequest } from "@/shared/lib/api-client";
-import { cn } from "@/shared/lib/utils";
 import {
   Chart,
   ChartEmpty,
@@ -124,24 +124,12 @@ function BurndownChart({ initial, projectId }: { initial: BurndownData; projectI
             ))}
           </select>
         )}
-        <div className="flex rounded-md border border-border/80 bg-surface-sunken p-0.5" role="group" aria-label="Unit">
-          {UNITS.map((u) => (
-            <button
-              key={u.value}
-              type="button"
-              onClick={() => reload({ unit: u.value })}
-              aria-pressed={data.unit === u.value}
-              className={cn(
-                "rounded px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                data.unit === u.value
-                  ? "bg-background text-foreground font-semibold"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {u.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Unit"
+          value={data.unit}
+          options={UNITS}
+          onChange={(unit) => reload({ unit })}
+        />
         {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
       </div>
 

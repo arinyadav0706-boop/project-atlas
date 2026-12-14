@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, Copy, GitBranch, Loader2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -38,7 +38,7 @@ function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="mb-1 text-micro font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
       <div className="flex items-stretch gap-2">
@@ -188,7 +188,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                     {providerSetup(connection.provider).label} · {connection.baseUrl} ·{" "}
                     <span
                       className={cn(
-                        !connection.lastEventAt && "text-amber-600 dark:text-amber-400",
+                        !connection.lastEventAt && "text-warning-ink",
                       )}
                     >
                       {when(connection.lastEventAt)}
@@ -235,7 +235,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
               {connection.webhookUrl && (
                 <div className="mt-4 space-y-3 border-t border-border pt-4">
                   <Copyable label="Webhook URL" value={connection.webhookUrl} />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-micro text-muted-foreground">
                     In {providerSetup(connection.provider).where}, add a webhook with this
                     URL and tick:{" "}
                     <span className="text-foreground">
@@ -248,7 +248,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
               )}
 
               {!connection.lastEventAt && (
-                <p className="mt-3 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                <p className="mt-3 flex items-start gap-1.5 text-xs text-warning-ink">
                   <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                   Nothing has arrived yet. Push to a branch whose name contains an issue
                   key to check the wiring.
@@ -298,7 +298,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                     <span className="block text-[13px] font-medium text-foreground">
                       {option.label}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    <span className="mt-0.5 block text-micro text-muted-foreground">
                       {option.baseUrlHint}
                     </span>
                   </button>
@@ -321,7 +321,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                 onChange={(e) => setBaseUrl(e.target.value)}
                 placeholder={setup.defaultBaseUrl}
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">{setup.baseUrlHint}</p>
+              <p className="mt-1 text-micro text-muted-foreground">{setup.baseUrlHint}</p>
             </div>
           </div>
           <div className="mt-5 flex justify-end gap-2">
@@ -365,8 +365,8 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
             {revealed ? providerSetup(revealed.provider).where : ""}
           </DialogDescription>
           <div className="mt-4 space-y-3">
-            <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-ink" />
               <p className="text-xs text-foreground">
                 The secret is shown once. If you lose it, delete this connection and add
                 another.

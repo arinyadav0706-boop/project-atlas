@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Plus, SlidersHorizontal, Trash2, X, Search } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -188,11 +188,11 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-foreground">{field.name}</span>
-                    <Badge variant="outline" className="text-[10px] font-mono">
+                    <Badge variant="outline" className="text-micro font-mono">
                       {TYPE_LABEL[field.type]}
                     </Badge>
                     {field.required && (
-                      <span className="rounded-xs bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                      <span className="rounded-xs bg-warning-tint px-1.5 py-0.5 text-micro font-semibold text-warning-ink">
                         Required
                       </span>
                     )}

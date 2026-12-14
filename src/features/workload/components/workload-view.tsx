@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from "react";
 import { Activity, BarChart3, Smile, Users } from "lucide-react";
+import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { apiRequest } from "@/shared/lib/api-client";
-import { cn } from "@/shared/lib/utils";
 import { Card } from "@/shared/components/ui/card";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { PageHeader } from "@/shared/components/ui/page-header";
@@ -29,6 +29,11 @@ import type { WorkloadDto } from "@/features/workload/types/workload.types";
 // Two questions, two views of one service call: the list answers "who is
 // overloaded", the grid answers "when" (ADR-0035). The list stays the default.
 type ViewMode = "list" | "grid";
+
+const MODES: { value: ViewMode; label: string }[] = [
+  { value: "list", label: "By person" },
+  { value: "grid", label: "By week" },
+];
 
 export function WorkloadView({ initial }: { initial: WorkloadDto }) {
   const [data, setData] = useState<WorkloadDto>(initial);
@@ -86,7 +91,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <div className="w-full sm:w-72">
           <Select value={data.selectedTeamId ?? undefined} onValueChange={selectTeam}>
-            <SelectTrigger>
+            <SelectTrigger className="w-full" aria-label="Team">
               <SelectValue placeholder="Choose a team" />
             </SelectTrigger>
             <SelectContent>
@@ -99,18 +104,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
             </SelectContent>
           </Select>
         </div>
-        <div
-          className="flex rounded-md border border-border/80 bg-surface-sunken p-0.5"
-          role="group"
-          aria-label="View"
-        >
-          <ModeButton current={mode} value="list" onSelect={setMode}>
-            By person
-          </ModeButton>
-          <ModeButton current={mode} value="grid" onSelect={setMode}>
-            By week
-          </ModeButton>
-        </div>
+        <SegmentedControl label="View" value={mode} options={MODES} onChange={setMode} />
         {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
       </div>
 
@@ -180,34 +174,5 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
         )}
       </div>
     </div>
-  );
-}
-
-function ModeButton({
-  current,
-  value,
-  onSelect,
-  children,
-}: {
-  current: ViewMode;
-  value: ViewMode;
-  onSelect: (mode: ViewMode) => void;
-  children: React.ReactNode;
-}) {
-  const active = current === value;
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(value)}
-      aria-pressed={active}
-      className={cn(
-        "rounded px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        active
-          ? "bg-background text-foreground font-semibold"
-          : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
   );
 }

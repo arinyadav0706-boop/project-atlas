@@ -36,14 +36,14 @@ export function FilterChip({
   onRemove: () => void;
 }) {
   return (
-    <span className="flex h-ctl-lg shrink-0 items-center gap-1 rounded-control border border-border bg-background pl-2 pr-1 text-body">
-      <span className="text-muted-foreground">{label}:</span>
-      <span className="max-w-[12rem] truncate font-medium text-foreground">{value}</span>
+    <span className="flex h-ctl-lg shrink-0 items-center gap-1 rounded-full bg-accent-tint pl-3 pr-1.5 text-control">
+      <span className="text-accent">{label}:</span>
+      <span className="max-w-[12rem] truncate font-medium text-accent">{value}</span>
       <button
         type="button"
         onClick={onRemove}
         aria-label={`Remove the ${label} filter`}
-        className="rounded-chip p-0.5 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="rounded-full p-1 text-accent transition-colors hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <X className="size-3" />
       </button>
@@ -74,7 +74,7 @@ export function FiltersButton({
       <SlidersHorizontal className="size-3.5" />
       Filters
       {count > 0 && (
-        <span className="ml-0.5 rounded-chip bg-accent px-1.5 text-meta font-semibold text-accent-foreground">
+        <span className="-mr-1 ml-0.5 rounded-full bg-accent px-1.5 text-micro font-semibold tabular-nums text-accent-foreground">
           {count}
         </span>
       )}
@@ -125,11 +125,11 @@ export function FilterToggleGroup({
             aria-pressed={on}
             onClick={() => onToggle(option.id)}
             className={cn(
-              "h-ctl-md rounded-control border px-2 text-meta transition-colors",
+              "h-ctl-md rounded-full border px-3 text-meta transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               on
-                ? "border-accent bg-accent font-medium text-accent-foreground"
-                : "border-border bg-background text-muted-foreground hover:text-foreground",
+                ? "border-transparent bg-accent-tint font-medium text-accent"
+                : "border-border bg-surface text-foreground-soft hover:border-border-strong",
             )}
           >
             {option.label}

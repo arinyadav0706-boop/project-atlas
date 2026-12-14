@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Star } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -42,7 +42,7 @@ export function StarProjectButton({
       aria-label={starred ? "Unstar project" : "Star project"}
       className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
-      <Star className={cn("h-5 w-5", starred && "fill-amber-400 text-amber-400")} />
+      <Star className={cn("h-5 w-5", starred && "fill-warning text-warning")} />
     </button>
   );
 }

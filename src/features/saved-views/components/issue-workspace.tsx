@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ListFilter, Save, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -426,10 +426,11 @@ export function IssueWorkspace({
           answer is "across zero projects" (BR-3). */}
       <Toolbar
         trailing={
-          <span className="whitespace-nowrap text-meta text-muted-foreground">
-            {result?.projectsInScope ?? 0}{" "}
-            {result?.projectsInScope === 1 ? "project" : "projects"}
-          </span>
+          result && (
+            <span className="whitespace-nowrap text-meta text-muted-foreground">
+              {result.projectsInScope} {result.projectsInScope === 1 ? "project" : "projects"}
+            </span>
+          )
         }
       >
         {/* Saved views move from a 15rem left rail into the toolbar. Same

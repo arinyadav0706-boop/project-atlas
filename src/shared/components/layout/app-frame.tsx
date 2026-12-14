@@ -20,13 +20,13 @@ import { cn } from "@/shared/lib/utils";
 // `measure` is the declared exception, not the default: forms and settings
 // need a reading width, and 1,600px of input fields is worse than a gutter.
 //
-// TEMPORARY, and deliberately visible: `(app)/layout.tsx` still puts `px-8
-// py-7` on <main> for the 31 pages that have not migrated. A migrated page
+// TEMPORARY, and deliberately visible: `(app)/layout.tsx` still puts `p-6`
+// on <main> for the 31 pages that have not migrated. A migrated page
 // cancels it with negative margins. That inversion — padding owned by the page
 // rather than the shell — is what the global flip does after the /issues gate,
 // at which point `bleed` here becomes a no-op and is deleted.
 
-const SHELL_PADDING_CANCEL = "-mx-8 -my-7";
+const SHELL_PADDING_CANCEL = "-m-6";
 
 const MEASURES = {
   /** Data surfaces: tables, boards, dashboards. Everything the audit measured. */
@@ -52,12 +52,12 @@ export function AppFrame({
         // workspace below can claim the remaining height rather than growing
         // the document.
         //
-        // `100% + 3.5rem`, not `100%`: `h-full` measures the CONTENT box, which
-        // `py-7` has already shortened by 28px top and bottom. Cancelling the
-        // padding with a negative margin without giving those 56px back left a
+        // `100% + 3rem`, not `100%`: `h-full` measures the CONTENT box, which
+        // `p-6` has already shortened by 24px top and bottom. Cancelling the
+        // padding with a negative margin without giving those 48px back left a
         // dead strip under the pagination bar — measured, not theorised. The
         // calc disappears with the padding at the global flip.
-        "flex h-[calc(100%+3.5rem)] min-h-0 flex-col",
+        "flex h-[calc(100%+3rem)] min-h-0 flex-col",
         className,
       )}
     >
@@ -126,7 +126,7 @@ export function WorkspaceHeader({
   return (
     <header
       className={cn(
-        "flex h-11 shrink-0 items-center gap-3 border-b border-border px-4",
+        "flex h-14 shrink-0 items-center gap-3 px-5",
         className,
       )}
     >
@@ -163,7 +163,7 @@ export function Toolbar({
   return (
     <div
       className={cn(
-        "flex h-toolbar shrink-0 items-center gap-2 border-b border-border bg-surface-sunken px-4",
+        "flex h-toolbar shrink-0 items-center gap-2 border-b border-border bg-surface px-5",
         className,
       )}
     >

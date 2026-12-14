@@ -53,7 +53,7 @@ test("searching by title narrows the list, and clearing restores it", async ({ p
   await openIssues(page);
   const before = await rows(page).count();
 
-  const search = page.getByLabel("Search issue titles");
+  const search = page.getByRole("textbox", { name: "Search by title or key" });
   // A string specific enough to filter but not so specific it matches nothing
   // in a randomised seed.
   await search.fill("the");
@@ -225,7 +225,7 @@ test("changing the page size re-pages from the top", async ({ page }) => {
   await signIn(page, DEMO_USERS.admin);
   await openIssues(page);
 
-  await page.getByLabel("Rows per page").click();
+  await page.getByRole("combobox", { name: "Rows per page" }).click();
   await page.getByRole("option", { name: "25" }).click();
 
   await expect.poll(async () => rows(page).count(), { timeout: 20000 }).toBeLessThanOrEqual(25);
@@ -246,7 +246,7 @@ test("a filter change returns to page one", async ({ page }) => {
 
   // Staying on page 2 of a filter you just replaced shows rows 26-50 of a
   // different result set. This is the regression that wrapper exists for.
-  await page.getByLabel("Search issue titles").fill("the");
+  await page.getByRole("textbox", { name: "Search by title or key" }).fill("the");
   await expect(page.getByRole("button", { name: "Page 1" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -281,4 +281,51 @@ test("a viewer sees the list scoped to their own memberships", async ({ page }) 
     timeout: 20000,
   });
   await expect(page).not.toHaveURL(/\/sign-in/);
+});
+
+test("an issue can be found by typing its key", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  await openIssues(page);
+  const label = (await rows(page).last().getAttribute("aria-label"))!;
+  const key = label.replace(/^select /i, "");
+
+  await page.getByRole("textbox", { name: "Search by title or key" }).fill(key.toLowerCase());
+  // Keys that start with it stay too (KEY-1 and KEY-12), so every row left
+  // must match, rather than exactly one.
+  await expect
+    .poll(async () => {
+      const labels = await rows(page).evaluateAll((all) =>
+        all.map((row) => row.getAttribute("aria-label") ?? ""),
+      );
+      return labels.length > 0 && labels.every((text) => text.includes(key));
+    }, { timeout: 20000 })
+    .toBe(true);
+});
+
+test("due date and assignee filters apply, show a chip, and come off one at a time", async ({
+  page,
+}) => {
+  await signIn(page, DEMO_USERS.admin);
+  await openIssues(page);
+
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByLabel("Due", { exact: true }).click();
+  await page.getByRole("option", { name: "No due date" }).click();
+  await page.getByLabel("Assignee", { exact: true }).click();
+  await page.getByRole("option", { name: "Unassigned" }).click();
+  await page.getByRole("button", { name: /^done$/i }).click();
+  await expect(page).toHaveURL(/unassigned=true/);
+  await expect(page).toHaveURL(/due=NONE/);
+
+  await page.getByRole("button", { name: /remove the due filter/i }).click();
+  await expect(page).not.toHaveURL(/due=/);
+  await expect(page).toHaveURL(/unassigned=true/);
+});
+
+test("a link with exact due days says so, instead of filtering silently", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  await page.goto("/issues?dueFrom=2000-01-01&dueTo=2000-01-02");
+  await expect(page.getByText("1 Jan to 2 Jan")).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: /remove the due filter/i }).click();
+  await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
 });

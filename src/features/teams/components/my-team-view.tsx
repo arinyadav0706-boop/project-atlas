@@ -2,9 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { Input } from "@/shared/components/ui/input";
 import { Badge } from "@/shared/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/components/ui/select";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import type { MyTeamReportDto } from "@/features/teams/types/team.types";
@@ -54,35 +61,20 @@ export function MyTeamView({ reports }: { reports: MyTeamReportDto[] }) {
         </div>
 
         {teamNames.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/30 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setTeamFilter("ALL")}
-              className={`rounded-md px-2.5 py-1 font-medium transition-all ${
-                teamFilter === "ALL"
-                  ? "bg-surface font-semibold text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              All Teams ({reports.length})
-            </button>
-            {teamNames.map((teamName) => {
-              const count = reports.filter((r) => r.teamName === teamName).length;
-              return (
-                <button
-                  key={teamName}
-                  type="button"
-                  onClick={() => setTeamFilter(teamName)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-all ${
-                    teamFilter === teamName
-                      ? "bg-surface font-semibold text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {teamName} ({count})
-                </button>
-              );
-            })}
+          <div className="w-full sm:w-60">
+            <Select value={teamFilter} onValueChange={setTeamFilter}>
+              <SelectTrigger className="h-ctl-lg w-full" aria-label="Team">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All teams ({reports.length})</SelectItem>
+                {teamNames.map((teamName) => (
+                  <SelectItem key={teamName} value={teamName}>
+                    {teamName} ({reports.filter((r) => r.teamName === teamName).length})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
       </div>
@@ -100,20 +92,15 @@ export function MyTeamView({ reports }: { reports: MyTeamReportDto[] }) {
                 key={r.userId}
                 className="flex items-center gap-3 bg-surface p-4 transition-colors hover:bg-muted/30"
               >
-                <Avatar className="h-9 w-9 ring-1 ring-border">
-                  {r.avatarUrl && <AvatarImage src={r.avatarUrl} alt={r.name} />}
-                  <AvatarFallback className="text-xs font-semibold">
-                    {r.name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar name={r.name} src={r.avatarUrl} className="size-9" />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-xs font-semibold text-foreground">{r.name}</span>
                   </div>
-                  <div className="truncate text-[11px] text-muted-foreground">{r.email}</div>
+                  <div className="truncate text-micro text-muted-foreground">{r.email}</div>
                   <div className="mt-1">
-                    <Badge variant="outline" className="text-[10px] font-medium">
+                    <Badge variant="outline" className="text-micro font-medium">
                       {r.teamName}
                     </Badge>
                   </div>

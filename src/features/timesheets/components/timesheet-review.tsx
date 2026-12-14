@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, CornerUpLeft, History, LockOpen } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { AppFrame } from "@/shared/components/layout/app-frame";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";

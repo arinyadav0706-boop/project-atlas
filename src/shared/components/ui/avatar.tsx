@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
+import { initialsOf, stableColour } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 
 const Avatar = React.forwardRef<
@@ -30,10 +31,52 @@ const AvatarFallback = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AvatarPrimitive.Fallback
     ref={ref}
-    className={cn("flex h-full w-full items-center justify-center rounded-full bg-muted text-sm", className)}
+    className={cn("flex h-full w-full items-center justify-center rounded-full text-control font-semibold", className)}
     {...props}
   />
 ));
 AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName;
 
-export { Avatar, AvatarImage, AvatarFallback };
+/**
+ * A person: their photo, or their initials on a colour that is always theirs.
+ *
+ * `alt` is for an avatar that stands alone. Beside the person's name, leave it
+ * out: a screen reader would otherwise say the name twice.
+ */
+function UserAvatar({
+  name,
+  src,
+  alt,
+  className,
+  title,
+  icon,
+}: {
+  name: string;
+  src?: string | null;
+  alt?: string;
+  /** Size and text size; 24px by default. */
+  className?: string;
+  title?: string;
+  /** Instead of initials, for an author that isn't a person (an automation). */
+  icon?: React.ReactNode;
+}) {
+  return (
+    <Avatar
+      className={cn("size-6 text-micro", className)}
+      title={title}
+      {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}
+    >
+      {src && <AvatarImage src={src} alt="" className="object-cover" />}
+      <AvatarFallback
+        className={cn(
+          "text-[length:inherit] leading-none tracking-tight",
+          icon ? "bg-muted text-muted-foreground" : cn(stableColour(name), "text-white"),
+        )}
+      >
+        {icon ?? initialsOf(name)}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
+export { UserAvatar };

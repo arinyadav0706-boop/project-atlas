@@ -1,40 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  House,
-  FolderKanban,
-  LayoutDashboard,
-  ListFilter,
-  ShieldCheck,
-  Network,
-  GaugeCircle,
-  ChevronRight,
-  Clock3,
-} from "lucide-react";
+import { useSession } from "next-auth/react";
 import { cn } from "@/shared/lib/utils";
 import { LogoMark } from "@/shared/components/brand/logo";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
+import { ADMIN_ITEM, isActivePath, navItems, type NavItem } from "./nav-items";
 
-// App shell — docs/05_UI/02_Screens_and_Information_Architecture.md §1.
-// Admin/My-Team link visibility is a UX convenience; the security boundary is
-// server-side in each module's services (Coding Standards §7).
-const navItems = [
-  { href: "/home", label: "Home", icon: House },
-  { href: "/projects", label: "Projects", icon: FolderKanban },
-  // Cross-project issues + saved views (ADR-0040). Everyone gets it: the
-  // service scopes results to the caller's own memberships, so there is
-  // nothing to gate — an unaffiliated user simply sees an empty list.
-  { href: "/issues", label: "Issues", icon: ListFilter },
-  // Dashboards are everyone's, not an admin surface (ADR-0044 §1): the same
-  // per-viewer project scope applies, so there is nothing to gate.
-  { href: "/dashboards", label: "Dashboards", icon: LayoutDashboard },
-  // Everyone logs their own week (37_timesheets); scope is enforced in the
-  // service, so the link is not gated.
-  { href: "/timesheets", label: "Timesheets", icon: Clock3 },
-];
-
+// The sidebar: a 64px strip of icons that opens over the page to show the
+// labels (DESIGN.md, Layout). It opens for a mouse and for the keyboard, and
+// the page under it never moves.
+//
+// Opening is state rather than CSS `:focus-within`, because a mouse click also
+// leaves focus on the link, and the strip would then stay open over the page
+// that was just opened.
 export function Sidebar({
   isOrgAdmin,
   managesTeam = false,
@@ -42,88 +23,138 @@ export function Sidebar({
 }: {
   isOrgAdmin: boolean;
   managesTeam?: boolean;
-  /** Anchored at the bottom of the rail — whose account this is, always visible. */
-  user?: { name: string; email: string; image?: string | null };
+  user: { name: string; email: string; image?: string | null };
 }) {
   const pathname = usePathname();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const open = hovered || focused;
 
-  // "My Team" appears for managers (ADR-0032); Workload for managers and org
-  // admins (21_workload.md BR-8); Admin for org admins.
-  const items = [
-    ...navItems,
-    ...(managesTeam ? [{ href: "/my-team", label: "My team", icon: Network }] : []),
-    ...(managesTeam || isOrgAdmin
-      ? [{ href: "/workload", label: "Workload", icon: GaugeCircle }]
-      : []),
-    ...(isOrgAdmin ? [{ href: "/admin", label: "Admin", icon: ShieldCheck }] : []),
-  ];
+  // Same as the top bar: a name or photo just saved on Profile shows here too.
+  const { data: session } = useSession();
+  const name = session?.user?.name ?? user.name;
+  const image = session?.user ? session.user.image : user.image;
 
-  // Below md the sidebar collapses to an icon rail so the app stays usable
-  // on small screens; a full mobile drawer is tracked as a later pass.
+  // Content that appears on hover must be dismissible without moving the mouse
+  // (WCAG 1.4.13).
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setHovered(false);
+      setFocused(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   return (
-    // A pale rail, one step off white (the approved Home reference): quiet
-    // enough not to compete with the workspace, distinct enough from the
-    // white cards that the frame reads as a frame. 214px, as in the reference.
-    <nav className="flex h-full w-14 shrink-0 flex-col border-r border-border bg-surface md:w-[214px]">
-      <div className="flex h-[52px] items-center justify-center gap-2.5 md:justify-start md:px-[18px]">
-        <LogoMark className="h-6 w-8" />
-        <span className="hidden text-[18px] font-bold tracking-tight text-foreground md:inline">
-          EAGLES
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-0.5 px-2 pt-3 md:px-3">
-        {items.map((item) => {
-          const isActive =
-            pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={item.label}
-              className={cn(
-                "flex h-9 items-center justify-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors duration-150 md:justify-start",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                // Labels are ink, not grey, as in the reference: a rail of grey
-                // words reads as disabled. The icon carries the quieter tone.
-                isActive
-                  ? "bg-accent/10 text-accent"
-                  : "text-foreground/80 hover:bg-muted hover:text-foreground [&>svg]:text-muted-foreground",
-              )}
-            >
-              <item.icon
-                className="h-[18px] w-[18px] shrink-0"
-                strokeWidth={isActive ? 2.2 : 1.8}
-              />
-              <span className="hidden md:inline">{item.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-
-      {user && (
+    <div className="relative z-40 w-rail shrink-0">
+      <nav
+        aria-label="Main"
+        data-open={open}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={(event) => {
+          if (event.target.matches(":focus-visible")) setFocused(true);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+        }}
+        className={cn(
+          "absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r border-border bg-surface py-4",
+          "motion-safe:transition-[width,box-shadow] motion-safe:duration-200 motion-safe:ease-out",
+          // A pointer crossing the strip on its way elsewhere shouldn't open it.
+          open ? "w-rail-open shadow-pop delay-75" : "w-rail",
+        )}
+      >
         <Link
-          href="/profile"
-          className="m-2 flex items-center gap-2.5 rounded-xl border border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-muted md:m-3"
-          title={user.email}
+          href="/home"
+          aria-label="EAGLES home"
+          className="mx-3 flex h-10 shrink-0 items-center gap-3 rounded-menu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <Avatar className="h-8 w-8 shrink-0">
-            {user.image && <AvatarImage src={user.image} alt="" />}
-            <AvatarFallback className="text-[11px]">
-              {user.name.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <span className="hidden min-w-0 flex-1 md:block">
-            <span className="block truncate text-[13px] font-medium text-foreground">
-              {user.name}
-            </span>
-            <span className="block truncate text-[11px] text-muted-foreground">
-              {user.email}
-            </span>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-menu bg-brand">
+            <LogoMark className="h-5 w-7 text-white" />
           </span>
-          <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
+          <Label open={open} className="text-base font-semibold tracking-tight text-foreground">
+            EAGLES
+          </Label>
         </Link>
+
+        <ul className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-0.5">
+          {navItems({ isOrgAdmin, managesTeam }).map((item) => (
+            <li key={item.href}>
+              <RailLink item={item} open={open} active={isActivePath(pathname, item.href)} />
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-col gap-2 px-3 pt-2">
+          {isOrgAdmin && (
+            <RailLink
+              item={ADMIN_ITEM}
+              open={open}
+              active={isActivePath(pathname, ADMIN_ITEM.href)}
+            />
+          )}
+          <Link
+            href="/profile"
+            aria-label={`Your profile, ${name}`}
+            aria-current={isActivePath(pathname, "/profile") ? "page" : undefined}
+            className="flex h-11 items-center gap-3 rounded-field px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <UserAvatar name={name} src={image} className="size-8 text-label" />
+            <Label open={open} className="min-w-0 flex-1">
+              <span className="block truncate text-control font-medium text-foreground">
+                {name}
+              </span>
+              <span className="block truncate text-micro text-muted-foreground">{user.email}</span>
+            </Label>
+          </Link>
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+function RailLink({ item, open, active }: { item: NavItem; open: boolean; active: boolean }) {
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex h-10 items-center gap-3 rounded-field px-2.5 text-body font-medium transition-colors duration-150",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
+        active
+          ? "bg-accent-tint text-accent"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
-    </nav>
+    >
+      <item.icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+      <Label open={open}>{item.label}</Label>
+    </Link>
+  );
+}
+
+/** Always in the page, so every icon has a name for a screen reader. */
+function Label({
+  open,
+  className,
+  children,
+}: {
+  open: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "whitespace-nowrap motion-safe:transition-opacity motion-safe:duration-150",
+        open ? "opacity-100 delay-75" : "opacity-0",
+        className,
+      )}
+    >
+      {children}
+    </span>
   );
 }

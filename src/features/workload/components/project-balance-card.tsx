@@ -55,7 +55,7 @@ export function ProjectBalanceCard({
         icon={<Scale />}
         title="Project balance"
         action={
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
             {projects.length}
           </span>
         }
@@ -138,11 +138,11 @@ function ProjectRow({
           className="font-medium text-foreground hover:text-primary hover:underline"
         >
           {project.name}
-          <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+          <span className="ml-1.5 font-mono text-micro text-muted-foreground">
             ({project.key})
           </span>
         </Link>
-        <span className="font-mono text-[11px] font-semibold tabular-nums text-foreground">
+        <span className="font-mono text-micro font-semibold tabular-nums text-foreground">
           {hours(project.remainingMinutes)}
         </span>
       </div>
@@ -171,7 +171,7 @@ function ProjectRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-micro text-muted-foreground">
         <span>
           {project.people} {project.people === 1 ? "person" : "people"} · {project.openIssues} {project.openIssues === 1 ? "issue" : "issues"}
         </span>

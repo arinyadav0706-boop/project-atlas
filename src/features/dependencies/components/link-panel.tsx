@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EyeOff, Link2, Plus, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -127,7 +127,7 @@ export function LinkPanel({
       <div className="space-y-4">
         {grouped.map((group) => (
           <div key={group.relation}>
-            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="mb-1.5 text-micro font-medium uppercase tracking-wide text-muted-foreground">
               {RELATION_LABEL[group.relation]}
             </p>
             <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
@@ -213,7 +213,7 @@ function Row({ link }: { link: IssueLinkDto }) {
       className="flex min-w-0 flex-1 items-center gap-2 text-sm focus-visible:outline-none focus-visible:underline"
     >
       <IssueTypeIcon type={issue.type} className="h-3.5 w-3.5 shrink-0" />
-      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{issue.key}</span>
+      <span className="shrink-0 font-mono text-micro text-muted-foreground">{issue.key}</span>
       <span
         className={cn(
           "min-w-0 flex-1 truncate text-foreground",
@@ -224,11 +224,11 @@ function Row({ link }: { link: IssueLinkDto }) {
       </span>
       {/* The one piece of state that changes what a reader should do next. */}
       {link.blocking && (
-        <span className="shrink-0 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+        <span className="shrink-0 rounded bg-destructive/10 px-1.5 py-0.5 text-micro font-medium text-destructive">
           Blocking
         </span>
       )}
-      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
+      <span className="hidden shrink-0 items-center gap-1.5 text-micro text-muted-foreground sm:flex">
         <StatusDot status={issue.status} />
         {statusLabel(issue.status)}
       </span>

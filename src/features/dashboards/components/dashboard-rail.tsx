@@ -68,7 +68,7 @@ function Group({
 
   return (
     <div className="mt-1">
-      <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="px-3 pb-1 pt-2 text-micro font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
       <ul className="space-y-0.5">
@@ -92,7 +92,7 @@ function Group({
                   <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Private" />
                 )}
                 <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-micro tabular-nums text-muted-foreground">
                   {d.widgetCount}
                 </span>
               </button>

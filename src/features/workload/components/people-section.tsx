@@ -7,7 +7,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { Card, CardHeader } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import {
@@ -87,7 +87,7 @@ export function PeopleSection({
           icon={<Users />}
           title="All people"
           action={
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
               {rows.length}
             </span>
           }
@@ -134,7 +134,7 @@ export function PeopleSection({
               >
                 <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_META[status].dot)} />
                 <span>{STATUS_META[status].label}</span>
-                <span className="text-[10px] text-muted-foreground">({count})</span>
+                <span className="text-micro text-muted-foreground">({count})</span>
               </button>
             );
           })}
@@ -214,12 +214,7 @@ function PersonRow({
         ) : (
           <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         )}
-        <Avatar className="h-7 w-7 shrink-0 ring-1 ring-border/50">
-          {row.avatarUrl && <AvatarImage src={row.avatarUrl} alt="" />}
-          <AvatarFallback className="text-[10px]">
-            {row.name.charAt(0).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar name={row.name} src={row.avatarUrl} className="size-7 shrink-0" />
 
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
           {row.name}
@@ -231,10 +226,10 @@ function PersonRow({
             aria-hidden
           />
           <span className="w-32 text-right">
-            <span className="block text-xs font-bold tabular-nums text-foreground">
+            <span className="block text-xs font-semibold tabular-nums text-foreground">
               {weeksLabel(row)}
             </span>
-            <span className="block text-[11px] text-muted-foreground">
+            <span className="block text-micro text-muted-foreground">
               {rowCaption(row)}
             </span>
           </span>
@@ -255,20 +250,20 @@ function PersonRow({
                 <li key={issue.id} className="flex items-center gap-2.5 py-1.5 text-xs">
                   <Link
                     href={`/projects/${issue.projectId}/issues/${issue.id}`}
-                    className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary hover:underline bg-primary/5"
+                    className="shrink-0 rounded px-1.5 py-0.5 font-mono text-micro font-medium text-primary hover:underline bg-primary/5"
                   >
                     {issue.key}
                   </Link>
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
                     {issue.title}
                   </span>
-                  <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">
+                  <span className="hidden shrink-0 text-micro text-muted-foreground sm:inline">
                     {issue.projectKey}
                   </span>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                  <span className="shrink-0 text-micro text-muted-foreground">
                     {issue.status.replace("_", " ").toLowerCase()}
                   </span>
-                  <span className="w-16 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+                  <span className="w-16 shrink-0 text-right text-micro tabular-nums text-muted-foreground">
                     {issue.estimateMinutes === null
                       ? "no est."
                       : hours(issue.remainingMinutes)}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { STATUS_META, weeksLabel } from "@/features/workload/components/status-meta";
 import type {
@@ -45,7 +45,7 @@ export function PersonFocusList({
         title={meta.label}
         action={
           rows.length > 0 && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
               {rows.length}
             </span>
           )
@@ -67,18 +67,17 @@ export function PersonFocusList({
                   href={personHref(row.userId)}
                   className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <Avatar className="h-6 w-6 shrink-0 ring-1 ring-border/50">
-                    {row.avatarUrl && <AvatarImage src={row.avatarUrl} alt="" />}
-                    <AvatarFallback className="text-[10px]">
-                      {row.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
+                  <UserAvatar
+                    name={row.name}
+                    src={row.avatarUrl}
+                    className="size-6 shrink-0"
+                  />
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
                     {row.name}
                   </span>
                   <span
                     className={cn(
-                      "shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                      "shrink-0 rounded px-1.5 py-0.5 text-micro font-semibold tabular-nums",
                       meta.chip,
                     )}
                   >

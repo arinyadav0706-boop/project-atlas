@@ -26,21 +26,21 @@ export function PageHeader({
     >
       <div className="flex items-center gap-3 min-w-0">
         {icon && (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&>svg]:h-4 [&>svg]:w-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-menu bg-accent-tint text-brand [&>svg]:h-5 [&>svg]:w-5">
             {icon}
           </span>
         )}
         <div className="min-w-0">
           <h1
             className={cn(
-              "font-semibold tracking-tight text-foreground leading-none",
-              compact ? "text-base" : "text-lg md:text-xl"
+              "text-foreground",
+              compact ? "text-section" : "text-page-title"
             )}
           >
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-1 text-xs text-muted-foreground truncate">{subtitle}</p>
+            <p className="mt-0.5 truncate text-control text-muted-foreground">{subtitle}</p>
           )}
         </div>
       </div>

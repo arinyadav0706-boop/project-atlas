@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Badge } from "@/shared/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -113,7 +113,7 @@ export function UsersView({
       <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
         <div className="relative w-full overflow-auto">
           <table className="w-full caption-bottom text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted/40 text-micro font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
               <tr className="h-9">
                 <th className="px-4">User</th>
                 <th className="px-4">Role</th>
@@ -178,22 +178,17 @@ function UserRow({
     <tr className="group h-11 transition-colors hover:bg-muted/40">
       <td className="px-4">
         <div className="flex items-center gap-2.5">
-          <Avatar className="h-7 w-7 ring-1 ring-border">
-            <AvatarImage src={user.avatarUrl ?? undefined} alt="" />
-            <AvatarFallback className="text-[10px] font-semibold">
-              {user.name.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar name={user.name} src={user.avatarUrl} className="size-7" />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <span className="truncate">{user.name}</span>
               {isSelf && (
-                <span className="rounded-xs bg-primary/10 px-1 py-0.2 font-mono text-[9px] font-semibold text-primary">
+                <span className="rounded-xs bg-primary/10 px-1 py-0.2 font-mono text-micro font-semibold text-primary">
                   You
                 </span>
               )}
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">{user.email}</div>
+            <div className="truncate text-micro text-muted-foreground">{user.email}</div>
           </div>
         </div>
       </td>
@@ -221,23 +216,23 @@ function UserRow({
       <td className="px-4">
         <div className="flex items-center gap-1.5">
           {user.isActive ? (
-            <Badge variant="default" className="text-[10px]">
+            <Badge variant="default" className="text-micro">
               Active
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-[10px] text-destructive border-destructive/30">
+            <Badge variant="outline" className="text-micro text-destructive border-destructive/30">
               Deactivated
             </Badge>
           )}
           {!user.hasSignedIn && (
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="text-micro">
               Invited
             </Badge>
           )}
         </div>
       </td>
 
-      <td className="px-4 text-[11px] text-muted-foreground tabular-nums">
+      <td className="px-4 text-micro text-muted-foreground tabular-nums">
         {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString() : "Never"}
       </td>
 

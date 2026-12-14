@@ -1,9 +1,7 @@
 import * as React from "react";
 import { cn } from "@/shared/lib/utils";
 
-// EAGLES Card Primitive — Google × Apple Material Surface
-// Full specification: ANTIGRAVITY.md
-// Clean 8px radius, subtle 1px border, tonal surface background.
+// The white surface everything sits on: 14px corners, 1px border (DESIGN.md).
 
 export const Card = React.forwardRef<
   HTMLDivElement,
@@ -12,10 +10,10 @@ export const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-lg border border-border bg-surface shadow-card transition-all duration-150",
+      "rounded-card border border-border bg-surface shadow-card transition-all duration-150",
       flush && "overflow-hidden p-0",
       interactive &&
-        "hover:border-border-strong hover:shadow-card-hover focus-within:ring-2 focus-within:ring-primary/20",
+        "hover:border-border-strong hover:shadow-card-hover focus-within:ring-2 focus-within:ring-focus/30",
       className
     )}
     {...props}
@@ -35,9 +33,9 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-2.5 border-b border-border-subtle px-4 py-3", className)}>
+    <div className={cn("flex items-center gap-2.5 border-b border-border-subtle px-5 py-3", className)}>
       {icon && <span className="text-muted-foreground [&>svg]:h-4 [&>svg]:w-4">{icon}</span>}
-      <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
+      <h2 className="text-section text-foreground">{title}</h2>
       {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
     </div>
   );
@@ -47,7 +45,7 @@ export function CardContent({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-4", className)} {...props} />;
+  return <div className={cn("px-5 py-4", className)} {...props} />;
 }
 
 export function CardRows({

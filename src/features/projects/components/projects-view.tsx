@@ -163,13 +163,13 @@ export function ProjectsView({ projects }: { projects: ProjectDto[] }) {
                 >
                   <div>
                     <div className="mb-2.5 flex items-center justify-between">
-                      <Badge variant="primary" className="font-mono text-[10px]">
+                      <Badge variant="primary" className="font-mono text-micro">
                         {project.key}
                       </Badge>
                       {project.status === "ARCHIVED" ? (
-                        <Badge variant="outline" className="text-[10px]">Archived</Badge>
+                        <Badge variant="outline" className="text-micro">Archived</Badge>
                       ) : project.myRole ? (
-                        <Badge variant="default" className="text-[10px]">
+                        <Badge variant="default" className="text-micro">
                           {roleLabel(project.myRole)}
                         </Badge>
                       ) : null}
@@ -182,7 +182,7 @@ export function ProjectsView({ projects }: { projects: ProjectDto[] }) {
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
+                  <div className="mt-4 flex items-center justify-between border-t border-border/50 pt-2.5 text-micro text-muted-foreground">
                     <span className="flex items-center gap-1 font-mono">
                       <Layers className="h-3 w-3 text-primary/70" />
                       <span>Workspace</span>
@@ -206,7 +206,7 @@ export function ProjectsView({ projects }: { projects: ProjectDto[] }) {
         <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
           <div className="relative w-full overflow-auto">
             <table className="w-full caption-bottom text-left text-xs">
-              <thead className="sticky top-0 z-10 border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
+              <thead className="sticky top-0 z-10 border-b border-border bg-muted/40 text-micro font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
                 <tr className="h-9">
                   <th className="px-4">Key</th>
                   <th className="px-4">Project Name</th>
@@ -238,7 +238,7 @@ export function ProjectsView({ projects }: { projects: ProjectDto[] }) {
                     </td>
                     <td className="px-4">
                       {project.myRole ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 text-micro font-medium text-muted-foreground">
                           <Shield className="h-3 w-3 text-primary/60" />
                           {roleLabel(project.myRole)}
                         </span>
@@ -249,7 +249,7 @@ export function ProjectsView({ projects }: { projects: ProjectDto[] }) {
                     <td className="px-4 text-right">
                       <Badge
                         variant={project.status === "ARCHIVED" ? "outline" : "default"}
-                        className="text-[10px]"
+                        className="text-micro"
                       >
                         {project.status === "ARCHIVED" ? "Archived" : "Active"}
                       </Badge>

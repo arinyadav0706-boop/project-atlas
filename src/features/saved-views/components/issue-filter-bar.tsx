@@ -19,7 +19,10 @@ import {
 } from "@/shared/components/data/filter-bar";
 import { cn } from "@/shared/lib/utils";
 import { isIssueFilterActive } from "@/features/issues/lib/issue-filter-query";
-import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import {
+  MAX_ISSUE_SEARCH_LENGTH,
+  type IssueFilter,
+} from "@/features/issues/types/issue-filter.types";
 
 // The cross-project filter controls.
 //
@@ -31,6 +34,10 @@ const OPEN = "__open__";
 /** Jira's `type != Sub-task`, as an option in the type list rather than a
  *  second control (ADR-0045 §6). */
 const NO_SUBTASKS = "__no_subtasks__";
+const UNASSIGNED = "__unassigned__";
+/** Exact due days, which only a link can set today. Shown so they can be removed. */
+const DUE_RANGE = "__range__";
+const SEVERAL = "__several__";
 
 export interface ProjectOption {
   id: string;
@@ -48,7 +55,7 @@ const ESTIMATE_OPTIONS = [
 /**
  * One filter facet, as data rather than JSX.
  *
- * The same seven facets render three ways — inline controls, rows in the filter
+ * The same facets render three ways — inline controls, rows in the filter
  * panel, and removable chips — and describing them once is what keeps those
  * three in step. Every previous version of this file rendered them as literal
  * JSX, which is why the toolbar could not offer a chip summary without
@@ -104,17 +111,22 @@ export function IssueFilterBar({
     onChange(next);
   }
 
-  const mineOnly = filter.assigneeId === currentUserId;
-
   const facets: Facet[] = [
     {
       id: "project",
       label: "Project",
-      value: filter.projectIds?.[0] ?? ALL,
-      onValueChange: (v) => set("projectIds", v === ALL ? undefined : [v]),
+      value:
+        (filter.projectIds?.length ?? 0) > 1 ? SEVERAL : (filter.projectIds?.[0] ?? ALL),
+      onValueChange: (v) => {
+        if (v !== SEVERAL) set("projectIds", v === ALL ? undefined : [v]);
+      },
       options: [
         { value: ALL, label: "All projects" },
         ...projects.map((p) => ({ value: p.id, label: `${p.key} · ${p.name}` })),
+        // Only a link or a saved view can name several.
+        ...((filter.projectIds?.length ?? 0) > 1
+          ? [{ value: SEVERAL, label: `${filter.projectIds!.length} projects` }]
+          : []),
       ],
       className: "w-full sm:w-56",
     },
@@ -177,6 +189,52 @@ export function IssueFilterBar({
       ],
     },
     {
+      id: "assignee",
+      label: "Assignee",
+      value: filter.assigneeId ?? (filter.unassigned ? UNASSIGNED : ALL),
+      onValueChange: (v) => {
+        const next = { ...filter };
+        delete next.assigneeId;
+        delete next.unassigned;
+        if (v === UNASSIGNED) next.unassigned = true;
+        else if (v !== ALL) next.assigneeId = v;
+        onChange(next);
+      },
+      options: [
+        { value: ALL, label: "Any assignee" },
+        { value: currentUserId, label: "Assigned to me" },
+        { value: UNASSIGNED, label: "Unassigned" },
+        // Someone else, from a link such as Workload's. No name here: naming
+        // them needs the people picker (module 10).
+        ...(filter.assigneeId && filter.assigneeId !== currentUserId
+          ? [{ value: filter.assigneeId, label: "One person" }]
+          : []),
+      ],
+    },
+    {
+      id: "due",
+      label: "Due",
+      value: filter.due ?? (filter.dueFrom || filter.dueTo ? DUE_RANGE : ALL),
+      onValueChange: (v) => {
+        if (v === DUE_RANGE) return;
+        const next = { ...filter };
+        delete next.due;
+        delete next.dueFrom;
+        delete next.dueTo;
+        if (v !== ALL) next.due = v as NonNullable<IssueFilter["due"]>;
+        onChange(next);
+      },
+      options: [
+        { value: ALL, label: "Any due date" },
+        { value: "OVERDUE", label: "Overdue" },
+        { value: "THIS_WEEK", label: "Due this week" },
+        { value: "NONE", label: "No due date" },
+        ...(!filter.due && (filter.dueFrom || filter.dueTo)
+          ? [{ value: DUE_RANGE, label: rangeLabel(filter.dueFrom, filter.dueTo) }]
+          : []),
+      ],
+    },
+    {
       id: "priority",
       label: "Priority",
       value: filter.priority ?? ALL,
@@ -211,6 +269,21 @@ export function IssueFilterBar({
       onValueChange: (v) => set("hasEstimate", v === ALL ? undefined : v === "true"),
       options: ESTIMATE_OPTIONS,
     },
+    // Only a link sets this one, so it appears only when it is on.
+    ...(filter.parentId
+      ? [
+          {
+            id: "parent",
+            label: "Parent",
+            value: filter.parentId,
+            onValueChange: (v: string) => set("parentId", v === ALL ? undefined : v),
+            options: [
+              { value: ALL, label: "Any parent" },
+              { value: filter.parentId, label: "One issue" },
+            ],
+          },
+        ]
+      : []),
   ];
 
   const searchBox = (
@@ -219,30 +292,12 @@ export function IssueFilterBar({
       <Input
         value={filter.search ?? ""}
         onChange={(e) => set("search", e.target.value.trim() ? e.target.value : undefined)}
-        placeholder="Search titles…"
+        maxLength={MAX_ISSUE_SEARCH_LENGTH}
+        placeholder="Search title or key…"
         className="pl-8"
-        aria-label="Search issue titles"
+        aria-label="Search by title or key"
       />
     </div>
-  );
-
-  // A toggle rather than a people picker: "mine" is the overwhelmingly common
-  // case and needs no org-wide user list to answer. A full assignee filter
-  // arrives with the people selector it requires.
-  const mineToggle = (
-    <button
-      type="button"
-      onClick={() => set("assigneeId", mineOnly ? undefined : currentUserId)}
-      aria-pressed={mineOnly}
-      className={cn(
-        "h-9 shrink-0 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-        mineOnly
-          ? "border-accent bg-accent text-accent-foreground"
-          : "border-border bg-background text-muted-foreground shadow-card hover:text-foreground",
-      )}
-    >
-      Assigned to me
-    </button>
   );
 
   const clearButton = isIssueFilterActive(filter) ? (
@@ -259,7 +314,6 @@ export function IssueFilterBar({
         {facets.map((facet) => (
           <Picker key={facet.id} {...facet} />
         ))}
-        {mineToggle}
         {children}
         {clearButton}
       </div>
@@ -269,8 +323,7 @@ export function IssueFilterBar({
   const activeFacets = facets.filter((f) => f.value !== ALL);
   // Custom-field predicates live in `children` and carry their own chips, so
   // they are counted but not chipped twice.
-  const activeCount =
-    activeFacets.length + (mineOnly ? 1 : 0) + (filter.customFields?.length ?? 0);
+  const activeCount = activeFacets.length + (filter.customFields?.length ?? 0);
 
   return (
     <>
@@ -292,9 +345,6 @@ export function IssueFilterBar({
               onRemove={() => facet.onValueChange(ALL)}
             />
           ))}
-          {mineOnly && (
-            <FilterChip label="Assignee" value="Me" onRemove={() => set("assigneeId", undefined)} />
-          )}
         </div>
 
         {clearButton}
@@ -312,12 +362,18 @@ export function IssueFilterBar({
           </FilterRow>
         ))}
 
-        <FilterRow label="Assignee">{mineToggle}</FilterRow>
-
         {children && <div className="border-t border-border-subtle pt-3">{children}</div>}
       </FilterPanel>
     </>
   );
+}
+
+/** "1 Dec to 5 Dec", "From 1 Dec", "Until 5 Dec". */
+function rangeLabel(from?: string, to?: string): string {
+  const day = (value: string) =>
+    new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  if (from && to) return `${day(from)} to ${day(to)}`;
+  return from ? `From ${day(from)}` : `Until ${day(to!)}`;
 }
 
 function Picker({

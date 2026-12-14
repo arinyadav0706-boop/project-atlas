@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Loader2, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Switch } from "@/shared/components/ui/switch";
@@ -144,11 +144,11 @@ export function RecurrenceManager({
                     <span className="truncate text-[13px] font-medium text-foreground">
                       {r.name}
                     </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">
                       {r.summary}
                     </span>
                     {r.lastError && (
-                      <span className="flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                      <span className="flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-micro font-medium text-destructive">
                         <AlertTriangle className="size-3" />
                         Last run failed
                       </span>
@@ -170,7 +170,7 @@ export function RecurrenceManager({
                     <p className="mt-1 text-xs text-destructive">{r.lastError}</p>
                   )}
                   {r.recentIssues.length > 0 && (
-                    <p className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                    <p className="mt-1.5 flex flex-wrap gap-1.5 text-micro">
                       {r.recentIssues.map((issue) => (
                         <Link
                           key={issue.id}

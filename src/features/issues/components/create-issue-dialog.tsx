@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { Plus } from "lucide-react";
 import {
   createIssueSchema,
@@ -116,7 +116,7 @@ export function CreateIssueDialog({
           <Plus className="h-4 w-4" />
           New issue
           {withHotkey && (
-            <kbd className="ml-1 hidden rounded border border-white/25 px-1 text-[10px] font-normal opacity-75 sm:inline-block">
+            <kbd className="ml-1 hidden rounded border border-white/25 px-1 text-micro font-normal opacity-75 sm:inline-block">
               C
             </kbd>
           )}

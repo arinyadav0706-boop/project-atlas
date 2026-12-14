@@ -24,7 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { AppFrame } from "@/shared/components/layout/app-frame";
 import {
   DropdownMenu,

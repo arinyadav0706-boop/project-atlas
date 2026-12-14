@@ -175,8 +175,8 @@ function ValueControl({
               }}
               className={
                 on
-                  ? "rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground"
-                  : "rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                  ? "rounded-full bg-accent px-2 py-0.5 text-micro font-medium text-accent-foreground"
+                  : "rounded-full border border-border px-2 py-0.5 text-micro text-muted-foreground hover:text-foreground"
               }
             >
               {o.label}
@@ -205,7 +205,7 @@ function ValueControl({
     // No people picker yet (CF-4). Rather than a broken control, the operator
     // menu still offers is_empty / is_not_empty, which need no value.
     return (
-      <span className="text-[11px] text-muted-foreground">
+      <span className="text-micro text-muted-foreground">
         pick “is empty” or “is not empty”
       </span>
     );

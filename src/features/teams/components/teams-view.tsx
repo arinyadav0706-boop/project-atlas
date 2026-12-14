@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { Plus, Trash2, ChevronDown, ChevronRight, Search, Shield, UserPlus } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { Badge } from "@/shared/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import type { TeamDetailDto, TeamListItemDto } from "@/features/teams/types/team.types";
@@ -290,7 +290,7 @@ function TeamRow({
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-foreground">{team.name}</span>
-            <Badge variant="default" className="text-[10px]">
+            <Badge variant="default" className="text-micro">
               {team.memberCount} {team.memberCount === 1 ? "member" : "members"}
             </Badge>
           </div>
@@ -409,14 +409,10 @@ function TeamRow({
                   className="flex items-center justify-between rounded-lg border border-border/60 bg-surface px-3 py-2 text-xs"
                 >
                   <div className="flex items-center gap-2">
-                    <Avatar className="h-6 w-6">
-                      <AvatarFallback className="text-[10px]">
-                        {member.name.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <UserAvatar name={member.name} className="size-6" />
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-foreground">{member.name}</div>
-                      <div className="truncate text-[10px] text-muted-foreground">{member.email}</div>
+                      <div className="truncate text-micro text-muted-foreground">{member.email}</div>
                     </div>
                   </div>
                   <Button

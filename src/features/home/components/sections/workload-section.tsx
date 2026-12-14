@@ -16,8 +16,8 @@ const STATUS: Record<WorkloadStatus, { label: string; bar: string; text: string 
     text: "text-muted-foreground",
   },
   LIGHT: { label: "Light", bar: "bg-accent", text: "text-accent" },
-  BALANCED: { label: "Balanced", bar: "bg-success", text: "text-success" },
-  OVERLOADED: { label: "Overloaded", bar: "bg-destructive", text: "text-red-700" },
+  BALANCED: { label: "Balanced", bar: "bg-success", text: "text-success-ink" },
+  OVERLOADED: { label: "Overloaded", bar: "bg-destructive", text: "text-destructive" },
 };
 
 // Workload (BR-17): my own queue, by the Workload module's definitions. No team
@@ -35,12 +35,12 @@ export async function WorkloadSection({ actor }: { actor: Actor }) {
     >
       <div className="flex flex-col gap-2 px-2">
         <div className="flex items-baseline gap-2">
-          <span className="text-[24px] font-bold leading-7 tabular-nums text-foreground">
+          <span className="text-[24px] font-semibold leading-7 tabular-nums text-foreground">
             {w.weeksOfWork.toFixed(1)}
             {w.truncated && "+"}
           </span>
-          <span className="text-[11px] text-muted-foreground">weeks of work queued</span>
-          <span className={cn("ml-auto text-[11px] font-medium", status.text)}>
+          <span className="text-micro text-muted-foreground">weeks of work queued</span>
+          <span className={cn("ml-auto text-micro font-medium", status.text)}>
             {status.label}
           </span>
         </div>
@@ -62,7 +62,7 @@ export async function WorkloadSection({ actor }: { actor: Actor }) {
           />
         </div>
 
-        <dl className="grid grid-cols-2 gap-2 text-[11px] leading-4">
+        <dl className="grid grid-cols-2 gap-2 text-micro leading-4">
           <div>
             <dt className="text-muted-foreground">Open issues</dt>
             <dd className="text-[13px] font-semibold tabular-nums text-foreground">
@@ -78,7 +78,7 @@ export async function WorkloadSection({ actor }: { actor: Actor }) {
           </div>
         </dl>
 
-        <p className="text-[11px] leading-4 text-muted-foreground">
+        <p className="text-micro leading-4 text-muted-foreground">
           Remaining estimate ÷ capacity ({w.workingWeek.label}). Unestimated issues count
           as open but add no time.
         </p>

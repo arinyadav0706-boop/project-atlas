@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarRange, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { SegmentedControl } from "@/shared/components/ui/segmented-control";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Card } from "@/shared/components/ui/card";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -209,24 +210,13 @@ export function TimelineView({
           currentUserId={currentUserId}
           onChange={setFilter}
         />
-        <div className="ml-auto inline-flex rounded-xl border border-border p-0.5">
-          {ZOOMS.map((z) => (
-            <button
-              key={z.value}
-              type="button"
-              onClick={() => setZoom(z.value)}
-              aria-pressed={zoom === z.value}
-              className={cn(
-                "rounded-[10px] px-3 py-1.5 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                zoom === z.value
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {z.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          className="ml-auto"
+          label="Zoom"
+          value={zoom}
+          options={ZOOMS}
+          onChange={setZoom}
+        />
       </div>
 
       {/* The count, not just the colour: a red arrow somewhere off-screen is
@@ -288,7 +278,7 @@ export function TimelineView({
                   className="flex items-center gap-2 border-b border-border/60 px-3 last:border-b-0"
                 >
                   <IssueTypeIcon type={row.type} className="h-3.5 w-3.5 shrink-0" />
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                  <span className="shrink-0 font-mono text-micro text-muted-foreground">
                     {row.key}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
@@ -307,7 +297,7 @@ export function TimelineView({
                       key={tick.x}
                       style={{ left: tick.x }}
                       className={cn(
-                        "absolute top-0 pl-1 pt-3 text-[10px] tabular-nums",
+                        "absolute top-0 pl-1 pt-3 text-micro tabular-nums",
                         tick.major
                           ? "font-medium text-foreground"
                           : "text-muted-foreground",
@@ -335,7 +325,7 @@ export function TimelineView({
                             : "border-border bg-muted/25",
                         )}
                       >
-                        <span className="absolute left-1 top-0.5 truncate text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <span className="absolute left-1 top-0.5 truncate text-micro font-medium uppercase tracking-wide text-muted-foreground">
                           {sprint.name}
                         </span>
                       </div>

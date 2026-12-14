@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { CustomFieldControl } from "@/features/custom-fields/components/custom-field-control";
@@ -67,14 +67,14 @@ export function IssueCustomFields({
                   is a marker here rather than a disabled save button. */}
               {missingRequired && (
                 <span
-                  className="text-xs font-medium text-warning"
+                  className="text-xs font-medium text-warning-ink"
                   title="This field is required for new issues"
                 >
                   Required
                 </span>
               )}
               {saving === field.fieldId && (
-                <span className="text-[11px] text-muted-foreground">Saving…</span>
+                <span className="text-micro text-muted-foreground">Saving…</span>
               )}
             </div>
             <div className={cn(saving === field.fieldId && "opacity-60")}>
@@ -85,7 +85,7 @@ export function IssueCustomFields({
               />
             </div>
             {field.description && (
-              <p className="mt-1 text-[11px] leading-tight text-muted-foreground">
+              <p className="mt-1 text-micro leading-tight text-muted-foreground">
                 {field.description}
               </p>
             )}

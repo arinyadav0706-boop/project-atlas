@@ -2,25 +2,46 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/utils";
 
+// Words on a tint. Every pair is checked for contrast in design-tokens.test.ts.
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-medium transition-colors",
+  "inline-flex h-[22px] items-center gap-1 whitespace-nowrap px-2 text-micro font-semibold",
   {
     variants: {
       variant: {
-        default: "bg-muted text-muted-foreground border border-transparent",
-        accent: "bg-primary/10 text-primary border border-primary/20",
-        primary: "bg-primary/10 text-primary border border-primary/20",
-        outline: "border border-border text-muted-foreground bg-transparent",
-        success: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20",
-        warning: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20",
-        destructive: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20",
-        info: "bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20",
-        purple: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20",
+        default: "bg-muted text-foreground-soft",
+        accent: "bg-accent-tint text-accent",
+        primary: "bg-accent-tint text-accent",
+        outline: "border border-border text-muted-foreground",
+        success: "bg-success-tint text-success-ink",
+        warning: "bg-warning-tint text-warning-ink",
+        destructive: "bg-danger-tint text-danger-ink",
+        info: "bg-accent-tint text-accent",
+        purple: "bg-cat-violet-tint text-cat-violet-ink",
+        orange: "bg-cat-orange-tint text-cat-orange-ink",
+        pink: "bg-cat-pink-tint text-cat-pink-ink",
+        cyan: "bg-cat-cyan-tint text-cat-cyan-ink",
       },
+      /** Square for a state of the work, round for a role or a count. */
+      shape: { square: "rounded-badge", round: "rounded-full" },
     },
-    defaultVariants: { variant: "default" },
+    defaultVariants: { variant: "default", shape: "square" },
   }
 );
+
+const DOT = {
+  default: "bg-neutral",
+  accent: "bg-brand",
+  primary: "bg-brand",
+  outline: "bg-neutral",
+  success: "bg-success",
+  warning: "bg-warning",
+  destructive: "bg-danger",
+  info: "bg-brand",
+  purple: "bg-cat-violet",
+  orange: "bg-cat-orange",
+  pink: "bg-cat-pink",
+  cyan: "bg-cat-cyan",
+} as const;
 
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,
@@ -28,23 +49,10 @@ export interface BadgeProps
   dot?: boolean;
 }
 
-function Badge({ className, variant, dot = false, children, ...props }: BadgeProps) {
+function Badge({ className, variant, shape, dot = false, children, ...props }: BadgeProps) {
   return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props}>
-      {dot && (
-        <span
-          className={cn(
-            "h-1.5 w-1.5 rounded-full shrink-0",
-            variant === "success" && "bg-emerald-500",
-            variant === "warning" && "bg-amber-500",
-            variant === "destructive" && "bg-rose-500",
-            variant === "info" && "bg-sky-500",
-            variant === "purple" && "bg-purple-500",
-            (!variant || variant === "default") && "bg-muted-foreground",
-            (variant === "accent" || variant === "primary") && "bg-primary"
-          )}
-        />
-      )}
+    <span className={cn(badgeVariants({ variant, shape }), className)} {...props}>
+      {dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT[variant ?? "default"])} />}
       {children}
     </span>
   );

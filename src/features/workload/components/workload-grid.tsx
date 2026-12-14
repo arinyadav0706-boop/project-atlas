@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/shared/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { formatDuration } from "@/features/time-tracking/lib/duration";
 import { formatCapacityPercent } from "@/features/workload/lib/capacity";
 import type {
@@ -81,7 +81,7 @@ function Cell({
           {/* Provenance, straight from Jira: a number placed from sprint dates
               rather than the issue's own is visibly a guess. */}
           {cell.inferred && (
-            <span className="ml-0.5 align-super text-[9px] font-semibold text-muted-foreground">
+            <span className="ml-0.5 align-super text-micro font-semibold text-muted-foreground">
               S
             </span>
           )}
@@ -89,7 +89,7 @@ function Cell({
         <div
           aria-hidden
           className={cn(
-            "text-[10px] leading-tight",
+            "text-micro leading-tight",
             tone === "overdue" || cell.percentOfCapacity > 100
               ? "font-medium text-destructive"
               : "text-muted-foreground",
@@ -150,7 +150,7 @@ export function WorkloadGrid({
                 <th key={w.start} scope="col" className={headCell}>
                   <span className={cn(w.isCurrent && "text-foreground")}>{w.label}</span>
                   {w.isCurrent && (
-                    <span className="block text-[10px] font-normal text-muted-foreground">
+                    <span className="block text-micro font-normal text-muted-foreground">
                       this week
                     </span>
                   )}
@@ -174,12 +174,7 @@ export function WorkloadGrid({
                   className="sticky left-0 z-10 bg-background px-4 py-2 text-left font-normal"
                 >
                   <span className="flex items-center gap-2">
-                    <Avatar className="h-6 w-6">
-                      {row.avatarUrl && <AvatarImage src={row.avatarUrl} alt="" />}
-                      <AvatarFallback className="text-[10px]">
-                        {row.name.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <UserAvatar name={row.name} src={row.avatarUrl} className="size-6" />
                     <span className="truncate text-sm text-foreground">{row.name}</span>
                   </span>
                 </th>

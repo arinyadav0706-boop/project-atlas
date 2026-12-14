@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { apiRequest } from "@/shared/lib/api-client";
 import {
   activeMentionQuery,
@@ -228,7 +228,7 @@ export function CommentComposer({
             return (
               <li key={user.id}>
                 {tier !== prevTier && (
-                  <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="px-2 pb-0.5 pt-1.5 text-micro font-semibold uppercase tracking-wide text-muted-foreground">
                     {tier}
                   </div>
                 )}
@@ -243,18 +243,13 @@ export function CommentComposer({
                     i === highlighted ? "bg-accent/15" : ""
                   }`}
                 >
-                  <Avatar className="h-6 w-6 shrink-0">
-                    {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-                    <AvatarFallback className="text-[9px]">
-                      {user.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
+                  <UserAvatar name={user.name} src={user.avatarUrl} className="size-6 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm text-foreground">{user.name}</span>
                     {/* The disambiguator. Two people really are both called
                         "Aditya Jones", and picking the wrong one notifies the
                         wrong person silently. */}
-                    <span className="block truncate text-[11px] text-muted-foreground">
+                    <span className="block truncate text-micro text-muted-foreground">
                       {user.email}
                     </span>
                   </span>
@@ -263,7 +258,7 @@ export function CommentComposer({
             );
           })}
           {totalMatches > candidates.length && (
-            <li className="border-t border-border px-2 py-1.5 text-[11px] text-muted-foreground">
+            <li className="border-t border-border px-2 py-1.5 text-micro text-muted-foreground">
               Showing {candidates.length} of {totalMatches} — keep typing to narrow
             </li>
           )}
@@ -271,7 +266,7 @@ export function CommentComposer({
       )}
 
       <div className="mt-2 flex items-center justify-end gap-2">
-        <span className="mr-auto text-[11px] text-muted-foreground">
+        <span className="mr-auto text-micro text-muted-foreground">
           Type <kbd className="rounded border border-border px-1">@</kbd> then a name or
           email to mention
         </span>

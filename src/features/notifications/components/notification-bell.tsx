@@ -88,11 +88,11 @@ export function NotificationBell() {
       <DropdownMenuTrigger asChild>
         <button
           aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ""}`}
-          className="relative rounded-full p-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="relative flex size-9 items-center justify-center rounded-full border border-border bg-surface-sunken text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="size-[18px]" aria-hidden />
           {unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium text-destructive-foreground">
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-micro font-semibold leading-4 text-destructive-foreground ring-2 ring-background">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
@@ -129,7 +129,7 @@ export function NotificationBell() {
             >
               <span
                 className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                  n.isRead ? "bg-transparent" : "bg-accent"
+                  n.isRead ? "bg-transparent" : "bg-brand"
                 }`}
               />
               <span className="min-w-0 flex-1">

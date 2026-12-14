@@ -15,8 +15,8 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-sm text-foreground transition-shadow duration-150",
-      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+      "flex h-9 items-center justify-between gap-2 rounded-field border border-border bg-surface px-3 text-control text-foreground transition-colors duration-150 hover:border-border-strong",
+      "focus-visible:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-focus/30",
       "disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}
@@ -40,7 +40,7 @@ const SelectContent = React.forwardRef<
       position={position}
       sideOffset={6}
       className={cn(
-        "z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-background p-1 shadow-md",
+        "z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-menu border border-border bg-popover p-1 shadow-pop",
         "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
         "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
         className,
@@ -60,7 +60,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "flex cursor-pointer select-none items-center justify-between rounded-md px-2 py-1.5 text-sm text-foreground outline-none transition-colors",
+      "flex cursor-pointer select-none items-center justify-between rounded-control px-2.5 py-1.5 text-control text-foreground outline-none transition-colors",
       "focus:bg-muted data-[state=checked]:font-medium",
       className,
     )}
@@ -68,7 +68,7 @@ const SelectItem = React.forwardRef<
   >
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
     <SelectPrimitive.ItemIndicator>
-      <Check className="h-3.5 w-3.5 text-accent" />
+      <Check className="h-3.5 w-3.5 text-brand" />
     </SelectPrimitive.ItemIndicator>
   </SelectPrimitive.Item>
 ));

@@ -230,7 +230,7 @@ make their own.
 | Tabs | 13px with a 2px `brand` underline |
 | Segmented control | `muted` track, white active segment. Arrow keys move between segments |
 | Status pill | 22px, project's own status name, colour from the category |
-| Type icon | Filled 16px square in the type colour with a white glyph, and the type as its accessible name |
+| Type icon | A 16px line glyph in the type colour, no box, and the type as its accessible name |
 | Project key chip | White letters on the ink shade of a category colour. The same project always gets the same colour |
 | Stat tile | 120px, 40px icon tile on a tint, label, hero number, one line of context. No trend unless it is calculated |
 | Section card | Title, count, body, "View all" |
@@ -246,6 +246,8 @@ make their own.
 | Skeleton | The shape of the real content with a light sweep every 1.2 seconds |
 | Toast | White card at the bottom right, 3px status bar on the left, icon, close button. 4 seconds, 8 with Undo, 10 for warnings and errors |
 | View only | Neutral pill in the page header, with a tooltip saying who can give access |
+
+Which icon means what: [09_Icon_Map.md](docs/05_UI/09_Icon_Map.md).
 
 ## Charts
 

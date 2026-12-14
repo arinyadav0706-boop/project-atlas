@@ -3,7 +3,7 @@ import { Activity } from "lucide-react";
 import { HomeService } from "@/features/home/services/home.service";
 import { HomeSection, HomeEmpty } from "@/features/home/components/home-section";
 import { PanelTabs } from "@/features/home/components/panel-tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import type { Actor } from "@/shared/types/actor";
 import type { ActivityItemDto, HomeActivityTab } from "@/features/home/types/home.types";
 
@@ -70,12 +70,11 @@ function ActivityRow({ item }: { item: ActivityItemDto }) {
       href={item.href}
       className="flex min-h-12 gap-2.5 rounded-control px-2 py-1.5 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     >
-      <Avatar className="mt-0.5 size-[30px] shrink-0">
-        {item.actor?.avatarUrl && <AvatarImage src={item.actor.avatarUrl} alt="" />}
-        <AvatarFallback className="text-micro">
-          {who.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <UserAvatar
+        name={who}
+        src={item.actor?.avatarUrl}
+        className="mt-0.5 size-[30px] shrink-0"
+      />
       <span className="min-w-0 flex-1">
         <span className="block text-[12px] leading-4 text-foreground">
           <span className="font-medium">{who}</span>{" "}
@@ -84,12 +83,12 @@ function ActivityRow({ item }: { item: ActivityItemDto }) {
           </span>
         </span>
         {item.kind === "COMMENT" && item.excerpt && (
-          <span className="mt-1 line-clamp-1 block text-[11px] leading-4 text-muted-foreground">
+          <span className="mt-1 line-clamp-1 block text-micro leading-4 text-muted-foreground">
             {item.excerpt}
           </span>
         )}
       </span>
-      <span className="shrink-0 whitespace-nowrap text-[11px] leading-4 tabular-nums text-muted-foreground">
+      <span className="shrink-0 whitespace-nowrap text-micro leading-4 tabular-nums text-muted-foreground">
         {item.occurredAgo}
       </span>
     </Link>

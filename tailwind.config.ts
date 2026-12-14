@@ -137,6 +137,12 @@ const config: Config = {
         pop: "0 8px 24px rgb(16 24 40 / 0.10)",
         overlay: "0 20px 48px rgb(11 13 18 / 0.18)",
       },
+      keyframes: {
+        sheen: { from: { backgroundPosition: "130% 0" }, to: { backgroundPosition: "-70% 0" } },
+      },
+      animation: {
+        sheen: "sheen 1.2s linear infinite",
+      },
       fontFamily: {
         sans: [
           "var(--font-inter)",

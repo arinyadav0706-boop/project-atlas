@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, History, Loader2, Pencil, Plus, Search, Trash2, Zap } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -28,7 +28,7 @@ import { usePagination } from "@/shared/hooks/use-pagination";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
 
 const OUTCOME_STYLE: Record<AutomationRunOutcomeDto, { label: string; className: string }> = {
-  SUCCESS: { label: "Ran", className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  SUCCESS: { label: "Ran", className: "bg-success-tint text-success-ink" },
   SKIPPED: { label: "Skipped", className: "bg-muted text-muted-foreground" },
   FAILED: { label: "Failed", className: "bg-destructive/10 text-destructive" },
 };
@@ -48,7 +48,7 @@ function OutcomeChip({ outcome }: { outcome: AutomationRunOutcomeDto }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        "shrink-0 rounded-full px-2 py-0.5 text-micro font-medium",
         style.className,
       )}
     >
@@ -100,7 +100,7 @@ function RunLogDialog({
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{run.detail}</p>
                 </div>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="shrink-0 text-micro text-muted-foreground">
                   {ago(run.createdAt)}
                 </span>
               </div>
@@ -288,7 +288,7 @@ export function AutomationsManager({
                         {rule.name}
                       </span>
                       {rule.broken && (
-                        <span className="flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                        <span className="flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-micro font-medium text-destructive">
                           <AlertTriangle className="size-3" />
                           Needs fixing
                         </span>
@@ -300,7 +300,7 @@ export function AutomationsManager({
                         : describeRule(rule, names)}
                     </p>
                     {rule.lastRun && (
-                      <p className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <p className="mt-2 flex items-center gap-2 text-micro text-muted-foreground">
                         <OutcomeChip outcome={rule.lastRun.outcome} />
                         <span className="truncate">
                           {rule.lastRun.detail} · {ago(rule.lastRun.createdAt)}

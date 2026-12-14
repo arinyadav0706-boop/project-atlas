@@ -4,27 +4,32 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 
+const PRIMARY =
+  "bg-action text-white shadow-card hover:brightness-95 active:brightness-90";
+
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-control font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-        primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-        accent: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-        outline: "border border-border bg-surface text-foreground shadow-sm hover:bg-muted/70 hover:border-border-strong",
-        ghost: "text-foreground hover:bg-muted/80 hover:text-foreground",
-        secondary: "bg-muted text-foreground hover:bg-muted/80",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        "destructive-outline": "border border-destructive/30 bg-surface text-destructive shadow-sm hover:bg-destructive/10",
+        default: `${PRIMARY} font-semibold`,
+        primary: `${PRIMARY} font-semibold`,
+        accent: `${PRIMARY} font-semibold`,
+        outline:
+          "border border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-sunken",
+        ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
+        destructive:
+          "bg-destructive font-semibold text-destructive-foreground shadow-card hover:bg-destructive/90",
+        "destructive-outline":
+          "border border-destructive/30 bg-surface text-destructive hover:bg-danger-tint",
       },
       size: {
-        default: "h-8 px-3 py-1.5",
-        sm: "h-7 px-2.5 text-[11px]",
-        xs: "h-6 px-2 text-[10px]",
-        lg: "h-9 px-4 text-sm",
-        icon: "h-8 w-8 p-0",
-        "icon-sm": "h-7 w-7 p-0",
+        default: "h-9 px-4",
+        sm: "h-8 px-3.5",
+        xs: "h-7 px-3 text-meta",
+        lg: "h-10 px-6 text-body",
+        icon: "h-9 w-9 p-0",
+        "icon-sm": "h-8 w-8 p-0",
       },
     },
     defaultVariants: {
@@ -58,10 +63,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        disabled={loading || props.disabled}
         {...props}
+        // After the spread: an explicit `disabled={false}` used to override
+        // this, so a loading button could be clicked twice.
+        disabled={loading || props.disabled}
+        aria-busy={loading || undefined}
       >
-        {loading && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+        {loading && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden />}
         {children}
       </button>
     );

@@ -9,14 +9,14 @@ import { cn } from "@/shared/lib/utils";
 // written out in full for the classes to survive the build.
 
 const SWATCH: Record<string, string> = {
-  slate: "bg-slate-400",
-  sky: "bg-sky-500",
-  amber: "bg-amber-500",
-  emerald: "bg-emerald-500",
-  violet: "bg-violet-500",
-  rose: "bg-rose-500",
-  orange: "bg-orange-500",
-  teal: "bg-teal-500",
+  slate: "bg-neutral",
+  sky: "bg-cat-blue",
+  amber: "bg-warning",
+  emerald: "bg-cat-green",
+  violet: "bg-cat-violet",
+  rose: "bg-cat-pink",
+  orange: "bg-cat-orange",
+  teal: "bg-cat-cyan",
 };
 
 /** The Tailwind class for a status colour token, for callers that need it raw. */

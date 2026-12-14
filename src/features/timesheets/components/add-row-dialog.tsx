@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Briefcase, Search, SquareCheckBig, Star } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { Input } from "@/shared/components/ui/input";
 import { Button } from "@/shared/components/ui/button";

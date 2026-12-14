@@ -206,7 +206,7 @@ export function WidgetDialog({
                     >
                       {t.label}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">{t.hint}</span>
+                    <span className="text-micro text-muted-foreground">{t.hint}</span>
                   </button>
                 );
               })}
@@ -309,7 +309,7 @@ export function WidgetDialog({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="mt-2 text-[11px] text-muted-foreground">
+                  <p className="mt-2 text-micro text-muted-foreground">
                     Read live — editing the view updates this card.
                   </p>
                 </>

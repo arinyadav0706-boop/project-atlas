@@ -20,7 +20,7 @@ export function DurationFields({
 }) {
   return (
     <div className="flex items-end gap-1.5">
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <label className="flex flex-col gap-1 text-meta text-muted-foreground">
         Hours
         <Input
           id={`${idPrefix}-h`}
@@ -31,10 +31,11 @@ export function DurationFields({
           placeholder="0"
           value={hours}
           onChange={(e) => onHours(e.target.value)}
-          className="h-8 w-16"
+          inputSize="sm"
+          className="w-[72px] text-center tabular-nums"
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <label className="flex flex-col gap-1 text-meta text-muted-foreground">
         Minutes
         <Input
           id={`${idPrefix}-m`}
@@ -46,7 +47,8 @@ export function DurationFields({
           placeholder="0"
           value={minutes}
           onChange={(e) => onMinutes(e.target.value)}
-          className="h-8 w-16"
+          inputSize="sm"
+          className="w-[72px] text-center tabular-nums"
         />
       </label>
     </div>

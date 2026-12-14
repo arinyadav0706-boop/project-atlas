@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { RotateCcw, Search } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -95,15 +95,15 @@ export function FeatureFlagsView({ initialFlags }: { initialFlags: FeatureFlagDt
                     <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
                       {flag.key}
                     </code>
-                    <Badge variant="default" className="text-[10px]">
+                    <Badge variant="default" className="text-micro">
                       {flag.owner}
                     </Badge>
                     {flag.isOverridden ? (
-                      <span className="rounded-xs bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                      <span className="rounded-xs bg-warning-tint px-1.5 py-0.5 text-micro font-semibold text-warning-ink">
                         Overridden
                       </span>
                     ) : (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-micro text-muted-foreground">
                         Default ({flag.defaultEnabled ? "on" : "off"})
                       </span>
                     )}

@@ -70,29 +70,29 @@ export function IssueChips({
           would defeat the point of having it. */}
       {Boolean(item.blockedBy) && (
         <span
-          className="inline-flex items-center gap-1 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive"
+          className="inline-flex items-center gap-1 rounded-chip bg-danger-tint px-1.5 py-0.5 text-micro font-medium text-danger-ink"
           title={`Waiting on ${item.blockedBy} unfinished ${item.blockedBy === 1 ? "issue" : "issues"}`}
         >
-          <Ban className="h-2.5 w-2.5" />
+          <Ban className="h-3 w-3" />
           Blocked{item.blockedBy! > 1 ? ` ×${item.blockedBy}` : ""}
         </span>
       )}
       {item.parentKey && (
-        <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-          <IssueTypeIcon type="SUBTASK" className="h-2.5 w-2.5" />
+        <span className="inline-flex items-center gap-1 rounded-chip bg-muted px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
+          <IssueTypeIcon type="SUBTASK" className="h-3 w-3" />
           {item.parentKey}
         </span>
       )}
       {item.epicKey && (
-        <span className="inline-flex items-center gap-1 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">
-          <IssueTypeIcon type="EPIC" className="h-2.5 w-2.5" />
+        <span className="inline-flex items-center gap-1 rounded-chip bg-cat-violet-tint px-1.5 py-0.5 text-micro font-medium text-cat-violet-ink">
+          <IssueTypeIcon type="EPIC" className="h-3 w-3" />
           {item.epicKey}
         </span>
       )}
       {shownLabels.map((label) => (
         <span
           key={label.id}
-          className="inline-flex items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-[10px]"
+          className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-micro text-foreground-soft"
         >
           {/* The label's own colour is user data, so it stays an inline style —
               it cannot come from a theme token. */}
@@ -103,14 +103,14 @@ export function IssueChips({
       {shownComponents.map((component) => (
         <span
           key={component.id}
-          className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+          className="inline-flex items-center rounded-chip bg-muted px-1.5 py-0.5 text-micro text-muted-foreground"
         >
           {component.name}
         </span>
       ))}
       {hidden.length > 0 && (
         <span
-          className="inline-flex shrink-0 items-center rounded px-1 py-0.5 text-[10px] text-muted-foreground"
+          className="inline-flex shrink-0 items-center rounded-chip px-1 py-0.5 text-micro text-muted-foreground"
           title={hidden.map((c) => c.name).join(", ")}
         >
           +{hidden.length}

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Checkbox } from "@/shared/components/ui/checkbox";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
 
 // The dense table (04_Modernization_Audit.md §F3).
@@ -129,7 +130,7 @@ export function DataTable<T>({
           grid of unlabelled strings. */}
       <div
         role="row"
-        className="sticky top-0 z-10 grid h-col-head shrink-0 items-center gap-2 border-b border-border-strong bg-surface-sunken px-4 text-label uppercase tracking-wide text-muted-foreground"
+        className="sticky top-0 z-10 grid h-col-head shrink-0 items-center gap-2 border-b border-border bg-surface-sunken px-5 text-micro font-semibold uppercase tracking-[0.05em] text-muted-foreground"
         style={{ gridTemplateColumns: template }}
       >
         {selection && (
@@ -177,7 +178,10 @@ export function DataTable<T>({
       {loading ? (
         <div className="divide-y divide-border-subtle">
           {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className={cn(rowHeight, "animate-pulse bg-muted/40")} />
+            <div key={i} className={cn(rowHeight, "flex items-center gap-4 px-5")}>
+              <Skeleton className="h-3 w-14 shrink-0" />
+              <Skeleton className={cn("h-3", i % 2 === 0 ? "w-2/5" : "w-3/5")} />
+            </div>
           ))}
         </div>
       ) : rows.length === 0 ? (
@@ -193,9 +197,9 @@ export function DataTable<T>({
                 role="row"
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "grid items-center gap-2 px-4 text-body transition-colors",
+                  "grid items-center gap-2 px-5 text-control transition-colors",
                   rowHeight,
-                  isSelected ? "bg-accent/[0.07]" : "hover:bg-muted/50",
+                  isSelected ? "bg-accent-tint/60" : "hover:bg-surface-sunken",
                   onRowClick && "cursor-pointer",
                 )}
                 style={{ gridTemplateColumns: template }}

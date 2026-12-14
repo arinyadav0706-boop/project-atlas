@@ -136,12 +136,12 @@ export function SearchPalette() {
         onClick={() => setOpen(true)}
         aria-label="Search"
         aria-keyshortcuts="Meta+K Control+K"
-        className="flex h-[34px] w-full items-center gap-2 rounded-lg border border-border bg-muted/60 px-3 text-[13px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex h-9 w-full items-center gap-2 rounded-full border border-border bg-surface-sunken px-3.5 text-control text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <Search className="h-4 w-4 shrink-0" />
         {/* Says what the palette actually searches, nothing more. */}
         <span className="hidden truncate sm:inline">Search issues and projects…</span>
-        <kbd className="ml-auto hidden rounded border border-border bg-background px-1.5 text-[11px] font-normal sm:inline-block">
+        <kbd className="ml-auto hidden rounded border border-border bg-surface px-1.5 text-micro font-normal sm:inline-block">
           ⌘K
         </kbd>
       </button>
@@ -224,7 +224,7 @@ export function SearchPalette() {
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="py-1">
-      <p className="px-4 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="px-4 py-1 text-micro font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
       {children}

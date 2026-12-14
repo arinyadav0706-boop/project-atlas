@@ -29,10 +29,10 @@ import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 // happened.
 
 const STATUS_FILL: Record<string, string> = {
-  TODO: "bg-slate-400",
-  IN_PROGRESS: "bg-sky-500",
-  IN_REVIEW: "bg-amber-500",
-  DONE: "bg-emerald-500",
+  TODO: "bg-muted-foreground dark:bg-neutral",
+  IN_PROGRESS: "bg-solid-blue",
+  IN_REVIEW: "bg-solid-violet",
+  DONE: "bg-solid-green",
 };
 
 export function TimelineBar({
@@ -162,13 +162,13 @@ export function TimelineBar({
       }}
       style={{ left: box.left, width: box.width }}
       className={cn(
-        "group/bar absolute top-1.5 flex h-6 items-center rounded-md px-1.5 text-[11px] transition-shadow",
+        "group/bar absolute top-1.5 flex h-6 items-center rounded-md px-1.5 text-micro transition-shadow",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         row.rolledUp
           ? // Outlined, not solid — the visible difference between a date
             // somebody chose and one the chart worked out (BR-6).
-            "border border-dashed border-violet-400 bg-violet-400/10 text-violet-700 dark:text-violet-300"
-          : cn(STATUS_FILL[row.status] ?? "bg-slate-400", "text-white shadow-card"),
+            "border border-dashed border-cat-violet bg-cat-violet-tint text-cat-violet-ink"
+          : cn(STATUS_FILL[row.status] ?? "bg-muted-foreground dark:bg-neutral", "text-white shadow-card"),
         draggable && "cursor-grab active:cursor-grabbing",
         preview && "z-20 shadow-pop ring-1 ring-accent",
         row.status === "DONE" && !row.rolledUp && "opacity-70",
@@ -210,7 +210,7 @@ export function TimelineBar({
         {box.width > 60 ? row.title : box.width > 28 ? row.key : ""}
       </span>
       {row.blockedBy > 0 && box.width > 80 && (
-        <span className="ml-auto shrink-0 rounded bg-black/25 px-1 text-[9px]">
+        <span className="ml-auto shrink-0 rounded bg-black/25 px-1 text-micro">
           blocked
         </span>
       )}

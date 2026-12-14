@@ -17,8 +17,8 @@ import type {
 // and a button that pretended otherwise would lie the moment somebody pushed.
 
 const STATE_STYLE: Record<CodeLinkStateDto, string> = {
-  OPEN: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  MERGED: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  OPEN: "bg-cat-blue-tint text-cat-blue-ink",
+  MERGED: "bg-cat-violet-tint text-cat-violet-ink",
   CLOSED: "bg-muted text-muted-foreground",
   NONE: "",
 };
@@ -34,7 +34,7 @@ const STATE_LABEL: Record<CodeLinkStateDto, string> = {
 function pipelineTone(status: string): string {
   const value = status.toLowerCase();
   if (["success", "passed", "completed"].includes(value)) {
-    return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
+    return "bg-success-tint text-success-ink";
   }
   if (["failed", "failure", "canceled", "cancelled"].includes(value)) {
     return "bg-destructive/10 text-destructive";
@@ -67,7 +67,7 @@ function LinkRow({ link }: { link: CodeLinkDto }) {
             {link.state !== "NONE" && (
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                  "rounded-full px-1.5 py-0.5 text-micro font-medium",
                   STATE_STYLE[link.state],
                 )}
               >
@@ -77,7 +77,7 @@ function LinkRow({ link }: { link: CodeLinkDto }) {
             {link.pipelineStatus && (
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                  "rounded-full px-1.5 py-0.5 text-micro font-medium",
                   pipelineTone(link.pipelineStatus),
                 )}
               >
@@ -85,7 +85,7 @@ function LinkRow({ link }: { link: CodeLinkDto }) {
               </span>
             )}
           </span>
-          <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+          <span className="mt-0.5 block truncate text-micro text-muted-foreground">
             {link.repository}
             {link.kind === "COMMIT" && ` · ${link.externalId.slice(0, 8)}`}
             {link.authorName && ` · ${link.authorName}`}
@@ -100,7 +100,7 @@ function Group({ title, links }: { title: string; links: CodeLinkDto[] }) {
   if (links.length === 0) return null;
   return (
     <div>
-      <p className="mb-1 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="mb-1 px-2 text-micro font-medium uppercase tracking-wide text-muted-foreground">
         {title} · {links.length}
       </p>
       <ul className="space-y-0.5">

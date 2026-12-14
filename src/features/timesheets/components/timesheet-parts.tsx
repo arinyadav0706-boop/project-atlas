@@ -22,7 +22,7 @@ const PILL = "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-label";
 export const OUTLINE =
   "inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-background px-3.5 text-meta font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background";
 export const PRIMARY =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary-ink px-5 text-meta font-semibold text-white transition-colors hover:bg-primary-ink/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+  "inline-flex h-9 items-center justify-center gap-2 rounded-full bg-action px-5 text-meta font-semibold text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
 
 export function PageTitle({ title, trail }: { title: string; trail: string }) {
   return (

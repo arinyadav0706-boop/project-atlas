@@ -50,7 +50,7 @@ export async function UpcomingSection({
               href={item.href}
               className="grid grid-cols-[3rem_3px_minmax(0,1fr)] gap-2.5 rounded-control px-2 py-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
             >
-              <span className="text-[11px] leading-4">
+              <span className="text-micro leading-4">
                 {/* A due date is a day, not an instant: label it in UTC, the
                       same calendar the timeline and due chips use. */}
                 <span className="block font-semibold text-foreground">
@@ -72,7 +72,7 @@ export async function UpcomingSection({
                 <span className="block truncate text-[12px] font-medium leading-4 text-foreground">
                   {item.title}
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] leading-4 text-muted-foreground">
+                <span className="mt-0.5 block truncate text-micro leading-4 text-muted-foreground">
                   {KIND_LABEL[item.kind]} · {item.context}
                 </span>
               </span>

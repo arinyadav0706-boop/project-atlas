@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarPlus, Inbox } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardHeader } from "@/shared/components/ui/card";
@@ -37,7 +37,7 @@ export function UnscheduledTray({
         icon={<Inbox />}
         title={`Unscheduled (${items.length})`}
         action={
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-micro text-muted-foreground">
             No due date, so nothing to draw yet
           </span>
         }
@@ -90,7 +90,7 @@ function TrayRow({
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-2">
       <IssueTypeIcon type={item.type} className="h-3.5 w-3.5 shrink-0" />
-      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{item.key}</span>
+      <span className="shrink-0 font-mono text-micro text-muted-foreground">{item.key}</span>
       <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
         {item.title}
       </span>

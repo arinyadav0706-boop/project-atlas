@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { Paperclip, Download, Trash2, Upload } from "lucide-react";
 import type {
   AttachmentDto,

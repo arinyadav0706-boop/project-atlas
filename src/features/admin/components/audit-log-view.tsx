@@ -46,7 +46,7 @@ export function AuditLogView({
         className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-3"
       >
         <div className="flex flex-col gap-1">
-          <label htmlFor="f-action" className="text-[11px] font-medium text-muted-foreground">
+          <label htmlFor="f-action" className="text-micro font-medium text-muted-foreground">
             Action Filter
           </label>
           <Input
@@ -59,7 +59,7 @@ export function AuditLogView({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="f-entity" className="text-[11px] font-medium text-muted-foreground">
+          <label htmlFor="f-entity" className="text-micro font-medium text-muted-foreground">
             Entity Type
           </label>
           <Input
@@ -83,7 +83,7 @@ export function AuditLogView({
       <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
         <div className="relative w-full overflow-auto max-h-[calc(100vh-320px)]">
           <table className="w-full caption-bottom text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted/40 text-micro font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
               <tr className="h-9">
                 <th className="px-4">Timestamp</th>
                 <th className="px-4">Action</th>
@@ -104,7 +104,7 @@ export function AuditLogView({
                     key={entry.id}
                     className="group h-10 transition-colors hover:bg-muted/40"
                   >
-                    <td className="whitespace-nowrap px-4 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <td className="whitespace-nowrap px-4 font-mono text-micro text-muted-foreground tabular-nums">
                       {new Date(entry.createdAt).toLocaleString(undefined, {
                         month: "short",
                         day: "numeric",
@@ -114,17 +114,17 @@ export function AuditLogView({
                       })}
                     </td>
                     <td className="px-4">
-                      <Badge variant="outline" className="font-mono text-[10px] font-semibold text-primary">
+                      <Badge variant="outline" className="font-mono text-micro font-semibold text-primary">
                         {entry.action}
                       </Badge>
                     </td>
                     <td className="px-4 text-foreground">
                       <span className="font-medium">{entry.entityType}</span>
-                      <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">
+                      <span className="ml-1.5 font-mono text-micro text-muted-foreground">
                         {entry.entityId}
                       </span>
                     </td>
-                    <td className="px-4 text-right font-mono text-[11px] text-muted-foreground">
+                    <td className="px-4 text-right font-mono text-micro text-muted-foreground">
                       {entry.actorId ?? "system"}
                     </td>
                   </tr>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { formatDuration, splitMinutes } from "@/features/time-tracking/lib/duration";
 import { DurationFields, toMinutes } from "@/features/time-tracking/components/duration-fields";
 import type {
@@ -340,12 +340,7 @@ function LogRow({ log, onChanged }: { log: WorkLogDto; onChanged: () => void }) 
 
   return (
     <div className="flex gap-3 py-2.5">
-      <Avatar className="h-7 w-7 shrink-0">
-        {log.user.avatarUrl && <AvatarImage src={log.user.avatarUrl} alt={log.user.name} />}
-        <AvatarFallback className="text-[11px]">
-          {log.user.name.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <UserAvatar name={log.user.name} src={log.user.avatarUrl} className="size-7 shrink-0" />
       <div className="min-w-0 flex-1">
         {editing ? (
           <div className="flex flex-wrap items-end gap-2">

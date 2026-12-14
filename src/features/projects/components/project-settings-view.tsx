@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { UserPlus, Trash2, Search } from "lucide-react";
 import { z } from "zod";
 import type {
@@ -27,7 +27,7 @@ import { RecurrenceManager } from "@/features/recurrence/components/recurrence-m
 import { ComponentsManager } from "@/features/components/components/components-manager";
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -353,17 +353,7 @@ function MembersSection({
         <ul className="divide-y divide-border">
           {paginatedItems.map((member) => (
             <li key={member.id} className="flex items-center gap-3 py-3">
-              <Avatar className="h-8 w-8">
-                <AvatarImage src={member.avatarUrl ?? undefined} alt="" />
-                <AvatarFallback className="text-xs">
-                  {member.name
-                    .split(" ")
-                    .map((part) => part[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar name={member.name} src={member.avatarUrl} className="size-8" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate text-sm font-medium text-foreground">
                   {member.name}

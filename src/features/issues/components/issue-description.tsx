@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
@@ -93,7 +93,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
           <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
             Cancel
           </Button>
-          <span className="text-[11px] text-muted-foreground">⌘↵ to save · Esc to cancel</span>
+          <span className="text-micro text-muted-foreground">⌘↵ to save · Esc to cancel</span>
         </div>
       </section>
     );

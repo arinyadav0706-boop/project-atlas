@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, GitBranch, Plus, SlidersHorizontal } from "lucide-react";
-import { toast } from "sonner";
+import { Check, ChevronDown, CornerDownRight, Plus, SlidersHorizontal } from "lucide-react";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,7 +102,7 @@ export function SubtaskPanel({
     <div className="rounded-2xl border border-border bg-background p-5 shadow-card">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <GitBranch className="h-3.5 w-3.5" />
+          <CornerDownRight className="h-3.5 w-3.5" />
           Subtasks
         </h2>
         {progress.total > 0 && (
@@ -133,7 +133,7 @@ export function SubtaskPanel({
                 href={`/projects/${projectId}/issues/${subtask.id}`}
                 className="flex min-w-0 flex-1 items-center gap-2 text-sm focus-visible:outline-none focus-visible:underline"
               >
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                <span className="shrink-0 font-mono text-micro text-muted-foreground">
                   {subtask.key}
                 </span>
                 <span
@@ -150,14 +150,7 @@ export function SubtaskPanel({
               </Link>
 
               {subtask.assignee && (
-                <Avatar className="h-5 w-5 shrink-0" title={subtask.assignee.name}>
-                  {subtask.assignee.avatarUrl && (
-                    <AvatarImage src={subtask.assignee.avatarUrl} alt="" />
-                  )}
-                  <AvatarFallback className="text-[9px]">
-                    {subtask.assignee.name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar name={subtask.assignee.name} src={subtask.assignee.avatarUrl} className="size-6 shrink-0" title={subtask.assignee.name} alt={subtask.assignee.name} />
               )}
 
               {canEdit ? (
@@ -167,7 +160,7 @@ export function SubtaskPanel({
                       type="button"
                       disabled={busyId === subtask.id}
                       aria-label={`Status of ${subtask.key}`}
-                      className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+                      className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-micro text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
                     >
                       <StatusSwatch color={subtask.workflowStatus.color} />
                       {subtask.workflowStatus.name}
@@ -191,7 +184,7 @@ export function SubtaskPanel({
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
-                <span className="flex shrink-0 items-center gap-1.5 px-2 text-[11px] text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1.5 px-2 text-micro text-muted-foreground">
                   <StatusDot status={subtask.status} />
                   {statusLabel(subtask.status)}
                 </span>
@@ -273,7 +266,7 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
       aria-label={`${done} of ${total} subtasks done`}
     >
       <div
-        className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
+        className="h-full rounded-full bg-success transition-[width] duration-300"
         style={{ width: `${pct}%` }}
       />
     </div>

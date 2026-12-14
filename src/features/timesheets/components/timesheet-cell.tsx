@@ -220,7 +220,7 @@ export function TimesheetCell({
                 </button>
                 <button
                   type="button"
-                  className="h-8 rounded-lg bg-primary-ink px-3 text-meta font-semibold text-white hover:bg-primary-ink/90"
+                  className="h-8 rounded-lg bg-action px-3 text-meta font-semibold text-white hover:brightness-95"
                   onClick={async () => {
                     const ok = await onSave(minutesInput(cell.minutes), noteDraft.trim() || null);
                     if (ok) setNoteOpen(false);

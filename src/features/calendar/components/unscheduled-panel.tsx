@@ -43,7 +43,7 @@ export function UnscheduledPanel({
         icon={<Inbox />}
         title={`Unscheduled (${items.length})`}
         action={
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-micro text-muted-foreground">
             {canEdit ? "Drag onto a day, or pick a date" : "No due date yet"}
           </span>
         }
@@ -101,7 +101,7 @@ function PanelRow({
           </span>
         )}
         <IssueTypeIcon type={item.type} className="h-3.5 w-3.5 shrink-0" />
-        <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
+        <span className="shrink-0 text-micro font-medium tabular-nums text-muted-foreground">
           {item.key}
         </span>
         <span className="truncate text-[13px]">{item.title}</span>

@@ -216,6 +216,20 @@ body {
    Shadows at the edges that have more content, and none at an edge that does
    not: the `local` covers scroll with the content and hide the `scroll`
    shadows once that edge is reached. Pure CSS — no scroll listeners. */
+@layer components {
+  /* A loading shape. Still under reduced motion. */
+  .skeleton {
+    background: linear-gradient(
+        110deg,
+        hsl(var(--muted)) 35%,
+        hsl(var(--surface-sunken)) 50%,
+        hsl(var(--muted)) 65%
+      )
+      0 0 / 200% 100%;
+    @apply motion-safe:animate-sheen;
+  }
+}
+
 @layer utilities {
   .scroll-fade {
     background:

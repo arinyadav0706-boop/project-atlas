@@ -35,12 +35,10 @@ import { PAGE_SIZE_OPTIONS, pageWindow } from "@/shared/lib/pagination";
 // `OFFSET`, which scans 3,600 rows to skip them and which we have deliberately
 // not added.
 //
-// So `reachablePage` says how far the CALLER can actually jump. Pages within
-// it are buttons; pages beyond it are rendered as context — you can see that
-// there are 146 pages and that you are on page 3, and you reach page 4 by
-// clicking it. With a cursor stack that set grows as you page forward and
-// every page you have already seen stays one click away, which is how a
-// numbered pager behaves for anyone reading sequentially.
+// So `reachablePage` says how far the CALLER can actually jump, and only those
+// pages are shown (implementation plan, step 1b): a "146" nobody can click looks
+// broken. How much is left is in "of 7,300". With a cursor stack the set grows
+// as you page forward, and every page already seen stays one click away.
 
 export interface PaginationProps {
   /** 1-based index of the page currently on screen. */
@@ -104,7 +102,7 @@ export function Pagination({
     <nav
       aria-label="Pagination"
       className={cn(
-        "flex h-toolbar shrink-0 items-center gap-4 border-t border-border bg-surface-sunken px-4",
+        "flex h-toolbar shrink-0 items-center gap-4 border-t border-border bg-surface px-5",
         className,
       )}
     >
@@ -132,7 +130,8 @@ export function Pagination({
           happened. */}
       <p className="text-meta tabular-nums text-muted-foreground" aria-live="polite">
         {count === 0 ? (
-          "No results"
+          // Nothing has come back yet, which is not the same as nothing found.
+          busy ? "Loading…" : "No results"
         ) : (
           <>
             <span className="font-medium text-foreground">
@@ -158,20 +157,10 @@ export function Pagination({
         />
 
         {numbered ? (
-          pageWindow(page, pageCount).map((n, i) =>
+          pageWindow(page, Math.min(pageCount, reachablePage ?? pageCount)).map((n, i) =>
             n === null ? (
               <span key={`gap-${i}`} className="px-1 text-meta text-muted-foreground" aria-hidden>
                 …
-              </span>
-            ) : n > (reachablePage ?? pageCount) ? (
-              // Context, not a control. Rendering it as a disabled button would
-              // promise a jump the caller cannot make; rendering it as text
-              // says "there are this many pages" and nothing more.
-              <span
-                key={n}
-                className="h-ctl-lg min-w-[2rem] px-2 text-center text-meta tabular-nums leading-8 text-muted-foreground/60"
-              >
-                {n}
               </span>
             ) : (
               <button
@@ -182,10 +171,10 @@ export function Pagination({
                 aria-label={`Page ${n}`}
                 aria-current={n === page ? "page" : undefined}
                 className={cn(
-                  "h-ctl-lg min-w-[2rem] rounded-control px-2 text-meta tabular-nums transition-colors",
+                  "h-ctl-lg min-w-8 rounded-control px-2 text-meta font-medium tabular-nums transition-colors",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                   n === page
-                    ? "bg-accent font-semibold text-accent-foreground"
+                    ? "bg-accent-tint font-semibold text-accent"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -230,7 +219,7 @@ function Step({
       disabled={disabled}
       aria-label={label}
       className={cn(
-        "flex size-8 items-center justify-center rounded-control border border-border bg-background text-muted-foreground transition-colors",
+        "flex size-8 items-center justify-center rounded-control border border-border bg-surface text-muted-foreground transition-colors",
         "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
         // Not hidden when unavailable: a control that disappears at the first
         // page moves everything beside it, and the reader loses the shape of

@@ -3,14 +3,15 @@ import {
   Bookmark,
   SquareCheck,
   Bug,
-  GitBranch,
+  Equal,
   ChevronsUp,
+  CornerDownRight,
   ChevronUp,
-  Minus,
   ChevronDown,
   ChevronsDown,
   type LucideIcon,
 } from "lucide-react";
+import { Badge } from "@/shared/components/ui/badge";
 import { cn } from "@/shared/lib/utils";
 import type {
   IssuePriorityDto,
@@ -18,34 +19,33 @@ import type {
   IssueTypeDto,
 } from "@/features/issues/types/issue.types";
 
-// Status/type/priority color is the one sanctioned use of saturated color
-// (Design Principles §2) — always paired with a shape/label, never color
-// alone. Tailwind color-500 tokens read correctly in light and dark.
+// How an issue's type, priority and status look, everywhere (DESIGN.md).
+// Colour always comes with a shape and a label.
 
 const TYPE: Record<IssueTypeDto, { icon: LucideIcon; color: string; label: string }> = {
-  EPIC: { icon: Zap, color: "text-violet-500", label: "Epic" },
-  STORY: { icon: Bookmark, color: "text-emerald-500", label: "Story" },
-  TASK: { icon: SquareCheck, color: "text-sky-500", label: "Task" },
-  BUG: { icon: Bug, color: "text-rose-500", label: "Bug" },
-  // Deliberately the quietest of the five (ADR-0045 §6): subtasks share the
-  // board with standalone issues, and giving them a sixth saturated colour
-  // would make a broken-down story shout louder than an unbroken one.
-  SUBTASK: { icon: GitBranch, color: "text-slate-400", label: "Subtask" },
+  EPIC: { icon: Zap, color: "text-type-epic", label: "Epic" },
+  STORY: { icon: Bookmark, color: "text-type-story", label: "Story" },
+  TASK: { icon: SquareCheck, color: "text-type-task", label: "Task" },
+  BUG: { icon: Bug, color: "text-type-bug", label: "Bug" },
+  SUBTASK: { icon: CornerDownRight, color: "text-type-subtask", label: "Subtask" },
 };
 
 const PRIORITY: Record<IssuePriorityDto, { icon: LucideIcon; color: string; label: string }> = {
-  HIGHEST: { icon: ChevronsUp, color: "text-rose-500", label: "Highest" },
-  HIGH: { icon: ChevronUp, color: "text-orange-500", label: "High" },
-  MEDIUM: { icon: Minus, color: "text-amber-500", label: "Medium" },
-  LOW: { icon: ChevronDown, color: "text-sky-500", label: "Low" },
-  LOWEST: { icon: ChevronsDown, color: "text-slate-400", label: "Lowest" },
+  HIGHEST: { icon: ChevronsUp, color: "text-destructive", label: "Highest" },
+  HIGH: { icon: ChevronUp, color: "text-cat-orange", label: "High" },
+  MEDIUM: { icon: Equal, color: "text-cat-blue", label: "Medium" },
+  LOW: { icon: ChevronDown, color: "text-muted-foreground", label: "Low" },
+  LOWEST: { icon: ChevronsDown, color: "text-muted-foreground", label: "Lowest" },
 };
 
-const STATUS: Record<IssueStatusDto, { dot: string; label: string }> = {
-  TODO: { dot: "bg-slate-400", label: "To Do" },
-  IN_PROGRESS: { dot: "bg-sky-500", label: "In Progress" },
-  IN_REVIEW: { dot: "bg-amber-500", label: "In Review" },
-  DONE: { dot: "bg-emerald-500", label: "Done" },
+const STATUS: Record<
+  IssueStatusDto,
+  { dot: string; pill: "default" | "accent" | "purple" | "success"; label: string }
+> = {
+  TODO: { dot: "bg-neutral", pill: "default", label: "To Do" },
+  IN_PROGRESS: { dot: "bg-brand", pill: "accent", label: "In Progress" },
+  IN_REVIEW: { dot: "bg-cat-violet", pill: "purple", label: "In Review" },
+  DONE: { dot: "bg-success", pill: "success", label: "Done" },
 };
 
 export const typeLabel = (t: IssueTypeDto) => TYPE[t].label;
@@ -54,7 +54,7 @@ export const statusLabel = (s: IssueStatusDto) => STATUS[s].label;
 
 export function IssueTypeIcon({ type, className }: { type: IssueTypeDto; className?: string }) {
   const { icon: Icon, color, label } = TYPE[type];
-  return <Icon className={cn("h-4 w-4", color, className)} aria-label={label} />;
+  return <Icon className={cn("size-4", color, className)} role="img" aria-label={label} />;
 }
 
 export function PriorityIcon({
@@ -65,14 +65,52 @@ export function PriorityIcon({
   className?: string;
 }) {
   const { icon: Icon, color, label } = PRIORITY[priority];
-  return <Icon className={cn("h-4 w-4", color, className)} aria-label={`${label} priority`} />;
+  return (
+    <Icon
+      className={cn("size-4", color, className)}
+      role="img"
+      aria-label={`${label} priority`}
+    />
+  );
 }
 
-export function StatusBadge({ status }: { status: IssueStatusDto }) {
-  const { dot, label } = STATUS[status];
+/**
+ * The status as a pill. Projects name their own statuses (30_workflow BR-1), so
+ * pass `name` where it is known; the colour always comes from the category.
+ */
+export function StatusPill({
+  status,
+  name,
+  className,
+}: {
+  status: IssueStatusDto;
+  name?: string;
+  className?: string;
+}) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-xs font-medium text-muted-foreground">
-      <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
+    <Badge variant={STATUS[status].pill} className={className}>
+      <span className="truncate">{name ?? STATUS[status].label}</span>
+    </Badge>
+  );
+}
+
+/** Icon and word. The word stays ink: five coloured words a row is noise. */
+export function PriorityLabel({
+  priority,
+  className,
+}: {
+  priority: IssuePriorityDto;
+  className?: string;
+}) {
+  const { icon: Icon, color, label } = PRIORITY[priority];
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap text-meta font-medium text-foreground-soft",
+        className,
+      )}
+    >
+      <Icon className={cn("size-4 shrink-0", color)} aria-hidden />
       {label}
     </span>
   );

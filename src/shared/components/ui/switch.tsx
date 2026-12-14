@@ -23,16 +23,16 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-accent" : "bg-muted-foreground/30",
+        checked ? "bg-brand" : "bg-neutral",
         className,
       )}
       {...props}
     >
       <span
         className={cn(
-          "inline-block h-5 w-5 transform rounded-full bg-background shadow-sm transition-transform duration-150",
+          "inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-150",
           checked ? "translate-x-[22px]" : "translate-x-0.5",
         )}
       />

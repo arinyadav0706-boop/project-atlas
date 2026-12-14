@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -116,7 +116,7 @@ export function DashboardDialog({
                 <SelectItem value="SHARED">Shared — everyone can view</SelectItem>
               </SelectContent>
             </Select>
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-micro text-muted-foreground">
               Shared dashboards are read-only for everyone but you, and each
               person sees only the projects they belong to.
             </p>

@@ -11,7 +11,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import {
   signInWithGoogle,
   signInWithMicrosoft,
@@ -62,7 +62,7 @@ function BrandPanel() {
       <motion.div {...fade(0)} className="flex items-start gap-3.5">
         <EagleLogo className="h-12 w-12" />
         <div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">EAGLES</div>
+          <div className="text-2xl font-semibold tracking-tight text-foreground">EAGLES</div>
           <p className="mt-0.5 max-w-[220px] text-[13px] leading-snug text-muted-foreground">
             Enterprise Agile Governance, Lifecycle &amp; Execution System
           </p>
@@ -72,7 +72,7 @@ function BrandPanel() {
       <div className="max-w-[440px]">
         <motion.h1
           {...fade(0.08)}
-          className="text-[44px] font-bold leading-[1.08] tracking-tight text-foreground"
+          className="text-[44px] font-semibold leading-[1.08] tracking-tight text-foreground"
         >
           Plan. Track. Deliver.
           <br />
@@ -156,10 +156,10 @@ function FormPanel({ errorMessage }: { errorMessage: string | null }) {
       >
         <div className="mb-8 flex items-center gap-2.5 lg:hidden">
           <EagleLogo className="h-9 w-9" />
-          <span className="text-lg font-bold tracking-tight text-foreground">EAGLES</span>
+          <span className="text-lg font-semibold tracking-tight text-foreground">EAGLES</span>
         </div>
 
-        <h2 className="text-[30px] font-bold tracking-tight text-foreground">Welcome back</h2>
+        <h2 className="text-[30px] font-semibold tracking-tight text-foreground">Welcome back</h2>
         <p className="mt-1.5 text-[15px] text-muted-foreground">Sign in to continue to EAGLES</p>
 
         {errorMessage && (

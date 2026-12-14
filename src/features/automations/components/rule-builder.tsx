@@ -417,7 +417,7 @@ function Section({
     <section>
       <div className="mb-2 flex items-baseline gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">{word}</h3>
-        <span className="text-[11px] text-muted-foreground">{hint}</span>
+        <span className="text-micro text-muted-foreground">{hint}</span>
       </div>
       {children}
     </section>

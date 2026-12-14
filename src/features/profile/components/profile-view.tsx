@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { Camera, KeyRound, Trash2, UserRound } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -23,16 +23,6 @@ import { updateProfileSchema } from "@/features/profile/validation/profile.schem
 import type { ProfileDto } from "@/features/profile/types/profile.types";
 
 const roleLabel: Record<string, string> = { LEAD: "Lead", MEMBER: "Member", VIEWER: "Viewer" };
-
-function initialsOf(name: string): string {
-  return name
-    .split(" ")
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 export function ProfileView({ profile }: { profile: ProfileDto }) {
   const router = useRouter();
@@ -172,12 +162,7 @@ export function ProfileView({ profile }: { profile: ProfileDto }) {
         <h2 className="text-sm font-semibold text-foreground">Identity</h2>
         <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-start">
           <div className="flex flex-col items-center gap-2">
-            <Avatar className="h-20 w-20">
-              {avatarUrl && <AvatarImage src={avatarUrl} alt={profile.name} />}
-              <AvatarFallback className="text-lg font-medium">
-                {initialsOf(profile.name)}
-              </AvatarFallback>
-            </Avatar>
+            <UserAvatar name={profile.name} src={avatarUrl} className="size-20 text-2xl" alt={profile.name} />
             <div className="flex items-center gap-1">
               <Button
                 type="button"

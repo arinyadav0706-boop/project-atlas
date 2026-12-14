@@ -48,24 +48,20 @@ export function Panel({
     <section
       aria-label={typeof title === "string" ? title : undefined}
       className={cn(
-        // Flat: the reference separates cards from the canvas by tone and a
-        // hairline, not by lift.
-        "flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-panel border border-border bg-background",
+        "flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card",
         className,
       )}
     >
       {/* No rule under the header: the reference separates rows, not the
-          title from its own content. 44px, the reference's header height. */}
-      <header className="flex min-h-[44px] shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
+          title from its own content. */}
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-1 pt-3">
         {icon && (
           <span className="shrink-0 text-muted-foreground [&>svg]:size-4">{icon}</span>
         )}
-        <h2 className="min-w-0 truncate text-[16px] font-semibold leading-6 tracking-[-0.01em] text-foreground">
-          {title}
-        </h2>
+        <h2 className="min-w-0 truncate text-section text-foreground">{title}</h2>
 
         {count !== undefined && count > 0 && (
-          <span className="shrink-0 rounded-full bg-accent/10 px-2 text-micro font-semibold leading-5 tabular-nums text-accent">
+          <span className="shrink-0 rounded-full bg-muted px-2 text-micro font-semibold leading-5 tabular-nums text-foreground-soft">
             {/* "10+" and not "10". The list is capped at ten; someone with
                 forty open issues was being shown "10 open issues" as a fact.
                 A number that is quietly a floor is worse than no number. */}
@@ -83,7 +79,7 @@ export function Panel({
             {link && (
               <Link
                 href={link.href}
-                className="inline-flex items-center gap-1 rounded-chip text-label text-accent transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                className="inline-flex items-center gap-1 rounded-chip text-label text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 {link.label ?? "View all"}
                 <ArrowRight className="size-3.5" />
@@ -98,7 +94,7 @@ export function Panel({
           it is just the natural height and never scrolls. */}
       <div
         className={cn(
-          "scroll-fade min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2",
+          "scroll-fade min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3",
           bodyClassName,
         )}
       >

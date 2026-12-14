@@ -52,8 +52,8 @@ export const STATUS_META: Record<
     band: `< ${LIGHT_WEEKS} wk`,
     tone: "success",
     dot: "bg-success",
-    chip: "bg-success/10 text-success",
-    tile: "bg-success/10 text-success",
+    chip: "bg-success-tint text-success-ink",
+    tile: "bg-success-tint text-success-ink",
     icon: Smile,
   },
   IDLE: {

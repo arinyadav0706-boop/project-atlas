@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Star } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 
@@ -47,7 +47,7 @@ export function StarButton({
       <Star
         className={cn(
           "h-4 w-4 transition-colors",
-          starred ? "fill-amber-400 text-amber-400" : "text-muted-foreground",
+          starred ? "fill-warning text-warning" : "text-muted-foreground",
         )}
       />
     </button>

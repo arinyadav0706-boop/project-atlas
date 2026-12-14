@@ -10,7 +10,7 @@ import {
   PauseCircle,
   RefreshCw,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Checkbox } from "@/shared/components/ui/checkbox";
@@ -59,7 +59,7 @@ const PHASE_LABEL: Record<BackfillRunDto["phase"], string> = {
 function RunLine({ run }: { run: BackfillRunDto }) {
   if (run.status === "SUCCEEDED") {
     return (
-      <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+      <span className="flex items-center gap-1.5 text-success-ink">
         <CheckCircle2 className="size-3" />
         Scanned {run.scanned}, linked {run.linked} · {relative(run.finishedAt)}
       </span>
@@ -266,7 +266,7 @@ export function BackfillPanel({ connection }: { connection: CodeConnectionDto })
                   <span className="block truncate font-mono text-[13px] text-foreground">
                     {repository.path}
                   </span>
-                  <span className="mt-0.5 block text-[11px]">
+                  <span className="mt-0.5 block text-micro">
                     {run ? (
                       <RunLine run={run} />
                     ) : (
@@ -284,7 +284,7 @@ export function BackfillPanel({ connection }: { connection: CodeConnectionDto })
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-muted-foreground">
         <span className="flex items-center gap-1">
           <Link2 className="size-3" />
           Links appear on the issues the history mentions — nothing to map.

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   IssueTypeIcon,
   PriorityIcon,
@@ -123,12 +123,7 @@ export function issueColumns(): Column<CrossProjectIssueDto>[] {
       align: "center",
       cell: (row) =>
         row.assignee ? (
-          <Avatar className="size-6" title={row.assignee.name}>
-            <AvatarImage src={row.assignee.avatarUrl ?? undefined} alt="" />
-            <AvatarFallback className="text-micro">
-              {row.assignee.name.slice(0, 1).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar name={row.assignee.name} src={row.assignee.avatarUrl} className="size-6" title={row.assignee.name} alt={row.assignee.name} />
         ) : (
           // A dashed ring rather than an empty cell: "nobody" is a state worth
           // seeing when you are scanning for unassigned work.

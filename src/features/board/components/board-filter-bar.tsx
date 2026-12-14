@@ -19,6 +19,7 @@ import {
   FiltersButton,
 } from "@/shared/components/data/filter-bar";
 import { cn } from "@/shared/lib/utils";
+import { MAX_ISSUE_SEARCH_LENGTH } from "@/features/issues/types/issue-filter.types";
 import { typeLabel, priorityLabel } from "@/features/issues/components/issue-meta";
 import type { BoardFilter } from "@/features/board/types/board.types";
 import type {
@@ -313,6 +314,7 @@ function SearchInput({
       <Input
         value={text}
         onChange={(e) => setText(e.target.value)}
+        maxLength={MAX_ISSUE_SEARCH_LENGTH}
         placeholder="Search cards…"
         className="pl-8"
         aria-label="Search board cards"
