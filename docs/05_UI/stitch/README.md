@@ -56,6 +56,8 @@ still records which version is final.
 
 ## Status board (update on every approval)
 
+The shared base (colours, components, sidebar, top bar, loading and error states) was built on 2026-12-14 on the local branch `feat/ui-step-1-base`. The Code column below is about each screen's own page, and none of those has started. See [08_Implementation_Plan.md](../08_Implementation_Plan.md) §4.
+
 | # | Screen | Design (Stitch canvas) | Code | Notes |
 |---|---|---|---|---|
 | 01 | Sign in | ✅ approved v11 | not started | timesheet bars need a fix when we export it |

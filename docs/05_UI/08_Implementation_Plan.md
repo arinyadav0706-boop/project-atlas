@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 in progress since 2026-12-14 on `feat/ui-step-1-base`.
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Next: module 1, when Arin says go.
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -79,7 +79,7 @@ Checked on 2026-12-14: 1,308 unit tests, 410 integration tests and all 61 browse
 
 More problems turned up during this work and were not fixed here. They are in the backlog as UI-32 to UI-36.
 
-## 4. Step 1: the shared base
+## 4. Step 1: the shared base (done 2026-12-14)
 
 Order matters here, because all 24 modules depend on it.
 
@@ -105,6 +105,26 @@ Paging shows only visited pages and Next. Lists page by cursor, so "jump to page
 | Issue card data: due date, epic title, subtask progress, custom status name. The backlog's sprint rows move to this same card | 3, 6, 7, 11 |
 
 **Check:** existing pages still work and look right with the new base before module 1 starts.
+
+### What was built
+
+The work is on the local branch `feat/ui-step-1-base`; nothing is released.
+
+| Part | Commit |
+|---|---|
+| One set of visual rules, and ADR-0060 for the rollout | `5836ef9` |
+| 1a. Colour, type and shape tokens, with tests that check text contrast | `3596694` |
+| 1e. Due, unassigned, parent and key filters, and one issue card for every list | `647b26a` |
+| 1b, 1c. Shared components, sidebar and top bar, on every page. Icons are listed in [09_Icon_Map.md](09_Icon_Map.md) | `e4e876d` |
+| 1d. Loading, error, not-found and view-only states | `0313538` |
+
+**One endpoint that was not in this plan:** `POST /projects/{projectId}/visit`. Home lists the projects a person opened recently, and the project page used to record that while it rendered. With loading screens in place, Next.js renders project pages early for every link on screen, so just looking at `/projects` marked them all as opened. The browser now reports the visit once the page is really open. The rule that came out of this is in [05_Performance_and_Scalability.md](../01_Architecture/05_Performance_and_Scalability.md): never write to the database while a page renders.
+
+**Existing bug fixed on the way:** work due today was shown as overdue on Home, Issues and Dashboards.
+
+**Left for later:** UI-37 to UI-44 in the backlog, each with the module that picks it up.
+
+Checked on 2026-12-14: 1,351 unit tests, 417 integration tests and all 70 browser tests pass, and the browser suite passes twice in a row on the same database with no retries. Pages were photographed at 1280, 1440 and 1920 px in light mode and at 1440 px in dark mode, and none overflows sideways.
 
 ## 5. The modules, in build order
 
