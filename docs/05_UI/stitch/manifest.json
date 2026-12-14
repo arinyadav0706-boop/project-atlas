@@ -21,8 +21,8 @@
         "stitchScreenId": "3de45a991e41460c9ed4b0efa3ec3b7a",
         "date": "2026-11-13",
         "folder": "docs/05_UI/stitch/01-sign-in/",
-        "builtIn": null,
-        "buildStatus": "not started (design phase)"
+        "builtIn": "feat/ui-module-01-signin-profile",
+        "buildStatus": "built 2026-12-14 (local, not released)"
       },
       "versions": [
         {
@@ -1535,7 +1535,9 @@
             "image": "27f-member.png"
           }
         },
-        "remaining": []
+        "remaining": [],
+        "builtIn": "feat/ui-module-01-signin-profile",
+        "buildStatus": "built 2026-12-14 (local, not released)"
       }
     },
     {

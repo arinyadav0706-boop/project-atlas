@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Next: module 1, when Arin says go.
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`, not pushed, ready for Arin to look at. Next: module 2, when Arin says go.
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -136,8 +136,18 @@ Numbers in brackets are the Stitch screen numbers.
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
-| 1 | **Sign in** (01) + **Profile** (27) | M | None | Privacy, Terms and Status links have no pages, so leave them out. Timesheet bars on Sign in need the fix noted in the status board |
+| 1 ✅ | **Sign in** (01) + **Profile** (27) | M | None | Privacy, Terms and Status links have no pages, so leave them out. Timesheet bars on Sign in need the fix noted in the status board |
 | 2 | **Projects** (05) | M | Lead, member count, issue counts, active sprint and starred on the project list, in grouped queries; sort by starred and activity | No e2e test today, so add one |
+
+**Module 1, built 2026-12-14.** No database or API change. What differs from the plan or the images:
+
+- The rules on who may sign in moved into `SignInService` so they can be tested. They let in the same people as before.
+- Two gaps closed. A refusal from Google or Microsoft ended on a plain Auth.js page; it now returns to Sign in with a reason. A deactivated person read "invalid email or password"; they now read that the account is deactivated, but only once they have proved who they are.
+- The light and dark switch stays on Sign in, although the image doesn't draw it.
+- Fixed from step 1: toast icons were black. The approved eagle logo is now used everywhere.
+- Left for later: UI-45 (Privacy, Terms, Status links), UI-46 (older forms' buttons while saving), and GL-14 (capital letters in an email), which must be fixed before real users.
+
+Checked: 1,357 unit tests, 427 integration tests and all 78 browser tests pass, and the browser suite passes twice in a row with no retries. Photographed at 1280, 1440 and 1920 px and phone width, light and dark; nothing overflows sideways.
 
 ### Group B: the issue core
 
@@ -285,4 +295,4 @@ Smaller choices use the recommendation in the module tables, and can be changed 
 
 For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
 
-**Next, after Arin's go:** step 1, the shared base, starting with the ADR that replaces 0055.
+**Next, after Arin's go:** module 2, Projects.

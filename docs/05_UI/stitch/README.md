@@ -23,7 +23,7 @@ docs/05_UI/stitch/
 
 Stitch HTML is not stored here; export it per screen when its build starts, using the ids in `manifest.json`.
 
-**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (decisions made, not started).**
+**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (module 1 of 24 built).**
 
 ## The loop (one screen at a time)
 
@@ -56,11 +56,11 @@ still records which version is final.
 
 ## Status board (update on every approval)
 
-The shared base (colours, components, sidebar, top bar, loading and error states) was built on 2026-12-14 on the local branch `feat/ui-step-1-base`. The Code column below is about each screen's own page, and none of those has started. See [08_Implementation_Plan.md](../08_Implementation_Plan.md) §4.
+The shared base (colours, components, sidebar, top bar, loading and error states) was built on 2026-12-14 on the local branch `feat/ui-step-1-base`. The Code column below is about each screen's own page. See [08_Implementation_Plan.md](../08_Implementation_Plan.md) §4.
 
 | # | Screen | Design (Stitch canvas) | Code | Notes |
 |---|---|---|---|---|
-| 01 | Sign in | ✅ approved v11 | not started | timesheet bars need a fix when we export it |
+| 01 | Sign in | ✅ approved v11 | ✅ built 2026-12-14 (local) | timesheet bars use fixed heights; no Privacy, Terms or Status links (UI-45) |
 | 02 | Home | ✅ approved v14 | not started | ClickUp-style grid, validated palette, duotone KPI icons |
 | 03 | Command palette ⌘K | ✅ approved v3 (+03b, 03c) | not started | |
 | 04 | Inbox | ✅ approved v2 (+04b, 04c) | not started | grouped notifications, type badges, bell popover, empty state |
@@ -86,7 +86,7 @@ The shared base (colours, components, sidebar, top bar, loading and error states
 | 24 | Admin: Organization, Users, Teams | ✅ approved | not started | all states: 24b, 24c, 24d, 24e, 24f, 24g |
 | 25 | Admin: Custom fields, Code, Flags, Audit | ✅ approved | not started | all states: 25b, 25c, 25d, 25e, 25f, 25g, 25h |
 | 26 | Developer | ✅ approved | not started | all states: 26b, 26c, 26d, 26e, 26f, 26g |
-| 27 | Profile | ✅ approved | not started | all states: 27b, 27c, 27d, 27e, 27f |
+| 27 | Profile | ✅ approved | ✅ built 2026-12-14 (local) | all states: 27b, 27c, 27d, 27e, 27f |
 | 28 | System states | ✅ approved | not started | all states: 28b, 28c, 28d, 28e, 28f |
 
 ## Workflow (agreed 2026-11-13)
