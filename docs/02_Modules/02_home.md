@@ -107,9 +107,10 @@ never by adding a box.
 - **BR-9 (Every link lands on the same question):** a section's "View all" goes
   to the page that can answer the section, filtered the way the section is.
   "My work" → `/issues?assigneeId=<me>&openOnly=true`; "Due soon" → the same,
-  sorted `DUE_DATE_ASC`, which is the closest `IssueFilter` can express (there
-  is no due-date facet). A link labelled "View all issues" that lands on the
-  project list is a dead end wearing a shortcut's clothes.
+  sorted `DUE_DATE_ASC`, which is the closest `IssueFilter` can express (it has
+  due-date filters now, but none that asks for "due, or else most urgent"). A
+  link labelled "View all issues" that lands on the project list is a dead end
+  wearing a shortcut's clothes.
 - **BR-10 (Summary counts):** all counts cover non-deleted issues **assigned to
   me** in my member projects (BR-7), computed server-side in one request:
   - *Open*: status category ≠ `DONE`.

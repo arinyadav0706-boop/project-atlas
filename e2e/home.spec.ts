@@ -20,6 +20,17 @@ function panel(page: Page, name: string) {
   return page.getByRole("region", { name });
 }
 
+// The panels stream in after the greeting. A read that does not wait sees an
+// empty panel, and "no projects yet" looks the same as "not loaded yet" — so
+// wait for the header link, which the loaded panel always has.
+async function projectStrip(page: Page) {
+  const strip = panel(page, "Projects");
+  await expect(strip.getByRole("link", { name: "View all projects" })).toBeVisible({
+    timeout: 20000,
+  });
+  return strip;
+}
+
 test("every section renders, including the ones that are empty", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
@@ -78,13 +89,9 @@ test("'View all' on Your focus sorts by due date", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
 
-  const focus = panel(page, "Your focus");
-  const viewAll = focus.getByRole("link", { name: /view all/i });
-  if ((await viewAll.count()) === 0) {
-    test.skip(true, "this user has no open work");
-    return;
-  }
-  await viewAll.click();
+  // The seeded lead always has open work. Never skip on a missing link: the
+  // panel streams in, so "not there yet" looks the same as "nothing open".
+  await panel(page, "Your focus").getByRole("link", { name: /view all/i }).click();
   await expect(page).toHaveURL(/sort=DUE_DATE_ASC/, { timeout: 20000 });
 });
 
@@ -129,26 +136,44 @@ test("a project tile opens that project", async ({ page }) => {
 
 test("looking at the Projects page does not count as opening them", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
-  const visits: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().endsWith("/visit")) visits.push(r.url());
-  });
-  const strip = async () => {
-    await openHome(page);
-    const links = panel(page, "Projects").locator('a[href^="/projects/"]');
-    return links.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-  };
+  // A project nobody has opened. The seed has only one, and the test above
+  // opens it — with nothing unopened on the page, this could never fail.
+  const key = `V${Date.now().toString(36).slice(-7).toUpperCase()}`;
+  const name = `Never opened ${key}`;
+  const created = await page.request.post("/api/projects", { data: { key, name } });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
 
-  const before = await strip();
-  // Next.js loads parts of every linked project while the page is open.
-  await page.goto("/projects", { waitUntil: "networkidle" });
-  expect(await strip()).toEqual(before);
-  expect(visits).toEqual([]);
+  try {
+    const visits: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/visit")) visits.push(r.url());
+    });
+    // Next.js loads parts of a project as soon as its link is in view. Wait for
+    // that to finish: it is the moment a visit used to be recorded by mistake.
+    const loadedEarly = page.waitForResponse(
+      (r) => r.url().includes(`/projects/${id}`) && r.url().includes("_rsc="),
+    );
+    await page.goto("/projects");
+    // Searched for, because only the first twelve projects are shown (UI-34).
+    await page.getByRole("textbox", { name: /search projects/i }).fill(name);
+    await expect(page.getByRole("main").getByRole("link", { name: new RegExp(name) })).toBeVisible();
+    await loadedEarly;
+    // Next.js drops the rest of an early response, so it never reports as
+    // finished. Give the server time to have done whatever it was going to do.
+    await page.waitForTimeout(500);
+
+    await openHome(page);
+    await expect((await projectStrip(page)).locator(`a[href^="/projects/${id}"]`)).toHaveCount(0);
+    expect(visits).toEqual([]);
+  } finally {
+    await page.request.delete(`/api/projects/${id}`);
+  }
 });
 
 test("the project strip shows at most four cards", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
-  const cards = panel(page, "Projects").locator('a[href^="/projects/"][href$="/issues"]');
+  const cards = (await projectStrip(page)).locator('a[href^="/projects/"][href$="/issues"]');
   expect(await cards.count()).toBeLessThanOrEqual(4);
 });

@@ -21,9 +21,9 @@ export async function FocusSection({ actor, projectIds }: { actor: Actor; projec
   return (
     <HomeSection
       title="Your focus"
-      // There is no due-date facet in IssueFilter, so this cannot reproduce the
-      // window exactly. Sorting the reader's open work by due date is the
-      // closest honest answer, and it is the list they were reaching for.
+      // The panel mixes work that is due with the most urgent of the rest, and no
+      // single filter asks for both. Sorting the reader's open work by due date
+      // is the closest honest answer, and it is the list they were reaching for.
       viewAll={{
         href: `/issues?assigneeId=${actor.userId}&openOnly=true&sort=DUE_DATE_ASC`,
         label: "View all",

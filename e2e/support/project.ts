@@ -18,7 +18,7 @@ export async function createProject(
   await page.locator("#new-project-name").fill(name);
   await page.getByRole("button", { name: /create project/i }).click();
   await page.locator("#new-project-name").waitFor({ state: "hidden" });
-  await page.getByPlaceholder(/search projects/i).fill(name);
+  await page.getByRole("textbox", { name: /search projects/i }).fill(name);
   await page.getByRole("link", { name: new RegExp(name, "i") }).first().click();
   await page.waitForURL(/\/projects\/.+\/issues/);
   return page.url().match(/projects\/([^/]+)/)![1]!;
