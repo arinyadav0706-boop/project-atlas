@@ -21,7 +21,7 @@ scheduled digests, not free pixel layout.
 | BR-1 | Any active member may create, edit and delete their own dashboards. There is no admin capability for this (ADR-0044 §1). |
 | BR-2 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). Only the owner — or an org admin — may edit or delete. |
 | BR-3 | Every widget's results are scoped to the **viewer's** projects. A widget's `projectIds` narrows that set; it can never widen it (ADR-0040 §1). |
-| BR-4 | A widget carries either an inline `filter` or a `savedViewId`, never both. A `savedViewId` is read live, so editing the view updates the widget. |
+| BR-4 | A widget carries either an inline `filter` or a `savedViewId`, never both. A `savedViewId` is read live, so editing the view updates the widget. The computed data returns the filter it used, and `Open` links with that filter, so the list always matches the number. |
 | BR-5 | A widget referencing a saved view the viewer cannot see (someone else's `PRIVATE`) renders as unavailable, not as unfiltered. Falling back to "everything" would silently show a wider set than intended. |
 | BR-6 | Widget types: `STAT`, `BREAKDOWN`, `LIST`. A `BREAKDOWN` groups by `status`, `priority`, `type` or `assignee` and draws as horizontal bars. Bars for every dimension, not a donut: a breakdown by assignee routinely has 13 slices, and a 13-segment donut is unreadable at card size (backlog DSH-5). |
 | BR-7 | At most 12 widgets per dashboard. Beyond that it is a report, not a dashboard, and the batched load stops being one cheap request. |

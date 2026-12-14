@@ -2865,7 +2865,7 @@ components:
               outcome: { type: string, enum: [updated, skipped, failed] }
               reason:
                 type: string
-                enum: [not_found, forbidden, archived, invalid_transition, invalid_assignee, invalid_sprint, conflict]
+                enum: [not_found, forbidden, archived, invalid_transition, invalid_assignee, invalid_sprint, sprint_completed, subtask_sprint, open_subtasks, conflict]
               message: { type: string }
     DashboardSummaryDto:
       type: object
@@ -2956,6 +2956,7 @@ components:
         projectsInScope:
           type: integer
           description: Projects actually read after the membership intersection.
+        filter: { type: object, description: "The IssueFilter this data was computed from. Absent when unavailable." }
         count: { type: integer, description: "kind=stat" }
         slices:
           type: array

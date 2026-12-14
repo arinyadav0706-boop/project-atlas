@@ -133,8 +133,11 @@ describe("a widget pointing at a saved view", () => {
       { id: "v1", name: "Bugs", filter: { type: "BUG" }, visibility: "SHARED", ownerId: "other", owner: { id: "other", name: "O" }, sort: "UPDATED_DESC" },
     ] as never);
 
-    await DashboardService.data(member, "d1");
+    const [data] = await DashboardService.data(member, "d1");
     expect(repo.countIssues.mock.calls[0]![1]).toEqual({ type: "BUG" });
+    // And says so: the card's "Open" link is built from this. The widget's own
+    // filter is {} here, which linked to every issue.
+    expect(data).toMatchObject({ filter: { type: "BUG" } });
   });
 
   it("renders unavailable — not unfiltered — when the view is not visible", async () => {

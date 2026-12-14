@@ -216,17 +216,17 @@ export const DashboardService = {
 
     if (projectIds.length === 0) {
       return widget.type === "BREAKDOWN"
-        ? { widgetId: widget.id, kind: "breakdown", slices: [], total: 0, projectsInScope: 0 }
+        ? { widgetId: widget.id, kind: "breakdown", slices: [], total: 0, projectsInScope: 0, filter }
         : widget.type === "LIST"
-          ? { widgetId: widget.id, kind: "list", items: [], total: 0, projectsInScope: 0 }
-          : { widgetId: widget.id, kind: "stat", count: 0, projectsInScope: 0 };
+          ? { widgetId: widget.id, kind: "list", items: [], total: 0, projectsInScope: 0, filter }
+          : { widgetId: widget.id, kind: "stat", count: 0, projectsInScope: 0, filter };
     }
 
     const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
 
     if (widget.type === "STAT") {
       const count = await DashboardRepository.countIssues(projectIds, filter, predicates);
-      return { widgetId: widget.id, kind: "stat", count, projectsInScope: projectIds.length };
+      return { widgetId: widget.id, kind: "stat", count, projectsInScope: projectIds.length, filter };
     }
 
     if (widget.type === "LIST") {
@@ -241,6 +241,7 @@ export const DashboardService = {
         items: rows.map((r) => toIssueDto(r, now)),
         total,
         projectsInScope: projectIds.length,
+        filter,
       };
     }
 
@@ -253,6 +254,7 @@ export const DashboardService = {
       slices,
       total: slices.reduce((sum, s) => sum + s.count, 0),
       projectsInScope: projectIds.length,
+      filter,
     };
   },
 

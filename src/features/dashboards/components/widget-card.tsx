@@ -58,11 +58,13 @@ export function WidgetCard({
   className?: string;
 }) {
   // The same filter as a link into /issues, so a widget is a starting point
-  // rather than a dead end.
+  // rather than a dead end. The one that PRODUCED the data, not
+  // `widget.filter`: that is empty when the widget follows a saved view.
+  const filter = data && data.kind !== "unavailable" ? data.filter : widget.filter;
   const href = useMemo(() => {
-    const q = issueFilterToQuery(widget.filter).toString();
+    const q = issueFilterToQuery(filter).toString();
     return `/issues${q ? `?${q}` : ""}`;
-  }, [widget.filter]);
+  }, [filter]);
 
   return (
     <Card className={cn("flex h-full min-h-[9rem] flex-col", className)}>

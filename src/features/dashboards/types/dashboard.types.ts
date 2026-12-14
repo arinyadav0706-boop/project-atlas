@@ -55,15 +55,19 @@ export interface BreakdownSliceDto {
  * it renders as unavailable rather than falling back to unfiltered, because
  * "everything" is a WIDER set than was intended and showing it silently would
  * be the wrong kind of failure.
+ *
+ * Every computed kind carries the `filter` it was computed from, so a link to
+ * "these issues" cannot disagree with the number beside it (BR-4).
  */
 export type WidgetDataDto =
-  | { widgetId: string; kind: "stat"; count: number; projectsInScope: number }
+  | { widgetId: string; kind: "stat"; count: number; projectsInScope: number; filter: IssueFilter }
   | {
       widgetId: string;
       kind: "breakdown";
       slices: BreakdownSliceDto[];
       total: number;
       projectsInScope: number;
+      filter: IssueFilter;
     }
   | {
       widgetId: string;
@@ -71,5 +75,6 @@ export type WidgetDataDto =
       items: CrossProjectIssueDto[];
       total: number;
       projectsInScope: number;
+      filter: IssueFilter;
     }
   | { widgetId: string; kind: "unavailable"; reason: string };
