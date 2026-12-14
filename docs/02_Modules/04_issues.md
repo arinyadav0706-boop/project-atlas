@@ -59,6 +59,13 @@ and Sprint are all views over `Issue`.
   the ordering scheme ratified in **ADR-0009** (supersedes the float scheme of
   ADR-0007); new issues **append** to the end of their column
   (`generateKeyBetween(lastRank, null)`, not `Date.now()`).
+- BR-9 (one issue card): the board, the backlog, sprint sections and the
+  project's issue list all read the same card (`issueCardSelect`,
+  `toIssueCardDto`; `IssueCard` in the API doc). It carries the project's own
+  status name, the due date and whether it is overdue, the epic's key and
+  title, subtask progress (done of total), open blockers, labels and
+  components. A field added to the card reaches all four at once. Overdue is
+  decided on the server, once per request (definition: `12_Metrics`).
 
 ## Database
 

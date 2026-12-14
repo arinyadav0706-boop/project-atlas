@@ -1,6 +1,8 @@
 import { prisma } from "@/shared/lib/db";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { Prisma } from "@prisma/client";
+// One card shape for every list surface — see issue-card.repository.ts.
+import { issueCardSelect } from "@/features/issues/repositories/issue-card.repository";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Sprint lifecycle + the derived progress read live here; issue membership
@@ -14,25 +16,6 @@ const sprintSelect = {
   status: true,
   startDate: true,
   endDate: true,
-} as const;
-
-// The card shape the sprint panel renders — identical to the backlog/board card
-// so the shared IssueListItemDto mapper works unchanged.
-const cardSelect = {
-  id: true,
-  projectId: true,
-  key: true,
-  type: true,
-  title: true,
-  status: true,
-  priority: true,
-  storyPoints: true,
-  updatedAt: true,
-  version: true,
-  assignee: { select: { id: true, name: true, avatarUrl: true } },
-  // Parent epic for the row badge (ADR-0026) — sprint issues keep their epic.
-  epicId: true,
-  epic: { select: { key: true } },
 } as const;
 
 export const SprintRepository = {
@@ -196,7 +179,7 @@ export const SprintRepository = {
   listSprintIssues(projectId: string, sprintId: string) {
     return prisma.issue.findMany({
       where: { projectId, sprintId, deletedAt: null, type: { not: "SUBTASK" } },
-      select: cardSelect,
+      select: issueCardSelect,
       orderBy: [{ rank: "asc" }, { id: "asc" }],
     });
   },

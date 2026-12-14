@@ -116,8 +116,11 @@ export function toPublicIssue(issue: IssueListItemDto | IssueDetailDto): PublicI
     ...(detail.reporter !== undefined
       ? { reporter: detail.reporter ? { id: detail.reporter.id, name: detail.reporter.name } : null }
       : {}),
-    ...(detail.dueDate !== undefined ? { dueDate: detail.dueDate } : {}),
-    ...(detail.createdAt !== undefined ? { createdAt: detail.createdAt } : {}),
+    // `createdAt` decides for both: list cards now carry a due date for our own
+    // screens, and a public list must not gain a field nobody documented.
+    ...(detail.createdAt !== undefined
+      ? { dueDate: detail.dueDate, createdAt: detail.createdAt }
+      : {}),
   };
 }
 

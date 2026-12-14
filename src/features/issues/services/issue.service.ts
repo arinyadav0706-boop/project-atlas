@@ -156,7 +156,7 @@ async function toDetailDto(
       }
     : null;
   return {
-    ...toIssueCardDto(row),
+    ...toIssueCardDto(row, new Date()),
     description: row.description,
     reporter: row.reporter,
     epicId: row.epicId,
@@ -250,7 +250,8 @@ export const IssueService = {
       counts.ALL += row._count._all;
     }
 
-    return { items: items.map(toIssueCardDto), nextCursor, counts };
+    const now = new Date();
+    return { items: items.map((row) => toIssueCardDto(row, now)), nextCursor, counts };
   },
 
   async get(actor: Actor, issueId: string): Promise<IssueDetailDto> {

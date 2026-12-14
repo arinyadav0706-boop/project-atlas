@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
+import { addDays, startOfDay, startOfWeek } from "@/shared/lib/day";
 import { customFieldWhere } from "@/features/custom-fields/repositories/field-predicate.repository";
 
 // The single translation from `IssueFilter` to a Prisma `where` (ADR-0008).
@@ -33,12 +34,20 @@ export function issueFilterWhere(
    * filter: `filter.customFields` is untrusted and carries no type.
    */
   resolvedCustomFields: ResolvedPredicate[] = [],
+  /** What "overdue" and "this week" are measured from. */
+  now: Date = new Date(),
 ): Prisma.IssueWhereInput {
-  const customFieldClauses = customFieldWhere(resolvedCustomFields);
-  return {
+  const clauses = [
     // Each predicate is its OWN clause. Merging them would ask for one value
     // row satisfying every condition, which across two fields is never true.
-    ...(customFieldClauses.length ? { AND: customFieldClauses } : {}),
+    ...customFieldWhere(resolvedCustomFields),
+    // Clauses of their own as well: each can hold an OR, and an object has room
+    // for one.
+    ...dueWhere(filter, now),
+    ...searchWhere(filter.search),
+  ];
+  return {
+    ...(clauses.length ? { AND: clauses } : {}),
     // A single-project surface passes one id; `in` with one element plans the
     // same as equality, so Board and Backlog lose nothing by sharing this.
     projectId: { in: scope.projectIds },
@@ -57,7 +66,11 @@ export function issueFilterWhere(
       : filter.hasEstimate
         ? { estimateMinutes: { not: null } }
         : { estimateMinutes: null }),
-    ...(filter.assigneeId ? { assigneeId: filter.assigneeId } : {}),
+    ...(filter.assigneeId
+      ? { assigneeId: filter.assigneeId }
+      : filter.unassigned
+        ? { assigneeId: null }
+        : {}),
     // An explicit `type` wins: asking for BUG already answers the subtask
     // question, and applying both would let `type=BUG&subtask=only` return
     // nothing for a reason no reader could see (a subtask's type IS SUBTASK).
@@ -87,38 +100,64 @@ export function issueFilterWhere(
     ...(filter.priority ? { priority: filter.priority } : {}),
     ...(filter.sprintId ? { sprintId: filter.sprintId } : {}),
     ...(filter.epicId ? { epicId: filter.epicId } : {}),
+    ...(filter.parentId ? { parentId: filter.parentId } : {}),
     ...(filter.componentIds?.length
       ? { components: { some: { componentId: { in: filter.componentIds } } } }
       : {}),
     ...(filter.labelIds?.length
       ? { labels: { some: { labelId: { in: filter.labelIds } } } }
       : {}),
-    // Substring rather than full-text: this filters a list the reader is
-    // already looking at. Global discovery is the ⌘K palette's job (ADR-0021),
-    // which uses the FTS indexes.
-    ...(filter.search
-      ? { title: { contains: filter.search, mode: "insensitive" } }
-      : {}),
   };
 }
 
-/** True when the filter would narrow anything — drives the "Clear" affordance. */
-export function isIssueFilterActive(filter: IssueFilter): boolean {
-  return (
-    (filter.projectIds?.length ?? 0) > 0 ||
-    filter.status !== undefined ||
-    filter.openOnly === true ||
-    filter.hasEstimate !== undefined ||
-    (filter.customFields?.length ?? 0) > 0 ||
-    filter.assigneeId !== undefined ||
-    filter.type !== undefined ||
-    filter.subtask !== undefined ||
-    filter.blocked !== undefined ||
-    filter.priority !== undefined ||
-    filter.sprintId !== undefined ||
-    filter.epicId !== undefined ||
-    (filter.labelIds?.length ?? 0) > 0 ||
-    (filter.componentIds?.length ?? 0) > 0 ||
-    (filter.search?.length ?? 0) > 0
-  );
+/** 22_saved_views BR-13. The words are defined in 12_Metrics. */
+function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
+  const today = startOfDay(now);
+  switch (filter.due) {
+    case "NONE":
+      return [{ dueDate: null }];
+    case "OVERDUE":
+      return [{ dueDate: { lt: today }, status: { not: "DONE" } }];
+    case "THIS_WEEK": {
+      const monday = startOfWeek(today);
+      return [
+        {
+          dueDate: { lt: addDays(monday, 7) },
+          // Finished work from earlier weeks is history, not part of this week.
+          OR: [{ dueDate: { gte: monday } }, { status: { not: "DONE" } }],
+        },
+      ];
+    }
+  }
+  if (!filter.dueFrom && !filter.dueTo) return [];
+  return [
+    {
+      dueDate: {
+        ...(filter.dueFrom ? { gte: startOfDay(filter.dueFrom) } : {}),
+        // Up to the next midnight, so a due date saved with a time still counts.
+        ...(filter.dueTo ? { lt: addDays(startOfDay(filter.dueTo), 1) } : {}),
+      },
+    },
+  ];
+}
+
+/**
+ * 22_saved_views BR-15.
+ *
+ * The key is only searched when the text looks like one. Matching it always
+ * would make "log" return every issue of a project whose key is LOG.
+ *
+ * Substring rather than full-text: this filters a list the reader is already
+ * looking at. Global discovery is the ⌘K palette's job (ADR-0021), which uses
+ * the FTS indexes.
+ */
+function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
+  if (!search) return [];
+  const inTitle: Prisma.IssueWhereInput = { title: { contains: search, mode: "insensitive" } };
+  const text = search.trim().toUpperCase();
+  if (/^\d+$/.test(text)) return [{ OR: [inTitle, { key: { endsWith: `-${text}` } }] }];
+  if (/^[A-Z][A-Z0-9]*-\d+$/.test(text)) {
+    return [{ OR: [inTitle, { key: { startsWith: text } }] }];
+  }
+  return [inTitle];
 }

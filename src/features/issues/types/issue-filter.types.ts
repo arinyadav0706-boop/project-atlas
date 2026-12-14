@@ -49,6 +49,17 @@ export interface IssueFilter {
   sprintId?: string;
   epicId?: string;
   assigneeId?: string;
+  /** Nobody is assigned. A named `assigneeId` wins over it. */
+  unassigned?: true;
+  /**
+   * A due date in words, resolved when the list is READ (22_saved_views BR-13).
+   * A saved view that stored the dates behind "this week" would be wrong by
+   * next Monday, and nobody would be told.
+   */
+  due?: DueWindow;
+  /** Exact days (`YYYY-MM-DD`), both included. Ignored when `due` is set. */
+  dueFrom?: string;
+  dueTo?: string;
   type?: IssueTypeDto;
   /**
    * Whether subtasks take part in this query (ADR-0045 §6) — Jira's
@@ -63,6 +74,8 @@ export interface IssueFilter {
    * backlog listing subtasks is not a backlog (BR-5).
    */
   subtask?: "only" | "exclude";
+  /** The subtasks of this one issue. Children of an epic are `epicId`. */
+  parentId?: string;
   /**
    * Issues with at least one **open** blocker (ADR-0046 §7) — the query behind
    * "what is my team waiting on".
@@ -76,7 +89,7 @@ export interface IssueFilter {
   priority?: IssuePriorityDto;
   labelIds?: string[];
   componentIds?: string[];
-  /** Case-insensitive substring of the title. */
+  /** Words in the title, or an issue key or number (22_saved_views BR-15). */
   search?: string;
   /**
    * Custom-field predicates (ADR-0043). The open-ended part of an otherwise
@@ -90,6 +103,10 @@ export interface IssueFilter {
    */
   customFields?: CustomFieldPredicate[];
 }
+
+/** Defined once, in 12_Metrics: Overdue, Due this week. NONE is "no due date". */
+export const DUE_WINDOWS = ["OVERDUE", "THIS_WEEK", "NONE"] as const;
+export type DueWindow = (typeof DUE_WINDOWS)[number];
 
 // Longest reasonable free-text query. Bounded so a filter can never become an
 // unbounded scan driver, and so the value is safe to echo back to the client.

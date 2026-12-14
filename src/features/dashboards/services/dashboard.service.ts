@@ -1,5 +1,6 @@
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
+import { isOverdue } from "@/shared/lib/day";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
@@ -356,8 +357,7 @@ function toIssueDto(
     priority: row.priority as CrossProjectIssueDto["priority"],
     storyPoints: row.storyPoints,
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
-    dueOverdue:
-      row.dueDate !== null && row.status !== "DONE" && row.dueDate.getTime() < now.getTime(),
+    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     projectId: row.projectId,

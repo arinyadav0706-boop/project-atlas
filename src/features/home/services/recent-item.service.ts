@@ -1,4 +1,6 @@
 import { RecentItemRepository } from "@/features/home/repositories/recent-item.repository";
+import { ProjectService } from "@/features/projects/services/project.service";
+import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import type {
   InteractionTypeDto,
@@ -31,5 +33,14 @@ export const RecentItemService = {
     } catch {
       // personalization is best-effort — never surface to the caller
     }
+  },
+
+  /** 02_home BR-5. Scoped to what the caller can see, like starring (F-1). */
+  async recordProjectVisit(actor: Actor, projectId: string): Promise<void> {
+    const context = await ProjectService.getContext(projectId);
+    if (!context || context.organizationId !== actor.organizationId) {
+      throw new NotFoundError("Project not found.");
+    }
+    await this.record(actor, "PROJECT", projectId, "VIEWED");
   },
 };

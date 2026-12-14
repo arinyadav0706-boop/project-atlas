@@ -55,11 +55,7 @@ export interface IssueListItemDto {
   assignee: IssueAssigneeDto | null;
   storyPoints: number | null;
   updatedAt: string;
-  /**
-   * Optional, like the classification chips: only the surfaces that show a date
-   * populate it. Home does — a row that says "Jul 25" is the difference between
-   * a list and a plan.
-   */
+  /** On every issue card (04_issues BR-9) and on Home's lists. */
   dueDate?: string | null;
   /**
    * Whether `dueDate` is in the past, decided by the service against a single
@@ -84,6 +80,7 @@ export interface IssueListItemDto {
   // Parent epic for card badges + backlog grouping (ADR-0026). Optional —
   // populated by the Board/Backlog/Sprint mappers; others leave it undefined.
   epicKey?: string;
+  epicTitle?: string;
   epicId?: string | null;
   /**
    * The parent's key, on a subtask only (ADR-0045 §6).
@@ -94,6 +91,8 @@ export interface IssueListItemDto {
    */
   parentKey?: string;
   parentId?: string | null;
+  /** Present when the issue has subtasks. */
+  subtaskProgress?: { done: number; total: number };
   /**
    * How many unfinished issues are blocking this one (ADR-0046 §7).
    *

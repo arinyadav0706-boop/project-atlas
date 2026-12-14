@@ -1,5 +1,6 @@
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
+import { isOverdue } from "@/shared/lib/day";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
   DEFAULT_PAGE_SIZE,
@@ -101,8 +102,7 @@ function toIssueDto(
     storyPoints: row.storyPoints,
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
     // Done work is never overdue — it is finished, whatever the date said.
-    dueOverdue:
-      row.dueDate !== null && row.status !== "DONE" && row.dueDate.getTime() < now.getTime(),
+    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
     updatedAt: row.updatedAt.toISOString(),
     // Carried so a row can drive an optimistic edit later without a refetch.
     version: row.version,

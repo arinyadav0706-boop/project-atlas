@@ -138,7 +138,8 @@ function page(
   rows: Parameters<typeof toIssueCardDto>[0][],
   take: number,
 ): { items: IssueListItemDto[]; nextCursor: string | null } {
+  const now = new Date();
   const hasMore = rows.length > take;
-  const items = (hasMore ? rows.slice(0, take) : rows).map(toIssueCardDto);
+  const items = (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueCardDto(row, now));
   return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
 }

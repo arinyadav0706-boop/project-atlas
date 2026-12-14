@@ -35,6 +35,9 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-10 | View names are unique per owner, trimmed, 1–80 characters. A duplicate name is a 409, not a silent second view. |
 | BR-11 | Deleting a view is a soft delete, like everything else (`deletedAt`). |
 | BR-12 | An issue appears at most once regardless of how many filter terms match it. |
+| BR-13 | **Due dates are filtered by a relative word or by exact days.** `due` is `OVERDUE`, `THIS_WEEK` or `NONE` (no due date). The word itself is stored, and the days are worked out when the list is read, so a view saved as "due this week" is still right next month. `dueFrom` and `dueTo` are exact days, both included. `due` wins if both are sent. Overdue and Due this week are defined once, in `12_Metrics/01_Metric_Definitions.md`. |
+| BR-14 | `unassigned=true` means nobody is assigned. A named `assigneeId` wins over it. `parentId` lists the subtasks of one issue; children of an epic are `epicId`. |
+| BR-15 | **Search matches the title or the key.** `VWP-42` finds keys that start with it, in any letter case. A plain number, `42`, finds issue 42 in every project in scope. Anything else is searched in titles only, so a word that is also a project key ("log") does not return that whole project. |
 
 ## 3. Database
 

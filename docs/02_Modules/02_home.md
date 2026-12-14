@@ -240,8 +240,12 @@ No changes to existing entities.
 - **`POST /api/projects/{projectId}/star`** / **`DELETE …/star`**: toggle a
   `Favorite` for the current user (RBAC: any member who can see the project).
 - **Interaction capture:** opening an issue upserts a `RecentItem`
-  (fire-and-forget; may move off the hot path at scale, like audit). No separate
-  public endpoint required in V1.
+  (fire-and-forget; may move off the hot path at scale, like audit).
+- **`POST /api/projects/{projectId}/visit`** (2026-12-14): opening a project
+  upserts its `RecentItem`. The browser sends it when the project is on screen.
+  It used to be written while the project's layout rendered, but Next.js also
+  renders that layout ahead of time for links that are merely in view, so
+  looking at the Projects page marked every project on it as opened.
 
 See `docs/04_API/openapi.yaml`.
 

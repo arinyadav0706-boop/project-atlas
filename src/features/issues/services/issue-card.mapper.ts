@@ -1,3 +1,4 @@
+import { isOverdue } from "@/shared/lib/day";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type {
   IssueListItemDto,
@@ -27,19 +28,27 @@ export interface IssueCardRow {
   workflowStatus?: WorkflowStatusDto;
   priority: IssuePriorityDto;
   storyPoints: number | null;
+  dueDate: Date | null;
   updatedAt: Date;
   version: number;
   assignee: { id: string; name: string; avatarUrl: string | null } | null;
   epicId?: string | null;
-  epic?: { id?: string; key: string } | null;
+  epic?: { id?: string; key: string; title?: string } | null;
   parentId?: string | null;
   parent?: { id?: string; key: string } | null;
+  subtasks?: { status: IssueStatusDto }[];
   _count?: { linksIn: number };
   labels?: { label: { id: string; name: string; color: string } }[];
   components?: { component: { id: string; name: string } }[];
 }
 
-export function toIssueCardDto(row: IssueCardRow): IssueListItemDto {
+/**
+ * `now` is required so that a whole page is judged against one moment, and so
+ * that nobody can write `rows.map(toIssueCardDto)`, which would pass the row's
+ * position as the clock.
+ */
+export function toIssueCardDto(row: IssueCardRow, now: Date): IssueListItemDto {
+  const subtasks = row.subtasks ?? [];
   return {
     id: row.id,
     projectId: row.projectId,
@@ -50,13 +59,19 @@ export function toIssueCardDto(row: IssueCardRow): IssueListItemDto {
     workflowStatus: row.workflowStatus,
     priority: row.priority,
     storyPoints: row.storyPoints,
+    dueDate: row.dueDate?.toISOString() ?? null,
+    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     assignee: row.assignee,
     epicId: row.epicId ?? null,
     epicKey: row.epic?.key,
+    epicTitle: row.epic?.title,
     parentId: row.parentId ?? null,
     parentKey: row.parent?.key,
+    subtaskProgress: subtasks.length
+      ? { done: subtasks.filter((s) => s.status === "DONE").length, total: subtasks.length }
+      : undefined,
     blockedBy: row._count?.linksIn ?? 0,
     // Flattened out of their join rows so the DTO carries the entity, not the
     // relation — the client should never see `{ label: { … } }`.

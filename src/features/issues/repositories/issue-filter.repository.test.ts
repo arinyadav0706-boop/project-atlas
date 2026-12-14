@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  isIssueFilterActive,
-  issueFilterWhere,
-} from "@/features/issues/repositories/issue-filter.repository";
+import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 
 const scope = { projectIds: ["p1", "p2"] };
 
@@ -56,18 +54,82 @@ describe("hasEstimate", () => {
   });
 });
 
-describe("isIssueFilterActive", () => {
-  it("is false for an empty filter", () => {
-    expect(isIssueFilterActive({})).toBe(false);
+// A Wednesday. The week runs Monday 14 to Sunday 20 December 2026.
+const NOW = new Date("2026-12-16T09:30:00.000Z");
+const where = (filter: IssueFilter) => issueFilterWhere(scope, filter, [], NOW).AND;
+
+describe("due dates (22_saved_views BR-13)", () => {
+  it("counts days, so work due today is not overdue", () => {
+    expect(where({ due: "OVERDUE" })).toEqual([
+      { dueDate: { lt: new Date("2026-12-16T00:00:00.000Z") }, status: { not: "DONE" } },
+    ]);
   });
 
-  it.each([
-    ["status", { status: "TODO" as const }],
-    ["openOnly", { openOnly: true }],
-    ["hasEstimate false", { hasEstimate: false }],
-    ["projectIds", { projectIds: ["p1"] }],
-    ["search", { search: "login" }],
-  ])("is true for %s", (_label, filter) => {
-    expect(isIssueFilterActive(filter)).toBe(true);
+  it("reads the whole week from the clock, and keeps older open work in it", () => {
+    expect(where({ due: "THIS_WEEK" })).toEqual([
+      {
+        dueDate: { lt: new Date("2026-12-21T00:00:00.000Z") },
+        OR: [
+          { dueDate: { gte: new Date("2026-12-14T00:00:00.000Z") } },
+          { status: { not: "DONE" } },
+        ],
+      },
+    ]);
+  });
+
+  it("includes both ends of an exact range, and either end alone", () => {
+    expect(where({ dueFrom: "2026-12-01", dueTo: "2026-12-05" })).toEqual([
+      {
+        dueDate: {
+          gte: new Date("2026-12-01T00:00:00.000Z"),
+          lt: new Date("2026-12-06T00:00:00.000Z"),
+        },
+      },
+    ]);
+    expect(where({ dueTo: "2026-12-05" })).toEqual([
+      { dueDate: { lt: new Date("2026-12-06T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("finds issues with no due date, and lets the word beat the days", () => {
+    expect(where({ due: "NONE", dueFrom: "2026-12-01" })).toEqual([{ dueDate: null }]);
+  });
+
+  it("does not overwrite the status filter", () => {
+    const both = issueFilterWhere(scope, { due: "OVERDUE", status: "IN_REVIEW" }, [], NOW);
+    expect(both.status).toBe("IN_REVIEW");
+    expect(both.AND).toHaveLength(1);
+  });
+});
+
+describe("people and parents (BR-14)", () => {
+  it("finds unassigned work, unless a person is named", () => {
+    expect(issueFilterWhere(scope, { unassigned: true }).assigneeId).toBeNull();
+    expect(issueFilterWhere(scope, { unassigned: true, assigneeId: "u1" }).assigneeId).toBe("u1");
+    expect(issueFilterWhere(scope, {})).not.toHaveProperty("assigneeId");
+  });
+
+  it("narrows to one issue's subtasks", () => {
+    expect(issueFilterWhere(scope, { parentId: "i1" }).parentId).toBe("i1");
+  });
+});
+
+describe("search by key (BR-15)", () => {
+  const title = (contains: string) => ({ title: { contains, mode: "insensitive" } });
+
+  it("matches a key in any letter case", () => {
+    expect(where({ search: "vwp-42" })).toEqual([
+      { OR: [title("vwp-42"), { key: { startsWith: "VWP-42" } }] },
+    ]);
+  });
+
+  it("treats a plain number as an issue number", () => {
+    expect(where({ search: "42" })).toEqual([{ OR: [title("42"), { key: { endsWith: "-42" } }] }]);
+  });
+
+  it("searches only titles for ordinary words", () => {
+    for (const search of ["log", "e-mail", "sign-in 2", "VWP-"]) {
+      expect(where({ search }), search).toEqual([title(search)]);
+    }
   });
 });

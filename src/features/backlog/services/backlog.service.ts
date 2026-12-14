@@ -56,8 +56,9 @@ export const BacklogService = {
     const items = hasMore ? rows.slice(0, pageSize) : rows;
     const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
 
+    const now = new Date();
     return {
-      items: items.map(toIssueCardDto),
+      items: items.map((row) => toIssueCardDto(row, now)),
       nextCursor,
       canWrite: canWrite(role),
       total,

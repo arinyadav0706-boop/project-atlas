@@ -31,17 +31,21 @@ export const issueCardSelect = {
   },
   priority: true,
   storyPoints: true,
+  dueDate: true,
   updatedAt: true,
   version: true,
   assignee: { select: { id: true, name: true, avatarUrl: true } },
   // Parent epic: the card badge, and the backlog's group-by-epic key (ADR-0026).
   epicId: true,
-  epic: { select: { id: true, key: true } },
+  epic: { select: { id: true, key: true, title: true } },
   // Subtask parent (ADR-0045 §6). The board and the cross-project list show
   // subtasks alongside standalone issues, and a subtask card without its
   // parent's key is an orphan sentence — "Write the tests", for what?
   parentId: true,
   parent: { select: { id: true, key: true } },
+  // For "2 of 5 done". The rows rather than two counts: Prisma can count a
+  // relation once per query, and this is one indexed read for the whole page.
+  subtasks: { where: { deletedAt: null }, select: { status: true } },
   // Open blockers (ADR-0046). A filtered relation count, not a column on
   // Issue: "blocked" is a question asked of the link table, and a cached flag
   // would go stale the moment a blocker closed. One grouped sub-query per

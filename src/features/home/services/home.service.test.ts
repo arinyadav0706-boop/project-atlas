@@ -59,6 +59,7 @@ function issueRow(id: string, over: Record<string, unknown> = {}) {
     status: "TODO",
     priority: "MEDIUM",
     storyPoints: null,
+    dueDate: null,
     updatedAt: new Date("2026-07-20T00:00:00Z"),
     version: 0,
     assignee: null,

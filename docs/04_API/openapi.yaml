@@ -309,6 +309,20 @@ paths:
       responses:
         "200": { description: Unstarred }
 
+  /projects/{projectId}/visit:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [home]
+      summary: Record that the caller opened this project
+      description: >
+        Feeds Home's Projects strip (02_home.md BR-5). The browser sends it once
+        the project is on screen. The server can't tell by itself: Next.js
+        renders a project's layout ahead of time for links that are only in view.
+      responses:
+        "204": { description: Recorded }
+        "404": { description: Project not found / not visible }
+
   /projects:
     get:
       tags: [projects]
@@ -1840,6 +1854,11 @@ paths:
         - { in: query, name: openOnly, schema: { type: boolean }, description: "Everything except DONE. Ignored when `status` is set." }
         - { in: query, name: hasEstimate, schema: { type: boolean }, description: "false = no estimate recorded (the Workload banner's link)." }
         - { in: query, name: assigneeId, schema: { type: string } }
+        - { in: query, name: unassigned, schema: { type: boolean }, description: "Only `true` counts: nobody is assigned. Ignored when `assigneeId` is set." }
+        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). NONE = no due date." }
+        - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
+        - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
+        - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
         - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] } }
         - { in: query, name: blocked, schema: { type: boolean }, description: "Has at least one OPEN blocker (ADR-0046 §7) — the query behind \"what is my team waiting on\". Not \"has any blocker\": an issue blocked by finished work is not blocked." }
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] }, description: "Jira's `type != Sub-task`. Absent includes them. Ignored when `type` is set, which already answers the question." }
@@ -1848,7 +1867,7 @@ paths:
         - { in: query, name: epicId, schema: { type: string } }
         - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
-        - { in: query, name: search, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key: `VWP-42` finds keys that start with it, and `42` finds number 42 in any project (22_saved_views BR-15)." }
         - { in: query, name: sort, schema: { type: string, enum: [UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC] } }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -3990,6 +4009,71 @@ components:
         generatedAt: { type: string, format: date-time }
         data: { type: object }
 
+    IssueCard:
+      type: object
+      description: >
+        One issue as the board, the backlog, sprint sections and a project's
+        issue list show it (04_issues BR-9). The same shape on all four.
+      required: [id, projectId, key, type, title, status, priority, storyPoints, updatedAt, version, assignee, dueDate, dueOverdue, blockedBy, labels, components]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        key: { type: string }
+        type: { $ref: "#/components/schemas/IssueType" }
+        title: { type: string }
+        status: { $ref: "#/components/schemas/IssueStatus" }
+        workflowStatus:
+          type: object
+          description: The project's own status. Its name is what a person reads; `status` is its category.
+          properties:
+            id: { type: string }
+            name: { type: string }
+            category: { $ref: "#/components/schemas/IssueStatus" }
+            color: { type: string }
+            position: { type: integer }
+            isDefault: { type: boolean }
+        priority: { $ref: "#/components/schemas/IssuePriority" }
+        storyPoints: { type: integer, nullable: true }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, description: Send it back on a write (ADR-0011). }
+        assignee:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        dueDate: { type: string, format: date-time, nullable: true }
+        dueOverdue: { type: boolean, description: "Open, and due before today. Due today is not overdue." }
+        epicId: { type: string, nullable: true }
+        epicKey: { type: string, description: Present when the issue has an epic. }
+        epicTitle: { type: string, description: Present when the issue has an epic. }
+        parentId: { type: string, nullable: true }
+        parentKey: { type: string, description: Present on a subtask. }
+        subtaskProgress:
+          type: object
+          description: Present when the issue has subtasks.
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        blockedBy: { type: integer, description: Open blockers (ADR-0046). }
+        labels:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              color: { type: string }
+        components:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+
     BoardResponse:
       type: object
       properties:
@@ -4002,7 +4086,7 @@ components:
               status: { $ref: "#/components/schemas/IssueStatus" }
               issues:
                 type: array
-                items: { $ref: "#/components/schemas/Issue" }
+                items: { $ref: "#/components/schemas/IssueCard" }
 
     BacklogResponse:
       type: object
@@ -4012,7 +4096,7 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: "#/components/schemas/Issue" }
+          items: { $ref: "#/components/schemas/IssueCard" }
         nextCursor:
           type: string
           nullable: true

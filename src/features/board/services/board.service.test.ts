@@ -62,6 +62,7 @@ function card(id: string, statusId: string) {
     workflowStatus: status,
     priority: "MEDIUM",
     storyPoints: null,
+    dueDate: null,
     updatedAt: new Date("2026-07-14T00:00:00Z"),
     version: 0,
     assignee: null,

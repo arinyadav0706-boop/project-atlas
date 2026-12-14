@@ -4,7 +4,8 @@ import {
   issueStatus,
   issueType,
 } from "@/features/issues/validation/issue.schemas";
-import { MAX_ISSUE_SEARCH_LENGTH } from "@/features/issues/types/issue-filter.types";
+import { DUE_WINDOWS, MAX_ISSUE_SEARCH_LENGTH } from "@/features/issues/types/issue-filter.types";
+import { toDayString } from "@/shared/lib/day";
 import { decodePredicate } from "@/features/custom-fields/lib/field-predicate";
 
 /** Bounded: each predicate is an EAV join, so this caps the joins per query. */
@@ -15,6 +16,13 @@ const customFieldPredicate = z.object({
   op: z.enum(["eq", "contains", "gt", "lt", "any_of", "is_empty", "is_not_empty"]),
   value: z.union([z.string(), z.array(z.string())]).optional(),
 });
+
+/** A real calendar day: "2026-02-31" has the right shape and is still refused. */
+const day = z.string().refine((value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && toDayString(date) === value;
+}, "Use a real date, as YYYY-MM-DD.");
 
 // One parser for the composable issue filter (ADR-0008), shared by every list
 // route. Empty/omitted fields drop out so the filter only ever carries active
@@ -32,9 +40,14 @@ export const issueFilterSchema = z.object({
   sprintId: z.string().trim().min(1).optional(),
   epicId: z.string().trim().min(1).optional(),
   assigneeId: z.string().trim().min(1).optional(),
+  unassigned: z.literal(true).optional(),
+  due: z.enum(DUE_WINDOWS).optional(),
+  dueFrom: day.optional(),
+  dueTo: day.optional(),
   type: issueType.optional(),
   // Subtask participation (ADR-0045 §6). Absent = include them.
   subtask: z.enum(["only", "exclude"]).optional(),
+  parentId: z.string().trim().min(1).optional(),
   // Has an OPEN blocker (ADR-0046 §7). Tri-state, like hasEstimate.
   blocked: z.boolean().optional(),
   priority: issuePriority.optional(),
@@ -61,9 +74,11 @@ export type IssueFilterInput = z.infer<typeof issueFilterSchema>;
  * question a different way.
  */
 export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
-  const labelIds = q.getAll("labelIds");
-  const componentIds = q.getAll("componentIds");
-  const projectIds = q.getAll("projectIds");
+  // `?labelIds=` with nothing after it is no constraint, like any empty param.
+  const ids = (key: string): string[] | undefined => {
+    const values = q.getAll(key).map((id) => id.trim()).filter(Boolean);
+    return values.length ? values : undefined;
+  };
   // Only the two literal strings count. An absent param and a malformed one
   // both mean "no constraint" — `hasEstimate=maybe` must not silently become
   // `false` and hide every estimated issue.
@@ -82,7 +97,7 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
   return dropUndefined(
     issueFilterSchema.parse({
       blocked: blocked === "true" ? true : blocked === "false" ? false : undefined,
-      projectIds: projectIds.length ? projectIds : undefined,
+      projectIds: ids("projectIds"),
       status: set("status"),
       openOnly: q.get("openOnly") === "true" ? true : undefined,
       hasEstimate:
@@ -90,6 +105,11 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
       sprintId: set("sprintId"),
       epicId: set("epicId"),
       assigneeId: set("assigneeId"),
+      unassigned: q.get("unassigned") === "true" ? true : undefined,
+      due: set("due"),
+      dueFrom: set("dueFrom"),
+      dueTo: set("dueTo"),
+      parentId: set("parentId"),
       type: set("type"),
       // Like `hasEstimate`, only the literal values count — `subtask=yes` is a
       // malformed param and must mean "no constraint", not silently pick one.
@@ -98,8 +118,8 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
         return v === "only" || v === "exclude" ? v : undefined;
       })(),
       priority: set("priority"),
-      labelIds: labelIds.length ? labelIds : undefined,
-      componentIds: componentIds.length ? componentIds : undefined,
+      labelIds: ids("labelIds"),
+      componentIds: ids("componentIds"),
       search: set("search"),
       // `?cf=fieldId:op:value`, repeated. A malformed one is dropped rather than
       // rejecting the whole request — a stale link should open unfiltered, not

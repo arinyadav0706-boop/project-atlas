@@ -16,6 +16,7 @@ import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import { elevate, canWriteContent, canManageProject } from "@/features/authorization/permission";
 import { assertValidEpicParent } from "@/features/issues/services/hierarchy";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 import type {
   CreateSprintInput,
@@ -148,6 +149,7 @@ export const SprintService = {
   // its rank-ordered issues, and whether the viewer may drag (MEMBER/LEAD).
   async getPanel(actor: Actor, projectId: string): Promise<SprintPanelDto> {
     const { role } = await resolve(projectId, actor);
+    const now = new Date();
     const [planningRows, completedRows] = await Promise.all([
       SprintRepository.listPlanning(projectId),
       SprintRepository.listCompleted(projectId),
@@ -156,7 +158,9 @@ export const SprintService = {
       Promise.all(
         planningRows.map(async (s) => ({
           sprint: await withProgress(s, role),
-          items: (await SprintRepository.listSprintIssues(projectId, s.id)).map(toCardDto),
+          items: (await SprintRepository.listSprintIssues(projectId, s.id)).map((row) =>
+            toIssueCardDto(row, now),
+          ),
         })),
       ),
       Promise.all(completedRows.map((s) => withProgress(s, role))),
@@ -474,40 +478,6 @@ export const SprintService = {
 
     // The drag only needs the repositioned card back (esp. the fresh `version`
     // for the next drag) — the same list-level shape the reorder endpoint uses.
-    return toCardDto(row);
+    return toIssueCardDto(row, new Date());
   },
 };
-
-// Accepts any row carrying the list-level fields (the detail row from a move, or
-// the leaner card row from the sprint panel) — both satisfy this shape.
-function toCardDto(row: {
-  id: string;
-  projectId: string;
-  key: string;
-  type: IssueListItemDto["type"];
-  title: string;
-  status: IssueListItemDto["status"];
-  priority: IssueListItemDto["priority"];
-  storyPoints: number | null;
-  updatedAt: Date;
-  version: number;
-  assignee: IssueListItemDto["assignee"];
-  epicId?: string | null;
-  epic?: { key: string } | null;
-}): IssueListItemDto {
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    key: row.key,
-    type: row.type,
-    title: row.title,
-    status: row.status,
-    priority: row.priority,
-    storyPoints: row.storyPoints,
-    updatedAt: row.updatedAt.toISOString(),
-    version: row.version,
-    assignee: row.assignee,
-    epicId: row.epicId ?? null,
-    epicKey: row.epic?.key,
-  };
-}

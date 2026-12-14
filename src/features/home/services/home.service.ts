@@ -5,6 +5,7 @@ import { AttentionComposer } from "@/features/home/services/attention";
 import { WorkloadService } from "@/features/workload/services/workload.service";
 import { plainPreview } from "@/features/comments/lib/mentions";
 import { relativeTime } from "@/shared/lib/relative-time";
+import { isOverdue } from "@/shared/lib/day";
 import type { Actor } from "@/shared/types/actor";
 import type {
   ActivityItemDto,
@@ -111,7 +112,7 @@ function toCard(row: IssueCardRow, now = Date.now()): IssueListItemDto {
     priority: row.priority,
     storyPoints: row.storyPoints,
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
-    dueOverdue: row.dueDate ? row.dueDate.getTime() < now : false,
+    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", new Date(now)),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     assignee: row.assignee,

@@ -49,6 +49,16 @@ export function startOfWeek(date: Date): Date {
   return addDays(date, -weekdayIndex(date));
 }
 
+/**
+ * Overdue (12_Metrics): open, and due on a day before today.
+ *
+ * Compares days, not instants. A due date is stored as midnight, so comparing
+ * it with the clock calls work due today late from one second past midnight.
+ */
+export function isOverdue(dueDate: Date | null, isDone: boolean, now: Date): boolean {
+  return dueDate !== null && !isDone && startOfDay(dueDate) < startOfDay(now);
+}
+
 /** Midnight UTC on the 1st of the month `date` falls in. */
 export function startOfMonth(date: Date): Date {
   const d = startOfDay(date);

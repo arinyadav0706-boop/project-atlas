@@ -18,6 +18,13 @@ export function issueFilterToQuery(filter: IssueFilter): URLSearchParams {
   if (filter.sprintId) q.set("sprintId", filter.sprintId);
   if (filter.epicId) q.set("epicId", filter.epicId);
   if (filter.assigneeId) q.set("assigneeId", filter.assigneeId);
+  else if (filter.unassigned) q.set("unassigned", "true");
+  if (filter.due) q.set("due", filter.due);
+  else {
+    if (filter.dueFrom) q.set("dueFrom", filter.dueFrom);
+    if (filter.dueTo) q.set("dueTo", filter.dueTo);
+  }
+  if (filter.parentId) q.set("parentId", filter.parentId);
   if (filter.type) q.set("type", filter.type);
   if (filter.subtask) q.set("subtask", filter.subtask);
   // `false` is a real constraint here ("nothing is in its way"), so this cannot

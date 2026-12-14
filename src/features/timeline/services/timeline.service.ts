@@ -53,8 +53,8 @@ export const TimelineService = {
 
     // An explicit `type` filter for something other than EPIC means the reader
     // asked not to see epics; rolling them up anyway would put back exactly
-    // what they filtered out.
-    const wantsEpics = !filter.type || filter.type === "EPIC";
+    // what they filtered out. "Subtasks only" says the same thing.
+    const wantsEpics = filter.type ? filter.type === "EPIC" : filter.subtask !== "only";
 
     const [datedPlusOne, unscheduled, sprints, undatedEpics] = await Promise.all([
       TimelineRepository.datedIssues(projectId, filter, predicates, MAX_TIMELINE_ROWS),

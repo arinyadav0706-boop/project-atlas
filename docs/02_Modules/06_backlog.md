@@ -75,7 +75,7 @@ New scopes (e.g. `sprint`) are added without touching existing callers.
   *whole* backlog. With rows hidden, a drop between two visible rows does
   something the user did not intend, so drag is off until the filter is
   cleared, with an on-screen note saying why. Jira takes the same line.
-- BR-9 (**Row chips**): backlog rows carry the same epic/component/label chips
+- BR-9 (**Row chips**): backlog rows and sprint rows carry the same epic/component/label chips
   as board cards (`IssueChips`, ADR-0018/0026), capped at three with a `+N`
   overflow so a dense single-line row never grows taller than its neighbours.
 

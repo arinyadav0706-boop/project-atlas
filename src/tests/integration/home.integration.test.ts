@@ -5,6 +5,7 @@ import { RecentItemService } from "@/features/home/services/recent-item.service"
 import { FavoriteService } from "@/features/home/services/favorite.service";
 import { IssueService } from "@/features/issues/services/issue.service";
 import { CommentService } from "@/features/comments/services/comment.service";
+import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
@@ -15,12 +16,12 @@ async function reset() {
   await prisma.$executeRawUnsafe('TRUNCATE "organizations" RESTART IDENTITY CASCADE');
 }
 
-async function seed() {
+async function seed(tag = "org") {
   const org = await prisma.organization.create({
-    data: { name: "Org", domain: "org.example.com" },
+    data: { name: "Org", domain: `${tag}.example.com` },
   });
   const user = await prisma.user.create({
-    data: { organizationId: org.id, email: "u@example.com", name: "User" },
+    data: { organizationId: org.id, email: `u@${tag}.example.com`, name: "User" },
   });
   const mk = (key: string) =>
     createProjectWithStatuses({
@@ -93,6 +94,19 @@ describe("Continue working", () => {
 });
 
 describe("Project strip", () => {
+  it("records a visit to a project, but never one in another organization (F-1)", async () => {
+    const { actor, p1 } = await seed("visit");
+    const other = await seed("elsewhere");
+    await RecentItemService.recordProjectVisit(actor, p1.id);
+    expect((await HomeService.projectStrip(actor)).recentProjects.map((p) => p.id)).toEqual([
+      p1.id,
+    ]);
+    await expect(
+      RecentItemService.recordProjectVisit(actor, other.p1.id),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(await prisma.recentItem.count({ where: { userId: actor.userId } })).toBe(1);
+  });
+
   it("returns starred projects and recent (deduped) projects", async () => {
     const { actor, p1, p2 } = await seed();
     await FavoriteService.starProject(actor, p1.id);

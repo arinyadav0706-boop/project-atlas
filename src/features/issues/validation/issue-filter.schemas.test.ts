@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseIssueFilter } from "./issue-filter.schemas";
-import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
+import { issueFilterSchema, parseIssueFilter } from "./issue-filter.schemas";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { isIssueFilterActive, issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 
 // The shared filter parser (ADR-0008). Every list route reads its constraints
 // through this, and two of them decide a default from how many keys come back.
@@ -46,7 +47,42 @@ describe("what it does keep", () => {
     expect(parseIssueFilter(issueFilterToQuery(filter))).toEqual(filter);
   });
 
+  it.each<IssueFilter>([
+    { due: "THIS_WEEK" },
+    { dueFrom: "2026-12-01", dueTo: "2026-12-31" },
+    { unassigned: true },
+    { parentId: "i1", search: "VWP-42" },
+    { hasEstimate: false },
+    { projectIds: ["p1"] },
+  ])("round-trips %j, and counts it as a filter", (filter) => {
+    expect(parseIssueFilter(issueFilterToQuery(filter))).toEqual(filter);
+    expect(isIssueFilterActive(filter)).toBe(true);
+  });
+
+  it("writes only the side that wins", () => {
+    const q = issueFilterToQuery({ due: "NONE", dueTo: "2026-12-31", unassigned: true, assigneeId: "u1" });
+    expect(q.toString()).toBe("assigneeId=u1&due=NONE");
+  });
+
+  it("refuses a value it doesn't know, so an API client never gets an unfiltered list", () => {
+    for (const bad of ["due=SOON", "dueFrom=2026-02-31", "dueTo=tomorrow", "type=EPICFAIL"]) {
+      expect(() => parseIssueFilter(new URLSearchParams(bad)), bad).toThrow();
+    }
+  });
+
+  it("reads an empty or half-empty parameter as no constraint", () => {
+    const q = new URLSearchParams("due=&dueTo=&unassigned=false&projectIds=&labelIds=&labelIds=l1");
+    expect(parseIssueFilter(q)).toEqual({ labelIds: ["l1"] });
+  });
+
+  it("refuses the same values in a stored view", () => {
+    expect(issueFilterSchema.safeParse({ due: "SOON" }).success).toBe(false);
+    expect(issueFilterSchema.safeParse({ dueFrom: "2026-02-31" }).success).toBe(false);
+    expect(issueFilterSchema.safeParse({ dueFrom: "2026-02-28" }).success).toBe(true);
+  });
+
   it("round-trips an empty filter to an empty filter", () => {
     expect(parseIssueFilter(issueFilterToQuery({}))).toEqual({});
+    expect(isIssueFilterActive({})).toBe(false);
   });
 });
