@@ -132,6 +132,39 @@ describe("Sprint lifecycle + assignment integration", () => {
     expect(row?.sprintId).toBe(next.id); // moved to the follow-up, not the backlog
   });
 
+  it("records which issues left when a sprint is completed or deleted (ADR-0037 §2)", async () => {
+    const { actor, project } = await seed("aud");
+    const [finished, open] = await createIssues(actor, project.id, ["finished", "open"]);
+    const s = await SprintService.create(actor, project.id, { name: "S" });
+    const next = await SprintService.create(actor, project.id, { name: "Next" });
+    await SprintService.update(actor, s.id, dates);
+    await move(actor, finished!.id, { sprintId: s.id });
+    await move(actor, open!.id, { sprintId: s.id });
+    await SprintService.start(actor, s.id);
+    await prisma.issue.update({
+      where: { id: finished!.id },
+      data: { status: "DONE", statusId: await statusFor(project.id, "DONE") },
+    });
+    await prisma.auditLog.deleteMany();
+    const history = async () =>
+      (
+        await prisma.auditLog.findMany({
+          where: { action: "ISSUE_SPRINT_CHANGED" },
+          orderBy: { createdAt: "asc" },
+        })
+      ).map((r) => ({ issue: r.entityId, from: r.beforeData, to: r.afterData }));
+
+    await SprintService.complete(actor, s.id, next.id);
+    const completed = { issue: open!.id, from: { sprintId: s.id }, to: { sprintId: next.id } };
+    expect(await history()).toEqual([completed]);
+
+    await SprintService.delete(actor, next.id);
+    expect(await history()).toEqual([
+      completed,
+      { issue: open!.id, from: { sprintId: next.id }, to: { sprintId: null } },
+    ]);
+  });
+
   it("freezes a COMPLETED sprint — issues cannot be moved out (BR-5)", async () => {
     const { actor, project } = await seed("frz");
     const [i1] = await createIssues(actor, project.id, ["A"]);

@@ -11,7 +11,7 @@ import { bulkEditSchema } from "@/features/bulk-edit/validation/bulk-edit.schema
 import type { Actor } from "@/shared/types/actor";
 
 vi.mock("@/features/issues/repositories/issue.repository", () => ({
-  IssueRepository: { findDetail: vi.fn(), updateWithVersion: vi.fn() },
+  IssueRepository: { findDetail: vi.fn(), updateWithVersion: vi.fn(), setSubtasksSprint: vi.fn() },
 }));
 vi.mock("@/features/projects/services/project.service", () => ({
   ProjectService: { getContext: vi.fn(), getMemberRole: vi.fn() },

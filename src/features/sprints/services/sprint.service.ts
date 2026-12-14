@@ -105,6 +105,28 @@ async function loadSprint(
   return { sprint, context, role };
 }
 
+// The same history row a single move leaves (ADR-0037 §2), for the two actions
+// that move a whole sprint's issues at once.
+function recordSprintChanges(
+  actor: Actor,
+  organizationId: string,
+  issueIds: string[],
+  from: string,
+  to: string | null,
+) {
+  return AuditLogService.recordMany(
+    issueIds.map((entityId) => ({
+      organizationId,
+      actorId: actor.userId,
+      action: "ISSUE_SPRINT_CHANGED",
+      entityType: "Issue",
+      entityId,
+      beforeData: { sprintId: from },
+      afterData: { sprintId: to },
+    })),
+  );
+}
+
 export const SprintService = {
   async list(actor: Actor, projectId: string): Promise<SprintWithProgressDto[]> {
     const { role } = await resolve(projectId, actor);
@@ -162,7 +184,8 @@ export const SprintService = {
     }
     // Return any issues still parked in this sprint to the backlog, so deleting
     // a planned sprint never strands them (keeps their rank).
-    await SprintRepository.releaseIssues(sprintId, actor.userId);
+    const released = await SprintRepository.releaseIssues(sprintId, actor.userId);
+    await recordSprintChanges(actor, context.organizationId, released, sprintId, null);
     await SprintRepository.softDelete(sprintId, actor.userId);
   },
 
@@ -299,12 +322,13 @@ export const SprintService = {
       target = dest.id;
     }
 
-    const { sprint: row } = await SprintRepository.complete(
+    const { sprint: row, movedIssueIds } = await SprintRepository.complete(
       sprintId,
       sprint.projectId,
       actor.userId,
       target,
     );
+    await recordSprintChanges(actor, context.organizationId, movedIssueIds, sprintId, target);
     return withProgress(row, role);
   },
 

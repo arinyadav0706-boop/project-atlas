@@ -38,7 +38,7 @@ vi.mock("@/features/projects/services/project.service", () => ({
 // Sprint membership history (ADR-0037 §2) — moving an issue now writes an
 // audit row, so the service reaches the audit layer on that path.
 vi.mock("@/features/admin/services/audit-log.service", () => ({
-  AuditLogService: { record: vi.fn() },
+  AuditLogService: { record: vi.fn(), recordMany: vi.fn() },
 }));
 
 import { SprintRepository } from "@/features/sprints/repositories/sprint.repository";
@@ -209,7 +209,7 @@ describe("complete", () => {
     sprints.findById.mockResolvedValue(sprintRow({ status: "ACTIVE", enforceTransitions: false }) as never);
     sprints.complete.mockResolvedValue({
       sprint: sprintRow({ status: "COMPLETED" }),
-      returnedCount: 2,
+      movedIssueIds: ["i1", "i2"],
     } as never);
     const s = await SprintService.complete(actor, "sprint-1");
     expect(s.status).toBe("COMPLETED");
@@ -233,7 +233,7 @@ describe("complete", () => {
       )) as never);
     sprints.complete.mockResolvedValue({
       sprint: sprintRow({ status: "COMPLETED" }),
-      returnedCount: 1,
+      movedIssueIds: ["i1"],
     } as never);
     await SprintService.complete(actor, "sprint-1", "next");
     expect(sprints.complete).toHaveBeenCalledWith("sprint-1", "proj-1", "user-1", "next");
@@ -288,6 +288,7 @@ describe("delete", () => {
   it("lets a LEAD delete a PLANNED sprint (releases issues + soft delete)", async () => {
     projects.getMemberRole.mockResolvedValue("LEAD");
     sprints.findById.mockResolvedValue(sprintRow({ status: "PLANNED" }) as never);
+    sprints.releaseIssues.mockResolvedValue(["i1"]);
     await SprintService.delete(actor, "sprint-1");
     expect(sprints.releaseIssues).toHaveBeenCalledWith("sprint-1", "user-1");
     expect(sprints.softDelete).toHaveBeenCalledWith("sprint-1", "user-1");

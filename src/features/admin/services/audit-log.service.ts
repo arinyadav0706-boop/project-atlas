@@ -1,6 +1,6 @@
 import type { Actor } from "@/shared/types/actor";
 import { AdminCapability, requireCapability } from "@/features/admin/authz/capabilities";
-import { AuditLogRepository } from "@/features/admin/repositories/audit-log.repository";
+import { AuditLogRepository, type AuditLogInput } from "@/features/admin/repositories/audit-log.repository";
 import type { AuditLogPageDto } from "@/features/admin/types/admin.types";
 import type { AuditLogQuery } from "@/features/admin/validation/admin.schemas";
 
@@ -13,16 +13,12 @@ type JsonRecord = Record<string, unknown>;
 // imported only in *.repository.ts files); this service's public shape is
 // a plain JSON-compatible type.
 export const AuditLogService = {
-  record(input: {
-    organizationId: string;
-    actorId: string | null;
-    action: string;
-    entityType: string;
-    entityId: string;
-    beforeData?: JsonRecord;
-    afterData?: JsonRecord;
-  }) {
+  record(input: AuditLogInput) {
     return AuditLogRepository.create(input);
+  },
+
+  async recordMany(inputs: AuditLogInput[]) {
+    if (inputs.length > 0) await AuditLogRepository.createMany(inputs);
   },
 
   // The read path (13_admin.md BR-2, VIEW_AUDIT_LOG). Org-scoped (F-1),

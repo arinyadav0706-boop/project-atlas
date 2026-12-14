@@ -31,6 +31,8 @@ const MESSAGES: Record<BulkFailureReason, string> = {
   invalid_transition: "That status change skips a step in the workflow.",
   invalid_assignee: "The assignee isn't a member of this issue's project.",
   invalid_sprint: "That sprint doesn't belong to this issue's project.",
+  sprint_completed: "A completed sprint is frozen, so its issues can't change.",
+  subtask_sprint: "A subtask follows its parent. Move the parent issue instead.",
   open_subtasks: "This issue still has open subtasks, so it can't be marked done.",
   conflict: "This issue changed while the update was being applied.",
 };
@@ -128,7 +130,15 @@ export const BulkEditService = {
   async apply(actor: Actor, input: BulkEditInput): Promise<BulkEditResultDto> {
     const { issueIds, changes } = input;
     const projectCache = new Map<string, ProjectFacts | null>();
-    const sprintCache = new Map<string, boolean>();
+    const selected = new Set(issueIds);
+    const sprintCache = new Map<string, Awaited<ReturnType<typeof SprintRepository.findById>>>();
+    const findSprint = async (id: string) => {
+      const known = sprintCache.get(id);
+      if (known !== undefined) return known;
+      const sprint = await SprintRepository.findById(id);
+      sprintCache.set(id, sprint);
+      return sprint;
+    };
     const results: BulkResultItemDto[] = [];
     let notified = 0;
     let notificationsSuppressed = false;
@@ -165,6 +175,11 @@ export const BulkEditService = {
       }
 
       const pending = pendingChanges(issue, changes);
+      // Selected along with its parent: the parent brings it (below), so this
+      // is neither a move of its own nor a failure worth reporting.
+      if (issue.type === "SUBTASK" && issue.parentId && selected.has(issue.parentId)) {
+        delete pending.sprintId;
+      }
       if (Object.keys(pending).length === 0) {
         // Already there. No write, no audit row, no notification (BR-7).
         results.push({ issueId, key: issue.key, outcome: "skipped" });
@@ -212,19 +227,23 @@ export const BulkEditService = {
         }
       }
 
-      if (pending.sprintId) {
-        const cacheKey = `${issue.projectId}:${pending.sprintId}`;
-        let ok = sprintCache.get(cacheKey);
-        if (ok === undefined) {
-          const sprint = await SprintRepository.findById(pending.sprintId);
-          // Must exist AND belong to THIS issue's project — a cross-project
-          // selection makes "move all of these into Sprint 5" ambiguous, and
-          // silently skipping the ones that cannot would hide it (BR-9).
-          ok = sprint !== null && sprint.projectId === issue.projectId;
-          sprintCache.set(cacheKey, ok);
+      // The same sprint rules a single move obeys (BR-9).
+      if (pending.sprintId !== undefined) {
+        if (issue.type === "SUBTASK") {
+          results.push(fail(issueId, issue.key, "subtask_sprint"));
+          continue;
         }
-        if (!ok) {
+        const source = issue.sprintId ? await findSprint(issue.sprintId) : null;
+        const target = pending.sprintId ? await findSprint(pending.sprintId) : null;
+        // Must exist AND belong to THIS issue's project — a cross-project
+        // selection makes "move all of these into Sprint 5" ambiguous, and
+        // silently skipping the ones that cannot would hide it.
+        if (pending.sprintId && target?.projectId !== issue.projectId) {
           results.push(fail(issueId, issue.key, "invalid_sprint"));
+          continue;
+        }
+        if (source?.status === "COMPLETED" || target?.status === "COMPLETED") {
+          results.push(fail(issueId, issue.key, "sprint_completed"));
           continue;
         }
       }
@@ -253,6 +272,21 @@ export const BulkEditService = {
         // they just did.
         results.push(fail(issueId, issue.key, "conflict"));
         continue;
+      }
+
+      if (pending.sprintId !== undefined) {
+        // Subtasks go where their parent goes, after its own guarded write.
+        await IssueRepository.setSubtasksSprint(issueId, pending.sprintId, actor.userId);
+        // Sprint membership history, the same row a single move leaves (ADR-0037 §2).
+        await AuditLogService.record({
+          organizationId: facts.organizationId,
+          actorId: actor.userId,
+          action: "ISSUE_SPRINT_CHANGED",
+          entityType: "Issue",
+          entityId: issueId,
+          beforeData: { sprintId: issue.sprintId },
+          afterData: { sprintId: pending.sprintId },
+        });
       }
 
       // Cycle time reads this trail, so a bulk transition must leave the same

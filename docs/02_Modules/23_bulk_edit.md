@@ -26,10 +26,10 @@ not "apply to everything matching the filter" — see Future Scope.
 | BR-6 | A status change must satisfy the workflow (`canTransition`, 04_issues BR-5). An illegal jump fails with `invalid_transition` — a rule, not an error in the request. |
 | BR-7 | An issue already holding every requested value is `skipped`, not `updated`. Nothing is written and no audit row is created. |
 | BR-8 | An assignee must be a member of that issue's project. Cross-project bulk assignment fails per issue with `invalid_assignee` where it does not hold. |
-| BR-9 | A sprint must belong to that issue's project. Same failure shape. |
+| BR-9 | A sprint change obeys every rule a single move does: the sprint must belong to that issue's project (`invalid_sprint`), a completed sprint is frozen in both directions (`sprint_completed`, 07_sprint BR-5), and subtasks follow their parent (26_subtasks BR-4). A subtask selected without its parent fails with `subtask_sprint`; selected with it, the parent decides and the subtask is not reported as a failure. |
 | BR-10 | `null` clears a field (assignee, sprint). Absent means "leave alone". The two are distinct. |
 | BR-11 | No `expectedVersion` is required, but `version` is still incremented on every write, so single-issue optimistic concurrency keeps working (ADR-0041 §2). |
-| BR-12 | Status changes are audited as `ISSUE_STATUS_CHANGED`, exactly as single transitions are — the cycle-time report reads that trail and must not develop a hole. |
+| BR-12 | Status changes are audited as `ISSUE_STATUS_CHANGED`, exactly as single transitions are — the cycle-time report reads that trail and must not develop a hole. Sprint changes are audited as `ISSUE_SPRINT_CHANGED`, for the same reason. |
 | BR-13 | Assignment notifications fire only for issues whose assignee actually changed to *someone else*, and are capped at 25 per operation. Beyond that they are suppressed and the response says so — a 100-issue reassignment must not spam one person with 100 notifications. |
 | BR-14 | The whole operation is one API call. The client never loops. |
 
@@ -78,7 +78,8 @@ failed. HTTP status describes the request, not the rows.
 ```
 
 Reasons: `not_found`, `forbidden`, `archived`, `invalid_transition`,
-`invalid_assignee`, `invalid_sprint`, `conflict`.
+`invalid_assignee`, `invalid_sprint`, `sprint_completed`, `subtask_sprint`,
+`open_subtasks`, `conflict`.
 
 `422` for a malformed request: no ids, more than 100, or no changes. (422, not 400 — `handleRoute` maps every `ZodError` to 422 across the whole API, and bulk edit does not get its own convention. Verified against the running route.)
 

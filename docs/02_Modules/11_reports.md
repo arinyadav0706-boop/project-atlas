@@ -50,8 +50,8 @@ is the documented scale seam.
     recorded DONE transition, so replay counts them done from day one).
   - A sprint that has not started, or has no dates, returns **no series and a
     reason** — never a flat line presented as progress.
-  - `ISSUE_SPRINT_CHANGED` is now audited on `SprintService.moveIssue`, so v2
-    can replay true membership and draw scope-change markers.
+  - `ISSUE_SPRINT_CHANGED` is audited on single moves, and since 2026-12-14 on
+    bulk edit, sprint completion and sprint deletion, so v2 can replay true membership and draw scope-change markers.
 - BR-5: reports are read-only and respect the same project-visibility
   rules as everything else (any authenticated employee can view, per
   `03_projects.md` BR-7).

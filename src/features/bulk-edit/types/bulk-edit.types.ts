@@ -8,6 +8,10 @@ export type BulkFailureReason =
   | "invalid_transition"
   | "invalid_assignee"
   | "invalid_sprint"
+  /** Into or out of a COMPLETED sprint (07_sprint BR-5). */
+  | "sprint_completed"
+  /** A subtask's sprint is its parent's (26_subtasks BR-4). */
+  | "subtask_sprint"
   /** A parent moved to Done while a subtask is still open (26_subtasks BR-7). */
   | "open_subtasks"
   | "conflict";

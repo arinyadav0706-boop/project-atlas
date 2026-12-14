@@ -154,8 +154,14 @@ export const SprintRepository = {
   // so issues reappear in order.
   async complete(id: string, projectId: string, actorId: string, targetSprintId: string | null) {
     return prisma.$transaction(async (tx) => {
-      const returned = await tx.issue.updateMany({
-        where: { sprintId: id, status: { not: "DONE" }, deletedAt: null },
+      const where = { sprintId: id, status: { not: "DONE" as const }, deletedAt: null };
+      // Read before the write: afterwards nothing says who used to be here.
+      const moved = await tx.issue.findMany({
+        where: { ...where, type: { not: "SUBTASK" } },
+        select: { id: true },
+      });
+      await tx.issue.updateMany({
+        where,
         data: { sprintId: targetSprintId, updatedBy: actorId },
       });
       const sprint = await tx.sprint.update({
@@ -163,7 +169,7 @@ export const SprintRepository = {
         data: { status: "COMPLETED", updatedBy: actorId },
         select: sprintSelect,
       });
-      return { sprint, returnedCount: returned.count };
+      return { sprint, movedIssueIds: moved.map((i) => i.id) };
     });
   },
 
@@ -197,10 +203,19 @@ export const SprintRepository = {
 
   // Return every issue in a sprint to the backlog (sprintId = null), keeping its
   // rank — used before deleting a planned sprint so issues are never stranded.
-  releaseIssues(sprintId: string, actorId: string) {
-    return prisma.issue.updateMany({
-      where: { sprintId, deletedAt: null },
-      data: { sprintId: null, updatedBy: actorId },
+  // Returns the ids released, for the history rows. Subtasks are not listed:
+  // a subtask's sprint is its parent's (26_subtasks BR-4).
+  releaseIssues(sprintId: string, actorId: string): Promise<string[]> {
+    return prisma.$transaction(async (tx) => {
+      const released = await tx.issue.findMany({
+        where: { sprintId, deletedAt: null, type: { not: "SUBTASK" } },
+        select: { id: true },
+      });
+      await tx.issue.updateMany({
+        where: { sprintId, deletedAt: null },
+        data: { sprintId: null, updatedBy: actorId },
+      });
+      return released.map((i) => i.id);
     });
   },
 

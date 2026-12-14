@@ -15,23 +15,33 @@ export interface AuditLogListFilters {
   take: number;
 }
 
+export interface AuditLogInput {
+  organizationId: string;
+  actorId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  beforeData?: Record<string, unknown>;
+  afterData?: Record<string, unknown>;
+}
+
+function toRow(input: AuditLogInput) {
+  return {
+    ...input,
+    beforeData: input.beforeData as Prisma.InputJsonValue | undefined,
+    afterData: input.afterData as Prisma.InputJsonValue | undefined,
+  };
+}
+
 export const AuditLogRepository = {
-  create(input: {
-    organizationId: string;
-    actorId: string | null;
-    action: string;
-    entityType: string;
-    entityId: string;
-    beforeData?: Record<string, unknown>;
-    afterData?: Record<string, unknown>;
-  }) {
-    return prisma.auditLog.create({
-      data: {
-        ...input,
-        beforeData: input.beforeData as Prisma.InputJsonValue | undefined,
-        afterData: input.afterData as Prisma.InputJsonValue | undefined,
-      },
-    });
+  create(input: AuditLogInput) {
+    return prisma.auditLog.create({ data: toRow(input) });
+  },
+
+  // One statement for an action that touches many entities, e.g. every
+  // unfinished issue in a sprint that is being completed.
+  createMany(inputs: AuditLogInput[]) {
+    return prisma.auditLog.createMany({ data: inputs.map(toRow) });
   },
 
   // Filterable, paginated read (13_admin.md BR-2 read path). Org-scoped (F-1),
