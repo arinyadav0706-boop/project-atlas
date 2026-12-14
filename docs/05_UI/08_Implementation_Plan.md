@@ -1,10 +1,10 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Waiting for Arin's go to start step 0. No app code has been written for it.
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 has not started.
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
-- **How it was checked:** each screen's brief and image was compared with the current components, services and Prisma schema. This was code reading. Apart from bug 1 below, nothing was run.
+- **How it was checked:** each screen's brief and image was compared with the current components, services and Prisma schema. This was code reading. Apart from bug 1 in section 3, nothing was run while planning.
 
 ## 1. The plan in short
 
@@ -55,24 +55,29 @@ ADR-0055 proposed a per-user on/off flag for the new UI. It was never built: the
 
 **Decided:** no flag. One short local branch per module, merged into a local integration branch. `main` stays as it is until Arin decides to release. This is simpler, and it fits because we aren't live yet. The cost is that urgent production fixes must be merged into the integration branch too. A short new ADR supersedes ADR-0055 before step 1.
 
-## 3. Step 0: fix what is wrong today
+## 3. Step 0: fix what was wrong (done 2026-12-14)
 
-These are in the current app. Fixing them first means the new screens start from correct data.
+Fixed first so the new screens start from correct data. The work is on the local branch `fix/step-0-data-bugs`; nothing is released.
 
-| # | Bug | Effect | Evidence | Fix |
-|---|---|---|---|---|
-| 1 | Reports look for the status code (`DONE`) in history, but since custom statuses shipped (`3da89a1`) history stores the name ("Done") and keeps the code in a separate `category` field | Burndown stays flat and says nothing was completed. Cycle time misses newly finished issues | Burndown: **proven** by running the calculation with both formats. Cycle time: code reading | Read `category`, falling back to `status` for old rows. Add tests in the format the app writes today. `report.repository.ts`, `report.registry.ts` |
-| 2 | The cycle-time query doesn't filter by `entityType`, so it can't use the history index | Gets slower as history grows | Code reading | Add the filter, as `statusHistory` already does |
-| 3 | Comments load oldest first, 50 at a time, and "Load earlier comments" actually loads newer ones | On a long thread the latest comments are hidden behind a wrong label | Code reading | Load the newest page first and page backwards. `comment.repository.ts`, `comments-section.tsx` |
-| 4 | The Create dialog doesn't show custom fields, but the server rejects an issue if a required one is missing | In a project with a required custom field, nobody can create an issue from this dialog | Code reading | Fixed by module 4; done earlier if it blocks anyone |
-| 5 | "Open" on a dashboard widget that uses a saved view goes to the unfiltered issues list | The list doesn't match the widget | Code reading | Link to the saved view. `widget-card.tsx` |
-| 6 | Bulk edit accepts a completed sprint | Issues can be moved into a finished sprint, which changes past velocity | Code reading | Check the sprint's status. `bulk-edit.service.ts` |
-| 7 | Moving issues to another sprint in bulk, or when completing a sprint, isn't recorded in history | Missing activity entries | Code reading | Record `ISSUE_SPRINT_CHANGED` |
-| 8 | Adding or removing a project member isn't recorded in the audit log | Gap in the audit trail | Code reading | Add both records. `project.service.ts` |
-| 9 | A manager whose teams are empty gets a My team link, but the page says they manage nobody | Confusing page | Code reading | Decide it from the teams they manage. `team.service.ts` |
-| 10 | The workload drill-in takes 50 issues by priority and then sorts by remaining work | Past 50 issues, the largest can be missing | Code reading | Rank by remaining work in the database before taking 50; needs an SQL query, since Prisma can't sort by it |
+| # | Bug | What changed | Status |
+|---|---|---|---|
+| 1 | Reports looked for the status code (`DONE`) in history, but since custom statuses shipped (`3da89a1`) history stores the name and keeps the code in `category`. Burndown stayed flat; cycle time missed newly finished issues | Every reader uses `statusCategoryOf`, which understands both row formats. Home's "Completed (30 days)" had the reverse bug (it read only the new format) and is fixed too | Fixed `1b19dc5` |
+| 2 | The cycle-time query didn't filter by `entityType`, so it couldn't use the history index | Filter added. On a 500,000-row test table: about 1.8 s to 0.3 s. No difference at today's size | Fixed `1b19dc5` |
+| 3 | Comments loaded oldest first, and "Load earlier comments" loaded newer ones | The issue page opens at the newest comments and loads earlier ones above. The public API still defaults to oldest first | Fixed `1ed003c` |
+| 4 | The Create dialog doesn't show custom fields, but the server rejects an issue if a required one is missing | Nothing yet | **Open: module 4.** Until then, a project with a required custom field can't create issues from this dialog |
+| 5 | "Open" on a dashboard widget that uses a saved view went to the unfiltered issues list | The link uses the filter the widget counted with | Fixed `bf0d66d` |
+| 6 | Bulk edit accepted a completed sprint | Refused, in both directions. Bulk edit also now refuses moving a subtask on its own and takes subtasks along with their parent | Fixed `669adfb` |
+| 7 | Bulk moves and sprint completion weren't recorded in history | `ISSUE_SPRINT_CHANGED` is recorded for both, and for deleting a sprint | Fixed `669adfb` |
+| 8 | Adding or removing a project member wasn't in the audit log | `PROJECT_MEMBER_ADDED` and `PROJECT_MEMBER_REMOVED` | Fixed `c3a4ebd` |
+| 9 | A manager whose teams are empty was told they manage nobody | Decided from the teams they manage | Fixed `ffebecd` |
+| 10 | The workload drill-in took 50 issues by priority, then sorted by remaining work | Ranks up to 500 of the person's open issues by remaining work, then loads the top 50. No SQL query was needed | Fixed `16f4e88` |
+| 11 | A new name or photo saved on Profile didn't show in the top bar until the next sign-in. Found by the browser tests, not in the original list | The save now asks the server to re-read the user | Fixed `6f58c33` |
 
-Bugs 1 and 2 come first because the Sankey reads the same history. Each of the others is reproduced with a failing test before it is fixed.
+Bugs 6 and 7 could only be reached through the API: today's bulk bar has no sprint picker. The new Issues and Backlog screens add one.
+
+Checked on 2026-12-14: 1,308 unit tests, 410 integration tests and all 61 browser tests pass, and the browser suite passes twice in a row on the same database.
+
+More problems turned up during this work and were not fixed here. They are in the backlog as UI-32 to UI-36.
 
 ## 4. Step 1: the shared base
 
@@ -260,4 +265,4 @@ Smaller choices use the recommendation in the module tables, and can be changed 
 
 For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
 
-**First after Arin's go:** step 0, bugs 1 and 2.
+**Next, after Arin's go:** step 1, the shared base, starting with the ADR that replaces 0055.
