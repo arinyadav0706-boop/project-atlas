@@ -131,6 +131,7 @@ describe("getMyTeam", () => {
     repo.reportsByUserIds.mockResolvedValue([
       { user: { id: "u1", name: "Ana", email: "a@x.com", avatarUrl: null }, team: { name: "T1" } },
     ] as never);
+    repo.managesAnyTeam.mockResolvedValue(true);
     const mgr: Actor = { userId: "mgr", orgRole: "MEMBER", organizationId: "org-1" };
     const res = await TeamService.getMyTeam(mgr);
     expect(res.manages).toBe(true);
@@ -139,8 +140,19 @@ describe("getMyTeam", () => {
     ]);
   });
 
+  it("manages=true for a manager whose team has no members yet", async () => {
+    // The nav shows "My team" to them, so the page must not say they manage nothing.
+    repo.hierarchyRows.mockResolvedValue([
+      { id: "t1", parentTeamId: null, managerId: "mgr" },
+    ] as never);
+    repo.membershipsByTeamIds.mockResolvedValue([] as never);
+    repo.managesAnyTeam.mockResolvedValue(true);
+    const mgr: Actor = { userId: "mgr", orgRole: "MEMBER", organizationId: "org-1" };
+    expect(await TeamService.getMyTeam(mgr)).toEqual({ manages: true, reports: [] });
+  });
+
   it("manages=false when the actor manages no team", async () => {
-    repo.hierarchyRows.mockResolvedValue([] as never);
+    repo.managesAnyTeam.mockResolvedValue(false);
     const res = await TeamService.getMyTeam(member);
     expect(res).toEqual({ manages: false, reports: [] });
   });

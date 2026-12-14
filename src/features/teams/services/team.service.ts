@@ -238,9 +238,12 @@ export const TeamService = {
   // The "My Team" view: the actor's reports (managed users excluding themselves)
   // with their team name. `manages` gates the sidebar entry.
   async getMyTeam(actor: Actor): Promise<MyTeamDto> {
+    // Asked of the teams, not of the people in them: a manager of a team nobody
+    // has joined yet still manages it, and the nav already says so.
+    if (!(await this.managesAnyTeam(actor))) return { manages: false, reports: [] };
     const managed = await this.getManagedUserIds(actor);
     managed.delete(actor.userId);
-    if (managed.size === 0) return { manages: false, reports: [] };
+    if (managed.size === 0) return { manages: true, reports: [] };
     const rows = await TeamRepository.reportsByUserIds([...managed]);
     return {
       manages: true,

@@ -70,6 +70,13 @@ describe("manager visibility (ADR-0032)", () => {
     expect(myTeam.reports.map((r) => r.userId).sort()).toEqual([s.u1.id, s.u2.id].sort());
   });
 
+  it("a manager of an empty team still manages one, and the nav agrees", async () => {
+    const s = await seed("wm");
+    await TeamService.create(s.adminActor, { name: "New", managerId: s.mgr.id });
+    expect(await TeamService.managesAnyTeam(s.mgrActor)).toBe(true);
+    expect(await TeamService.getMyTeam(s.mgrActor)).toEqual({ manages: true, reports: [] });
+  });
+
   it("a non-manager sees only themselves", async () => {
     const s = await seed("wd");
     const ids = await TeamService.getManagedUserIds(s.mgrActor);
