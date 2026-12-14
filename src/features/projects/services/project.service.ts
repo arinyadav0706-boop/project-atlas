@@ -1,5 +1,6 @@
 import { ProjectRepository } from "@/features/projects/repositories/project.repository";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { AuditAction } from "@/features/admin/audit/audit-actions";
 import {
   ConflictError,
   ForbiddenError,
@@ -225,6 +226,14 @@ export const ProjectService = {
           input.role,
           actor.userId,
         );
+    await AuditLogService.record({
+      organizationId: project.organizationId,
+      actorId: actor.userId,
+      action: AuditAction.PROJECT_MEMBER_ADDED,
+      entityType: "ProjectMember",
+      entityId: member.id,
+      afterData: { projectId, userId: user.id, role: input.role },
+    });
     const [dto] = (await this.listMembers(actor, projectId)).filter(
       (entry) => entry.id === member.id,
     );
@@ -291,5 +300,13 @@ export const ProjectService = {
       }
     }
     await ProjectRepository.removeMember(memberId, actor.userId);
+    await AuditLogService.record({
+      organizationId: project.organizationId,
+      actorId: actor.userId,
+      action: AuditAction.PROJECT_MEMBER_REMOVED,
+      entityType: "ProjectMember",
+      entityId: memberId,
+      beforeData: { projectId, userId: member.userId, role: member.role },
+    });
   },
 };

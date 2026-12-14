@@ -29,6 +29,9 @@ membership. Every other module operates inside a project's scope.
 - BR-7: By default, all authenticated employees can view all `ACTIVE`
   projects (internal-tool default, Vision §8 A4); membership governs
   *edit* rights, not *visibility*, in V1.
+- BR-8: Membership changes are audited: `PROJECT_MEMBER_ADDED` and
+  `PROJECT_MEMBER_REMOVED` (since 2026-12-14) and `ROLE_CHANGED`, each naming
+  the person and role.
 
 ## Database
 

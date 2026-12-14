@@ -145,6 +145,27 @@ describe("last-LEAD protection (BR-3)", () => {
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it("audit-logs who was removed, and with which role", async () => {
+    repo.findById.mockResolvedValue(baseProject);
+    repo.findMember.mockResolvedValue(leadMembership);
+    repo.findMemberById.mockResolvedValue({
+      ...leadMembership,
+      id: "member-2",
+      userId: "user-2",
+      role: "VIEWER",
+    });
+
+    await ProjectService.removeMember(actor, "proj-1", "member-2");
+    expect(audit.record).toHaveBeenCalledWith({
+      organizationId: "org-1",
+      actorId: "user-1",
+      action: "PROJECT_MEMBER_REMOVED",
+      entityType: "ProjectMember",
+      entityId: "member-2",
+      beforeData: { projectId: "proj-1", userId: "user-2", role: "VIEWER" },
+    });
+  });
+
   it("allows demoting a LEAD when another LEAD remains, and audit-logs it", async () => {
     repo.findById.mockResolvedValue(baseProject);
     repo.findMember.mockResolvedValue(leadMembership);
@@ -229,6 +250,14 @@ describe("adding members by email (BR-6, spec change 2026-07-13)", () => {
     expect(repo.restoreMember).toHaveBeenCalledWith("member-2", "MEMBER", "user-1");
     expect(repo.addMember).not.toHaveBeenCalled();
     expect(member.name).toBe("Rejoined User");
+    expect(audit.record).toHaveBeenCalledWith({
+      organizationId: "org-1",
+      actorId: "user-1",
+      action: "PROJECT_MEMBER_ADDED",
+      entityType: "ProjectMember",
+      entityId: "member-2",
+      afterData: { projectId: "proj-1", userId: "user-2", role: "MEMBER" },
+    });
   });
 });
 

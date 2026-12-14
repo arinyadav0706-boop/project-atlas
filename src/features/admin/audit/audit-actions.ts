@@ -15,6 +15,10 @@ export const AuditAction = {
   TEAM_DELETED: "TEAM_DELETED",
   TEAM_MEMBER_ADDED: "TEAM_MEMBER_ADDED",
   TEAM_MEMBER_REMOVED: "TEAM_MEMBER_REMOVED",
+  // Project membership (03_projects.md BR-8). Role changes are ROLE_CHANGED,
+  // which predates this list.
+  PROJECT_MEMBER_ADDED: "PROJECT_MEMBER_ADDED",
+  PROJECT_MEMBER_REMOVED: "PROJECT_MEMBER_REMOVED",
   // Custom fields (24_custom_fields.md). Definitions are audited; individual
   // VALUE changes are not — those are issue history, not control-plane
   // changes, and one audit row per keystroke-saved field would drown the log.
