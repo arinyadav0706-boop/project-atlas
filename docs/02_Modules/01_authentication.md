@@ -1,6 +1,6 @@
 # Module: Authentication
 
-**Status:** Draft v1.0 · **Owner:** Founding CTO · **Last Updated:** 2026-07-10
+**Status:** v1.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-14
 
 ## Overview
 
@@ -36,6 +36,12 @@ policy — see ADR-0005 — not enforced at launch.
   `AuditLog` for normal successful logins (would flood the audit trail) —
   only `lastLoginAt` is updated; rejections (BR-3, BR-4) are logged since
   they're security-relevant.
+- BR-7: A refused sign-in always comes back to `/sign-in` with a reason the
+  person can act on, never to a page from Auth.js. The reasons are listed under
+  UI. A reason that says something about an account (deactivated, not invited,
+  domain not allowed) is given only after the person has proved who they are,
+  with the right password or through Google or Microsoft. Everyone else gets
+  the same "invalid email or password".
 
 ## Database
 
@@ -53,29 +59,47 @@ Every other endpoint in the spec requires the session cookie
 ## UI
 
 Screen #1 (Sign in) in `docs/05_UI/02_Screens_and_Information_Architecture.md`:
-a single centered card (light theme, per Design Principles) with
-"Continue with Google" and "Continue with Microsoft" buttons as the
-primary actions, and a collapsed/secondary email+password form below a
-divider — SSO is the intended default path, not a coin-flip choice.
-Error states: domain-not-allowed, account-deactivated, invalid
-credentials — each a distinct, human-readable message, never a raw
-provider error.
+the approved design is `docs/05_UI/stitch/01-sign-in/`.
+
+- **Left, 60%:** the brand panel, from 1024px up. Its cards (sprint, timesheet,
+  issue) are a drawing of the product with made-up numbers. They are hidden from
+  screen readers, never show real data, and shrink to fit a short window.
+- **Right, 40%:** "Continue with Google" and "Continue with Microsoft" first,
+  because SSO is the intended path, then the work email and password form.
+  Both fields are checked in the browser before anything is sent.
+- "Forgot password?" and "Ask your EAGLES admin" say that an administrator does
+  this. Neither has a self-service flow in V1.
+- There are no Privacy, Terms or Status links until those pages exist (UI-45).
+- The light and dark switch stays on this page. It is the only place to change
+  the theme, and the design doesn't draw it.
+
+| `?error=` | When | What the person reads |
+|---|---|---|
+| `CredentialsSignin` | Wrong email or password, or too many tries (ADR-0028) | Invalid email or password. After too many tries, sign-in pauses for 15 minutes. |
+| `AccountDeactivated` | BR-4, at sign-in or in the middle of a session | This account has been deactivated. Contact your EAGLES admin. |
+| `DomainNotAllowed` | BR-3 | This email can't be used here. Sign in with your company account. |
+| `NoAccount` | BR-1, an SSO identity nobody invited | There is no EAGLES account for this email. Ask your EAGLES admin to invite you. |
+| `AccessDenied` | Google or Microsoft sent no email address | Sign-in was refused. Contact your EAGLES admin if you think this is a mistake. |
+| anything else | A provider or configuration problem | Sign-in failed. Please try again. |
 
 ## Acceptance Criteria
 
 - Given a user with a valid Google/Entra ID session in the allowed
   tenant, when they click "Continue with Google/Microsoft," then they land
-  on `/dashboard` authenticated, and their `User` row is created if it
+  on `/home` authenticated, and their `User` row is created if it
   didn't exist.
-- Given `ALLOWED_EMAIL_DOMAINS` is unset (pre-signoff default), when any
-  user authenticates via a configured provider, then sign-in succeeds
-  regardless of email domain.
+- Given `ALLOWED_EMAIL_DOMAINS` is unset (pre-signoff default), when a person
+  who already has an account authenticates via a configured provider, then
+  sign-in succeeds regardless of email domain. A person without an account is
+  refused with `NoAccount` (BR-1).
 - Given `ALLOWED_EMAIL_DOMAINS=consint.ai` (post-signoff), when a user
   authenticates with a non-`consint.ai` email, then sign-in is rejected with
   a clear message and the attempt is logged to `AuditLog`.
 - Given a deactivated user, when they attempt to sign in (or have an
   existing session), then access is denied and they're redirected to
   sign-in with an "account deactivated, contact your admin" message.
+- Given a deactivated user, when they type a wrong password, then they read the
+  same message as anyone else, so the page doesn't reveal which accounts exist.
 - Given the email/password fallback, when a user submits a password not
   meeting the Validation rules, then the form shows inline validation
   errors before any request is sent.

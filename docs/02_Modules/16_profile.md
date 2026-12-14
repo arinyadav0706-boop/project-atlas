@@ -1,6 +1,6 @@
 # Module: Profile
 
-**Status:** v2.0 (spec ratified) · **Owner:** Founding CTO · **Last Updated:** 2026-07-27
+**Status:** v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-14
 · **Decisions:** ADR-0027 (self-service account settings), ADR-0017 (storage
 adapter), ADR-0024 (permission engine), ADR-0011 (OCC)
 
@@ -78,16 +78,21 @@ See `docs/04_API/openapi.yaml`.
 ## UI
 
 Screen #17 in `docs/05_UI/02_Screens_and_Information_Architecture.md`: reached
-from the top-bar account menu ("Profile"). A single settings page:
+from the top-bar account menu ("Profile") and the avatar in the sidebar. One
+centred column, 720px wide; the approved design is
+`docs/05_UI/stitch/27-profile/`. "Developer" in the header opens `/developer`,
+because API tokens are personal. Three cards:
 
-- **Identity card** — avatar with upload / replace / remove, name field,
-  read-only email. "Save changes" governs the **name only** and is disabled until
-  it changes; inline validation.
+- **Identity card** — avatar with Upload, or Replace and a remove button once
+  there is a photo; name field; read-only email with a lock. "Save changes" (or
+  Enter) governs the **name only** and is disabled until it changes; inline
+  validation. A spinner covers the avatar while a photo uploads.
 - **Notifications card** — one "In-app notifications" switch that **saves itself
   on flip** (optimistic, reverted on failure) — it is not tied to the identity
   "Save changes" button, so its intent is unambiguous.
-- **Access card (read-only)** — org role badge + a list of the user's project
-  memberships and their role in each, each a deep link to that project. This is
+- **Access card (read-only)** — org role badge + a table of the user's project
+  memberships and their role in each, each a deep link to that project. It pages
+  at 25 rows when there are more. This is
   informational, mirroring what an ADMIN sees, so a user understands their own
   access without being able to change it (BR-3).
 

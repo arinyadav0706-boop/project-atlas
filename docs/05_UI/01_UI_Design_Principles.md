@@ -112,8 +112,8 @@ should make that safety net visible to the user, not just the database:
 >
 > Every screen should feel expensive, modern, and intentionally designed.
 
-The premium sign-in screen (`src/features/authentication/components/sign-in-screen.tsx`)
-is the reference implementation of this bar.
+The 28 approved screens in [stitch/](stitch/README.md) are the reference for this
+bar. Sign in has a style of its own (`DESIGN.md`), so don't copy it inside the app.
 
 ## 9. Phased UI Strategy (founder decision, 2026-07-14)
 

@@ -159,7 +159,21 @@ Images also contain 8 to 10px text. The build never goes below 11px.
 
 The page icon next to the title may use its area's accent. Nothing else does.
 Overview and Work use blue, Plan violet `#7A5CD6`, Insights umber `#845C58`,
-People teal `#1A9C95`, Admin slate `#5E5A73`.
+People teal `#1A9C95`, Admin slate `#5E5A73`. Personal pages (Profile) use the
+neutral pill colours, `foreground-soft` on `muted`.
+
+### Sign in is the exception
+
+Sign in is the one page people see before the product, and Arin approved its
+design on its own ([01-sign-in](docs/05_UI/stitch/01-sign-in/notes.md)). Only
+there:
+
+- the brand panel has a second gradient, dark blue to almost white;
+- fields and buttons are 44px pills, and the card has 28px corners;
+- the cards in the brand panel use text under 11px. They are a drawing of the
+  product, scaled to fit the window and hidden from screen readers.
+
+The form itself uses the normal tokens, so it follows the dark theme.
 
 ## Type
 
@@ -223,9 +237,9 @@ make their own.
 
 | Component | Rule |
 |---|---|
-| Button | Pill, 36px; 32px in toolbars, 28px in rows, 40px for a page's only action. One primary per view. Secondary is white with a border |
+| Button | Pill, 36px; 32px in toolbars, 28px in rows, 40px for a page's only action. One primary per view. Secondary is white with a border. A primary button that can't be used yet is grey, not pale blue: white on pale blue is unreadable |
 | Search | Pill on `surface-sunken`, 36px |
-| Form field | 10px corners, 36px, or 40px in dialogs |
+| Form field | 10px corners, 36px, or 40px in dialogs. A problem shows under the field in `danger-ink` with an icon |
 | Filter chip | 32px pill. Active is `accent` on `accent-tint`, with a button to remove it |
 | Tabs | 13px with a 2px `brand` underline |
 | Segmented control | `muted` track, white active segment. Arrow keys move between segments |

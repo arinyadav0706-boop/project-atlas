@@ -25,6 +25,7 @@ with no text beside it needs an accessible name.
 | Inbox | `Inbox` | `mail`, `inbox` |
 | Admin, settings | `Settings` | `settings` |
 | Organization | `Building2` | `corporate_fare`, `apartment` |
+| Developer | `Code2` | `code` |
 | Roles and permissions | `ShieldCheck` | `shield`, `verified_user`, `admin_panel_settings` |
 | Backlog | `Layers` | `layers` |
 | Board | `Columns3` | `view_kanban` |
