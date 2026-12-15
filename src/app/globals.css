@@ -65,6 +65,11 @@
   --hint: 232.9 7.4% 45.3%; /* #6B6D7C */
   --quiet: 235.7 7.6% 36.1%; /* #555663 */
   --accent-line: 215.3 77.3% 91.4%; /* #D8E6FA */
+  /* Profile (27): the neutral chip's words, and an error line's words. */
+  --chip-ink: 240.0 0.9% 21.0%; /* #353536 */
+  --danger-text: 0.9 51.8% 50.4%; /* #C2413F */
+  /* The green of Stitch 27d's toast. */
+  --toast-success: 152.4 67.0% 36.9%; /* #1F9D63 */
   --success-ink: 132.9 52.5% 31.4%; /* #267A38 */
   --success-tint: 131.3 66.7% 95.3%; /* #EBFBEE */
   --warning: 35.3 77.8% 54.1%; /* #E59A2F */
@@ -118,6 +123,8 @@
      white 12px text on its top edge is 3.45:1, logged as UI-48. */
   --action-stitch: linear-gradient(180deg, #3b8beb 0%, #2569c9 100%);
   --action-stitch-hover: linear-gradient(180deg, #327edb 0%, #1f5cb5 100%);
+  /* The same two blues on a slant, as Profile (27b) draws its Save. */
+  --action-stitch-diagonal: linear-gradient(135deg, #3b8beb 0%, #2569c9 100%);
 }
 
 /* Dark is opt-in: applied only when `dark` is set on <html>. Values only, no
@@ -175,6 +182,9 @@
   --hint: 221.1 10.5% 64.5%; /* #9BA1AE */
   --quiet: 221.1 10.5% 64.5%; /* #9BA1AE */
   --accent-line: 215.4 45.2% 24.3%; /* #22395A */
+  --chip-ink: 221.5 13.7% 81.4%; /* #C9CDD6 */
+  --danger-text: 0.0 79.8% 74.7%; /* #F28B8B */
+  --toast-success: 151.3 49.8% 53.1%; /* #4CC38A */
   --success-ink: 131.2 47.1% 60%; /* #69C97B */
   --success-tint: 140 29% 12.2%; /* #16281C */
   --warning: 29.2 83.3% 64.7%; /* #F0A35A */

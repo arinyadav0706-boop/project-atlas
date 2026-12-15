@@ -50,7 +50,7 @@ export function SignInForm({ refused }: { refused: boolean }) {
         </form>
       </div>
 
-      <div className="my-4 flex items-center gap-3 text-meta font-medium text-muted-foreground">
+      <div className="my-4 flex items-center gap-3 text-meta font-medium uppercase text-muted-foreground">
         <span className="h-px flex-1 bg-border" aria-hidden />
         or
         <span className="h-px flex-1 bg-border" aria-hidden />

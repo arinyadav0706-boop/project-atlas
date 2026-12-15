@@ -1,24 +1,11 @@
 "use client";
 
-import { Check, CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
-import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 
-// White cards at the bottom right with a status bar on the left (DESIGN.md).
-// How long each stays is set in shared/lib/toast.ts.
-
-function Icon({ className, children }: { className: string; children: React.ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-full [&>svg]:size-4",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
+// Stitch 27d and 27e: a white card at the bottom right, a 3px coloured left
+// edge, the bare icon, the words, and the close button after them. How long
+// each stays is set in shared/lib/toast.ts.
 
 export function Toaster() {
   return (
@@ -28,42 +15,37 @@ export function Toaster() {
       gap={10}
       icons={{
         success: (
-          <Icon className="bg-success-tint text-success-ink">
-            <Check strokeWidth={2.5} />
-          </Icon>
+          <MaterialSymbol
+            name="check_circle:fill=1"
+            size={18}
+            className="text-toast-success"
+          />
         ),
-        warning: (
-          <Icon className="bg-warning-tint text-warning-ink">
-            <TriangleAlert />
-          </Icon>
-        ),
-        error: (
-          <Icon className="bg-danger-tint text-danger-ink">
-            <CircleAlert />
-          </Icon>
-        ),
-        info: (
-          <Icon className="bg-accent-tint text-accent">
-            <Info />
-          </Icon>
-        ),
+        warning: <MaterialSymbol name="warning" size={18} className="text-warning" />,
+        error: <MaterialSymbol name="error" size={18} className="text-danger" />,
+        info: <MaterialSymbol name="info" size={18} className="text-brand" />,
+        close: <MaterialSymbol name="close" size={16} />,
       }}
       toastOptions={{
         unstyled: true,
         classNames: {
           toast:
-            "flex w-full items-start gap-3 overflow-hidden rounded-card border border-border bg-popover py-3.5 pl-4 pr-10 font-sans text-control text-foreground shadow-pop before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-neutral",
-          content: "min-w-0 flex-1 self-center",
+            "flex w-full items-center gap-2.5 rounded-[14px] border border-l-[3px] border-border bg-popover px-4 py-3 font-sans text-[13px] text-foreground shadow-[0_4px_12px_rgba(16,24,40,0.08)]",
+          // `!`: Sonner's own sheet sizes the icon box at 16px and floats the
+          // close button over the corner.
+          icon: "!m-0 flex !size-[18px] shrink-0 items-center",
+          content: "min-w-0 flex-1",
           title: "break-words font-medium",
-          description: "mt-0.5 whitespace-pre-line break-words text-muted-foreground",
+          description:
+            "mt-0.5 whitespace-pre-line break-words font-normal text-muted-foreground",
           actionButton:
-            "shrink-0 self-center rounded-control px-1 font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            "shrink-0 rounded px-1 font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
           closeButton:
-            "!left-auto !right-2.5 !top-3.5 !transform-none !border-0 !bg-transparent !text-muted-foreground hover:!text-foreground",
-          success: "before:!bg-success",
-          warning: "before:!bg-warning",
-          error: "before:!bg-danger",
-          info: "before:!bg-brand",
+            "!static order-last !ml-2 flex !size-4 shrink-0 items-center justify-center !rounded !border-0 !bg-transparent !p-0 !text-muted-foreground !transform-none hover:!text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          success: "border-l-toast-success",
+          warning: "border-l-warning",
+          error: "border-l-danger",
+          info: "border-l-brand",
         },
       }}
     />

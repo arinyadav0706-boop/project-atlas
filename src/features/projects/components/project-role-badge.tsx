@@ -1,22 +1,11 @@
-import { Badge, type BadgeProps } from "@/shared/components/ui/badge";
 import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import { cn } from "@/shared/lib/utils";
 
-const ROLES: Record<ProjectRoleDto, { label: string; variant: BadgeProps["variant"] }> = {
-  LEAD: { label: "Lead", variant: "purple" },
-  MEMBER: { label: "Member", variant: "accent" },
-  VIEWER: { label: "Viewer", variant: "default" },
+const LABELS: Record<ProjectRoleDto, string> = {
+  LEAD: "Lead",
+  MEMBER: "Member",
+  VIEWER: "Viewer",
 };
-
-/** Somebody's role in a project, the same colour everywhere. */
-export function ProjectRoleBadge({ role }: { role: ProjectRoleDto }) {
-  const { label, variant } = ROLES[role];
-  return (
-    <Badge variant={variant} shape="round" className="align-middle">
-      {label}
-    </Badge>
-  );
-}
 
 // Stitch 05's pills. A lead is blue; a member and a viewer are grey.
 const PILL = "inline-block rounded-full px-2 py-0.5 font-medium";
@@ -45,7 +34,7 @@ export function MyRoleBadge({
   if (memberRole) {
     return (
       <span className={cn(PILL, PILL_SIZE[size], PILL_TONE[memberRole], className)}>
-        {ROLES[memberRole].label}
+        {LABELS[memberRole]}
       </span>
     );
   }

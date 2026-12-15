@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Shield } from "lucide-react";
 import { ProfileCard } from "@/features/profile/components/profile-card";
 import type { ProfileDto } from "@/features/profile/types/profile.types";
-import { ProjectRoleBadge } from "@/features/projects/components/project-role-badge";
-import { Badge } from "@/shared/components/ui/badge";
+import type { ProjectRoleDto } from "@/features/projects/types/project.types";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
-import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
+import { stableBright } from "@/shared/lib/stable-colour";
+import { cn } from "@/shared/lib/utils";
 
 const PAGE_SIZE = 25;
 
@@ -21,56 +21,71 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
   return (
     <ProfileCard
       title="Access"
-      icon={<Shield />}
+      icon={<MaterialSymbol name="shield:fill=1" size={20} />}
       tone="violet"
       order={2}
       action={
-        <Badge shape="round">
+        <span className="rounded-full bg-border px-3 py-1 text-xs font-semibold text-chip-ink">
           {profile.orgRole === "ADMIN" ? "Organization admin" : "Member"}
-        </Badge>
+        </span>
       }
     >
-      <p className="text-control text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         Your role and project access are managed by an administrator.
       </p>
       {memberships.length === 0 ? (
-        <p className="mt-4 rounded-field bg-surface-sunken px-4 py-6 text-center text-control text-muted-foreground">
+        <p className="rounded-[10px] bg-surface-sunken px-4 py-6 text-center text-[13px] text-muted-foreground">
           You’re not a member of any projects yet.
         </p>
       ) : (
-        <div className="mt-4 overflow-hidden rounded-field border border-border">
+        <div className="overflow-hidden rounded-[10px] border border-border">
           <table className="w-full table-fixed text-left">
-            <thead className="bg-surface-sunken text-micro font-semibold uppercase tracking-[0.04em] text-muted-foreground">
-              <tr>
-                <th scope="col" className="h-col-head px-4 font-semibold">
+            <thead className="bg-surface-sunken text-xs font-semibold uppercase text-muted-foreground">
+              <tr className="h-10 border-b border-border">
+                <th scope="col" className="px-4 font-semibold">
                   Project
                 </th>
-                <th scope="col" className="h-col-head w-28 px-4 font-semibold sm:w-40">
+                <th scope="col" className="w-[140px] px-4 font-semibold">
                   Role
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {shown.map((membership) => (
-                  <tr
-                    key={membership.projectId}
-                    className="border-t border-border-subtle transition-colors hover:bg-surface-sunken"
-                  >
-                    <td className="h-row-comfy px-4">
-                      <Link
-                        href={`/projects/${membership.projectId}/issues`}
-                        className="flex w-fit max-w-full items-center gap-2.5 rounded-chip text-control font-medium text-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                <tr
+                  key={membership.projectId}
+                  className="h-12 transition-colors hover:bg-surface-sunken"
+                >
+                  <td className="px-4">
+                    <Link
+                      href={`/projects/${membership.projectId}/issues`}
+                      className="flex w-fit max-w-full items-center gap-2.5 rounded text-[13px] font-medium text-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    >
+                      {/* 27: a 24px square in the project's bright colour. */}
+                      <span
+                        className={cn(
+                          "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-[11px] font-semibold text-white",
+                          stableBright(membership.projectKey),
+                        )}
                       >
-                        <ProjectKeyChip projectKey={membership.projectKey} />
-                        <span className="truncate" title={membership.projectName}>
-                          {membership.projectName}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="h-row-comfy px-4">
-                      <ProjectRoleBadge role={membership.role} />
-                    </td>
-                  </tr>
+                        {membership.projectKey}
+                      </span>
+                      <span className="truncate" title={membership.projectName}>
+                        {membership.projectName}
+                      </span>
+                    </Link>
+                  </td>
+                  <td className="px-4">
+                    <span
+                      className={cn(
+                        "rounded-full px-2.5 py-[3px] text-xs font-semibold",
+                        ROLE_PILL[membership.role],
+                      )}
+                    >
+                      {ROLE_LABEL[membership.role]}
+                    </span>
+                  </td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -89,3 +104,15 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
     </ProfileCard>
   );
 }
+
+// Stitch 27's role pills, which differ from the Projects page's (05).
+const ROLE_PILL: Record<ProjectRoleDto, string> = {
+  LEAD: "bg-cat-violet-tint text-cat-violet",
+  MEMBER: "bg-accent-tint text-brand",
+  VIEWER: "bg-border text-muted-foreground",
+};
+const ROLE_LABEL: Record<ProjectRoleDto, string> = {
+  LEAD: "Lead",
+  MEMBER: "Member",
+  VIEWER: "Viewer",
+};

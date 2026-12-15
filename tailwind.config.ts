@@ -61,6 +61,9 @@ const config: Config = {
         hint: token("hint"),
         quiet: token("quiet"),
         "accent-line": token("accent-line"),
+        "chip-ink": token("chip-ink"),
+        "danger-text": token("danger-text"),
+        "toast-success": token("toast-success"),
         info: token("info"),
         // Timesheets (37_timesheets §5.6).
         holiday: { DEFAULT: token("holiday"), ink: token("holiday-ink") },
@@ -94,6 +97,7 @@ const config: Config = {
         action: "var(--action)",
         "action-stitch": "var(--action-stitch)",
         "action-stitch-hover": "var(--action-stitch-hover)",
+        "action-stitch-diagonal": "var(--action-stitch-diagonal)",
       },
       borderRadius: {
         // By role, for new code.

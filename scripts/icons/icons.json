@@ -17,5 +17,17 @@
  "settings:fill=1,opsz=22",
  "search",
  "notifications",
- "add"
+ "add",
+ "person",
+ "person:fill=1",
+ "notifications:fill=1",
+ "shield:fill=1",
+ "code",
+ "delete",
+ "lock",
+ "error",
+ "check_circle:fill=1",
+ "warning",
+ "info",
+ "close"
 ]

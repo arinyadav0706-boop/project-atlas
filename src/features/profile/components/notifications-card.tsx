@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bell } from "lucide-react";
 import { ProfileCard } from "@/features/profile/components/profile-card";
 import type { ProfileDto } from "@/features/profile/types/profile.types";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Switch } from "@/shared/components/ui/switch";
 import { apiRequest } from "@/shared/lib/api-client";
 import { toast } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/utils";
 
 /** One switch for every in-app notification (BR-2). It saves itself. */
 export function NotificationsCard({ profile }: { profile: ProfileDto }) {
@@ -37,7 +38,9 @@ export function NotificationsCard({ profile }: { profile: ProfileDto }) {
     } catch (error) {
       wanted.current = saved;
       setEnabled(saved);
-      toast.error(error instanceof Error ? error.message : "Couldn't update notifications.");
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't update notifications.",
+      );
     } finally {
       saving.current = false;
       setBusy(false);
@@ -45,23 +48,31 @@ export function NotificationsCard({ profile }: { profile: ProfileDto }) {
   }
 
   return (
-    <ProfileCard title="Notifications" icon={<Bell />} tone="orange" order={1}>
-      <div className="flex items-center justify-between gap-6">
+    <ProfileCard
+      title="Notifications"
+      icon={<MaterialSymbol name="notifications:fill=1" size={20} />}
+      tone="orange"
+      order={1}
+    >
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-body font-medium text-foreground">In-app notifications</p>
-          <p id="notifications-note" className="mt-0.5 text-control text-muted-foreground">
+          <div className="mb-0.5 text-sm font-medium text-foreground">
+            In-app notifications
+          </div>
+          <div id="notifications-note" className="text-[13px] text-muted-foreground">
             Get notified about assignments, mentions, and status changes. When off, no new
             notifications are created for you.
-          </p>
+          </div>
         </div>
         {/* Busy rather than disabled: a disabled switch fades on every flip and
-            drops the keyboard focus. */}
+            drops the keyboard focus. Off is 27d's grey, without a shadow. */}
         <Switch
           checked={enabled}
           onCheckedChange={onToggle}
           aria-busy={busy || undefined}
           aria-label="In-app notifications"
           aria-describedby="notifications-note"
+          className={cn("[&>span]:shadow-none", !enabled && "bg-border-strong")}
         />
       </div>
     </ProfileCard>

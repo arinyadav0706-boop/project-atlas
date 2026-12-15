@@ -1,6 +1,6 @@
 # Module: Profile
 
-**Status:** v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-14
+**Status:** v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 · **Decisions:** ADR-0027 (self-service account settings), ADR-0017 (storage
 adapter), ADR-0024 (permission engine), ADR-0011 (OCC)
 
@@ -80,8 +80,12 @@ See `docs/04_API/openapi.yaml`.
 Screen #17 in `docs/05_UI/02_Screens_and_Information_Architecture.md`: reached
 from the top-bar account menu ("Profile") and the avatar in the sidebar. One
 centred column, 720px wide; the approved design is
-`docs/05_UI/stitch/27-profile/`. "Developer" in the header opens `/developer`,
-because API tokens are personal. Three cards:
+`docs/05_UI/stitch/27-profile/`, and the page is built from its code
+(`code/27*.html`), inline style for inline style: the 22px title, 34px and
+38px pill controls, 20px card padding and gaps, filled Material icons in the
+card tiles, and 27d/27e's toasts. With no photo the avatar is the person's
+initials on their own colour (27e, 27f). "Developer" in the header opens
+`/developer`, because API tokens are personal. Three cards:
 
 - **Identity card** — avatar with Upload, or Replace and a remove button once
   there is a photo; name field; read-only email with a lock. "Save changes" (or

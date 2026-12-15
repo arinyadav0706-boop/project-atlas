@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Loader2, Lock, Trash2, UserRound } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ProfileCard } from "@/features/profile/components/profile-card";
 import type { ProfileDto } from "@/features/profile/types/profile.types";
 import {
@@ -12,12 +12,10 @@ import {
   MAX_AVATAR_MB,
 } from "@/features/profile/validation/avatar.rules";
 import { updateProfileSchema } from "@/features/profile/validation/profile.schemas";
-import { UserAvatar } from "@/shared/components/ui/avatar";
-import { Button } from "@/shared/components/ui/button";
-import { FieldError } from "@/shared/components/ui/field-error";
-import { Input } from "@/shared/components/ui/input";
-import { Label } from "@/shared/components/ui/label";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
+import { initialsOf, stableBright } from "@/shared/lib/stable-colour";
+import { cn } from "@/shared/lib/utils";
 import { toast } from "@/shared/lib/toast";
 
 /** Who you are: photo, name, and the email you sign in with. */
@@ -36,7 +34,13 @@ export function IdentityCard({ profile }: { profile: ProfileDto }) {
   }
 
   return (
-    <ProfileCard title="Identity" icon={<UserRound />} tone="blue" order={0}>
+    <ProfileCard
+      title="Identity"
+      icon={<MaterialSymbol name="person:fill=1" size={20} />}
+      tone="blue"
+      order={0}
+      gap="gap-5"
+    >
       <AvatarField profile={profile} onChanged={refreshEverywhere} />
       <NameForm profile={profile} onSaved={refreshEverywhere} />
     </ProfileCard>
@@ -69,9 +73,14 @@ function AvatarField({
     try {
       const form = new FormData();
       form.append("file", file);
-      const response = await fetch("/api/users/me/avatar", { method: "POST", body: form });
+      const response = await fetch("/api/users/me/avatar", {
+        method: "POST",
+        body: form,
+      });
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+        const payload = (await response.json().catch(() => null)) as {
+          message?: string;
+        } | null;
         throw new Error(payload?.message ?? "Upload failed.");
       }
       const updated = (await response.json()) as ProfileDto;
@@ -80,7 +89,9 @@ function AvatarField({
       await onChanged();
       toast.success("Avatar updated.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't upload your avatar.");
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't upload your avatar.",
+      );
     } finally {
       setBusy(false);
     }
@@ -90,14 +101,18 @@ function AvatarField({
     if (busy) return;
     setBusy(true);
     try {
-      const updated = await apiRequest<ProfileDto>("/api/users/me/avatar", { method: "DELETE" });
+      const updated = await apiRequest<ProfileDto>("/api/users/me/avatar", {
+        method: "DELETE",
+      });
       // The button that was pressed is about to go, and the focus with it.
       uploadRef.current?.focus();
       setAvatarUrl(updated.avatarUrl);
       await onChanged();
       toast.success("Avatar removed.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't remove your avatar.");
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't remove your avatar.",
+      );
     } finally {
       setBusy(false);
     }
@@ -105,52 +120,70 @@ function AvatarField({
 
   return (
     <div className="flex items-center gap-4">
-      <div className="relative shrink-0 rounded-full border border-border p-0.5">
-        <UserAvatar
-          name={profile.name}
-          src={avatarUrl}
-          alt={profile.name}
-          className="size-20 text-2xl"
-        />
+      <div className="relative shrink-0">
+        {avatarUrl ? (
+          // A photo sits in a thin ring (27); initials fill the circle (27e, 27f).
+          <div className="size-20 rounded-full border border-border bg-surface p-[3px]">
+            {/* eslint-disable-next-line @next/next/no-img-element -- our own avatar route */}
+            <img
+              src={avatarUrl}
+              alt={profile.name}
+              className="block size-full rounded-full object-cover"
+            />
+          </div>
+        ) : (
+          <div
+            role="img"
+            aria-label={profile.name}
+            className={cn(
+              "flex size-20 select-none items-center justify-center rounded-full text-2xl font-semibold text-white",
+              stableBright(profile.name),
+            )}
+          >
+            {initialsOf(profile.name)}
+          </div>
+        )}
         {busy && (
-          <span className="absolute inset-0.5 flex items-center justify-center rounded-full bg-black/45 text-white">
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white">
             <Loader2 className="size-6 animate-spin" aria-hidden />
           </span>
         )}
       </div>
-      <div className="min-w-0">
+      <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex items-center gap-2">
           {/* `aria-disabled`: a disabled button would drop the keyboard focus. */}
-          <Button
+          <button
             ref={uploadRef}
-            variant="outline"
-            size="sm"
             type="button"
             aria-disabled={busy || undefined}
             aria-busy={busy || undefined}
-            className="aria-disabled:opacity-50"
+            className={cn(
+              OUTLINE,
+              "h-8 px-3.5 text-[13px] font-medium text-foreground-soft",
+            )}
             onClick={() => !busy && inputRef.current?.click()}
           >
             {avatarUrl ? "Replace" : "Upload"}
-          </Button>
+          </button>
           {avatarUrl && (
-            <Button
-              variant="outline"
-              size="icon-sm"
+            <button
               type="button"
               aria-disabled={busy || undefined}
-              className="aria-disabled:opacity-50"
               aria-label="Remove avatar"
               title="Remove avatar"
+              className={cn(
+                OUTLINE,
+                "flex size-8 items-center justify-center text-muted-foreground",
+              )}
               onClick={remove}
             >
-              <Trash2 className="size-4 text-muted-foreground" aria-hidden />
-            </Button>
+              <MaterialSymbol name="delete" size={16} />
+            </button>
           )}
         </div>
-        <p className="mt-2 text-meta text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           PNG, JPEG, WebP or GIF, up to {MAX_AVATAR_MB} MB.
-        </p>
+        </span>
         <input
           ref={inputRef}
           type="file"
@@ -168,6 +201,12 @@ function AvatarField({
   );
 }
 
+const OUTLINE =
+  "rounded-full border border-border bg-surface transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus aria-disabled:opacity-50";
+const LABEL = "text-[13px] font-medium text-foreground-soft";
+const FIELD =
+  "box-border h-[38px] w-full rounded-full border text-[13px] outline-none transition-colors";
+
 /** Waits for the new photo, so the avatar doesn't fall back to initials in between. */
 async function loadImage(src: string | null): Promise<void> {
   if (!src) return;
@@ -176,7 +215,13 @@ async function loadImage(src: string | null): Promise<void> {
   await image.decode().catch(() => {});
 }
 
-function NameForm({ profile, onSaved }: { profile: ProfileDto; onSaved: () => Promise<void> }) {
+function NameForm({
+  profile,
+  onSaved,
+}: {
+  profile: ProfileDto;
+  onSaved: () => Promise<void>;
+}) {
   const [savedName, setSavedName] = useState(profile.name);
   const [name, setName] = useState(profile.name);
   const [saving, setSaving] = useState(false);
@@ -202,53 +247,93 @@ function NameForm({ profile, onSaved }: { profile: ProfileDto; onSaved: () => Pr
       await onSaved();
       toast.success("Name updated.");
     } catch (failure) {
-      toast.error(failure instanceof Error ? failure.message : "Couldn't save your name.");
+      toast.error(
+        failure instanceof Error ? failure.message : "Couldn't save your name.",
+      );
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-5 space-y-4">
-      <div>
-        <Label htmlFor="profile-name">Name</Label>
-        <Input
-          id="profile-name"
-          inputSize="lg"
-          autoComplete="name"
-          value={name}
-          maxLength={100}
-          onChange={(event) => setName(event.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "profile-name-error" : undefined}
-        />
-        <FieldError id="profile-name-error">{error}</FieldError>
-      </div>
-      <div>
-        <Label htmlFor="profile-email">Email</Label>
-        <div className="relative">
-          <Lock
-            className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="profile-name" className={LABEL}>
+            Name
+          </label>
+          <input
+            id="profile-name"
+            type="text"
+            autoComplete="name"
+            value={name}
+            maxLength={100}
+            onChange={(event) => setName(event.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "profile-name-error" : undefined}
+            className={cn(
+              FIELD,
+              "bg-surface px-4 text-foreground",
+              // 27b and 27c: 2px Eagle Blue while editing, 1.5px red when wrong.
+              error
+                ? "border-[1.5px] border-danger px-[15.5px]"
+                : "border-border focus:border-2 focus:border-eagle focus:px-[15px]",
+            )}
           />
-          {/* Full strength rather than faded: it is there to be read. */}
-          <Input
-            id="profile-email"
-            inputSize="lg"
-            value={profile.email}
-            disabled
-            aria-describedby="profile-email-note"
-            className="bg-surface-sunken pl-9 text-muted-foreground disabled:opacity-100"
-          />
+          {error && (
+            <div
+              id="profile-name-error"
+              role="alert"
+              className="flex items-center gap-1.5 text-xs text-danger-text"
+            >
+              <MaterialSymbol name="error" size={15} className="text-danger" />
+              <span>{error}</span>
+            </div>
+          )}
         </div>
-        <p id="profile-email-note" className="mt-1.5 text-meta text-muted-foreground">
-          Email is tied to your sign-in and can’t be changed here.
-        </p>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="profile-email" className={LABEL}>
+            Email
+          </label>
+          <div className="relative flex items-center">
+            <MaterialSymbol
+              name="lock"
+              size={16}
+              className="pointer-events-none absolute left-3.5 text-muted-foreground"
+            />
+            {/* Disabled, so it is skipped by Tab; full strength, as it is there to be read. */}
+            <input
+              id="profile-email"
+              type="email"
+              value={profile.email}
+              disabled
+              aria-describedby="profile-email-note"
+              className={cn(
+                FIELD,
+                "border-border bg-surface-sunken pl-[38px] pr-4 text-muted-foreground disabled:opacity-100",
+              )}
+            />
+          </div>
+          <span id="profile-email-note" className="text-xs text-muted-foreground">
+            Email is tied to your sign-in and can’t be changed here.
+          </span>
+        </div>
       </div>
-      <div className="flex justify-end">
-        <Button type="submit" loading={saving} disabled={!canSave}>
+      <div className="flex justify-end pt-1">
+        <button
+          type="submit"
+          disabled={!canSave}
+          aria-busy={saving || undefined}
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-full px-[18px] text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
+            canSave
+              ? "bg-action-stitch-diagonal text-white"
+              : "cursor-not-allowed border border-border bg-surface-sunken text-muted-foreground",
+          )}
+        >
+          {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
           Save changes
-        </Button>
+        </button>
       </div>
     </form>
   );
