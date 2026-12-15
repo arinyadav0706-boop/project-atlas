@@ -75,7 +75,11 @@ test("a deep link into a filtered issue list opens already filtered", async ({ p
   await expect(page.getByRole("heading", { name: /issues/i }).first()).toBeVisible();
   // The control reflects the URL rather than defaulting — the actual regression
   // risk, since the page could render correctly and silently ignore the param.
-  await expect(page.getByText("Type: Bug")).toBeVisible({ timeout: 15000 });
+  // Visible only: Next can keep the previous render mounted but hidden for a
+  // moment, and its chip would make a bare getByText ambiguous.
+  await expect(page.getByText("Type: Bug").filter({ visible: true }).first()).toBeVisible({
+    timeout: 15000,
+  });
 });
 
 test("a signed-out deep link redirects to sign-in", async ({ page }) => {
