@@ -7,6 +7,8 @@ import { z } from "zod";
 export const MAX_CALENDAR_EVENTS = 500;
 /** The panel is a staging area, not a second backlog. */
 export const MAX_UNSCHEDULED_EVENTS = 50;
+/** BR-17 — totals past this read as "10,000"; counting further buys nothing. */
+export const CALENDAR_COUNT_CAP = 10_000;
 
 /**
  * BR-12 — the widest window the calendar will answer for.

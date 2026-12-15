@@ -32,8 +32,10 @@ export interface CalendarDto {
   from: string;
   to: string;
   events: CalendarEventDto[];
-  /** Undated issues, for the drag-onto-a-day panel (BR-7). */
+  /** Issues with no due date, for the drag-onto-a-day panel (BR-7, BR-18). */
   unscheduled: CalendarEventDto[];
+  /** Undated issues matching the filter, capped at 10,000 (BR-17). */
+  unscheduledTotal: number;
   /**
    * The event cap bit (BR-12). The view says so and points at the filter rather
    * than quietly showing a subset, which is the version people misread.

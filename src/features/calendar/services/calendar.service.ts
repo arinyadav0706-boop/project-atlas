@@ -7,6 +7,7 @@ import { CalendarRepository } from "@/features/calendar/repositories/calendar.re
 import {
   MAX_CALENDAR_EVENTS,
   MAX_UNSCHEDULED_EVENTS,
+  CALENDAR_COUNT_CAP,
 } from "@/features/calendar/validation/calendar.schemas";
 import type { CalendarWindowInput } from "@/features/calendar/validation/calendar.schemas";
 import { startOfDay, toDayString } from "@/shared/lib/day";
@@ -55,7 +56,7 @@ export const CalendarService = {
     const from = startOfDay(`${window.from}T00:00:00.000Z`);
     const to = startOfDay(`${window.to}T00:00:00.000Z`);
 
-    const [eventsPlusOne, unscheduled] = await Promise.all([
+    const [eventsPlusOne, unscheduled, unscheduledCount] = await Promise.all([
       CalendarRepository.eventsInWindow(
         projectId,
         filter,
@@ -70,6 +71,7 @@ export const CalendarService = {
         predicates,
         MAX_UNSCHEDULED_EVENTS,
       ),
+      CalendarRepository.countUnscheduled(projectId, filter, predicates, CALENDAR_COUNT_CAP),
     ]);
 
     const truncated = eventsPlusOne.length > MAX_CALENDAR_EVENTS;
@@ -84,6 +86,7 @@ export const CalendarService = {
       // its own dates is an ordinary event and appears here normally.
       events: eventsPlusOne.slice(0, MAX_CALENDAR_EVENTS).map(toEvent),
       unscheduled: unscheduled.map(toEvent),
+      unscheduledTotal: Math.min(unscheduledCount, CALENDAR_COUNT_CAP),
       truncated,
       canEdit: canWriteContent(role),
     };

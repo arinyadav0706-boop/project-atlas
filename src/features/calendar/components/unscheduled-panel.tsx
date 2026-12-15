@@ -1,66 +1,113 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, GripVertical, Inbox } from "lucide-react";
-import { Button } from "@/shared/components/ui/button";
-import { Card, CardHeader } from "@/shared/components/ui/card";
-import { Input } from "@/shared/components/ui/input";
 import { cn } from "@/shared/lib/utils";
-import { IssueTypeIcon } from "@/features/issues/components/issue-meta";
-import { toDayString } from "@/shared/lib/day";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import type { DragPayload } from "@/features/calendar/hooks/use-day-drag";
 import type { CalendarEventDto } from "@/features/calendar/types/calendar.types";
 
-// Undated issues, and the two ways onto the grid (BR-7).
+// Issues with no due date, and the two ways onto the grid (BR-7, BR-18) —
+// Stitch 15's panel.
 //
 // Dragging a row onto a day is the natural gesture and it ships here — a day
 // cell is a discrete drop target, which is exactly the thing the Timeline's
 // continuous axis could not offer (28_timeline BR-12).
 //
-// The date input beside it is not a lesser fallback, it is the keyboard path:
-// a drag-only control is unusable for anyone not using a mouse, and "ships a
-// gesture, forgets the keyboard" is how a feature becomes an accessibility
-// bug.
+// The date field under each row is not a lesser fallback, it is the keyboard
+// path: a drag-only control is unusable for anyone not using a mouse, and
+// "ships a gesture, forgets the keyboard" is how a feature becomes an
+// accessibility bug.
+
+/** Rows shown before "View all" (Stitch 15). */
+const SHOWN = 4;
+
+const DAY_LABEL = { month: "short", day: "numeric", timeZone: "UTC" } as const;
+
+/** "Nov 3" for a `YYYY-MM-DD` day. */
+export function shortDay(day: string): string {
+  return new Date(`${day}T00:00:00.000Z`).toLocaleDateString("en", DAY_LABEL);
+}
+
+/** The message for a due date before the issue's start (BR-18). */
+export function beforeStartMessage(startDate: string): string {
+  return `Starts ${shortDay(startDate)} — pick that day or later.`;
+}
 
 export function UnscheduledPanel({
   items,
+  total,
   canEdit,
   dragHandlers,
   draggingId,
   onSchedule,
 }: {
   items: CalendarEventDto[];
+  /** The true count (BR-17); `items` holds at most the first 50. */
+  total: number;
   canEdit: boolean;
   dragHandlers: (payload: DragPayload) => Record<string, unknown>;
   draggingId: string | null;
   onSchedule: (event: CalendarEventDto, day: string) => void;
 }) {
-  if (items.length === 0) return null;
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, SHOWN);
 
   return (
-    <Card>
-      <CardHeader
-        icon={<Inbox />}
-        title={`Unscheduled (${items.length})`}
-        action={
-          <span className="text-micro text-muted-foreground">
-            {canEdit ? "Drag onto a day, or pick a date" : "No due date yet"}
-          </span>
-        }
-      />
-      <ul className="max-h-[320px] space-y-1 overflow-y-auto px-2 pb-3">
-        {items.map((item) => (
-          <PanelRow
-            key={item.id}
-            item={item}
-            canEdit={canEdit}
-            dragging={draggingId === item.id}
-            dragHandlers={dragHandlers}
-            onSchedule={onSchedule}
-          />
-        ))}
-      </ul>
-    </Card>
+    <aside
+      aria-labelledby="unscheduled-heading"
+      className="rounded-[14px] border border-border bg-surface p-4 shadow-card"
+    >
+      <div className="mb-1 flex items-center gap-2">
+        <h2 id="unscheduled-heading" className="text-[15px] font-semibold text-foreground">
+          Unscheduled
+        </h2>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+          {total.toLocaleString()}
+        </span>
+      </div>
+      <p className="mb-3 text-[13px] text-muted-foreground">
+        {items.length === 0
+          ? "Every issue here has a due date."
+          : canEdit
+            ? "Drag onto a day, or pick a due date."
+            : "These have no due date yet."}
+      </p>
+
+      {items.length > 0 && (
+        <ul className={cn("flex flex-col gap-2.5", expanded && "max-h-[60vh] overflow-y-auto pr-1")}>
+          {shown.map((item) => (
+            <PanelRow
+              key={item.id}
+              item={item}
+              canEdit={canEdit}
+              dragging={draggingId === item.id}
+              dragHandlers={dragHandlers}
+              onSchedule={onSchedule}
+            />
+          ))}
+        </ul>
+      )}
+
+      {items.length > 0 && (
+        <p className="mt-3 text-[12px] text-muted-foreground">
+          Showing {shown.length} of {total.toLocaleString()}
+          {items.length > SHOWN && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                {expanded ? "Show fewer" : `View all ${total.toLocaleString()} →`}
+              </button>
+            </>
+          )}
+          {expanded && items.length < total && " — narrow the filters to see the rest"}
+        </p>
+      )}
+    </aside>
   );
 }
 
@@ -77,67 +124,72 @@ function PanelRow({
   dragHandlers: (payload: DragPayload) => Record<string, unknown>;
   onSchedule: (event: CalendarEventDto, day: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [day, setDay] = useState(() => toDayString(new Date()));
+  const [day, setDay] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function pick(value: string) {
+    setDay(value);
+    setError(null);
+    // A native date field reports every keystroke as a date — typing the year
+    // passes through 0002, 0020 and 0202 on the way to 2026 — so only a whole,
+    // plausible date schedules. The picker sends one complete value.
+    const year = Number(value.slice(0, 4));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || year < 2000 || year > 2100) return;
+    if (item.startDate && value < item.startDate) {
+      setError(beforeStartMessage(item.startDate));
+      return;
+    }
+    onSchedule(item, value);
+  }
 
   return (
     <li
       className={cn(
-        "rounded-lg border border-transparent px-2 py-1.5 transition-colors hover:border-border hover:bg-muted/40",
+        "border-b border-border-subtle pb-2 last:border-b-0",
         dragging && "opacity-40",
       )}
     >
-      <div className="flex items-center gap-2">
-        {canEdit && (
-          <span
-            // A panel row has no span of its own, so there is no grab offset:
-            // the day you drop on IS the due date (BR-7).
-            {...dragHandlers({ id: item.id, grabOffsetDays: 0 })}
-            data-unscheduled-key={item.key}
-            className="shrink-0 cursor-grab text-muted-foreground/60 transition-colors hover:text-foreground active:cursor-grabbing"
-            aria-hidden
-          >
-            <GripVertical className="h-4 w-4" />
-          </span>
+      <div
+        // The whole row is the drag handle; a click on it (no travel) opens the
+        // issue, the same rule as a bar (BR-14).
+        {...(canEdit ? dragHandlers({ id: item.id, grabOffsetDays: 0 }) : {})}
+        className={cn(
+          "flex items-center gap-1.5 overflow-hidden",
+          canEdit && "cursor-grab active:cursor-grabbing",
         )}
-        <IssueTypeIcon type={item.type} className="h-3.5 w-3.5 shrink-0" />
-        <span className="shrink-0 text-micro font-medium tabular-nums text-muted-foreground">
-          {item.key}
-        </span>
-        <span className="truncate text-[13px]">{item.title}</span>
+        title={`${item.key} · ${item.title}`}
+      >
         {canEdit && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto shrink-0"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-          >
-            <CalendarPlus className="h-3.5 w-3.5" />
-            <span className="sr-only">Schedule {item.key}</span>
-          </Button>
+          <MaterialSymbol name="drag_indicator" size={16} className="text-muted-foreground" />
         )}
+        <TypeIcon type={item.type} size={16} />
+        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.key}</span>
+        <span className="truncate text-[12px] font-medium text-foreground">{item.title}</span>
       </div>
 
-      {open && canEdit && (
-        <div className="mt-2 flex items-center gap-2 pl-6">
-          <Input
+      {item.startDate && (
+        <p className="mt-1 pl-[22px] text-[11px] text-muted-foreground">
+          Starts {shortDay(item.startDate)}
+        </p>
+      )}
+
+      {canEdit && (
+        <div className="mt-1.5 pl-[22px]">
+          <input
             type="date"
             value={day}
-            onChange={(e) => setDay(e.target.value)}
-            className="h-8 w-[150px] text-[12px]"
+            min={item.startDate ?? undefined}
+            onChange={(e) => pick(e.target.value)}
             aria-label={`Due date for ${item.key}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `due-error-${item.id}` : undefined}
+            className="h-8 w-full rounded-full border border-border bg-surface-sunken px-3 text-[11px] text-foreground focus:border-accent focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           />
-          <Button
-            size="sm"
-            onClick={() => {
-              onSchedule(item, day);
-              setOpen(false);
-            }}
-            disabled={!day}
-          >
-            Schedule
-          </Button>
+          {error && (
+            <p id={`due-error-${item.id}`} role="alert" className="mt-1 text-[11px] text-danger-ink">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </li>

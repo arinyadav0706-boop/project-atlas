@@ -2,21 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Card } from "@/shared/components/ui/card";
-import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
-import { EmptyState } from "@/shared/components/ui/empty-state";
+import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
 import {
-  IssueFilterBar,
-  type ProjectOption,
-} from "@/features/saved-views/components/issue-filter-bar";
+  PILL,
+  WorkspaceFilterRow,
+  type PersonOption,
+} from "@/features/saved-views/components/workspace-filter-row";
+import { MoreFiltersPanel } from "@/features/saved-views/components/more-filters-panel";
 import {
   addDays,
   addMonths,
@@ -33,14 +33,17 @@ import {
   weekWindow,
 } from "@/features/calendar/lib/grid";
 import { CalendarGrid, EventChip } from "@/features/calendar/components/calendar-grid";
-import { UnscheduledPanel } from "@/features/calendar/components/unscheduled-panel";
+import {
+  beforeStartMessage,
+  UnscheduledPanel,
+} from "@/features/calendar/components/unscheduled-panel";
 import { useDayDrag, type DragPayload } from "@/features/calendar/hooks/use-day-drag";
 import type {
   CalendarDto,
   CalendarEventDto,
 } from "@/features/calendar/types/calendar.types";
 
-// The Calendar (29_calendar.md §5, ADR-0048).
+// The Calendar (29_calendar.md §5, ADR-0048; Stitch 15, ADR-0071).
 
 type Mode = "MONTH" | "WEEK";
 
@@ -50,16 +53,18 @@ const MODES = [
 ] as const satisfies readonly { value: Mode; label: string }[];
 
 const MONTH_LABEL = { month: "long", year: "numeric", timeZone: "UTC" } as const;
-const RANGE_LABEL = { day: "numeric", month: "short", timeZone: "UTC" } as const;
+const RANGE_START = { day: "numeric", month: "short", timeZone: "UTC" } as const;
 
 export function CalendarView({
   projectId,
-  projects,
+  people,
+  fields,
   currentUserId,
   initialFilter,
 }: {
   projectId: string;
-  projects: ProjectOption[];
+  people: PersonOption[];
+  fields: CustomFieldDefinitionDto[];
   currentUserId: string;
   initialFilter: IssueFilter;
 }) {
@@ -72,7 +77,7 @@ export function CalendarView({
   const [anchor, setAnchor] = useState<Date>(today);
   const [data, setData] = useState<CalendarDto | null>(null);
   const [loading, setLoading] = useState(true);
-  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   // Guards a slow response landing after a faster later one.
   const requestId = useRef(0);
 
@@ -154,6 +159,12 @@ export function CalendarView({
       // From the unscheduled panel: the day you drop on IS the due date, and
       // the issue stays one day long (BR-7).
       if (!span) {
+        // BR-18: a start already set is kept, so the due date may not come
+        // before it. Said here, naming the start, rather than as the API's 409.
+        if (event.startDate && day < event.startDate) {
+          toast.error(beforeStartMessage(event.startDate));
+          return;
+        }
         void commit(event, target, null);
         return;
       }
@@ -181,59 +192,64 @@ export function CalendarView({
 
   const { handlers, preview } = useDayDrag({ onDrop, onClick: onClickEvent });
 
+  // "November 2026", or "Nov 16 – 22, 2026" in week view (Stitch 15b).
   const title =
     mode === "MONTH"
       ? startOfMonth(anchor).toLocaleDateString("en", MONTH_LABEL)
-      : `${window.from.toLocaleDateString("en", RANGE_LABEL)} – ${window.to.toLocaleDateString("en", RANGE_LABEL)}`;
+      : weekTitle(window.from, window.to);
 
   const step = (dir: 1 | -1) =>
     setAnchor((a) => (mode === "MONTH" ? addMonths(a, dir) : addDays(a, dir * 7)));
 
-  const dayEvents = openDay
-    ? (data?.events ?? []).filter((e) => {
-        const span = spanOf(e);
-        if (!span) return false;
-        const d = startOfDay(`${openDay}T00:00:00.000Z`);
-        return span.start.getTime() <= d.getTime() && d.getTime() <= span.end.getTime();
-      })
-    : [];
-
   return (
-    <div className="space-y-4">
-      <IssueFilterBar
-        filter={filter}
-        onChange={setFilter}
-        projects={projects}
-        currentUserId={currentUserId}
-      />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => step(-1)} aria-label="Previous">
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => step(1)} aria-label="Next">
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setAnchor(today)}>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex items-center gap-2.5">
+          <h2 className="whitespace-nowrap text-[24px] font-semibold tracking-[-0.01em] text-foreground">
+            {title}
+          </h2>
+          <div className="ml-1 flex items-center gap-1">
+            <button type="button" onClick={() => step(-1)} aria-label="Previous" className={ROUND}>
+              <MaterialSymbol name="chevron_left" size={18} />
+            </button>
+            <button type="button" onClick={() => step(1)} aria-label="Next" className={ROUND}>
+              <MaterialSymbol name="chevron_right" size={18} />
+            </button>
+          </div>
+          <button type="button" onClick={() => setAnchor(today)} className={cn(PILL, "text-[12px]")}>
             Today
-          </Button>
+          </button>
         </div>
-        <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
 
-        <SegmentedControl
-          label="Calendar view"
-          value={mode}
-          options={MODES}
-          onChange={setMode}
-          className="ml-auto"
-        />
+        <div className="min-w-0 flex-1">
+          <WorkspaceFilterRow
+            filter={filter}
+            people={people}
+            currentUserId={currentUserId}
+            onChange={setFilter}
+            moreOpen={moreOpen}
+            onMoreOpenChange={setMoreOpen}
+            moreFilters={<MoreFiltersPanel filter={filter} fields={fields} onChange={setFilter} />}
+            end={
+              <SegmentedControl
+                label="Calendar view"
+                look="toolbar"
+                value={mode}
+                options={MODES}
+                onChange={setMode}
+              />
+            }
+          />
+        </div>
       </div>
 
       {data?.truncated && (
-        <p className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning-tint px-3 py-2 text-[12px] text-warning-ink">
-          <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
-          More issues fall in this window than the calendar draws. Narrow the filter to see
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-[20px] bg-warning-tint px-4 py-2.5 text-[12px] font-medium text-warning-ink"
+        >
+          <MaterialSymbol name="warning" size={16} />
+          More issues fall in this window than the calendar draws. Narrow the filters to see
           the rest.
         </p>
       )}
@@ -247,47 +263,45 @@ export function CalendarView({
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1">
           {loading && !data ? (
-            <Card className="space-y-2 p-4">
+            <div className="space-y-2 rounded-[14px] border border-border bg-surface p-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-16 w-full" />
               ))}
-            </Card>
-          ) : data && data.events.length === 0 && data.unscheduled.length === 0 ? (
-            <EmptyState
-              icon={<CalendarDays />}
-              title={
-                filter.assigneeId === currentUserId
-                  ? "Nothing of yours lands this month"
-                  : "Nothing scheduled here"
-              }
-              description={
-                // An empty calendar and a narrow filter look identical, and the
-                // calendar opens narrow on purpose. Say which one this is.
-                filter.assigneeId === currentUserId
-                  ? "The calendar opens on your own open work. Set Assignee to \u201cAny assignee\u201d to see the whole project, or try another month."
-                  : "No issues fall in this window. Try another month, or widen the filter."
-              }
-            />
+            </div>
           ) : (
-            <CalendarGrid
-              events={data?.events ?? []}
-              from={window.from}
-              to={window.to}
-              monthAnchor={mode === "MONTH" ? startOfMonth(anchor) : null}
-              today={today}
-              canEdit={Boolean(data?.canEdit)}
-              maxLanes={mode === "MONTH" ? MAX_LANES_PER_DAY : MAX_LANES_PER_WEEK_VIEW}
-              dragHandlers={handlers}
-              draggingId={preview?.id ?? null}
-              overDay={preview?.overDay ?? null}
-              onOpenDay={setOpenDay}
-            />
+            <>
+              {data && data.events.length === 0 && (
+                // An empty month and a narrow filter look the same; say which
+                // this is above the grid, which still shows the days.
+                <p className="mb-2 text-[12px] text-muted-foreground">
+                  {Object.keys(filter).some((k) => k !== "openOnly")
+                    ? "Nothing due in this window matches these filters."
+                    : "Nothing is due in this window. Try another month, or pick a due date for an issue on the right."}
+                </p>
+              )}
+              <CalendarGrid
+                events={data?.events ?? []}
+                from={window.from}
+                to={window.to}
+                monthAnchor={mode === "MONTH" ? startOfMonth(anchor) : null}
+                today={today}
+                canEdit={Boolean(data?.canEdit)}
+                maxLanes={mode === "MONTH" ? MAX_LANES_PER_DAY : MAX_LANES_PER_WEEK_VIEW}
+                dragHandlers={handlers}
+                draggingId={preview?.id ?? null}
+                overDay={preview?.overDay ?? null}
+                projectId={projectId}
+              />
+            </>
           )}
         </div>
 
         <div className="w-full shrink-0 xl:sticky xl:top-4 xl:w-[300px]">
           <UnscheduledPanel
+            // Remounted per response so typed dates do not outlive their rows.
+            key={data ? data.unscheduled.map((u) => `${u.id}:${u.version}`).join() : "none"}
             items={data?.unscheduled ?? []}
+            total={data?.unscheduledTotal ?? 0}
             canEdit={Boolean(data?.canEdit)}
             dragHandlers={handlers}
             draggingId={preview?.id ?? null}
@@ -309,35 +323,23 @@ export function CalendarView({
         </div>
       )}
 
-      <Dialog open={openDay !== null} onOpenChange={(o) => !o && setOpenDay(null)}>
-        <DialogContent>
-          <DialogTitle>
-            {openDay &&
-              startOfDay(`${openDay}T00:00:00.000Z`).toLocaleDateString("en", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                timeZone: "UTC",
-              })}
-          </DialogTitle>
-          <ul className="mt-3 space-y-1.5">
-            {dayEvents.map((e) => (
-              <li key={e.id}>
-                <button
-                  type="button"
-                  className="w-full text-left"
-                  onClick={() => {
-                    setOpenDay(null);
-                    router.push(`/projects/${projectId}/issues/${e.id}`);
-                  }}
-                >
-                  <EventChip event={e} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </DialogContent>
-      </Dialog>
     </div>
   );
+}
+
+const ROUND =
+  "flex size-8 items-center justify-center rounded-full border border-border bg-surface text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+/** "Nov 16 – 22, 2026"; "Nov 30 – Dec 6, 2026"; "Dec 28, 2026 – Jan 3, 2027". */
+function weekTitle(from: Date, to: Date): string {
+  const year = to.getUTCFullYear();
+  if (from.getUTCFullYear() !== year) {
+    return `${from.toLocaleDateString("en", RANGE_START)}, ${from.getUTCFullYear()} – ${to.toLocaleDateString("en", RANGE_START)}, ${year}`;
+  }
+  const start = from.toLocaleDateString("en", RANGE_START);
+  const end =
+    from.getUTCMonth() === to.getUTCMonth()
+      ? String(to.getUTCDate())
+      : to.toLocaleDateString("en", RANGE_START);
+  return `${start} – ${end}, ${year}`;
 }

@@ -90,5 +90,8 @@
  "hourglass_empty",
  "filter_list",
  "list",
- "calendar_month"
+ "calendar_month",
+ "drag_indicator",
+ "chevron_left",
+ "chevron_right"
 ]

@@ -8,6 +8,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
@@ -269,7 +270,7 @@ export function TimelineView({
         }
         end={
           <div className="flex items-center gap-2">
-            <ZoomControl value={zoom} onChange={setZoom} />
+            <SegmentedControl label="Zoom" look="toolbar" value={zoom} options={ZOOMS} onChange={setZoom} />
             <button type="button" onClick={scrollToToday} className={cn(PILL, "rounded-lg text-[12px]")}>
               Today
             </button>
@@ -463,58 +464,6 @@ export function TimelineView({
         canEdit={data?.canEdit ?? false}
         onScheduled={() => load(filter)}
       />
-    </div>
-  );
-}
-
-/**
- * Day · Week · Month, as a radio group: exactly one is on, a screen reader
- * says "2 of 3", Tab reaches it once and the arrow keys move.
- */
-function ZoomControl({ value, onChange }: { value: ZoomDto; onChange: (next: ZoomDto) => void }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  function onKeyDown(event: React.KeyboardEvent, index: number) {
-    const step =
-      event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? 1
-        : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const next = (index + step + ZOOMS.length) % ZOOMS.length;
-    onChange(ZOOMS[next]!.value);
-    refs.current[next]?.focus();
-  }
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Zoom"
-      className="flex items-center rounded-lg border border-border bg-muted p-0.5 text-[12px] font-medium text-muted-foreground"
-    >
-      {ZOOMS.map((zoom, i) => {
-        const on = zoom.value === value;
-        return (
-          <button
-            key={zoom.value}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            onClick={() => onChange(zoom.value)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-            className={cn(
-              "rounded-md px-2.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              on ? "bg-accent-tint font-semibold text-accent shadow-card" : "hover:text-foreground",
-            )}
-          >
-            {zoom.label}
-          </button>
-        );
-      })}
     </div>
   );
 }

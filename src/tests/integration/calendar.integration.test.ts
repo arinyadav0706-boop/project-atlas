@@ -121,6 +121,24 @@ describe("what the calendar returns (BR-1, BR-2)", () => {
     expect(res.unscheduled.map((e) => e.key)).toEqual(["UNDATED"]);
   });
 
+  it("puts a start-only issue in the panel with its start, and counts the panel truly (BR-17, BR-18)", async () => {
+    const s = await seed("cf");
+    await s.issue({ key: "START-ONLY", startDate: "2026-08-03" });
+    await s.issue({ key: "UNDATED" });
+    await s.issue({ key: "DATED", dueDate: "2026-08-14" });
+    await s.issue({ key: "DONE-UNDATED", status: "DONE" });
+
+    const res = await CalendarService.get(s.leadActor, s.project.id, WINDOW, {});
+    expect(res.events.map((e) => e.key)).toEqual(["DATED"]);
+    const panel = new Map(res.unscheduled.map((e) => [e.key, e.startDate]));
+    expect(panel.get("START-ONLY")).toBe("2026-08-03");
+    expect(panel.has("UNDATED")).toBe(true);
+    expect(res.unscheduledTotal).toBe(3);
+
+    const open = await CalendarService.get(s.leadActor, s.project.id, WINDOW, { openOnly: true });
+    expect(open.unscheduledTotal).toBe(2);
+  });
+
   it("sends days, not instants, on the wire (BR-11)", async () => {
     const s = await seed("cd");
     await s.issue({ key: "D-1", startDate: "2026-08-10", dueDate: "2026-08-14" });

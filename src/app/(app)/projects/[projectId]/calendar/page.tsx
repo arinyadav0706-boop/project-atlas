@@ -2,19 +2,20 @@
 export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
-import { CalendarDays } from "lucide-react";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
-import { PageHeader } from "@/shared/components/ui/page-header";
+import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { loadPageData } from "@/shared/lib/load-page-data";
 
-// Calendar (29_calendar.md §5, ADR-0048).
+// Calendar (29_calendar.md §5, ADR-0048; Stitch 15, ADR-0071).
 //
 // The grid loads client-side: it depends on the visible window, which changes
 // with a button press, and round-tripping the server for arithmetic that is
-// pure would make paging months feel like navigation.
+// pure would make paging months feel like navigation. The project header and
+// tabs come from the project layout.
 export default async function ProjectCalendarPage(props: {
   params: Promise<{ projectId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -23,23 +24,22 @@ export default async function ProjectCalendarPage(props: {
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const projects = await ProjectService.list(actor);
+  const [members, fields] = await loadPageData(() =>
+    Promise.all([
+      ProjectService.listMembers(actor, params.projectId),
+      CustomFieldService.filterable(actor),
+    ]),
+  );
 
   return (
-    <>
-      <PageHeader
-        icon={<CalendarDays />}
-        title="Calendar"
-        subtitle="What lands on which day, and what still has no date at all."
-        className="mb-5"
-      />
-      <CalendarView
-        projectId={params.projectId}
-        projects={projects.map((p) => ({ id: p.id, key: p.key, name: p.name }))}
-        currentUserId={actor.userId}
-        initialFilter={parseFilterFromParams(search)}
-      />
-    </>
+    <CalendarView
+      projectId={params.projectId}
+      // The Assignee picker lists this project's people, not the org's.
+      people={members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
+      fields={fields}
+      currentUserId={actor.userId}
+      initialFilter={parseFilterFromParams(search)}
+    />
   );
 }
 
@@ -57,7 +57,7 @@ export default async function ProjectCalendarPage(props: {
  * by quietly narrowing what the page is about.
  *
  * `openOnly` stays, because a month full of finished work is a picture of the
- * archive — and it is visible in the bar as "Open (not done)", one click from
+ * archive — and it is visible in the filter row as "Open only", one click from
  * off.
  */
 function parseFilterFromParams(

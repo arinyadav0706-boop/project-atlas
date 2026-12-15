@@ -87,12 +87,29 @@ export const CalendarRepository = {
     return prisma.issue.findMany({
       where: {
         ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
+        // BR-18: a start with no due date is still unscheduled — BR-1 keeps it
+        // off the grid, so matching `startDate: null` too left it nowhere.
         dueDate: null,
-        startDate: null,
       },
       select: eventSelect,
       orderBy: [{ rank: "asc" }, { id: "asc" }],
       take,
+    });
+  },
+
+  /** The panel's true size (BR-17). `take: cap + 1` bounds the work. */
+  countUnscheduled(
+    projectId: string,
+    filter: IssueFilter,
+    predicates: ResolvedPredicate[],
+    cap: number,
+  ) {
+    return prisma.issue.count({
+      where: {
+        ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
+        dueDate: null,
+      },
+      take: cap + 1,
     });
   },
 };
