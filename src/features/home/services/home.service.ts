@@ -8,6 +8,7 @@ import { TeamService } from "@/features/teams/services/team.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { TimesheetApprovalService } from "@/features/timesheets/services/timesheet-approval.service";
 import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
+import { HOME_PANELS, type HomePanelId } from "@/features/home/lib/home-layout";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
 import { daysBetween, startOfDay, toDayString } from "@/shared/lib/day";
 import { plainPreview } from "@/features/comments/lib/mentions";
@@ -381,6 +382,19 @@ export const HomeService = {
       }),
     ];
     return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, UPCOMING_LIMIT);
+  },
+
+  /**
+   * BR-22 / BR-26: the panels this person can have, for the Customize dialog.
+   * Team panels follow the same check that builds them; Timesheet approvals is
+   * offered to everyone, since it appears whenever something waits.
+   */
+  async availablePanels(actor: Actor): Promise<HomePanelId[]> {
+    const access = await teamAccess(actor);
+    return HOME_PANELS.filter(
+      (p) =>
+        (p !== "completedByAssignee" || access.manages || access.admin) && (p !== "teamTimesheets" || access.manages),
+    );
   },
 
   // BR-17: the caller's own queue, from the Workload module's own definitions.

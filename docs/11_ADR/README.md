@@ -74,4 +74,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0065](0065-backlog-paging-epic-groups-sprint-dialogs.md) | Backlog paging, epic groups and the sprint dialogs | Accepted |
 | [0066](0066-reports-work-flow-and-chart-motion.md) | The Work flow report, the Stitch 16 Reports page and chart motion | Accepted |
 | [0067](0067-home-panel-set-and-team-panels.md) | Home's Stitch 02 panel set, and who sees the team panels (amends 0057) | Accepted |
-| [0068](0068-customize-home-layout.md) | Customize Home: a saved layout per person (rows reorder, panels hide) | Proposed |
+| [0068](0068-customize-home-layout.md) | Customize Home: a saved layout per person (rows reorder, panels hide) | Accepted |

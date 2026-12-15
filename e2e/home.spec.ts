@@ -197,3 +197,38 @@ test("the project list shows at most four projects", async ({ page }) => {
   const cards = (await projectStrip(page)).locator('a[href^="/projects/"][href$="/issues"]');
   expect(await cards.count()).toBeLessThanOrEqual(4);
 });
+
+test("Customize moves a row and hides a panel, keeps it, and resets", async ({ page }) => {
+  // ADR-0068 / BR-26. A member, so the dialog must not offer the team panels
+  // the server would never build for them.
+  await signInAs(page, DEMO_USERS.member);
+  await openHome(page);
+  try {
+    await page.getByRole("button", { name: "Customize" }).click();
+    const dialog = page.getByRole("dialog", { name: "Customize Home" });
+    await expect(dialog.getByRole("checkbox", { name: "Workload by status" })).toBeVisible();
+    await expect(dialog.getByRole("checkbox", { name: "Completed by assignee" })).toHaveCount(0);
+    await expect(dialog.getByRole("checkbox", { name: "Team timesheets" })).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Move My work and attention up" }).click();
+    await dialog.getByRole("checkbox", { name: "My week" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+
+    // Saved on the server, not in the tab: a reload shows the same layout.
+    await page.reload();
+    await expect(panel(page, "My work")).toBeVisible({ timeout: 20000 });
+    await expect(panel(page, "My week")).toHaveCount(0);
+    const workTop = (await panel(page, "My work").boundingBox())?.y ?? 0;
+    const burnUpTop = (await panel(page, /burn-up/).boundingBox())?.y ?? 0;
+    expect(workTop).toBeLessThan(burnUpTop);
+
+    await page.getByRole("button", { name: "Customize" }).click();
+    await dialog.getByRole("button", { name: "Reset to default" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(panel(page, "My week")).toBeVisible({ timeout: 20000 });
+  } finally {
+    // Later specs sign in as this member and expect the default Home.
+    await page.request.delete("/api/home/layout");
+  }
+});

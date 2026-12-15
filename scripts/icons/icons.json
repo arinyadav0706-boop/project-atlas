@@ -83,5 +83,7 @@
  "history",
  "event_upcoming",
  "groups",
- "pending_actions"
+ "pending_actions",
+ "tune",
+ "restart_alt"
 ]

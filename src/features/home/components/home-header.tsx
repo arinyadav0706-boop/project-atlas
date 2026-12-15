@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import { sprintLine } from "@/features/home/lib/home-display";
@@ -6,7 +7,7 @@ import type { HomeSprintRef } from "@/features/home/services/home.service";
 
 // Stitch 02's header: the greeting, the date and sprint-day line, and the
 // period switch (BR-18). The switch is links, so the period is in the URL.
-// Customize arrives with 9b.
+// Customize (BR-26) sits beside it.
 
 const PERIODS: { period: HomePeriod; label: string }[] = [
   { period: "week", label: "This week" },
@@ -31,7 +32,9 @@ export function HomeHeader({
   period,
   sprint,
   hrefFor,
+  customize,
 }: {
+  customize?: ReactNode;
   name: string;
   period: HomePeriod;
   sprint: HomeSprintRef | null;
@@ -50,34 +53,37 @@ export function HomeHeader({
           {sprint ? ` · ${sprintLine(sprint, now)}` : ""}
         </p>
       </div>
-      <nav aria-label="Period" className="flex h-9 items-center rounded-full bg-muted p-1">
-        {PERIODS.map((p) => {
-          const active = p.period === period;
-          const base = "rounded-full px-3.5 py-1 text-[12.5px] transition-colors";
-          if (p.period === "sprint" && !sprint) {
+      <div className="flex flex-wrap items-center gap-3">
+        <nav aria-label="Period" className="flex h-9 items-center rounded-full bg-muted p-1">
+          {PERIODS.map((p) => {
+            const active = p.period === period;
+            const base = "rounded-full px-3.5 py-1 text-[12.5px] transition-colors";
+            if (p.period === "sprint" && !sprint) {
+              return (
+                <span key={p.period} aria-disabled="true" title="You have no issues in an active sprint" className={cn(base, "font-medium text-quiet")}>
+                  {p.label}
+                </span>
+              );
+            }
             return (
-              <span key={p.period} aria-disabled="true" title="You have no issues in an active sprint" className={cn(base, "font-medium text-quiet")}>
+              <Link
+                key={p.period}
+                href={hrefFor(p.period)}
+                scroll={false}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  base,
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  active ? "bg-surface font-semibold text-foreground shadow-card" : "font-medium text-muted-foreground hover:text-foreground",
+                )}
+              >
                 {p.label}
-              </span>
+              </Link>
             );
-          }
-          return (
-            <Link
-              key={p.period}
-              href={hrefFor(p.period)}
-              scroll={false}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                base,
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                active ? "bg-surface font-semibold text-foreground shadow-card" : "font-medium text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {p.label}
-            </Link>
-          );
-        })}
-      </nav>
+          })}
+        </nav>
+        {customize}
+      </div>
     </header>
   );
 }

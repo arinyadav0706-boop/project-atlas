@@ -1,3 +1,4 @@
+import type { HomePanelId, HomeRowId } from "@/features/home/lib/home-layout";
 import type { IssueListItemDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 import type { TimesheetApprovalQueueDto } from "@/features/timesheets/types/timesheet.types";
 import type { HomePeriod } from "@/features/home/lib/home-period";
@@ -223,4 +224,11 @@ export interface HomeDto {
   upcoming: UpcomingItemDto[];
   starredProjects: HomeProjectDto[];
   recentProjects: HomeProjectDto[];
+}
+
+/** My Home layout (ADR-0068, BR-26); the default when `customized` is false. */
+export interface HomeLayoutDto {
+  rows: HomeRowId[];
+  hidden: HomePanelId[];
+  customized: boolean;
 }

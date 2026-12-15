@@ -435,3 +435,39 @@ describe("Upcoming (BR-16)", () => {
     expect(items.map((i) => i.title)).toEqual(["Ending", "due in 3 days", "Starting"]);
   });
 });
+
+describe("Customize Home (BR-26, ADR-0068)", () => {
+  it("saves, reads back, resets by soft delete and revives the same row", async () => {
+    await reset();
+    const { actor, user } = await seed("layout");
+    const { HomeLayoutService } = await import("@/features/home/services/home-layout.service");
+
+    expect(await HomeLayoutService.get(actor)).toMatchObject({ customized: false, hidden: [] });
+
+    const rows = ["work", "summary", "sprint", "team", "projects", "activity"] as const;
+    const saved = await HomeLayoutService.save(actor, { rows: [...rows], hidden: ["myWeek"] });
+    expect(saved).toEqual({ rows: [...rows], hidden: ["myWeek"], customized: true });
+    expect(await HomeLayoutService.get(actor)).toEqual(saved);
+
+    await HomeLayoutService.reset(actor);
+    const row = await prisma.homeLayout.findUnique({ where: { userId: user.id } });
+    expect(row?.deletedAt).not.toBeNull();
+    expect(await HomeLayoutService.get(actor)).toMatchObject({ customized: false, rows: [
+      "summary", "sprint", "work", "team", "projects", "activity",
+    ] });
+
+    await HomeLayoutService.save(actor, { rows: [...rows], hidden: [] });
+    const revived = await prisma.homeLayout.findMany({ where: { userId: user.id } });
+    expect(revived).toHaveLength(1);
+    expect(revived[0]!.deletedAt).toBeNull();
+  });
+
+  it("offers the team panels only to the people BR-22 allows", async () => {
+    await reset();
+    const { actor } = await seed("layout-gate");
+    const panels = await HomeService.availablePanels(actor);
+    expect(panels).not.toContain("completedByAssignee");
+    expect(panels).not.toContain("teamTimesheets");
+    expect(panels).toContain("approvals");
+  });
+});

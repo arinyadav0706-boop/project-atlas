@@ -302,6 +302,7 @@ model User {
   managedTeams       Team[]               @relation("TeamManager")
   teamMemberships    TeamMembership[]     @relation("TeamMembershipUser")
   issueWatches       IssueWatcher[]
+  homeLayout         HomeLayout?
   recurrences        RecurringIssue[]     @relation("RecurrenceReporter")
   apiTokens          ApiToken[]           @relation("ApiTokenOwner")
   recurrenceTargets  RecurringIssue[]     @relation("RecurrenceAssignee")
@@ -1173,6 +1174,24 @@ model IssueWatcher {
   @@unique([issueId, userId])
   @@index([userId])
   @@map("issue_watchers")
+}
+
+/// A person's Home layout (ADR-0068, 02_home BR-26): row order and hidden
+/// panels as one small JSON document. Reset is a soft delete.
+model HomeLayout {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+  /// `{ rows: RowId[], hidden: PanelId[] }`, validated in the service.
+  layout Json
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?
+  updatedBy String?
+  deletedAt DateTime?
+
+  @@map("home_layouts")
 }
 
 /// The ORDERING relationship between issues (ADR-0046), as opposed to the two

@@ -22,6 +22,9 @@ import { ActivitySection } from "@/features/home/components/sections/activity-se
 import { ApprovalsCard } from "@/features/home/components/approvals-card";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeActivityTab, HomeWorkTab } from "@/features/home/types/home.types";
+import type { HomePanelId, HomeRowId } from "@/features/home/lib/home-layout";
+import { HomeLayoutService } from "@/features/home/services/home-layout.service";
+import { CustomizeHome } from "@/features/home/components/customize-home-dialog";
 
 export const metadata: Metadata = { title: "Home · EAGLES" };
 
@@ -58,47 +61,135 @@ export default async function HomePage({
   // Each control changes its own parameter and keeps the others (BR-13, BR-14).
   const tabs: Tabs = { period, work: parseWorkTab(params.work), activity: parseActivityTab(params.activity) };
 
+  // BR-26: the saved row order and hidden panels; a hidden panel is never
+  // rendered, so it is never computed. Team panels still pass BR-22 below.
+  const [layout, available] = await Promise.all([HomeLayoutService.get(actor), HomeService.availablePanels(actor)]);
+  const ctx: RowContext = {
+    actor,
+    projectIds,
+    period,
+    sprint,
+    tabs,
+    shown: (panel) => available.includes(panel) && !layout.hidden.includes(panel),
+  };
+  const nothing = available.every((panel) => !ctx.shown(panel));
+
   return (
     <div className="mx-auto flex w-full max-w-[1376px] flex-col gap-4 pb-6">
-      <HomeHeader name={firstName} period={period} sprint={sprint} hrefFor={(p) => homeHref({ ...tabs, period: p })} />
-
-      <Suspense fallback={<KpiSkeleton />}>
-        <SummarySection actor={actor} projectIds={projectIds} period={period} sprint={sprint} />
-      </Suspense>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Cell className={cn("lg:col-span-2", ROW.a)}>
-          <BurnUpSection actor={actor} sprint={sprint} />
-        </Cell>
-        <Cell className={ROW.a}>
-          <MyWeekSection actor={actor} />
-        </Cell>
-
-        <Cell className={cn("h-[400px] lg:col-span-2", ROW.b)}>
-          <MyWorkSection actor={actor} projectIds={projectIds} tab={tabs.work} hrefFor={(work) => homeHref({ ...tabs, work })} />
-        </Cell>
-        <Cell className={ROW.b}>
-          <AttentionSection actor={actor} projectIds={projectIds} />
-        </Cell>
-
-        <Suspense fallback={<SkeletonCard className={cn("lg:col-span-3", ROW.c)} />}>
-          <TeamRow actor={actor} projectIds={projectIds} period={period} sprint={sprint} />
-        </Suspense>
-
-        <Cell className={cn("lg:col-span-2", ROW.d)}>
-          <ProjectStripSection actor={actor} />
-        </Cell>
-        <Cell className={ROW.d}>
-          <UpcomingSection actor={actor} projectIds={projectIds} />
-        </Cell>
-
-        <Suspense fallback={<SkeletonCard className={cn("lg:col-span-3", ROW.e)} />}>
-          <ActivityRow actor={actor} projectIds={projectIds} tabs={tabs} />
-        </Suspense>
-      </div>
+      <HomeHeader
+        name={firstName}
+        period={period}
+        sprint={sprint}
+        hrefFor={(p) => homeHref({ ...tabs, period: p })}
+        customize={<CustomizeHome layout={layout} available={available} />}
+      />
+      {nothing ? (
+        <div className={cn(CARD, "px-6 py-12 text-center text-[13.5px] text-muted-foreground")}>
+          Every panel is hidden. Use Customize to bring some back.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {layout.rows.map((row) => (
+            <HomeRow key={row} row={row} ctx={ctx} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
+
+type RowContext = {
+  actor: Actor;
+  projectIds: string[];
+  period: HomePeriod;
+  sprint: HomeSprintRef | null;
+  tabs: Tabs;
+  shown: (panel: HomePanelId) => boolean;
+};
+
+/** One row of the layout. A panel beside a hidden one takes the whole row. */
+function HomeRow({ row, ctx }: { row: HomeRowId; ctx: RowContext }) {
+  const { actor, projectIds, period, sprint, tabs, shown } = ctx;
+  switch (row) {
+    case "summary":
+      return shown("summary") ? (
+        <div className="min-w-0 lg:col-span-3">
+          <Suspense fallback={<KpiSkeleton />}>
+            <SummarySection actor={actor} projectIds={projectIds} period={period} sprint={sprint} />
+          </Suspense>
+        </div>
+      ) : null;
+    case "sprint":
+      return (
+        <Pair
+          height={ROW.a}
+          wide={shown("burnUp") && <BurnUpSection actor={actor} sprint={sprint} />}
+          narrow={shown("myWeek") && <MyWeekSection actor={actor} />}
+        />
+      );
+    case "work":
+      return (
+        <Pair
+          height={ROW.b}
+          wideClassName="h-[400px]"
+          wide={
+            shown("myWork") && (
+              <MyWorkSection actor={actor} projectIds={projectIds} tab={tabs.work} hrefFor={(work) => homeHref({ ...tabs, work })} />
+            )
+          }
+          narrow={shown("attention") && <AttentionSection actor={actor} projectIds={projectIds} />}
+        />
+      );
+    case "team":
+      return ["statusMix", "completedByAssignee", "teamTimesheets"].some((p) => shown(p as HomePanelId)) ? (
+        <Suspense fallback={<SkeletonCard className={cn("lg:col-span-3", ROW.c)} />}>
+          <TeamRow ctx={ctx} />
+        </Suspense>
+      ) : null;
+    case "projects":
+      return (
+        <Pair
+          height={ROW.d}
+          wide={shown("projects") && <ProjectStripSection actor={actor} />}
+          narrow={shown("upcoming") && <UpcomingSection actor={actor} projectIds={projectIds} />}
+        />
+      );
+    case "activity":
+      return shown("activity") || shown("approvals") ? (
+        <Suspense fallback={<SkeletonCard className={cn("lg:col-span-3", ROW.e)} />}>
+          <ActivityRow ctx={ctx} />
+        </Suspense>
+      ) : null;
+  }
+}
+
+/** Stitch 02's wide-and-narrow pair; either one alone spans the row. */
+function Pair({
+  height,
+  wide,
+  narrow,
+  wideClassName,
+}: {
+  height: string;
+  wide: React.ReactNode;
+  narrow: React.ReactNode;
+  wideClassName?: string;
+}) {
+  const both = Boolean(wide) && Boolean(narrow);
+  return (
+    <>
+      {wide && <Cell className={cn(both ? "lg:col-span-2" : "lg:col-span-3", wideClassName, height)}>{wide}</Cell>}
+      {narrow && <Cell className={cn(!both && "lg:col-span-3", height)}>{narrow}</Cell>}
+    </>
+  );
+}
+
+/** Column spans for one to three panels sharing a row. */
+const SPANS: Record<number, string[]> = {
+  1: ["lg:col-span-3"],
+  2: ["", "lg:col-span-2"],
+  3: ["", "", ""],
+};
 
 function Cell({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
@@ -109,37 +200,36 @@ function Cell({ className, children }: { className?: string; children: React.Rea
 }
 
 /**
- * Row 4: the donut, then the team panels for the people allowed them (BR-22).
- * The service returns nothing for anyone else, and the donut takes the room.
+ * The Workload and team row: the donut, then the team panels for the people
+ * allowed them (BR-22). The service returns nothing for anyone else; a hidden
+ * panel is not asked for at all (BR-26).
  */
-async function TeamRow({
-  actor,
-  projectIds,
-  period,
-  sprint,
-}: {
-  actor: Actor;
-  projectIds: string[];
-  period: HomePeriod;
-  sprint: HomeSprintRef | null;
-}) {
+async function TeamRow({ ctx }: { ctx: RowContext }) {
+  const { actor, projectIds, period, sprint, shown } = ctx;
   const [byAssignee, team] = await Promise.all([
-    HomeService.completedByAssignee(actor, sprint),
-    HomeService.teamTimesheets(actor),
+    shown("completedByAssignee") ? HomeService.completedByAssignee(actor, sprint) : undefined,
+    shown("teamTimesheets") ? HomeService.teamTimesheets(actor) : undefined,
   ]);
-  const panels = Number(Boolean(byAssignee)) + Number(Boolean(team));
+  const panels = [
+    shown("statusMix") && "statusMix",
+    byAssignee && "completedByAssignee",
+    team && "teamTimesheets",
+  ].filter((p): p is HomePanelId => Boolean(p));
+  const span = (panel: HomePanelId) => SPANS[panels.length]![panels.indexOf(panel)];
   return (
     <>
-      <Cell className={cn(panels === 0 ? "lg:col-span-3" : "", ROW.c)}>
-        <StatusMixSection actor={actor} projectIds={projectIds} period={period} sprint={sprint} wide={panels === 0} />
-      </Cell>
+      {panels.includes("statusMix") && (
+        <Cell className={cn(span("statusMix"), ROW.c)}>
+          <StatusMixSection actor={actor} projectIds={projectIds} period={period} sprint={sprint} wide={panels.length === 1} />
+        </Cell>
+      )}
       {byAssignee && (
-        <Cell className={cn(panels === 1 && "lg:col-span-2", ROW.c)}>
+        <Cell className={cn(span("completedByAssignee"), ROW.c)}>
           <CompletedByAssigneePanel data={byAssignee} sprintName={sprint?.name ?? null} />
         </Cell>
       )}
       {team && (
-        <Cell className={cn(panels === 1 && "lg:col-span-2", ROW.c)}>
+        <Cell className={cn(span("teamTimesheets"), ROW.c)}>
           <TeamTimesheetsPanel data={team} />
         </Cell>
       )}
@@ -147,25 +237,25 @@ async function TeamRow({
   );
 }
 
-/** Row 6: Recent activity, with Approvals beside it when something waits for me (BR-25). */
-async function ActivityRow({ actor, projectIds, tabs }: { actor: Actor; projectIds: string[]; tabs: Tabs }) {
-  const approvals = await HomeService.approvals(actor);
+/** Recent activity, with Approvals beside it when something waits for me (BR-25). */
+async function ActivityRow({ ctx }: { ctx: RowContext }) {
+  const { actor, projectIds, tabs, shown } = ctx;
+  const approvals = shown("approvals") ? await HomeService.approvals(actor) : null;
   return (
-    <>
-      <Cell className={cn(approvals ? "lg:col-span-2" : "lg:col-span-3", ROW.e)}>
-        <ActivitySection
-          actor={actor}
-          projectIds={projectIds}
-          tab={tabs.activity}
-          hrefFor={(activity) => homeHref({ ...tabs, activity })}
-        />
-      </Cell>
-      {approvals && (
-        <Cell className={ROW.e}>
-          <ApprovalsCard queue={approvals} />
-        </Cell>
-      )}
-    </>
+    <Pair
+      height={ROW.e}
+      wide={
+        shown("activity") && (
+          <ActivitySection
+            actor={actor}
+            projectIds={projectIds}
+            tab={tabs.activity}
+            hrefFor={(activity) => homeHref({ ...tabs, activity })}
+          />
+        )
+      }
+      narrow={approvals && <ApprovalsCard queue={approvals} />}
+    />
   );
 }
 

@@ -1,8 +1,8 @@
 # ADR-0068: Customize Home — a saved layout per person
 
-**Status:** Proposed (2026-12-16). Built locally behind this ADR; the storage shape and the row model below wait for a founder's yes before anything is pushed.
+**Status:** Accepted (2026-12-16, Arin: "yes go ahead with 9b")
 **Date:** 2026-12-16
-**Deciders:** Founders (customize Home is one of the approved database changes, `docs/05_UI/08_Implementation_Plan.md` §8 #3); the shape below is proposed by the build
+**Deciders:** Founders (customize Home is one of the approved database changes, `docs/05_UI/08_Implementation_Plan.md` §8 #3; the row model and storage below approved 2026-12-16)
 
 ## Context
 
