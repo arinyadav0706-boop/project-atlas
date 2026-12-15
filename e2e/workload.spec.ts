@@ -1,0 +1,68 @@
+import { test, expect, type Page } from "@playwright/test";
+import { DEMO_USERS, signInAs } from "./support/session";
+
+// Workload (21_workload.md). The seed has no teams, so each test builds one
+// through the admin API. These pin behaviour, not looks, so they hold across
+// the Stitch 18–19 restyle.
+
+async function userId(page: Page, email: string): Promise<string> {
+  const res = await page.request.get(`/api/admin/users?q=${encodeURIComponent(email)}`);
+  expect(res.ok()).toBe(true);
+  const body = (await res.json()) as { data: { id: string; email: string }[] };
+  const found = body.data.find((u) => u.email === email);
+  expect(found, email).toBeTruthy();
+  return found!.id;
+}
+
+/** A team holding the lead and the member, as the admin. */
+async function makeTeam(page: Page): Promise<{ id: string; name: string; leadId: string; memberId: string }> {
+  const name = `Squad ${Date.now()}`;
+  const res = await page.request.post("/api/admin/teams", { data: { name } });
+  expect(res.ok(), `create team: ${res.status()}`).toBe(true);
+  const team = (await res.json()) as { id: string };
+  const leadId = await userId(page, DEMO_USERS.lead);
+  const memberId = await userId(page, DEMO_USERS.member);
+  for (const id of [leadId, memberId]) {
+    const add = await page.request.post(`/api/admin/teams/${team.id}/members`, { data: { userId: id } });
+    expect(add.ok(), `add member: ${add.status()}`).toBe(true);
+  }
+  return { id: team.id, name, leadId, memberId };
+}
+
+test("the overview shows the chosen team's people and switches to By week", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const team = await makeTeam(page);
+  const api = (await (await page.request.get(`/api/workload?teamId=${team.id}`)).json()) as {
+    totals: { people: number; openIssues: number; unestimated: number };
+  };
+  expect(api.totals.people).toBe(2);
+
+  await page.goto(`/workload?teamId=${team.id}`);
+  await expect(page.getByRole("heading", { name: "Workload", level: 1 })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(`${team.name} · 2 people`).first()).toBeVisible();
+  await expect(page.getByText("People", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(String(api.totals.openIssues), { exact: true }).first()).toBeVisible();
+
+  await page.getByRole("radio", { name: "By week" }).click();
+  await expect(page.getByRole("table").first()).toBeVisible();
+});
+
+test("All people lists every member and a person's link opens their row", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const team = await makeTeam(page);
+
+  await page.goto(`/workload/people?teamId=${team.id}&person=${team.memberId}`);
+  await expect(page.getByRole("heading", { name: "All people" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Kavya Iyer").first()).toBeVisible();
+  await expect(page.getByText("Ananya Reddy").first()).toBeVisible();
+  // The deep-linked person is open: their issues load, or they have none.
+  await expect(
+    page.getByText("No open issues.").or(page.locator('a[href*="/issues/"]')).first(),
+  ).toBeVisible({ timeout: 15000 });
+});
+
+test("someone who manages no team is told so", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.member);
+  await page.goto("/workload");
+  await expect(page.getByText("You don't manage a team yet")).toBeVisible({ timeout: 15000 });
+});
