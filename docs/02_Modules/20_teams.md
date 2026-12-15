@@ -1,7 +1,7 @@
 # Module 20 — Teams & Hierarchy
 
-**Status:** v1.0 (V2 Epic 2) · **ADRs:** 0031 (org/team model), 0032 (manager
-visibility) · **Enables:** Workload (Epic 3), team reports (Epic 4).
+**Status:** v1.1 (V2 Epic 2; Stitch 20, module 15, 2026-12-16) · **ADRs:** 0031 (org/team model), 0032 (manager
+visibility), 0074 (My team, Stitch 20) · **Enables:** Workload (Epic 3), team reports (Epic 4).
 
 ## Overview
 The **people axis** — teams, managers, and reporting lines — orthogonal to
@@ -26,6 +26,11 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   children are re-parented to the deleted team's parent (no orphan islands).
 - **BR-7** All writes are audited (`TEAM_CREATED/UPDATED/DELETED`,
   `TEAM_MEMBER_ADDED/REMOVED`).
+- **BR-8** **My team lists active people only** (ADR-0074). A deactivated or
+  deleted user keeps their membership row — an admin may reactivate them — but
+  is not shown as a report, the same rule Workload already applies
+  (21_workload). If every member is inactive the manager sees "Your team has no
+  members yet".
 
 ## Database (ADR-0031, DB design §2.19)
 - `Team { id, organizationId, name, managerId?, parentTeamId?, +audit, deletedAt }`
@@ -43,8 +48,17 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 ## UI
 - **Admin console → Teams**: list teams (name, manager, #members, parent);
   create/edit (name, manager select, parent select); manage members (add/remove).
-- **My Team** (sidebar, shown when the caller manages ≥1 team): read-only list of
-  reports (name, email, their team). Workload metrics arrive in Epic 3.
+- **My team** (`/my-team`, sidebar, shown when the caller manages ≥1 team;
+  Stitch 20): read-only. Header: network tile, "My team", "People who report
+  to you, across every team you manage." A search pill ("Search reports by
+  name or email…"); team chips "All teams (N) · <team> (n)" only when the
+  reports span more than one team. One table, **NAME · EMAIL · TEAM**: a
+  36px avatar and the name, the email, the team as a grey pill; sorted by
+  name. Footer "Showing 1–5 of 5", page buttons, 25/50/100 per page.
+  States: search with no match ("No team members match "zoe"."), not a
+  manager ("You don't manage a team yet", 20c), and a managed team with no
+  active members ("Your team has no members yet", not drawn — same card).
+  No metrics here: load lives on Workload.
 
 ## Acceptance Criteria
 - Admin creates a team, assigns a manager + parent, adds members → appears with
@@ -53,6 +67,9 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   them (single-team invariant holds).
 - A manager's `GET /teams/my` returns their team's members + descendants'
   members; a non-manager gets an empty set (org admins excepted).
+- A deactivated member is not in `GET /teams/my` (BR-8).
+- My team shows name, email and team per report; search narrows by name or
+  email; the team chips appear only when reports span two or more teams.
 - Deleting a team re-parents its children and detaches members; audit recorded.
 
 ## Validation

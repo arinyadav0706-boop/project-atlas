@@ -80,3 +80,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0071](0071-calendar-stitch-15.md) | The Stitch 15 Calendar: one header line, a true Unscheduled total, start-only issues (amends 0048) | Accepted |
 | [0072](0072-dashboards-stitch-17.md) | The Stitch 17 Dashboards: list sort (migration), issue age, avatars (amends 0044) | Accepted |
 | [0073](0073-workload-stitch-18-19.md) | The Stitch 18–19 Workload: a team filter for "View unestimated", All people by band (amends 0034, 0040) | Accepted |
+| [0074](0074-my-team-stitch-20.md) | The Stitch 20 My team: one table, active people only (amends 20_teams) | Accepted |
