@@ -43,10 +43,9 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await page.getByRole("link", { name: title }).click();
   await page.waitForURL(/\/issues\/.+/);
 
-  // Reporter is Kavya; assignee is empty → exactly one "Kavya Iyer" in
-  // the page body (the top bar and sidebar also show the signed-in name, and
-  // the project header shows "Lead: Kavya Iyer").
-  const names = page.getByRole("main").getByText("Kavya Iyer").filter({ hasNotText: "Lead:" });
+  // Reporter is Kavya; assignee is empty → exactly one "Kavya Iyer" in the
+  // Details card (the meta card below it names the reporter too).
+  const names = page.getByRole("region", { name: "Details" }).getByText("Kavya Iyer");
   await expect(names).toHaveCount(1, { timeout: 15000 });
 
   // --- Apply the label via the picker. ---

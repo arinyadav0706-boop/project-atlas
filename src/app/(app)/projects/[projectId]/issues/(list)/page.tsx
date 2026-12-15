@@ -7,9 +7,7 @@ import { ComponentService } from "@/features/components/services/component.servi
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { IssuesView, type IssueListData } from "@/features/issues/components/issues-view";
-import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
-import { readListExtras, type IssueListQuery } from "@/features/issues/lib/issue-list-url";
-import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { readListQuery, type IssueListQuery } from "@/features/issues/lib/issue-list-url";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 
@@ -33,7 +31,7 @@ export default async function ProjectIssuesPage(props: {
       search.append(key, v);
     }
   }
-  const query: IssueListQuery = { filter: readFilter(search), ...readListExtras(search) };
+  const query: IssueListQuery = readListQuery(search);
   const { filter, statusId, sort } = query;
 
   const [project, data, members, labels, components, epics, sprints] = await loadPageData(() =>
@@ -89,13 +87,4 @@ export default async function ProjectIssuesPage(props: {
       canWrite={canWrite}
     />
   );
-}
-
-/** A malformed value (`?type=FOO`) opens the list unfiltered, not an error page. */
-function readFilter(search: URLSearchParams): IssueFilter {
-  try {
-    return parseIssueFilter(search);
-  } catch {
-    return {};
-  }
 }

@@ -184,8 +184,8 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 
 **Module 5, started 2026-12-15.** Founder decisions the same day: the Activity tab reads the audit log by a new `issueId` column (ADR-0061), and the previous and next arrows walk the list the issue was opened from (04_issues BR-14). Files on comments follow ADR-0062. Docs: 04_issues v1.3 (BR-13 to BR-15), 08_comments v2.2 (BR-10), 09_attachments v2.1 (BR-7), 34_code_integration v1.2 (BR-16 to BR-18). Built in this order, each step tested before the next:
 
-1. **Backend.** One migration (`audit_logs.issueId` with backfill, `attachments.commentId`); record the edits not recorded so far; the activity, neighbours, code-links summary and paged list endpoints; sprint and start date in the detail; pipeline status on merge requests and commits; code links no longer mark the issue viewed.
-2. **Issue page (11)**, ported from Stitch, with sections shared with the drawer.
+1. ✅ **Backend** (2026-12-15: 1,474 unit and 460 integration tests pass). One migration (`audit_logs.issueId` with backfill, `attachments.commentId`); record the edits not recorded so far; the activity, neighbours, code-links summary and paged list endpoints; sprint and start date in the detail; pipeline status on merge requests and commits; code links no longer mark the issue viewed.
+2. ✅ **Issue page (11)**, ported from Stitch, with sections shared with the drawer (2026-12-15: 1,499 unit and 460 integration tests pass; all 89 browser tests pass in two full runs, the one flaky create-issue test since fixed, and the issue-page specs pass after the review fixes). Edits on the page queue behind one another so each sends the latest version. Departures from Stitch are UI-54; the phone top bar is UI-55.
 3. **Drawer (10, 10b, 10c, 10d)**, opened from Board, Backlog and the Issues pages.
 4. **View all development (11b).**
 

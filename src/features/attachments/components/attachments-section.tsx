@@ -2,7 +2,13 @@
 
 import { useRef, useState } from "react";
 import { toast } from "@/shared/lib/toast";
-import { Paperclip, Download, Trash2, Upload } from "lucide-react";
+import { Download, FileText, ImageIcon, Trash2 } from "lucide-react";
+import { cn } from "@/shared/lib/utils";
+import {
+  formatBytes,
+  SECTION_ACTION,
+  SectionLabel,
+} from "@/features/issues/components/detail/detail-ui";
 import type {
   AttachmentDto,
   AttachmentListDto,
@@ -11,7 +17,10 @@ import type {
 // The Attachments panel on an issue (09_attachments.md). File picker + drag-drop
 // upload, a bounded list, and RBAC-gated download/delete. Bytes never touch a
 // public URL — download goes through the proxy route (ADR-0017). Bulk upload,
-// previews, and versioning are documented seams, not built here.
+// previews, and versioning are documented seams, not built here. Drawn as
+// Stitch 11's tiles.
+
+const SHOWN = 4;
 export function AttachmentsSection({
   issueId,
   initial,
@@ -22,6 +31,7 @@ export function AttachmentsSection({
   const [items, setItems] = useState<AttachmentDto[]>(initial.items);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const canUpload = initial.canUpload;
   const maxBytes = initial.maxUploadBytes;
@@ -76,50 +86,54 @@ export function AttachmentsSection({
     }
   }
 
+  // 04_issues BR-15: four tiles, the rest behind "View all".
+  const shown = expanded ? items : items.slice(0, SHOWN);
+
   return (
-    <section className="mt-8">
-      <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        <Paperclip className="h-4 w-4" />
-        Attachments{items.length > 0 && ` (${items.length})`}
-      </h2>
-
-      <div className="flex flex-col gap-2">
-        {items.length === 0 && (
-          <p className="text-sm text-muted-foreground">No files attached.</p>
-        )}
-        {items.map((att) => (
-          <AttachmentRow key={att.id} attachment={att} onDelete={() => remove(att.id)} />
-        ))}
-      </div>
-
-      {canUpload && (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            if (e.dataTransfer.files.length) void uploadFiles(e.dataTransfer.files);
-          }}
-          className={`mt-4 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors ${
-            dragOver ? "border-accent bg-accent/10" : "border-border"
-          }`}
-        >
-          <Upload className="h-5 w-5 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            Drag files here, or{" "}
+    <section
+      aria-labelledby="attachments-heading"
+      onDragOver={(e) => {
+        if (!canUpload) return;
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        if (!canUpload) return;
+        e.preventDefault();
+        setDragOver(false);
+        if (e.dataTransfer.files.length) void uploadFiles(e.dataTransfer.files);
+      }}
+      className={cn(
+        "-m-2 flex flex-col gap-3 rounded-xl p-2 transition-colors",
+        dragOver && "bg-accent-tint ring-2 ring-accent/40",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <SectionLabel>
+          <span id="attachments-heading">Attachments</span>
+          {items.length > 0 && <span className="tabular-nums"> {items.length}</span>}
+        </SectionLabel>
+        <div className="flex items-center gap-3">
+          {uploading && <span className="text-[12px] text-muted-foreground">Uploading…</span>}
+          {items.length > SHOWN && (
+            <button type="button" className={SECTION_ACTION} onClick={() => setExpanded((e) => !e)}>
+              {expanded ? "Show fewer" : `View all ${items.length} files`}
+            </button>
+          )}
+          {/* Not in Stitch 11, which draws only the files: without it the
+              page would have no way to add one. Drop works on the section. */}
+          {canUpload && (
             <button
               type="button"
+              className={SECTION_ACTION}
+              disabled={uploading}
               onClick={() => inputRef.current?.click()}
-              className="font-medium text-foreground underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title={`Or drop files here. Up to ${maxMb} MB each.`}
             >
-              browse
+              + Add file
             </button>
-          </p>
-          <p className="text-xs text-muted-foreground">Up to {maxMb} MB each.</p>
+          )}
           <input
             ref={inputRef}
             type="file"
@@ -130,52 +144,66 @@ export function AttachmentsSection({
               if (e.target.files?.length) void uploadFiles(e.target.files);
             }}
           />
-          {uploading && <p className="text-xs text-muted-foreground">Uploading…</p>}
         </div>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">
+          No files attached.{canUpload && " Drop files here, or use Add file."}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {shown.map((att) => (
+            <AttachmentTile key={att.id} attachment={att} onDelete={() => remove(att.id)} />
+          ))}
+        </ul>
       )}
     </section>
   );
 }
 
-function AttachmentRow({
+function AttachmentTile({
   attachment,
   onDelete,
 }: {
   attachment: AttachmentDto;
   onDelete: () => void;
 }) {
+  const Icon = attachment.mimeType.startsWith("image/") ? ImageIcon : FileText;
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-background px-3 py-2">
-      <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{attachment.fileName}</p>
-        <p className="text-xs text-muted-foreground">
-          {formatBytes(attachment.sizeBytes)} · {attachment.uploadedBy.name}
-        </p>
+    <li className="group/file flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-muted-foreground">
+          <Icon className="size-[18px]" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-semibold text-foreground" title={attachment.fileName}>
+            {attachment.fileName}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {formatBytes(attachment.sizeBytes)} · {attachment.uploadedBy.name}
+          </p>
+        </div>
       </div>
-      <a
-        href={attachment.downloadUrl}
-        className="rounded-md p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        aria-label={`Download ${attachment.fileName}`}
-      >
-        <Download className="h-4 w-4" />
-      </a>
-      {attachment.canDelete && (
-        <button
-          type="button"
-          onClick={onDelete}
-          className="rounded-md p-1.5 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          aria-label={`Delete ${attachment.fileName}`}
+      <div className="flex shrink-0 items-center">
+        <a
+          href={attachment.downloadUrl}
+          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          aria-label={`Download ${attachment.fileName}`}
         >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      )}
-    </div>
+          <Download className="size-4" />
+        </a>
+        {attachment.canDelete && (
+          <button
+            type="button"
+            onClick={onDelete}
+            className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/file:opacity-100"
+            aria-label={`Delete ${attachment.fileName}`}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        )}
+      </div>
+    </li>
   );
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

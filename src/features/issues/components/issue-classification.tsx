@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { forwardRef, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { Plus, Tag, Boxes } from "lucide-react";
@@ -17,6 +17,7 @@ import type {
   ComponentDto,
   ComponentListDto,
 } from "@/features/components/types/component.types";
+import { DetailRow } from "@/features/issues/components/detail/detail-ui";
 
 // Labels + components on the issue detail (17_labels.md, 18_components.md).
 // Both are chip lists with an add-dropdown. Labels can be created inline by any
@@ -37,7 +38,10 @@ export function IssueClassification({
   labelCatalog,
   initialComponents,
   componentCatalog,
+  variant = "stack",
 }: {
+  /** `rows`: two rows of the issue page's Details card (Stitch 11). */
+  variant?: "stack" | "rows";
   issueId: string;
   canWrite: boolean;
   initialLabels: LabelDto[];
@@ -133,35 +137,25 @@ export function IssueClassification({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Labels */}
-      <div>
-        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <Tag className="h-3.5 w-3.5" /> Labels
-        </div>
+    <Wrap variant={variant}>
+      <Field variant={variant} label="Labels" icon={<Tag className="h-3.5 w-3.5" />}>
         <div className="flex flex-wrap items-center gap-1.5">
           {labels.map((label) => (
             <LabelChip
               key={label.id}
               label={label}
+              flat={variant === "rows"}
               removable={canWrite}
               onRemove={() => toggleLabel(label.id)}
             />
           ))}
-          {labels.length === 0 && !canWrite && (
-            <span className="text-sm text-muted-foreground">None</span>
+          {labels.length === 0 && (!canWrite || variant === "rows") && (
+            <span className="text-[13px] text-muted-foreground">None</span>
           )}
           {canWrite && (
             <DropdownMenu onOpenChange={(o) => !o && setQuery("")}>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-6 gap-1 px-2 text-xs"
-                  aria-label="Add label"
-                >
-                  <Plus className="h-3 w-3" /> Add
-                </Button>
+                <AddButton variant={variant} label="Add label" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-60">
                 <input
@@ -219,36 +213,26 @@ export function IssueClassification({
             </DropdownMenu>
           )}
         </div>
-      </div>
+      </Field>
 
-      {/* Components */}
-      <div>
-        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <Boxes className="h-3.5 w-3.5" /> Components
-        </div>
+      <Field variant={variant} label="Components" icon={<Boxes className="h-3.5 w-3.5" />}>
         <div className="flex flex-wrap items-center gap-1.5">
           {components.map((component) => (
             <ComponentChip
               key={component.id}
               component={component}
+              flat={variant === "rows"}
               removable={canWrite}
               onRemove={() => toggleComponent(component.id)}
             />
           ))}
-          {components.length === 0 && !canWrite && (
-            <span className="text-sm text-muted-foreground">None</span>
+          {components.length === 0 && (!canWrite || variant === "rows") && (
+            <span className="text-[13px] text-muted-foreground">None</span>
           )}
           {canWrite && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-6 gap-1 px-2 text-xs"
-                  aria-label="Add component"
-                >
-                  <Plus className="h-3 w-3" /> Add
-                </Button>
+                <AddButton variant={variant} label="Add component" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-60">
                 <div className="max-h-56 overflow-y-auto">
@@ -277,24 +261,99 @@ export function IssueClassification({
             </DropdownMenu>
           )}
         </div>
+      </Field>
+    </Wrap>
+  );
+}
+
+type Variant = "stack" | "rows";
+
+function Wrap({ variant, children }: { variant: Variant; children: React.ReactNode }) {
+  return variant === "rows" ? <>{children}</> : <div className="space-y-4">{children}</div>;
+}
+
+function Field({
+  variant,
+  label,
+  icon,
+  children,
+}: {
+  variant: Variant;
+  label: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  if (variant === "rows") {
+    return (
+      <DetailRow label={label} align="start">
+        {children}
+      </DetailRow>
+    );
+  }
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {icon} {label}
       </div>
+      {children}
     </div>
   );
 }
 
+// forwardRef: Radix's trigger hands its ref and handlers to this button.
+const AddButton = forwardRef<
+  HTMLButtonElement,
+  { variant: Variant; label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>
+>(function AddButton({ variant, label, ...props }, ref) {
+  if (variant === "rows") {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        aria-label={label}
+        {...props}
+        className="flex size-[22px] items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken"
+      >
+        <Plus className="size-3.5" />
+      </button>
+    );
+  }
+  return (
+    <Button
+      ref={ref}
+      variant="outline"
+      size="sm"
+      className="h-6 gap-1 px-2 text-xs"
+      aria-label={label}
+      {...props}
+    >
+      <Plus className="h-3 w-3" /> Add
+    </Button>
+  );
+});
+
 function LabelChip({
   label,
+  flat,
   removable,
   onRemove,
 }: {
+  /** Stitch 11's grey chip, the label's colour kept as a dot. */
+  flat: boolean;
   label: LabelDto;
   removable: boolean;
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
+    <span
+      className={
+        flat
+          ? "inline-flex items-center gap-1 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-soft"
+          : "inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"
+      }
+    >
       <span
-        className="h-2.5 w-2.5 rounded-full"
+        className={flat ? "h-2 w-2 rounded-full" : "h-2.5 w-2.5 rounded-full"}
         style={{ backgroundColor: label.color }}
       />
       {label.name}
@@ -314,15 +373,23 @@ function LabelChip({
 
 function ComponentChip({
   component,
+  flat,
   removable,
   onRemove,
 }: {
+  flat: boolean;
   component: ComponentDto;
   removable: boolean;
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
+    <span
+      className={
+        flat
+          ? "inline-flex items-center gap-1 text-[13px] font-medium text-foreground"
+          : "inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs"
+      }
+    >
       {component.name}
       {removable && (
         <button

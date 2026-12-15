@@ -73,8 +73,12 @@ export function IssueGroup({
   onPageSize,
   onViewAll,
   thisYear,
+  listSearch,
 }: {
   projectId: string;
+  /** The list's query string, carried into each issue link so the issue
+   *  page's arrows walk this same list (04_issues BR-14). */
+  listSearch: string;
   /** Null when the list is not grouped: rows only, no header. */
   status: WorkflowStatusDto | null;
   state: GroupState;
@@ -160,6 +164,7 @@ export function IssueGroup({
                 selected={selected.has(item.id)}
                 onSelect={onSelect}
                 thisYear={thisYear}
+                listSearch={listSearch}
               />
             ))}
           </div>
@@ -348,8 +353,10 @@ function IssueRow({
   selected,
   onSelect,
   thisYear,
+  listSearch,
 }: {
   projectId: string;
+  listSearch: string;
   item: IssueListItemDto;
   selectable: boolean;
   selected: boolean;
@@ -357,7 +364,7 @@ function IssueRow({
   thisYear: number;
 }) {
   const router = useRouter();
-  const href = `/projects/${projectId}/issues/${item.id}`;
+  const href = `/projects/${projectId}/issues/${item.id}${listSearch}`;
   const labels = item.labels ?? [];
   return (
     <div

@@ -2,6 +2,7 @@
 
 import { SessionProvider } from "next-auth/react";
 import { BreadcrumbProvider } from "@/shared/components/app-shell/breadcrumb";
+import { TopBarSlotProvider } from "@/shared/components/app-shell/top-bar-slot";
 
 // Client-side session context for the authenticated app shell. It lets the
 // Profile screen call useSession().update({}) after a save so the top-bar name and
@@ -10,7 +11,9 @@ import { BreadcrumbProvider } from "@/shared/components/app-shell/breadcrumb";
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <BreadcrumbProvider>{children}</BreadcrumbProvider>
+      <BreadcrumbProvider>
+        <TopBarSlotProvider>{children}</TopBarSlotProvider>
+      </BreadcrumbProvider>
     </SessionProvider>
   );
 }

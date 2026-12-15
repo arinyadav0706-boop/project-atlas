@@ -41,11 +41,12 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   await kavya.getByRole("link", { name: title }).click();
   await kavya.waitForURL(/\/issues\/.+/);
 
-  await kavya.getByRole("button", { name: /edit issue/i }).click();
-  await kavya.locator("#edit-assignee").click();
-  await kavya.getByRole("option", { name: /Aditi Sharma/i }).click();
-  await kavya.getByRole("dialog").getByRole("button", { name: /save changes/i }).click();
-  await expect(kavya.getByRole("dialog")).toHaveCount(0, { timeout: 15000 });
+  // Assigned from the Details card's picker (Stitch 11).
+  await kavya.getByRole("button", { name: "Change assignee" }).click();
+  await kavya.getByRole("menuitem", { name: /Aditi Sharma/i }).click();
+  await expect(
+    kavya.getByRole("region", { name: "Details" }).getByText("Aditi Sharma"),
+  ).toBeVisible({ timeout: 15000 });
 
   // --- Aditi sees the notification. ---
   const aditiCtx = await browser.newContext();

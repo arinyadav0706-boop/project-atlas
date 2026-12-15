@@ -17,6 +17,7 @@ import type { ProjectDto } from "@/features/projects/types/project.types";
 // Create issue pill, then the underline tabs.
 
 const STACK = 5;
+const ISSUE_PAGE = /^\/projects\/[^/]+\/issues\/[^/]+/;
 
 export interface HeaderMember {
   userId: string;
@@ -38,6 +39,10 @@ export function ProjectHeader({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  // Stitch 11 and 11b give an issue's own page no project head: its breadcrumb
+  // names the project, and the page needs the height.
+  if (ISSUE_PAGE.test(pathname)) return null;
   const subtitle = [project.description, leadName && `Lead: ${leadName}`]
     .filter(Boolean)
     .join(" · ");

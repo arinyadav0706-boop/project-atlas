@@ -11,7 +11,14 @@ const minutes = z
   .min(1, "Duration must be at least 1 minute.")
   .max(1440, "A single log can't exceed 24 hours (1440 min).");
 
-const note = z.string().trim().max(1000, "Note is too long (max 1000).").optional();
+// Exported so the form's counter shows the same limit the server enforces.
+export const WORK_LOG_NOTE_MAX = 1000;
+
+const note = z
+  .string()
+  .trim()
+  .max(WORK_LOG_NOTE_MAX, `Note is too long (max ${WORK_LOG_NOTE_MAX}).`)
+  .optional();
 
 // YYYY-MM-DD, and never in the future (you can't log work you haven't done).
 // String compare against today's UTC date is timezone-stable for date-only.
@@ -19,7 +26,10 @@ const workDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date (YYYY-MM-DD).")
   .refine((d) => !Number.isNaN(Date.parse(d)), "Use a valid date.")
-  .refine((d) => d <= new Date().toISOString().slice(0, 10), "Date can't be in the future.");
+  .refine(
+    (d) => d <= new Date().toISOString().slice(0, 10),
+    "Date can't be in the future.",
+  );
 
 export const createWorkLogSchema = z.object({
   minutes,

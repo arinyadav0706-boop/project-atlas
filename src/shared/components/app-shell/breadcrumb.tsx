@@ -12,6 +12,8 @@ import { pageLabel } from "./nav-items";
 export interface Crumb {
   label: string;
   href?: string;
+  /** An issue key, drawn as Stitch 11's mono chip. */
+  issueKey?: boolean;
 }
 
 type Store = { crumbs: Crumb[] | null; setCrumbs: (crumbs: Crumb[] | null) => void };
@@ -40,8 +42,9 @@ export function TopBarBreadcrumb() {
   const pathname = usePathname();
   const { crumbs } = useContext(BreadcrumbContext);
   const items = crumbs ?? [{ label: pageLabel(pathname) }];
+  // Gives way slower than the search box beside it (top-bar.tsx).
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0">
+    <nav aria-label="Breadcrumb" className="min-w-0 md:shrink-[0.25]">
       <ol className="flex items-center gap-2 text-sm">
         {items.map((crumb, index) => {
           const last = index === items.length - 1;
@@ -55,7 +58,14 @@ export function TopBarBreadcrumb() {
                   /
                 </span>
               )}
-              {last || !crumb.href ? (
+              {crumb.issueKey ? (
+                <span
+                  className="shrink-0 rounded-[6px] bg-accent-tint px-2 py-0.5 font-mono text-[12px] font-semibold text-accent"
+                  aria-current={last ? "page" : undefined}
+                >
+                  {crumb.label}
+                </span>
+              ) : last || !crumb.href ? (
                 <span
                   className={
                     last

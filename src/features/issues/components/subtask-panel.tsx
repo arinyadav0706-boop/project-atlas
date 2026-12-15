@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, CornerDownRight, Plus, SlidersHorizontal } from "lucide-react";
+import { Check, SlidersHorizontal } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -18,7 +18,9 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { StatusSwatch } from "@/features/workflow/components/status-swatch";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
-import { StatusDot, statusLabel } from "@/features/issues/components/issue-meta";
+import { statusPillClass } from "@/features/issues/components/issue-list-parts";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { SECTION_ACTION, SectionLabel } from "@/features/issues/components/detail/detail-ui";
 import { MAX_SUBTASKS_PER_PARENT } from "@/features/issues/validation/issue.schemas";
 import { CreateSubtaskDialog } from "@/features/issues/components/create-subtask-dialog";
 import type {
@@ -26,7 +28,10 @@ import type {
   SubtaskProgressDto,
 } from "@/features/issues/types/issue.types";
 
-// The Subtasks panel on a parent's detail page (26_subtasks.md §5).
+// The Subtasks table on a parent's page and drawer (26_subtasks.md §5, Stitch 11).
+
+/** 04_issues BR-15: at most five rows, then "View all". */
+const SHOWN = 5;
 //
 // Breaking work down happens while you are reading the parent, so adding one is
 // a single inline field, not a modal — a dialog for one text input is exactly
@@ -61,6 +66,7 @@ export function SubtaskPanel({
   const [adding, setAdding] = useState(false);
   const [fullFormOpen, setFullFormOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
 
   const atCap = subtasks.length >= MAX_SUBTASKS_PER_PARENT;
 
@@ -98,148 +104,207 @@ export function SubtaskPanel({
     }
   }
 
+  const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
+  // BR-15: a bounded part, then "View all N subtasks" on the Issues page.
+  const shown = subtasks.slice(0, SHOWN);
+  const grid = "grid grid-cols-[44px_72px_minmax(0,1fr)_110px_140px] items-center";
+
   return (
-    <div className="rounded-2xl border border-border bg-background p-5 shadow-card">
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <CornerDownRight className="h-3.5 w-3.5" />
-          Subtasks
-        </h2>
-        {progress.total > 0 && (
-          <>
-            <span className="text-[12px] tabular-nums text-muted-foreground">
-              {progress.done} of {progress.total} done
-            </span>
-            {/* Minutes roll up, points never do (BR-6/BR-11) — a 5-point story
-                split into a 3 and a 2 would make velocity read 10. */}
-            {progress.estimateMinutes !== null && (
-              <span className="text-[12px] tabular-nums text-muted-foreground">
-                · {formatHours(progress.estimateMinutes)} estimated in total
+    <section aria-labelledby="subtasks-heading" className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <SectionLabel>
+            <span id="subtasks-heading">Subtasks</span>
+            {progress.total > 0 && (
+              <span className="tabular-nums">
+                {" "}
+                {progress.done}/{progress.total}
               </span>
             )}
-            <ProgressBar done={progress.done} total={progress.total} />
-          </>
+          </SectionLabel>
+          {progress.total > 0 && (
+            // Stitch's #40C057 is 2.6:1 on white; text takes the ink shade.
+            <span className="text-[11px] font-semibold tabular-nums text-success-ink">{pct}%</span>
+          )}
+          {/* Minutes roll up, points never do (BR-6/BR-11): a 5-point story
+              split into a 3 and a 2 would make velocity read 10. */}
+          {progress.estimateMinutes !== null && (
+            <span className="text-[11px] tabular-nums text-muted-foreground">
+              · {formatHours(progress.estimateMinutes)} estimated in total
+            </span>
+          )}
+        </div>
+        {subtasks.length > SHOWN && (
+          <Link
+            href={`/projects/${projectId}/issues?parentId=${parentId}&group=none`}
+            className={SECTION_ACTION}
+          >
+            View all {subtasks.length} subtasks
+          </Link>
         )}
       </div>
 
-      {subtasks.length > 0 && (
-        <ul className="mb-3 divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
-          {subtasks.map((subtask) => (
-            <li
-              key={subtask.id}
-              className="flex items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/40"
+      {progress.total > 0 && <ProgressBar done={progress.done} total={progress.total} />}
+
+      <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        {subtasks.length > 0 && (
+          <>
+            <div
+              className={cn(
+                grid,
+                "border-b border-border bg-surface-sunken px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
+              )}
             >
-              <Link
-                href={`/projects/${projectId}/issues/${subtask.id}`}
-                className="flex min-w-0 flex-1 items-center gap-2 text-sm focus-visible:outline-none focus-visible:underline"
-              >
-                <span className="shrink-0 font-mono text-micro text-muted-foreground">
-                  {subtask.key}
-                </span>
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-foreground",
-                    // Struck through when done: at a glance the panel should
-                    // read as a checklist, which is the one thing a lightweight
-                    // subtask model gets right.
-                    subtask.status === "DONE" && "text-muted-foreground line-through",
-                  )}
+              <span>Type</span>
+              <span>Key</span>
+              <span>Title</span>
+              <span>Status</span>
+              <span className="text-right">Assignee</span>
+            </div>
+            <ul>
+              {shown.map((subtask) => (
+                <li
+                  key={subtask.id}
+                  className={cn(grid, "border-b border-muted px-3.5 py-2.5 text-[13px]")}
                 >
-                  {subtask.title}
-                </span>
-              </Link>
-
-              {subtask.assignee && (
-                <UserAvatar name={subtask.assignee.name} src={subtask.assignee.avatarUrl} className="size-6 shrink-0" title={subtask.assignee.name} alt={subtask.assignee.name} />
-              )}
-
-              {canEdit ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={busyId === subtask.id}
-                      aria-label={`Status of ${subtask.key}`}
-                      className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-micro text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
-                    >
-                      <StatusSwatch color={subtask.workflowStatus.color} />
-                      {subtask.workflowStatus.name}
-                      <ChevronDown className="h-3 w-3" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-[180px]">
-                    {statuses.map((s) => (
-                      <DropdownMenuItem
-                        key={s.id}
-                        onSelect={() => setStatus(subtask, s)}
-                        className="flex items-center gap-2"
-                      >
-                        <StatusSwatch color={s.color} />
-                        {s.name}
-                        {s.id === subtask.workflowStatus.id && (
-                          <Check className="ml-auto h-3.5 w-3.5 text-accent" />
+                  <span className="flex items-center text-cat-cyan-ink">
+                    <MaterialSymbol name="subdirectory_arrow_right:opsz=24" size={16} />
+                    <span className="sr-only">Subtask</span>
+                  </span>
+                  <span className="font-mono text-[12px] font-medium text-muted-foreground">
+                    {subtask.key}
+                  </span>
+                  <Link
+                    href={`/projects/${projectId}/issues/${subtask.id}`}
+                    className={cn(
+                      "truncate pr-3 font-medium text-foreground hover:text-accent focus-visible:underline focus-visible:outline-none",
+                      // Struck through when done, so the table reads as a checklist.
+                      subtask.status === "DONE" && "text-muted-foreground line-through",
+                    )}
+                  >
+                    {subtask.title}
+                  </Link>
+                  <div>
+                    {canEdit ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            disabled={busyId === subtask.id}
+                            aria-label={`Status of ${subtask.key}`}
+                            className={cn(
+                              "inline-flex max-w-full items-center gap-1 truncate rounded-[6px] px-2 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50",
+                              statusPillClass(subtask.workflowStatus.color),
+                            )}
+                          >
+                            <span className="truncate">{subtask.workflowStatus.name}</span>
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className="w-[180px]">
+                          {statuses.map((s) => (
+                            <DropdownMenuItem
+                              key={s.id}
+                              onSelect={() => setStatus(subtask, s)}
+                              className="flex items-center gap-2"
+                            >
+                              <StatusSwatch color={s.color} />
+                              {s.name}
+                              {s.id === subtask.workflowStatus.id && (
+                                <Check className="ml-auto h-3.5 w-3.5 text-accent" />
+                              )}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      <span
+                        className={cn(
+                          "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+                          statusPillClass(subtask.workflowStatus.color),
                         )}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <span className="flex shrink-0 items-center gap-1.5 px-2 text-micro text-muted-foreground">
-                  <StatusDot status={subtask.status} />
-                  {statusLabel(subtask.status)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                      >
+                        {subtask.workflowStatus.name}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex min-w-0 items-center justify-end gap-1.5">
+                    {subtask.assignee ? (
+                      <>
+                        <UserAvatar
+                          name={subtask.assignee.name}
+                          src={subtask.assignee.avatarUrl}
+                          className="size-[22px] text-[10px]"
+                        />
+                        <span className="truncate text-[12px] text-foreground-soft">
+                          {subtask.assignee.name}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[12px] text-muted-foreground">Unassigned</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
-      {canEdit ? (
-        atCap ? (
-          <p className="text-[13px] text-muted-foreground">
-            This issue has the maximum of {MAX_SUBTASKS_PER_PARENT} subtasks. Anything
-            more belongs in its own issue.
-          </p>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Input
-              value={title}
-              placeholder="Add a subtask…"
-              maxLength={200}
-              aria-label="New subtask title"
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void add();
-              }}
-            />
-            <Button
-              size="sm"
-              onClick={add}
-              loading={adding}
-              disabled={title.trim().length === 0}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add
-            </Button>
-            {/* The full form, for when a title is not the whole thought —
-                a description, an owner, an estimate. Whatever is already typed
-                above carries into it, so switching costs nothing. */}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setFullFormOpen(true)}
-              title="Add a subtask with a description, assignee and estimate"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              More options
-            </Button>
-          </div>
-        )
-      ) : (
-        subtasks.length === 0 && (
-          <p className="text-sm italic text-muted-foreground">No subtasks.</p>
-        )
-      )}
+        <div className="px-3.5 py-2.5">
+          {canEdit ? (
+            atCap ? (
+              <p className="text-[13px] text-muted-foreground">
+                This issue has the maximum of {MAX_SUBTASKS_PER_PARENT} subtasks. Anything
+                more belongs in its own issue.
+              </p>
+            ) : composing ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  autoFocus
+                  value={title}
+                  placeholder="Add a subtask…"
+                  maxLength={200}
+                  aria-label="New subtask title"
+                  className="h-8"
+                  onChange={(e) => setTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void add();
+                    if (e.key === "Escape") {
+                      setTitle("");
+                      setComposing(false);
+                    }
+                  }}
+                />
+                <Button size="sm" onClick={add} loading={adding} disabled={title.trim().length === 0}>
+                  Add
+                </Button>
+                {/* The full form, for when a title is not the whole thought.
+                    Whatever is typed carries into it, so switching costs nothing. */}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setFullFormOpen(true)}
+                  title="Add a subtask with a description, assignee and estimate"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  More options
+                </Button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setComposing(true)}
+                className="rounded text-[13px] font-semibold text-accent hover:text-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                + Create subtask
+              </button>
+            )
+          ) : (
+            subtasks.length === 0 && (
+              <p className="text-[13px] text-muted-foreground">No subtasks.</p>
+            )
+          )}
+        </div>
+      </div>
 
       <CreateSubtaskDialog
         parentId={parentId}
@@ -248,9 +313,12 @@ export function SubtaskPanel({
         open={fullFormOpen}
         onOpenChange={setFullFormOpen}
         initialTitle={title}
-        onCreated={() => setTitle("")}
+        onCreated={() => {
+          setTitle("");
+          setComposing(false);
+        }}
       />
-    </div>
+    </section>
   );
 }
 
@@ -258,7 +326,7 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div
-      className="ml-auto h-1.5 w-28 overflow-hidden rounded-full bg-muted"
+      className="h-[5px] w-full overflow-hidden rounded-full bg-border"
       role="progressbar"
       aria-valuenow={pct}
       aria-valuemin={0}

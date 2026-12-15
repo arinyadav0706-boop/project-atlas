@@ -1,0 +1,118 @@
+import { Check, RefreshCw, X } from "lucide-react";
+import { cn } from "@/shared/lib/utils";
+import type { CodeLinkStateDto } from "@/features/code-integration/types/code-integration.types";
+import { pipelineView, type PipelineOutcome } from "./code-link-format";
+
+// The small marks shared by the Development panel and "View all development"
+// (Stitch 10, 11, 11b). Stitch drew open and passed in #2B8A3E, which is 4.1:1
+// on its own tint; they use `success-ink`, the darker green of the same hue.
+
+const STATE_LABEL: Record<Exclude<CodeLinkStateDto, "NONE">, string> = {
+  OPEN: "Open",
+  MERGED: "Merged",
+  CLOSED: "Closed",
+};
+
+const STATE_TONE: Record<Exclude<CodeLinkStateDto, "NONE">, string> = {
+  OPEN: "bg-success-tint text-success-ink",
+  // Stitch drew no merged request; violet is what merged means in git hosts.
+  MERGED: "bg-cat-violet-tint text-cat-violet-ink",
+  CLOSED: "bg-muted text-foreground-soft",
+};
+
+/** The merge request icon takes its state's colour (Stitch 10, 11). */
+export function mergeIconTone(state: CodeLinkStateDto): string {
+  if (state === "OPEN") return "text-success-ink";
+  if (state === "MERGED") return "text-cat-violet-ink";
+  return "text-hint";
+}
+
+export function StateChip({
+  state,
+  shape = "square",
+  className,
+}: {
+  state: CodeLinkStateDto;
+  /** `square` is the issue page's (11), `pill` the drawer's (10) and 11b's. */
+  shape?: "square" | "pill";
+  /** The drawer (10) sets it a size smaller. */
+  className?: string;
+}) {
+  if (state === "NONE") return null;
+  return (
+    <span
+      className={cn(
+        "shrink-0 whitespace-nowrap px-2 py-0.5",
+        shape === "square"
+          ? "rounded text-[11px] font-medium"
+          : "rounded-full text-[11px] font-semibold",
+        STATE_TONE[state],
+        className,
+      )}
+    >
+      {STATE_LABEL[state]}
+    </span>
+  );
+}
+
+function PipelineIcon({ outcome, size }: { outcome: PipelineOutcome; size: number }) {
+  const props = { size, className: "shrink-0", "aria-hidden": true };
+  if (outcome === "PASSED") return <Check {...props} />;
+  if (outcome === "FAILED") return <X {...props} />;
+  if (outcome === "RUNNING") return <RefreshCw {...props} />;
+  return null;
+}
+
+const INLINE_TONE: Record<PipelineOutcome, string> = {
+  PASSED: "text-success-ink",
+  FAILED: "text-danger-ink",
+  RUNNING: "text-accent",
+  OTHER: "text-hint",
+};
+
+/** Icon and word, no ground: the issue page's merge request rows (11). */
+export function PipelineInline({ status }: { status: string | null }) {
+  const view = pipelineView(status);
+  if (!view) return null;
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px]",
+        INLINE_TONE[view.outcome],
+      )}
+    >
+      <PipelineIcon outcome={view.outcome} size={14} />
+      {view.label}
+    </span>
+  );
+}
+
+const PILL_TONE: Record<PipelineOutcome, string> = {
+  PASSED: "bg-success-tint text-success-ink",
+  FAILED: "bg-danger-tint text-danger-ink",
+  RUNNING: "bg-accent-tint text-accent",
+  OTHER: "bg-muted text-foreground-soft",
+};
+
+/** The pipeline column of 11b; a dash when no event has named the link (BR-17). */
+export function PipelinePill({ status }: { status: string | null }) {
+  const view = pipelineView(status);
+  if (!view) {
+    return (
+      <span className="text-muted-foreground" aria-label="No pipeline">
+        —
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        PILL_TONE[view.outcome],
+      )}
+    >
+      <PipelineIcon outcome={view.outcome} size={13} />
+      {view.label}
+    </span>
+  );
+}

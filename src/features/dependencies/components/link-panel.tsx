@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { EyeOff, Link2, Plus, X } from "lucide-react";
+import { EyeOff, X } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -16,11 +16,10 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { cn } from "@/shared/lib/utils";
-import {
-  IssueTypeIcon,
-  StatusDot,
-  statusLabel,
-} from "@/features/issues/components/issue-meta";
+import { statusLabel } from "@/features/issues/components/issue-meta";
+import { statusPillClass, TypeIcon } from "@/features/issues/components/issue-list-parts";
+import { SECTION_ACTION, SectionLabel } from "@/features/issues/components/detail/detail-ui";
+import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 import {
   RELATION_LABEL,
   RELATION_ORDER,
@@ -33,6 +32,9 @@ import {
 // Grouped by the SENTENCE the relationship makes — "Blocked by", "Blocks",
 // "Relates to" — not by an arrow glyph the reader has to decode. "Blocked by"
 // is first because what is in your way is the reason anybody opens this panel.
+
+/** 04_issues BR-15: at most five rows before "View all". */
+const SHOWN = 5;
 
 /** The five sentences, as the five things you can pick when adding one. */
 const ADD_OPTIONS: { relation: LinkRelationDto; type: string; direction: string }[] = [
@@ -57,6 +59,7 @@ export function LinkPanel({
   const [relation, setRelation] = useState<LinkRelationDto>("IS_BLOCKED_BY");
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   async function add() {
     const typed = key.trim();
@@ -98,24 +101,40 @@ export function LinkPanel({
   // Nothing to show and nothing to do — stay out of the way entirely.
   if (grouped.length === 0 && !canEdit) return null;
 
+  // 04_issues BR-15: at most five rows, the rest behind "View all". Taken in
+  // group order, so "Blocked by" is never the part that is cut.
+  const cap = expanded ? links.length : SHOWN;
+  const visible = grouped
+    .map((g, i) => {
+      const before = grouped.slice(0, i).reduce((n, x) => n + x.items.length, 0);
+      return { ...g, items: g.items.slice(0, Math.max(0, cap - before)) };
+    })
+    .filter((g) => g.items.length > 0);
+  const shownCount = visible.reduce((n, g) => n + g.items.length, 0);
+
   return (
-    <div className="rounded-2xl border border-border bg-background p-5 shadow-card">
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <Link2 className="h-3.5 w-3.5" />
-          Linked issues
-        </h2>
-        {canEdit && !adding && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setAdding(true)}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add link
-          </Button>
-        )}
+    <section aria-labelledby="links-heading" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <SectionLabel>
+          <span id="links-heading">Linked issues</span>
+        </SectionLabel>
+        <div className="flex items-center gap-3">
+          {links.length > 0 && (
+            <span className="text-[12px] text-hint">
+              Showing {shownCount} of {links.length}
+            </span>
+          )}
+          {links.length > SHOWN && (
+            <button type="button" className={SECTION_ACTION} onClick={() => setExpanded((e) => !e)}>
+              {expanded ? "Show fewer" : "View all"}
+            </button>
+          )}
+          {canEdit && !adding && (
+            <button type="button" className={SECTION_ACTION} onClick={() => setAdding(true)}>
+              + Link issue
+            </button>
+          )}
+        </div>
       </div>
 
       {grouped.length === 0 && !adding && (
@@ -124,35 +143,44 @@ export function LinkPanel({
         </p>
       )}
 
-      <div className="space-y-4">
-        {grouped.map((group) => (
-          <div key={group.relation}>
-            <p className="mb-1.5 text-micro font-medium uppercase tracking-wide text-muted-foreground">
-              {RELATION_LABEL[group.relation]}
-            </p>
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
-              {group.items.map((link) => (
-                <li key={link.id} className="group/link flex items-center gap-2 px-3 py-2">
-                  <Row link={link} />
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => remove(link)}
-                      aria-label={`Remove link to ${link.issue.restricted ? "a restricted issue" : link.issue.key}`}
-                      className="shrink-0 rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover/link:opacity-100"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {visible.map((group) => (
+        <div key={group.relation} className="flex flex-col gap-1.5">
+          <h3
+            className={cn(
+              "text-[11px] uppercase tracking-[0.06em]",
+              // What is in your way is the reason anybody opens this panel.
+              group.relation === "IS_BLOCKED_BY"
+                ? "font-bold text-danger-ink"
+                : "font-semibold text-muted-foreground",
+            )}
+          >
+            {RELATION_LABEL[group.relation]}
+          </h3>
+          <ul className="flex flex-col gap-1.5">
+            {group.items.map((link) => (
+              <li
+                key={link.id}
+                className="group/link flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 py-2.5"
+              >
+                <Row link={link} />
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => remove(link)}
+                    aria-label={`Remove link to ${link.issue.restricted ? "a restricted issue" : link.issue.key}`}
+                    className="shrink-0 rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/link:opacity-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
 
       {canEdit && adding && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             value={relation}
             onValueChange={(v) => setRelation(v as LinkRelationDto)}
@@ -169,6 +197,7 @@ export function LinkPanel({
             </SelectContent>
           </Select>
           <Input
+            autoFocus
             value={key}
             // A key, not a search box: people know the key of the thing that is
             // blocking them, and typing "VWP-42" is faster than any picker.
@@ -190,17 +219,25 @@ export function LinkPanel({
           </Button>
         </div>
       )}
-    </div>
+    </section>
   );
 }
+
+/** A category's pill, in the colours of the four default statuses (Stitch 11). */
+const CATEGORY_PILL: Record<IssueStatusDto, string> = {
+  TODO: "slate",
+  IN_PROGRESS: "sky",
+  IN_REVIEW: "violet",
+  DONE: "emerald",
+};
 
 function Row({ link }: { link: IssueLinkDto }) {
   // BR-6: the link is real and shown, the issue behind it is not described.
   // Dropping the row instead would make "nothing is blocking this" a lie.
   if (link.issue.restricted) {
     return (
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
-        <EyeOff className="h-3.5 w-3.5 shrink-0" />
+      <span className="flex min-w-0 flex-1 items-center gap-2.5 text-[13px] text-muted-foreground">
+        <EyeOff className="h-4 w-4 shrink-0" />
         <span className="italic">An issue in a project you can&apos;t access</span>
       </span>
     );
@@ -210,26 +247,24 @@ function Row({ link }: { link: IssueLinkDto }) {
   return (
     <Link
       href={`/projects/${issue.projectId}/issues/${issue.id}`}
-      className="flex min-w-0 flex-1 items-center gap-2 text-sm focus-visible:outline-none focus-visible:underline"
+      className="flex min-w-0 flex-1 items-center gap-2.5 focus-visible:outline-none focus-visible:underline"
     >
-      <IssueTypeIcon type={issue.type} className="h-3.5 w-3.5 shrink-0" />
-      <span className="shrink-0 font-mono text-micro text-muted-foreground">{issue.key}</span>
+      <TypeIcon type={issue.type} />
+      <span className="shrink-0 font-mono text-[12px] font-medium text-accent">{issue.key}</span>
       <span
         className={cn(
-          "min-w-0 flex-1 truncate text-foreground",
+          "min-w-0 flex-1 truncate text-[13px] font-medium text-foreground",
           issue.status === "DONE" && "text-muted-foreground line-through",
         )}
       >
         {issue.title}
       </span>
-      {/* The one piece of state that changes what a reader should do next. */}
-      {link.blocking && (
-        <span className="shrink-0 rounded bg-destructive/10 px-1.5 py-0.5 text-micro font-medium text-destructive">
-          Blocking
-        </span>
-      )}
-      <span className="hidden shrink-0 items-center gap-1.5 text-micro text-muted-foreground sm:flex">
-        <StatusDot status={issue.status} />
+      <span
+        className={cn(
+          "shrink-0 rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+          statusPillClass(CATEGORY_PILL[issue.status]),
+        )}
+      >
         {statusLabel(issue.status)}
       </span>
     </Link>

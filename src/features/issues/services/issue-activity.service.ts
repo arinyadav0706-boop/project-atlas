@@ -1,5 +1,6 @@
 import type { Actor } from "@/shared/types/actor";
 import { ValidationError } from "@/shared/lib/errors";
+import { DEFAULT_STATUSES } from "@/features/workflow/lib/defaults";
 import { IssueService } from "@/features/issues/services/issue.service";
 import {
   IssueActivityRepository,
@@ -55,6 +56,19 @@ const asJson = (value: unknown): Json =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {};
 const str = (value: unknown): string | null =>
   typeof value === "string" && value.length > 0 ? value : null;
+/**
+ * The status a person saw. Rows written before custom statuses (ADR-0049) hold
+ * only the category code ({ status: "IN_PROGRESS" }); those read as the
+ * default status of that category, never as the code.
+ */
+const statusName = (snapshot: Record<string, unknown>): string | null => {
+  const status = str(snapshot.status);
+  if (status === null) return null;
+  if (snapshot.category !== undefined) return status;
+  // The seeded name of that category, which is what those projects showed.
+  return DEFAULT_STATUSES.find((d) => d.category === status)?.name ?? status;
+};
+
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 const num = (value: unknown): number | null =>
@@ -196,7 +210,7 @@ export const IssueActivityService = {
       const after = asJson(row.afterData);
       switch (row.action) {
         case "ISSUE_STATUS_CHANGED":
-          return [{ field: "status", from: str(before.status), to: str(after.status) }];
+          return [{ field: "status", from: statusName(before), to: statusName(after) }];
         case "ISSUE_ASSIGNEE_CHANGED":
           return [
             {

@@ -43,7 +43,7 @@ test("post, edit, and delete a comment; body is escaped", async ({ page }) => {
   await comments.getByLabel("Edit comment").fill("Hello edited");
   await comments.getByRole("button", { name: /^save$/i }).click();
   await expect(comments.getByText("Hello edited")).toBeVisible({ timeout: 15000 });
-  await expect(comments.getByText(/· edited/i).first()).toBeVisible();
+  await expect(comments.getByText(/\(edited\)/).first()).toBeVisible();
 
   // XSS boundary: a script-looking comment renders as literal text, not markup.
   await composer.fill("<script>alert(1)</script>");
@@ -76,10 +76,10 @@ test("a long thread opens at the newest comments and loads earlier ones above", 
   await expect(comments.getByText("note 51 of 51")).toBeVisible({ timeout: 15000 });
   await expect(comments.getByText("note 1 of 51")).toHaveCount(0);
 
-  await comments.getByRole("button", { name: "Load earlier comments" }).click();
+  await comments.getByRole("button", { name: "Show older comments" }).click();
   const first = comments.getByText("note 1 of 51");
   await expect(first).toBeVisible({ timeout: 15000 });
-  await expect(comments.getByRole("button", { name: "Load earlier comments" })).toHaveCount(0);
+  await expect(comments.getByRole("button", { name: "Show older comments" })).toHaveCount(0);
   const top = async (text: string) => (await comments.getByText(text).boundingBox())!.y;
   expect(await top("note 1 of 51")).toBeLessThan(await top("note 2 of 51"));
   expect(await top("note 2 of 51")).toBeLessThan(await top("note 51 of 51"));

@@ -8,7 +8,10 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { CommentComposer } from "@/features/comments/components/comment-composer";
 import { CommentRow } from "@/features/comments/components/comment-row";
-import type { CommentDto, CommentThreadDto } from "@/features/comments/types/comment.types";
+import type {
+  CommentDto,
+  CommentThreadDto,
+} from "@/features/comments/types/comment.types";
 
 // One thread's own page (ADR-0038 §4).
 //
@@ -40,20 +43,30 @@ export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
     }
   }
 
-  async function reply(body: string) {
-    if (posting) return;
+  async function reply(body: string, attachmentIds: string[]): Promise<boolean> {
+    if (posting) return false;
     setPosting(true);
     try {
       const created = await apiRequest<CommentDto>(
         `/api/issues/${initial.issue.id}/comments`,
-        { method: "POST", body: { body, parentCommentId: root.id } },
+        {
+          method: "POST",
+          body: {
+            body,
+            parentCommentId: root.id,
+            ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+          },
+        },
       );
       // Appended locally rather than refetching: this page is oldest-first, so
       // a new reply belongs at the end and the cursor stays valid.
       setReplies((prev) => [...prev, created]);
       setTotal((t) => t + 1);
+      return true;
     } catch (error) {
+      // The composer keeps the draft and its files for a retry.
       toast.error(error instanceof Error ? error.message : "Couldn't post the reply.");
+      return false;
     } finally {
       setPosting(false);
     }
@@ -85,9 +98,10 @@ export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
         />
       </div>
 
-      <div className="mt-4 space-y-3 border-l-2 border-border pl-4">
+      {/* The issue page's reply indent (Stitch 11), so a thread reads the same here. */}
+      <div className="ml-[46px] mt-4 flex flex-col gap-3 border-l-2 border-border pl-3.5">
         {replies.length === 0 && (
-          <p className="text-sm text-muted-foreground">No replies yet.</p>
+          <p className="text-control text-muted-foreground">No replies yet.</p>
         )}
         {replies.map((r) => (
           <CommentRow
@@ -115,6 +129,7 @@ export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
         <div className="mt-6">
           <CommentComposer
             issueId={initial.issue.id}
+            label="Reply to this thread"
             placeholder="Reply to this thread…"
             submitLabel="Reply"
             busy={posting}

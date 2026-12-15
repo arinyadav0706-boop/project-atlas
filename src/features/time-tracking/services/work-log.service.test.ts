@@ -7,6 +7,7 @@ vi.mock("@/features/time-tracking/repositories/work-log.repository", () => ({
   WorkLogRepository: {
     listByIssue: vi.fn(),
     sumMinutesByIssue: vi.fn(),
+    totalsByIssue: vi.fn(),
     findById: vi.fn(),
     create: vi.fn(),
     updateWithVersion: vi.fn(),
@@ -96,36 +97,57 @@ beforeEach(() => {
 describe("list", () => {
   it("returns items + a correct summary (remaining = estimate − logged)", async () => {
     logs.listByIssue.mockResolvedValue([row()] as never);
-    logs.sumMinutesByIssue.mockResolvedValue(90 as never);
+    logs.totalsByIssue.mockResolvedValue({ minutes: 90, count: 1 });
     const page = await WorkLogService.list(actor, "issue-1");
-    expect(page.summary).toEqual({ estimateMinutes: 240, loggedMinutes: 90, remainingMinutes: 150 });
+    expect(page.summary).toEqual({
+      estimateMinutes: 240,
+      loggedMinutes: 90,
+      remainingMinutes: 150,
+    });
+    expect(page.totalCount).toBe(1);
     expect(page.canLog).toBe(true);
     expect(page.items[0]!.canEdit).toBe(true); // author
   });
 
   it("remaining is negative when over-logged; null when no estimate", async () => {
-    issues.findProjectAndEstimate.mockResolvedValue({ id: "issue-1", projectId: "proj-1", estimateMinutes: 60 } as never);
+    issues.findProjectAndEstimate.mockResolvedValue({
+      id: "issue-1",
+      projectId: "proj-1",
+      estimateMinutes: 60,
+    } as never);
     logs.listByIssue.mockResolvedValue([] as never);
-    logs.sumMinutesByIssue.mockResolvedValue(90 as never);
+    logs.totalsByIssue.mockResolvedValue({ minutes: 90, count: 2 });
     let page = await WorkLogService.list(actor, "issue-1");
     expect(page.summary.remainingMinutes).toBe(-30);
 
-    issues.findProjectAndEstimate.mockResolvedValue({ id: "issue-1", projectId: "proj-1", estimateMinutes: null } as never);
+    issues.findProjectAndEstimate.mockResolvedValue({
+      id: "issue-1",
+      projectId: "proj-1",
+      estimateMinutes: null,
+    } as never);
     page = await WorkLogService.list(actor, "issue-1");
     expect(page.summary.remainingMinutes).toBeNull();
   });
 
   it("404s a cross-tenant issue (F-1)", async () => {
-    projects.getContext.mockResolvedValue({ ...ctx, organizationId: "other-org" } as never);
-    logs.sumMinutesByIssue.mockResolvedValue(0 as never);
-    await expect(WorkLogService.list(actor, "issue-1")).rejects.toBeInstanceOf(NotFoundError);
+    projects.getContext.mockResolvedValue({
+      ...ctx,
+      organizationId: "other-org",
+    } as never);
+    logs.totalsByIssue.mockResolvedValue({ minutes: 0, count: 0 });
+    await expect(WorkLogService.list(actor, "issue-1")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });
 
 describe("create", () => {
   it("logs time for a MEMBER", async () => {
     logs.create.mockResolvedValue(row() as never);
-    const dto = await WorkLogService.create(actor, "issue-1", { minutes: 90, workDate: "2026-07-20" });
+    const dto = await WorkLogService.create(actor, "issue-1", {
+      minutes: 90,
+      workDate: "2026-07-20",
+    });
     expect(dto.minutes).toBe(90);
     expect(dto.workDate).toBe("2026-07-20");
   });
@@ -147,71 +169,127 @@ describe("create", () => {
 
 describe("update", () => {
   it("lets the author edit their own log", async () => {
-    logs.findById.mockResolvedValue({ ...row(), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
+    logs.findById.mockResolvedValue({
+      ...row(),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
     logs.updateWithVersion.mockResolvedValue(row({ minutes: 120, version: 1 }) as never);
-    const dto = await WorkLogService.update(actor, "wl1", { minutes: 120, workDate: "2026-07-20", expectedVersion: 0 });
+    const dto = await WorkLogService.update(actor, "wl1", {
+      minutes: 120,
+      workDate: "2026-07-20",
+      expectedVersion: 0,
+    });
     expect(dto.minutes).toBe(120);
   });
 
   it("forbids editing someone else's log (even a LEAD)", async () => {
     projects.getMemberRole.mockResolvedValue("LEAD" as never);
-    logs.findById.mockResolvedValue({ ...row({ userId: "user-2" }), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
+    logs.findById.mockResolvedValue({
+      ...row({ userId: "user-2" }),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
     await expect(
-      WorkLogService.update(actor, "wl1", { minutes: 120, workDate: "2026-07-20", expectedVersion: 0 }),
+      WorkLogService.update(actor, "wl1", {
+        minutes: 120,
+        workDate: "2026-07-20",
+        expectedVersion: 0,
+      }),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("409s on a stale version (OCC)", async () => {
-    logs.findById.mockResolvedValue({ ...row(), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
+    logs.findById.mockResolvedValue({
+      ...row(),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
     logs.updateWithVersion.mockResolvedValue(null as never);
     await expect(
-      WorkLogService.update(actor, "wl1", { minutes: 120, workDate: "2026-07-20", expectedVersion: 0 }),
+      WorkLogService.update(actor, "wl1", {
+        minutes: 120,
+        workDate: "2026-07-20",
+        expectedVersion: 0,
+      }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 });
 
 describe("delete", () => {
   it("lets the author delete their own", async () => {
-    logs.findById.mockResolvedValue({ ...row(), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
+    logs.findById.mockResolvedValue({
+      ...row(),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
     logs.softDelete.mockResolvedValue({ id: "wl1" } as never);
     await expect(WorkLogService.delete(actor, "wl1")).resolves.toBeUndefined();
   });
 
   it("lets a LEAD delete another user's log (moderation)", async () => {
     projects.getMemberRole.mockResolvedValue("LEAD" as never);
-    logs.findById.mockResolvedValue({ ...row({ userId: "user-2" }), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
+    logs.findById.mockResolvedValue({
+      ...row({ userId: "user-2" }),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
     logs.softDelete.mockResolvedValue({ id: "wl1" } as never);
     await expect(WorkLogService.delete(actor, "wl1")).resolves.toBeUndefined();
     // ADR-0059 Q8: checked as a non-owner (DRAFT-only), and the author is told.
-    expect(timesheets.assertLogWritable).toHaveBeenCalledWith(actor, "ts-1", "tsr-1", false);
+    expect(timesheets.assertLogWritable).toHaveBeenCalledWith(
+      actor,
+      "ts-1",
+      "tsr-1",
+      false,
+    );
     expect(notifications.workLogRemoved).toHaveBeenCalledWith(
       actor,
-      expect.objectContaining({ authorId: "user-2", leadName: "Lee", issueKey: "ENG-1", minutes: 90 }),
+      expect.objectContaining({
+        authorId: "user-2",
+        leadName: "Lee",
+        issueKey: "ENG-1",
+        minutes: 90,
+      }),
     );
   });
 
   it("does not let a LEAD remove time from a week that is no longer a draft", async () => {
     projects.getMemberRole.mockResolvedValue("LEAD" as never);
-    logs.findById.mockResolvedValue({ ...row({ userId: "user-2" }), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
+    logs.findById.mockResolvedValue({
+      ...row({ userId: "user-2" }),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
     timesheets.assertLogWritable.mockRejectedValue(new ConflictError("draft only"));
-    await expect(WorkLogService.delete(actor, "wl1")).rejects.toBeInstanceOf(ConflictError);
+    await expect(WorkLogService.delete(actor, "wl1")).rejects.toBeInstanceOf(
+      ConflictError,
+    );
     expect(logs.softDelete).not.toHaveBeenCalled();
     expect(notifications.workLogRemoved).not.toHaveBeenCalled();
   });
 
   it("forbids a MEMBER deleting another user's log", async () => {
-    logs.findById.mockResolvedValue({ ...row({ userId: "user-2" }), issue: { projectId: "proj-1", key: "ENG-1" } } as never);
-    await expect(WorkLogService.delete(actor, "wl1")).rejects.toBeInstanceOf(ForbiddenError);
+    logs.findById.mockResolvedValue({
+      ...row({ userId: "user-2" }),
+      issue: { projectId: "proj-1", key: "ENG-1" },
+    } as never);
+    await expect(WorkLogService.delete(actor, "wl1")).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 });
 
 describe("setEstimate", () => {
   it("a LEAD sets the estimate and gets the refreshed summary", async () => {
     projects.getMemberRole.mockResolvedValue("LEAD" as never);
-    issues.setEstimate.mockResolvedValue({ id: "issue-1", estimateMinutes: 300 } as never);
+    issues.setEstimate.mockResolvedValue({
+      id: "issue-1",
+      estimateMinutes: 300,
+    } as never);
     logs.sumMinutesByIssue.mockResolvedValue(120 as never);
-    const summary = await WorkLogService.setEstimate(actor, "issue-1", { estimateMinutes: 300 });
-    expect(summary).toEqual({ estimateMinutes: 300, loggedMinutes: 120, remainingMinutes: 180 });
+    const summary = await WorkLogService.setEstimate(actor, "issue-1", {
+      estimateMinutes: 300,
+    });
+    expect(summary).toEqual({
+      estimateMinutes: 300,
+      loggedMinutes: 120,
+      remainingMinutes: 180,
+    });
   });
 
   it("forbids a MEMBER (estimate is a LEAD planning decision, BR-5)", async () => {

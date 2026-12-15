@@ -117,3 +117,14 @@ export interface MentionableListDto {
    */
   totalMatches: number;
 }
+
+// Where the comments render: the issue page's main column (Stitch 11) or the
+// issue drawer's Comments tab (Stitch 10b). The two approved screens differ in
+// type size and spacing, not in behaviour.
+export type CommentsVariant = "page" | "drawer";
+
+// The signed-in person, for the composer's avatar.
+export interface CommentViewerDto {
+  name: string;
+  avatarUrl: string | null;
+}

@@ -31,16 +31,17 @@ function InlineNodes({ nodes }: { nodes: Inline[] }) {
                 // A chip, not a link: profile routes are per-user and a mention
                 // of a deactivated colleague should still read cleanly rather
                 // than dangling.
-                className="mx-px inline-block rounded bg-accent/15 px-1 font-medium text-accent"
+                className="mx-px inline-block rounded bg-accent-tint px-1 font-semibold text-accent"
               >
                 @{node.name}
               </span>
             );
           case "code":
+            // Stitch 11's inline code: red ink on the sunken ground.
             return (
               <code
                 key={i}
-                className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground"
+                className="rounded bg-surface-sunken px-1 py-0.5 font-mono text-meta text-danger-ink"
               >
                 {node.text}
               </code>
@@ -70,7 +71,7 @@ function InlineNodes({ nodes }: { nodes: Inline[] }) {
                 href={node.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-accent underline underline-offset-2 hover:text-accent/80"
+                className="font-medium text-accent underline underline-offset-2 hover:no-underline"
               >
                 <InlineNodes nodes={node.children} />
               </a>
@@ -92,7 +93,7 @@ function BlockNode({ block }: { block: Block }) {
       );
     case "codeBlock":
       return (
-        <pre className="overflow-x-auto rounded-xl bg-muted p-3 font-mono text-[0.85em] leading-relaxed text-foreground">
+        <pre className="overflow-x-auto rounded-lg border border-border bg-surface-sunken px-3 py-2.5 font-mono text-meta leading-relaxed text-foreground">
           <code>{block.text}</code>
         </pre>
       );
@@ -108,10 +109,7 @@ function BlockNode({ block }: { block: Block }) {
       const Tag = block.ordered ? "ol" : "ul";
       return (
         <Tag
-          className={cn(
-            "ml-5 space-y-1",
-            block.ordered ? "list-decimal" : "list-disc",
-          )}
+          className={cn("ml-5 space-y-1", block.ordered ? "list-decimal" : "list-disc")}
         >
           {block.items.map((item, i) => (
             <li key={i}>

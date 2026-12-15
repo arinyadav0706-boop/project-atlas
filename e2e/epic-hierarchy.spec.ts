@@ -39,14 +39,17 @@ test("create an epic, link a story to it, and see the hierarchy both ways", asyn
   await createIssue(page, epicTitle, "Epic");
   await createIssue(page, storyTitle, "Story", epicTitle);
 
-  // Open the story → it shows its parent epic.
+  // Open the story → its Details show the parent epic (the breadcrumb names
+  // it too, so the check is scoped to the card).
   await page.getByRole("link", { name: storyTitle }).click();
   await page.waitForURL(/\/issues\/.+/);
-  await expect(page.getByText("Parent epic")).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole("link", { name: new RegExp(epicTitle, "i") })).toBeVisible();
+  const details = page.getByRole("region", { name: "Details" });
+  await expect(details.getByRole("link", { name: new RegExp(epicTitle, "i") })).toBeVisible({
+    timeout: 15000,
+  });
 
   // Navigate to the epic via that link → it lists the story as a child.
-  await page.getByRole("link", { name: new RegExp(epicTitle, "i") }).click();
+  await details.getByRole("link", { name: new RegExp(epicTitle, "i") }).click();
   await page.waitForURL(/\/issues\/.+/);
   await expect(page.getByText("Child issues")).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("link", { name: new RegExp(storyTitle, "i") })).toBeVisible();

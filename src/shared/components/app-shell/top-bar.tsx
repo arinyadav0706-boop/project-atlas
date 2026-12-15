@@ -13,6 +13,7 @@ import { NotificationBell } from "@/features/notifications/components/notificati
 import { SearchPalette } from "@/features/search/components/search-palette";
 import { TopBarCreate } from "@/features/issues/components/top-bar-create";
 import { TopBarBreadcrumb } from "./breadcrumb";
+import { TopBarSlotTarget } from "./top-bar-slot";
 
 // On every page, as Stitch draws it (05, 06, 08, 12): where you are on the
 // left; search, Create, notifications and the account on the right.
@@ -39,9 +40,13 @@ export function TopBar({
   return (
     <header className="flex h-16 min-h-16 shrink-0 items-center justify-between gap-6 border-b border-border bg-surface px-6">
       <TopBarBreadcrumb />
-      <div className="flex shrink-0 items-center gap-3">
+      {/* The search box gives way first, so a page's breadcrumb stays legible. */}
+      <div className="flex min-w-0 items-center gap-3">
+        <TopBarSlotTarget />
         {searchEnabled && (
-          <div className="w-[260px] min-w-0">
+          // Off-screen on a phone anyway; hidden there so the page's own
+          // controls and Create stay reachable (backlog UI-55).
+          <div className="hidden w-[260px] min-w-[180px] shrink md:block">
             <SearchPalette />
           </div>
         )}

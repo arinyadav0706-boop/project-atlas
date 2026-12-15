@@ -46,6 +46,17 @@ export const WorkLogRepository = {
     return agg._sum.minutes ?? 0;
   },
 
+  // Σ minutes and how many logs, in ONE aggregate over one WHERE, so the Work
+  // log card's count and its total always describe the same set of rows.
+  async totalsByIssue(issueId: string): Promise<{ minutes: number; count: number }> {
+    const agg = await prisma.workLog.aggregate({
+      _sum: { minutes: true },
+      _count: { _all: true },
+      where: { issueId, deletedAt: null },
+    });
+    return { minutes: agg._sum.minutes ?? 0, count: agg._count._all };
+  },
+
   // A single log plus its issue's projectId — the service needs the project for
   // F-1 tenant scope and RBAC without a second query.
   findById(id: string) {

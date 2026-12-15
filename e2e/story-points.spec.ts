@@ -30,12 +30,18 @@ test("story points are set on the issue page and appear on it", async ({ page })
   await page.getByRole("link", { name: title }).click();
   await page.waitForURL(/\/issues\/.+/);
 
-  await page.getByRole("button", { name: "Edit issue" }).click();
+  // Set through the ⋯ menu's Edit issue (04_issues BR-15); the page itself
+  // doesn't show points (Stitch 11), so the dialog is where to read them back.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit issue" }).click();
   await page.getByRole("dialog").getByLabel(/story points/i).fill("5");
   await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Issue updated")).toBeVisible({ timeout: 15000 });
 
-  // The detail now shows the Story points field with the value.
-  await expect(page.getByText("Story points")).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText("5", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit issue" }).click();
+  await expect(page.getByRole("dialog").getByLabel(/story points/i)).toHaveValue("5", {
+    timeout: 15000,
+  });
 });

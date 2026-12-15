@@ -1,25 +1,75 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Zap } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Textarea } from "@/shared/components/ui/textarea";
+import { cn } from "@/shared/lib/utils";
+import { relativeTime } from "@/shared/lib/relative-time";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { CommentBody } from "@/features/comments/components/comment-body";
+import { CommentFiles } from "@/features/comments/components/comment-files";
 import {
   displayToTokens,
   tokensToDisplay,
   type PickedMention,
 } from "@/features/comments/lib/mentions";
-import type { CommentDto } from "@/features/comments/types/comment.types";
+import type {
+  CommentDto,
+  CommentsVariant,
+} from "@/features/comments/types/comment.types";
 
-// One comment: author, body, and the viewer's own affordances. Shared by the
-// issue page and the thread page so a comment reads identically on both — the
-// same reasoning as `issueCardSelect` for issue rows.
+// One comment: author, body, files and the viewer's own affordances. Shared by
+// the issue page, the drawer and the thread page so a comment reads the same
+// everywhere — the same reasoning as `issueCardSelect` for issue rows.
+
+const styles = {
+  page: {
+    root: {
+      row: "gap-3.5",
+      avatar: "size-8 text-meta",
+      column: "gap-1.5",
+      head: "items-center gap-2",
+      time: "text-meta",
+      body: "text-control",
+    },
+    reply: {
+      row: "gap-3.5",
+      avatar: "size-7 text-micro",
+      column: "gap-1",
+      head: "items-center gap-2",
+      time: "text-meta",
+      body: "text-control",
+    },
+    actions: "gap-3",
+  },
+  drawer: {
+    root: {
+      row: "gap-3",
+      avatar: "size-8 text-micro",
+      column: "gap-1.5",
+      head: "items-baseline gap-2",
+      time: "text-meta",
+      body: "text-body leading-normal",
+    },
+    reply: {
+      row: "gap-2.5",
+      avatar: "size-[26px] text-micro",
+      column: "gap-1",
+      head: "items-baseline gap-1.5",
+      time: "text-micro",
+      body: "text-body leading-[1.4]",
+    },
+    actions: "gap-2",
+  },
+} as const;
+
+const actionClass =
+  "rounded-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
+
 export function CommentRow({
   comment,
+  variant = "page",
   compact = false,
   onChanged,
   onDeleted,
@@ -27,14 +77,16 @@ export function CommentRow({
   footer,
 }: {
   comment: CommentDto;
-  /** Replies render slightly tighter than roots. */
+  variant?: CommentsVariant;
+  /** A reply: a smaller avatar and tighter type (Stitch 11, 10b). */
   compact?: boolean;
   onChanged: (c: CommentDto) => void;
   onDeleted: (id: string) => void;
-  /** Absent on a reply — threads are one level deep (ADR-0038 §4). */
   onReply?: () => void;
+  /** Rendered under the actions, inside the text column — the drawer's replies. */
   footer?: React.ReactNode;
 }) {
+  const s = styles[variant][compact ? "reply" : "root"];
   const [editing, setEditing] = useState(false);
   // Edit shows the same display text the composer does — raw tokens must never
   // reach a person, on this path either.
@@ -53,7 +105,10 @@ export function CommentRow({
       // `picked`; deleting a name from the text correctly drops the mention.
       const updated = await apiRequest<CommentDto>(`/api/comments/${comment.id}`, {
         method: "PATCH",
-        body: { body: displayToTokens(display, picked), expectedVersion: comment.version },
+        body: {
+          body: displayToTokens(display, picked),
+          expectedVersion: comment.version,
+        },
       });
       onChanged(updated);
       setEditing(false);
@@ -71,100 +126,134 @@ export function CommentRow({
       await apiRequest(`/api/comments/${comment.id}`, { method: "DELETE" });
       onDeleted(comment.id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't delete the comment.");
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't delete the comment.",
+      );
       setBusy(false);
     }
   }
 
+  const actions: { label: string; onClick: () => void; danger?: boolean }[] = [];
+  if (onReply) actions.push({ label: "Reply", onClick: onReply });
+  if (comment.canEdit) {
+    actions.push({
+      label: "Edit",
+      onClick: () => {
+        const { text, picked: seeded } = tokensToDisplay(comment.body);
+        setDraft(text);
+        setPicked(seeded);
+        setEditing(true);
+      },
+    });
+  }
+  if (comment.canDelete) actions.push({ label: "Delete", onClick: remove, danger: true });
+
   return (
-    <div className="flex gap-3">
+    // The id is the permalink target: `#comment-<id>` scrolls here.
+    <article id={`comment-${comment.id}`} className={cn("flex scroll-mt-24", s.row)}>
       {/* A rule gets a mark, not an avatar (ADR-0050 §4). A reader who thinks
           a teammate wrote the escalation checklist will go and ask that
           teammate about it. */}
-      <UserAvatar name={comment.author.name} src={comment.author.avatarUrl} className={compact ? "size-6 shrink-0" : "size-7 shrink-0"} icon={comment.author.isAutomation ? <Zap className="size-3" /> : undefined} />
-      <div className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{comment.author.name}</span>
+      <UserAvatar
+        name={comment.author.name}
+        src={comment.author.avatarUrl}
+        className={s.avatar}
+        icon={comment.author.isAutomation ? <Zap className="size-3.5" /> : undefined}
+      />
+      <div className={cn("flex min-w-0 flex-1 flex-col", s.column)}>
+        <div className={cn("flex flex-wrap", s.head)}>
+          <span className="text-control font-semibold text-foreground">
+            {comment.author.name}
+          </span>
           {comment.author.isAutomation && (
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-micro font-medium uppercase tracking-wide">
+            <span className="rounded-full bg-muted px-1.5 py-px text-micro font-medium uppercase tracking-wide text-muted-foreground">
               Automation
             </span>
           )}
-          <span>{new Date(comment.createdAt).toLocaleString()}</span>
-          {comment.editedAt && <span>· edited</span>}
+          <span className={cn("text-muted-foreground", s.time)}>
+            <time
+              dateTime={comment.createdAt}
+              title={new Date(comment.createdAt).toLocaleString()}
+              // The server and the browser read the clock a moment apart.
+              suppressHydrationWarning
+            >
+              {relativeTime(comment.createdAt)}
+            </time>
+            {comment.editedAt && <span className="italic"> (edited)</span>}
+          </span>
         </div>
 
         {editing ? (
-          <div className="mt-2">
-            {/* A plain textarea, not the composer: editing an existing body
-                does not need the mention menu, and reusing the composer here
-                would fight its own "clear on submit" behaviour. Existing
-                tokens are preserved verbatim. */}
-            <Textarea
+          // A plain textarea, not the composer: editing an existing body does
+          // not need the mention menu, and files are fixed once posted (BR-10).
+          <div className="overflow-hidden rounded-xl border border-border bg-background focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand/[0.12]">
+            <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               aria-label="Edit comment"
+              autoFocus
+              className={cn(
+                "block max-h-80 min-h-[72px] w-full resize-none border-none bg-transparent px-3.5 py-3 text-foreground outline-none [field-sizing:content]",
+                s.body,
+              )}
             />
-            <div className="mt-2 flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
+            <div className="flex justify-end gap-2 border-t border-border bg-surface-sunken px-3 py-2">
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={busy}
+                className="rounded-lg px-3 py-1.5 text-control font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40"
+              >
                 Cancel
-              </Button>
-              <Button size="sm" onClick={save} loading={busy} disabled={!draft.trim()}>
+              </button>
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={busy || !draft.trim()}
+                aria-busy={busy || undefined}
+                className="rounded-lg bg-action-stitch-diagonal px-4 py-1.5 text-control font-semibold text-white hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+              >
                 Save
-              </Button>
+              </button>
             </div>
           </div>
         ) : (
-          // `whitespace-pre-wrap` moved inside: the body is a stack of blocks
-          // now, and preserving whitespace on the container would render the
-          // newlines BETWEEN blocks as blank lines on top of their margins.
-          // Paragraphs and quotes keep it individually.
+          // `whitespace-pre-wrap` lives on the paragraphs inside: the body is a
+          // stack of blocks, and preserving whitespace on this container would
+          // render the newlines BETWEEN blocks as blank lines.
           <CommentBody
             body={comment.body}
-            className="mt-1 break-words text-sm text-foreground"
+            className={cn("break-words text-foreground-soft", s.body)}
           />
         )}
 
-        {!editing && (comment.canEdit || comment.canDelete || onReply) && (
-          <div className="mt-1.5 flex gap-3 text-xs">
-            {onReply && (
-              <button
-                type="button"
-                onClick={onReply}
-                className="text-muted-foreground hover:text-foreground focus-visible:underline focus-visible:outline-none"
-              >
-                Reply
-              </button>
+        <CommentFiles files={comment.attachments} />
+
+        {!editing && actions.length > 0 && (
+          <div
+            className={cn(
+              "mt-0.5 flex items-center text-meta text-muted-foreground",
+              styles[variant].actions,
             )}
-            {comment.canEdit && (
-              <button
-                type="button"
-                onClick={() => {
-                  const { text, picked: seeded } = tokensToDisplay(comment.body);
-                  setDraft(text);
-                  setPicked(seeded);
-                  setEditing(true);
-                }}
-                className="text-muted-foreground hover:text-foreground focus-visible:underline focus-visible:outline-none"
-              >
-                Edit
-              </button>
-            )}
-            {comment.canDelete && (
-              <button
-                type="button"
-                onClick={remove}
-                disabled={busy}
-                className="text-muted-foreground hover:text-destructive focus-visible:underline focus-visible:outline-none"
-              >
-                Delete
-              </button>
-            )}
+          >
+            {actions.map((action, i) => (
+              <Fragment key={action.label}>
+                {i > 0 && <span aria-hidden>·</span>}
+                <button
+                  type="button"
+                  onClick={action.onClick}
+                  disabled={busy}
+                  className={cn(actionClass, action.danger && "hover:text-danger-ink")}
+                >
+                  {action.label}
+                </button>
+              </Fragment>
+            ))}
           </div>
         )}
 
         {footer}
       </div>
-    </div>
+    </article>
   );
 }

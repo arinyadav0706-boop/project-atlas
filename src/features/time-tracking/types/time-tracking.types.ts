@@ -34,6 +34,9 @@ export interface TimeSummaryDto {
 export interface WorkLogPageDto {
   items: WorkLogDto[];
   nextCursor: string | null;
+  // How many non-deleted logs the issue has: the denominator for "Showing 1–5
+  // of 9", counted with the same filter as `summary.loggedMinutes`.
+  totalCount: number;
   summary: TimeSummaryDto;
   // Whether the viewer may log time / set the estimate (MEMBER|LEAD, non-archived).
   canLog: boolean;

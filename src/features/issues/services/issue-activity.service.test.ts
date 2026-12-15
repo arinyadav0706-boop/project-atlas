@@ -93,6 +93,28 @@ describe("IssueActivityService.list", () => {
     });
   });
 
+  it("reads a status row from before custom statuses as the seeded name, not the code", async () => {
+    pageOf([
+      row({
+        action: "ISSUE_STATUS_CHANGED",
+        beforeData: { status: "IN_PROGRESS" },
+        afterData: { status: "DONE" },
+      }),
+      row({
+        id: "a2",
+        action: "ISSUE_STATUS_CHANGED",
+        // Since ADR-0049 the name is the project's own, even one spelled like a code.
+        beforeData: { status: "DONE", category: "IN_REVIEW" },
+        afterData: { status: "Shipped", category: "DONE" },
+      }),
+    ]);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 20 });
+    expect(page.items.map((i) => i.changes[0])).toEqual([
+      { field: "status", from: "In Progress", to: "Done" },
+      { field: "status", from: "DONE", to: "Shipped" },
+    ]);
+  });
+
   it("names what it can and says what was deleted", async () => {
     pageOf([
       row({

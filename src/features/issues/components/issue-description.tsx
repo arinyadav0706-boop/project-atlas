@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
-import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
+import { SectionLabel } from "./detail/detail-ui";
+import { useIssueEdit } from "./detail/issue-edit-lock";
 
 // The description, edited where it is read.
 //
@@ -21,7 +21,7 @@ import type { IssueDetailDto } from "@/features/issues/types/issue.types";
 // Jira, ClickUp and Asana all edit the description in place. So does this.
 
 export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
-  const router = useRouter();
+  const { locked, run } = useIssueEdit();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(issue.description ?? "");
   const [saving, setSaving] = useState(false);
@@ -45,21 +45,19 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
       return;
     }
     setSaving(true);
-    try {
-      await apiRequest(`/api/issues/${issue.id}`, {
-        method: "PATCH",
-        // Version-checked like every other edit (ADR-0011): if someone changed
-        // the issue while this box was open, the save is refused rather than
-        // silently overwriting their description with a stale one.
-        body: { description: next || null, expectedVersion: issue.version },
-      });
-      setEditing(false);
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't save the description.");
-    } finally {
-      setSaving(false);
-    }
+    // Version-checked like every other edit (ADR-0011): if someone changed the
+    // issue while this box was open, the save is refused rather than silently
+    // overwriting their description with a stale one.
+    const ok = await run(
+      () =>
+        apiRequest(`/api/issues/${issue.id}`, {
+          method: "PATCH",
+          body: { description: next || null, expectedVersion: issue.version },
+        }),
+      "Couldn't save the description.",
+    );
+    setSaving(false);
+    if (ok) setEditing(false);
   }
 
   function cancel() {
@@ -87,7 +85,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
           }}
         />
         <div className="mt-2 flex items-center gap-2">
-          <Button size="sm" onClick={save} loading={saving}>
+          <Button size="sm" onClick={save} loading={saving} disabled={locked && !saving}>
             Save
           </Button>
           <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
@@ -140,8 +138,8 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
       <p
         className={
           issue.canEdit
-            ? "-mx-2 cursor-text whitespace-pre-wrap rounded-lg px-2 py-1 text-sm leading-relaxed text-foreground transition-colors hover:bg-muted/50"
-            : "whitespace-pre-wrap text-sm leading-relaxed text-foreground"
+            ? "-mx-2 cursor-text whitespace-pre-wrap rounded-lg px-2 py-1 text-[14px] leading-[22px] text-foreground-soft transition-colors hover:bg-surface-sunken"
+            : "whitespace-pre-wrap text-[14px] leading-[22px] text-foreground-soft"
         }
         onClick={() => issue.canEdit && setEditing(true)}
       >
@@ -154,9 +152,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
 function Heading({ action }: { action?: React.ReactNode }) {
   return (
     <div className="mb-2 flex items-center gap-2">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Description
-      </h2>
+      <SectionLabel>Description</SectionLabel>
       {action}
     </div>
   );

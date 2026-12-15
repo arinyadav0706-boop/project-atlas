@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { DetailRow } from "@/features/issues/components/detail/detail-ui";
 import { CustomFieldControl } from "@/features/custom-fields/components/custom-field-control";
 import type {
   CustomFieldValueDto,
@@ -20,7 +21,10 @@ export function IssueCustomFields({
   issueId,
   initial,
   canEdit,
+  variant = "stack",
 }: {
+  /** `rows`: rows of the issue page's Details card (Stitch 11's "Environment"). */
+  variant?: "stack" | "rows";
   issueId: string;
   initial: IssueCustomFieldDto[];
   canEdit: boolean;
@@ -50,6 +54,34 @@ export function IssueCustomFields({
     } finally {
       setSaving(null);
     }
+  }
+
+  if (variant === "rows") {
+    return (
+      <>
+        {fields.map((field) => {
+          const missingRequired = field.required && isEmpty(field.value);
+          return (
+            <DetailRow key={field.fieldId} label={field.name} align="start">
+              <div className={cn("min-w-0", saving === field.fieldId && "opacity-60")}>
+                <CustomFieldControl
+                  field={field}
+                  disabled={!canEdit || saving === field.fieldId}
+                  onCommit={(value) => commit(field.fieldId, value)}
+                />
+                {/* Required is enforced at CREATE only (ADR-0042 §4); here it
+                    is a prompt, not a block. */}
+                {missingRequired && (
+                  <p className="mt-1 text-[11px] font-medium text-warning-ink">
+                    Required for new issues
+                  </p>
+                )}
+              </div>
+            </DetailRow>
+          );
+        })}
+      </>
+    );
   }
 
   return (
