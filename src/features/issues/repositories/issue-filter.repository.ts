@@ -198,6 +198,8 @@ export function issueOrderBy(sort: ProjectIssueSortDto): Prisma.IssueOrderByWith
       return [{ priority: "asc" }, { id: "asc" }];
     case "KEY_ASC":
       return [{ key: "asc" }, { id: "asc" }];
+    case "KEY_DESC":
+      return [{ key: "desc" }, { id: "asc" }];
     case "UPDATED_DESC":
     default:
       return [{ updatedAt: "desc" }, { id: "asc" }];

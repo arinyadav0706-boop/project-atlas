@@ -85,6 +85,7 @@ function toIssueDto(
     version: number;
     projectId: string;
     project: { key: string; name: string };
+    workflowStatus?: CrossProjectIssueDto["workflowStatus"];
     assignee: { id: string; name: string; avatarUrl: string | null } | null;
     parentId?: string | null;
     parent?: { key: string } | null;
@@ -109,6 +110,7 @@ function toIssueDto(
     projectId: row.projectId,
     projectKey: row.project.key,
     projectName: row.project.name,
+    workflowStatus: row.workflowStatus as CrossProjectIssueDto["workflowStatus"],
     assignee: row.assignee,
     // Subtask parent (ADR-0045 §6) — this list mixes the two levels.
     parentId: row.parentId ?? null,
@@ -135,6 +137,7 @@ export const SavedViewService = {
         items: [],
         nextCursor: null,
         projectsInScope: 0,
+        projectsMatched: 0,
         totalCount: 0,
         totalCountCapped: false,
       };
@@ -146,12 +149,13 @@ export const SavedViewService = {
     // Both queries, one round trip's worth of latency. The count is a
     // denominator only — retrieval stays keyset (ADR-0040 §6), so this adds a
     // bounded aggregate and no OFFSET anywhere.
-    const [rows, counted] = await Promise.all([
+    const [rows, counted, projectsMatched] = await Promise.all([
       SavedViewRepository.listIssues(projectIds, filter, sort, {
         cursor: page.cursor,
         take,
       }, predicates),
       SavedViewRepository.countIssues(projectIds, filter, COUNT_CAP, predicates),
+      SavedViewRepository.matchedProjectCount(projectIds, filter, predicates),
     ]);
 
     // The repository fetched take+1 purely to answer "is there more".
@@ -165,12 +169,53 @@ export const SavedViewService = {
       items,
       nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
       projectsInScope: projectIds.length,
+      projectsMatched,
       totalCount: totalCountCapped ? COUNT_CAP : counted,
       totalCountCapped,
     };
   },
 
   /** Run a stored view (BR-1, BR-3, BR-8). */
+  /**
+   * Capped counts for the view panel (BR-16): one per filter, in the order
+   * given, each over the same scope and where-builder as the list. The
+   * caller's projects are read once for the lot.
+   */
+  async countFilters(
+    actor: Actor,
+    filters: IssueFilter[],
+  ): Promise<{ count: number; capped: boolean }[]> {
+    if (filters.length === 0) return [];
+    const all = await resolveProjectScope(actor, {});
+    return Promise.all(
+      filters.map(async (filter) => {
+        const requested = filter.projectIds?.length ? new Set(filter.projectIds) : null;
+        const projectIds = requested ? all.filter((id) => requested.has(id)) : all;
+        if (projectIds.length === 0) return { count: 0, capped: false };
+        const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
+        const counted = await SavedViewRepository.countIssues(
+          projectIds,
+          filter,
+          COUNT_CAP,
+          predicates,
+        );
+        return counted > COUNT_CAP
+          ? { count: COUNT_CAP, capped: true }
+          : { count: counted, capped: false };
+      }),
+    );
+  },
+
+  /** People the Assignee picker offers (BR-18). */
+  async assigneeOptions(actor: Actor): Promise<{ id: string; name: string; avatarUrl: string | null }[]> {
+    if (actor.orgRole === "ADMIN") {
+      return SavedViewRepository.assigneeOptions(actor.organizationId, "ALL");
+    }
+    const projectIds = await resolveProjectScope(actor, {});
+    if (projectIds.length === 0) return [];
+    return SavedViewRepository.assigneeOptions(actor.organizationId, projectIds);
+  },
+
   async queryByView(
     actor: Actor,
     viewId: string,

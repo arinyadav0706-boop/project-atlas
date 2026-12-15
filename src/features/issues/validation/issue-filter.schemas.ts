@@ -138,6 +138,54 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
 }
 
 /**
+ * The page's reader for a link (22_saved_views BR-19): a value that fails is
+ * left out and named, instead of the whole link opening unfiltered. The API
+ * keeps `parseIssueFilter` and its 422; this is for a person looking at a URL.
+ */
+export function parseIssueFilterLeniently(q: URLSearchParams): {
+  filter: IssueFilterInput;
+  dropped: string[];
+} {
+  const query = new URLSearchParams(q);
+  const dropped: string[] = [];
+  // Each round removes at least one key, so this ends within the key count.
+  for (let round = 0; round <= FILTER_PARAMS.length; round++) {
+    const parsed = safeParseIssueFilter(query);
+    if (parsed.ok) return { filter: parsed.filter, dropped };
+    const bad = parsed.keys.filter((key) => query.has(key));
+    if (bad.length === 0) break;
+    for (const key of bad) {
+      query.delete(key);
+      dropped.push(key);
+    }
+  }
+  return { filter: {}, dropped: dropped.length ? dropped : ["filter"] };
+}
+
+/** Query keys the filter reads; `customFields` arrives as `cf`. */
+const FILTER_PARAMS = [
+  "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
+  "noEpic", "assigneeId", "unassigned", "due", "dueFrom", "dueTo", "parentId", "type",
+  "subtask", "priority", "labelIds", "componentIds", "search", "cf",
+] as const;
+
+function safeParseIssueFilter(
+  q: URLSearchParams,
+): { ok: true; filter: IssueFilterInput } | { ok: false; keys: string[] } {
+  try {
+    return { ok: true, filter: parseIssueFilter(q) };
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) throw error;
+    const keys = new Set<string>();
+    for (const issue of error.issues) {
+      const head = String(issue.path[0] ?? "");
+      keys.add(head === "customFields" ? "cf" : head);
+    }
+    return { ok: false, keys: [...keys].filter(Boolean) };
+  }
+}
+
+/**
  * Drop keys whose value is `undefined`.
  *
  * A key set to undefined and an absent key mean the same thing to every

@@ -37,11 +37,12 @@ filter without a word (UI-44).
 
 ## Decision
 
-### 1. The view panel returns, at `lg` and wider
+### 1. The view panel returns, at `xl` (1280px) and wider
 
 - 232px wide (the Stitch code; the brief's 248 includes its padding), between
-  the shell rail and the list. Below `lg` it is hidden and the existing view
-  dropdown stands in, so a phone never shows two columns.
+  the shell rail and the list. Below `xl` it is hidden and the existing view
+  dropdown stands in: at 1024 the panel left the table too narrow, and a phone
+  never shows two columns.
 - **All issues**, then **My views** (at most 8) and **Shared with me** (at most
   5, each with its owner's name and avatar). Either list, when longer, ends in
   "View all N views →", which opens a dialog listing every view the caller may

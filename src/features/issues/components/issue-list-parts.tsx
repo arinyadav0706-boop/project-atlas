@@ -91,7 +91,8 @@ export const SORT_LABEL: Record<ProjectIssueSortDto, { short: string; long: stri
   DUE_DATE_DESC: { short: "Due date ↓", long: "Due latest" },
   PRIORITY_DESC: { short: "Priority", long: "Highest priority first" },
   PRIORITY_ASC: { short: "Priority ↑", long: "Lowest priority first" },
-  KEY_ASC: { short: "Key", long: "Key" },
+  KEY_ASC: { short: "Key ↑", long: "Key, A to Z" },
+  KEY_DESC: { short: "Key ↓", long: "Key, Z to A" },
 };
 
 const SAME_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

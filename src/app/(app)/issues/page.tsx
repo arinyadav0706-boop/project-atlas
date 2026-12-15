@@ -6,7 +6,7 @@ import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
-import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
+import { parseIssueFilterLeniently } from "@/features/issues/validation/issue-filter.schemas";
 import { IssueWorkspace } from "@/features/saved-views/components/issue-workspace";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 import {
@@ -16,6 +16,9 @@ import {
 } from "@/features/saved-views/types/saved-view.types";
 import { savedViewSort } from "@/features/saved-views/validation/saved-view.schemas";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { ALL_ISSUES, panelLists } from "@/features/saved-views/lib/panel-lists";
+import type { PanelCount } from "@/features/saved-views/components/view-panel";
+import type { Actor } from "@/shared/types/actor";
 
 // Cross-project issues + saved views (22_saved_views.md §5, ADR-0040).
 //
@@ -30,23 +33,73 @@ export default async function IssuesPage({
   if (!actor) redirect("/sign-in");
 
   const params = await searchParams;
-  const [views, projects, filterableFields] = await Promise.all([
+  const [views, projects, filterableFields, people] = await Promise.all([
     SavedViewService.list(actor),
     ProjectService.list(actor),
     CustomFieldService.filterable(actor),
+    SavedViewService.assigneeOptions(actor),
   ]);
+
+  // `?view=` names the view the link came from (ADR-0069 §7). With no filter
+  // of its own, the link opens the view as saved.
+  const viewId = first(params.view);
+  const view = views.find((v) => v.id === viewId) ?? null;
+  const query = toQuery(params);
+  const { filter: linkFilter, dropped } = parseIssueFilterLeniently(query);
+  const linkSaysMore = FILTER_OR_SORT.some((key) => query.has(key));
+  const useView = view !== null && !linkSaysMore;
 
   return (
     <IssueWorkspace
       projects={projects.map((p) => ({ id: p.id, key: p.key, name: p.name }))}
+      people={people}
       currentUserId={actor.userId}
-      initialViews={views}
+      views={views}
+      // Not awaited: the list paints while the panel's numbers arrive (BR-16).
+      counts={panelCounts(actor, views)}
       filterableFields={filterableFields}
-      initialFilter={parseFilterFromParams(params)}
-      initialSort={parseSort(params.sort)}
+      initialView={view}
+      initialFilter={useView ? view.filter : (linkFilter as IssueFilter)}
+      initialSort={useView ? view.sort : parseSort(params.sort)}
       initialPageSize={parsePageSize(params.take)}
+      droppedParams={dropped}
     />
   );
+}
+
+/** Keys that mean the link carries its own question, not just a view's name. */
+const FILTER_OR_SORT = [
+  "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
+  "noEpic", "assigneeId", "unassigned", "due", "dueFrom", "dueTo", "parentId", "type",
+  "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
+];
+
+/** All issues and each view the panel shows; a broken view is not counted (BR-16). */
+async function panelCounts(actor: Actor, views: Awaited<ReturnType<typeof SavedViewService.list>>) {
+  const { mineShown, sharedShown } = panelLists(views, actor.userId);
+  const counted = [...mineShown, ...sharedShown].filter((v) => !v.filterCorrupt);
+  // A failed count blanks the numbers; it must not take the page down.
+  const values = await SavedViewService.countFilters(actor, [{}, ...counted.map((v) => v.filter)]).catch(
+    () => [],
+  );
+  const out: Record<string, PanelCount> = { [ALL_ISSUES]: values[0] ?? null };
+  counted.forEach((v, i) => {
+    out[v.id] = values[i + 1] ?? null;
+  });
+  return out;
+}
+
+function first(raw: string | string[] | undefined): string | undefined {
+  return Array.isArray(raw) ? raw[0] : raw;
+}
+
+function toQuery(params: Record<string, string | string[] | undefined>): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) for (const v of value) query.append(key, v);
+    else if (value !== undefined) query.set(key, value);
+  }
+  return query;
 }
 
 /**
@@ -71,32 +124,4 @@ function parseSort(raw: string | string[] | undefined): SavedViewSortDto {
 function parsePageSize(raw: string | string[] | undefined): number {
   const value = Number(Array.isArray(raw) ? raw[0] : raw);
   return (PAGE_SIZE_OPTIONS as readonly number[]).includes(value) ? value : DEFAULT_PAGE_SIZE;
-}
-
-/**
- * `searchParams` gives `string | string[]`; the shared parser reads a
- * `URLSearchParams`. Rebuild one and hand it to `parseIssueFilter` — the SAME
- * function the API route uses.
- *
- * This started life as a second, hand-written reader and immediately proved why
- * that is a bad idea: it did not know about `openOnly`, so the Workload banner's
- * link arrived, lost the field on the server, and the client then rewrote the
- * URL without it. One wire format, one parser.
- *
- * A malformed link yields the empty filter rather than a crash — the same
- * posture as a corrupt stored filter (BR-8).
- */
-function parseFilterFromParams(
-  params: Record<string, string | string[] | undefined>,
-): IssueFilter {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (Array.isArray(value)) for (const v of value) query.append(key, v);
-    else if (value !== undefined) query.set(key, value);
-  }
-  try {
-    return parseIssueFilter(query);
-  } catch {
-    return {};
-  }
 }

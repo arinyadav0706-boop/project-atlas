@@ -1,24 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
-import { apiRequest } from "@/shared/lib/api-client";
+import { ApiRequestError, apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
-import { Input } from "@/shared/components/ui/input";
-import { Label } from "@/shared/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/components/ui/select";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { cn } from "@/shared/lib/utils";
 import { MAX_VIEW_NAME_LENGTH } from "@/features/saved-views/validation/saved-view.schemas";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type {
@@ -27,130 +15,254 @@ import type {
   SavedViewVisibilityDto,
 } from "@/features/saved-views/types/saved-view.types";
 
-// Save the current filter as a view, or update the loaded one.
-//
-// When a view is already loaded and the caller may edit it, the dialog offers
-// both: "Update" keeps everyone who uses the shared view pointed at the new
-// filter, "Save as new" leaves theirs alone. Making that an explicit choice
-// matters once a view is shared — silently rewriting one is how a colleague's
-// list changes under them.
+// Stitch 13b. One dialog for three jobs: save the current filter as a new
+// view, rename a view, or change who can open it (ADR-0069 §7). A duplicate
+// name is answered under the field, and the dialog stays open (BR-10).
+
+export type SaveViewMode =
+  | { kind: "create" }
+  | { kind: "edit"; view: SavedViewDto };
+
 export function SaveViewDialog({
-  open,
-  onOpenChange,
+  mode,
+  onClose,
   filter,
   sort,
-  existing,
+  summary,
   onSaved,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Null when closed. */
+  mode: SaveViewMode | null;
+  onClose: () => void;
   filter: IssueFilter;
   sort: SavedViewSortDto;
-  existing: SavedViewDto | null;
-  onSaved: (view: SavedViewDto, replaced: boolean) => void;
+  /** The chips of what will be saved, in the filter row's own words. */
+  summary: string[];
+  onSaved: (view: SavedViewDto, mode: SaveViewMode) => void;
 }) {
-  const canUpdate = Boolean(existing?.canEdit);
-  const [name, setName] = useState("");
-  const [visibility, setVisibility] = useState<SavedViewVisibilityDto>("PRIVATE");
-  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={mode !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent closeButton={false} className="max-w-[480px] overflow-hidden rounded-2xl p-0">
+        {mode && (
+          <SaveViewForm
+            // A fresh form each time the dialog opens on something new.
+            key={mode.kind === "edit" ? mode.view.id : "create"}
+            mode={mode}
+            filter={filter}
+            sort={sort}
+            summary={summary}
+            onSaved={onSaved}
+            onClose={onClose}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-  // Seed from the loaded view each time the dialog opens, so reopening after a
-  // cancel does not show the previous attempt's text.
-  useEffect(() => {
-    if (!open) return;
-    setName(existing?.name ?? "");
-    setVisibility(existing?.visibility ?? "PRIVATE");
-  }, [open, existing]);
+function SaveViewForm({
+  mode,
+  filter,
+  sort,
+  summary,
+  onSaved,
+  onClose,
+}: {
+  mode: SaveViewMode;
+  filter: IssueFilter;
+  sort: SavedViewSortDto;
+  summary: string[];
+  onSaved: (view: SavedViewDto, mode: SaveViewMode) => void;
+  onClose: () => void;
+}) {
+  const editing = mode.kind === "edit" ? mode.view : null;
+  const [name, setName] = useState(editing?.name ?? "");
+  const [visibility, setVisibility] = useState<SavedViewVisibilityDto>(editing?.visibility ?? "PRIVATE");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const trimmed = name.trim();
   const valid = trimmed.length > 0 && trimmed.length <= MAX_VIEW_NAME_LENGTH;
+  const unchanged = editing !== null && trimmed === editing.name && visibility === editing.visibility;
 
-  async function submit(mode: "create" | "update") {
-    if (!valid || busy) return;
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!valid || busy || unchanged) return;
     setBusy(true);
     try {
-      const view =
-        mode === "update" && existing
-          ? await apiRequest<SavedViewDto>(`/api/saved-views/${existing.id}`, {
-              method: "PATCH",
-              body: { name: trimmed, filter, sort, visibility },
-            })
-          : await apiRequest<SavedViewDto>("/api/saved-views", {
-              method: "POST",
-              body: { name: trimmed, filter, sort, visibility },
-            });
-      onSaved(view, mode === "update");
-      onOpenChange(false);
-      toast.success(mode === "update" ? "View updated." : `Saved "${view.name}".`);
+      // Editing changes the name and sharing only: the filter is saved with
+      // Save, so this dialog never overwrites one by surprise.
+      const view = editing
+        ? await apiRequest<SavedViewDto>(`/api/saved-views/${editing.id}`, {
+            method: "PATCH",
+            body: { name: trimmed, visibility },
+          })
+        : await apiRequest<SavedViewDto>("/api/saved-views", {
+            method: "POST",
+            body: { name: trimmed, filter, sort, visibility },
+          });
+      onSaved(view, mode);
+      onClose();
+      toast.success(editing ? "View updated." : `Saved "${view.name}".`);
     } catch (error) {
-      // A duplicate name is a 409 from the unique index (BR-10); the message
-      // comes from the service, so it already says which rule was hit.
-      toast.error(error instanceof Error ? error.message : "Couldn't save the view.");
+      if (error instanceof ApiRequestError && error.status === 409) {
+        setNameError("You already have a view with this name");
+      } else {
+        toast.error(error instanceof Error ? error.message : "Couldn't save the view.");
+      }
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle>{canUpdate ? "Save view" : "Save as new view"}</DialogTitle>
-        <DialogDescription>
-          Saves the filter and sort you have now. Everyone who opens it still sees
-          only the projects they belong to.
-        </DialogDescription>
+    <form onSubmit={submit} className="flex flex-col">
+      <div className="flex items-start justify-between border-b border-border px-6 pb-4 pt-6">
+        <div className="pr-3">
+          <DialogTitle className="text-lg font-semibold leading-6">
+            {editing ? "Edit view" : "Save as new view"}
+          </DialogTitle>
+          <DialogDescription className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
+            {editing
+              ? "Rename it, or change who can open it. Your access still decides what each person sees."
+              : "Saves the current filters and sort. Your access still decides what each person sees."}
+          </DialogDescription>
+        </div>
+        <DialogClose
+          type="button"
+          aria-label="Close"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <MaterialSymbol name="close" size={18} />
+        </DialogClose>
+      </div>
 
-        <div className="mt-4 space-y-4">
-          <div>
-            <Label htmlFor="view-name">Name</Label>
-            <Input
-              id="view-name"
-              value={name}
-              autoFocus
-              maxLength={MAX_VIEW_NAME_LENGTH}
-              placeholder="My open bugs"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void submit(canUpdate ? "update" : "create");
-              }}
+      <div className="flex flex-col gap-[18px] p-6">
+        <div className="flex flex-col">
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="view-name" className="text-[13px] font-medium text-foreground">
+              Name <span className="text-danger-ink">*</span>
+            </label>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {name.length}/{MAX_VIEW_NAME_LENGTH}
+            </span>
+          </div>
+          <input
+            id="view-name"
+            value={name}
+            autoFocus
+            maxLength={MAX_VIEW_NAME_LENGTH}
+            onChange={(event) => {
+              setName(event.target.value);
+              setNameError(null);
+            }}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? "view-name-error" : undefined}
+            className={cn(
+              "w-full rounded-lg border bg-surface px-3 py-2 text-sm text-foreground outline-none",
+              nameError
+                ? "border-danger-ink shadow-[0_0_0_1px_hsl(var(--danger-ink))]"
+                : "border-border focus:border-eagle focus:shadow-[0_0_0_1px_hsl(var(--eagle))]",
+            )}
+          />
+          {nameError && (
+            <div id="view-name-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-danger-ink">
+              <MaterialSymbol name="error" size={15} />
+              <span>{nameError}</span>
+            </div>
+          )}
+        </div>
+
+        <fieldset className="flex flex-col">
+          <legend className="mb-2 text-[13px] font-medium text-foreground">Visibility</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <VisibilityCard
+              value="PRIVATE"
+              current={visibility}
+              onPick={setVisibility}
+              icon="lock"
+              title="Private"
+              detail="Only you"
+            />
+            <VisibilityCard
+              value="SHARED"
+              current={visibility}
+              onPick={setVisibility}
+              icon="group"
+              title="Shared"
+              detail="Everyone in your organization can open it (read-only)"
             />
           </div>
+        </fieldset>
 
-          <div>
-            <Label htmlFor="view-visibility">Visibility</Label>
-            <Select
-              value={visibility}
-              onValueChange={(v) => setVisibility(v as SavedViewVisibilityDto)}
-            >
-              <SelectTrigger id="view-visibility">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PRIVATE">Private — only me</SelectItem>
-                <SelectItem value="SHARED">Shared — everyone in the org</SelectItem>
-              </SelectContent>
-            </Select>
+        {!editing && (
+          <div className="rounded-[10px] border border-border bg-surface-sunken p-3">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              What gets saved
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {summary.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-badge border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
+      </div>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
-          </Button>
-          {canUpdate && (
-            <Button variant="outline" onClick={() => submit("create")} disabled={!valid || busy}>
-              Save as new
-            </Button>
-          )}
-          <Button
-            onClick={() => submit(canUpdate ? "update" : "create")}
-            loading={busy}
-            disabled={!valid}
-          >
-            {canUpdate ? "Update view" : "Save view"}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <div className="flex items-center justify-end gap-3 border-t border-border bg-surface-sunken px-6 py-4">
+        <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="gradient" loading={busy} disabled={!valid || unchanged || nameError !== null}>
+          {editing ? "Save changes" : "Save view"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function VisibilityCard({
+  value,
+  current,
+  onPick,
+  icon,
+  title,
+  detail,
+}: {
+  value: SavedViewVisibilityDto;
+  current: SavedViewVisibilityDto;
+  onPick: (value: SavedViewVisibilityDto) => void;
+  icon: "lock" | "group";
+  title: string;
+  detail: string;
+}) {
+  const on = value === current;
+  return (
+    <label
+      className={cn(
+        "relative cursor-pointer rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-focus",
+        on ? "border-eagle bg-accent-tint" : "border-border bg-surface hover:bg-surface-sunken",
+      )}
+    >
+      <input
+        type="radio"
+        name="visibility"
+        value={value}
+        checked={on}
+        onChange={() => onPick(value)}
+        className="sr-only"
+      />
+      <span className="flex items-center justify-between">
+        <MaterialSymbol name={icon} size={18} className={on ? "text-accent" : "text-muted-foreground"} />
+        {on && <MaterialSymbol name="check_circle" size={18} className="text-accent" />}
+      </span>
+      <span className="mt-2 block text-[13px] font-semibold text-foreground">{title}</span>
+      <span className="mt-0.5 block text-[11px] leading-[1.35] text-muted-foreground">{detail}</span>
+    </label>
   );
 }

@@ -214,3 +214,53 @@ describe("the cap (BR-9a)", () => {
     expect(page.totalCountCapped).toBe(false);
   });
 });
+
+// ADR-0069 against real Postgres: the panel's numbers, "· N projects", the
+// people picker and the new key order.
+describe("Stitch 13 workspace data (ADR-0069)", () => {
+  it("counts each view with the list's own scope and filter (BR-16)", async () => {
+    const s = await seed("panel");
+    await s.issue({ type: "BUG" });
+    await s.issue({ type: "BUG" });
+    await s.issue({ type: "TASK" });
+    await s.issue({ type: "BUG", project: s.projectB });
+
+    const [all, bugs] = await SavedViewService.countFilters(s.memberActor, [{}, { type: "BUG" }]);
+    // The member is in A only: B's bug is not theirs to count.
+    expect(all).toEqual({ count: 3, capped: false });
+    expect(bugs).toEqual({ count: 2, capped: false });
+    const list = await SavedViewService.queryIssues(s.memberActor, { type: "BUG" });
+    expect(list.totalCount).toBe(bugs!.count);
+
+    const [adminBugs] = await SavedViewService.countFilters(s.adminActor, [{ type: "BUG" }]);
+    expect(adminBugs).toEqual({ count: 3, capped: false });
+  });
+
+  it("names how many projects hold a match, not how many were searched", async () => {
+    const s = await seed("matched");
+    await s.issue({ type: "BUG" });
+    await s.issue({ type: "TASK", project: s.projectB });
+    const bugs = await SavedViewService.queryIssues(s.adminActor, { type: "BUG" });
+    expect(bugs.projectsInScope).toBe(2);
+    expect(bugs.projectsMatched).toBe(1);
+  });
+
+  it("offers a member only the people in their projects (BR-18)", async () => {
+    const s = await seed("people");
+    const memberPicks = await SavedViewService.assigneeOptions(s.memberActor);
+    expect(memberPicks.map((p) => p.name)).toEqual(["member"]);
+    const adminPicks = await SavedViewService.assigneeOptions(s.adminActor);
+    expect(adminPicks.map((p) => p.name)).toEqual(["admin", "member", "stranger"]);
+    expect(await SavedViewService.assigneeOptions(s.strangerActor)).toEqual([]);
+  });
+
+  it("sorts by key in both directions", async () => {
+    const s = await seed("keys");
+    await s.issue({});
+    await s.issue({});
+    await s.issue({});
+    const asc = await SavedViewService.queryIssues(s.adminActor, {}, "KEY_ASC");
+    const desc = await SavedViewService.queryIssues(s.adminActor, {}, "KEY_DESC");
+    expect(desc.items.map((i) => i.key)).toEqual(asc.items.map((i) => i.key).reverse());
+  });
+});

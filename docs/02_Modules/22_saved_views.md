@@ -90,19 +90,20 @@ check-then-insert, which races.
 Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
 (ADR-0069; departures UI-61).
 
-- **View panel** (`lg` and wider, 232px): "Issues · All projects you can see",
+- **View panel** (`xl` and wider, 232px): "Issues · All projects you can see",
   All issues with its count, **My views** (up to 8) and **Shared with me** (up
   to 5, with the owner's avatar and name), each with a count (BR-16) and an
   icon (BR-17); "View all N views →" when there are more; "+ New view" at the
-  bottom. Below `lg` a view dropdown takes its place.
+  bottom. Below `xl` a view dropdown takes its place.
 - **Header**: the view's name, a Private or Shared chip, "Unsaved changes",
   and Discard · Save as new · Save (BR-20). ⋯ for Rename, Sharing and Delete
   when the caller may edit the view.
-- **Filter row**: search, Project: All (N), Status, Type, Priority, Assignee
-  (BR-18), "+ More filters" (sprint, epic, labels, components, due days,
-  blocked, estimate, subtasks, custom fields), and a Sort pill. Each active
-  filter is a removable chip. A link value that was left out is named in a
-  notice (BR-19).
+- **Filter row**: search, Project: All (N), Type and Assignee (BR-18) pills,
+  "+ More filters" (status or open only, priority, due word or days, blocked,
+  estimate, custom fields), and a Sort pill. Each active filter is a
+  removable chip. Sprint, epic, labels, components and parent arrive only by
+  link or a saved view, and show as chips. A link value that was left out is
+  named in a notice (BR-19).
 - **Count line**: "312 issues · 5 projects" (projects with a matching issue).
 - **Table**: checkbox · Type · Key · Title (+ Blocked) · Project · Status ·
   Priority · Assignee · Due. No story points. A row opens the issue page.

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 14 — Timeline v4</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
+      colors: {
+        brand: '#2F7EDA',
+        brandTint: '#EAF3FD',
+        brandLink: '#1F63B8',
+        inkDark: '#0B0D12',
+        inkMid: '#2E3440',
+        inkMuted: '#5F6672',
+        cardBorder: '#E8EAED',
+      }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+/* custom handle styling */
+.resize-handle {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(255, 255, 255, 0.65);
+  border-radius: 2px;
+}
+.resize-handle-dark {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(95, 102, 114, 0.45);
+  border-radius: 2px;
+}
+</style>
+</head>
+<body class="bg-white text-inkDark font-sans antialiased m-0 p-0 flex justify-center">
+<!-- Root Container: strictly 1280px wide x 1150px tall, overflow hidden -->
+<div class="bg-white flex flex-row" style="width: 1280px; height: 1150px; max-width: 1280px; overflow: hidden; position: relative;">
+<!-- LEFT RAIL: 64px width, docked border-r -->
+<aside class="border-r border-cardBorder flex flex-col items-center py-4 flex-shrink-0 bg-white select-none" style="width: 64px; height: 1150px;">
+<!-- Brand Eagle Icon (Tile #2F7EDA radius 12) -->
+<div class="flex items-center justify-center text-white shadow-sm mb-6 flex-shrink-0" style="width: 40px; height: 40px; background-color: #2F7EDA; border-radius: 12px;">
+<svg fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V17L12 22L20 17V7L12 2Z" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M12 6L7 10L12 14L17 10L12 6Z" fill="white" fill-opacity="0.95"></path>
+<path d="M12 14V21" stroke="white" stroke-linecap="round" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav class="flex flex-col gap-3 items-center w-full flex-grow">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Home">
+<span class="material-symbols-outlined text-[20px]">home</span>
+</button>
+<!-- ACTIVE item: view_kanban with #EAF3FD bg and #2F7EDA text -->
+<button class="w-10 h-10 rounded-xl flex items-center justify-center bg-brandTint text-brand transition-colors" title="Board &amp; Views">
+<span class="material-symbols-outlined filled text-[20px]">view_kanban</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Issues list">
+<span class="material-symbols-outlined text-[20px]">list_alt</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors relative" title="Inbox">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Completed work">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Timesheets">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Reports &amp; Velocity">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</button>
+</nav>
+<!-- Bottom Settings & Profile AY -->
+<div class="flex flex-col gap-3 items-center flex-shrink-0 pt-2 border-t border-cardBorder w-full">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="rounded-full flex items-center justify-center text-white text-[12px] font-semibold select-none cursor-pointer shadow-sm" style="width: 34px; height: 34px; background-color: #2F7EDA;">
+        AY
+      </div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT: fills 1216px (1280 - 64) with padding 20px top/bottom, 24px left/right -->
+<main class="px-6 py-5 flex flex-col flex-shrink-0 overflow-hidden box-border" style="width: 1216px; height: 1150px;">
+<!-- Top Context & Header -->
+<div class="flex flex-col mb-3">
+<!-- Breadcrumb -->
+<div class="text-[12px] text-inkMuted flex items-center gap-1 font-medium mb-1">
+<span>Projects</span>
+<span>/</span>
+<span class="text-inkMid">Platform</span>
+</div>
+<!-- Title & Action Bar -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h1 class="text-[22px] font-semibold text-inkDark tracking-tight">Platform</h1>
+<span class="material-symbols-outlined text-[#F5B400] filled text-[20px] cursor-pointer" title="Starred project">star</span>
+</div>
+<!-- Project Quick Stats / Collaborators pill -->
+<div class="flex items-center gap-2 text-[12px] text-inkMuted"></div>
+</div>
+<!-- Navigation Tabs -->
+<div class="flex items-center gap-6 border-b border-cardBorder mt-2.5 text-[13px] font-medium text-inkMuted">
+<button class="py-2.5 hover:text-inkDark transition-colors">Issues</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Board</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Backlog</button>
+<!-- Timeline ACTIVE: #1F63B8 with 2px #2F7EDA underline -->
+<button class="py-2.5 font-semibold text-brandLink transition-colors" style="color: #1F63B8; border-bottom: 2px solid #2F7EDA;">Timeline</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Calendar</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Reports</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Settings</button>
+</div>
+</div>
+<!-- TOOLBAR (One line nowrap) -->
+<div class="flex items-center justify-between mb-3 text-[13px] select-none flex-shrink-0">
+<div class="flex items-center gap-2">
+<!-- Search input 180px -->
+<div class="relative flex items-center" style="width: 180px;">
+<span class="material-symbols-outlined text-inkMuted text-[17px] absolute left-2.5 pointer-events-none">search</span>
+<input class="w-full pl-8 pr-2.5 py-1.5 bg-[#F8F9FA] border border-cardBorder rounded-lg text-[13px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white transition-colors" placeholder="Search issues…" type="text"/>
+</div>
+<!-- Filter Dropdown Pills -->
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] flex items-center gap-1 font-medium transition-colors">
+<span>Type</span>
+<span class="material-symbols-outlined text-[15px] text-inkMuted">arrow_drop_down</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] flex items-center gap-1 font-medium transition-colors">
+<span>Assignee</span>
+<span class="material-symbols-outlined text-[15px] text-inkMuted">arrow_drop_down</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] font-medium transition-colors">
+          + More filters
+        </button>
+<!-- Red-tinted chip: 1 scheduling conflict -->
+<div class="px-2.5 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1.5 ml-1" style="background-color: #FFF0F0; color: #C92A2A; border: 1px solid #FFD8D8;">
+<span class="material-symbols-outlined text-[15px] text-[#C92A2A]">warning</span>
+<span>1 scheduling conflict</span>
+</div>
+</div>
+<!-- Right Toolbar: Day / Week / Month + Today Button -->
+<div class="flex items-center gap-2">
+<!-- Segmented Control Day · Week (selected #EAF3FD #1F63B8) · Month -->
+<div class="flex items-center bg-[#F1F3F5] p-0.5 rounded-lg border border-cardBorder text-[12px] font-medium text-inkMuted">
+<button class="px-2.5 py-1 rounded-md hover:text-inkDark transition-colors">Day</button>
+<button class="px-2.5 py-1 rounded-md font-semibold shadow-xs" style="background-color: #EAF3FD; color: #1F63B8;">Week</button>
+<button class="px-2.5 py-1 rounded-md hover:text-inkDark transition-colors">Month</button>
+</div>
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] font-medium text-[12px] transition-colors shadow-xs">
+          Today
+        </button>
+</div>
+</div>
+<!-- GANTT CARD: full width (1168px), 1px border, radius 14, overflow hidden -->
+<div class="border border-cardBorder rounded-[14px] overflow-hidden flex flex-col bg-white mb-3.5 shadow-xs relative flex-shrink-0" style="width: 1168px; height: 530px;">
+<!-- GANTT HEADER (56px, #F8F9FA) -->
+<div class="border-b border-cardBorder bg-[#F8F9FA] flex flex-row flex-shrink-0 z-20" style="height: 56px;">
+<!-- Left Title column: 300px -->
+<div class="border-r border-cardBorder px-4 flex items-center justify-between flex-shrink-0" style="width: 300px;">
+<span class="text-[11px] font-semibold tracking-wider uppercase text-inkMuted">Issue</span>
+<span class="text-[11px] font-medium text-inkMuted">10 items</span>
+</div>
+<!-- Right Timeline Axis: spans 868px -->
+<div class="flex flex-col flex-shrink-0 relative" style="width: 868px;">
+<!-- Line (a): Month title -->
+<div class="border-b border-[#ECEEF1] px-4 flex items-center text-[11px] font-bold text-inkDark uppercase tracking-wider gap-1.5" style="height: 20px;">
+<span class="material-symbols-outlined text-[14px] text-inkMuted">calendar_month</span>
+<span>NOVEMBER 2026</span>
+</div>
+<!-- Line (b): Dedicated sprint indicator line positioned over exact date spans -->
+<div class="border-b border-[#ECEEF1] relative overflow-hidden bg-[#FAF9FF]" style="height: 18px;">
+<!-- Sprint 24 · Active positioned Nov 10 → Nov 21 (x: 220px, width: 280px) -->
+<div class="absolute flex items-center justify-center" style="left: 220px; width: 280px; top: 1px;">
+<span class="px-2.5 py-0.5 text-[10px] font-medium rounded-full text-[#1F63B8] bg-[#EAF3FD] border border-[#B8D7FA] leading-none whitespace-nowrap shadow-xs">Sprint 24 · Active</span>
+</div>
+<!-- Sprint 25 · Planned positioned Nov 24 → Dec 5 (x: 568px, width: 275px) -->
+<div class="absolute flex items-center justify-center" style="left: 568px; width: 275px; top: 1px;">
+<span class="px-2.5 py-0.5 text-[10px] font-medium rounded-full text-[#5F6672] bg-[#F1F3F5] border border-[#D2D6DB] leading-none whitespace-nowrap shadow-xs">Sprint 25 · Planned</span>
+</div>
+</div>
+<!-- Line (c): Week header columns -->
+<div class="grid grid-cols-5 text-[11px] font-medium text-inkMuted divide-x divide-[#ECEEF1]" style="height: 18px;">
+<div class="flex items-center px-3 leading-none">Nov 2</div>
+<div class="flex items-center px-3 leading-none">Nov 9</div>
+<div class="flex items-center px-3 font-semibold text-brand leading-none">Nov 16</div>
+<div class="flex items-center px-3 leading-none">Nov 23</div>
+<div class="flex items-center px-3 leading-none">Nov 30</div>
+</div>
+</div>
+</div>
+<!-- GANTT BODY: 10 Rows x 40px = 400px (Fits with plenty of room in 530px height) -->
+<div class="flex flex-row relative overflow-hidden" style="height: 474px;">
+<!-- LEFT LIST: 300px width with border-right -->
+<div class="border-r border-cardBorder bg-white flex flex-col divide-y divide-[#F1F3F5] flex-shrink-0 z-10 select-none" style="width: 300px; height: 100%;"><div class="flex items-center px-3 gap-2 bg-[#FAF9FF] hover:bg-[#F5F2FE] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#7950F2] text-[18px] flex-shrink-0">bolt</span><span class="font-bold text-[13px] text-inkDark truncate whitespace-nowrap flex-grow" title="SSO revamp">SSO revamp</span><span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#EDE8FC] text-[#7950F2] ml-auto flex-shrink-0">Epic</span></div><div class="flex items-center pl-7 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#E64980] text-[16px] flex-shrink-0">bug_report</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-142</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="SSO redirect loops on Safari">SSO redirect loops on Safari</span></div><div class="flex items-center pl-7 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-brand text-[16px] flex-shrink-0">check_box</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-131</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="Rotate IdP signing keys">Rotate IdP signing keys</span></div><div class="flex items-center pl-7 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#E64980] text-[16px] flex-shrink-0">bug_report</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-157</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="Safari logout clears session cookie">Safari logout clears session cookie</span></div><div class="flex items-center px-3 gap-2 bg-[#FAF9FF] hover:bg-[#F5F2FE] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#7950F2] text-[18px] flex-shrink-0">bolt</span><span class="font-mono text-[12px] text-[#7950F2] font-semibold flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-120</span><span class="font-bold text-[13px] text-inkDark truncate whitespace-nowrap flex-grow" title="Migrate sessions to Redis cluster">Migrate sessions to Redis...</span><span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#EDE8FC] text-[#7950F2] ml-auto flex-shrink-0">Epic</span></div><div class="flex items-center pl-7 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-brand text-[16px] flex-shrink-0">check_box</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-145</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="Rate-limit public API tokens">Rate-limit public API tokens</span></div><div class="flex items-center pl-7 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#40C057] text-[16px] flex-shrink-0">bookmark</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-150</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="Audit log export to CSV">Audit log export to CSV</span></div><div class="flex items-center pl-7 pr-3 gap-2 bg-[#FCFDFD] hover:bg-[#F8F9FA] transition-colors opacity-75 flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#15AABF] text-[16px] flex-shrink-0">subdirectory_arrow_right</span><span class="font-mono text-[12px] text-inkMuted line-through flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-151</span><span class="text-[12px] text-inkMuted line-through truncate whitespace-nowrap flex-grow" title="Set SameSite=None on callback cookie">Set SameSite=None on callback cookie</span><span class="material-symbols-outlined text-[#40C057] text-[14px] ml-auto flex-shrink-0">check</span></div><div class="flex items-center pl-3 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-brand text-[16px] flex-shrink-0">check_box</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-139</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="Rate limiter counts OPTIONS requests">Rate limiter counts OPTIONS...</span></div><div class="flex items-center pl-3 pr-3 gap-2 hover:bg-[#F8F9FA] transition-colors flex-shrink-0 overflow-hidden" style="height: 40px; max-height: 40px;"><span class="material-symbols-outlined text-[#E64980] text-[16px] flex-shrink-0">bug_report</span><span class="font-mono text-[12px] text-inkMuted font-medium flex-shrink-0 whitespace-nowrap" style="width: 64px; min-width: 64px;">PL-133</span><span class="text-[12px] text-inkDark truncate whitespace-nowrap flex-grow" title="Webhook retries exceed backoff cap">Webhook retries exceed backoff cap</span></div><div class="flex-grow bg-[#FAFAFA]"></div></div>
+<!-- RIGHT TIME GRID: 868px width -->
+<!-- Total timeline width: 868px = 35 days (Nov 1 to Dec 5 approx). Scale: 1 day = 868 / 35 = 24.8px.
+             Nov 1 is day 0 (x=0).
+             Nov 2 = x ~ 25px
+             Nov 9 = x ~ 198px
+             Nov 16 = x ~ 372px
+             Nov 23 = x ~ 545px
+             Nov 30 = x ~ 719px
+             Dec 5 = x ~ 843px
+        -->
+<div class="bg-white flex-shrink-0 select-none overflow-hidden" style="width: 868px; height: 100%; position: relative;">
+<!-- Column gridlines: 5 vertical columns -->
+<div class="absolute inset-0 grid grid-cols-5 pointer-events-none divide-x divide-[#F1F3F5] z-0">
+<div class="h-full"></div>
+<div class="h-full"></div>
+<div class="h-full"></div>
+<div class="h-full"></div>
+<div class="h-full"></div>
+</div>
+<!-- Row hairline dividers: 10 rows @ 40px -->
+<div class="absolute inset-0 flex flex-col pointer-events-none z-0">
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+<div class="border-b border-[#F1F3F5]" style="height: 40px;"></div>
+</div>
+<!-- SPRINT BANDS (Behind rows in the grid) -->
+<!-- Sprint 24: Nov 10–21 shaded #EAF3FD at 60% with label at top "Sprint 24 · Active"
+               Nov 10 is ~223px, Nov 21 is ~496px. Width = 273px.
+          -->
+<div class="absolute border-l border-r border-[#D0E2FB] z-0 pointer-events-none" style="left: 220px; width: 280px; top: 0; bottom: 0; background-color: rgba(234, 243, 253, 0.60);">
+</div>
+<!-- Sprint 25: Nov 24–Dec 5 shaded #F1F3F5 with label "Sprint 25 · Planned"
+               Nov 24 is ~570px, Dec 5 is ~843px. Width = 273px.
+          -->
+<div class="absolute border-l border-r border-[#E8EAED] z-0 pointer-events-none" style="left: 568px; width: 275px; top: 0; bottom: 0; background-color: #F8F9FA;">
+</div>
+<!-- TODAY LINE: vertical 2px #2F7EDA line at Tue Nov 17 with a small pill "Today" at top -->
+<!-- Nov 17 is Day 16 ~ 396px -->
+<div class="absolute pointer-events-none" style="left: 396px; top: 0; bottom: 0; width: 2px; background-color: #2F7EDA; z-index: 15;">
+<div class="absolute px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase shadow-sm" style="top: 2px; left: -18px; background-color: #2F7EDA; color: #FFFFFF;">
+              Today
+            </div>
+</div>
+<!-- GANTT BARS (Rows 1 to 10) -->
+<!-- Row 1 (y: 0..40px): Epic SSO revamp -> Outlined bar (2px dashed #7950F2, transparent fill) Nov 4 -> Nov 28, small lock icon -->
+<!-- Nov 4 ~ 74px, Nov 28 ~ 669px. Width ~ 595px -->
+<div class="absolute z-10 flex items-center justify-between px-2 cursor-pointer hover:bg-[#F3F0FF] transition-colors group" style="top: 8px; left: 74px; width: 595px; height: 24px; border: 2px dashed #7950F2; border-radius: 6px; background-color: rgba(243, 240, 255, 0.45);">
+<div class="flex items-center gap-1">
+<div class="resize-handle-dark opacity-50"></div>
+<span class="text-[11px] font-semibold text-[#7950F2]">SSO revamp (Roll-up)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[#7950F2] text-[14px]">lock</span>
+<div class="resize-handle-dark opacity-50"></div>
+</div>
+</div>
+<!-- Row 2 (y: 40..80px): PL-142 -> Solid bar #2F7EDA Nov 4 -> Nov 12 with avatar AY at end; small red "Overdue" text after bar -->
+<!-- Nov 4 ~ 74px, Nov 12 ~ 272px. Width = 198px -->
+<div class="absolute z-10 flex items-center justify-between px-2 text-white shadow-xs cursor-pointer hover:bg-[#2569C9] transition-colors" style="top: 48px; left: 74px; width: 198px; height: 24px; background-color: #2F7EDA; border-radius: 6px;">
+<div class="resize-handle"></div>
+<span class="text-[11px] font-medium text-white truncate px-1 font-mono">PL-142</span>
+<div class="flex items-center gap-1">
+<div class="resize-handle"></div>
+</div>
+</div>
+<!-- Overdue red text directly after bar -->
+<div class="absolute z-10 flex items-center gap-1 text-[11px] font-semibold text-[#C92A2A]" style="top: 50px; left: 280px;">
+<span class="w-1.5 h-1.5 rounded-full bg-[#C92A2A] animate-pulse"></span>
+<span>Overdue (Nov 12)</span>
+</div>
+<!-- Row 3 (y: 80..120px): PL-131 -> Solid bar #7950F2 Nov 10 -> Nov 14 -->
+<!-- Nov 10 ~ 223px, Nov 14 ~ 322px. Width = 99px -->
+<div class="absolute z-10 flex items-center justify-between px-1.5 text-white shadow-xs cursor-pointer hover:bg-[#6741D9] transition-colors" style="top: 88px; left: 223px; width: 99px; height: 24px; background-color: #7950F2; border-radius: 6px;">
+<div class="resize-handle"></div>
+<span class="text-[11px] font-medium text-white truncate font-mono">PL-131</span>
+<div class="resize-handle"></div>
+</div>
+<!-- Row 4 (y: 120..160px): PL-157 -> ONE-DAY bar 30px wide, #CED4DA, on Nov 28 -->
+<!-- Nov 28 ~ 669px -->
+<div class="absolute z-10 flex items-center gap-1.5 cursor-pointer" style="top: 128px; left: 669px; height: 24px;" title="PL-157 Nov 28 milestone"><div class="flex items-center justify-between px-1 shadow-xs hover:bg-[#BCC5CE] transition-colors rounded-full" style="min-width: 30px; width: 30px; height: 24px; background-color: #CED4DA; border: 1px solid #ADB5BD;"></div><span class="text-[11px] font-medium font-mono text-inkDark whitespace-nowrap">PL-157</span></div>
+<!-- Row 5 (y: 160..200px): Epic PL-120 -> Solid bar #7950F2 at 35% opacity with border, Nov 3 -> Nov 20 -->
+<!-- Nov 3 ~ 49px, Nov 20 ~ 471px. Width ~ 422px -->
+<div class="absolute z-10 flex items-center justify-between px-2 cursor-pointer hover:bg-opacity-50 transition-colors" style="top: 168px; left: 49px; width: 422px; height: 24px; background-color: rgba(121, 80, 242, 0.35); border: 1.5px solid #7950F2; border-radius: 6px;">
+<div class="resize-handle-dark"></div>
+<span class="text-[11px] font-semibold text-[#5F3DC4] font-mono">PL-120 Migrate sessions to Redis</span>
+<div class="resize-handle-dark"></div>
+</div>
+<!-- Row 6 (y: 200..240px): PL-145 -> Solid bar #2F7EDA Nov 16 -> Nov 18 -->
+<!-- Nov 16 ~ 372px, Nov 18 ~ 421px. Width = 49px -->
+<div class="absolute z-10 flex items-center justify-between px-1 text-white shadow-xs cursor-pointer hover:bg-[#2569C9] transition-colors" style="top: 208px; left: 372px; width: 55px; height: 24px; background-color: #2F7EDA; border-radius: 6px;">
+<div class="resize-handle"></div>
+<span class="text-[10px] font-bold text-white font-mono">PL-145</span>
+<div class="resize-handle"></div>
+</div>
+<!-- Row 7 (y: 240..280px): PL-150 -> Bar #ADB5BD (To Do) Nov 19 -> Nov 22 -->
+<!-- Nov 19 ~ 446px, Nov 22 ~ 520px. Width = 74px -->
+<div class="absolute pointer-events-none" style="top: 240px; left: 0; width: 868px; height: 40px; z-index: 5; background-image: repeating-linear-gradient(to right, rgba(95, 102, 114, 0.14) 0px, rgba(95, 102, 114, 0.14) 1px, transparent 1px, transparent 24.8px);"></div><div class="absolute z-10 pointer-events-none" style="top: 248px; left: 446px; width: 74px; height: 24px; border: 1px dashed #9AA0A6; background: transparent; border-radius: 6px;"></div><div class="absolute flex items-center justify-between px-1.5 text-white cursor-pointer" style="top: 248px; left: 496px; width: 74px; height: 24px; background-color: #ADB5BD; border-radius: 6px; box-shadow: 0 8px 24px rgba(16,24,40,.16); outline: 2px solid #2F7EDA; z-index: 20;"><div class="resize-handle"></div><span class="text-[11px] font-medium text-white truncate font-mono">PL-150</span><div class="resize-handle"></div></div><div class="absolute pointer-events-none font-medium" style="top: 218px; left: 465px; background: #16181D; color: #FFFFFF; font-size: 12px; border-radius: 12px; padding: 4px 10px; white-space: nowrap; z-index: 30;">Nov 21 → Nov 24 · 4 days</div>
+<!-- Row 8 (y: 280..320px): PL-151 -> Bar #40C057 at 40% with strike-through title text in list, Nov 5 -> Nov 7 -->
+<!-- Nov 5 ~ 99px, Nov 7 ~ 148px. Width = 49px -->
+<div class="absolute z-10 flex items-center justify-between px-1 text-[#2B8A3E] shadow-xs cursor-pointer" style="top: 288px; left: 99px; width: 55px; height: 24px; background-color: rgba(64, 192, 87, 0.40); border: 1px solid #40C057; border-radius: 6px;">
+<div class="resize-handle-dark"></div>
+<span class="text-[10px] font-bold font-mono">PL-151</span>
+<div class="resize-handle-dark"></div>
+</div>
+<!-- Row 9 (y: 320..360px): PL-139 -> Bar #ADB5BD Nov 24 -> Nov 30 -->
+<!-- Nov 24 ~ 570px, Nov 30 ~ 719px. Width = 149px -->
+<div class="absolute z-10 flex items-center justify-between px-2 text-white shadow-xs cursor-pointer hover:bg-[#868E96] transition-colors" style="top: 328px; left: 570px; width: 149px; height: 24px; background-color: #ADB5BD; border-radius: 6px;">
+<div class="resize-handle"></div>
+<span class="text-[11px] font-medium text-white truncate font-mono">PL-139 Rate limiter</span>
+<div class="resize-handle"></div>
+</div>
+<!-- Row 10 (y: 360..400px): PL-133 -> Bar #7950F2 Nov 26 -> Dec 5 -->
+<!-- Nov 26 ~ 620px, Dec 5 ~ 843px. Width = 223px -->
+<div class="absolute z-10 flex items-center justify-between px-2 text-white shadow-xs cursor-pointer hover:bg-[#6741D9] transition-colors" style="top: 368px; left: 620px; width: 223px; height: 24px; background-color: #7950F2; border-radius: 6px;">
+<div class="resize-handle"></div>
+<span class="text-[11px] font-medium text-white truncate font-mono">PL-133 Webhook retries</span>
+<div class="resize-handle"></div>
+</div>
+<!-- DEPENDENCY ARROWS OVERLAY (SVG, 1.5px, rounded elbow, arrowhead) -->
+<!--
+               Arrow 1 (RED CONFLICT #C92A2A):
+               From end of PL-131 bar (Nov 14: x=322, y=100) back to start of PL-142 (Nov 4: x=74, y=60).
+               This represents PL-131 blocks PL-142, but PL-131 finishes AFTER PL-142 starts (scheduling conflict).
+               Path: (322, 100) -> right to (335, 100) -> up to (335, 75) -> left across to (60, 75) -> up to (60, 60) -> right to (74, 60).
+
+               Arrow 2 (GREY #868E96):
+               From end of PL-145 (Nov 18: x=427, y=220) to start of PL-150 (Nov 19: x=446, y=260).
+               Path: (427, 220) -> right to (436, 220) -> down to (436, 260) -> right to (446, 260).
+          -->
+<svg style="position: absolute; inset: 0; width: 868px; height: 474px; pointer-events: none; z-index: 25;">
+<defs>
+<marker id="arrow-red" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="7" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 8 5 L 0 9 z" fill="#C92A2A"></path>
+</marker>
+<marker id="arrow-grey" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="7" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 8 5 L 0 9 z" fill="#868E96"></path>
+</marker>
+</defs>
+<!-- Conflict Dependency 1: PL-131 to PL-142 in red -->
+<path d="M 322 100 L 340 100 Q 346 100 346 94 L 346 76 Q 346 70 340 70 L 66 70 Q 60 70 60 66 L 60 60 Q 60 60 66 60 L 71 60" fill="none" marker-end="url(#arrow-red)" stroke="#C92A2A" stroke-width="1.8"></path>
+<!-- Conflict indicator badge on the arrow elbow -->
+<!-- Standard Dependency 2: PL-145 to PL-150 in grey -->
+<path d="M 427 220 L 436 220 Q 441 220 441 225 L 441 255 Q 441 260 446 260 L 493 260" fill="none" marker-end="url(#arrow-grey)" stroke="#868E96" stroke-width="1.5"></path>
+</svg>
+</div>
+</div>
+</div>
+<!-- UNDER THE GANTT: "Unscheduled · 12" CARD (radius 14, 1px border) -->
+<div class="border border-cardBorder rounded-[14px] bg-white flex flex-col overflow-hidden shadow-xs flex-shrink-0" style="width: 1168px; height: 350px;">
+<!-- Card Header -->
+<div class="px-5 py-3 border-b border-cardBorder bg-[#F8F9FA] flex items-center justify-between flex-shrink-0">
+<div class="flex items-center gap-2.5">
+<span class="text-[14px] font-semibold text-inkDark">Unscheduled</span>
+<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E9ECEF] text-inkMid">12</span>
+<span class="text-[12px] text-inkMuted ml-1">Issues with no due date are not drawn on the timeline.</span>
+</div>
+<div class="text-[12px] text-inkMuted flex items-center gap-3">
+<span class="flex items-center gap-1 text-inkMuted">
+<span class="material-symbols-outlined text-[16px]">info</span>
+<span>Assign dates to populate Gantt bars</span>
+</span>
+</div>
+</div>
+<!-- 4 Rows List -->
+<div class="divide-y divide-[#F1F3F5] flex-grow flex flex-col justify-between py-1"><table class="w-full border-collapse text-left"><thead><tr class="border-b border-cardBorder" style="height: 40px; background-color: #F8F9FA;"><th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 64px;">TYPE</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 96px;">KEY</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]">TITLE</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 130px;">START</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 130px;">DUE</th><th class="px-5 text-right text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 210px;">ACTIONS</th></tr></thead><tbody class="divide-y divide-[#F1F3F5]"><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-brand text-[17px]">check_box</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-154</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Update IdP docs</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-brand text-[17px]">check_box</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-155</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Monitor redirect metric</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-brand text-[17px]">check_box</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-160</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Rotate staging TLS certificates</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-[#40C057] text-[17px]">bookmark</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-162</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Document SSO fallback flow</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr></tbody></table></div>
+<!-- Card Footer -->
+<div class="px-5 py-2.5 border-t border-cardBorder bg-[#F8F9FA] flex items-center justify-between flex-shrink-0">
+<span class="text-[12px] text-inkMuted">Showing 4 of 12 unscheduled issues</span>
+<button class="text-[12px] font-semibold hover:underline flex items-center gap-1" style="color: #1F63B8;">
+<span>View all 12</span>
+<span>→</span>
+</button>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>

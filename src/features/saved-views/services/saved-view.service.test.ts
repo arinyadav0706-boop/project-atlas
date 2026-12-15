@@ -14,6 +14,8 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
       allProjectIds: vi.fn(),
       listIssues: vi.fn(),
       countIssues: vi.fn(),
+      matchedProjectCount: vi.fn(),
+      assigneeOptions: vi.fn(),
       listViews: vi.fn(),
       findById: vi.fn(),
       create: vi.fn(),
@@ -50,6 +52,8 @@ beforeEach(() => {
   ] as never);
   repo.listIssues.mockResolvedValue([] as never);
   repo.countIssues.mockResolvedValue(0 as never);
+  repo.matchedProjectCount.mockResolvedValue(0 as never);
+  repo.assigneeOptions.mockResolvedValue([] as never);
 });
 
 // ADR-0040 §1 — the one rule that makes a shared view safe.
@@ -86,6 +90,7 @@ describe("project scope", () => {
       items: [],
       nextCursor: null,
       projectsInScope: 0,
+      projectsMatched: 0,
       totalCount: 0,
       totalCountCapped: false,
     });
@@ -273,5 +278,53 @@ describe("corrupt stored filter", () => {
     const dto = await SavedViewService.get(member, "v1");
     expect(dto.filterCorrupt).toBe(false);
     expect(dto.filter).toEqual({ status: "TODO" });
+  });
+});
+
+// ADR-0069 §2 — the panel's numbers use the list's scope and cap.
+describe("countFilters (BR-16)", () => {
+  it("counts each filter over the caller's scope, narrowed by its projects", async () => {
+    repo.countIssues.mockResolvedValueOnce(12 as never).mockResolvedValueOnce(3 as never);
+    const counts = await SavedViewService.countFilters(member, [{}, { projectIds: ["p2", "p9"] }]);
+    expect(counts).toEqual([
+      { count: 12, capped: false },
+      { count: 3, capped: false },
+    ]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    // p9 is not the member's: a view narrows, never widens (BR-1).
+    expect(repo.countIssues.mock.calls[1]![0]).toEqual(["p2"]);
+    expect(repo.memberProjectIds).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the cap rather than the overshoot", async () => {
+    repo.countIssues.mockResolvedValue(10_001 as never);
+    expect(await SavedViewService.countFilters(member, [{}])).toEqual([
+      { count: 10_000, capped: true },
+    ]);
+  });
+
+  it("does not count a view whose projects are all out of reach", async () => {
+    expect(await SavedViewService.countFilters(member, [{ projectIds: ["p9"] }])).toEqual([
+      { count: 0, capped: false },
+    ]);
+    expect(repo.countIssues).not.toHaveBeenCalled();
+  });
+});
+
+describe("assigneeOptions (BR-18)", () => {
+  it("offers a member the people in their projects", async () => {
+    await SavedViewService.assigneeOptions(member);
+    expect(repo.assigneeOptions).toHaveBeenCalledWith("org-1", ["p1", "p2"]);
+  });
+
+  it("offers an org admin everyone active in the org", async () => {
+    await SavedViewService.assigneeOptions(admin);
+    expect(repo.assigneeOptions).toHaveBeenCalledWith("org-1", "ALL");
+  });
+
+  it("offers nobody to someone in no project", async () => {
+    repo.memberProjectIds.mockResolvedValue([] as never);
+    expect(await SavedViewService.assigneeOptions(member)).toEqual([]);
+    expect(repo.assigneeOptions).not.toHaveBeenCalled();
   });
 });

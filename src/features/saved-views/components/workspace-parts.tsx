@@ -1,0 +1,407 @@
+"use client";
+
+import { Button } from "@/shared/components/ui/button";
+import { UserAvatar } from "@/shared/components/ui/avatar";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
+import { cn } from "@/shared/lib/utils";
+import { viewIcon } from "@/features/saved-views/lib/view-icon";
+import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
+
+// The smaller pieces of Stitch 13: the header, the table footer, the 13c
+// empty result and warnings, and the two dialogs a view needs.
+
+const NUMBER = new Intl.NumberFormat("en-US");
+
+const GHOST_PILL =
+  "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+const OUTLINE_PILL =
+  "inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
+
+export function WorkspaceHeader({
+  view,
+  dirty,
+  saving,
+  onDiscard,
+  onSave,
+  onSaveAsNew,
+  onEditFilters,
+  onEditView,
+  onDelete,
+}: {
+  view: SavedViewDto | null;
+  dirty: boolean;
+  saving: boolean;
+  onDiscard: () => void;
+  onSave: () => void;
+  onSaveAsNew: () => void;
+  onEditFilters: () => void;
+  onEditView: () => void;
+  onDelete: () => void;
+}) {
+  const broken = Boolean(view?.filterCorrupt) && !dirty;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <h1 className="truncate text-[22px] font-semibold leading-7 text-foreground">
+          {view?.name ?? "All issues"}
+        </h1>
+        {view && (
+          <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground">
+            <MaterialSymbol name={view.visibility === "SHARED" ? "group" : "lock"} size={14} />
+            {view.visibility === "SHARED" ? "Shared" : "Private"}
+          </span>
+        )}
+        {view && view.visibility === "SHARED" && !view.canEdit && (
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <UserAvatar name={view.owner.name} src={view.owner.avatarUrl} className="size-4 text-[8px]" />
+            by {view.owner.name}
+          </span>
+        )}
+        {dirty && (
+          <span className="inline-flex h-6 items-center rounded-full bg-warning-tint px-2.5 text-xs font-medium text-warning-ink">
+            Unsaved changes
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {dirty && view && (
+          <button type="button" onClick={onDiscard} disabled={saving} className={GHOST_PILL}>
+            Discard
+          </button>
+        )}
+        {broken && view?.canEdit && (
+          <button type="button" onClick={onEditFilters} className={OUTLINE_PILL}>
+            <MaterialSymbol name="tune" size={16} className="text-muted-foreground" />
+            Edit filters
+          </button>
+        )}
+        {dirty && (
+          <button type="button" onClick={onSaveAsNew} disabled={saving} className={OUTLINE_PILL}>
+            {view ? "Save as new" : "Save view"}
+          </button>
+        )}
+        {dirty && view?.canEdit && (
+          <Button variant="gradient" className="h-9 rounded-full px-5" loading={saving} onClick={onSave}>
+            Save
+          </Button>
+        )}
+        {view?.canEdit && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="View options"
+                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <MaterialSymbol name="more_horiz:opsz=24" size={20} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onEditView}>Rename or share…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onDelete} className="text-danger-ink focus:text-danger-ink">
+                Delete view…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** "312 issues · 5 projects" (ADR-0069 §7). */
+export function CountLine({
+  total,
+  capped,
+  projects,
+  loading,
+}: {
+  total: number | null;
+  capped: boolean;
+  projects: number;
+  loading: boolean;
+}) {
+  if (total === null) {
+    return <div className="mx-0.5 mb-3.5 mt-2.5 h-4 text-xs text-muted-foreground">{loading ? "Loading…" : ""}</div>;
+  }
+  const count = `${NUMBER.format(total)}${capped ? "+" : ""} ${total === 1 && !capped ? "issue" : "issues"}`;
+  return (
+    <div className="mx-0.5 mb-3.5 mt-2.5 text-xs tabular-nums text-muted-foreground" aria-live="polite">
+      {count}
+      {total > 0 && ` · ${projects} ${projects === 1 ? "project" : "projects"}`}
+    </div>
+  );
+}
+
+export function TableFooter({
+  from,
+  to,
+  total,
+  capped,
+  pageSize,
+  hasPrev,
+  hasNext,
+  busy,
+  onPrev,
+  onNext,
+  onPageSize,
+}: {
+  from: number;
+  to: number;
+  total: number;
+  capped: boolean;
+  pageSize: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+  busy: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  onPageSize: (size: number) => void;
+}) {
+  const nav =
+    "h-[30px] rounded-md border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-outline-variant";
+  return (
+    <nav
+      aria-label="Pagination"
+      className="flex h-12 items-center justify-between border-t border-border bg-surface px-5 text-xs text-muted-foreground"
+    >
+      <div className="tabular-nums">
+        Showing {NUMBER.format(from)}–{NUMBER.format(to)} of {NUMBER.format(total)}
+        {capped ? "+" : ""}
+      </div>
+      <div className="flex items-center gap-4">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Rows per page"
+              className="flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              <span>Rows: {pageSize} / page</span>
+              <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <DropdownMenuItem
+                key={size}
+                onSelect={() => onPageSize(size)}
+                className={cn(size === pageSize && "font-semibold")}
+              >
+                {size} per page
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="flex items-center gap-2">
+          <button type="button" disabled={!hasPrev || busy} onClick={onPrev} className={cn(nav, "bg-surface text-foreground hover:bg-surface-sunken")}>
+            ← Previous
+          </button>
+          <button type="button" disabled={!hasNext || busy} onClick={onNext} className={cn(nav, "bg-surface text-foreground hover:bg-surface-sunken")}>
+            Next →
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+/** Stitch 13c's empty result, and the two other reasons a list is empty. */
+export function EmptyResult({
+  search,
+  narrowed,
+  noProjects,
+  onClearSearch,
+  onClearAll,
+}: {
+  search?: string;
+  narrowed: boolean;
+  noProjects: boolean;
+  onClearSearch: () => void;
+  onClearAll: () => void;
+}) {
+  const [title, body] = noProjects
+    ? [
+        "No projects in scope",
+        "You're not a member of any project this view covers. Ask a project lead to add you.",
+      ]
+    : search
+      ? [
+          `No issues match “${search}”`,
+          "Try a different word, or clear the search to see all issues you can access.",
+        ]
+      : narrowed
+        ? ["Nothing matches these filters", "Remove a filter, or clear them all to see every issue you can access."]
+        : ["No issues yet", "Issues in the projects you belong to will be listed here."];
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <div className="mb-4 flex size-[60px] items-center justify-center rounded-full bg-accent-tint">
+        <MaterialSymbol name="search" size={30} className="text-eagle" />
+      </div>
+      <h2 className="mb-2 text-base font-semibold leading-[22px] text-foreground">{title}</h2>
+      <p className="mb-6 max-w-[420px] text-[13px] leading-5 text-muted-foreground">{body}</p>
+      {!noProjects && (search || narrowed) && (
+        <div className="flex items-center justify-center gap-3">
+          {search && (
+            <button type="button" onClick={onClearSearch} className={OUTLINE_PILL}>
+              Clear search
+            </button>
+          )}
+          {narrowed && (
+            <button type="button" onClick={onClearAll} className={GHOST_PILL}>
+              Clear all filters
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Amber notice above the filters: a broken view (BR-8) or a part-read link (BR-19). */
+export function Notice({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      className="mb-4 flex items-center justify-between gap-3 rounded-[10px] border border-[color-mix(in_srgb,hsl(var(--warning))_45%,transparent)] bg-warning-tint px-4 py-3"
+    >
+      <div className="flex items-center gap-2.5">
+        <MaterialSymbol name="warning" size={20} className="shrink-0 text-warning-ink" />
+        <div className="text-[13px] leading-[18px] text-warning-ink">
+          <span className="font-semibold">{title}</span> {children}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function AllViewsDialog({
+  open,
+  onOpenChange,
+  views,
+  currentUserId,
+  activeViewId,
+  onSelect,
+  onDelete,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  views: SavedViewDto[];
+  currentUserId: string;
+  activeViewId: string | null;
+  onSelect: (view: SavedViewDto) => void;
+  onDelete: (view: SavedViewDto) => void;
+}) {
+  const mine = views.filter((v) => v.owner.id === currentUserId);
+  const shared = views.filter((v) => v.owner.id !== currentUserId);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[80vh] max-w-[480px] overflow-y-auto rounded-2xl">
+        <DialogTitle>All views</DialogTitle>
+        <DialogDescription>Every view you can open: your own, and the ones shared with everyone.</DialogDescription>
+        {[
+          ["My views", mine],
+          ["Shared with me", shared],
+        ].map(([title, list]) =>
+          (list as SavedViewDto[]).length === 0 ? null : (
+            <section key={title as string} className="mt-4">
+              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                {title as string}
+              </h3>
+              <ul className="flex flex-col">
+                {(list as SavedViewDto[]).map((view) => (
+                  <li key={view.id} className="group flex items-center gap-2 rounded-lg pr-1 hover:bg-surface-sunken">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelect(view);
+                        onOpenChange(false);
+                      }}
+                      aria-current={view.id === activeViewId ? "true" : undefined}
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                        view.id === activeViewId ? "text-accent" : "text-foreground-soft",
+                      )}
+                    >
+                      {view.owner.id === currentUserId ? (
+                        <MaterialSymbol name={viewIcon(view.filter, currentUserId)} size={18} className="shrink-0 text-muted-foreground" />
+                      ) : (
+                        <UserAvatar name={view.owner.name} src={view.owner.avatarUrl} className="size-[18px] text-[8px]" />
+                      )}
+                      <span className="truncate">{view.name}</span>
+                      {view.owner.id !== currentUserId && (
+                        <span className="shrink-0 text-xs font-normal text-muted-foreground">by {view.owner.name}</span>
+                      )}
+                    </button>
+                    {view.canEdit && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${view.name}`}
+                        onClick={() => onDelete(view)}
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100"
+                      >
+                        <MaterialSymbol name="delete" size={16} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DeleteViewDialog({
+  view,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  view: SavedViewDto | null;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog open={view !== null} onOpenChange={(open) => !open && !busy && onCancel()}>
+      <DialogContent className="max-w-[420px] rounded-2xl">
+        <DialogTitle>Delete “{view?.name}”?</DialogTitle>
+        <DialogDescription>
+          {view?.visibility === "SHARED"
+            ? "Everyone it is shared with loses it too. The issues are not touched."
+            : "The issues are not touched; only the saved filter goes."}
+        </DialogDescription>
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="destructive" loading={busy} onClick={onConfirm}>
+            Delete view
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

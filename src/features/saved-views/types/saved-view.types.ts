@@ -18,7 +18,7 @@ export interface SavedViewDto {
   sort: SavedViewSortDto;
   visibility: SavedViewVisibilityDto;
   /** Whose it is — shown on shared views so a reader knows who to ask. */
-  owner: { id: string; name: string };
+  owner: { id: string; name: string; avatarUrl: string | null };
   /** The caller's own, or they are an org admin (BR-5). Drives the UI. */
   canEdit: boolean;
   /**
@@ -75,4 +75,6 @@ export interface IssueQueryResultDto {
    * from "you are not in any of this view's projects" (BR-3).
    */
   projectsInScope: number;
+  /** How many of those projects hold at least one match ("· 5 projects"). */
+  projectsMatched: number;
 }

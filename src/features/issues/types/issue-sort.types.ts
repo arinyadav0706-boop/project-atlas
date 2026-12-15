@@ -12,6 +12,7 @@ export const ISSUE_SORTS = [
   "PRIORITY_DESC",
   "PRIORITY_ASC",
   "KEY_ASC",
+  "KEY_DESC",
 ] as const;
 
 export type IssueSortDto = (typeof ISSUE_SORTS)[number];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { issueFilterSchema, parseIssueFilter } from "./issue-filter.schemas";
+import { issueFilterSchema, parseIssueFilter, parseIssueFilterLeniently } from "./issue-filter.schemas";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { isIssueFilterActive, issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 
@@ -86,5 +86,30 @@ describe("what it does keep", () => {
   it("round-trips an empty filter to an empty filter", () => {
     expect(parseIssueFilter(issueFilterToQuery({}))).toEqual({});
     expect(isIssueFilterActive({})).toBe(false);
+  });
+});
+
+describe("parseIssueFilterLeniently (22_saved_views BR-19)", () => {
+  it("drops only the bad value and names it", () => {
+    const { filter, dropped } = parseIssueFilterLeniently(
+      new URLSearchParams("priority=NOPE&type=BUG&openOnly=true"),
+    );
+    expect(filter).toEqual({ type: "BUG", openOnly: true });
+    expect(dropped).toEqual(["priority"]);
+  });
+
+  it("drops several bad values at once", () => {
+    const { filter, dropped } = parseIssueFilterLeniently(
+      new URLSearchParams("status=MAYBE&dueFrom=2026-13-45&search=login"),
+    );
+    expect(filter).toEqual({ search: "login" });
+    expect(dropped.sort()).toEqual(["dueFrom", "status"]);
+  });
+
+  it("drops nothing from a good link", () => {
+    expect(parseIssueFilterLeniently(new URLSearchParams("due=OVERDUE"))).toEqual({
+      filter: { due: "OVERDUE" },
+      dropped: [],
+    });
   });
 });

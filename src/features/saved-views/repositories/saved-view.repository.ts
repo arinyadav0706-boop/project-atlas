@@ -19,7 +19,7 @@ import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predi
 // module (client components need them too).
 export { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE };
 
-const ownerSelect = { select: { id: true, name: true } } as const;
+const ownerSelect = { select: { id: true, name: true, avatarUrl: true } } as const;
 
 const viewSelect = {
   id: true,
@@ -46,6 +46,9 @@ const crossProjectSelect = {
   version: true,
   projectId: true,
   project: { select: { key: true, name: true } },
+  workflowStatus: {
+    select: { id: true, name: true, category: true, color: true, position: true, isDefault: true },
+  },
   assignee: { select: { id: true, name: true, avatarUrl: true } },
   // A subtask's parent key (ADR-0045 §6). This list mixes subtasks with
   // standalone issues, and without it a subtask row reads as an orphan
@@ -138,6 +141,47 @@ export const SavedViewRepository = {
   // ── Views ────────────────────────────────────────────────────────────────
 
   /** The caller's own views plus everything shared in their org (BR-4). */
+  /**
+   * How many projects hold at least one match — the "· 5 projects" beside the
+   * count (ADR-0069 §7). One grouped read over the same where as the list;
+   * the group count is bounded by the projects in scope, not by the issues.
+   */
+  async matchedProjectCount(
+    projectIds: string[],
+    filter: IssueFilter,
+    customFields: ResolvedPredicate[] = [],
+  ): Promise<number> {
+    const groups = await prisma.issue.groupBy({
+      by: ["projectId"],
+      where: issueFilterWhere({ projectIds }, filter, customFields),
+    });
+    return groups.length;
+  },
+
+  /**
+   * People the Assignee picker may offer (22_saved_views BR-18): active
+   * members of the given projects, or, for an org admin, everyone active in
+   * the org. Bounded by the organisation's size.
+   */
+  assigneeOptions(organizationId: string, projectIds: string[] | "ALL") {
+    return prisma.user.findMany({
+      where: {
+        organizationId,
+        isActive: true,
+        deletedAt: null,
+        ...(projectIds === "ALL"
+          ? {}
+          : {
+              projectMemberships: {
+                some: { projectId: { in: projectIds }, deletedAt: null },
+              },
+            }),
+      },
+      select: { id: true, name: true, avatarUrl: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    });
+  },
+
   listViews(organizationId: string, userId: string) {
     return prisma.savedView.findMany({
       where: {

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 14 — Timeline v4</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
+      colors: {
+        brand: '#2F7EDA',
+        brandTint: '#EAF3FD',
+        brandLink: '#1F63B8',
+        inkDark: '#0B0D12',
+        inkMid: '#2E3440',
+        inkMuted: '#5F6672',
+        cardBorder: '#E8EAED',
+      }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+/* custom handle styling */
+.resize-handle {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(255, 255, 255, 0.65);
+  border-radius: 2px;
+}
+.resize-handle-dark {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(95, 102, 114, 0.45);
+  border-radius: 2px;
+}
+</style>
+</head>
+<body class="bg-white text-inkDark font-sans antialiased m-0 p-0 flex justify-center">
+<!-- Root Container: strictly 1280px wide x 1150px tall, overflow hidden -->
+<div class="bg-white flex flex-row" style="width: 1280px; height: 1150px; max-width: 1280px; overflow: hidden; position: relative;">
+<!-- LEFT RAIL: 64px width, docked border-r -->
+<aside class="border-r border-cardBorder flex flex-col items-center py-4 flex-shrink-0 bg-white select-none" style="width: 64px; height: 1150px;">
+<!-- Brand Eagle Icon (Tile #2F7EDA radius 12) -->
+<div class="flex items-center justify-center text-white shadow-sm mb-6 flex-shrink-0" style="width: 40px; height: 40px; background-color: #2F7EDA; border-radius: 12px;">
+<svg fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V17L12 22L20 17V7L12 2Z" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M12 6L7 10L12 14L17 10L12 6Z" fill="white" fill-opacity="0.95"></path>
+<path d="M12 14V21" stroke="white" stroke-linecap="round" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav class="flex flex-col gap-3 items-center w-full flex-grow">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Home">
+<span class="material-symbols-outlined text-[20px]">home</span>
+</button>
+<!-- ACTIVE item: view_kanban with #EAF3FD bg and #2F7EDA text -->
+<button class="w-10 h-10 rounded-xl flex items-center justify-center bg-brandTint text-brand transition-colors" title="Board &amp; Views">
+<span class="material-symbols-outlined filled text-[20px]">view_kanban</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Issues list">
+<span class="material-symbols-outlined text-[20px]">list_alt</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors relative" title="Inbox">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Completed work">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Timesheets">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Reports &amp; Velocity">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</button>
+</nav>
+<!-- Bottom Settings & Profile AY -->
+<div class="flex flex-col gap-3 items-center flex-shrink-0 pt-2 border-t border-cardBorder w-full">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="rounded-full flex items-center justify-center text-white text-[12px] font-semibold select-none cursor-pointer shadow-sm" style="width: 34px; height: 34px; background-color: #2F7EDA;">
+        AY
+      </div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT: fills 1216px (1280 - 64) with padding 20px top/bottom, 24px left/right -->
+<main class="px-6 py-5 flex flex-col flex-shrink-0 overflow-hidden box-border" style="width: 1216px; height: 1150px;">
+<!-- Top Context & Header -->
+<div class="flex flex-col mb-3">
+<!-- Breadcrumb -->
+<div class="text-[12px] text-inkMuted flex items-center gap-1 font-medium mb-1">
+<span>Projects</span>
+<span>/</span>
+<span class="text-inkMid">Platform</span>
+</div>
+<!-- Title & Action Bar -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h1 class="text-[22px] font-semibold text-inkDark tracking-tight">Platform</h1>
+<span class="material-symbols-outlined text-[#F5B400] filled text-[20px] cursor-pointer" title="Starred project">star</span>
+</div>
+<!-- Project Quick Stats / Collaborators pill -->
+<div class="flex items-center gap-2 text-[12px] text-inkMuted"></div>
+</div>
+<!-- Navigation Tabs -->
+<div class="flex items-center gap-6 border-b border-cardBorder mt-2.5 text-[13px] font-medium text-inkMuted">
+<button class="py-2.5 hover:text-inkDark transition-colors">Issues</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Board</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Backlog</button>
+<!-- Timeline ACTIVE: #1F63B8 with 2px #2F7EDA underline -->
+<button class="py-2.5 font-semibold text-brandLink transition-colors" style="color: #1F63B8; border-bottom: 2px solid #2F7EDA;">Timeline</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Calendar</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Reports</button>
+<button class="py-2.5 hover:text-inkDark transition-colors">Settings</button>
+</div>
+</div>
+<!-- TOOLBAR (One line nowrap) -->
+<div class="flex items-center justify-between mb-3 text-[13px] select-none flex-shrink-0">
+<div class="flex items-center gap-2">
+<!-- Search input 180px -->
+<div class="relative flex items-center" style="width: 180px;">
+<span class="material-symbols-outlined text-inkMuted text-[17px] absolute left-2.5 pointer-events-none">search</span>
+<input class="w-full pl-8 pr-2.5 py-1.5 bg-[#F8F9FA] border border-cardBorder rounded-lg text-[13px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white transition-colors" placeholder="Search issues…" type="text"/>
+</div>
+<!-- Filter Dropdown Pills -->
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] flex items-center gap-1 font-medium transition-colors">
+<span>Type</span>
+<span class="material-symbols-outlined text-[15px] text-inkMuted">arrow_drop_down</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] flex items-center gap-1 font-medium transition-colors">
+<span>Assignee</span>
+<span class="material-symbols-outlined text-[15px] text-inkMuted">arrow_drop_down</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] font-medium transition-colors">
+          + More filters
+        </button>
+<!-- Red-tinted chip: 1 scheduling conflict -->
+</div>
+<!-- Right Toolbar: Day / Week / Month + Today Button -->
+<div class="flex items-center gap-2">
+<!-- Segmented Control Day · Week (selected #EAF3FD #1F63B8) · Month -->
+<div class="flex items-center bg-[#F1F3F5] p-0.5 rounded-lg border border-cardBorder text-[12px] font-medium text-inkMuted">
+<button class="px-2.5 py-1 rounded-md hover:text-inkDark transition-colors">Day</button>
+<button class="px-2.5 py-1 rounded-md font-semibold shadow-xs" style="background-color: #EAF3FD; color: #1F63B8;">Week</button>
+<button class="px-2.5 py-1 rounded-md hover:text-inkDark transition-colors">Month</button>
+</div>
+<button class="px-3 py-1.5 rounded-lg border border-cardBorder bg-white text-inkMid hover:bg-[#F8F9FA] font-medium text-[12px] transition-colors shadow-xs">
+          Today
+        </button>
+</div>
+</div>
+<!-- GANTT CARD: full width (1168px), 1px border, radius 14, overflow hidden -->
+<div class="border border-cardBorder rounded-[14px] overflow-hidden flex flex-col bg-white mb-3.5 shadow-xs relative flex-shrink-0" style="width: 1168px; height: 530px;">
+<!-- GANTT HEADER (56px, #F8F9FA) -->
+<div class="border-b border-cardBorder bg-[#F8F9FA] flex flex-row flex-shrink-0 z-20" style="height: 56px;">
+<!-- Left Title column: 300px -->
+<div class="border-r border-cardBorder px-4 flex items-center justify-between flex-shrink-0" style="width: 300px;">
+<span class="text-[11px] font-semibold tracking-wider uppercase text-inkMuted">Issue</span>
+<span class="text-[11px] font-medium text-inkMuted">0 items</span>
+</div>
+<!-- Right Timeline Axis: spans 868px -->
+<div class="flex flex-col flex-shrink-0 relative" style="width: 868px;">
+<!-- Line (a): Month title -->
+<div class="border-b border-[#ECEEF1] px-4 flex items-center text-[11px] font-bold text-inkDark uppercase tracking-wider gap-1.5" style="height: 20px;">
+<span class="material-symbols-outlined text-[14px] text-inkMuted">calendar_month</span>
+<span>NOVEMBER 2026</span>
+</div>
+<!-- Line (b): Dedicated sprint indicator line positioned over exact date spans -->
+<div class="border-b border-[#ECEEF1] relative overflow-hidden bg-[#FAF9FF]" style="height: 18px;">
+<!-- Sprint 24 · Active positioned Nov 10 → Nov 21 (x: 220px, width: 280px) -->
+<div class="absolute flex items-center justify-center" style="left: 220px; width: 280px; top: 1px;">
+<span class="px-2.5 py-0.5 text-[10px] font-medium rounded-full text-[#1F63B8] bg-[#EAF3FD] border border-[#B8D7FA] leading-none whitespace-nowrap shadow-xs">Sprint 24 · Active</span>
+</div>
+<!-- Sprint 25 · Planned positioned Nov 24 → Dec 5 (x: 568px, width: 275px) -->
+<div class="absolute flex items-center justify-center" style="left: 568px; width: 275px; top: 1px;">
+<span class="px-2.5 py-0.5 text-[10px] font-medium rounded-full text-[#5F6672] bg-[#F1F3F5] border border-[#D2D6DB] leading-none whitespace-nowrap shadow-xs">Sprint 25 · Planned</span>
+</div>
+</div>
+<!-- Line (c): Week header columns -->
+<div class="grid grid-cols-5 text-[11px] font-medium text-inkMuted divide-x divide-[#ECEEF1]" style="height: 18px;">
+<div class="flex items-center px-3 leading-none">Nov 2</div>
+<div class="flex items-center px-3 leading-none">Nov 9</div>
+<div class="flex items-center px-3 font-semibold text-brand leading-none">Nov 16</div>
+<div class="flex items-center px-3 leading-none">Nov 23</div>
+<div class="flex items-center px-3 leading-none">Nov 30</div>
+</div>
+</div>
+</div>
+<!-- GANTT BODY: 10 Rows x 40px = 400px (Fits with plenty of room in 530px height) -->
+<div class="flex flex-row relative overflow-hidden" style="height: 474px;"><div style="width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; background-color: #FFFFFF; padding: 24px;"><div style="display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 480px;"><div style="width: 64px; height: 64px; border-radius: 9999px; background-color: #F1EDFB; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;"><svg fill="none" height="28" stroke="#7A5CD6" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24" width="28"><rect height="18" rx="2" ry="2" width="18" x="3" y="4"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line><path d="M8 14h4"></path><path d="M12 18h4"></path></svg></div><div style="font-size: 18px; font-weight: 600; color: #0B0D12; margin-bottom: 6px;">No dated issues yet</div><div style="font-size: 14px; color: #5F6672; margin-bottom: 20px;">Add a start and due date to an issue, or schedule one from Unscheduled below.</div><button style="background-color: #FFFFFF; border: 1px solid #E3E5E9; border-radius: 9999px; color: #0B0D12; font-size: 13px; font-weight: 500; padding: 8px 18px; cursor: pointer;">Go to Backlog</button></div><div style="margin-top: 28px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5F6672;"><span class="material-symbols-outlined" style="font-size: 15px; color: #5F6672;">info</span><span>Dependency arrows appear when issues have Blocks links.</span></div></div></div>
+</div>
+<!-- UNDER THE GANTT: "Unscheduled · 12" CARD (radius 14, 1px border) -->
+<div class="border border-cardBorder rounded-[14px] bg-white flex flex-col overflow-hidden shadow-xs flex-shrink-0" style="width: 1168px; height: 350px;">
+<!-- Card Header -->
+<div class="px-5 py-3 border-b border-cardBorder bg-[#F8F9FA] flex items-center justify-between flex-shrink-0">
+<div class="flex items-center gap-2.5">
+<span class="text-[14px] font-semibold text-inkDark">Unscheduled</span>
+<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E9ECEF] text-inkMid">12</span>
+<span class="text-[12px] text-inkMuted ml-1">Issues with no due date are not drawn on the timeline.</span>
+</div>
+<div class="text-[12px] text-inkMuted flex items-center gap-3">
+<span class="flex items-center gap-1 text-inkMuted">
+<span class="material-symbols-outlined text-[16px]">info</span>
+<span>Assign dates to populate Gantt bars</span>
+</span>
+</div>
+</div>
+<!-- 4 Rows List -->
+<div class="divide-y divide-[#F1F3F5] flex-grow flex flex-col justify-between py-1"><table class="w-full border-collapse text-left"><thead><tr class="border-b border-cardBorder" style="height: 40px; background-color: #F8F9FA;"><th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 64px;">TYPE</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 96px;">KEY</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]">TITLE</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 130px;">START</th><th class="px-3 text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 130px;">DUE</th><th class="px-5 text-right text-[12px] font-semibold uppercase tracking-wider text-[#5F6672]" style="width: 210px;">ACTIONS</th></tr></thead><tbody class="divide-y divide-[#F1F3F5]"><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-brand text-[17px]">check_box</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-154</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Update IdP docs</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-brand text-[17px]">check_box</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-155</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Monitor redirect metric</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-brand text-[17px]">check_box</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-160</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Rotate staging TLS certificates</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr><tr class="hover:bg-[#F8F9FA] transition-colors" style="height: 44px; white-space: nowrap;"><td class="px-5"><span class="material-symbols-outlined text-[#40C057] text-[17px]">bookmark</span></td><td class="px-3 font-mono text-[12px] text-inkMuted font-medium">PL-162</td><td class="px-3 text-[13px] font-medium text-inkDark truncate">Document SSO fallback flow</td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">calendar_today</span></div></td><td class="px-3"><div class="relative flex items-center"><input class="w-full pl-3 pr-7 bg-[#F8F9FA] border border-cardBorder rounded-full text-[11px] text-inkDark placeholder-inkMuted focus:outline-none focus:border-brand focus:bg-white" placeholder="Pick date" style="height: 32px;" type="text"/><span class="material-symbols-outlined text-inkMuted text-[14px] absolute right-2.5 pointer-events-none">event</span></div></td><td class="px-5 text-right"><div class="flex items-center justify-end gap-2"><button class="px-3 text-[12px] font-medium text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] border border-cardBorder rounded-full transition-colors" style="height: 28px;">This week</button><button class="px-3.5 text-[12px] font-medium text-white rounded-full hover:bg-[#2569C9] transition-colors shadow-xs" style="height: 32px; background-color: #2F7EDA;">Schedule</button></div></td></tr></tbody></table></div>
+<!-- Card Footer -->
+<div class="px-5 py-2.5 border-t border-cardBorder bg-[#F8F9FA] flex items-center justify-between flex-shrink-0">
+<span class="text-[12px] text-inkMuted">Showing 4 of 12 unscheduled issues</span>
+<button class="text-[12px] font-semibold hover:underline flex items-center gap-1" style="color: #1F63B8;">
+<span>View all 12</span>
+<span>→</span>
+</button>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>

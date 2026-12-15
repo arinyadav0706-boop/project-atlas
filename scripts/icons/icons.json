@@ -85,5 +85,9 @@
  "groups",
  "pending_actions",
  "tune",
- "restart_alt"
+ "restart_alt",
+ "block",
+ "hourglass_empty",
+ "filter_list",
+ "list"
 ]

@@ -212,7 +212,7 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
-| 10 | **Issues workspace** (13) | L | Capped counts per saved view; people picker limited to who the viewer may see; sort by key descending (migration) | The saved-view rail was removed on purpose earlier; the approved design brings it back |
+| 10 ✅ | **Issues workspace** (13) (2026-12-16: ADR-0069, 22_saved_views v2.0. The view panel is back at 1280 and wider with capped counts; header with Private/Shared, Unsaved changes, Discard, Save as new and Save; Project, Type and Assignee pills with chips and "+ More filters"; Sort pill with key descending (migration); Previous and Next; the 13b dialog and 13c empty state. The people picker and due days close UI-42; a bad link value drops only itself (UI-44). Departures are UI-61) | L | Capped counts per saved view; people picker limited to who the viewer may see; sort by key descending (migration) | The saved-view rail was removed on purpose earlier; the approved design brings it back |
 | 11 | **Timeline** (14) | M/L | Epic grouping; total count; unscheduled total; issues with a start but no due date | No e2e test today, so add one before the restyle. Bars are placed by date, not by the image |
 | 12 | **Calendar** (15) | M | Unscheduled total; start-only issues | No e2e test today. Bars that don't overlap share a lane |
 | 13 | **Dashboards** (17) | M | Created date and avatars in widget data; the new filters | Includes "oldest first" lists (migration) |

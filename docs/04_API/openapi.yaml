@@ -2353,7 +2353,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, nextCursor, projectsInScope]
+                required: [items, nextCursor, projectsInScope, projectsMatched, totalCount, totalCountCapped]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Issue" } }
                   nextCursor: { type: string, nullable: true }
@@ -2363,6 +2363,13 @@ paths:
                       Projects actually read after the membership intersection.
                       Lets the UI tell "nothing matches" from "you are in none
                       of this view's projects" (BR-3).
+                  projectsMatched:
+                    type: integer
+                    description: >
+                      How many of those projects hold at least one match, the
+                      "· 5 projects" beside the count (ADR-0069 §7).
+                  totalCount: { type: integer, description: "Capped at 10,000 (BR-9a)." }
+                  totalCountCapped: { type: boolean }
 
   /saved-views:
     get:
@@ -3608,10 +3615,11 @@ components:
         visibility: { type: string, enum: [PRIVATE, SHARED] }
         owner:
           type: object
-          required: [id, name]
+          required: [id, name, avatarUrl]
           properties:
             id: { type: string }
             name: { type: string }
+            avatarUrl: { type: string, nullable: true, description: "Shown beside a shared view in the panel (ADR-0069)." }
         canEdit:
           type: boolean
           description: Caller owns it, or is an org admin (BR-5).
