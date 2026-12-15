@@ -21,9 +21,9 @@ test("the Reports tab renders the three MVP reports", async ({ page }) => {
   await createProject(page, name, key);
 
   // Create one issue so Status breakdown has data.
-  await page.getByRole("button", { name: /new issue/i }).first().click();
+  await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(`Report seed ${Date.now()}`);
-  await page.getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
 
   // Open the Reports tab.

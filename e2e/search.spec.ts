@@ -21,9 +21,9 @@ test("the palette finds an issue and navigates to it", async ({ page }) => {
 
   // A distinctive title so the query matches this issue and nothing else.
   const token = `zephyr${stamp.toString(36)}`;
-  await page.getByRole("button", { name: /new issue/i }).first().click();
+  await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(`Investigate ${token} regression`);
-  await page.getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
 
   // Open the palette from the top-bar trigger and search.

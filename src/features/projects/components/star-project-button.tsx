@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Star } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 
 // Toggles a project pin (Favorites, ADR-0012). Optimistic; reverts on failure.
@@ -40,9 +40,14 @@ export function StarProjectButton({
       onClick={toggle}
       aria-pressed={starred}
       aria-label={starred ? "Unstar project" : "Star project"}
-      className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      // Negative margin so the hit area grows without moving the star off
+      // Stitch's 8px from the title.
+      className={cn(
+        "-m-1 inline-flex rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        starred ? "text-star" : "text-star-empty hover:text-foreground",
+      )}
     >
-      <Star className={cn("h-5 w-5", starred && "fill-warning text-warning")} />
+      <MaterialSymbol name={starred ? "star:fill=1,opsz=24" : "star:opsz=24"} size={20} />
     </button>
   );
 }

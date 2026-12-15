@@ -82,18 +82,26 @@ export function AppFrame({
  */
 export function Bleed({
   padding = "p-5",
+  fill = true,
   className,
   children,
 }: {
   /** Must match the container's padding class. */
   padding?: "p-5";
+  /** Take the container's full height (the Board). Off for a page that
+   *  scrolls as a document, like Issues. */
+  fill?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   // 2.5rem = the 1.25rem of `p-5` given back at the top and the bottom.
   return (
     <div
-      className={cn("-m-5 flex h-[calc(100%+2.5rem)] min-h-0 flex-col", className)}
+      className={cn(
+        "-m-5",
+        fill && "flex h-[calc(100%+2.5rem)] min-h-0 flex-col",
+        className,
+      )}
       data-cancels={padding}
     >
       {children}

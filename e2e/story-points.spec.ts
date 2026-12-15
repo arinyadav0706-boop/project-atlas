@@ -19,10 +19,10 @@ test("story points can be set on create and appear on the issue", async ({ page 
   await createProject(page, `Points ${Date.now()}`, key);
 
   const title = `Estimate me ${Date.now()}`;
-  await page.getByRole("button", { name: /new issue/i }).first().click();
+  await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(title);
   await page.getByLabel(/story points/i).fill("5");
-  await page.getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
 
   await page.getByRole("link", { name: title }).click();

@@ -55,6 +55,8 @@
   /* Stitch drew #D1D5DB; darkened to 3.2:1 so the outline can be seen (UI-48). */
   --star-empty: 220.0 8.3% 57.6%; /* #8A909C */
   /* A switch's off track, 3:1 against the card (UI-48). */
+  --outline-variant: 226.7 17.3% 79.6%; /* #C2C6D4 */
+  --row-selected: 213.3 81.8% 97.8%; /* #F5F9FE */
   --control-off: 220.0 8.3% 57.6%; /* #8A909C */
   --success-text: 132.9 52.5% 31.4%; /* #267A38 */
   /* Stitch 05c's solid blue button and icon ("Eagle Blue"). */
@@ -174,6 +176,8 @@
   --success: 130 56.8% 56.5%; /* #51CF66 */
   --star: 44.1 100.0% 48.0%; /* #F5B400 */
   --star-empty: 220.0 8.9% 46.1%; /* #6B7280 */
+  --outline-variant: 220.0 10.8% 32.5%; /* #4A505C */
+  --row-selected: 216.8 43.7% 13.9%; /* #142033 */
   --control-off: 220.0 8.9% 46.1%; /* #6B7280 */
   --success-text: 131.2 47.1% 60.0%; /* #69C97B */
   /* Same blue in dark: white text on it is 5.0:1. */

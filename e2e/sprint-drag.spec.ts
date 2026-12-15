@@ -16,9 +16,9 @@ async function signIn(page: Page, email: string) {
 
 // Assumes we're on the project's Issues tab (where the create control lives).
 async function createBacklogIssue(page: Page, title: string) {
-  await page.getByRole("button", { name: /new issue/i }).first().click();
+  await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(title);
-  await page.getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   // The created issue's key toast (KEY-N created) — not the project toast.
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
 }

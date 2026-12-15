@@ -2,40 +2,104 @@ import { redirect } from "next/navigation";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { IssueService } from "@/features/issues/services/issue.service";
-import { IssuesView } from "@/features/issues/components/issues-view";
+import { LabelService } from "@/features/labels/services/label.service";
+import { ComponentService } from "@/features/components/services/component.service";
+import { SprintService } from "@/features/sprints/services/sprint.service";
+import { WorkflowService } from "@/features/workflow/services/workflow.service";
+import { IssuesView, type IssueListData } from "@/features/issues/components/issues-view";
+import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
+import { readListExtras, type IssueListQuery } from "@/features/issues/lib/issue-list-url";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { loadPageData } from "@/shared/lib/load-page-data";
+import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
+
+// The project's Issues page (04_issues BR-10, Stitch 06). Rendered from the
+// URL: every filter, sort and grouping change is a navigation, so the server
+// renders the groups' first pages and the client only fetches further pages.
+
+const FIRST_PAGE = PAGE_SIZE_OPTIONS[0];
 
 export default async function ProjectIssuesPage(props: {
   params: Promise<{ projectId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await props.params;
+  const [params, raw] = await Promise.all([props.params, props.searchParams]);
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const [project, page, members] = await loadPageData(() =>
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      search.append(key, v);
+    }
+  }
+  const query: IssueListQuery = { filter: readFilter(search), ...readListExtras(search) };
+  const { filter, statusId, sort } = query;
+
+  const [project, data, members, labels, components, epics, sprints] = await loadPageData(() =>
     Promise.all([
       ProjectService.get(actor, params.projectId),
-      IssueService.list(actor, params.projectId),
+      query.group === "none"
+        ? Promise.all([
+            WorkflowService.listStatuses(actor, params.projectId),
+            IssueService.list(actor, params.projectId, { filter, statusId, sort, take: FIRST_PAGE }),
+          ]).then(
+            ([statuses, page]): IssueListData => ({
+              statuses,
+              counts: page.counts,
+              groups: [
+                {
+                  statusId: null,
+                  total: statusId
+                    ? (page.statusCounts[statusId] ?? 0)
+                    : Object.values(page.statusCounts).reduce((a, b) => a + b, 0),
+                  items: page.items,
+                  nextCursor: page.nextCursor,
+                },
+              ],
+            }),
+          )
+        : IssueService.listGrouped(actor, params.projectId, {
+            filter,
+            statusId,
+            sort,
+            take: FIRST_PAGE,
+          }),
       ProjectService.listMembers(actor, params.projectId),
+      LabelService.list(actor),
+      ComponentService.list(actor, params.projectId),
+      IssueService.listEpics(actor, params.projectId),
+      SprintService.list(actor, params.projectId),
     ]),
   );
   const canWrite =
-    project.status === "ACTIVE" &&
-    (project.myRole === "LEAD" || project.myRole === "MEMBER");
+    project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER");
   // Estimate is LEAD-only (ADR-0030 BR-5); org admins elevate to LEAD (ADR-0024).
   const canSetEstimate =
-    project.status === "ACTIVE" &&
-    (project.myRole === "LEAD" || actor.orgRole === "ADMIN");
+    project.status === "ACTIVE" && (project.myRole === "LEAD" || actor.orgRole === "ADMIN");
 
   return (
     <IssuesView
       projectId={params.projectId}
-      initialItems={page.items}
-      initialCursor={page.nextCursor}
-      counts={page.counts}
-      members={members.map((m) => ({ userId: m.userId, name: m.name }))}
+      query={query}
+      data={data}
+      pageSize={FIRST_PAGE}
+      members={members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
+      labels={labels.items.map((l) => ({ id: l.id, name: l.name }))}
+      components={components.items.map((c) => ({ id: c.id, name: c.name }))}
+      epics={epics}
+      sprints={sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }))}
       canWrite={canWrite}
       canSetEstimate={canSetEstimate}
     />
   );
+}
+
+/** A malformed value (`?type=FOO`) opens the list unfiltered, not an error page. */
+function readFilter(search: URLSearchParams): IssueFilter {
+  try {
+    return parseIssueFilter(search);
+  } catch {
+    return {};
+  }
 }

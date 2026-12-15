@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type * as React from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "@/shared/lib/toast";
@@ -42,6 +44,9 @@ export function CreateIssueDialog({
   withHotkey = false,
   canSetEstimate = false,
   onCreated,
+  trigger,
+  open: openProp,
+  onOpenChange,
 }: {
   projectId: string;
   members: { userId: string; name: string }[];
@@ -52,8 +57,22 @@ export function CreateIssueDialog({
   // Hands the created issue back so the list can insert it in place — no
   // full-page refresh, no second server round-trip (see issues-view).
   onCreated?: (issue: IssueDetailDto) => void;
+  /** Replaces the default "New issue" button. Null renders no trigger — for a
+   *  dialog opened only through `open`. */
+  trigger?: React.ReactNode;
+  /** Controlled open state, for callers that open it from several places. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (openProp === undefined) setOwnOpen(next);
+      onOpenChange?.(next);
+    },
+    [openProp, onOpenChange],
+  );
   const [submitting, setSubmitting] = useState(false);
   const [estHours, setEstHours] = useState("");
   const [estMinutes, setEstMinutes] = useState("");
@@ -78,7 +97,7 @@ export function CreateIssueDialog({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [withHotkey]);
+  }, [withHotkey, setOpen]);
 
   async function onSubmit(input: CreateIssueInput) {
     setSubmitting(true);
@@ -111,17 +130,21 @@ export function CreateIssueDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus className="h-4 w-4" />
-          New issue
-          {withHotkey && (
-            <kbd className="ml-1 hidden rounded border border-white/25 px-1 text-micro font-normal opacity-75 sm:inline-block">
-              C
-            </kbd>
+      {trigger === null ? null : (
+        <DialogTrigger asChild>
+          {trigger ?? (
+            <Button size="sm">
+              <Plus className="h-4 w-4" />
+              New issue
+              {withHotkey && (
+                <kbd className="ml-1 hidden rounded border border-white/25 px-1 text-micro font-normal opacity-75 sm:inline-block">
+                  C
+                </kbd>
+              )}
+            </Button>
           )}
-        </Button>
-      </DialogTrigger>
+        </DialogTrigger>
+      )}
       <DialogContent className="max-w-lg">
         <DialogTitle>New issue</DialogTitle>
         <DialogDescription>Add a unit of work to this project.</DialogDescription>

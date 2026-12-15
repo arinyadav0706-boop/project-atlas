@@ -34,9 +34,9 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   // Create an issue and assign it to Aditi via Edit.
   await kavya.goto(`/projects/${projectId}/issues`);
   const title = `Assign to Aditi ${stamp}`;
-  await kavya.getByRole("button", { name: /new issue/i }).first().click();
+  await kavya.getByRole("button", { name: "Create issue" }).first().click();
   await kavya.getByLabel("Title").fill(title);
-  await kavya.getByRole("button", { name: /create issue/i }).click();
+  await kavya.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(kavya.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
   await kavya.getByRole("link", { name: title }).click();
   await kavya.waitForURL(/\/issues\/.+/);

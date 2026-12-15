@@ -1,344 +1,568 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
-import { ListTodo, Search } from "lucide-react";
-import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { apiRequest } from "@/shared/lib/api-client";
-import { UserAvatar } from "@/shared/components/ui/avatar";
-import { Card } from "@/shared/components/ui/card";
-import { Input } from "@/shared/components/ui/input";
-import { EmptyState as EmptyStatePrimitive } from "@/shared/components/ui/empty-state";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
-import { CreateIssueDialog } from "./create-issue-dialog";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { Bleed } from "@/shared/components/layout/app-frame";
 import {
-  IssueTypeIcon,
-  PriorityIcon,
-  StatusDot,
-  statusLabel,
-} from "./issue-meta";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import { cn } from "@/shared/lib/utils";
+import { CreateIssueDialog } from "./create-issue-dialog";
+import { ColumnHeader, IssueGroup, type GroupState } from "./issue-group";
+import { IssueFilterRow, type FilterOptions } from "./issue-filter-row";
+import { IssueBulkBar } from "./issue-bulk-bar";
+import {
+  issueListSearch,
+  isNarrowed,
+  type IssueListQuery,
+} from "@/features/issues/lib/issue-list-url";
 import type {
   IssueDetailDto,
   IssueListItemDto,
   IssueListPageDto,
   IssueStatusCounts,
-  IssueStatusDto,
 } from "@/features/issues/types/issue.types";
+import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
+import type { BulkEditChanges } from "@/features/bulk-edit/validation/bulk-edit.schemas";
+import type {
+  BulkDeleteResultDto,
+  BulkEditResultDto,
+} from "@/features/bulk-edit/types/bulk-edit.types";
 
-type Filter = "ALL" | IssueStatusDto;
+// The project's Issues page (04_issues BR-10; Stitch 06, 06b, 06c).
+//
+// The URL is the state. A filter, sort or grouping change is a `replace`
+// navigation; the server renders every group's first page and this component
+// takes over from there: paging inside a group, collapsing, selecting. Nothing
+// here watches the URL, so nothing here can loop on it.
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "ALL", label: "All" },
-  { value: "TODO", label: "To Do" },
-  { value: "IN_PROGRESS", label: "In Progress" },
-  { value: "IN_REVIEW", label: "In Review" },
-  { value: "DONE", label: "Done" },
-];
+export interface ListGroup {
+  /** Null when the list is not grouped. */
+  statusId: string | null;
+  total: number;
+  items: IssueListItemDto[];
+  nextCursor: string | null;
+}
 
-export function IssuesView({
-  projectId,
-  initialItems,
-  initialCursor,
-  counts,
-  members,
-  canWrite,
-  canSetEstimate = false,
-}: {
-  projectId: string;
-  initialItems: IssueListItemDto[];
-  initialCursor: string | null;
+export interface IssueListData {
+  statuses: WorkflowStatusDto[];
+  groups: ListGroup[];
   counts: IssueStatusCounts;
-  members: { userId: string; name: string }[];
-  canWrite: boolean;
-  canSetEstimate?: boolean;
-}) {
-  const [filter, setFilter] = useState<Filter>("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [pageSize, setPageSize] = useState<number>(25);
+}
 
-  // Pagination state: cursor stack for previous/next navigation
-  const [cursorStack, setCursorStack] = useState<(string | undefined)[]>([undefined]);
-  const [pageIndex, setPageIndex] = useState<number>(0);
+const SEARCH_DELAY_MS = 300;
+const ALL = "all";
 
-  const [items, setItems] = useState<IssueListItemDto[]>(initialItems);
-  const [nextCursor, setNextCursor] = useState<string | null>(initialCursor);
-  const [liveCounts, setLiveCounts] = useState(counts);
-  const [loading, setLoading] = useState(false);
-  const firstRender = useRef(true);
+const keyOf = (group: { statusId: string | null }) => group.statusId ?? ALL;
 
-  const fetchPage = useCallback(
-    async (f: Filter, c: string | undefined, take: number) => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (f !== "ALL") params.set("status", f);
-        if (c) params.set("cursor", c);
-        params.set("take", String(take));
-
-        const page = await apiRequest<IssueListPageDto>(
-          `/api/projects/${projectId}/issues?${params.toString()}`
-        );
-        setItems(page.items);
-        setNextCursor(page.nextCursor);
-        setLiveCounts(page.counts);
-      } catch {
-        toast.error("Could not load issues.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [projectId]
-  );
-
-  // When filter or pageSize changes, reset to page 1
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    setCursorStack([undefined]);
-    setPageIndex(0);
-    void fetchPage(filter, undefined, pageSize);
-  }, [filter, pageSize, fetchPage]);
-
-  // Handle Next Page
-  const handleNextPage = useCallback(() => {
-    if (!nextCursor) return;
-    const nextIdx = pageIndex + 1;
-    setCursorStack((prev) => {
-      const copy = prev.slice(0, nextIdx);
-      copy.push(nextCursor);
-      return copy;
-    });
-    setPageIndex(nextIdx);
-    void fetchPage(filter, nextCursor, pageSize);
-  }, [nextCursor, pageIndex, filter, pageSize, fetchPage]);
-
-  // Handle Prev Page
-  const handlePrevPage = useCallback(() => {
-    if (pageIndex <= 0) return;
-    const prevIdx = pageIndex - 1;
-    const prevCursor = cursorStack[prevIdx];
-    setPageIndex(prevIdx);
-    void fetchPage(filter, prevCursor, pageSize);
-  }, [pageIndex, cursorStack, filter, pageSize, fetchPage]);
-
-  const onCreated = useCallback(
-    (issue: IssueDetailDto) => {
-      setLiveCounts((c) => ({
-        ...c,
-        ALL: c.ALL + 1,
-        [issue.status]: c[issue.status] + 1,
-      }));
-      if (filter === "ALL" || filter === issue.status) {
-        const listItem: IssueListItemDto = {
-          id: issue.id,
-          projectId: issue.projectId,
-          key: issue.key,
-          type: issue.type,
-          title: issue.title,
-          status: issue.status,
-          priority: issue.priority,
-          assignee: issue.assignee,
-          storyPoints: issue.storyPoints,
-          updatedAt: issue.updatedAt,
-          version: issue.version,
-        };
-        setItems((prev) => [listItem, ...prev]);
-      }
-    },
-    [filter]
-  );
-
-  // Client-side quick filter on current page items for search query
-  const displayedItems = useMemo(() => {
-    if (!searchQuery.trim()) return items;
-    const q = searchQuery.toLowerCase().trim();
-    return items.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.key.toLowerCase().includes(q) ||
-        (item.assignee && item.assignee.name.toLowerCase().includes(q))
-    );
-  }, [items, searchQuery]);
-
-  const rangeStart = pageIndex * pageSize + 1;
-  const rangeEnd = rangeStart + items.length - 1;
-  const totalInFilter = liveCounts[filter];
-  const rangeLabel = items.length > 0 ? `${rangeStart}–${rangeEnd}` : "0";
-
-  return (
-    <div className="space-y-4">
-      {/* Control Bar: Status Tabs + Search + Action */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-        <SegmentedControl
-          label="Filter by status"
-          value={filter}
-          options={FILTERS.map((f) => ({ ...f, count: liveCounts[f.value] }))}
-          onChange={setFilter}
-        />
-
-        <div className="flex items-center gap-2">
-          {/* Quick Search */}
-          <div className="relative w-full sm:w-52">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter page issues…"
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
-
-          {canWrite && (
-            <CreateIssueDialog
-              projectId={projectId}
-              members={members}
-              canSetEstimate={canSetEstimate}
-              onCreated={onCreated}
-            />
-          )}
-        </div>
-      </div>
-
-      {liveCounts.ALL === 0 ? (
-        <EmptyState
-          canWrite={canWrite}
-          canSetEstimate={canSetEstimate}
-          projectId={projectId}
-          members={members}
-          onCreated={onCreated}
-        />
-      ) : (
-        <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
-          {/* Sticky Table Header */}
-          <div className="sticky top-0 z-10 flex h-9 items-center gap-2.5 border-b border-border bg-muted/40 px-3 text-micro font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur-xs select-none">
-            <span className="w-8 text-center">Type</span>
-            <span className="w-20">Key</span>
-            <span className="flex-1">Title</span>
-            <span className="hidden w-28 sm:block">Status</span>
-            <span className="w-8 text-center">Pri</span>
-            <span className="hidden w-16 text-right sm:block">Points</span>
-            <span className="w-16 text-right">Assignee</span>
-          </div>
-
-          {/* Table Rows */}
-          <div className="divide-y divide-border/50">
-            {loading ? (
-              <div className="flex flex-col gap-2 p-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="flex h-9 items-center gap-3 animate-pulse">
-                    <div className="h-4 w-4 rounded bg-muted" />
-                    <div className="h-4 w-16 rounded bg-muted" />
-                    <div className="h-4 flex-1 rounded bg-muted" />
-                    <div className="h-4 w-20 rounded bg-muted" />
-                  </div>
-                ))}
-              </div>
-            ) : displayedItems.length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                No issues match {filter !== "ALL" ? `“${statusLabel(filter)}”` : "the search query"}.
-              </div>
-            ) : (
-              displayedItems.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/projects/${projectId}/issues/${item.id}`}
-                  className="group flex h-9 items-center gap-2.5 px-3 text-xs transition-colors hover:bg-muted/40"
-                >
-                  <span className="flex w-8 shrink-0 items-center justify-center text-muted-foreground group-hover:text-foreground">
-                    <IssueTypeIcon type={item.type} />
-                  </span>
-
-                  <span className="w-20 shrink-0 font-mono text-xs font-semibold text-muted-foreground group-hover:text-foreground">
-                    {item.key}
-                  </span>
-
-                  <span className="min-w-0 flex-1 truncate font-medium text-foreground group-hover:text-primary transition-colors">
-                    {item.title}
-                  </span>
-
-                  <span className="hidden w-28 shrink-0 items-center gap-1.5 text-micro text-muted-foreground sm:flex">
-                    <StatusDot status={item.status} />
-                    <span className="truncate">{statusLabel(item.status)}</span>
-                  </span>
-
-                  <span className="flex w-8 shrink-0 items-center justify-center">
-                    <PriorityIcon priority={item.priority} />
-                  </span>
-
-                  <span className="hidden w-16 shrink-0 text-right font-mono text-micro text-muted-foreground sm:block">
-                    {item.storyPoints !== null ? `${item.storyPoints} pts` : "—"}
-                  </span>
-
-                  <span className="flex w-16 shrink-0 items-center justify-end">
-                    {item.assignee ? (
-                      <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-6" />
-                    ) : (
-                      <span className="size-6 rounded-full border border-dashed border-border" />
-                    )}
-                  </span>
-                </Link>
-              ))
-            )}
-          </div>
-
-          {/* Integrated First-Class DataPagination */}
-          <DataPagination
-            mode="cursor"
-            hasPrev={pageIndex > 0}
-            hasNext={Boolean(nextCursor)}
-            onPrev={handlePrevPage}
-            onNext={handleNextPage}
-            rangeLabel={rangeLabel}
-            totalLabel={`${totalInFilter} ${totalInFilter === 1 ? "issue" : "issues"}`}
-            pageSize={pageSize}
-            onPageSizeChange={setPageSize}
-            pageSizeOptions={[10, 25, 50, 100]}
-          />
-        </div>
-      )}
-    </div>
+function fromData(data: IssueListData, pageSize: number): Record<string, GroupState> {
+  return Object.fromEntries(
+    data.groups.map((g) => [
+      keyOf(g),
+      {
+        total: g.total,
+        items: g.items,
+        nextCursor: g.nextCursor,
+        pageStart: 0,
+        pageSize,
+        cursors: g.nextCursor ? [null, g.nextCursor] : [null],
+        loading: false,
+      },
+    ]),
   );
 }
 
-function EmptyState({
+export function IssuesView({
+  projectId,
+  query,
+  data,
+  pageSize,
+  members,
+  labels,
+  components,
+  epics,
+  sprints,
   canWrite,
   canSetEstimate,
-  projectId,
-  members,
-  onCreated,
 }: {
+  projectId: string;
+  query: IssueListQuery;
+  data: IssueListData;
+  pageSize: number;
+  members: FilterOptions["members"];
+  labels: FilterOptions["labels"];
+  components: FilterOptions["components"];
+  epics: FilterOptions["epics"];
+  sprints: FilterOptions["sprints"];
   canWrite: boolean;
   canSetEstimate: boolean;
-  projectId: string;
-  members: { userId: string; name: string }[];
-  onCreated: (issue: IssueDetailDto) => void;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [navigating, startNavigation] = useTransition();
+
+  // New server data (a navigation, or a refresh after a write) replaces the
+  // groups wholesale. Adjusted during render, not in an effect, so the stale
+  // rows are never painted for a frame.
+  const [seen, setSeen] = useState(data);
+  const [groups, setGroups] = useState(() => fromData(data, pageSize));
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  if (seen !== data) {
+    setSeen(data);
+    setGroups(fromData(data, pageSize));
+    setSelected(new Set());
+  }
+  // Responses for a list that has since been replaced are dropped.
+  const generation = useRef(0);
+  useEffect(() => {
+    generation.current += 1;
+  }, [data]);
+
+  const [search, setSearch] = useState(query.filter.search ?? "");
+  const [seenSearch, setSeenSearch] = useState(query.filter.search);
+  if (seenSearch !== query.filter.search) {
+    // Back/forward or Clear changed the search under the box.
+    setSeenSearch(query.filter.search);
+    setSearch(query.filter.search ?? "");
+  }
+
+  const navigate = useCallback(
+    (next: IssueListQuery) => {
+      startNavigation(() => {
+        router.replace(`${pathname}${issueListSearch(next)}`, { scroll: false });
+      });
+    },
+    [pathname, router],
+  );
+
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    },
+    [],
+  );
+  const onSearch = (text: string) => {
+    setSearch(text);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      const value = text.trim();
+      const filter = { ...query.filter };
+      if (value) filter.search = value;
+      else delete filter.search;
+      navigate({ ...query, filter });
+    }, SEARCH_DELAY_MS);
+  };
+
+  // Collapsed groups: Done-category ones start closed (BR-10) unless the page
+  // was narrowed to exactly that status.
+  const [openState, setOpenState] = useState<Record<string, boolean>>({});
+  const statusById = useMemo(
+    () => new Map(data.statuses.map((s) => [s.id, s])),
+    [data.statuses],
+  );
+  const isCollapsed = (key: string) => {
+    if (key in openState) return !openState[key];
+    const status = statusById.get(key);
+    return status?.category === "DONE" && query.statusId !== key;
+  };
+
+  const loadPage = useCallback(
+    async (key: string, page: number, size: number, mode: "replace" | "append") => {
+      const group = groups[key];
+      if (!group) return;
+      const cursor = page === 0 ? null : group.cursors[page];
+      if (page > 0 && !cursor) return;
+      const mine = generation.current;
+      setGroups((all) => ({ ...all, [key]: { ...all[key]!, loading: true } }));
+
+      const q = new URLSearchParams(issueListSearch(query).slice(1));
+      q.delete("group");
+      if (key !== ALL) q.set("statusId", key);
+      q.set("take", String(size));
+      if (cursor) q.set("cursor", cursor);
+      try {
+        const res = await apiRequest<IssueListPageDto>(
+          `/api/projects/${projectId}/issues?${q}`,
+        );
+        if (generation.current !== mine) return;
+        setGroups((all) => {
+          const prev = all[key]!;
+          const cursors =
+            page === 0 && size !== prev.pageSize ? [null] : [...prev.cursors];
+          cursors[page + 1] = res.nextCursor;
+          if (!res.nextCursor) cursors.length = page + 1;
+          const total =
+            key === ALL
+              ? Object.values(res.statusCounts).reduce((a, b) => a + b, 0)
+              : (res.statusCounts[key] ?? 0);
+          return {
+            ...all,
+            [key]: {
+              total,
+              items: mode === "append" ? [...prev.items, ...res.items] : res.items,
+              nextCursor: res.nextCursor,
+              pageStart: mode === "append" ? prev.pageStart : page,
+              pageSize: size,
+              cursors,
+              loading: false,
+            },
+          };
+        });
+      } catch (error) {
+        if (generation.current !== mine) return;
+        setGroups((all) => ({ ...all, [key]: { ...all[key]!, loading: false } }));
+        toast.error(error instanceof Error ? error.message : "Could not load issues.");
+      }
+    },
+    [groups, projectId, query],
+  );
+
+  const onSelect = useCallback((id: string, on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const refresh = () => startNavigation(() => router.refresh());
+
+  async function applyBulk(changes: BulkEditChanges) {
+    setBulkBusy(true);
+    try {
+      const result = await apiRequest<BulkEditResultDto>("/api/issues/bulk", {
+        method: "POST",
+        body: { issueIds: [...selected], changes },
+      });
+      reportBulk(result.updated, "updated", result.skipped, result.results);
+      refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not change the issues.",
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function deleteBulk() {
+    setBulkBusy(true);
+    try {
+      const result = await apiRequest<BulkDeleteResultDto>("/api/issues/bulk/delete", {
+        method: "POST",
+        body: { issueIds: [...selected] },
+      });
+      reportBulk(result.deleted, "deleted", 0, result.results);
+      refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not delete the issues.",
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  // Create issue inside a group (BR-11): created in the default status, then
+  // moved through the workflow so the move is audited like any other.
+  const [createIn, setCreateIn] = useState<string | null>(null);
+  async function onCreated(issue: IssueDetailDto) {
+    const target = createIn && createIn !== ALL ? statusById.get(createIn) : undefined;
+    if (target && issue.workflowStatus?.id !== target.id) {
+      try {
+        await apiRequest(`/api/issues/${issue.id}/transition`, {
+          method: "POST",
+          body: { statusId: target.id, expectedVersion: issue.version },
+        });
+      } catch {
+        toast.warning(
+          `${issue.key} is in ${issue.workflowStatus?.name ?? "the first status"}: the workflow doesn't allow a move straight to ${target.name}.`,
+        );
+      }
+    }
+    setCreateIn(null);
+    refresh();
+  }
+
+  const options: FilterOptions = {
+    statuses: data.statuses,
+    members,
+    labels,
+    components,
+    epics,
+    sprints,
+  };
+  const narrowed = isNarrowed(query);
+  const shown = data.groups
+    .map((g) => ({
+      group: g,
+      status: g.statusId ? (statusById.get(g.statusId) ?? null) : null,
+    }))
+    // Empty statuses are worth showing on an unfiltered list (somewhere to
+    // create into); under a filter they are noise.
+    .filter(({ group }) => group.total > 0 || (!narrowed && group.statusId !== null));
+  const total = data.groups.reduce((sum, g) => sum + g.total, 0);
+  const thisYear = new Date().getFullYear();
+  const selectable = canWrite;
+
   return (
-    <Card flush>
-      <div className="p-8">
-        <EmptyStatePrimitive
-          icon={<ListTodo />}
-          title="No issues yet"
-          description={
-            canWrite
-              ? "Create the first issue to start tracking work in this project."
-              : "There's nothing here yet. A project member can add the first issue."
-          }
-          action={
-            canWrite && (
-              <CreateIssueDialog
-                projectId={projectId}
-                members={members}
-                canSetEstimate={canSetEstimate}
-                onCreated={onCreated}
+    <Bleed fill={false} className="pb-10">
+      <IssueFilterRow
+        query={query}
+        options={options}
+        search={search}
+        onSearch={onSearch}
+        onChange={navigate}
+        onClear={() => {
+          setSearch("");
+          navigate({ ...query, filter: {}, statusId: undefined });
+        }}
+      />
+
+      <div className="px-4 md:px-8" aria-busy={navigating}>
+        <div
+          className={cn(
+            "overflow-hidden rounded-[14px] border border-border bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
+            total === 0 && "flex h-[520px] flex-col",
+            navigating && "opacity-60 transition-opacity",
+          )}
+        >
+          <div className="flex h-12 items-center justify-between border-b border-border bg-surface px-4">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Issues</h2>
+              <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                {total.toLocaleString("en-US")}
+              </span>
+            </div>
+            {query.group === "status" && total > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="List options"
+                    className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    <MaterialSymbol name="more_horiz:opsz=24" size={18} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setOpenState(
+                        Object.fromEntries(data.groups.map((g) => [keyOf(g), true])),
+                      )
+                    }
+                  >
+                    Expand all groups
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setOpenState(
+                        Object.fromEntries(data.groups.map((g) => [keyOf(g), false])),
+                      )
+                    }
+                  >
+                    Collapse all groups
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+
+          {total === 0 ? (
+            narrowed ? (
+              <EmptyBlock
+                title="No issues match these filters"
+                description="Try removing a filter or searching for a different key."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      navigate({ ...query, filter: {}, statusId: undefined });
+                    }}
+                    className="mt-4 flex items-center gap-1.5 rounded-full border border-outline-variant px-4 py-2 text-sm font-medium text-foreground-soft shadow-sm transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98]"
+                  >
+                    <span className="text-muted-foreground">
+                      <MaterialSymbol name="filter_alt_off:opsz=24" size={16} />
+                    </span>
+                    Clear filters
+                  </button>
+                }
+              />
+            ) : (
+              <EmptyBlock
+                title="No issues yet"
+                description={
+                  canWrite
+                    ? "Create the first issue to start tracking work in this project."
+                    : "There's nothing here yet. A project member can add the first issue."
+                }
+                action={
+                  canWrite && (
+                    <button
+                      type="button"
+                      onClick={() => setCreateIn(ALL)}
+                      className="mt-4 flex h-9 items-center gap-1.5 rounded-full bg-eagle px-4 text-sm font-semibold text-white transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                    >
+                      <MaterialSymbol name="add:opsz=24" size={18} />
+                      Create issue
+                    </button>
+                  )
+                }
               />
             )
-          }
-        />
+          ) : (
+            // Narrow screens scroll the table inside its card rather than
+            // squeezing the key and title columns to nothing.
+            <div className="overflow-x-auto">
+              <div className="min-w-[880px]">
+                <ColumnHeader selectable={selectable} />
+                {shown.map(({ group, status }, index) => {
+                  const key = keyOf(group);
+                  const state = groups[key];
+                  if (!state) return null;
+                  return (
+                    <IssueGroup
+                      key={key}
+                      projectId={projectId}
+                      status={status}
+                      state={state}
+                      last={index === shown.length - 1}
+                      collapsed={status ? isCollapsed(key) : false}
+                      onToggle={() =>
+                        setOpenState((o) => ({ ...o, [key]: isCollapsed(key) }))
+                      }
+                      selectable={selectable}
+                      selected={selected}
+                      onSelect={onSelect}
+                      canCreate={canWrite}
+                      onCreate={() => setCreateIn(key)}
+                      onShowMore={() =>
+                        void loadPage(
+                          key,
+                          state.pageStart +
+                            Math.ceil(state.items.length / state.pageSize),
+                          state.pageSize,
+                          "append",
+                        )
+                      }
+                      onPage={(page) =>
+                        void loadPage(key, page, state.pageSize, "replace")
+                      }
+                      onPageSize={(size) => void loadPage(key, 0, size, "replace")}
+                      onViewAll={
+                        status && query.statusId !== status.id
+                          ? () => navigate({ ...query, statusId: status.id })
+                          : undefined
+                      }
+                      thisYear={thisYear}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {selected.size > 0 && (
+          <IssueBulkBar
+            count={selected.size}
+            options={options}
+            busy={bulkBusy}
+            onApply={applyBulk}
+            onDelete={deleteBulk}
+            onClear={() => setSelected(new Set())}
+          />
+        )}
       </div>
-    </Card>
+
+      {canWrite && (
+        <CreateIssueDialog
+          projectId={projectId}
+          members={members.map((m) => ({ userId: m.userId, name: m.name }))}
+          canSetEstimate={canSetEstimate}
+          trigger={null}
+          open={createIn !== null}
+          onOpenChange={(open) => !open && setCreateIn(null)}
+          onCreated={onCreated}
+        />
+      )}
+    </Bleed>
+  );
+}
+
+/**
+ * The toast after a bulk write. Failures name the first three issues and why,
+ * because a failure the user cannot see is one they will repeat (23_bulk_edit §5).
+ */
+function reportBulk(
+  done: number,
+  verb: "updated" | "deleted",
+  skipped: number,
+  results: { key: string | null; outcome: string; message?: string }[],
+) {
+  const failed = results.filter((r) => r.outcome === "failed");
+  const parts = [`${done} ${verb}`];
+  if (skipped > 0) parts.push(`${skipped} unchanged`);
+  if (failed.length === 0) {
+    toast.success(parts.join(" · "));
+    return;
+  }
+  parts.push(
+    `${failed.length} couldn't be ${verb === "deleted" ? "deleted" : "changed"}`,
+  );
+  const named = failed
+    .slice(0, 3)
+    .map((r) => `${r.key ?? "An issue"}: ${r.message ?? "refused"}`)
+    .join("\n");
+  toast.warning(parts.join(" · "), { description: named });
+}
+
+/** Stitch 06c's block: a 96px tile, a title, a line, one button. */
+function EmptyBlock({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center bg-surface p-8 text-center">
+      <div
+        aria-hidden
+        className="flex size-24 items-center justify-center rounded-3xl bg-accent-tint shadow-sm"
+      >
+        <svg
+          className="size-10 text-eagle"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.75}
+          viewBox="0 0 24 24"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" x2="16.65" y1="21" y2="16.65" />
+          <line x1="8" x2="14" y1="11" y2="11" />
+        </svg>
+      </div>
+      <h3 className="mt-4 text-lg font-semibold tracking-tight text-foreground">
+        {title}
+      </h3>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
+      {action}
+    </div>
   );
 }

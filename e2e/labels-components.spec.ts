@@ -35,17 +35,18 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
 
   // --- Create an unassigned issue and open it. ---
   await page.goto(`/projects/${projectId}/issues`);
-  await page.getByRole("button", { name: /new issue/i }).first().click();
+  await page.getByRole("button", { name: "Create issue" }).first().click();
   const title = `Classify me ${Date.now()}`;
   await page.getByLabel("Title").fill(title);
-  await page.getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
   await page.getByRole("link", { name: title }).click();
   await page.waitForURL(/\/issues\/.+/);
 
   // Reporter is Kavya; assignee is empty → exactly one "Kavya Iyer" in
-  // the page body (the top bar and sidebar also show the signed-in name).
-  const names = page.getByRole("main").getByText("Kavya Iyer");
+  // the page body (the top bar and sidebar also show the signed-in name, and
+  // the project header shows "Lead: Kavya Iyer").
+  const names = page.getByRole("main").getByText("Kavya Iyer").filter({ hasNotText: "Lead:" });
   await expect(names).toHaveCount(1, { timeout: 15000 });
 
   // --- Apply the label via the picker. ---

@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`. Module 2 built 2026-12-14 on `feat/ui-module-02-projects`. On 2026-12-15 Arin asked for the screens to match Stitch's code exactly; the shell, modules 1 and 2 and the toasts were re-ported from it on that branch, not pushed. Next: Group B, module 3, without waiting for a go per module (report at the end of each group).
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`. Module 2 built 2026-12-14 on `feat/ui-module-02-projects`. On 2026-12-15 Arin asked for the screens to match Stitch's code exactly; the shell, modules 1 and 2 and the toasts were re-ported from it on that branch, not pushed. Module 3 (Project issues) built 2026-12-15 on the same branch. Next: Group B, module 4, without waiting for a go per module (report at the end of each group).
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -153,16 +153,29 @@ Checked: 1,357 unit tests, 427 integration tests and all 78 browser tests pass, 
 
 - One top bar for every page (UI-49); "+ Create" arrives with module 4.
 - 05c draws the empty page's header in other greys; 05's header is kept so the page doesn't change when the first project arrives.
-- Stitch's colours that fail contrast are kept and listed in UI-48 for a decision before go-live.
+- Stitch's colours that fail contrast were darkened to pass once Arin approved it (UI-48, 2026-12-15).
 - A freeze found and fixed: each address write made the page reload, which wrote the address again.
 
 Checked: 1,388 unit tests pass; the Projects, Profile, Home, Issues, Sign in and shell browser tests pass. The full suite twice in a row is still to run.
+
+**Module 3, built 2026-12-15** on `feat/ui-module-02-projects`, not pushed. The project Issues page from Stitch 06, 06b and 06c (04_issues v1.1 BR-10, BR-11). `GET /projects/{id}/issues` now takes the full issue filter, `statusId` and `sort` and returns per-status totals; `POST /issues/bulk/delete` is new (23_bulk_edit v1.1 BR-15). Groups come from each project's workflow, each with its own total and paging; filters and sort live in the URL and the server renders the first page of every group. The project header and tabs are 06's on every project page. What differs from the images:
+
+- 06 redefines Tailwind's corner sizes, so its key tile, checkboxes and page buttons render round; ours do too. A checked row stays round (06b draws a rounded square), so a box does not change shape when ticked.
+- The column header's Type column is 44px, not Stitch's 52, so Key and Title sit over their columns.
+- In Review was amber in every workflow; Arin chose Stitch's violet, so the default and existing projects were changed (UI-50).
+- Story and subtask icons, and the High and Medium words, use darker shades to pass contrast; the Create issue pill is #276ECA, not #2F7EDA.
+- Page numbers stop at the pages the cursor can reach; no select-all yet; no density or column controls (UI-51, UI-52).
+- The other project pages keep the old padding under the new header until they are ported (UI-53).
+- Below 768px the page padding is 16px, not 32px. The header and filter row wrap, and the table scrolls sideways inside its card instead of squeezing Key and Title. Stitch draws only the desktop.
+
+Checked: 1,399 unit tests and 442 integration tests pass. In the full browser run 85 of 87 passed. One failure was the labels test, which counted the header's "Lead:" line and is now fixed. The other was a rate limit (429) in `sprint-drag`, logged as E2E-2. Both specs pass on rerun. Photographed at 390, 1024, 1280 and 1920 px, light and dark; nothing overflows sideways. Every write path was exercised on VWP: create, create in a group, bulk priority and bulk delete.
+
 
 ### Group B: the issue core
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
-| 3 | **Project issues** (06) | L | Full filter set and sort on the route; bulk delete (soft delete, same permission as single delete) | Projects have their own statuses, so groups come from the workflow, not a fixed four |
+| 3 ✅ | **Project issues** (06) | L | Full filter set and sort on the route; bulk delete (soft delete, same permission as single delete) | Projects have their own statuses, so groups come from the workflow, not a fixed four |
 | 4 | **Create issue** (12) | M | Status, sprint, labels and components at creation, saved together or not at all | Custom fields and due date are already accepted by the API. Say "Creates in To Do", since the next key can't be promised. Hide "Assign to me" for non-members. `story-points` e2e changes |
 | 5 | **Issue page + side drawer** (10, 11) | L | `GET /issues/{id}/activity` for project members; sprint and start date in the detail; next and previous issue; code-links summary and paged list; pipeline status on merge requests and commits; work-log total; a read that doesn't count as "viewed" | One set of section components serves both the page and the drawer. Title, priority and date edits aren't recorded today: start recording them, and older edits won't appear. New page: "View all development". Includes **files on comments** (migration). Story points are edited here |
 | 5b | **Watch an issue** | M | Migration: watchers table. Watch and unwatch, watcher count, notifications to watchers | Own step after the issue page, because it changes who gets notified. Needs its own ADR and an update to 10_notifications. A watcher who loses project access stops getting notifications |
@@ -304,4 +317,4 @@ Smaller choices use the recommendation in the module tables, and can be changed 
 
 For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
 
-**Next:** Group B, module 3 (Project issues, 06).
+**Next:** Group B, module 4 (Create issue, 12).
