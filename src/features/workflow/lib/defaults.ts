@@ -19,10 +19,12 @@ export interface StatusSeed {
   isDefault: boolean;
 }
 
+// In Review was amber until 2026-12-15; it is violet as Stitch 06 draws it, and
+// migration 20261215100000 moved the projects that still had the seeded amber.
 export const DEFAULT_STATUSES: readonly StatusSeed[] = [
   { name: "To Do", category: "TODO", color: "slate", position: 0, isDefault: true },
   { name: "In Progress", category: "IN_PROGRESS", color: "sky", position: 1, isDefault: false },
-  { name: "In Review", category: "IN_REVIEW", color: "amber", position: 2, isDefault: false },
+  { name: "In Review", category: "IN_REVIEW", color: "violet", position: 2, isDefault: false },
   { name: "Done", category: "DONE", color: "emerald", position: 3, isDefault: false },
 ] as const;
 
