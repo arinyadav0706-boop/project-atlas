@@ -325,7 +325,10 @@ test("due date and assignee filters apply, show a chip, and come off one at a ti
 test("a link with exact due days says so, instead of filtering silently", async ({ page }) => {
   await signIn(page, DEMO_USERS.admin);
   await page.goto("/issues?dueFrom=2000-01-01&dueTo=2000-01-02");
-  await expect(page.getByText("1 Jan to 2 Jan")).toBeVisible({ timeout: 20000 });
+  // Next can keep the previous render hidden in the DOM, so match only the shown copy.
+  await expect(page.getByText("1 Jan to 2 Jan").filter({ visible: true })).toBeVisible({
+    timeout: 20000,
+  });
   await page.getByRole("button", { name: /remove the due filter/i }).click();
   await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
 });

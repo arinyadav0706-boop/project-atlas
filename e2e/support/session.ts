@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Browser, Page } from "@playwright/test";
+import { resetMutationBudget } from "./rate-limits";
 
 // Signing in, once per user, for the whole E2E suite.
 //
@@ -83,6 +84,7 @@ export async function signInAs(page: Page, email: string): Promise<void> {
   // is taken from the method rather than re-declared and kept in step by hand.
   type Cookies = Parameters<ReturnType<Page["context"]>["addCookies"]>[0];
   const state = JSON.parse(readFileSync(file, "utf8")) as { cookies: Cookies };
+  await resetMutationBudget();
   await page.context().addCookies(state.cookies);
   await page.goto("/home");
   await page.waitForURL(/\/(home|dashboard|projects)/, { timeout: 30000 });

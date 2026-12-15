@@ -87,14 +87,16 @@ export default tseslint.config(
     },
   },
 
-  // The repository layer is the one place Prisma belongs, plus the seed and the
-  // client singleton itself.
+  // The repository layer is the one place Prisma belongs, plus the seed, the
+  // client singleton itself, and the e2e helper that clears the local rate-limit
+  // rows (test setup, never shipped).
   {
     files: [
       "**/*.repository.ts",
       "prisma/seed.ts",
       "prisma/verus/*.ts",
       "src/shared/lib/db.ts",
+      "e2e/support/rate-limits.ts",
     ],
     rules: { "no-restricted-imports": "off" },
   },
