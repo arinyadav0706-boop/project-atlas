@@ -1,6 +1,6 @@
 # Module: Notifications
 
-**Status:** v2.0 (MVP implemented) · **Owner:** Founding CTO · **Last Updated:** 2026-07-23
+**Status:** v2.1 (watching, ADR-0063) · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 
 ## Overview
 
@@ -18,14 +18,18 @@ email digest, per-type preferences, explicit watch/follow.
 
 ## Business Rules
 
-- BR-1 (PRD FR-5.1 — scope decision): "watching" in V1 is **implicit
-  participation**, not an explicit follow/subscribe toggle. A user is
-  notified when: they're assigned an issue; they're `@mentioned` in a
-  comment; an issue they're the assignee *or* reporter *or* have
-  previously commented on changes status. There is no standalone
-  "Watch" button in V1 — that's Future Scope, deliberately deferred rather
-  than silently dropped (flagged here since the PRD's literal wording
-  implies a broader "watching" concept than V1 ships).
+- BR-1 (PRD FR-5.1, revised 2026-12-15 by ADR-0063): an issue's
+  **watchers** get its status changes and new comments. Participants (the
+  reporter, the assignee and everyone who has commented) watch by default;
+  anyone who can see the issue can watch it with the eye button, and anyone
+  can unwatch, participants included. An unwatch outranks participation, so
+  commenting again doesn't re-subscribe. A user is also notified when
+  they're assigned an issue or `@mentioned` in a comment, whether or not
+  they watch it.
+- BR-5 (ADR-0063): the audience of an issue is participants plus
+  `watching = true` rows minus `watching = false` rows, computed when the
+  event happens. Recipients must be active, not deleted, and have
+  notifications on; so a deactivated watcher hears nothing.
 - BR-2: A user with `notificationsEnabled = false` (their own profile
   setting, `16_profile.md`) generates no new `Notification` rows for
   themselves — checked at the point of creation, not filtered at read
@@ -44,7 +48,9 @@ email digest, per-type preferences, explicit watch/follow.
 ## API
 
 `GET /notifications`, `POST /notifications/{notificationId}/read`,
-`POST /notifications/read-all` — `docs/04_API/openapi.yaml`.
+`POST /notifications/read-all`, and for watching
+`GET /issues/{issueId}/watchers`, `PUT` and `DELETE /issues/{issueId}/watch`
+(ADR-0063) — `docs/04_API/openapi.yaml`.
 
 ## UI
 
@@ -64,6 +70,13 @@ and navigates to the source issue/comment.
 - Given a user is `@mentioned` in a comment, when the comment is posted,
   then they receive a `MENTIONED` notification even if they've never
   interacted with that issue before.
+- Given a user who unwatched an issue they reported, when its status
+  changes or someone comments, then they get no notification; when they are
+  `@mentioned` on it, they still do.
+- Given a user who has never touched an issue watches it, when its status
+  changes, then they get a `STATUS_CHANGED` notification.
+- Given a watcher is deactivated, when the issue changes, then no
+  notification row is written for them.
 - Given a user marks all notifications read, when they reload the bell
   dropdown, then the unread badge is cleared.
 
@@ -74,7 +87,6 @@ body — action is implied by the route).
 
 ## Future Scope
 
-- Explicit follow/watch toggle independent of implicit participation (BR-1).
 - Email digest and/or push notifications.
 - Per-notification-type preferences (today: one global on/off toggle,
   `16_profile.md`).

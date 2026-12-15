@@ -532,6 +532,13 @@ rows and a half day is exact.
   hours then ignore §2.28 (module 37 BR-13/14).
 - `User.functionalManagerId String?` FK → User —.
 
+### 2.31 `IssueWatcher` (ADR-0063)
+
+`id`, `issueId` FK → Issue, `userId` FK → User, `watching Boolean` (`false`
+records an unwatch, which outranks participation), audit. Unique
+`(issueId, userId)`; index `userId`. Rows exist only for people who pressed
+the eye button: participants watch without one (10_notifications BR-5).
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,

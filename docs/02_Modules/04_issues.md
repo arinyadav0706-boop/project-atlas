@@ -163,8 +163,9 @@ and Sprint are all views over `Issue`.
   - The status menu offers only the statuses the workflow allows next (BR-6,
     ADR-0049); the server checks again.
   - Story points aren't shown (Stitch 10, 11); they are set through the ⋯
-    menu's "Edit issue" (BR-12). Neither view has a Watch button until
-    watching ships (module 5b).
+    menu's "Edit issue" (BR-12).
+  - Both views have the eye button: watch or unwatch, the count, and the
+    list of watchers (ADR-0063, 10_notifications BR-1).
 
 ## Database
 

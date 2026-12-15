@@ -708,6 +708,53 @@ paths:
                   nextCursor: { type: string, nullable: true }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /issues/{issueId}/watchers:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: Who watches the issue, and whether the caller does (ADR-0063)
+      description: >
+        Participants (reporter, assignee, commenters) watch unless they
+        unwatched; anyone else watches only after pressing Watch. Only active
+        people are listed. Readable by anyone who can see the issue.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IssueWatchers" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /issues/{issueId}/watch:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    put:
+      tags: [issues]
+      summary: Watch the issue (ADR-0063). Idempotent
+      description: "Anyone who can see the issue may watch it, viewers included."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IssueWatchers" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [issues]
+      summary: Stop watching the issue (ADR-0063). Idempotent
+      description: >
+        Recorded as an unwatch, which outranks being a participant: the caller
+        gets no status-change or comment notifications for this issue until
+        they watch it again. Mentions and assignment still notify.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IssueWatchers" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /issues/{issueId}/code-links:
     parameters:
       - $ref: "#/components/parameters/IssueIdParam"
@@ -4328,6 +4375,21 @@ components:
         pipelineStatus: { type: string, nullable: true, description: As the provider reports it (BR-17) }
         occurredAt: { type: string, format: date-time }
 
+    IssueWatchers:
+      type: object
+      required: [watching, count, watchers]
+      properties:
+        watching: { type: boolean, description: "Whether the caller watches the issue" }
+        count: { type: integer }
+        watchers:
+          type: array
+          description: "Active watchers, the caller first, then by name"
+          items:
+            type: object
+            properties:
+              userId: { type: string }
+              name: { type: string }
+              avatarUrl: { type: string, nullable: true }
     IssueActivity:
       type: object
       description: One recorded event in an issue's history (04_issues BR-13, ADR-0061).
