@@ -89,7 +89,6 @@ export function IssuesView({
   epics,
   sprints,
   canWrite,
-  canSetEstimate,
 }: {
   projectId: string;
   query: IssueListQuery;
@@ -101,7 +100,6 @@ export function IssuesView({
   epics: FilterOptions["epics"];
   sprints: FilterOptions["sprints"];
   canWrite: boolean;
-  canSetEstimate: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -289,7 +287,6 @@ export function IssuesView({
         );
       }
     }
-    setCreateIn(null);
     refresh();
   }
 
@@ -489,8 +486,8 @@ export function IssuesView({
       {canWrite && (
         <CreateIssueDialog
           projectId={projectId}
-          members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-          canSetEstimate={canSetEstimate}
+          lockProject
+          statusName={createIn && createIn !== ALL ? statusById.get(createIn)?.name : undefined}
           trigger={null}
           open={createIn !== null}
           onOpenChange={(open) => !open && setCreateIn(null)}

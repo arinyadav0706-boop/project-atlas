@@ -11,11 +11,11 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { SearchPalette } from "@/features/search/components/search-palette";
+import { TopBarCreate } from "@/features/issues/components/top-bar-create";
 import { TopBarBreadcrumb } from "./breadcrumb";
 
-// On every page, as Stitch draws it (05, 06, 08): where you are on the left;
-// search, notifications and the account on the right. "Create" joins in
-// module 4 (UI-37), when it works from anywhere.
+// On every page, as Stitch draws it (05, 06, 08, 12): where you are on the
+// left; search, Create, notifications and the account on the right.
 
 export function TopBar({
   userName,
@@ -45,6 +45,7 @@ export function TopBar({
             <SearchPalette />
           </div>
         )}
+        <TopBarCreate />
         <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

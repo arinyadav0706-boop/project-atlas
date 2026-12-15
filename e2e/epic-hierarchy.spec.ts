@@ -16,16 +16,14 @@ async function signIn(page: Page, email: string) {
 async function createIssue(page: Page, title: string, type: "Epic" | "Story", epicTitle?: string) {
   await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(title);
-  // Type select (radix).
-  await page.locator("#issue-type").click();
-  await page.getByRole("option", { name: type, exact: true }).click();
+  await page.getByRole("radio", { name: type, exact: true }).click();
   if (epicTitle) {
     // The searchable Epic selector appears for non-epic types.
-    await page.getByRole("button", { name: /no epic/i }).click();
-    await page.getByRole("textbox", { name: /search epics/i }).fill(epicTitle);
-    await page.getByRole("button", { name: new RegExp(epicTitle, "i") }).click();
+    await page.locator("#ci-epic").click();
+    await page.getByRole("textbox", { name: "Find an epic" }).fill(epicTitle);
+    await page.getByRole("option", { name: new RegExp(epicTitle, "i") }).click();
   }
-  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog", { name: "Create issue" }).getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
 }
 

@@ -57,6 +57,8 @@
   /* A switch's off track, 3:1 against the card (UI-48). */
   --outline-variant: 226.7 17.3% 79.6%; /* #C2C6D4 */
   --row-selected: 213.3 81.8% 97.8%; /* #F5F9FE */
+  --sprint-active: 152.1 69.2% 28%; /* #16794B */
+  --sprint-active-tint: 150 41.2% 93.3%; /* #E7F5EE */
   --control-off: 220.0 8.3% 57.6%; /* #8A909C */
   --success-text: 132.9 52.5% 31.4%; /* #267A38 */
   /* Stitch 05c's solid blue button and icon ("Eagle Blue"). */
@@ -83,6 +85,7 @@
   --danger: 1 72.6% 67.1%; /* #E8706E */
   --danger-ink: 0 65.4% 47.6%; /* #C92A2A */
   --danger-tint: 3.5 81% 95.9%; /* #FDEDEC */
+  --danger-line: 0.0 100.0% 89.4%; /* #FFC9C9 */
   --destructive: 0 65.4% 47.6%; /* #C92A2A */
   --destructive-foreground: 0 0% 100%; /* #FFFFFF */
   --holiday: 255.2 86.2% 63.1%; /* #7950F2 */
@@ -178,6 +181,8 @@
   --star-empty: 220.0 8.9% 46.1%; /* #6B7280 */
   --outline-variant: 220.0 10.8% 32.5%; /* #4A505C */
   --row-selected: 216.8 43.7% 13.9%; /* #142033 */
+  --sprint-active: 151.5 53% 54.9%; /* #4FC98F */
+  --sprint-active-tint: 151.8 30.9% 10.8%; /* #13241C */
   --control-off: 220.0 8.9% 46.1%; /* #6B7280 */
   --success-text: 131.2 47.1% 60.0%; /* #69C97B */
   /* Same blue in dark: white text on it is 5.0:1. */
@@ -201,6 +206,7 @@
   --danger: 0 79.8% 74.7%; /* #F28B8B */
   --danger-ink: 0 79.8% 74.7%; /* #F28B8B */
   --danger-tint: 357.6 32.5% 15.1%; /* #331A1B */
+  --danger-line: 0.0 36.3% 26.5%; /* #5C2B2B */
   --destructive: 0 79.8% 74.7%; /* #F28B8B */
   --destructive-foreground: 220 16.7% 7.1%; /* #0F1115 */
   --holiday: 255.3 93% 72%; /* #9775FA */

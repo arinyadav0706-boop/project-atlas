@@ -74,9 +74,6 @@ export default async function ProjectIssuesPage(props: {
   );
   const canWrite =
     project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER");
-  // Estimate is LEAD-only (ADR-0030 BR-5); org admins elevate to LEAD (ADR-0024).
-  const canSetEstimate =
-    project.status === "ACTIVE" && (project.myRole === "LEAD" || actor.orgRole === "ADMIN");
 
   return (
     <IssuesView
@@ -90,7 +87,6 @@ export default async function ProjectIssuesPage(props: {
       epics={epics}
       sprints={sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }))}
       canWrite={canWrite}
-      canSetEstimate={canSetEstimate}
     />
   );
 }

@@ -30,14 +30,12 @@ export function ProjectHeader({
   leadName,
   members,
   canWrite,
-  canSetEstimate,
 }: {
   project: Pick<ProjectDto, "id" | "key" | "name" | "description" | "status" | "myRole">;
   starred: boolean;
   leadName: string | null;
   members: HeaderMember[];
   canWrite: boolean;
-  canSetEstimate: boolean;
 }) {
   const router = useRouter();
   const subtitle = [project.description, leadName && `Lead: ${leadName}`]
@@ -99,8 +97,6 @@ export function ProjectHeader({
           {canWrite && (
             <CreateIssueDialog
               projectId={project.id}
-              members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-              canSetEstimate={canSetEstimate}
               onCreated={() => router.refresh()}
               trigger={
                 <button

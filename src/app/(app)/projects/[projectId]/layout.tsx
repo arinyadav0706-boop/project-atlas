@@ -35,9 +35,6 @@ export default async function ProjectLayout(props: {
   ]);
   const canWrite =
     project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER");
-  // Estimate is LEAD-only (ADR-0030 BR-5); org admins elevate to LEAD (ADR-0024).
-  const canSetEstimate =
-    project.status === "ACTIVE" && (project.myRole === "LEAD" || actor.orgRole === "ADMIN");
 
   return (
     <AppFrame>
@@ -49,7 +46,6 @@ export default async function ProjectLayout(props: {
         leadName={members.find((m) => m.role === "LEAD")?.name ?? null}
         members={members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
         canWrite={canWrite}
-        canSetEstimate={canSetEstimate}
       />
 
       {/* Padded, because the pages after Issues are not ported yet and expect

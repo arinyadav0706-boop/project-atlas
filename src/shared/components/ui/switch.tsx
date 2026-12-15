@@ -12,10 +12,12 @@ export interface SwitchProps extends Omit<
 > {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  /** `sm` is Stitch 12's 36×20 toggle; the default is 44×24. */
+  size?: "default" | "sm";
 }
 
 export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  ({ checked, onCheckedChange, className, disabled, ...props }, ref) => (
+  ({ checked, onCheckedChange, className, disabled, size = "default", ...props }, ref) => (
     <button
       ref={ref}
       type="button"
@@ -24,7 +26,8 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150",
+        "relative inline-flex shrink-0 items-center rounded-full transition-colors duration-150",
+        size === "sm" ? "h-5 w-9" : "h-6 w-11",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2",
         "disabled:cursor-not-allowed disabled:opacity-50",
         // The off track is 3:1 against the card, so the control can be seen (UI-48).
@@ -35,8 +38,9 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     >
       <span
         className={cn(
-          "inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-150",
-          checked ? "translate-x-[22px]" : "translate-x-0.5",
+          "inline-block transform rounded-full bg-white shadow-sm transition-transform duration-150",
+          size === "sm" ? "size-4" : "size-5",
+          checked ? (size === "sm" ? "translate-x-[18px]" : "translate-x-[22px]") : "translate-x-0.5",
         )}
       />
     </button>

@@ -17,14 +17,13 @@ async function signIn(page: Page, email: string) {
 async function createIssue(page: Page, title: string, type: "Epic" | "Story", epicTitle?: string) {
   await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(title);
-  await page.locator("#issue-type").click();
-  await page.getByRole("option", { name: type, exact: true }).click();
+  await page.getByRole("radio", { name: type, exact: true }).click();
   if (epicTitle) {
-    await page.getByRole("button", { name: /no epic/i }).click();
-    await page.getByRole("textbox", { name: /search epics/i }).fill(epicTitle);
-    await page.getByRole("button", { name: new RegExp(epicTitle, "i") }).click();
+    await page.locator("#ci-epic").click();
+    await page.getByRole("textbox", { name: "Find an epic" }).fill(epicTitle);
+    await page.getByRole("option", { name: new RegExp(epicTitle, "i") }).click();
   }
-  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
+  await page.getByRole("dialog", { name: "Create issue" }).getByRole("button", { name: /create issue/i }).click();
   // The dialog closing (Title field detached) is a reliable per-create signal —
   // success toasts stack across consecutive creates and aren't uniquely matchable.
   await expect(page.getByLabel("Title")).toHaveCount(0, { timeout: 15000 });
