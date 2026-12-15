@@ -1,6 +1,6 @@
 # Module: Projects
 
-**Status:** Draft v1.0 · **Owner:** Founding CTO · **Last Updated:** 2026-07-10
+**Status:** v1.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 
 ## Overview
 
@@ -32,6 +32,14 @@ membership. Every other module operates inside a project's scope.
 - BR-8: Membership changes are audited: `PROJECT_MEMBER_ADDED` and
   `PROJECT_MEMBER_REMOVED` (since 2026-12-14) and `ROLE_CHANGED`, each naming
   the person and role.
+- BR-9: The Projects page lists starred projects first, then the ones the
+  reader opened last, then the newest. "Opened" is the same per-person record
+  that Home uses (`02_home.md` BR-5). The order is worked out in the database and
+  paged by cursor (25 rows, 50 or 100 on request), because an organization can
+  have thousands of projects.
+- BR-10: A key stays taken after its project is deleted: the old issue keys
+  still appear in history and in the audit log. Both cases are refused with
+  `409` and a message that says which one it is.
 
 ## Database
 
@@ -42,6 +50,13 @@ membership. Every other module operates inside a project's scope.
 `GET/POST /projects`, `GET/PATCH/DELETE /projects/{projectId}`,
 `GET/POST /projects/{projectId}/members`,
 `PATCH/DELETE /projects/{projectId}/members/{memberId}` — `docs/04_API/openapi.yaml`.
+
+**`GET /projects` (changed 2026-12-14).** It returned every project in one
+array. It now returns one page with what the Projects page shows: lead, members,
+issue counts by status, active sprint, the reader's role and their star. Filters:
+`status`, `q` (name, key or description) and `starred`. The figures come from a
+fixed number of grouped queries however many rows the page has. Nothing else in
+the app read the old form; the public `GET /api/v1/projects` is unchanged.
 
 **Spec change during implementation (2026-07-13):** `AddProjectMemberInput`
 takes `email` (of an existing, active org user) rather than `userId` — a
@@ -54,9 +69,54 @@ soft-deleted rows).
 
 ## UI
 
-Screens #3 (Project list) and #4 (Project settings) in
-`docs/05_UI/02_Screens_and_Information_Architecture.md`. Settings screen
-has tabs: General (name/description/status), Members (role table + invite
+### Projects page (`/projects`)
+
+The approved design is `docs/05_UI/stitch/05-projects/`. The page is built from
+Stitch's own code (`code/05.html`, `05b.html`, `05c.html`), class for class: its
+spacing, sizes, colours and font (Google Sans Flex). Where the code and the
+rules below disagree, the code decides the look and these rules decide the
+behaviour.
+
+- **Header:** "9 projects · 4 starred", a filter field, Active and Archived with
+  their counts, a list or grid switch, and "New project" (or the C key). All of
+  it is kept in the address bar, so a link or the Back button shows the same list.
+- **Starred:** a card holding up to 4 project cards, most recently opened first.
+  Each card has its star and no menu (the row below has it). Its ⋯ menu narrows
+  the list below to starred projects ("View all 6 starred" when there are more
+  than 4). The section is hidden while filtering, in Archived, and in the grid,
+  where starred projects already come first.
+- **Project card:** key, name (it takes the key's colour on hover), your role,
+  two lines of description, "24 to do · 9 in progress · 61 done" over a bar of
+  the same three parts, the active sprint with its progress, and the team. Stitch
+  draws three parts, so in review counts as in progress there; the bar's spoken
+  label and tooltip give all four.
+- **All projects:** a card with one row per project: lead, members, open issues,
+  active sprint with its progress, your role, status, star and a menu. Its ⋯
+  menu switches to the grid or to the other tab. The grid shows the same
+  projects as cards. The footer says "Showing 9 of 9 · Sorted by Starred &
+  recently opened", or pages when there are more than 25.
+- **Your role** is the person's own membership. An organization admin who isn't a
+  member sees "Admin": they can manage the project (ADR-0024) but are not its lead.
+- **Row menu:** Settings for everyone (read-only for people who aren't a lead),
+  Archive or Restore for leads and admins. Both can be undone from the toast.
+- **No projects yet:** Stitch 05c's block (a large folder tile, a line, and the
+  solid blue "New project"). 05c also redraws the header in other greys; the
+  header stays 05's so the page doesn't change when its first project arrives.
+- **Nothing found:** the same block, smaller. It says so, offers to clear the
+  filter, and says when the other tab has matches.
+- What each number means: `docs/12_Metrics/01_Metric_Definitions.md` §8.
+
+### Create project
+
+Stitch 05b's dialog. Name, Key and an optional Description. The key is suggested
+from the name ("Design System" gives DS) until the person types their own. A
+problem shows under its field, including a key that is already taken. After
+creating, the new project opens.
+
+### Project settings
+
+Screen #4 in `docs/05_UI/02_Screens_and_Information_Architecture.md`. Settings
+screen has tabs: General (name/description/status), Members (role table + invite
 existing org user), Danger Zone (archive/delete, behind a confirmation —
 still using the toast+Undo pattern for delete where feasible, per Design
 Principles §5).
@@ -73,6 +133,14 @@ Principles §5).
   issue in it, then the request is rejected.
 - Given a project is soft-deleted, when any user lists projects or
   searches, then it never appears.
+- Given a key belonged to a deleted project, when someone creates a project with
+  it, then the request is rejected with `409` and the reason shows under Key.
+- Given a person has starred project A and last opened project B, when they open
+  Projects, then A comes first, B second, and every other project after them.
+- Given more projects than fit on a page, when someone pages through them, then
+  each project appears exactly once.
+- Given a Member of a project, when they open its row menu, then there is no
+  Archive, and the API refuses the request if they send it themselves.
 
 ## Validation
 

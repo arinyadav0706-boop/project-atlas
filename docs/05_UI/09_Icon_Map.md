@@ -96,6 +96,8 @@ with no text beside it needs an accessible name.
 | Sorted up, sorted down | `ArrowUp`, `ArrowDown` | `arrow_upward`, `arrow_downward` |
 | Drag | `GripVertical` | `drag_indicator` |
 | Star | `Star` | `star` |
+| Show as a list, as a grid | `List`, `LayoutGrid` | `list`, `grid_view` |
+| Archive, restore | `Archive`, `ArchiveRestore` | (not drawn) |
 | Pin | `Pin` | `push_pin` |
 | Open in a new tab | `ExternalLink` | `open_in_new` |
 | Move, change status | `ArrowLeftRight` | `swap_horiz` |

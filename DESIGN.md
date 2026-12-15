@@ -1,5 +1,5 @@
 ---
-version: 3
+version: 4
 name: EAGLES
 description: >-
   Visual rules for EAGLES, the work-management platform. White pages, white
@@ -23,6 +23,10 @@ colors:
   accent-tint: "#EAF3FD"
   button-from: "#2B74D1"
   button-to: "#2160B8"
+  # Ported Stitch screens
+  stitch-button: ["#3B8BEB", "#2569C9"]
+  eagle: "#276ECA"
+  star: "#F5B400"
   # Categories: bright / ink / tint
   blue: ["#2F7EDA", "#1F63B8", "#EAF3FD"]
   orange: ["#F76707", "#C2410C", "#FFF0E6"]
@@ -35,6 +39,7 @@ colors:
   danger: ["#E8706E", "#C92A2A", "#FDEDEC"]
 typography:
   sans: Inter
+  sans-home-projects: Google Sans Flex
   mono: JetBrains Mono
 rounded:
   badge: 6px
@@ -48,23 +53,30 @@ rounded:
 
 # EAGLES design rules
 
-Version 3, 2026-12-14. This is the only place that states the visual rules.
-They come from the 28 approved screens in
-[docs/05_UI/stitch](docs/05_UI/stitch/README.md), and they replace version 2 of
-this file (slate canvas, 24px cards, Google Sans Flex) and the token values in
-the older UI docs.
+Version 4, 2026-12-15. The rules here come from the 28 approved screens in
+[docs/05_UI/stitch](docs/05_UI/stitch/README.md).
+
+**The Stitch code wins.** Since 2026-12-15 each screen is built from Stitch's
+own HTML, class for class: its spacing, sizes, colours, icons and font. Where
+that code and this file disagree, the code decides, and this file is corrected
+(Arin's decision). What stays here: the tokens every screen shares, dark-theme
+values, and rules for things Stitch never drew. Contrast that Stitch gets wrong
+is kept and listed in the backlog (UI-48), not silently changed.
 
 The values live in `src/app/globals.css` and `tailwind.config.ts`. Change them
 there and here together. `src/tests/design-tokens.test.ts` checks the contrast
 of every text pair below, in both themes.
 
-When sources disagree, the order is: this file, then the screen's `brief.md`,
-then its image, then the Stitch HTML.
+When sources disagree, the order is: the screen's Stitch HTML, then its image,
+then its `brief.md`, then this file. A ported hex value that equals one of our
+tokens is written as the token, so dark mode keeps working; a value with no
+token close to it (ΔE over 2) gets a new token with a dark value.
 
 ## The rules that matter most
 
 1. **White page, white cards.** A card is separated by a 1px border and an
-   almost invisible shadow, not by a tinted page. No card inside a card.
+   almost invisible shadow, not by a tinted page. A card may hold smaller cards
+   where Stitch draws it (Projects' Starred row).
 2. **One blue for action.** Links, the primary button, the selected item, focus.
    One primary button per view.
 3. **Bright colours are for charts, icon tiles, issue types and status.** Never
@@ -101,7 +113,9 @@ No other grey is used for text. Placeholder text is `muted-foreground`.
 | `accent` (alias `primary`) | `#1F63B8` | Links, selected text, words on a blue tint |
 | `accent-tint` | `#EAF3FD` | Selected item, active chip, icon tile |
 | `brand` | `#2F7EDA` | Logo, icons, focus ring, underline, switches, progress, first chart series |
-| `bg-action` | `#2B74D1` to `#2160B8` | Primary button |
+| `bg-action` | `#2B74D1` to `#2160B8` | Primary button on screens not yet ported |
+| `bg-action-stitch` | `#3B8BEB` to `#2569C9`, top to bottom | Primary pill on ported screens (`Button variant="gradient"`) |
+| `eagle` | `#276ECA` | Solid blue button and icon of Stitch 05c and 05b |
 
 `#2F7EDA` with white text is 4.1:1, which is too low, so it never carries words.
 
@@ -177,8 +191,11 @@ The form itself uses the normal tokens, so it follows the dark theme.
 
 ## Type
 
-Inter everywhere. JetBrains Mono for issue keys and code. Weights are 400, 500
-and 600. Sentence case, except table headers.
+Each screen keeps the font Stitch drew it in: Google Sans Flex on Home (02)
+and Projects (05), Inter everywhere else, dialogs included. The shell takes the
+font of the page it holds (`RouteFont`). JetBrains Mono for keys and code.
+Weights are 400, 500 and 600. Sentence case. On ported screens the sizes are
+Stitch's own (`text-xs`, `text-[11px]`…); the table below is for the rest.
 
 | Role | Class | Size / line | Weight |
 |---|---|---|---|
@@ -192,6 +209,10 @@ and 600. Sentence case, except table headers.
 | Table header, pill, count | `text-micro` | 11 / 15 | 600 |
 
 ## Shape, depth and spacing
+
+Ported screens use Tailwind's own corner sizes, as Stitch's code does
+(`rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` 16px,
+`rounded-[14px]` for its outer cards). The names below are for the rest.
 
 | What | Corner |
 |---|---|
@@ -219,9 +240,9 @@ card padding 16px by 20px.
   hover or keyboard focus, so the page never moves. Items are 40px. The active
   one is `accent` on `accent-tint`. Links follow the person's role. The settings
   gear shows only for org admins.
-- **Top bar:** 56px, on every page: search, notifications and account. The
-  approved images draw it only on Home, but the other pages can't lose those
-  three things.
+- **Top bar:** 64px on every page: breadcrumb on the left; search, notifications
+  and account on the right. Stitch draws it slightly differently per screen;
+  the shell keeps one version (UI-49).
 - **Page header:** title on the left, at most one primary button on the right,
   tabs below.
 - **Width:** content fills the window at 1280, 1440 and 1920. Only forms and
@@ -289,7 +310,8 @@ with dark text on it.
 ## Don't
 
 - Put a saturated colour behind small text.
-- Put a card inside a card, or give a list row its own shadow.
+- Put a card inside a card where Stitch didn't, or give a list row its own shadow.
 - Show a trend, forecast or suggestion that isn't calculated from real data.
-- Use text under 11px, a decimal for time, or a pie chart with more than five
-  slices.
+- Use text under 11px where Stitch didn't (it uses 9–10px only for avatar
+  initials, role pills and "+5" chips), a decimal for time, or a pie chart
+  with more than five slices.

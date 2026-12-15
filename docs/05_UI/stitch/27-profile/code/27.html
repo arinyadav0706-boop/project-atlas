@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 14 — Timeline v4</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
+      colors: {
+        brand: '#2F7EDA',
+        brandTint: '#EAF3FD',
+        brandLink: '#1F63B8',
+        inkDark: '#0B0D12',
+        inkMid: '#2E3440',
+        inkMuted: '#5F6672',
+        cardBorder: '#E8EAED',
+      }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+/* custom handle styling */
+.resize-handle {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(255, 255, 255, 0.65);
+  border-radius: 2px;
+}
+.resize-handle-dark {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(95, 102, 114, 0.45);
+  border-radius: 2px;
+}
+</style>
+</head>
+<body class="bg-white text-inkDark font-sans antialiased m-0 p-0 flex justify-center">
+<!-- Root Container: strictly 1280px wide x 1150px tall, overflow hidden -->
+<div class="bg-white flex flex-row" style="width: 1280px; height: 1150px; max-width: 1280px; overflow: hidden; position: relative;">
+<!-- LEFT RAIL: 64px width, docked border-r -->
+<aside class="border-r border-cardBorder flex flex-col items-center py-4 flex-shrink-0 bg-white select-none" style="width: 64px; height: 1150px;">
+<!-- Brand Eagle Icon (Tile #2F7EDA radius 12) -->
+<div class="flex items-center justify-center text-white shadow-sm mb-6 flex-shrink-0" style="width: 40px; height: 40px; background-color: #2F7EDA; border-radius: 12px;">
+<svg fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V17L12 22L20 17V7L12 2Z" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M12 6L7 10L12 14L17 10L12 6Z" fill="white" fill-opacity="0.95"></path>
+<path d="M12 14V21" stroke="white" stroke-linecap="round" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav class="flex flex-col gap-3 items-center w-full flex-grow">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Home">
+<span class="material-symbols-outlined text-[20px]">home</span>
+</button>
+<!-- ACTIVE item: view_kanban with #EAF3FD bg and #2F7EDA text -->
+<button class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-inkMuted" title="Board &amp; Views">
+<span class="material-symbols-outlined text-[20px]">view_kanban</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Issues list">
+<span class="material-symbols-outlined text-[20px]">list_alt</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors relative" title="Inbox">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Completed work">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Timesheets">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Reports &amp; Velocity">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</button>
+</nav>
+<!-- Bottom Settings & Profile AY -->
+<div class="flex flex-col gap-3 items-center flex-shrink-0 pt-2 border-t border-cardBorder w-full">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="rounded-full flex items-center justify-center text-white text-[12px] font-semibold select-none cursor-pointer shadow-sm" style="width: 34px; height: 34px; background-color: #2F7EDA;">
+        AY
+      </div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT: fills 1216px (1280 - 64) with padding 20px top/bottom, 24px left/right -->
+<main class="px-6 py-5 flex flex-col flex-shrink-0 overflow-hidden box-border" style="width: 1216px; height: 1150px;"><div style="width: 720px; margin: 0 auto; padding: 32px 0; display: flex; flex-direction: column; gap: 20px; font-variant-numeric: tabular-nums;"><div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;"><div style="display: flex; align-items: center; gap: 14px;"><div style="width: 40px; height: 40px; border-radius: 9999px; background-color: #EBEDF1; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><span class="material-symbols-outlined" style="font-size: 20px; color: #353536;">person</span></div><div><h1 style="font-size: 22px; font-weight: 600; color: #0B0D12; margin: 0 0 2px 0; letter-spacing: -0.01em;">Profile</h1><p style="font-size: 13px; color: #5F6672; margin: 0;">Manage how you appear across EAGLES and your personal preferences.</p></div></div><button style="height: 34px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; flex-shrink: 0;"><span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">code</span><span>Developer</span></button></div><section style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.04); padding: 20px; display: flex; flex-direction: column; gap: 20px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 40px; height: 40px; border-radius: 12px; background-color: #EAF3FD; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><span class="material-symbols-outlined filled" style="font-size: 20px; color: #2F7EDA;">person</span></div><h2 style="font-size: 16px; font-weight: 600; color: #0B0D12; margin: 0;">Identity</h2></div><div style="display: flex; align-items: center; gap: 16px;"><div style="width: 80px; height: 80px; border-radius: 9999px; border: 1px solid #E8EAED; padding: 3px; background-color: #FFFFFF; flex-shrink: 0; box-sizing: border-box;"><svg style="width: 100%; height: 100%; border-radius: 9999px; display: block;" viewbox="0 0 80 80" xmlns="http://www.w3.org/2000/svg"><rect fill="#EAF3FD" height="80" width="80"></rect><circle cx="40" cy="32" fill="#2F7EDA" r="14"></circle><path d="M16 72c0-13.255 10.745-24 24-24s24 10.745 24 24" fill="#2F7EDA"></path></svg></div><div style="display: flex; flex-direction: column; gap: 6px;"><div style="display: flex; align-items: center; gap: 8px;"><button style="height: 32px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; cursor: pointer;">Replace</button><button style="width: 32px; height: 32px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #5F6672; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Remove avatar"><span class="material-symbols-outlined" style="font-size: 16px;">delete</span></button></div><span style="font-size: 12px; color: #5F6672;">PNG, JPEG, WebP or GIF, up to 2 MB.</span></div></div><div style="display: flex; flex-direction: column; gap: 14px;"><div style="display: flex; flex-direction: column; gap: 6px;"><label style="font-size: 13px; font-weight: 500; color: #2E3440;">Name</label><input style="height: 38px; padding: 0 16px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #0B0D12; font-size: 13px; outline: none; box-sizing: border-box; width: 100%;" type="text" value="Arin Yadav"/></div><div style="display: flex; flex-direction: column; gap: 6px;"><label style="font-size: 13px; font-weight: 500; color: #2E3440;">Email</label><div style="position: relative; display: flex; align-items: center;"><span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672; position: absolute; left: 14px; pointer-events: none;">lock</span><input readonly="" style="height: 38px; padding: 0 16px 0 38px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #F8F9FA; color: #5F6672; font-size: 13px; outline: none; box-sizing: border-box; width: 100%;" type="email" value="arin.yadav@example.com"/></div><span style="font-size: 12px; color: #5F6672;">Email is tied to your sign-in and can't be changed here.</span></div></div><div style="display: flex; justify-content: flex-end; padding-top: 4px;"><button disabled="" style="height: 36px; padding: 0 18px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #F8F9FA; color: #5F6672; font-size: 13px; font-weight: 500; cursor: not-allowed;">Save changes</button></div></section><section style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.04); padding: 20px; display: flex; flex-direction: column; gap: 16px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 40px; height: 40px; border-radius: 12px; background-color: #FFF4E6; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><span class="material-symbols-outlined filled" style="font-size: 20px; color: #F76707;">notifications</span></div><h2 style="font-size: 16px; font-weight: 600; color: #0B0D12; margin: 0;">Notifications</h2></div><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;"><div><div style="font-size: 14px; font-weight: 500; color: #0B0D12; margin-bottom: 2px;">In-app notifications</div><div style="font-size: 13px; color: #5F6672;">Get notified about assignments, mentions, and status changes. When off, no new notifications are created for you.</div></div><div style="width: 44px; height: 24px; border-radius: 9999px; background-color: #2F7EDA; padding: 2px; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; cursor: pointer;"><div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #FFFFFF;"></div></div></div></section><section style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.04); padding: 20px; display: flex; flex-direction: column; gap: 16px;"><div style="display: flex; align-items: center; justify-content: space-between;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 40px; height: 40px; border-radius: 12px; background-color: #F3F0FF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><span class="material-symbols-outlined filled" style="font-size: 20px; color: #7950F2;">shield</span></div><h2 style="font-size: 16px; font-weight: 600; color: #0B0D12; margin: 0;">Access</h2></div><span style="padding: 4px 12px; border-radius: 9999px; background-color: #EBEDF1; color: #353536; font-size: 12px; font-weight: 600;">Organization admin</span></div><p style="font-size: 13px; color: #5F6672; margin: 0;">Your role and project access are managed by an administrator.</p><div style="border: 1px solid #E8EAED; border-radius: 10px; overflow: hidden;"><div style="display: grid; grid-template-columns: 1fr 140px; height: 40px; background-color: #F8F9FA; border-bottom: 1px solid #E8EAED; align-items: center; padding: 0 16px; font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672;"><div>PROJECT</div><div>ROLE</div></div><div style="display: grid; grid-template-columns: 1fr 140px; height: 48px; border-bottom: 1px solid #E8EAED; align-items: center; padding: 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 24px; height: 24px; border-radius: 6px; background-color: #2F7EDA; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center;">PL</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12;">Platform</span></div><div><span style="padding: 3px 10px; border-radius: 9999px; background-color: #F3F0FF; color: #7950F2; font-size: 12px; font-weight: 600;">Lead</span></div></div><div style="display: grid; grid-template-columns: 1fr 140px; height: 48px; border-bottom: 1px solid #E8EAED; align-items: center; padding: 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 24px; height: 24px; border-radius: 6px; background-color: #15AABF; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center;">MA</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12;">Mobile App</span></div><div><span style="padding: 3px 10px; border-radius: 9999px; background-color: #EAF3FD; color: #2F7EDA; font-size: 12px; font-weight: 600;">Member</span></div></div><div style="display: grid; grid-template-columns: 1fr 140px; height: 48px; align-items: center; padding: 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 24px; height: 24px; border-radius: 6px; background-color: #F76707; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center;">BA</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12;">Billing API</span></div><div><span style="padding: 3px 10px; border-radius: 9999px; background-color: #EAF3FD; color: #2F7EDA; font-size: 12px; font-weight: 600;">Member</span></div></div></div></section></div></main>
+</div>
+</body>
+</html>

@@ -326,15 +326,37 @@ paths:
   /projects:
     get:
       tags: [projects]
-      summary: List projects visible to the current user
+      summary: One page of the organization's projects, with the figures the Projects page shows
+      description: >-
+        Starred first, then the ones the caller opened last, then the newest
+        (03_projects.md BR-9). Keyset-paginated.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ProjectStatus" }
+          description: Defaults to ACTIVE
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Matches name, key or description, ignoring case
+        - name: starred
+          in: query
+          schema: { type: string, enum: ["true", "false"] }
+          description: Only projects the caller starred
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: Opaque; `nextCursor` of the previous page
+        - name: take
+          in: query
+          schema: { type: integer, default: 25, minimum: 1, maximum: 100 }
       responses:
         "200":
           description: OK
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Project" }
+              schema: { $ref: "#/components/schemas/ProjectDirectoryPage" }
+        "422": { description: An unknown status, a bad cursor, or take out of range }
     post:
       tags: [projects]
       summary: Create a project (creator becomes LEAD)
@@ -348,6 +370,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
+        "409": { description: The key belongs to another project, or did before that project was deleted (BR-10) }
 
   /projects/{projectId}:
     parameters:
@@ -3168,6 +3191,72 @@ components:
         enabled: { type: boolean }
         reset: { type: boolean }
 
+    ProjectDirectoryPage:
+      type: object
+      required: [items, nextCursor, total, otherStatusTotal, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectDirectoryItem" }
+        nextCursor: { type: string, nullable: true }
+        total: { type: integer, description: Projects matching the whole query, on every page }
+        otherStatusTotal:
+          type: integer
+          description: Projects that match the same query with the other status, so a search can point to them
+        counts:
+          type: object
+          description: For the whole organization, ignoring q
+          properties:
+            active: { type: integer }
+            archived: { type: integer }
+            starred: { type: integer, description: The caller's starred ACTIVE projects }
+    ProjectDirectoryItem:
+      type: object
+      properties:
+        id: { type: string }
+        key: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/ProjectStatus" }
+        starred: { type: boolean }
+        memberRole:
+          allOf: [{ $ref: "#/components/schemas/ProjectRole" }]
+          nullable: true
+          description: The caller's own membership; null when they are not a member
+        canManage: { type: boolean, description: A lead, or an organization admin (ADR-0024) }
+        lead:
+          allOf: [{ $ref: "#/components/schemas/ProjectDirectoryPerson" }]
+          nullable: true
+        leadCount: { type: integer }
+        members:
+          type: array
+          maxItems: 4
+          description: Leads first, then the longest-standing
+          items: { $ref: "#/components/schemas/ProjectDirectoryPerson" }
+        memberCount: { type: integer }
+        issues:
+          type: object
+          description: Live issues by status category
+          properties:
+            todo: { type: integer }
+            inProgress: { type: integer }
+            inReview: { type: integer }
+            done: { type: integer }
+        activeSprint:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+            totalIssues: { type: integer }
+            doneIssues: { type: integer }
+            percentDone: { type: integer, minimum: 0, maximum: 100 }
+    ProjectDirectoryPerson:
+      type: object
+      properties:
+        userId: { type: string }
+        name: { type: string }
+        avatarUrl: { type: string, nullable: true }
     Project:
       type: object
       properties:

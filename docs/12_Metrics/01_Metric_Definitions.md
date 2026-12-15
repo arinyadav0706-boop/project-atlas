@@ -185,6 +185,22 @@ These terms mean exactly this, everywhere:
 - **Where:** `src/features/time-tracking/` · **Spec:**
   `docs/02_Modules/19_time_tracking.md` · **ADR-0030**
 
+### 8. Project figures (Projects page)
+
+- **Question:** how big is each project, and how far along is it?
+- **Scope:** one project, live. All issue types and subtasks count.
+- **Open issues:** live issues whose status category is not Done.
+- **The bar (cards):** live issues in three parts, as Stitch 05 draws it: to do,
+  in progress (In Progress and In Review together) and done. The text above it
+  names the same three, so they always add up to the whole bar; its spoken label
+  and tooltip give In Review on its own. Open issues = to do + in progress.
+- **Active sprint:** done ÷ all live issues in the project's `ACTIVE` sprint, by
+  count (not points), rounded to a whole percent. It never shows 100% while an
+  issue is still open. A sprint with no issues shows 0%.
+- **Members:** everyone with a live membership, whatever their role. **Lead** is
+  the longest-standing lead; "+1" means there are others.
+- **Where:** `project-directory.repository.ts`, `project-directory.service.ts`
+
 ---
 
 ## Planned metrics — definitions agreed up front

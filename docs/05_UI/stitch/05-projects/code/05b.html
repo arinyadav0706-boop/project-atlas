@@ -1,0 +1,1120 @@
+<!DOCTYPE html><html class="h-full" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>SCREEN 05b — Create project</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8F9FB;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-key {
+      font-family: 'JetBrains Mono', monospace;
+      font-feature-settings: 'tnum' 1;
+    }
+    .tabular-num {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] h-full flex flex-row overflow-x-hidden antialiased bg-white">
+<!-- 1. LEFT SIDEBAR (64px compact icon rail, white surface, border-r border-[#E5E7EB]) -->
+<aside class="w-16 min-w-[64px] h-screen sticky top-0 bg-white border-r border-[#E5E7EB] flex flex-col items-center justify-between py-4 z-40 select-none">
+<!-- Top Group: Logo + Primary Nav Stack -->
+<div class="flex flex-col items-center gap-6 w-full">
+<!-- Blue square/rounded-xl badge with white EAGLES icon -->
+<a class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white shadow-sm hover:opacity-95 transition-opacity" href="#" title="EAGLES Agile OS"><svg viewBox="0 0 64 64" fill="currentColor" class="w-6 h-6 text-white"><path d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z"></path></svg></a>
+<!-- Icon Nav Stack: Home, Issues, Projects (ACTIVE), Backlog/List, Timesheets, Reports/Analytics -->
+<nav class="flex flex-col items-center gap-2 w-full px-2">
+<!-- Home -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors" href="#" title="Home">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24">
+<path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1V9.5z"></path>
+</svg>
+</a>
+<!-- Issues -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors relative" href="#" title="Issues">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24">
+<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+<polyline points="22,6 12,13 2,6"></polyline>
+</svg>
+<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#276ECA]"></span>
+</a>
+<!-- Projects (ACTIVE: blue pill / active icon style #EAF3FD & #276ECA) -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#EAF3FD] text-[#276ECA]" href="#" title="Projects">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<rect height="7" rx="1.5" width="7" x="3" y="3"></rect>
+<rect height="7" rx="1.5" width="7" x="14" y="3"></rect>
+<rect height="7" rx="1.5" width="7" x="14" y="14"></rect>
+<rect height="7" rx="1.5" width="7" x="3" y="14"></rect>
+</svg>
+</a>
+<!-- Backlog / List -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors" href="#" title="Backlog / List">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24">
+<line x1="8" x2="21" y1="6" y2="6"></line>
+<line x1="8" x2="21" y1="12" y2="12"></line>
+<line x1="8" x2="21" y1="18" y2="18"></line>
+<line x1="3" x2="3.01" y1="6" y2="6"></line>
+<line x1="3" x2="3.01" y1="12" y2="12"></line>
+<line x1="3" x2="3.01" y1="18" y2="18"></line>
+</svg>
+</a>
+<!-- Timesheets -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors" href="#" title="Timesheets">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="10"></circle>
+<polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+</a>
+<!-- Reports / Analytics -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors" href="#" title="Reports &amp; Analytics">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24">
+<line x1="18" x2="18" y1="20" y2="10"></line>
+<line x1="12" x2="12" y1="20" y2="4"></line>
+<line x1="6" x2="6" y1="20" y2="14"></line>
+</svg>
+</a>
+</nav>
+</div>
+<!-- Bottom Group: Settings & User Avatar (AY - Arin Yadav, blue #276ECA with white text) -->
+<div class="flex flex-col items-center gap-3 w-full px-2">
+<!-- Settings gear -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors" href="#" title="Settings">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="3"></circle>
+<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+</svg>
+</a>
+<!-- User avatar circle (AY - Arin Yadav, blue #276ECA with white text) -->
+<div class="w-9 h-9 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-xs font-semibold select-none cursor-pointer shadow-sm" title="Arin Yadav">
+        AY
+      </div>
+</div>
+</aside>
+<!-- 2. MAIN WORKSPACE -->
+<main class="flex-1 flex flex-col min-w-0 min-h-[1024px] bg-white">
+<!-- TOP BAR (height 64px, white surface, border-b border-[#E5E7EB], px-8) -->
+<header class="h-16 min-h-[64px] bg-white border-b border-[#E5E7EB] px-8 flex items-center justify-between sticky top-0 z-30">
+<!-- Breadcrumb / title "Projects" -->
+<div class="flex items-center gap-2">
+<span class="text-sm font-semibold text-[#111827]">Projects</span>
+</div>
+<!-- Right actions: Compact search, + Create, Bell, Avatar -->
+<div class="flex items-center gap-3">
+<!-- Compact search (Search ⌘K) -->
+<div class="relative w-[260px]">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#6B7280]">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
+</svg>
+</div>
+<input class="w-full h-9 pl-9 pr-3 rounded-full bg-[#F9FAFB] border border-[#E5E7EB] text-xs text-[#111827] placeholder-[#6B7280] focus:outline-none focus:border-[#276ECA] focus:bg-white transition-all" placeholder="Search ⌘K" readonly="" type="text">
+</div>
+<!-- Blue button "+ Create" (#276ECA) -->
+<button class="h-9 px-4 rounded-full bg-[#276ECA] hover:bg-[#205cb0] text-white text-xs font-medium flex items-center gap-1.5 shadow-sm transition-all">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+<line x1="12" x2="12" y1="5" y2="19"></line>
+<line x1="5" x2="19" y1="12" y2="12"></line>
+</svg>
+<span>Create</span>
+</button>
+<!-- Notification Bell with subtle notification dot -->
+<button class="w-9 h-9 rounded-full flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors relative" title="Notifications">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+</svg>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[#276ECA]"></span>
+</button>
+<!-- User avatar "AY" -->
+<div class="w-8 h-8 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-xs font-semibold select-none cursor-pointer">
+          AY
+        </div>
+</div>
+</header>
+<!-- 3. MAIN CONTENT AREA (padding 32px, bg-[#F8F9FB]) -->
+<div class="p-8 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
+<!-- PAGE HEADER -->
+<section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 select-none">
+<div>
+<h1 class="text-2xl font-bold text-[#111827] tracking-tight">Projects</h1>
+<p class="text-sm text-[#6B7280] mt-0.5">9 projects · 4 starred</p>
+</div>
+<!-- Right Controls in a neat row -->
+<div class="flex items-center gap-3 flex-wrap">
+<!-- Filter projects input -->
+<div class="relative w-52">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#6B7280]">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
+</svg>
+</div>
+<input class="w-full h-9 pl-8 pr-3 rounded-full bg-white border border-[#E5E7EB] text-xs text-[#111827] placeholder-[#6B7280] focus:outline-none focus:border-[#276ECA]" placeholder="Filter projects" type="text">
+</div>
+<!-- Segmented Pill "Active 9 | Archived 2" -->
+<div class="h-9 bg-[#E5E7EB]/60 p-0.5 rounded-full flex items-center text-xs">
+<button class="px-3.5 py-1 bg-white text-[#111827] font-medium rounded-full shadow-sm">
+              Active <span class="text-[#6B7280] tabular-num ml-0.5">9</span>
+</button>
+<button class="px-3.5 py-1 text-[#6B7280] hover:text-[#111827] font-medium rounded-full transition-colors">
+              Archived <span class="tabular-num ml-0.5">2</span>
+</button>
+</div>
+<!-- View toggle: List view and Grid view icons -->
+<div class="h-9 bg-[#E5E7EB]/60 p-0.5 rounded-full flex items-center">
+<!-- List Icon -->
+<button class="w-7 h-7 bg-white text-[#111827] rounded-full flex items-center justify-center shadow-sm" title="List View">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<line x1="8" x2="21" y1="6" y2="6"></line>
+<line x1="8" x2="21" y1="12" y2="12"></line>
+<line x1="8" x2="21" y1="18" y2="18"></line>
+<line x1="3" x2="3.01" y1="6" y2="6"></line>
+<line x1="3" x2="3.01" y1="12" y2="12"></line>
+<line x1="3" x2="3.01" y1="18" y2="18"></line>
+</svg>
+</button>
+<!-- Grid Icon -->
+<button class="w-7 h-7 text-[#6B7280] hover:text-[#111827] rounded-full flex items-center justify-center transition-colors" title="Grid View">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<rect height="7" width="7" x="3" y="3"></rect>
+<rect height="7" width="7" x="14" y="3"></rect>
+<rect height="7" width="7" x="14" y="14"></rect>
+<rect height="7" width="7" x="3" y="14"></rect>
+</svg>
+</button>
+</div>
+<!-- Primary CTA button: "+ New project" in Eagle Blue (#276ECA) -->
+<button class="h-9 px-4 rounded-full bg-[#276ECA] hover:bg-[#205cb0] text-white text-xs font-medium flex items-center gap-1.5 shadow-sm transition-all">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+<line x1="12" x2="12" y1="5" y2="19"></line>
+<line x1="5" x2="19" y1="12" y2="12"></line>
+</svg>
+<span>New project</span>
+</button>
+</div>
+</section>
+<!-- CARD 1: "Starred 4" (with '...' menu at top right) -->
+<section class="bg-white border border-[#E5E7EB] rounded-xl p-5 shadow-sm flex flex-col gap-4">
+<!-- Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h2 class="text-sm font-semibold text-[#111827]">Starred</h2>
+<span class="text-xs text-[#6B7280] tabular-num">4</span>
+</div>
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded-md hover:bg-[#F3F4F6] transition-colors" title="More options">
+<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</div>
+<!-- 4 Column Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- 1. Platform (PL) -->
+<div class="bg-white border border-[#E5E7EB] rounded-xl p-4 flex flex-col justify-between gap-3.5 hover:border-[#D1D5DB] transition-all group">
+<div>
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg flex items-center justify-center font-mono-key text-xs font-semibold bg-[#EAF3FD] text-[#276ECA]">
+                    PL
+                  </div>
+<div>
+<h3 class="text-sm font-semibold text-[#111827] group-hover:text-[#276ECA] transition-colors">Platform</h3>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#EAF3FD] text-[#276ECA]">Lead</span>
+</div>
+</div>
+<!-- Gold Star Filled -->
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</div>
+<p class="text-xs text-[#6B7280] mt-2.5 line-clamp-2 leading-relaxed">
+                Core enterprise microservices, authentication gateway, and developer APIs.
+              </p>
+</div>
+<div class="flex flex-col gap-3 pt-1 border-t border-[#F3F4F6]">
+<div>
+<div class="flex items-center justify-between text-[11px] text-[#6B7280] mb-1.5 font-medium">
+<span>24 open · 9 in progress · 61 done</span>
+</div>
+<!-- Multi-segment progress bar -->
+<div class="h-1.5 w-full bg-[#E5E7EB] rounded-full overflow-hidden flex">
+<div class="bg-[#9CA3AF]" style="width: 25%" title="To do"></div>
+<div class="bg-[#276ECA]" style="width: 10%" title="In progress"></div>
+<div class="bg-[#10B981]" style="width: 65%" title="Done"></div>
+</div>
+</div>
+<!-- Sprint 24 (68%) -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between text-[11px]">
+<span class="text-[#374151] font-medium">Sprint 24</span>
+<span class="text-[#6B7280] tabular-num font-medium">68%</span>
+</div>
+<div class="h-1 w-full bg-[#F3F4F6] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 68%"></div>
+</div>
+</div>
+<!-- Team avatars: AY, PS, RM, SC, +5 -->
+<div class="flex items-center justify-between pt-1">
+<span class="text-[11px] text-[#6B7280]">Team</span>
+<div class="flex items-center -space-x-1.5">
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">AY</div>
+<div class="w-6 h-6 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">PS</div>
+<div class="w-6 h-6 rounded-full bg-[#10B981] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">RM</div>
+<div class="w-6 h-6 rounded-full bg-[#F97316] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">SC</div>
+<div class="w-6 h-6 rounded-full bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center text-[9px] font-semibold ring-2 ring-white">+5</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. Design System (DS) -->
+<div class="bg-white border border-[#E5E7EB] rounded-xl p-4 flex flex-col justify-between gap-3.5 hover:border-[#D1D5DB] transition-all group">
+<div>
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg flex items-center justify-center font-mono-key text-xs font-semibold bg-[#FFF4ED] text-[#EA580C]">
+                    DS
+                  </div>
+<div>
+<h3 class="text-sm font-semibold text-[#111827] group-hover:text-[#EA580C] transition-colors">Design System</h3>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#EAF3FD] text-[#276ECA]">Lead</span>
+</div>
+</div>
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</div>
+<p class="text-xs text-[#6B7280] mt-2.5 line-clamp-2 leading-relaxed">
+                Foundational tokens, accessible UI components, and Figma design kits.
+              </p>
+</div>
+<div class="flex flex-col gap-3 pt-1 border-t border-[#F3F4F6]">
+<div>
+<div class="flex items-center justify-between text-[11px] text-[#6B7280] mb-1.5 font-medium">
+<span>12 open · 6 in progress · 44 done</span>
+</div>
+<div class="h-1.5 w-full bg-[#E5E7EB] rounded-full overflow-hidden flex">
+<div class="bg-[#9CA3AF]" style="width: 20%" title="To do"></div>
+<div class="bg-[#276ECA]" style="width: 10%" title="In progress"></div>
+<div class="bg-[#10B981]" style="width: 70%" title="Done"></div>
+</div>
+</div>
+<!-- Sprint 24 (82%) -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between text-[11px]">
+<span class="text-[#374151] font-medium">Sprint 24</span>
+<span class="text-[#6B7280] tabular-num font-medium">82%</span>
+</div>
+<div class="h-1 w-full bg-[#F3F4F6] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 82%"></div>
+</div>
+</div>
+<!-- Team avatars: SC, AY, AK, RM, +3 -->
+<div class="flex items-center justify-between pt-1">
+<span class="text-[11px] text-[#6B7280]">Team</span>
+<div class="flex items-center -space-x-1.5">
+<div class="w-6 h-6 rounded-full bg-[#F97316] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">SC</div>
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">AY</div>
+<div class="w-6 h-6 rounded-full bg-[#0891B2] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">AK</div>
+<div class="w-6 h-6 rounded-full bg-[#E11D48] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">RM</div>
+<div class="w-6 h-6 rounded-full bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center text-[9px] font-semibold ring-2 ring-white">+3</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Mobile App (MA) -->
+<div class="bg-white border border-[#E5E7EB] rounded-xl p-4 flex flex-col justify-between gap-3.5 hover:border-[#D1D5DB] transition-all group">
+<div>
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg flex items-center justify-center font-mono-key text-xs font-semibold bg-[#F5F3FF] text-[#7C3AED]">
+                    MA
+                  </div>
+<div>
+<h3 class="text-sm font-semibold text-[#111827] group-hover:text-[#7C3AED] transition-colors">Mobile App</h3>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#F3F4F6] text-[#374151]">Member</span>
+</div>
+</div>
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</div>
+<p class="text-xs text-[#6B7280] mt-2.5 line-clamp-2 leading-relaxed">
+                Native iOS and Android client applications with offline synchronization.
+              </p>
+</div>
+<div class="flex flex-col gap-3 pt-1 border-t border-[#F3F4F6]">
+<div>
+<div class="flex items-center justify-between text-[11px] text-[#6B7280] mb-1.5 font-medium">
+<span>18 open · 8 in progress · 39 done</span>
+</div>
+<div class="h-1.5 w-full bg-[#E5E7EB] rounded-full overflow-hidden flex">
+<div class="bg-[#9CA3AF]" style="width: 28%" title="To do"></div>
+<div class="bg-[#276ECA]" style="width: 12%" title="In progress"></div>
+<div class="bg-[#10B981]" style="width: 60%" title="Done"></div>
+</div>
+</div>
+<!-- Sprint 24 (54%) -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between text-[11px]">
+<span class="text-[#374151] font-medium">Sprint 24</span>
+<span class="text-[#6B7280] tabular-num font-medium">54%</span>
+</div>
+<div class="h-1 w-full bg-[#F3F4F6] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 54%"></div>
+</div>
+</div>
+<!-- Team avatars: PS, AY, RM, AK, +4 -->
+<div class="flex items-center justify-between pt-1">
+<span class="text-[11px] text-[#6B7280]">Team</span>
+<div class="flex items-center -space-x-1.5">
+<div class="w-6 h-6 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">PS</div>
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">AY</div>
+<div class="w-6 h-6 rounded-full bg-[#10B981] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">RM</div>
+<div class="w-6 h-6 rounded-full bg-[#0891B2] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">AK</div>
+<div class="w-6 h-6 rounded-full bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center text-[9px] font-semibold ring-2 ring-white">+4</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 4. Analytics (AN) -->
+<div class="bg-white border border-[#E5E7EB] rounded-xl p-4 flex flex-col justify-between gap-3.5 hover:border-[#D1D5DB] transition-all group">
+<div>
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg flex items-center justify-center font-mono-key text-xs font-semibold bg-[#ECFDF5] text-[#059669]">
+                    AN
+                  </div>
+<div>
+<h3 class="text-sm font-semibold text-[#111827] group-hover:text-[#059669] transition-colors">Analytics</h3>
+<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#F3F4F6] text-[#374151]">Member</span>
+</div>
+</div>
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</div>
+<p class="text-xs text-[#6B7280] mt-2.5 line-clamp-2 leading-relaxed">
+                Real-time telemetry ingestion, custom business metrics, and BI reporting.
+              </p>
+</div>
+<div class="flex flex-col gap-3 pt-1 border-t border-[#F3F4F6]">
+<div>
+<div class="flex items-center justify-between text-[11px] text-[#6B7280] mb-1.5 font-medium">
+<span>9 open · 5 in progress · 52 done</span>
+</div>
+<div class="h-1.5 w-full bg-[#E5E7EB] rounded-full overflow-hidden flex">
+<div class="bg-[#9CA3AF]" style="width: 14%" title="To do"></div>
+<div class="bg-[#276ECA]" style="width: 8%" title="In progress"></div>
+<div class="bg-[#10B981]" style="width: 78%" title="Done"></div>
+</div>
+</div>
+<!-- Sprint 24 (75%) -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between text-[11px]">
+<span class="text-[#374151] font-medium">Sprint 24</span>
+<span class="text-[#6B7280] tabular-num font-medium">75%</span>
+</div>
+<div class="h-1 w-full bg-[#F3F4F6] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 75%"></div>
+</div>
+</div>
+<!-- Team avatars: RM, AY, PS, SC, +2 -->
+<div class="flex items-center justify-between pt-1">
+<span class="text-[11px] text-[#6B7280]">Team</span>
+<div class="flex items-center -space-x-1.5">
+<div class="w-6 h-6 rounded-full bg-[#10B981] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">RM</div>
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">AY</div>
+<div class="w-6 h-6 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">PS</div>
+<div class="w-6 h-6 rounded-full bg-[#F97316] text-white flex items-center justify-center text-[10px] font-medium ring-2 ring-white">SC</div>
+<div class="w-6 h-6 rounded-full bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center text-[9px] font-semibold ring-2 ring-white">+2</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- CARD 2: "All projects 9" (Table with 9 Rows exactly) -->
+<section class="bg-white border border-[#E5E7EB] rounded-xl shadow-sm flex flex-col overflow-hidden">
+<!-- Card Header: Title + count chip 9 + ⋯ menu -->
+<div class="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
+<div class="flex items-center gap-2">
+<h2 class="text-sm font-semibold text-[#111827]">All projects</h2>
+<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[#F3F4F6] text-[#6B7280] tabular-num">9</span>
+</div>
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded-md hover:bg-[#F3F4F6] transition-colors" title="Table options">
+<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</div>
+<!-- Table Container -->
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left border-collapse whitespace-nowrap">
+<thead>
+<tr class="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[12px] font-medium text-[#6B7280] h-10 select-none whitespace-nowrap">
+<th class="py-2.5 px-6 font-medium whitespace-nowrap">Project</th>
+<th class="py-2.5 px-4 font-medium whitespace-nowrap min-w-[130px]">Lead</th>
+<th class="py-2.5 px-4 font-medium whitespace-nowrap">Members</th>
+<th class="py-2.5 px-4 font-medium whitespace-nowrap min-w-[100px]">Open issues</th>
+<th class="py-2.5 px-4 font-medium whitespace-nowrap">Active sprint</th>
+<th class="py-2.5 px-4 font-medium whitespace-nowrap">Your role</th>
+<th class="py-2.5 px-4 font-medium whitespace-nowrap">Status</th>
+<th class="py-2.5 px-3 font-medium text-center w-10 whitespace-nowrap">Star</th>
+<th class="py-2.5 px-6 font-medium text-right w-10 whitespace-nowrap"></th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#E5E7EB] text-xs whitespace-nowrap">
+<!-- ROW 1: Platform (PL) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#EAF3FD] text-[#276ECA]">
+                      PL
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#276ECA] transition-colors whitespace-nowrap">Platform</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Core enterprise microservices and developer APIs</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">AY</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Arin Yadav</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+<div class="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">PS</div>
+<div class="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">9</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  33
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 68%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">68%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EAF3FD] text-[#276ECA] whitespace-nowrap">Lead</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current mx-auto" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 2: Design System (DS) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#FFF4ED] text-[#EA580C]">
+                      DS
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#EA580C] transition-colors whitespace-nowrap">Design System</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Multi-platform components, tokens and accessibility st...</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#EA580C] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">SC</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Sarah Chen</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#EA580C] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">SC</div>
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+<div class="w-5 h-5 rounded-full bg-[#0891B2] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AK</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">7</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  18
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 82%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">82%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EAF3FD] text-[#276ECA] whitespace-nowrap">Lead</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current mx-auto" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 3: Mobile App (MA) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#F5F3FF] text-[#7C3AED]">
+                      MA
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#7C3AED] transition-colors whitespace-nowrap">Mobile App</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">React Native and swift native companion applications</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#7C3AED] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">PS</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Priya Sharma</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">PS</div>
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+<div class="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">8</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  26
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 54%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">54%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">Member</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current mx-auto" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 4: Analytics (AN) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#ECFDF5] text-[#059669]">
+                      AN
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#059669] transition-colors whitespace-nowrap">Analytics</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Real-time telemetry, KPI monitoring and executive repo...</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#059669] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">RM</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Rahul Mehta</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#059669] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+<div class="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">PS</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">6</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  14
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 75%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">75%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">Member</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#F5B400] hover:scale-110 transition-transform" title="Starred">
+<svg class="w-4 h-4 fill-current mx-auto" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 5: Billing API (BA) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#FDF2F8] text-[#DB2777]">
+                      BA
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#DB2777] transition-colors whitespace-nowrap">Billing API</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Stripe integration, usage metering and automated invoi...</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#0891B2] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">AK</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Anil Kumar</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#0891B2] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AK</div>
+<div class="w-5 h-5 rounded-full bg-[#DB2777] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">5</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  19
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 42%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">42%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">Member</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#D1D5DB] hover:text-[#F5B400] transition-colors" title="Star project">
+<svg class="w-4 h-4 stroke-current fill-none mx-auto" stroke-width="2" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 6: Operations (OPS) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#ECFEFF] text-[#0891B2]">
+                      OPS
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#0891B2] transition-colors whitespace-nowrap">Operations</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Cloud infrastructure, Kubernetes clusters, and security ...</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#E11D48] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">RM</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Rohit Mehra</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#E11D48] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+<div class="w-5 h-5 rounded-full bg-[#0891B2] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AK</div>
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">6</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  22
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 89%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">89%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">Viewer</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#D1D5DB] hover:text-[#F5B400] transition-colors" title="Star project">
+<svg class="w-4 h-4 stroke-current fill-none mx-auto" stroke-width="2" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 7: Identity (ID) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#EAF3FD] text-[#276ECA]">
+                      ID
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#276ECA] transition-colors whitespace-nowrap">Identity</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">SAML, OIDC enterprise authentication and zero-trust p...</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">AY</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Arin Yadav</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+<div class="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">PS</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">4</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  11
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 60%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">60%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EAF3FD] text-[#276ECA] whitespace-nowrap">Lead</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#D1D5DB] hover:text-[#F5B400] transition-colors" title="Star project">
+<svg class="w-4 h-4 stroke-current fill-none mx-auto" stroke-width="2" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 8: Search (SR) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#F5F3FF] text-[#7C3AED]">
+                      SR
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#7C3AED] transition-colors whitespace-nowrap">Search</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Unified semantic search engine and indexing cluster</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#0891B2] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">AK</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Anil Kumar</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#0891B2] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AK</div>
+<div class="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">PS</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">3</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  8
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="text-[11px] text-[#6B7280] italic whitespace-nowrap">No active sprint</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">Viewer</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#D1D5DB] hover:text-[#F5B400] transition-colors" title="Star project">
+<svg class="w-4 h-4 stroke-current fill-none mx-auto" stroke-width="2" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+<!-- ROW 9: Data Pipeline (DP) -->
+<tr class="h-12 hover:bg-[#F9FAFB] transition-colors group">
+<td class="py-2.5 px-6 whitespace-nowrap">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-mono-key text-xs font-semibold bg-[#ECFDF5] text-[#059669]">
+                      DP
+                    </div>
+<div class="min-w-0">
+<div class="font-semibold text-[#111827] group-hover:text-[#059669] transition-colors whitespace-nowrap">Data Pipeline</div>
+<div class="text-[11px] text-[#6B7280] truncate max-w-[280px]">Kafka streaming, ETL batch sync and data warehouse c...</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full bg-[#059669] text-white flex-shrink-0 flex items-center justify-center text-[10px] font-medium">RM</div>
+<span class="text-[#374151] font-medium whitespace-nowrap">Rahul Mehta</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5 whitespace-nowrap">
+<div class="flex items-center -space-x-1.5 flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#059669] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">AY</div>
+<div class="w-5 h-5 rounded-full bg-[#E11D48] text-white flex items-center justify-center text-[9px] font-medium ring-1.5 ring-white">RM</div>
+</div>
+<span class="text-[11px] text-[#6B7280] tabular-num font-medium">6</span>
+</div>
+</td>
+<td class="py-2.5 px-4 font-mono-key text-xs tabular-num font-medium text-[#111827] whitespace-nowrap">
+                  15
+                </td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<div class="flex items-center gap-2 w-32">
+<span class="text-[11px] text-[#374151] font-medium whitespace-nowrap">Sprint 24</span>
+<div class="h-1.5 flex-1 bg-[#E5E7EB] rounded-full overflow-hidden">
+<div class="h-full bg-[#276ECA] rounded-full" style="width: 71%"></div>
+</div>
+<span class="text-[10px] text-[#6B7280] tabular-num whitespace-nowrap">71%</span>
+</div>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">Member</span>
+</td>
+<td class="py-2.5 px-4 whitespace-nowrap">
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669] whitespace-nowrap">Active</span>
+</td>
+<td class="py-2.5 px-3 text-center whitespace-nowrap">
+<button class="text-[#D1D5DB] hover:text-[#F5B400] transition-colors" title="Star project">
+<svg class="w-4 h-4 stroke-current fill-none mx-auto" stroke-width="2" viewBox="0 0 24 24">
+<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+</svg>
+</button>
+</td>
+<td class="py-2.5 px-6 text-right whitespace-nowrap">
+<button class="text-[#6B7280] hover:text-[#111827] p-1 rounded hover:bg-[#F3F4F6]">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table footer / pagination: "Showing 9 of 9" on left, "Sorted by Starred & Activity" on right -->
+<div class="px-6 py-3.5 border-t border-[#E5E7EB] bg-white flex items-center justify-between text-xs text-[#6B7280]">
+<span class="tabular-num">Showing 9 of 9</span>
+<div class="flex items-center gap-1.5 text-xs">
+<span>Sorted by</span>
+<span class="font-medium text-[#111827]">Starred &amp; Activity</span>
+</div>
+</div>
+</section>
+</div>
+</main>
+<div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(16, 24, 40, 0.24); backdrop-filter: blur(1px);">
+<div class="w-full max-w-[560px] bg-white rounded-2xl p-6 flex flex-col" style="box-shadow: 0 20px 48px -12px rgba(16, 24, 40, 0.2), 0 0 0 1px rgba(16, 24, 40, 0.06);">
+<!-- Header -->
+<div class="flex items-center justify-between pb-4 border-b border-[#E8EAED]">
+<h2 class="text-lg font-semibold text-[#0B0D12]">Create project</h2>
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-[#6B6D7C] hover:text-[#0B0D12] hover:bg-[#F3F4F6] transition-colors" title="Close" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+<line x1="18" x2="6" y1="6" y2="18"></line>
+<line x1="6" x2="18" y1="6" y2="18"></line>
+</svg>
+</button>
+</div>
+<!-- Stacked Form Fields -->
+<div class="py-4 flex flex-col gap-[18px]">
+<!-- Name -->
+<div>
+<label class="block text-sm font-medium text-[#374151] mb-1.5" for="project-name">Name</label>
+<input class="w-full px-3.5 py-2.5 rounded-lg border border-[#E3E5E9] text-sm text-[#111827] focus:outline-none focus:border-[#2F7EDA] transition-colors" id="project-name" placeholder="e.g. Mobile App, Design System" type="text" value="Engineering">
+</div>
+<!-- Key -->
+<div>
+<label class="block text-sm font-medium text-[#374151] mb-1.5" for="project-key">Key</label>
+<input class="w-full px-3.5 py-2.5 rounded-lg border border-[#C92A2A] text-sm text-[#111827] font-mono focus:outline-none focus:border-[#C92A2A] transition-colors uppercase" id="project-key" type="text" value="ENG">
+<div class="flex items-center gap-1.5 mt-1.5 text-xs text-[#C92A2A] font-medium">
+<svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+<path clip-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" fill-rule="evenodd"></path>
+</svg>
+<span>ENG is already used by another project</span>
+</div>
+<p class="text-xs text-[#6B6D7C] mt-1">Used in issue keys like ENG-42. Can’t be changed later.</p>
+</div>
+<!-- Description (optional) -->
+<div>
+<label class="block text-sm font-medium text-[#374151] mb-1.5" for="project-desc">Description (optional)</label>
+<textarea class="w-full px-3.5 py-2 rounded-lg border border-[#E3E5E9] text-sm text-[#111827] placeholder-[#6B7280] focus:outline-none focus:border-[#2F7EDA] transition-colors resize-none" id="project-desc" placeholder="Add a short description for this project..." rows="3"></textarea>
+</div>
+<!-- Info callout banner -->
+<div class="flex items-start gap-2.5 p-3 rounded-xl bg-[#F0F5FD] border border-[#D8E6FA] text-xs text-[#276ECA]">
+<svg class="w-4 h-4 flex-shrink-0 mt-0.5 text-[#2F7EDA]" fill="currentColor" viewBox="0 0 20 20">
+<path clip-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" fill-rule="evenodd"></path>
+</svg>
+<span class="leading-relaxed text-[#276ECA]">You'll be the project lead. Everyone in the organization can view active projects.</span>
+</div>
+</div>
+<!-- Dialog Footer -->
+<div class="flex items-center justify-end gap-3 pt-4 border-t border-[#E8EAED]">
+<button class="px-4 py-2 rounded-full text-sm font-medium text-[#555663] hover:bg-[#F3F4F6] transition-colors" type="button">Cancel</button>
+<button class="px-5 py-2 rounded-full text-sm font-medium text-white bg-[#2F7EDA] hover:bg-[#276ECA] shadow-sm transition-all" type="button">Create project</button>
+</div>
+</div>
+</div>
+
+</body></html>
