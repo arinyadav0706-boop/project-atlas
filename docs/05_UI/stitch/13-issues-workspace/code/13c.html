@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=1440, initial-scale=1.0" name="viewport"/>
+<title>SCREEN 13c — Issues no results + broken view v2</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #0B0D12;
+      background-color: #FFFFFF;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-key {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill-1 {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-white min-h-[1300px]">
+<div style="width: 1280px; max-width: 1280px; min-height: 1300px; display: flex; flex-direction: row; background-color: #FFFFFF; box-sizing: border-box; overflow-x: hidden;">
+<!-- LEFT RAIL (64px) -->
+<aside style="width: 64px; flex-shrink: 0; background-color: #FFFFFF; border-right: 1px solid #E8EAED; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 16px 0;">
+<!-- Top Icons -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%;">
+<!-- Eagle Logo Tile 36px radius 12 #2F7EDA -->
+<div style="width: 36px; height: 36px; background-color: #2F7EDA; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(47,126,218,0.2);">
+<svg fill="none" height="22" viewbox="0 0 24 24" width="22" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V12C4 16.5 7.5 20.7 12 22C16.5 20.7 20 16.5 20 12V7L12 2Z" fill="white" fill-opacity="0.15"></path>
+<path d="M12 4.5L18 8.2V12C18 15.4 15.5 18.7 12 19.8C8.5 18.7 6 15.4 6 12V8.2L12 4.5Z" stroke="white" stroke-linejoin="round" stroke-width="1.75"></path>
+<path d="M9.5 11.5L12 9L14.5 11.5M12 9V15.5" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></path>
+</svg>
+</div>
+<nav style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin-top: 8px;">
+<!-- Home -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">home</span>
+</a>
+<!-- Kanban -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">view_kanban</span>
+</a>
+<!-- list_alt (ACTIVE: #EAF3FD bg, #2F7EDA) -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background-color: #EAF3FD; color: #2F7EDA; text-decoration: none;">
+<span class="material-symbols-outlined">list_alt</span>
+</a>
+<!-- Mail -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">mail</span>
+</a>
+<!-- Check Circle -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">check_circle</span>
+</a>
+<!-- Schedule -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">schedule</span>
+</a>
+<!-- Trending Up -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">trending_up</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Settings + Avatar AY -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%;">
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">settings</span>
+</a>
+<div style="width: 32px; height: 32px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          AY
+        </div>
+</div>
+</aside>
+<!-- VIEW PANEL (248px) -->
+<aside style="width: 232px; flex-shrink: 0; background-color: #FFFFFF; border-right: 1px solid #E8EAED; padding: 20px 14px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+<div>
+<!-- Title & Subtitle -->
+<div style="margin-bottom: 20px;">
+<div style="font-size: 16px; font-weight: 600; color: #0B0D12; line-height: 20px;">Issues</div>
+<div style="font-size: 12px; color: #5F6672; margin-top: 2px;">All projects you can see</div>
+</div>
+<!-- All issues Row -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; text-decoration: none; color: #2E3440; margin-bottom: 20px;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">list</span>
+<span style="font-size: 13px; font-weight: 500;">All issues</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1;">4,812</span>
+</a>
+<!-- Section: MY VIEWS -->
+<div style="margin-bottom: 24px;">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: #5F6672; text-transform: uppercase; margin-bottom: 8px; padding-left: 10px;">MY VIEWS</div>
+<div style="display: flex; flex-direction: column; gap: 2px;">
+<!-- Active: Open bugs · all projects -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;"><div style="display: flex; align-items: center; gap: 8px; overflow: hidden;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">bug_report</span><span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Open bugs · all projects</span></div><span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0; margin-left: 6px;">312</span></a>
+<!-- Due this week -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">calendar_today</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Due this week</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">47</span>
+</a>
+<!-- Blocked on Platform -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">block</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Blocked on Platform</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">9</span>
+</a>
+<!-- Unestimated in Sprint 24 -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; background-color: #EAF3FD; color: #1F63B8; text-decoration: none;"><div style="display: flex; align-items: center; gap: 8px; overflow: hidden;"><span class="material-symbols-outlined" style="font-size: 18px; color: #1F63B8; flex-shrink: 0;">hourglass_empty</span><span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Old triage view</span></div><span style="font-size: 12px; font-weight: 600; color: #1F63B8; font-feature-settings: 'tnum' 1; flex-shrink: 0;">—</span></a><a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;"><div style="display: flex; align-items: center; gap: 8px; overflow: hidden;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">hourglass_empty</span><span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Unestimated in Sprint 24</span></div><span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">18</span></a>
+<!-- My open work -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">person</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">My open work</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">23</span>
+</a>
+<!-- View all 11 views -->
+<a href="#" style="font-size: 12px; font-weight: 500; color: #1F63B8; text-decoration: none; padding: 6px 10px 0 10px; display: inline-block;">
+              View all 11 views →
+            </a>
+</div>
+</div>
+<!-- Section: SHARED WITH ME -->
+<div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: #5F6672; text-transform: uppercase; margin-bottom: 8px; padding-left: 10px;">SHARED WITH ME</div>
+<div style="display: flex; flex-direction: column; gap: 2px;">
+<!-- Release 4.2 blockers -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; flex-direction: column; justify-content: center; overflow: hidden;">
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Release 4.2 blockers</span>
+<div style="display: flex; align-items: center; gap: 4px; margin-top: 1px;">
+<span style="width: 14px; height: 14px; border-radius: 9999px; background-color: #7950F2; color: #fff; font-size: 8px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">PS</span>
+<span style="font-size: 11px; color: #5F6672;">by Priya</span>
+</div>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">14</span>
+</a>
+<!-- Mobile crash triage -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none; margin-top: 4px;">
+<div style="display: flex; flex-direction: column; justify-content: center; overflow: hidden;">
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mobile crash triage</span>
+<div style="display: flex; align-items: center; gap: 4px; margin-top: 1px;">
+<span style="width: 14px; height: 14px; border-radius: 9999px; background-color: #F76707; color: #fff; font-size: 8px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">SC</span>
+<span style="font-size: 11px; color: #5F6672;">by Sarah</span>
+</div>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">6</span>
+</a>
+<!-- View all 4 -->
+<a href="#" style="font-size: 12px; font-weight: 500; color: #1F63B8; text-decoration: none; padding: 6px 10px 0 10px; display: inline-block;">
+              View all 4 →
+            </a>
+</div>
+</div>
+</div>
+<!-- Bottom: + New view ghost button -->
+<div style="padding-top: 16px; border-top: 1px solid #E8EAED;">
+<button style="width: 100%; height: 36px; border-radius: 8px; border: 1px dashed #D2D6DB; background: transparent; color: #2E3440; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">add</span>
+          New view
+        </button>
+</div>
+</aside>
+<!-- MAIN CONTENT AREA -->
+<main style="flex: 1; min-width: 0; padding: 24px; background-color: #FFFFFF; display: flex; flex-direction: column; box-sizing: border-box;">
+<!-- Top Header Row -->
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+<!-- Title & Badges -->
+<div style="display: flex; align-items: center; gap: 12px;">
+<h1 style="font-size: 22px; font-weight: 600; color: #0B0D12; margin: 0; line-height: 28px;">Old triage view</h1>
+<!-- Private pill -->
+<div style="height: 24px; padding: 0 10px; border-radius: 9999px; background-color: #F1F3F5; color: #5F6672; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px;">
+<span class="material-symbols-outlined" style="font-size: 14px;">lock</span>
+            Private
+          </div>
+<!-- Unsaved changes chip -->
+</div>
+<!-- Action Buttons -->
+<div style="display: flex; align-items: center; gap: 8px;"><button style="height: 36px; padding: 0 16px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E8EAED; color: #0B0D12; font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,0.04); display: inline-flex; align-items: center; gap: 6px;" type="button"><span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">tune</span>Edit filters</button><button style="width: 36px; height: 36px; border-radius: 9999px; background: transparent; border: 1px solid transparent; color: #5F6672; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;" type="button"><span class="material-symbols-outlined" style="font-size: 20px;">more_horiz</span></button></div>
+</div>
+<!-- Filter Bar Row (one row, nowrap, flex-shrink: 0, height 32 radius 9999) -->
+<div style="background-color: #FFF4E6; border: 1px solid #FFD8A8; border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span class="material-symbols-outlined" style="font-size: 20px; color: #B35C00; flex-shrink: 0;">warning</span><div style="font-size: 13px; line-height: 18px;"><span style="font-weight: 600; color: #7F4000;">This view's saved filter could not be read.</span> <span style="color: #7F4000;">It was saved in a format this version no longer accepts, so its filters were cleared. Fix the filters and save the view again.</span></div></div><button style="background: transparent; border: none; font-size: 13px; font-weight: 600; color: #1F63B8; cursor: pointer; text-decoration: none; padding: 0; flex-shrink: 0;" type="button">Fix filters</button></div><div style="display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0;"><div style="width: 220px; height: 32px; border-radius: 9999px; border: 1px solid #2F7EDA; background-color: #FFFFFF; display: flex; align-items: center; padding: 0 10px; gap: 6px; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(47,126,218,0.15);"><span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">search</span><input style="border: none; outline: none; background: transparent; width: 100%; font-size: 13px; color: #0B0D12; font-weight: 500;" type="text" value="kafka timeout"/><button style="background: none; border: none; padding: 0; display: flex; align-items: center; cursor: pointer; color: #5F6672;" type="button"><span class="material-symbols-outlined" style="font-size: 16px;">close</span></button></div><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Project<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Type<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Assignee<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button><button style="height: 32px; padding: 0 8px; background: transparent; border: none; color: #1F63B8; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; cursor: pointer;" type="button">+ More filters</button><div style="flex: 1;"></div><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Sort: Updated ↓<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button></div>
+<!-- Small Count Line -->
+<div style="font-size: 12px; color: #5F6672; margin: 10px 0 14px 2px; font-feature-settings: 'tnum' 1;">0 issues</div>
+<!-- TABLE CARD (border 1px #E8EAED radius 14) -->
+<div style="border: 1px solid #E8EAED; border-radius: 14px; background-color: #FFFFFF; padding: 56px 24px; text-align: center; display: flex; flex-direction: column; items-center: center; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(16,24,40,0.02); width: 100%; box-sizing: border-box;"><div style="width: 60px; height: 60px; border-radius: 9999px; background-color: #EAF3FD; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;"><span class="material-symbols-outlined" style="font-size: 30px; color: #2F7EDA;">search</span></div><h2 style="font-size: 16px; font-weight: 600; color: #16181D; margin: 0 0 8px 0; line-height: 22px;">No issues match “kafka timeout”</h2><p style="font-size: 13px; color: #5F6672; max-width: 420px; margin: 0 0 24px 0; line-height: 20px;">Try a different word, or clear the search to see all issues you can access.</p><div style="display: flex; align-items: center; gap: 12px; justify-content: center;"><button style="height: 36px; padding: 0 18px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E8EAED; color: #16181D; font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,0.04);" type="button">Clear search</button><button style="height: 36px; padding: 0 14px; border-radius: 9999px; background: transparent; border: none; color: #5F6672; font-size: 13px; font-weight: 500; cursor: pointer;" type="button">Clear all filters</button></div></div>
+</main>
+</div>
+</body>
+</html>

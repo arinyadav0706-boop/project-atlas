@@ -75,3 +75,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0066](0066-reports-work-flow-and-chart-motion.md) | The Work flow report, the Stitch 16 Reports page and chart motion | Accepted |
 | [0067](0067-home-panel-set-and-team-panels.md) | Home's Stitch 02 panel set, and who sees the team panels (amends 0057) | Accepted |
 | [0068](0068-customize-home-layout.md) | Customize Home: a saved layout per person (rows reorder, panels hide) | Accepted |
+| [0069](0069-issues-workspace-view-panel.md) | The Stitch 13 Issues workspace: view panel, view counts, people picker (amends 0040) | Accepted |

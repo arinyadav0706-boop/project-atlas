@@ -1,7 +1,7 @@
 # 22 — Saved Views
 
-- **Status:** v1.0 — V2 module
-- **ADR:** `docs/11_ADR/0040-saved-views-and-cross-project-queries.md`
+- **Status:** v2.0 — Stitch 13 workspace (module 10, 2026-12-16)
+- **ADR:** `docs/11_ADR/0040-saved-views-and-cross-project-queries.md`, `docs/11_ADR/0069-issues-workspace-view-panel.md`
 - **Depends on:** 04_issues (IssueFilter, ADR-0008), 03_projects (membership),
   15_roles (org role)
 
@@ -27,7 +27,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-3 | `projectIds` naming a project the viewer cannot see is **silently dropped**, not an error. A shared view must open for everyone it was shared with, showing each person their own slice. |
 | BR-4 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). No other level exists in V1. |
 | BR-5 | Only the owner or an org `ADMIN` may rename, edit, or delete a view. Sharing does not confer write. |
-| BR-6 | A view stores a filter and a sort. Sorts: created, updated, due date, priority, key — each asc/desc. Default: updated desc. |
+| BR-6 | A view stores a filter and a sort. Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). |
 | BR-7 | The stored filter is validated with the same schema as the query string, on write and on read. Unknown keys are stripped. |
 | BR-8 | A stored filter that fails validation resolves to the empty filter, and the view renders with a visible warning. It must never 500 — a rotted view still has to open so its owner can fix it. |
 | BR-9 | Results are keyset-paginated with the same page cap as every other list (`DEFAULT_PAGE_SIZE` 50, `MAX_PAGE_SIZE` 100). A cross-project query is not exempt. |
@@ -38,6 +38,11 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-13 | **Due dates are filtered by a relative word or by exact days.** `due` is `OVERDUE`, `THIS_WEEK` or `NONE` (no due date). The word itself is stored, and the days are worked out when the list is read, so a view saved as "due this week" is still right next month. `dueFrom` and `dueTo` are exact days, both included. `due` wins if both are sent. Overdue and Due this week are defined once, in `12_Metrics/01_Metric_Definitions.md`. |
 | BR-14 | `unassigned=true` means nobody is assigned. A named `assigneeId` wins over it. `parentId` lists the subtasks of one issue; children of an epic are `epicId`. |
 | BR-15 | **Search matches the title or the key.** `VWP-42` finds keys that start with it, in any letter case. A plain number, `42`, finds issue 42 in every project in scope. Anything else is searched in titles only, so a word that is also a project key ("log") does not return that whole project. |
+| BR-16 | **The view panel counts what it shows** (ADR-0069 §2). All issues and each view in the panel carry a count, worked out with the same filter builder and scope as the list (BR-9a) and capped the same way ("10,000+"). A view whose filter is broken (BR-8) shows "—". The "View all" dialog has no counts. |
+| BR-17 | **A view's icon comes from its filter** (ADR-0069 §3), first match wins: Bug only → bug; a due filter → calendar; blocked → block; no estimate → hourglass; assigned to me → person; else a filter icon. Shared views show the owner's avatar. |
+| BR-18 | **The Assignee picker offers only people the viewer may see** (ADR-0069 §4): active members of a project in the viewer's scope; for an org admin, every active person in the org. |
+| BR-19 | **A bad value in a link drops only itself** (ADR-0069 §5). The page leaves out each query value that fails validation and says which. The API still answers a bad value with 422. |
+| BR-20 | **Save writes into the view; Save as new makes another** (ADR-0069 §7). Save is offered only to the view's owner or an org admin (BR-5). Discard returns to the view's stored filter and sort. |
 
 ## 3. Database
 
@@ -82,16 +87,32 @@ check-then-insert, which races.
 
 ## 5. UI
 
-Route `/issues`, top-level in the sidebar.
+Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
+(ADR-0069; departures UI-61).
 
-- **Filter bar** — the existing shared filter controls plus project, status and
-  "has estimate", operating across projects.
-- **View rail** — the caller's saved views and shared views, with the active one
-  marked. Selecting one applies its filter and sort.
-- **Save / Save as** — appears once the filter differs from the loaded view.
-- **Results** — the same issue row component the project list uses, plus a
-  project column (the one thing a cross-project list needs that a scoped one
-  does not).
+- **View panel** (`lg` and wider, 232px): "Issues · All projects you can see",
+  All issues with its count, **My views** (up to 8) and **Shared with me** (up
+  to 5, with the owner's avatar and name), each with a count (BR-16) and an
+  icon (BR-17); "View all N views →" when there are more; "+ New view" at the
+  bottom. Below `lg` a view dropdown takes its place.
+- **Header**: the view's name, a Private or Shared chip, "Unsaved changes",
+  and Discard · Save as new · Save (BR-20). ⋯ for Rename, Sharing and Delete
+  when the caller may edit the view.
+- **Filter row**: search, Project: All (N), Status, Type, Priority, Assignee
+  (BR-18), "+ More filters" (sprint, epic, labels, components, due days,
+  blocked, estimate, subtasks, custom fields), and a Sort pill. Each active
+  filter is a removable chip. A link value that was left out is named in a
+  notice (BR-19).
+- **Count line**: "312 issues · 5 projects" (projects with a matching issue).
+- **Table**: checkbox · Type · Key · Title (+ Blocked) · Project · Status ·
+  Priority · Assignee · Due. No story points. A row opens the issue page.
+- **Footer**: "Showing 1–50 of 312", Rows per page (25, 50, 100), Previous and
+  Next. No page numbers (keyset paging, BR-9).
+- **Save dialog (13b)**: name with a count of 80, the duplicate-name error under
+  the field (BR-10), Private or Shared as two cards, and a summary of what is
+  saved.
+- **No results (13c)**: says what was searched, with Clear search and Clear all
+  filters. A broken view (BR-8) shows a warning with Edit filters.
 
 **Deep link.** The filter is mirrored into the query string, so any state is
 shareable as a URL without saving a view. Saving is for the queries worth
@@ -112,6 +133,17 @@ link that was shipped without.
 6. Creating a second view with an existing name for the same owner is a 409.
 7. `hasEstimate=false` returns only issues with `estimateMinutes IS NULL`.
 8. Paging with a cursor never repeats or skips an issue.
+9. A view's count in the panel equals the total its list shows, and reads
+   "10,000+" past the cap (BR-16).
+10. A member's Assignee picker lists nobody who shares no project with them
+    (BR-18).
+11. `/issues?priority=NOPE&type=BUG` opens filtered by Bug, and says priority
+    was left out (BR-19).
+12. Changing a view's filter shows "Unsaved changes"; Save keeps it on reload;
+    Discard returns to the stored filter. Someone who may not edit the view is
+    not offered Save (BR-20).
+13. Saving a second view with the same name shows the error under the name
+    field, and keeps the dialog open (BR-10).
 
 ## 7. Validation
 

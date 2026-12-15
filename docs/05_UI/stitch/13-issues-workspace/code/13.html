@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=1440, initial-scale=1.0" name="viewport"/>
+<title>SCREEN 13 — Issues workspace v2</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #0B0D12;
+      background-color: #FFFFFF;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-key {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill-1 {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-white min-h-[1300px]">
+<div style="width: 1280px; max-width: 1280px; min-height: 1300px; display: flex; flex-direction: row; background-color: #FFFFFF; box-sizing: border-box; overflow-x: hidden;">
+<!-- LEFT RAIL (64px) -->
+<aside style="width: 64px; flex-shrink: 0; background-color: #FFFFFF; border-right: 1px solid #E8EAED; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 16px 0;">
+<!-- Top Icons -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%;">
+<!-- Eagle Logo Tile 36px radius 12 #2F7EDA -->
+<div style="width: 36px; height: 36px; background-color: #2F7EDA; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(47,126,218,0.2);">
+<svg fill="none" height="22" viewbox="0 0 24 24" width="22" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V12C4 16.5 7.5 20.7 12 22C16.5 20.7 20 16.5 20 12V7L12 2Z" fill="white" fill-opacity="0.15"></path>
+<path d="M12 4.5L18 8.2V12C18 15.4 15.5 18.7 12 19.8C8.5 18.7 6 15.4 6 12V8.2L12 4.5Z" stroke="white" stroke-linejoin="round" stroke-width="1.75"></path>
+<path d="M9.5 11.5L12 9L14.5 11.5M12 9V15.5" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"></path>
+</svg>
+</div>
+<nav style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin-top: 8px;">
+<!-- Home -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">home</span>
+</a>
+<!-- Kanban -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">view_kanban</span>
+</a>
+<!-- list_alt (ACTIVE: #EAF3FD bg, #2F7EDA) -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background-color: #EAF3FD; color: #2F7EDA; text-decoration: none;">
+<span class="material-symbols-outlined">list_alt</span>
+</a>
+<!-- Mail -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">mail</span>
+</a>
+<!-- Check Circle -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">check_circle</span>
+</a>
+<!-- Schedule -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">schedule</span>
+</a>
+<!-- Trending Up -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">trending_up</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Settings + Avatar AY -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%;">
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;">
+<span class="material-symbols-outlined">settings</span>
+</a>
+<div style="width: 32px; height: 32px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          AY
+        </div>
+</div>
+</aside>
+<!-- VIEW PANEL (248px) -->
+<aside style="width: 232px; flex-shrink: 0; background-color: #FFFFFF; border-right: 1px solid #E8EAED; padding: 20px 14px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+<div>
+<!-- Title & Subtitle -->
+<div style="margin-bottom: 20px;">
+<div style="font-size: 16px; font-weight: 600; color: #0B0D12; line-height: 20px;">Issues</div>
+<div style="font-size: 12px; color: #5F6672; margin-top: 2px;">All projects you can see</div>
+</div>
+<!-- All issues Row -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; text-decoration: none; color: #2E3440; margin-bottom: 20px;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">list</span>
+<span style="font-size: 13px; font-weight: 500;">All issues</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1;">4,812</span>
+</a>
+<!-- Section: MY VIEWS -->
+<div style="margin-bottom: 24px;">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: #5F6672; text-transform: uppercase; margin-bottom: 8px; padding-left: 10px;">MY VIEWS</div>
+<div style="display: flex; flex-direction: column; gap: 2px;">
+<!-- Active: Open bugs · all projects -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; background-color: #EAF3FD; color: #1F63B8; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #1F63B8; flex-shrink: 0;">bug_report</span>
+<span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Open bugs · all projects</span>
+</div>
+<span style="font-size: 12px; font-weight: 600; color: #1F63B8; font-feature-settings: 'tnum' 1; flex-shrink: 0; margin-left: 6px;">312</span>
+</a>
+<!-- Due this week -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">calendar_today</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Due this week</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">47</span>
+</a>
+<!-- Blocked on Platform -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">block</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Blocked on Platform</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">9</span>
+</a>
+<!-- Unestimated in Sprint 24 -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">hourglass_empty</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Unestimated in Sprint 24</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">18</span>
+</a>
+<!-- My open work -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">person</span>
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">My open work</span>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">23</span>
+</a>
+<!-- View all 11 views -->
+<a href="#" style="font-size: 12px; font-weight: 500; color: #1F63B8; text-decoration: none; padding: 6px 10px 0 10px; display: inline-block;">
+              View all 11 views →
+            </a>
+</div>
+</div>
+<!-- Section: SHARED WITH ME -->
+<div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: #5F6672; text-transform: uppercase; margin-bottom: 8px; padding-left: 10px;">SHARED WITH ME</div>
+<div style="display: flex; flex-direction: column; gap: 2px;">
+<!-- Release 4.2 blockers -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none;">
+<div style="display: flex; flex-direction: column; justify-content: center; overflow: hidden;">
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Release 4.2 blockers</span>
+<div style="display: flex; align-items: center; gap: 4px; margin-top: 1px;">
+<span style="width: 14px; height: 14px; border-radius: 9999px; background-color: #7950F2; color: #fff; font-size: 8px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">PS</span>
+<span style="font-size: 11px; color: #5F6672;">by Priya</span>
+</div>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">14</span>
+</a>
+<!-- Mobile crash triage -->
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 10px; border-radius: 8px; color: #2E3440; text-decoration: none; margin-top: 4px;">
+<div style="display: flex; flex-direction: column; justify-content: center; overflow: hidden;">
+<span style="font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mobile crash triage</span>
+<div style="display: flex; align-items: center; gap: 4px; margin-top: 1px;">
+<span style="width: 14px; height: 14px; border-radius: 9999px; background-color: #F76707; color: #fff; font-size: 8px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">SC</span>
+<span style="font-size: 11px; color: #5F6672;">by Sarah</span>
+</div>
+</div>
+<span style="font-size: 12px; color: #5F6672; font-feature-settings: 'tnum' 1; flex-shrink: 0;">6</span>
+</a>
+<!-- View all 4 -->
+<a href="#" style="font-size: 12px; font-weight: 500; color: #1F63B8; text-decoration: none; padding: 6px 10px 0 10px; display: inline-block;">
+              View all 4 →
+            </a>
+</div>
+</div>
+</div>
+<!-- Bottom: + New view ghost button -->
+<div style="padding-top: 16px; border-top: 1px solid #E8EAED;">
+<button style="width: 100%; height: 36px; border-radius: 8px; border: 1px dashed #D2D6DB; background: transparent; color: #2E3440; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">add</span>
+          New view
+        </button>
+</div>
+</aside>
+<!-- MAIN CONTENT AREA -->
+<main style="flex: 1; min-width: 0; padding: 24px; background-color: #FFFFFF; display: flex; flex-direction: column; box-sizing: border-box;">
+<!-- Top Header Row -->
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+<!-- Title & Badges -->
+<div style="display: flex; align-items: center; gap: 12px;">
+<h1 style="font-size: 22px; font-weight: 600; color: #0B0D12; margin: 0; line-height: 28px;">Open bugs · all projects</h1>
+<!-- Private pill -->
+<div style="height: 24px; padding: 0 10px; border-radius: 9999px; background-color: #F1F3F5; color: #5F6672; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px;">
+<span class="material-symbols-outlined" style="font-size: 14px;">lock</span>
+            Private
+          </div>
+<!-- Unsaved changes chip -->
+<div style="height: 24px; padding: 0 10px; border-radius: 9999px; background-color: #FFF4E6; color: #B35C00; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center;">
+            Unsaved changes
+          </div>
+</div>
+<!-- Action Buttons -->
+<div style="display: flex; align-items: center; gap: 8px;">
+<!-- Discard ghost button -->
+<button style="height: 36px; padding: 0 14px; border-radius: 9999px; background: transparent; border: none; color: #5F6672; font-size: 13px; font-weight: 500; cursor: pointer;" type="button">
+            Discard
+          </button>
+<!-- Save as new secondary button -->
+<button style="height: 36px; padding: 0 16px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E8EAED; color: #0B0D12; font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,0.04);" type="button">
+            Save as new
+          </button>
+<!-- Save primary gradient button -->
+<button style="height: 36px; padding: 0 20px; border-radius: 9999px; background: linear-gradient(135deg, #3B8BEB 0%, #2569C9 100%); border: none; color: #FFFFFF; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 3px rgba(37,105,201,0.25);" type="button">
+            Save
+          </button>
+</div>
+</div>
+<!-- Filter Bar Row (one row, nowrap, flex-shrink: 0, height 32 radius 9999) -->
+<div style="display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0;"><div style="width: 180px; height: 32px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; display: flex; align-items: center; padding: 0 10px; gap: 6px; flex-shrink: 0;"><span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">search</span><input placeholder="Search title or key…" style="border: none; outline: none; background: transparent; width: 100%; font-size: 13px; color: #0B0D12;" type="text"/></div><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Project: All (5)<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button><div style="height: 32px; padding: 0 12px; border-radius: 9999px; background-color: #EAF3FD; color: #1F63B8; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">Type: Bug<span class="material-symbols-outlined" style="font-size: 15px; cursor: pointer;">close</span></div><div style="height: 32px; padding: 0 12px; border-radius: 9999px; background-color: #EAF3FD; color: #1F63B8; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">Open only<span class="material-symbols-outlined" style="font-size: 15px; cursor: pointer;">close</span></div><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Assignee<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button><button style="height: 32px; padding: 0 8px; background: transparent; border: none; color: #1F63B8; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; cursor: pointer;" type="button">+ More filters</button><div style="flex: 1;"></div><button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; cursor: pointer;" type="button">Sort: Updated ↓<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">arrow_drop_down</span></button></div>
+<!-- Small Count Line -->
+<div style="font-size: 12px; color: #5F6672; margin: 10px 0 14px 2px; font-feature-settings: 'tnum' 1;">
+        312 issues · 5 projects
+      </div>
+<!-- TABLE CARD (border 1px #E8EAED radius 14) -->
+<div style="border: 1px solid #E8EAED; border-radius: 14px; background-color: #FFFFFF; overflow: hidden; box-shadow: 0 1px 2px rgba(16,24,40,0.02); width: 100%; box-sizing: border-box;"><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; background-color: #F8F9FA; border-bottom: 1px solid #E8EAED; height: 38px; align-items: center; font-size: 11px; font-weight: 600; color: #5F6672; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB; cursor: pointer;" type="checkbox"/></div><div style="text-align: center;">TYPE</div><div>KEY</div><div>TITLE</div><div>PROJECT</div><div>STATUS</div><div>PRIORITY</div><div style="text-align: center;">ASSIGNEE</div><div style="text-align: right;">DUE</div></div><div style="display: flex; flex-direction: column;"><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">PL-142</div><div style="display: flex; align-items: center; gap: 8px; overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">SSO redirect loops on Safari</span><span style="height: 18px; padding: 0 6px; border-radius: 4px; background-color: #FDEDEC; color: #C2413F; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; flex-shrink: 0;">Blocked</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">PL</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Platform</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">In Progress</span></div><div style="display: flex; align-items: center; gap: 4px; color: #C92A2A; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #C92A2A;">keyboard_double_arrow_up</span>Highest</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">AY</span></div><div style="text-align: right; color: #C92A2A; font-weight: 600; font-size: 12px;">Nov 12</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">PL-157</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Safari logout clears session cookie</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">PL</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Platform</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">To Do</span></div><div style="display: flex; align-items: center; gap: 4px; color: #C92A2A; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #C92A2A;">keyboard_double_arrow_up</span>Highest</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">AY</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Nov 28</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">MA-88</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Crash on Android 14 when opening camera</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #F76707; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">MA</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mobile App</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F3F0FF; color: #6741D9; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">In Review</span></div><div style="display: flex; align-items: center; gap: 4px; color: #C92A2A; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #C92A2A;">keyboard_double_arrow_up</span>Highest</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #F76707; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">SC</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Nov 21</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">BA-231</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Duplicate invoice emails on retry</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #7950F2; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">BA</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Billing API</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">In Progress</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #FAB005; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">RM</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Nov 22</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">AN-54</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Funnel chart drops last step</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #40C057; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AN</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Analytics</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">To Do</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #7950F2; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">PS</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Nov 25</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">DS-310</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Button focus ring missing in dark mode</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #E64980; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">DS</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Design System</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F3F0FF; color: #6741D9; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">In Review</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #7950F2; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">PS</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Nov 26</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">PL-139</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Rate limiter counts OPTIONS requests</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">PL</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Platform</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">To Do</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #40C057; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">AK</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Nov 30</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">MA-91</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Push token not refreshed after re-login</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #F76707; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">MA</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mobile App</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">In Progress</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #F76707; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">SC</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Dec 2</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">BA-228</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Rounding error on prorated plans</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #7950F2; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">BA</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Billing API</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">To Do</span></div><div style="display: flex; align-items: center; gap: 4px; color: #C92A2A; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #C92A2A;">keyboard_double_arrow_up</span>Highest</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #FAB005; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">RM</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Dec 3</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">AN-57</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Export CSV ignores timezone</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #40C057; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AN</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Analytics</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">To Do</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #40C057; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">AK</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Dec 4</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; border-bottom: 1px solid #E8EAED; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">PL-133</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Webhook retries exceed backoff cap</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">PL</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Platform</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F3F0FF; color: #6741D9; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">In Review</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #2F7EDA; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">AY</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">Dec 5</div></div><div style="display: grid; grid-template-columns: 36px 44px 72px 1fr 128px 104px 96px 56px 72px; height: 44px; align-items: center; font-size: 13px; color: #0B0D12; padding: 0 14px 0 6px;"><div style="display: flex; align-items: center; justify-content: center;"><input style="width: 15px; height: 15px; border-radius: 4px; border: 1px solid #D2D6DB;" type="checkbox"/></div><div style="text-align: center;"><span class="material-symbols-outlined" style="color: #E64980; font-size: 18px;">bug_report</span></div><div class="font-mono-key" style="color: #5F6672; font-size: 12px; font-weight: 500;">DS-305</div><div style="overflow: hidden; padding-right: 12px; min-width: 0;"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">Tooltip clipped inside drawer</span></div><div style="display: flex; align-items: center; gap: 6px; overflow: hidden;"><span style="width: 18px; height: 18px; border-radius: 4px; background-color: #E64980; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">DS</span><span style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Design System</span></div><div><span style="height: 22px; padding: 0 8px; border-radius: 4px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">To Do</span></div><div style="display: flex; align-items: center; gap: 4px; color: #F76707; font-weight: 500; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #F76707;">keyboard_arrow_up</span>High</div><div style="display: flex; justify-content: center;"><span style="width: 24px; height: 24px; border-radius: 9999px; background-color: #7950F2; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">PS</span></div><div style="text-align: right; color: #5F6672; font-size: 12px;">—</div></div></div><div style="display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 20px; border-top: 1px solid #E8EAED; background-color: #FFFFFF; font-size: 12px; color: #5F6672;"><div style="font-feature-settings: 'tnum' 1;">Showing 1–50 of 312</div><div style="display: flex; align-items: center; gap: 16px;"><div style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><span>Rows: 50 / page</span><span class="material-symbols-outlined" style="font-size: 16px;">arrow_drop_down</span></div><div style="display: flex; align-items: center; gap: 8px;"><button disabled="" style="height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #E8EAED; background-color: #F8F9FA; color: #C6D1D7; font-size: 12px; font-weight: 500; cursor: not-allowed;" type="button">← Previous</button><button style="height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #0B0D12; font-size: 12px; font-weight: 500; cursor: pointer;" type="button">Next →</button></div></div></div></div>
+</main>
+</div>
+</body>
+</html>

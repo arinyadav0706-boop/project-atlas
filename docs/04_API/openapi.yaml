@@ -539,7 +539,7 @@ paths:
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
-        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC], default: RANK }, description: "RANK is the team's own order (BR-7). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
+        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -2343,7 +2343,7 @@ paths:
         - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key: `VWP-42` finds keys that start with it, and `42` finds number 42 in any project (22_saved_views BR-15)." }
-        - { in: query, name: sort, schema: { type: string, enum: [UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC] } }
+        - { in: query, name: sort, schema: { type: string, enum: [UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC] } }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
