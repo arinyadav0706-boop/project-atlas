@@ -2,8 +2,6 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { MoreHorizontal, ChevronUp, ChevronDown } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -11,23 +9,16 @@ import {
   KeyboardSensor,
   pointerWithin,
   rectIntersection,
-  useDroppable,
   useSensor,
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
-import { Badge } from "@/shared/components/ui/badge";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import {
   Select,
@@ -36,66 +27,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/shared/components/ui/dropdown-menu";
 import { BacklogItem } from "@/features/backlog/components/backlog-item";
 import { BoardFilterBar } from "@/features/board/components/board-filter-bar";
 import { issueFilterToQuery, isIssueFilterActive } from "@/features/issues/lib/issue-filter-query";
 import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { InlineCreateIssue } from "@/features/backlog/components/inline-create-issue";
-import { IssueTypeIcon } from "@/features/issues/components/issue-meta";
+import { CreateSprintButton } from "./sprint-controls";
 import {
-  CompleteSprintButton,
-  CreateSprintButton,
-  DeleteSprintButton,
-  EditSprintButton,
-  StartSprintButton,
-} from "./sprint-controls";
+  BACKLOG_LIST,
+  SPRINT_PREFIX,
+  backlogGroupId,
+  epicOfGroup,
+  isBacklogGroup,
+  isBacklogList,
+  sprintIdOf,
+  sprintListId,
+  type ListId,
+} from "./planning/list-ids";
+import { SprintSection } from "./planning/sprint-section";
+import { CompletedSprintCard } from "./planning/completed-sprint-card";
+import { BacklogGroup, DroppableList } from "./planning/droppable-list";
+import { RowMenu } from "./planning/row-menu";
 import type { BacklogDto } from "@/features/backlog/types/backlog.types";
-import type {
-  SprintPanelDto,
-  SprintWithProgressDto,
-} from "@/features/sprints/types/sprint.types";
+import type { SprintPanelDto } from "@/features/sprints/types/sprint.types";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
-
-const BACKLOG_LIST = "backlog";
-const SPRINT_PREFIX = "sprint:";
-// Backlog epic-group droppable prefix (ADR-0026): when "Group by epic" is on,
-// the backlog is split into one droppable per epic + a "No epic" group. Every
-// bepic:* list is still the backlog for rank/sprint purposes — it only carries a
-// target epicId. `bepic:none` = the No-epic group.
-const BEPIC_PREFIX = "bepic:";
-const NO_EPIC = "none";
-// A list id is the backlog, a backlog epic-group, or a specific sprint.
-type ListId = typeof BACKLOG_LIST | `sprint:${string}` | `bepic:${string}`;
-
-function sprintListId(sprintId: string): ListId {
-  return `${SPRINT_PREFIX}${sprintId}`;
-}
-function backlogGroupId(epicId: string | null): ListId {
-  return `${BEPIC_PREFIX}${epicId ?? NO_EPIC}`;
-}
-function isBacklogGroup(listId: string): boolean {
-  return listId.startsWith(BEPIC_PREFIX);
-}
-// Any list that lives in the backlog rank space (the flat backlog or a group).
-function isBacklogList(listId: string): boolean {
-  return listId === BACKLOG_LIST || isBacklogGroup(listId);
-}
-// The target epic of a backlog group list (null for the No-epic group).
-function epicOfGroup(listId: ListId): string | null {
-  const raw = listId.slice(BEPIC_PREFIX.length);
-  return raw === NO_EPIC ? null : raw;
-}
-// The sprint id a list id refers to, or null for any backlog list.
-function sprintIdOf(listId: ListId): string | null {
-  return isBacklogList(listId) ? null : listId.slice(SPRINT_PREFIX.length);
-}
 
 const collisionDetection: CollisionDetection = (args) => {
   const pointer = pointerWithin(args);
@@ -762,311 +718,5 @@ export function SprintPlanningView({
         </div>
       )}
     </DndContext>
-  );
-}
-
-function SprintSection({
-  sprint,
-  items,
-  canWrite,
-  canManage,
-  onChanged,
-  completeTargets,
-  queuePosition,
-  renderLeading,
-  renderTrailing,
-}: {
-  sprint: SprintWithProgressDto;
-  items: IssueListItemDto[];
-  canWrite: boolean;
-  canManage: boolean;
-  onChanged: () => void;
-  completeTargets: { id: string; name: string }[];
-  queuePosition: {
-    canMoveUp: boolean;
-    canMoveDown: boolean;
-    onMove: (direction: "up" | "down") => void;
-  } | null;
-  renderLeading?: (item: IssueListItemDto) => React.ReactNode;
-  renderTrailing?: (item: IssueListItemDto) => React.ReactNode;
-}) {
-  const done = items.filter((i) => i.status === "DONE").length;
-  const total = items.length;
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  const overdue =
-    sprint.status === "ACTIVE" && sprint.endDate ? new Date(sprint.endDate) < new Date() : false;
-
-  return (
-    <section className="rounded-xl border border-border/80 bg-background p-4 backdrop-blur-sm transition-all hover:border-border">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold text-foreground">{sprint.name}</h3>
-          <Badge variant={sprint.status === "ACTIVE" ? "accent" : "outline"}>
-            {sprint.status === "ACTIVE" ? "Active" : "Planned"}
-          </Badge>
-        </div>
-        {canManage && (
-          <div className="flex items-center gap-2">
-            {queuePosition && (canManage) && (
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  aria-label="Move sprint up"
-                  disabled={!queuePosition.canMoveUp}
-                  onClick={() => queuePosition.onMove("up")}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  <ChevronUp className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move sprint down"
-                  disabled={!queuePosition.canMoveDown}
-                  onClick={() => queuePosition.onMove("down")}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-            <EditSprintButton sprint={sprint} onChanged={onChanged} />
-            <DeleteSprintButton sprint={sprint} onChanged={onChanged} />
-            {sprint.status === "PLANNED" && (
-              <StartSprintButton sprint={sprint} onChanged={onChanged} />
-            )}
-            {sprint.status === "ACTIVE" && (
-              <CompleteSprintButton
-                sprint={sprint}
-                targets={completeTargets}
-                onChanged={onChanged}
-              />
-            )}
-          </div>
-        )}
-      </div>
-
-      {sprint.goal && <p className="mb-2 text-xs text-muted-foreground">{sprint.goal}</p>}
-      <p className="mb-2 text-xs text-muted-foreground">
-        {sprint.startDate || sprint.endDate ? formatDateRange(sprint.startDate, sprint.endDate) : "No dates set"}
-        {durationDays(sprint.startDate, sprint.endDate) !== null && (
-          <span className="ml-2">· {durationDays(sprint.startDate, sprint.endDate)} days</span>
-        )}
-        <span className="ml-2">· {total} {total === 1 ? "issue" : "issues"}</span>
-        {overdue && <span className="ml-2 font-medium text-destructive">Overdue</span>}
-      </p>
-      <div className="mb-3 flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken">
-          <div
-            className={cn("h-full rounded-full transition-all", overdue ? "bg-destructive" : "bg-primary")}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <span className="text-micro font-medium tabular-nums text-muted-foreground">
-          {done}/{total} done ({pct}%)
-        </span>
-      </div>
-
-      <DroppableList
-        listId={sprintListId(sprint.id)}
-        items={items}
-        canWrite={canWrite}
-        emptyText="Drag issues here to plan this sprint."
-        renderLeading={renderLeading}
-        renderTrailing={renderTrailing}
-      />
-    </section>
-  );
-}
-
-function durationDays(startIso: string | null, endIso: string | null): number | null {
-  if (!startIso || !endIso) return null;
-  const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
-  if (ms <= 0) return null;
-  return Math.round(ms / (1000 * 60 * 60 * 24));
-}
-
-function formatDateRange(startIso: string | null, endIso: string | null): string {
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  if (startIso && endIso) return `${fmt(startIso)} – ${fmt(endIso)}`;
-  if (startIso) return `Starts ${fmt(startIso)}`;
-  if (endIso) return `Ends ${fmt(endIso)}`;
-  return "";
-}
-
-// A completed sprint in the history section: name, dates, final progress, and a
-// delete control (LEAD). Read-only otherwise — its issue set is the record.
-function CompletedSprintCard({
-  sprint,
-  canManage,
-  onChanged,
-}: {
-  sprint: SprintWithProgressDto;
-  canManage: boolean;
-  onChanged: () => void;
-}) {
-  const { doneIssues, totalIssues } = sprint.progress;
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-background px-3 py-2 text-xs transition-colors hover:bg-muted/30">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-xs font-semibold text-foreground">{sprint.name}</span>
-          <Badge variant="outline">Completed</Badge>
-        </div>
-        <span className="text-xs text-muted-foreground">
-          {formatDateRange(sprint.startDate, sprint.endDate)}
-          {sprint.startDate || sprint.endDate ? " · " : ""}
-          {doneIssues}/{totalIssues} done
-        </span>
-      </div>
-      {canManage && <DeleteSprintButton sprint={sprint} onChanged={onChanged} />}
-    </div>
-  );
-}
-
-function DroppableList({
-  listId,
-  items,
-  canWrite,
-  emptyText,
-  showEpic = true,
-  renderLeading,
-  renderTrailing,
-}: {
-  listId: ListId;
-  items: IssueListItemDto[];
-  canWrite: boolean;
-  emptyText: string;
-  // Suppress the per-row epic badge where the surrounding group already names
-  // the epic (grouped backlog). Shown by default (sprints, flat backlog).
-  showEpic?: boolean;
-  renderLeading?: (item: IssueListItemDto) => React.ReactNode;
-  renderTrailing?: (item: IssueListItemDto) => React.ReactNode;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: listId });
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "flex min-h-12 flex-col gap-1.5 rounded-lg border border-transparent bg-surface-sunken/60 p-1.5 transition-all",
-        isOver && "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
-      )}
-    >
-      <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-        {items.map((item) => (
-          <BacklogItem
-            key={item.id}
-            item={item}
-            canWrite={canWrite}
-            showEpic={showEpic}
-            leading={renderLeading?.(item)}
-            trailing={renderTrailing?.(item)}
-          />
-        ))}
-      </SortableContext>
-      {items.length === 0 && (
-        <p className="px-1 py-6 text-center text-xs text-muted-foreground">{emptyText}</p>
-      )}
-    </div>
-  );
-}
-
-// A collapsible backlog epic group (ADR-0026): header (epic key/title or "No
-// epic" + count) over a droppable list. Rows omit the epic badge — the header
-// already states it. Dropping a card here reassigns its parent epic.
-function BacklogGroup({
-  group,
-  collapsed,
-  onToggle,
-  canWrite,
-  renderLeading,
-  renderTrailing,
-}: {
-  group: { listId: ListId; epicKey: string | null; title: string; items: IssueListItemDto[] };
-  collapsed: boolean;
-  onToggle: () => void;
-  canWrite: boolean;
-  renderLeading?: (item: IssueListItemDto) => React.ReactNode;
-  renderTrailing?: (item: IssueListItemDto) => React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-border/80 bg-background p-3 transition-all hover:border-border">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={!collapsed}
-        className="mb-2 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", collapsed && "-rotate-90")} />
-        {group.epicKey ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <IssueTypeIcon type="EPIC" className="h-3.5 w-3.5 shrink-0" />
-            <span className="font-mono text-xs text-muted-foreground">{group.epicKey}</span>
-            <span className="truncate text-sm font-medium text-foreground">{group.title}</span>
-          </span>
-        ) : (
-          <span className="text-sm font-medium text-foreground">No epic</span>
-        )}
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{group.items.length}</span>
-      </button>
-      {!collapsed && (
-        <DroppableList
-          listId={group.listId}
-          items={group.items}
-          canWrite={canWrite}
-          showEpic={false}
-          emptyText={
-            group.epicKey ? "Drag issues here to add them to this epic." : "Issues with no epic."
-          }
-          renderLeading={renderLeading}
-          renderTrailing={renderTrailing}
-        />
-      )}
-    </div>
-  );
-}
-
-// Per-row "…" actions menu (the non-drag path): open the issue, and move it
-// between the backlog and any sprint via the move endpoint (ADR-0014).
-function RowMenu({
-  projectId,
-  item,
-  currentSprintId,
-  sprintOptions,
-  onMove,
-}: {
-  projectId: string;
-  item: IssueListItemDto;
-  currentSprintId: string | null;
-  sprintOptions: { id: string; name: string }[];
-  onMove: (item: IssueListItemDto, targetSprintId: string | null) => void;
-}) {
-  const addTargets = sprintOptions.filter((s) => s.id !== currentSprintId);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label="Issue actions"
-        // Don't let the trigger start a drag on the row.
-        onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
-        className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link href={`/projects/${projectId}/issues/${item.id}`}>Open issue</Link>
-        </DropdownMenuItem>
-        {currentSprintId !== null && (
-          <DropdownMenuItem onSelect={() => onMove(item, null)}>
-            Remove from sprint
-          </DropdownMenuItem>
-        )}
-        {addTargets.map((s) => (
-          <DropdownMenuItem key={s.id} onSelect={() => onMove(item, s.id)}>
-            Move to {s.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
