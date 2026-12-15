@@ -4,7 +4,8 @@ import { WorkflowRepository } from "@/features/workflow/repositories/workflow.re
 // the same shape — chips included (ADR-0018).
 import { issueCardSelect } from "@/features/issues/repositories/issue-card.repository";
 import { rankAppend } from "@/shared/lib/rank";
-import type { Prisma, StatusCategory, IssueType } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { StatusCategory, IssueType } from "@prisma/client";
 import {
   issueFilterWhere,
   issueOrderBy,
@@ -523,15 +524,37 @@ export const IssueRepository = {
     status: { id: string; category: StatusCategory },
     actorId: string,
   ) {
-    const result = await prisma.issue.updateMany({
-      where: { id, version: expectedVersion, deletedAt: null },
-      data: {
-        statusId: status.id,
-        status: status.category,
-        version: { increment: 1 },
-        updatedBy: actorId,
-      },
-    });
+    const where = { id, version: expectedVersion, deletedAt: null };
+    const data = {
+      statusId: status.id,
+      status: status.category,
+      version: { increment: 1 },
+      updatedBy: actorId,
+    };
+    let result;
+    try {
+      result = await prisma.issue.updateMany({ where, data });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+        throw error;
+      }
+      // The issue keeps its rank across a status change, and ranks are unique
+      // per (project, category). Generated ranks carry a random suffix, so two
+      // never match; ranks written without one (the VERUS demo data gives every
+      // column the same a0, a1, …) can. The issue then goes to the end of the
+      // target column. Deleted rows count: the constraint includes them.
+      const issue = await prisma.issue.findUnique({ where: { id }, select: { projectId: true } });
+      if (!issue) return null;
+      const last = await prisma.issue.findFirst({
+        where: { projectId: issue.projectId, status: status.category },
+        orderBy: { rank: "desc" },
+        select: { rank: true },
+      });
+      result = await prisma.issue.updateMany({
+        where,
+        data: { ...data, rank: rankAppend(last?.rank ?? null, actorId) },
+      });
+    }
     if (result.count === 0) return null;
     return IssueRepository.findDetail(id);
   },
