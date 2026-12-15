@@ -2329,6 +2329,7 @@ paths:
         - { in: query, name: hasEstimate, schema: { type: boolean }, description: "false = no estimate recorded (the Workload banner's link)." }
         - { in: query, name: assigneeId, schema: { type: string } }
         - { in: query, name: unassigned, schema: { type: boolean }, description: "Only `true` counts: nobody is assigned. Ignored when `assigneeId` is set." }
+        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
         - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 19 — Workload people v2</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
+      colors: {
+        brand: '#2F7EDA',
+        brandTint: '#EAF3FD',
+        brandLink: '#1F63B8',
+        inkDark: '#0B0D12',
+        inkMid: '#2E3440',
+        inkMuted: '#5F6672',
+        cardBorder: '#E8EAED',
+      }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+/* custom handle styling */
+.resize-handle {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(255, 255, 255, 0.65);
+  border-radius: 2px;
+}
+.resize-handle-dark {
+  width: 4px;
+  height: 12px;
+  background-color: rgba(95, 102, 114, 0.45);
+  border-radius: 2px;
+}
+</style>
+</head>
+<body class="bg-white text-inkDark font-sans antialiased m-0 p-0 flex justify-center">
+<!-- Root Container: strictly 1280px wide x 1150px tall, overflow hidden -->
+<div class="bg-white flex flex-row" style="width: 1280px; height: 1200px; max-width: 1280px; overflow: hidden; position: relative;">
+<!-- LEFT RAIL: 64px width, docked border-r -->
+<aside class="border-r border-cardBorder flex flex-col items-center py-4 flex-shrink-0 bg-white select-none" style="width: 64px; height: 1200px;">
+<!-- Brand Eagle Icon (Tile #2F7EDA radius 12) -->
+<div class="flex items-center justify-center text-white shadow-sm mb-6 flex-shrink-0" style="width: 40px; height: 40px; background-color: #2F7EDA; border-radius: 12px;">
+<svg fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V17L12 22L20 17V7L12 2Z" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M12 6L7 10L12 14L17 10L12 6Z" fill="white" fill-opacity="0.95"></path>
+<path d="M12 14V21" stroke="white" stroke-linecap="round" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav class="flex flex-col gap-3 items-center w-full flex-grow">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Home">
+<span class="material-symbols-outlined text-[20px]">home</span>
+</button>
+<!-- ACTIVE item: view_kanban with #EAF3FD bg and #2F7EDA text -->
+<button class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-inkMuted" title="Board &amp; Views">
+<span class="material-symbols-outlined text-[20px]">view_kanban</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Issues list">
+<span class="material-symbols-outlined text-[20px]">list_alt</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors relative" title="Inbox">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Completed work">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:text-inkDark hover:bg-[#F8F9FA] transition-colors text-inkMuted" title="Timesheets">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Reports &amp; Velocity">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="My team"><span class="material-symbols-outlined text-[20px]">account_tree</span></button><button class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors bg-brandTint text-brand" title="Workload"><span class="material-symbols-outlined text-[20px] filled">speed</span></button></nav>
+<!-- Bottom Settings & Profile AY -->
+<div class="flex flex-col gap-3 items-center flex-shrink-0 pt-2 border-t border-cardBorder w-full">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="rounded-full flex items-center justify-center text-white text-[12px] font-semibold select-none cursor-pointer shadow-sm" style="width: 34px; height: 34px; background-color: #2F7EDA;">RM</div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT: fills 1216px (1280 - 64) with padding 20px top/bottom, 24px left/right -->
+<main class="px-6 py-5 flex flex-col flex-shrink-0 overflow-hidden box-border" style="width: 1216px; height: 1200px;"><div style="display: flex; flex-direction: column; gap: 16px; font-variant-numeric: tabular-nums;"><div style="display: flex; flex-direction: column; gap: 8px;"><a href="#" style="color: #2F7EDA; font-size: 13px; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; width: fit-content;">‹ Workload</a><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;"><div style="display: flex; align-items: center; gap: 12px;"><div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F5F4; color: #1A9C95; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><span class="material-symbols-outlined filled" style="font-size: 22px;">group</span></div><div style="display: flex; flex-direction: column; gap: 2px;"><div style="display: flex; align-items: center; gap: 10px;"><h1 style="font-size: 24px; font-weight: 600; color: #0B0D12; margin: 0; letter-spacing: -0.015em;">All people</h1><span style="padding: 3px 10px; border-radius: 9999px; background: #F1F3F5; color: #5F6672; font-size: 12px; font-weight: 500;">Platform squad · 5 people</span></div><p style="font-size: 14px; color: #5F6672; margin: 0;">Everyone on the team, grouped by how much is queued.</p></div></div><div style="position: relative; display: flex; align-items: center; width: 240px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; position: absolute; left: 12px; pointer-events: none;">search</span><input placeholder="Search team members…" style="width: 100%; height: 36px; padding: 0 14px 0 36px; background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 9999px; font-size: 13px; color: #0B0D12; outline: none;" type="text"/></div></div></div><div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(11, 13, 18, 0.02);"><div style="height: 40px; background: #F8F9FA; border-bottom: 1px solid #E8EAED; padding: 0 16px; display: flex; align-items: center; gap: 8px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">expand_more</span><span style="width: 8px; height: 8px; border-radius: 9999px; background: #E8706E;"></span><span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Overloaded</span><span style="padding: 2px 8px; border-radius: 9999px; background: #E8EAED; color: #2E3440; font-size: 11px; font-weight: 600;">2</span></div><div style="height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E8EAED;"><div style="display: flex; align-items: center; gap: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">chevron_right</span><div style="width: 32px; height: 32px; border-radius: 9999px; background: #FCE8E8; color: #C94A48; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;">PS</div><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Priya Sharma</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440;"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #E8706E;"></span>Overloaded</span></div><div style="display: flex; flex-direction: column; align-items: flex-end;"><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">2.6 wk</span><span style="font-size: 12px; color: #5F6672;">104h · 9 issues</span></div></div><div style="height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E8EAED;"><div style="display: flex; align-items: center; gap: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">chevron_right</span><div style="width: 32px; height: 32px; border-radius: 9999px; background: #FCE8E8; color: #C94A48; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;">RM</div><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Rahul Mehta</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440;"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #E8706E;"></span>Overloaded</span></div><div style="display: flex; flex-direction: column; align-items: flex-end;"><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">2.2 wk</span><span style="font-size: 12px; color: #5F6672;">88h · 7 issues</span></div></div><div style="height: 40px; background: #F8F9FA; border-bottom: 1px solid #E8EAED; padding: 0 16px; display: flex; align-items: center; gap: 8px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">expand_more</span><span style="width: 8px; height: 8px; border-radius: 9999px; background: #2F7EDA;"></span><span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Balanced</span><span style="padding: 2px 8px; border-radius: 9999px; background: #E8EAED; color: #2E3440; font-size: 11px; font-weight: 600;">1</span></div><div style="height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E8EAED;"><div style="display: flex; align-items: center; gap: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">chevron_right</span><div style="width: 32px; height: 32px; border-radius: 9999px; background: #EAF3FD; color: #2F7EDA; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;">AY</div><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Arin Yadav</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440;"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #2F7EDA;"></span>Balanced</span></div><div style="display: flex; flex-direction: column; align-items: flex-end;"><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">1.2 wk</span><span style="font-size: 12px; color: #5F6672;">48h · 6 issues</span></div></div><div style="height: 40px; background: #F8F9FA; border-bottom: 1px solid #E8EAED; padding: 0 16px; display: flex; align-items: center; gap: 8px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">expand_more</span><span style="width: 8px; height: 8px; border-radius: 9999px; background: #40C057;"></span><span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Has room</span><span style="padding: 2px 8px; border-radius: 9999px; background: #E8EAED; color: #2E3440; font-size: 11px; font-weight: 600;">1</span></div><div style="height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #E8EAED;"><div style="display: flex; align-items: center; gap: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">chevron_right</span><div style="width: 32px; height: 32px; border-radius: 9999px; background: #EBFBEE; color: #2B8A3E; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;">SC</div><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Sarah Chen</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440;"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #40C057;"></span>Has room</span></div><div style="display: flex; flex-direction: column; align-items: flex-end;"><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">0.3 wk</span><span style="font-size: 12px; color: #5F6672;">12h · 3 issues</span></div></div><div style="height: 40px; background: #F8F9FA; border-bottom: 1px solid #E8EAED; padding: 0 16px; display: flex; align-items: center; gap: 8px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">expand_more</span><span style="width: 8px; height: 8px; border-radius: 9999px; background: #C9CDD3;"></span><span style="font-size: 13px; font-weight: 600; color: #0B0D12;">No open work</span><span style="padding: 2px 8px; border-radius: 9999px; background: #E8EAED; color: #2E3440; font-size: 11px; font-weight: 600;">1</span></div><div style="border: 2px solid #276ECA; border-radius: 8px; margin: 4px; overflow: hidden;"><div style="height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: #FFFFFF; border-bottom: 1px solid #E8EAED;"><div style="display: flex; align-items: center; gap: 12px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">expand_more</span><div style="width: 32px; height: 32px; border-radius: 9999px; background: #F1F3F5; color: #5F6672; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;">AK</div><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Anil Kumar</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440;"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #C9CDD3;"></span>No open work</span></div><div style="font-size: 13px; color: #5F6672;">no open work</div></div><div style="height: 64px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #5F6672; background: #FFFFFF;">No open issues.</div></div><div style="height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: #FFFFFF; font-size: 13px; color: #5F6672;"><div>Showing 1–5 of 5</div><div style="display: flex; align-items: center; gap: 12px;"><div style="display: flex; align-items: center; gap: 4px;"><button style="width: 28px; height: 28px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; color: #5F6672; cursor: pointer;">‹</button><button style="width: 28px; height: 28px; border-radius: 9999px; background: #EAF3FD; color: #2F7EDA; font-weight: 600; border: none; cursor: pointer;">1</button><button style="width: 28px; height: 28px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; color: #5F6672; cursor: pointer;">›</button></div><div style="position: relative; display: inline-flex; align-items: center;"><select style="height: 30px; padding: 0 28px 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; color: #2E3440; font-size: 12px; font-weight: 500; outline: none; appearance: none; -webkit-appearance: none; cursor: pointer;"><option>25 per page</option></select><svg fill="none" height="12" style="position: absolute; right: 10px; pointer-events: none; color: #5F6672;" viewbox="0 0 12 12" width="12" xmlns="http://www.w3.org/2000/svg"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg></div></div></div></div></div></main>
+</div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # 21 — Workload
 
-**Version:** 2.0 · **Status:** Implemented (V2 Epic 3) · **ADR:** ADR-0034
+**Version:** 3.0 · **Status:** Implemented (V2 Epic 3); Stitch 18–19 (module 14, 2026-12-16) · **ADR:** ADR-0034, ADR-0073
 (model), ADR-0032 (manager visibility), ADR-0030 (time tracking), ADR-0036
 (charts)
 
@@ -130,8 +130,10 @@ banner, then a 3-column dashboard grid at `lg` and above:
 |---|---|---|
 | top | Team mix (donut) | Weeks queued per person |
 | | People at a glance | Project balance |
-| | Overloaded | |
-| | Has room | |
+| | | Overloaded · Has room, side by side |
+
+The header row carries the title and subtitle on the left and the team
+picker with By person · By week on the right (Stitch 18, ADR-0073).
 
 Everything collapses to a single column below `lg` in that same reading order:
 the shape of the team, then the individuals.
@@ -163,7 +165,11 @@ not be re-guessed by the detail route. The general rule is in
   estimate, so the figures below understate the real load", shown only when
   `unestimated > 0`. This is the single most important caveat on the page: it
   is the difference between "the team is fine" and "the team looks fine
-  because half the work is uncounted".
+  because half the work is uncounted". "View unestimated →" opens
+  `/issues?teamId=…&hasEstimate=false&openOnly=true` — this team's, not the
+  whole org's (22_saved_views BR-14a, ADR-0073 §1). It can show fewer than
+  the banner says, never more: this page counts every project, the Issues
+  page only the viewer's.
 - **Team mix** — a donut of how many people sit in each status band, the team
   size in the hole, and an HTML legend carrying label, count and percentage in
   aligned columns. The legend is DOM rather than ECharts' own so the three
@@ -181,8 +187,9 @@ not be re-guessed by the detail route. The general rule is in
   the ranking — which is what the card is for — stops being legible. The link
   renders whenever the route exists, not only when rows overflow; gating it on
   overflow left the route unreachable for a team with four projects.
-- **Overloaded** and **Has room** — the two actionable lists, stacked in the
-  narrow column, because rebalancing is a move *from* one *to* the other.
+- **Overloaded** and **Has room** — the two actionable lists, side by side
+  under Project balance, because rebalancing is a move *from* one *to* the
+  other.
   Selecting a person opens `/workload/people?person=<id>` with their row already
   expanded and scrolled into view. When a list is empty its card stays compact:
   "Nobody is over two weeks queued" is one line of good news and should not
@@ -190,8 +197,9 @@ not be re-guessed by the detail route. The general rule is in
 - **Weeks queued per person** — a horizontal bar chart, one bar per person on a
   shared zero-based axis in weeks, most loaded at the top, coloured by status
   band, with dashed reference lines at the **0.5** and **2** week band edges
-  (BR-6) and each bar captioned `remaining · N issues` — or `no open work`,
-  because a zero-length bar must not read as missing data. This is what makes
+  (BR-6). Each bar carries its weeks inside it ("2.6 wk") and
+  `remaining · N issues` at the right of its track. Drawn in HTML rather than
+  on a canvas since Stitch 18 (ADR-0073 §2), so a bar holds its own label. This is what makes
   two people comparable: the CSS mini-bars it replaced were scaled to a fixed
   2-week width with no ticks, so "how full is this" was unanswerable and people
   in different status groups could not be compared at all (backlog UI-2).
@@ -200,12 +208,11 @@ not be re-guessed by the detail route. The general rule is in
   seventeen rows on the seeded team — a third of the chart's height spent on
   empty tracks, squashing every real bar. The count is not lost: it is a band in
   Team mix, a tile in People at a glance, and a group on the All people route.
-  The chart's y-axis carries names only, **not** avatars: it is a canvas, and
-  a reliable avatar there would mean drawing image-or-initials fallbacks into
-  ECharts rich text for no information the name does not already give. Avatars
-  appear in every DOM list on the page, where they cost nothing.
-- **Grouped rows** — beneath the chart, people are grouped under status headings
-  (Overloaded → Balanced → Has room → No open work) with a count each. Status is
+  The chart carries names only, not avatars, as in Stitch 18: the name is the
+  information, and avatars appear in every list on the page.
+- **Grouped rows** — on the All people route, people are grouped under status
+  headings (Overloaded → Balanced → Has room → No open work) with a count
+  each, each group collapsible; search narrows before paging, 25 a page. Status is
   carried by the heading (text **and** colour, never colour alone), and the
   colours are the same tones the charts use, so a status is never one colour
   above and a different one below.
@@ -214,8 +221,11 @@ not be re-guessed by the detail route. The general rule is in
   that job belongs to the chart, and duplicating it only added density.
 - **Basis footnote** — "Based on a 8h × 5 days = 40h week", so no figure on the
   page is unexplained (BR-5).
-- **Drill-in** — expanding a row loads that person's open issues, each linking
-  to the issue detail page where it can be reassigned.
+- **Drill-in** — expanding a row loads that person's open issues as a table —
+  KEY · TITLE · PROJECT · STATUS · PRIORITY · REMAINING, "no est." for an
+  unestimated one — each key linking to the issue page where it can be
+  reassigned, and a footer summing it by project ("PL 64h · BA 40h · 2
+  unestimated").
 - **Empty states** — no scope ("You don't manage a team yet"), empty team, and
   a team where nobody has open work.
 
@@ -282,6 +292,11 @@ list above) stays the default and answers *who is overloaded*; "By week" answers
     because nobody has estimated it.
 21. Selecting a person in the Overloaded or Has-room list expands that
     person's row in All people.
+22. "View unestimated" opens only the selected team's open unestimated
+    issues; for an org admin the list's total equals the banner's count
+    (ADR-0073 §1).
+23. All people shows each band as a heading with its count, and a person's
+    drill-in ends with their remaining per project.
 
 ## 7. Validation
 

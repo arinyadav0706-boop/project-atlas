@@ -1,7 +1,7 @@
 # 22 — Saved Views
 
 - **Status:** v2.0 — Stitch 13 workspace (module 10, 2026-12-16)
-- **ADR:** `docs/11_ADR/0040-saved-views-and-cross-project-queries.md`, `docs/11_ADR/0069-issues-workspace-view-panel.md`
+- **ADR:** `docs/11_ADR/0040-saved-views-and-cross-project-queries.md`, `docs/11_ADR/0069-issues-workspace-view-panel.md`, `docs/11_ADR/0073-workload-stitch-18-19.md` (teamId)
 - **Depends on:** 04_issues (IssueFilter, ADR-0008), 03_projects (membership),
   15_roles (org role)
 
@@ -37,6 +37,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-12 | An issue appears at most once regardless of how many filter terms match it. |
 | BR-13 | **Due dates are filtered by a relative word or by exact days.** `due` is `OVERDUE`, `THIS_WEEK` or `NONE` (no due date). The word itself is stored, and the days are worked out when the list is read, so a view saved as "due this week" is still right next month. `dueFrom` and `dueTo` are exact days, both included. `due` wins if both are sent. Overdue and Due this week are defined once, in `12_Metrics/01_Metric_Definitions.md`. |
 | BR-14 | `unassigned=true` means nobody is assigned. A named `assigneeId` wins over it. `parentId` lists the subtasks of one issue; children of an epic are `epicId`. |
+| BR-14a | `teamId` matches issues assigned to a **direct member** of that team — the membership Workload reads (21_workload BR-7, ADR-0073 §1). It narrows the caller's scope like any term and never widens it; a team from another organization matches nobody. It arrives by link (the Workload banner's "View unestimated") and shows as a "One team" chip. |
 | BR-15 | **Search matches the title or the key.** `VWP-42` finds keys that start with it, in any letter case. A plain number, `42`, finds issue 42 in every project in scope. Anything else is searched in titles only, so a word that is also a project key ("log") does not return that whole project. |
 | BR-16 | **The view panel counts what it shows** (ADR-0069 §2). All issues and each view in the panel carry a count, worked out with the same filter builder and scope as the list (BR-9a) and capped the same way ("10,000+"). A view whose filter is broken (BR-8) shows "—". The "View all" dialog has no counts. |
 | BR-17 | **A view's icon comes from its filter** (ADR-0069 §3), first match wins: Bug only → bug; a due filter → calendar; blocked → block; no estimate → hourglass; assigned to me → person; else a filter icon. Shared views show the owner's avatar. |
@@ -145,6 +146,8 @@ link that was shipped without.
     not offered Save (BR-20).
 13. Saving a second view with the same name shows the error under the name
     field, and keeps the dialog open (BR-10).
+14. `teamId=T` returns only issues assigned to T's direct members, within the
+    caller's projects; a team id from another org returns nothing (BR-14a).
 
 ## 7. Validation
 
