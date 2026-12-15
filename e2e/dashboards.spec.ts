@@ -36,8 +36,12 @@ test("a saved-view widget opens the issues it counted", async ({ page }) => {
 
   await page.goto(`/dashboards?d=${dashboard.id}`);
   await expect(page.getByRole("heading", { name: "Bug count" })).toBeVisible({ timeout: 15000 });
-  const open = page.getByRole("link", { name: "Open", exact: true });
+  // Stitch 17 moved "Open" into the card's ⋯ menu.
+  await page.getByRole("button", { name: "More for Bug count" }).click();
+  const open = page.getByRole("menuitem", { name: "Open in Issues" });
   await expect(open).toHaveAttribute("href", "/issues?type=BUG", { timeout: 15000 });
+  // And the footer names the view the number came from (BR-4).
+  await expect(page.getByText(`saved view: Bugs ${stamp}`).first()).toBeVisible();
   await open.click();
   await page.waitForURL(/\/issues\?.*type=BUG/);
 });
@@ -143,4 +147,41 @@ test("a dashboard with no cards invites the owner to add one", async ({ page }) 
   await expect(page.getByText("No cards yet").filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: /Add your first card/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+// BR-13 — a list card with its own filter keeps the order chosen for it.
+test("a list card sorts oldest first and says so", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const dashboard = await json("post", "/api/dashboards", { name: `Sort ${Date.now()}` });
+  await json("put", `/api/dashboards/${dashboard.id}/widgets`, {
+    widgets: [{ title: "Oldest", type: "LIST", sort: "CREATED_ASC" }],
+  });
+
+  await page.goto(`/dashboards?d=${dashboard.id}`);
+  await expect(page.getByText("all issues · oldest first", { exact: false }).first()).toBeVisible({
+    timeout: 15000,
+  });
+  const data = (await (await page.request.get(`/api/dashboards/${dashboard.id}/data`)).json()) as {
+    items: { createdAt: string }[];
+  }[];
+  const created = data[0]!.items.map((i) => i.createdAt);
+  expect(created).toEqual([...created].sort());
+
+  // The dialog shows the order, and changing it is saved.
+  await editToggle(page).click();
+  await page.getByRole("button", { name: "Edit Oldest" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Sort")).toContainText("Oldest first");
+  await dialog.getByLabel("Sort").click();
+  await page.getByRole("option", { name: "Newest first" }).click();
+  await dialog.getByRole("button", { name: "Save card" }).click();
+  await expect
+    .poll(async () => {
+      const saved = (await (await page.request.get(`/api/dashboards/${dashboard.id}`)).json()) as {
+        widgets: { sort: string | null }[];
+      };
+      return saved.widgets[0]!.sort;
+    })
+    .toBe("CREATED_DESC");
 });

@@ -105,8 +105,9 @@ Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
   (a bug for type = Bug, a calendar for due dates, a person for assignee) and
   the number in large type.
 - **Breakdown card** — the total top right ("217 issues"); per group a label
-  and count above a bar; status and priority bars take those colours; an
-  assignee row leads with the avatar.
+  and count above a bar, scaled to the largest group; status, priority and
+  type read in their workflow order and take their colours; assignees run
+  largest first, each row led by the avatar.
 - **List card** — type icon, key, title and the issue's age ("41d").
 - **Footer** — every card says what it counts and over how many projects
   ("type = Bug · not Done · 3 projects", "type = Bug · oldest first · 3

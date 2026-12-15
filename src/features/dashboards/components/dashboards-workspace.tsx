@@ -16,24 +16,15 @@ import {
   rectSortingStrategy,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import {
-  Check,
-  Globe,
-  LayoutDashboard,
-  Lock,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
+import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
-import { Card } from "@/shared/components/ui/card";
-import { EmptyState } from "@/shared/components/ui/empty-state";
-import { PageHeader } from "@/shared/components/ui/page-header";
 import { PageShell } from "@/shared/components/ui/page-shell";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { Switch } from "@/shared/components/ui/switch";
 import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
 import type { ProjectOption } from "@/features/saved-views/components/issue-filter-bar";
 import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
@@ -68,6 +59,7 @@ function toPayload(w: DashboardWidgetDto | WidgetDraft) {
     filter: w.filter,
     savedViewId: w.savedViewId,
     breakdownBy: w.breakdownBy,
+    sort: w.sort,
   };
 }
 
@@ -91,6 +83,9 @@ export function DashboardsWorkspace({
   const [dashboard, setDashboard] = useState<DashboardDto | null>(initialDashboard);
   const [data, setData] = useState<Record<string, WidgetDataDto>>({});
   const [loadingData, setLoadingData] = useState(false);
+  // When the data was read: list rows count their age from it, so every row
+  // on screen agrees and nothing reads the clock during render.
+  const [loadedAt, setLoadedAt] = useState(0);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -117,6 +112,7 @@ export function DashboardsWorkspace({
       const rows = await apiRequest<WidgetDataDto[]>(`/api/dashboards/${id}/data`);
       if (token !== requestId.current) return;
       setData(Object.fromEntries(rows.map((r) => [r.widgetId, r])));
+      setLoadedAt(Date.now());
     } catch (error) {
       if (token !== requestId.current) return;
       toast.error(error instanceof Error ? error.message : "Couldn't load the cards.");
@@ -240,140 +236,86 @@ export function DashboardsWorkspace({
   const canEdit = dashboard?.canEdit ?? false;
   const atWidgetCap = widgetCount >= MAX_WIDGETS;
 
+  const openNew = () => setWidgetDialog({ open: true, widget: null });
+  const startCreate = () => {
+    setCreating(true);
+    setSettingsOpen(true);
+  };
+
   return (
     <PageShell width="wide">
-      <PageHeader
-        icon={<LayoutDashboard />}
-        title={dashboard?.name ?? "Dashboards"}
-        subtitle={
-          dashboard
-            ? dashboard.canEdit
-              ? "Your view of the numbers you check every day."
-              : `Shared by ${dashboard.owner.name}. You see only the projects you belong to.`
-            : "Pin the counts, breakdowns and lists you check every day."
-        }
-        actions={
-          dashboard && (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-micro font-medium text-muted-foreground">
-                {dashboard.visibility === "SHARED" ? (
-                  <>
-                    <Globe className="h-3 w-3" /> Shared
-                  </>
-                ) : (
-                  <>
-                    <Lock className="h-3 w-3" /> Private
-                  </>
-                )}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void loadData(dashboard.id)}
-                loading={loadingData}
-                aria-label="Refresh cards"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </Button>
-              {canEdit && (
-                <>
-                  <Button
-                    variant={editing ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setEditing((e) => !e)}
-                  >
-                    {editing ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        Done
-                      </>
-                    ) : (
-                      <>
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={atWidgetCap || saving}
-                    title={
-                      atWidgetCap
-                        ? `A dashboard holds at most ${MAX_WIDGETS} cards.`
-                        : undefined
-                    }
-                    onClick={() => setWidgetDialog({ open: true, widget: null })}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add card
-                  </Button>
-                </>
-              )}
-            </>
-          )
-        }
-        className="mb-5"
-      />
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[15rem_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)]">
         <DashboardRail
           dashboards={dashboards}
           activeId={dashboardId}
+          currentUserId={currentUserId}
           onSelect={select}
-          onCreate={() => {
-            setCreating(true);
-            setSettingsOpen(true);
-          }}
+          onCreate={startCreate}
         />
 
-        <div className="min-w-0 space-y-4">
+        <div className="flex min-w-0 flex-col gap-5">
+          {dashboard && (
+            <Header
+              dashboard={dashboard}
+              currentUserId={currentUserId}
+              editing={editing}
+              onEditing={setEditing}
+              addDisabled={atWidgetCap || saving}
+              onAdd={openNew}
+            />
+          )}
+
+          {editing && dashboard && canEdit && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-dashed border-border-strong bg-surface px-4 py-3">
+              <p className="text-[13px] text-muted-foreground">
+                Drag a card by its grip to reorder. Changes save as you make them.
+              </p>
+              <div className="flex items-center gap-3">
+                <span className="text-[12px] tabular-nums text-muted-foreground">
+                  {widgetCount} of {MAX_WIDGETS} cards
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreating(false);
+                    setSettingsOpen(true);
+                  }}
+                  className="rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-foreground-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  Rename or share
+                </button>
+                <button
+                  type="button"
+                  onClick={deleteDashboard}
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[12px] font-medium text-danger-ink transition-colors hover:bg-danger-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <MaterialSymbol name="delete" size={16} />
+                  Delete dashboard
+                </button>
+              </div>
+            </div>
+          )}
+
           {!dashboard ? (
-            <Card>
-              <EmptyState
-                icon={<LayoutDashboard />}
-                title={
-                  dashboards.length === 0 ? "No dashboards yet" : "Choose a dashboard"
-                }
-                description={
-                  dashboards.length === 0
-                    ? "A dashboard is a page of saved questions — open bugs, work by assignee, what's due this week."
-                    : "Pick one from the list to open it."
-                }
-                action={
-                  dashboards.length === 0 ? (
-                    <Button
-                      onClick={() => {
-                        setCreating(true);
-                        setSettingsOpen(true);
-                      }}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      New dashboard
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </Card>
+            <EmptyCard
+              title={dashboards.length === 0 ? "No dashboards yet" : "Choose a dashboard"}
+              body={
+                dashboards.length === 0
+                  ? "A dashboard is a page of saved questions — open bugs, work by assignee, what's due this week."
+                  : "Pick one from the list to open it."
+              }
+              action={dashboards.length === 0 ? { label: "+ New dashboard", onClick: startCreate } : null}
+            />
           ) : dashboard.widgets.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={<Plus />}
-                title="No cards yet"
-                description={
-                  canEdit
-                    ? "Add a card to pin a count, a breakdown, or a list of issues."
-                    : "The owner hasn't added any cards to this dashboard."
-                }
-                action={
-                  canEdit ? (
-                    <Button onClick={() => setWidgetDialog({ open: true, widget: null })}>
-                      <Plus className="h-3.5 w-3.5" />
-                      Add your first card
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </Card>
+            <EmptyCard
+              title="No cards yet"
+              body={
+                canEdit
+                  ? "Add a card to pin a count, a breakdown, or a list of issues."
+                  : "The owner hasn't added any cards to this dashboard."
+              }
+              action={canEdit ? { label: "+ Add your first card", onClick: openNew } : null}
+            />
           ) : (
             <DndContext
               // A fixed id: dnd-kit numbers its aria ids from a module counter, which
@@ -387,11 +329,10 @@ export function DashboardsWorkspace({
                 items={dashboard.widgets.map((w) => w.id)}
                 strategy={rectSortingStrategy}
               >
-                {/* Fixed-size cards (05_UI): every row has the same height,
-                    growing with the screen's height, so a long list widget
-                    scrolls inside its card instead of stretching its whole
-                    row. The Card is `h-full` to fill it. */}
-                <div className="grid grid-cols-1 gap-4 lg:auto-rows-[clamp(15rem,30vh,22rem)] lg:grid-cols-3">
+                {/* Fixed-size cards (Stitch 17: 300px rows): a long list or
+                    breakdown scrolls inside its card instead of stretching
+                    its whole row. */}
+                <div className="grid grid-cols-1 gap-4 lg:auto-rows-[300px] lg:grid-cols-3">
                   {dashboard.widgets.map((widget) => (
                     <SortableWidget
                       key={widget.id}
@@ -399,38 +340,13 @@ export function DashboardsWorkspace({
                       data={data[widget.id]}
                       editing={editing}
                       onEdit={() => setWidgetDialog({ open: true, widget })}
+                      currentUserId={currentUserId}
+                      now={loadedAt}
                     />
                   ))}
                 </div>
               </SortableContext>
             </DndContext>
-          )}
-
-          {editing && dashboard && canEdit && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-3">
-              <p className="min-w-0 flex-1 text-[12px] text-muted-foreground">
-                Drag a card by its grip to reorder. Changes save as you make them.
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setCreating(false);
-                  setSettingsOpen(true);
-                }}
-              >
-                Rename or share
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={deleteDashboard}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete dashboard
-              </Button>
-            </div>
           )}
 
           {loadingData && dashboard && dashboard.widgets.length > 0 && (
@@ -467,6 +383,7 @@ export function DashboardsWorkspace({
         open={widgetDialog.open}
         onOpenChange={(open) => setWidgetDialog((prev) => ({ ...prev, open }))}
         widget={widgetDialog.widget}
+        cardCount={widgetCount}
         projects={projects}
         currentUserId={currentUserId}
         savedViews={savedViews}
@@ -479,5 +396,118 @@ export function DashboardsWorkspace({
         }
       />
     </PageShell>
+  );
+}
+
+/** Stitch 17's header: what this is, whose it is, and the Edit switch. */
+function Header({
+  dashboard,
+  currentUserId,
+  editing,
+  onEditing,
+  addDisabled,
+  onAdd,
+}: {
+  dashboard: DashboardDto;
+  currentUserId: string;
+  editing: boolean;
+  onEditing: (next: boolean) => void;
+  addDisabled: boolean;
+  onAdd: () => void;
+}) {
+  const own = dashboard.owner.id === currentUserId;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#F5EEED] text-[#845C58] dark:bg-[#2B2322] dark:text-[#CFA9A4]">
+          <MaterialSymbol name="grid_view:fill=1" size={20} />
+        </span>
+        <h1 className="truncate text-[24px] font-semibold tracking-[-0.01em] text-foreground">
+          {dashboard.name}
+        </h1>
+        {dashboard.visibility === "SHARED" ? (
+          <span className="rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground">
+            Shared with everyone
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground">
+            <MaterialSymbol name="lock" size={14} />
+            Private
+          </span>
+        )}
+        {own ? (
+          <span className="text-[13px] text-muted-foreground">Owned by you</span>
+        ) : (
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <UserAvatar name={dashboard.owner.name} src={dashboard.owner.avatarUrl} className="size-5 text-[9px]" />
+            Owned by {dashboard.owner.name}
+          </span>
+        )}
+      </div>
+
+      {dashboard.canEdit ? (
+        <div className="flex items-center gap-2">
+          <label htmlFor="dashboard-edit" className="text-[13px] font-medium text-foreground-soft">
+            Edit
+          </label>
+          <Switch id="dashboard-edit" size="sm" checked={editing} onCheckedChange={onEditing} />
+          {editing && (
+            <Button
+              variant="gradient"
+              className="ml-2 rounded-full font-semibold"
+              disabled={addDisabled}
+              title={addDisabled ? `A dashboard holds at most ${MAX_WIDGETS} cards.` : undefined}
+              onClick={onAdd}
+            >
+              + Add card
+            </Button>
+          )}
+        </div>
+      ) : (
+        <span className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+          <MaterialSymbol name="lock" size={16} />
+          View only
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Stitch 17e: a card, an illustration of three cards, one line and one action. */
+function EmptyCard({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action: { label: string; onClick: () => void } | null;
+}) {
+  return (
+    <div className="flex h-[420px] flex-col items-center justify-center rounded-[14px] border border-border bg-surface p-8 text-center shadow-card">
+      <svg width="164" height="104" viewBox="0 0 164 104" fill="none" aria-hidden className="mb-5">
+        <rect x="8" y="20" width="64" height="52" rx="10" className="fill-cat-blue-tint stroke-[color-mix(in_srgb,hsl(var(--solid-blue))_30%,transparent)]" strokeWidth="1.5" />
+        <rect x="18" y="32" width="16" height="16" rx="4" className="fill-solid-blue" fillOpacity="0.2" />
+        <rect x="40" y="35" width="20" height="10" rx="3" className="fill-solid-blue" fillOpacity="0.45" />
+        <rect x="18" y="56" width="42" height="5" rx="2.5" className="fill-solid-blue" fillOpacity="0.3" />
+        <rect x="92" y="14" width="64" height="52" rx="10" className="fill-cat-violet-tint stroke-[color-mix(in_srgb,hsl(var(--solid-violet))_30%,transparent)]" strokeWidth="1.5" />
+        <rect x="102" y="26" width="44" height="6" rx="3" className="fill-solid-violet" fillOpacity="0.3" />
+        <rect x="102" y="38" width="34" height="6" rx="3" className="fill-solid-violet" fillOpacity="0.2" />
+        <rect x="102" y="50" width="40" height="6" rx="3" className="fill-solid-violet" fillOpacity="0.2" />
+        <rect x="46" y="36" width="72" height="56" rx="10" className="fill-cat-orange-tint stroke-[color-mix(in_srgb,hsl(var(--solid-orange))_30%,transparent)]" strokeWidth="1.5" />
+        <rect x="58" y="48" width="24" height="5" rx="2.5" className="fill-solid-orange" fillOpacity="0.35" />
+        <rect x="58" y="60" width="48" height="7" rx="3.5" className="fill-solid-orange" fillOpacity="0.5" />
+        <rect x="58" y="73" width="32" height="7" rx="3.5" className="fill-solid-orange" fillOpacity="0.25" />
+      </svg>
+      <h2 className="mb-2 text-[18px] font-semibold text-foreground">{title}</h2>
+      <p className={cn("max-w-[340px] text-[14px] leading-relaxed text-muted-foreground", action && "mb-6")}>
+        {body}
+      </p>
+      {action && (
+        <Button variant="gradient" className="rounded-full px-5 font-semibold" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
+    </div>
   );
 }

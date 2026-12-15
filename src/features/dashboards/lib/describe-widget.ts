@@ -1,0 +1,108 @@
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
+import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import type { BreakdownByDto, WidgetTypeDto } from "@/features/dashboards/types/dashboard.types";
+
+// What a card counts, in words (25_dashboards §5 Footer). A number with no
+// definition beside it is what makes a dashboard untrustworthy, so every card
+// spells its filter out — in the lower-case "type = Bug · not Done" voice of
+// Stitch 17, shorter than the Issues page's chips because it shares a line.
+
+const TYPE = { EPIC: "Epic", STORY: "Story", TASK: "Task", BUG: "Bug", SUBTASK: "Subtask" } as const;
+const STATUS = { TODO: "To Do", IN_PROGRESS: "In Progress", IN_REVIEW: "In Review", DONE: "Done" } as const;
+const PRIORITY = { HIGHEST: "Highest", HIGH: "High", MEDIUM: "Medium", LOW: "Low", LOWEST: "Lowest" } as const;
+const DUE = { OVERDUE: "overdue", THIS_WEEK: "due this week", NONE: "no due date" } as const;
+const BY = { STATUS: "by status", PRIORITY: "by priority", TYPE: "by type", ASSIGNEE: "by assignee" } as const;
+
+/** How a list card is ordered, as its footer says it. */
+export const SORT_PHRASE: Record<IssueSortDto, string> = {
+  UPDATED_DESC: "recently updated",
+  UPDATED_ASC: "least recently updated",
+  CREATED_DESC: "newest first",
+  CREATED_ASC: "oldest first",
+  DUE_DATE_ASC: "due soonest",
+  DUE_DATE_DESC: "due latest",
+  PRIORITY_DESC: "highest priority first",
+  PRIORITY_ASC: "lowest priority first",
+  KEY_ASC: "key, A to Z",
+  KEY_DESC: "key, Z to A",
+};
+
+function day(value: string): string {
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** The filter's clauses, in a fixed order. Empty means every issue. */
+export function filterPhrases(filter: IssueFilter, currentUserId: string): string[] {
+  const out: string[] = [];
+  if (filter.type) out.push(`type = ${TYPE[filter.type]}`);
+  if (filter.subtask === "only") out.push("subtasks only");
+  if (filter.subtask === "exclude") out.push("no subtasks");
+  if (filter.status) out.push(`status = ${STATUS[filter.status]}`);
+  else if (filter.openOnly) out.push("not Done");
+  if (filter.priority) out.push(`priority = ${PRIORITY[filter.priority]}`);
+  if (filter.assigneeId) out.push(filter.assigneeId === currentUserId ? "assigned to me" : "one assignee");
+  else if (filter.unassigned) out.push("no assignee");
+  if (filter.due) out.push(DUE[filter.due]);
+  else if (filter.dueFrom && filter.dueTo) out.push(`due ${day(filter.dueFrom)} to ${day(filter.dueTo)}`);
+  else if (filter.dueFrom) out.push(`due from ${day(filter.dueFrom)}`);
+  else if (filter.dueTo) out.push(`due by ${day(filter.dueTo)}`);
+  if (filter.blocked !== undefined) out.push(filter.blocked ? "blocked" : "not blocked");
+  if (filter.hasEstimate !== undefined) out.push(filter.hasEstimate ? "estimated" : "no estimate");
+  if (filter.sprintId) out.push("one sprint");
+  if (filter.epicId) out.push("one epic");
+  else if (filter.noEpic) out.push("no epic");
+  if (filter.parentId) out.push("subtasks of one issue");
+  if (filter.labelIds?.length) out.push(plural(filter.labelIds.length, "label"));
+  if (filter.componentIds?.length) out.push(plural(filter.componentIds.length, "component"));
+  if (filter.customFields?.length) out.push(plural(filter.customFields.length, "field"));
+  if (filter.search) out.push(`“${filter.search}”`);
+  return out;
+}
+
+/**
+ * The footer line for a card built from its own filter. A saved-view card
+ * names its view instead, so this is not called for one.
+ */
+export function describeWidget(input: {
+  type: WidgetTypeDto;
+  filter: IssueFilter;
+  breakdownBy: BreakdownByDto | null;
+  sort: IssueSortDto | null;
+  projectsInScope: number;
+  currentUserId: string;
+}): string {
+  const parts = filterPhrases(input.filter, input.currentUserId);
+  if (parts.length === 0) parts.push("all issues");
+  if (input.type === "BREAKDOWN" && input.breakdownBy) parts.push(BY[input.breakdownBy]);
+  if (input.type === "LIST") parts.push(SORT_PHRASE[input.sort ?? "UPDATED_DESC"]);
+  parts.push(plural(input.projectsInScope, "project"));
+  return parts.join(" · ");
+}
+
+/** The number card's tile: the clearest thing its filter is about. */
+export function statIcon(filter: IssueFilter): { icon: MaterialSymbolName; tone: string } {
+  switch (filter.type) {
+    case "BUG":
+      return { icon: "bug_report:fill=1", tone: "bg-cat-pink-tint text-cat-pink-ink" };
+    case "EPIC":
+      return { icon: "bolt:fill=1", tone: "bg-cat-violet-tint text-cat-violet-ink" };
+    case "STORY":
+      return { icon: "bookmark:fill=1", tone: "bg-cat-green-tint text-cat-green-ink" };
+    case "TASK":
+      return { icon: "check_box:fill=1", tone: "bg-cat-blue-tint text-cat-blue-ink" };
+    case "SUBTASK":
+      return { icon: "subdirectory_arrow_right:opsz=24", tone: "bg-cat-cyan-tint text-cat-cyan-ink" };
+  }
+  if (filter.due || filter.dueFrom || filter.dueTo) {
+    return { icon: "calendar_today:fill=1", tone: "bg-cat-orange-tint text-cat-orange-ink" };
+  }
+  if (filter.assigneeId || filter.unassigned) {
+    return { icon: "person:fill=1", tone: "bg-cat-violet-tint text-cat-violet-ink" };
+  }
+  return { icon: "tag", tone: "bg-accent-tint text-accent" };
+}

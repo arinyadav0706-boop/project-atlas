@@ -1,105 +1,118 @@
 "use client";
 
-import { Globe, LayoutDashboard, Lock, Plus } from "lucide-react";
-import { Card, CardHeader } from "@/shared/components/ui/card";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import type { DashboardSummaryDto } from "@/features/dashboards/types/dashboard.types";
 
-// The dashboards a reader may open: their own, plus everything shared.
+// The dashboards a reader may open (Stitch 17): their own, then everything
+// shared by others with the owner under each, so a reader knows whose numbers
+// they are looking at and who to ask.
 //
-// Same shape as the saved-view rail on /issues, deliberately — the two lists
-// answer the same kind of question and should not need learning twice.
+// Grouped by OWNER, not by `canEdit`: an org admin can edit anyone's shared
+// dashboard, and filing those under "My dashboards" would claim they own them.
 export function DashboardRail({
   dashboards,
   activeId,
+  currentUserId,
   onSelect,
   onCreate,
 }: {
   dashboards: DashboardSummaryDto[];
   activeId: string | null;
+  currentUserId: string;
   onSelect: (dashboard: DashboardSummaryDto) => void;
   onCreate: () => void;
 }) {
-  const mine = dashboards.filter((d) => d.canEdit);
-  const shared = dashboards.filter((d) => !d.canEdit);
+  const mine = dashboards.filter((d) => d.owner.id === currentUserId);
+  const shared = dashboards.filter((d) => d.owner.id !== currentUserId);
 
   return (
-    <Card>
-      <CardHeader
-        icon={<LayoutDashboard />}
-        title="Dashboards"
-        action={
-          <button
-            type="button"
-            onClick={onCreate}
-            aria-label="New dashboard"
-            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-        }
-      />
-      <div className="px-2 pb-2">
-        <Group label="Mine" dashboards={mine} activeId={activeId} onSelect={onSelect} />
-        <Group label="Shared" dashboards={shared} activeId={activeId} onSelect={onSelect} />
+    <nav
+      aria-label="Dashboards"
+      className="rounded-[14px] border border-border bg-surface p-5 shadow-card"
+    >
+      <Heading>My dashboards</Heading>
+      {mine.length === 0 ? (
+        <p className="px-3 py-1.5 text-[12px] text-muted-foreground">None yet.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {mine.map((d) => (
+            <li key={d.id}>
+              <Item active={d.id === activeId} onClick={() => onSelect(d)}>
+                {d.name}
+              </Item>
+            </li>
+          ))}
+        </ul>
+      )}
 
-        {dashboards.length === 0 && (
-          <p className="px-3 py-4 text-[13px] text-muted-foreground">
-            No dashboards yet. Create one to pin the numbers you check every day.
-          </p>
-        )}
+      {shared.length > 0 && (
+        <>
+          <Heading className="mt-5">Shared</Heading>
+          <ul className="flex flex-col gap-1.5">
+            {shared.map((d) => (
+              <li key={d.id}>
+                <Item active={d.id === activeId} onClick={() => onSelect(d)}>
+                  <span className="block truncate">{d.name}</span>
+                  <span className="mt-1 flex items-center gap-1.5 text-[12px] font-normal text-muted-foreground">
+                    <UserAvatar name={d.owner.name} src={d.owner.avatarUrl} className="size-[18px] text-[9px]" />
+                    <span className="truncate">{d.owner.name}</span>
+                  </span>
+                </Item>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <div className="mt-4 border-t border-border pt-3">
+        <button
+          type="button"
+          onClick={onCreate}
+          className="w-full rounded-full px-3 py-2 text-left text-[13px] font-semibold text-accent transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          + New dashboard
+        </button>
       </div>
-    </Card>
+    </nav>
   );
 }
 
-function Group({
-  label,
-  dashboards,
-  activeId,
-  onSelect,
-}: {
-  label: string;
-  dashboards: DashboardSummaryDto[];
-  activeId: string | null;
-  onSelect: (dashboard: DashboardSummaryDto) => void;
-}) {
-  if (dashboards.length === 0) return null;
-
+function Heading({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className="mt-1">
-      <p className="px-3 pb-1 pt-2 text-micro font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-      <ul className="space-y-0.5">
-        {dashboards.map((d) => {
-          const active = d.id === activeId;
-          return (
-            <li key={d.id}>
-              <button
-                type="button"
-                onClick={() => onSelect(d)}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  active
-                    ? "bg-primary/10 font-semibold text-primary"
-                    : "text-foreground hover:bg-muted/50",
-                )}
-              >
-                {d.visibility === "SHARED" ? (
-                  <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Shared" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Private" />
-                )}
-                <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                <span className="shrink-0 text-micro tabular-nums text-muted-foreground">
-                  {d.widgetCount}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <h2
+      className={cn(
+        "mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground",
+        className,
+      )}
+    >
+      {children}
+    </h2>
+  );
+}
+
+function Item({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "block w-full rounded-[18px] px-3 py-2 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        active
+          ? "bg-accent-tint font-semibold text-accent"
+          : "font-medium text-foreground-soft hover:bg-muted",
+      )}
+    >
+      {children}
+    </button>
   );
 }

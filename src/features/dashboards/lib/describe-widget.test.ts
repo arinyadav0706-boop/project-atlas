@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { describeWidget, filterPhrases, statIcon } from "@/features/dashboards/lib/describe-widget";
+
+describe("describeWidget", () => {
+  const base = { breakdownBy: null, sort: null, projectsInScope: 3, currentUserId: "me" } as const;
+
+  it("reads like Stitch 17's footers", () => {
+    expect(describeWidget({ ...base, type: "STAT", filter: { type: "BUG", openOnly: true } })).toBe(
+      "type = Bug · not Done · 3 projects",
+    );
+    expect(
+      describeWidget({ ...base, type: "BREAKDOWN", breakdownBy: "STATUS", filter: { openOnly: true } }),
+    ).toBe("not Done · by status · 3 projects");
+    expect(describeWidget({ ...base, type: "LIST", sort: "CREATED_ASC", filter: { type: "BUG" } })).toBe(
+      "type = Bug · oldest first · 3 projects",
+    );
+  });
+
+  it("says what an empty filter counts, and the default list order", () => {
+    expect(describeWidget({ ...base, type: "LIST", projectsInScope: 1, filter: {} })).toBe(
+      "all issues · recently updated · 1 project",
+    );
+  });
+
+  it("names a status over the coarse not-Done, and me over one person", () => {
+    expect(filterPhrases({ status: "IN_REVIEW", openOnly: true, assigneeId: "me" }, "me")).toEqual([
+      "status = In Review",
+      "assigned to me",
+    ]);
+    expect(filterPhrases({ unassigned: true, dueTo: "2026-11-22" }, "me")).toEqual([
+      "no assignee",
+      "due by 22 Nov",
+    ]);
+  });
+});
+
+describe("statIcon", () => {
+  it("picks the clearest subject of the filter", () => {
+    expect(statIcon({ type: "BUG", due: "THIS_WEEK" }).icon).toBe("bug_report:fill=1");
+    expect(statIcon({ due: "THIS_WEEK", unassigned: true }).icon).toBe("calendar_today:fill=1");
+    expect(statIcon({ unassigned: true }).icon).toBe("person:fill=1");
+    expect(statIcon({}).icon).toBe("tag");
+  });
+});

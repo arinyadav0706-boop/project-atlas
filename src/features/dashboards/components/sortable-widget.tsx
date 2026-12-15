@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import { WidgetCard, widgetSpanClass } from "@/features/dashboards/components/widget-card";
 import type {
@@ -10,21 +10,24 @@ import type {
   WidgetDataDto,
 } from "@/features/dashboards/types/dashboard.types";
 
-// A widget that can be dragged into a new position.
+// A card that can be dragged into a new position.
 //
-// The grip is the handle, not the whole card — unlike a backlog row, a widget
-// is full of links (an issue, "Open"), and making the card itself draggable
-// would swallow every one of them.
+// The grip is the handle, not the whole card — a card is full of links (an
+// issue, the number), and making the card itself draggable would swallow them.
 export function SortableWidget({
   widget,
   data,
   editing,
   onEdit,
+  currentUserId,
+  now,
 }: {
   widget: DashboardWidgetDto;
   data: WidgetDataDto | undefined;
   editing: boolean;
   onEdit: () => void;
+  currentUserId: string;
+  now: number;
 }) {
   const sortable = useSortable({ id: widget.id, disabled: !editing });
 
@@ -37,14 +40,20 @@ export function SortableWidget({
         transform: CSS.Transform.toString(sortable.transform),
         transition: sortable.transition,
       }}
-      className={cn("min-w-0", widgetSpanClass(widget.width))}
+      className={cn("relative min-w-0", widgetSpanClass(widget.width), sortable.isDragging && "z-10")}
     >
       <WidgetCard
         widget={widget}
         data={data}
         editing={editing}
         onEdit={onEdit}
-        className={cn(sortable.isDragging && "opacity-50 ring-1 ring-accent")}
+        currentUserId={currentUserId}
+        now={now}
+        // Stitch 17b: the card lifts and tilts while it is carried.
+        className={cn(
+          sortable.isDragging &&
+            "rotate-[1.5deg] border-2 border-solid border-accent shadow-pop",
+        )}
         dragHandle={
           editing ? (
             <button
@@ -52,9 +61,12 @@ export function SortableWidget({
               aria-label={`Reorder ${widget.title}`}
               {...sortable.attributes}
               {...sortable.listeners}
-              className="-ml-1 cursor-grab touch-none rounded-lg p-1 text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:cursor-grabbing"
+              className={cn(
+                "-ml-1 inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:cursor-grabbing",
+                sortable.isDragging ? "text-accent" : "text-hint hover:text-foreground",
+              )}
             >
-              <GripVertical className="h-3.5 w-3.5" />
+              <MaterialSymbol name="drag_indicator" size={18} />
             </button>
           ) : null
         }
