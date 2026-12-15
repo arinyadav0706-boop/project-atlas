@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1280, initial-scale=1.0">
+  <title>SCREEN 09a — Start sprint dialog</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8F9FA;
+      color: #0B0D12;
+      margin: 0;
+      padding: 0;
+      min-height: 1024px;
+      width: 1280px;
+      position: relative;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .material-symbols-outlined.fill {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="relative bg-[#F8F9FA] text-[#0B0D12]">
+
+  <!-- Main App Layout (Copied from SCREEN 08 — Backlog v2, 1280px Desktop) -->
+  <div class="flex w-full" style="min-height: 1024px;">
+    
+    <!-- Left 64px Icon Rail -->
+    <aside class="w-16 bg-white border-r border-[#E8EAED] flex flex-col items-center py-4 flex-shrink-0 z-10">
+      <!-- Logo Tile #2F7EDA with White Eagle Mark -->
+      <a href="#" class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white mb-6 shadow-sm">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L3 9l9 3 9-3-9-7z"/>
+          <path d="M3 13l9 3 9-3"/>
+          <path d="M3 17l9 3 9-3"/>
+        </svg>
+      </a>
+
+      <!-- Primary Rail Nav Items -->
+      <nav class="flex flex-col gap-4 items-center w-full">
+        <a href="#" class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] transition-colors">
+          <span class="material-symbols-outlined text-[22px]">home</span>
+        </a>
+        <a href="#" class="w-10 h-10 rounded-xl bg-[#EAF3FD] text-[#2F7EDA] flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[22px]">grid_view</span>
+        </a>
+        <a href="#" class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] transition-colors">
+          <span class="material-symbols-outlined text-[22px]">mail</span>
+        </a>
+        <a href="#" class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] transition-colors">
+          <span class="material-symbols-outlined text-[22px]">check_circle</span>
+        </a>
+        <a href="#" class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] transition-colors">
+          <span class="material-symbols-outlined text-[22px]">schedule</span>
+        </a>
+        <a href="#" class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] transition-colors">
+          <span class="material-symbols-outlined text-[22px]">trending_up</span>
+        </a>
+      </nav>
+
+      <!-- Bottom User & Settings -->
+      <div class="mt-auto flex flex-col gap-3 items-center">
+        <button class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] transition-colors">
+          <span class="material-symbols-outlined text-[22px]">settings</span>
+        </button>
+        <div class="w-9 h-9 rounded-full bg-[#1F63B8] text-white font-medium text-xs flex items-center justify-center">
+          AY
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <div class="flex-1 flex flex-col min-w-0 bg-[#F8F9FA]">
+      
+      <!-- Top Navigation Bar (64px) -->
+      <header class="h-16 bg-white border-b border-[#E8EAED] px-6 flex items-center justify-between flex-shrink-0">
+        <div class="flex items-center gap-2 text-sm text-[#5F6672]">
+          <span class="hover:text-[#0B0D12] cursor-pointer">Projects</span>
+          <span>/</span>
+          <span class="font-semibold text-[#0B0D12]">Platform</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <!-- Search Omnibox -->
+          <div class="relative w-80">
+            <span class="material-symbols-outlined absolute left-3 top-2.5 text-[#8C93A0] text-[18px]">search</span>
+            <input type="text" placeholder="Search" class="w-full h-9 pl-9 pr-10 text-xs bg-[#F8F9FA] border border-[#E8EAED] rounded-full text-[#0B0D12] placeholder-[#8C93A0] focus:outline-none focus:border-[#2F7EDA]" readonly>
+            <span class="absolute right-3 top-2 text-[10px] bg-white border border-[#E8EAED] text-[#8C93A0] px-1.5 py-0.5 rounded font-mono-code">⌘K</span>
+          </div>
+
+          <!-- + Create Button -->
+          <button class="h-9 px-4 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#2569C9] transition-colors shadow-sm">
+            <span class="material-symbols-outlined text-[16px]">add</span>
+            Create
+          </button>
+
+          <!-- Notifications Bell -->
+          <button class="w-9 h-9 rounded-full border border-[#E8EAED] flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] relative">
+            <span class="material-symbols-outlined text-[18px]">notifications</span>
+            <span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+          </button>
+
+          <!-- User Avatar -->
+          <div class="w-9 h-9 rounded-full bg-[#1F63B8] text-white font-medium text-xs flex items-center justify-center">
+            AY
+          </div>
+        </div>
+      </header>
+
+      <!-- Project Header & Tabs -->
+      <div class="bg-white border-b border-[#E8EAED] px-8 pt-5 pb-0 flex-shrink-0">
+        <div class="flex items-center justify-between pb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#EAF3FD] text-[#2F7EDA] font-bold text-sm flex items-center justify-center">
+              PL
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg font-bold text-[#0B0D12]">Platform</h1>
+                <span class="material-symbols-outlined text-[18px] text-[#FAB005] fill">star</span>
+              </div>
+              <p class="text-xs text-[#5F6672]">Core enterprise microservices · Lead: Arin Yadav</p>
+            </div>
+          </div>
+
+          <!-- Facepile & Primary Action -->
+          <div class="flex items-center gap-3">
+            <div class="flex -space-x-1.5 overflow-hidden">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold ring-2 ring-white">AY</span>
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#7950F2] text-white text-[10px] font-semibold ring-2 ring-white">PS</span>
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2B8A3E] text-white text-[10px] font-semibold ring-2 ring-white">RM</span>
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#E8590C] text-white text-[10px] font-semibold ring-2 ring-white">SC</span>
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#0C8599] text-white text-[10px] font-semibold ring-2 ring-white">AK</span>
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#F1F3F5] text-[#5F6672] text-[10px] font-medium ring-2 ring-white">+4</span>
+            </div>
+            <button class="h-9 px-4 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+              <span class="material-symbols-outlined text-[16px]">add</span>
+              Create issue
+            </button>
+          </div>
+        </div>
+
+        <!-- Module Sub-Tabs (Backlog is active) -->
+        <div class="flex items-center gap-6 text-xs font-medium border-t border-[#F1F3F5] pt-3">
+          <a href="#" class="pb-3 text-[#5F6672] hover:text-[#0B0D12]">Issues</a>
+          <a href="#" class="pb-3 text-[#5F6672] hover:text-[#0B0D12]">Board</a>
+          <a href="#" class="pb-3 text-[#2F7EDA] font-semibold border-b-2 border-[#2F7EDA]">Backlog</a>
+          <a href="#" class="pb-3 text-[#5F6672] hover:text-[#0B0D12]">Timeline</a>
+          <a href="#" class="pb-3 text-[#5F6672] hover:text-[#0B0D12]">Calendar</a>
+          <a href="#" class="pb-3 text-[#5F6672] hover:text-[#0B0D12]">Reports</a>
+          <a href="#" class="pb-3 text-[#5F6672] hover:text-[#0B0D12]">Settings</a>
+        </div>
+      </div>
+
+      <!-- Page Content / Main Cards Area -->
+      <main class="p-8 flex flex-col gap-6">
+
+        <!-- Filter Bar -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="relative w-64">
+              <span class="material-symbols-outlined absolute left-3 top-2 text-[#8C93A0] text-[16px]">search</span>
+              <input type="text" placeholder="Search issues" class="w-full h-8 pl-8 pr-3 text-xs bg-white border border-[#E8EAED] rounded-full text-[#0B0D12] placeholder-[#8C93A0]" readonly>
+            </div>
+            <button class="h-8 px-3 rounded-full bg-white border border-[#E8EAED] text-xs font-medium text-[#2E3440] flex items-center gap-1">
+              Type <span class="material-symbols-outlined text-[14px]">expand_more</span>
+            </button>
+            <div class="h-8 pl-3 pr-2 rounded-full bg-white border border-[#E8EAED] text-xs font-medium text-[#2E3440] flex items-center gap-1.5">
+              <span>Assignee</span>
+              <div class="flex -space-x-1">
+                <span class="w-4 h-4 rounded-full bg-[#1F63B8] text-white text-[8px] flex items-center justify-center font-bold">A</span>
+                <span class="w-4 h-4 rounded-full bg-[#7950F2] text-white text-[8px] flex items-center justify-center font-bold">P</span>
+                <span class="w-4 h-4 rounded-full bg-[#2B8A3E] text-white text-[8px] flex items-center justify-center font-bold">R</span>
+                <span class="w-4 h-4 rounded-full bg-[#E8590C] text-white text-[8px] flex items-center justify-center font-bold">S</span>
+              </div>
+              <span class="material-symbols-outlined text-[14px]">expand_more</span>
+            </div>
+            <button class="h-8 px-3 rounded-full bg-white border border-[#E8EAED] text-xs font-medium text-[#2E3440] flex items-center gap-1">
+              Priority <span class="material-symbols-outlined text-[14px]">expand_more</span>
+            </button>
+            <button class="h-8 px-3 rounded-full bg-white border border-[#E8EAED] text-xs font-medium text-[#2E3440] flex items-center gap-1">
+              Epic <span class="material-symbols-outlined text-[14px]">expand_more</span>
+            </button>
+            <button class="h-8 px-3 rounded-full bg-white border border-[#E8EAED] text-xs font-medium text-[#2E3440] flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">filter_list</span> Filter
+            </button>
+            <button class="text-xs text-[#5F6672] hover:text-[#0B0D12] ml-1">Clear</button>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-[#5F6672]">Group: <strong class="text-[#0B0D12] font-semibold">None ▾</strong></span>
+            <button class="h-8 px-3.5 rounded-full border border-[#2F7EDA] text-[#2F7EDA] bg-white text-xs font-semibold flex items-center gap-1 hover:bg-[#EAF3FD]">
+              <span class="material-symbols-outlined text-[14px]">add</span> Create sprint
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. Sprint 24 Active Card -->
+        <div class="bg-white rounded-2xl border border-[#E8EAED] p-5 shadow-sm">
+          <div class="flex items-center justify-between pb-4 border-b border-[#F1F3F5]">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px] text-[#5F6672]">expand_more</span>
+              <h2 class="text-sm font-bold text-[#0B0D12]">Sprint 24</h2>
+              <span class="px-2 py-0.5 rounded-full bg-[#EBFBEE] text-[#2B8A3E] text-[11px] font-semibold">Active</span>
+              <span class="text-xs text-[#5F6672]">9 Nov – 18 Nov · 3 days left</span>
+              <span class="text-xs text-[#5F6672]">· Goal: <strong class="text-[#2E3440] font-medium">Ship SSO and rate limiting</strong></span>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-[#5F6672]">11 of 18 done</span>
+                <div class="w-28 h-2 rounded-full bg-[#F1F3F5] overflow-hidden flex">
+                  <div class="bg-[#2B8A3E] h-full" style="width: 61%"></div>
+                  <div class="bg-[#2F7EDA] h-full" style="width: 22%"></div>
+                </div>
+              </div>
+              <button class="h-7 px-3 rounded-full border border-[#E8EAED] bg-white text-xs font-semibold text-[#2E3440]">
+                Complete sprint
+              </button>
+              <button class="text-[#8C93A0] hover:text-[#0B0D12]">
+                <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Table Header -->
+          <div class="flex items-center px-3 py-2 text-[11px] font-semibold text-[#8C93A0] uppercase border-b border-[#F1F3F5]">
+            <div class="w-4 mr-3"></div>
+            <div class="w-12 whitespace-nowrap">Type</div>
+            <div class="w-20 whitespace-nowrap">Key</div>
+            <div class="flex-1 whitespace-nowrap">Title</div>
+            <div class="w-28 whitespace-nowrap text-left">Status</div>
+            <div class="w-24 whitespace-nowrap text-left">Priority</div>
+            <div class="w-20 whitespace-nowrap text-center">Assignee</div>
+            <div class="w-20 whitespace-nowrap text-right">Due</div>
+          </div>
+
+          <!-- Sample Issue Rows for Sprint 24 -->
+          <div class="divide-y divide-[#F1F3F5] text-xs">
+            <div class="flex items-center px-3 py-2.5 hover:bg-[#F8F9FA]">
+              <div class="w-4 h-4 rounded-full border border-[#C1C7D0] mr-3"></div>
+              <div class="w-12 text-[#E64980]"><span class="material-symbols-outlined text-[16px]">bug_report</span></div>
+              <div class="w-20 font-mono-code text-[#5F6672]">PL-142</div>
+              <div class="flex-1 font-medium text-[#0B0D12] flex items-center gap-2">
+                <span>SSO redirect loops on Safari</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#FDEDEC] text-[#C2413F] text-[10px]">Blocked by 1</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5F6672] text-[10px]">auth</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#EEF0FB] text-[#4B5FBF] text-[10px]">SSO revamp</span>
+              </div>
+              <div class="w-28"><span class="px-2 py-0.5 rounded-full bg-[#EAF3FD] text-[#2F7EDA] font-medium text-[11px]">In Progress</span></div>
+              <div class="w-24 text-[#E8590C] font-medium flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">keyboard_double_arrow_up</span> Highest</div>
+              <div class="w-20 flex justify-center"><span class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] flex items-center justify-center font-bold">AY</span></div>
+              <div class="w-20 text-right text-[#C2413F] font-medium">Nov 12</div>
+            </div>
+
+            <div class="flex items-center px-3 py-2.5 hover:bg-[#F8F9FA]">
+              <div class="w-4 h-4 rounded-full border border-[#C1C7D0] mr-3"></div>
+              <div class="w-12 text-[#2F7EDA]"><span class="material-symbols-outlined text-[16px]">check_box</span></div>
+              <div class="w-20 font-mono-code text-[#5F6672]">PL-145</div>
+              <div class="flex-1 font-medium text-[#0B0D12] flex items-center gap-2">
+                <span>Rate-limit public API tokens</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5F6672] text-[10px]">security</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#EEF0FB] text-[#4B5FBF] text-[10px]">Core Infra</span>
+              </div>
+              <div class="w-28"><span class="px-2 py-0.5 rounded-full bg-[#EAF3FD] text-[#2F7EDA] font-medium text-[11px]">In Progress</span></div>
+              <div class="w-24 text-[#E8590C] font-medium flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">expand_less</span> High</div>
+              <div class="w-20 flex justify-center"><span class="w-6 h-6 rounded-full bg-[#7950F2] text-white text-[10px] flex items-center justify-center font-bold">PS</span></div>
+              <div class="w-20 text-right text-[#5F6672]">Nov 18</div>
+            </div>
+
+            <div class="flex items-center px-3 py-2.5 hover:bg-[#F8F9FA]">
+              <div class="w-4 h-4 rounded-full border border-[#C1C7D0] mr-3"></div>
+              <div class="w-12 text-[#2F7EDA]"><span class="material-symbols-outlined text-[16px]">check_box</span></div>
+              <div class="w-20 font-mono-code text-[#5F6672]">PL-122</div>
+              <div class="flex-1 font-medium text-[#0B0D12] flex items-center gap-2">
+                <span>Zero-downtime database migration script</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5F6672] text-[10px]">infra</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#EEF0FB] text-[#4B5FBF] text-[10px]">Core Infra</span>
+              </div>
+              <div class="w-28"><span class="px-2 py-0.5 rounded-full bg-[#EEF0FB] text-[#4B5FBF] font-medium text-[11px]">In Review</span></div>
+              <div class="w-24 text-[#E8590C] font-medium flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">expand_less</span> High</div>
+              <div class="w-20 flex justify-center"><span class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] flex items-center justify-center font-bold">AY</span></div>
+              <div class="w-20 text-right text-[#5F6672]">Nov 18</div>
+            </div>
+          </div>
+
+          <!-- Create Issue Row & Pagination -->
+          <div class="pt-3 flex items-center justify-between text-xs text-[#5F6672]">
+            <button class="flex items-center gap-1 text-[#2F7EDA] font-semibold hover:underline">
+              <span class="material-symbols-outlined text-[16px]">add</span> Create issue
+            </button>
+            <div class="flex items-center gap-2">
+              <span>Showing 1–5 of 18</span>
+              <span>·</span>
+              <a href="#" class="text-[#2F7EDA] hover:underline">Show 13 more</a>
+              <span>·</span>
+              <a href="#" class="text-[#2F7EDA] hover:underline">View all →</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Sprint 25 Planned Card (Target of Start Sprint) -->
+        <div class="bg-white rounded-2xl border border-[#E8EAED] p-5 shadow-sm">
+          <div class="flex items-center justify-between pb-4 border-b border-[#F1F3F5]">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px] text-[#5F6672]">expand_more</span>
+              <h2 class="text-sm font-bold text-[#0B0D12]">Sprint 25</h2>
+              <span class="px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#5F6672] text-[11px] font-semibold">Planned</span>
+              <span class="text-xs text-[#5F6672]">19 Nov – 2 Dec</span>
+              <span class="text-xs text-[#5F6672]">· Goal: <strong class="text-[#2E3440] font-medium">Audit trail + exports</strong></span>
+            </div>
+            <div class="flex items-center gap-4">
+              <span class="text-xs text-[#5F6672]">0 of 6 done</span>
+              <button class="h-7 px-3.5 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold shadow-sm">
+                Start sprint
+              </button>
+              <button class="text-[#8C93A0] hover:text-[#0B0D12]">
+                <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Table Header -->
+          <div class="flex items-center px-3 py-2 text-[11px] font-semibold text-[#8C93A0] uppercase border-b border-[#F1F3F5]">
+            <div class="w-4 mr-3"></div>
+            <div class="w-12 whitespace-nowrap">Type</div>
+            <div class="w-20 whitespace-nowrap">Key</div>
+            <div class="flex-1 whitespace-nowrap">Title</div>
+            <div class="w-28 whitespace-nowrap text-left">Status</div>
+            <div class="w-24 whitespace-nowrap text-left">Priority</div>
+            <div class="w-20 whitespace-nowrap text-center">Assignee</div>
+            <div class="w-20 whitespace-nowrap text-right">Due</div>
+          </div>
+
+          <!-- Sample Issue Rows for Sprint 25 -->
+          <div class="divide-y divide-[#F1F3F5] text-xs">
+            <div class="flex items-center px-3 py-2.5 hover:bg-[#F8F9FA]">
+              <div class="w-4 h-4 rounded-full border border-[#C1C7D0] mr-3"></div>
+              <div class="w-12 text-[#2F7EDA]"><span class="material-symbols-outlined text-[16px]">check_box</span></div>
+              <div class="w-20 font-mono-code text-[#5F6672]">PL-156</div>
+              <div class="flex-1 font-medium text-[#0B0D12] flex items-center gap-2">
+                <span>Configure Prometheus latency alerts</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5F6672] text-[10px]">infra</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#EEF0FB] text-[#4B5FBF] text-[10px]">Core Infra</span>
+              </div>
+              <div class="w-28"><span class="px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#5F6672] font-medium text-[11px]">To Do</span></div>
+              <div class="w-24 text-[#5F6672] font-medium flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">expand_more</span> Low</div>
+              <div class="w-20 flex justify-center"><span class="w-6 h-6 rounded-full bg-[#0C8599] text-white text-[10px] flex items-center justify-center font-bold">AK</span></div>
+              <div class="w-20 text-right text-[#5F6672]">Nov 24</div>
+            </div>
+
+            <div class="flex items-center px-3 py-2.5 hover:bg-[#F8F9FA]">
+              <div class="w-4 h-4 rounded-full border border-[#C1C7D0] mr-3"></div>
+              <div class="w-12 text-[#15AABF]"><span class="material-symbols-outlined text-[16px]">subdirectory_arrow_right</span></div>
+              <div class="w-20 font-mono-code text-[#5F6672]">PL-162</div>
+              <div class="flex-1 font-medium text-[#0B0D12] flex items-center gap-2">
+                <span>GraphQL schema deprecation tags</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5F6672] text-[10px]">api</span>
+              </div>
+              <div class="w-28"><span class="px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#5F6672] font-medium text-[11px]">To Do</span></div>
+              <div class="w-24 text-[#5F6672] font-medium flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">expand_more</span> Low</div>
+              <div class="w-20 flex justify-center"><span class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] flex items-center justify-center font-bold">AY</span></div>
+              <div class="w-20 text-right text-[#5F6672]">Nov 25</div>
+            </div>
+
+            <div class="flex items-center px-3 py-2.5 hover:bg-[#F8F9FA]">
+              <div class="w-4 h-4 rounded-full border border-[#C1C7D0] mr-3"></div>
+              <div class="w-12 text-[#E64980]"><span class="material-symbols-outlined text-[16px]">bug_report</span></div>
+              <div class="w-20 font-mono-code text-[#5F6672]">PL-168</div>
+              <div class="flex-1 font-medium text-[#0B0D12] flex items-center gap-2">
+                <span>OIDC discovery endpoint caching</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5F6672] text-[10px]">auth</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#EEF0FB] text-[#4B5FBF] text-[10px]">SSO revamp</span>
+              </div>
+              <div class="w-28"><span class="px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#5F6672] font-medium text-[11px]">To Do</span></div>
+              <div class="w-24 text-[#2F7EDA] font-medium flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">drag_handle</span> Medium</div>
+              <div class="w-20 flex justify-center"><span class="w-6 h-6 rounded-full bg-[#2B8A3E] text-white text-[10px] flex items-center justify-center font-bold">RM</span></div>
+              <div class="w-20 text-right text-[#5F6672]">Nov 26</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Backlog Card -->
+        <div class="bg-white rounded-2xl border border-[#E8EAED] p-5 shadow-sm">
+          <div class="flex items-center justify-between pb-4 border-b border-[#F1F3F5]">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-[#0B0D12]">Backlog</h2>
+              <span class="px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#5F6672] text-xs font-semibold">2,140 issues</span>
+            </div>
+            <button class="text-[#8C93A0] hover:text-[#0B0D12]">
+              <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+            </button>
+          </div>
+          <div class="py-6 text-center text-xs text-[#5F6672]">
+            2,140 backlog issues ready for sprint planning
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- 24% Black Scrim (Positioned absolutely over entire body, min-height 1024px) -->
+  <div class="absolute inset-0 z-20 pointer-events-auto" style="min-height: 1024px; background-color: rgba(11, 13, 18, 0.24);">
+    
+    <!-- START SPRINT DIALOG: Centred horizontally, top 120px, width 560px -->
+    <div class="mx-auto bg-white rounded-2xl p-6 relative" style="width: 560px; margin-top: 120px; box-shadow: 0 24px 48px rgba(16, 24, 40, 0.18);">
+      
+      <!-- Dialog Header -->
+      <div class="flex items-start justify-between pb-5 border-b border-[#F1F3F5]">
+        <div>
+          <h2 class="text-[18px] font-semibold leading-tight text-[#0B0D12]">Start Sprint 25</h2>
+          <p class="text-[13px] text-[#5F6672] mt-1">Platform · 6 issues planned</p>
+        </div>
+        <!-- Close × Icon Button -->
+        <button class="w-8 h-8 rounded-full flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <!-- Form Body -->
+      <div class="pt-5 flex flex-col gap-4">
+        
+        <!-- Field 1: Sprint name -->
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[13px] font-medium text-[#2E3440]">Sprint name</label>
+          <input 
+            type="text" 
+            value="Sprint 25" 
+            class="h-10 px-3 text-sm text-[#0B0D12] bg-white border border-[#E8EAED] rounded-lg focus:outline-none focus:border-[#2F7EDA]"
+          >
+        </div>
+
+        <!-- Field 2: Goal (optional) -->
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[13px] font-medium text-[#2E3440]">Goal (optional)</label>
+          <textarea 
+            class="h-[72px] p-3 text-sm text-[#0B0D12] bg-white border border-[#E8EAED] rounded-lg resize-none focus:outline-none focus:border-[#2F7EDA]"
+          >Audit trail + exports</textarea>
+        </div>
+
+        <!-- Row: Start date & End date -->
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Start Date -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[13px] font-medium text-[#2E3440]">Start date</label>
+            <div class="relative">
+              <input 
+                type="text" 
+                value="Wed, 19 Nov 2026" 
+                class="w-full h-10 pl-3 pr-10 text-sm text-[#0B0D12] bg-white border border-[#E8EAED] rounded-lg focus:outline-none focus:border-[#2F7EDA]"
+              >
+              <span class="material-symbols-outlined absolute right-3 top-2.5 text-[#5F6672] text-[18px] pointer-events-none">calendar_today</span>
+            </div>
+          </div>
+
+          <!-- End Date -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[13px] font-medium text-[#2E3440]">End date</label>
+            <div class="relative">
+              <input 
+                type="text" 
+                value="Tue, 2 Dec 2026" 
+                class="w-full h-10 pl-3 pr-10 text-sm text-[#0B0D12] bg-white border border-[#E8EAED] rounded-lg focus:outline-none focus:border-[#2F7EDA]"
+              >
+              <span class="material-symbols-outlined absolute right-3 top-2.5 text-[#5F6672] text-[18px] pointer-events-none">calendar_today</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Duration Chips Under Dates -->
+        <div class="flex items-center gap-2 pt-0.5">
+          <button class="h-7 px-3 rounded-full text-xs font-medium text-[#2E3440] bg-white border border-[#E8EAED] hover:bg-[#F8F9FA] transition-colors">
+            1 week
+          </button>
+          <button class="h-7 px-3 rounded-full text-xs font-semibold text-[#1F63B8] bg-[#EAF3FD] border border-[#2F7EDA] transition-colors">
+            2 weeks
+          </button>
+          <button class="h-7 px-3 rounded-full text-xs font-medium text-[#2E3440] bg-white border border-[#E8EAED] hover:bg-[#F8F9FA] transition-colors">
+            3 weeks
+          </button>
+          <button class="h-7 px-3 rounded-full text-xs font-medium text-[#2E3440] bg-white border border-[#E8EAED] hover:bg-[#F8F9FA] transition-colors">
+            Custom
+          </button>
+        </div>
+
+        <!-- Summary Box -->
+        <div class="mt-1 bg-[#F8F9FA] rounded-[10px] p-3 border border-[#F1F3F5] flex items-center justify-between">
+          <!-- Item 1: 6 issues -->
+          <div class="flex items-center gap-2 text-xs font-medium text-[#2E3440]">
+            <span class="material-symbols-outlined text-[16px] text-[#5F6672]">task_alt</span>
+            <span>6 issues</span>
+          </div>
+
+          <div class="w-px h-4 bg-[#E8EAED]"></div>
+
+          <!-- Item 2: 2 unassigned with #F76707 icon -->
+          <div class="flex items-center gap-2 text-xs font-medium text-[#2E3440]">
+            <span class="material-symbols-outlined text-[16px] text-[#F76707]">person_off</span>
+            <span>2 unassigned</span>
+          </div>
+
+          <div class="w-px h-4 bg-[#E8EAED]"></div>
+
+          <!-- Item 3: Ends in 13 days -->
+          <div class="flex items-center gap-2 text-xs font-medium text-[#2E3440]">
+            <span class="material-symbols-outlined text-[16px] text-[#5F6672]">schedule</span>
+            <span>Ends in 13 days</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="mt-6 pt-4 border-t border-[#F1F3F5] flex items-center justify-end gap-3">
+        <!-- Ghost Pill "Cancel" -->
+        <button class="h-9 px-4 rounded-full border border-[#E8EAED] bg-white text-xs font-semibold text-[#2E3440] hover:bg-[#F8F9FA] transition-colors">
+          Cancel
+        </button>
+
+        <!-- Primary Pill "Start sprint" (Gradient #3B8BEB -> #2569C9, white text, 36px) -->
+        <button class="h-9 px-5 rounded-full text-xs font-semibold text-white shadow-sm flex items-center justify-center transition-all hover:brightness-105" style="background: linear-gradient(135deg, #3B8BEB 0%, #2569C9 100%);">
+          Start sprint
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>

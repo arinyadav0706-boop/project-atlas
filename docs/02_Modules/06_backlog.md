@@ -1,7 +1,7 @@
 # Module: Backlog
 
-**Status:** v2.0 (spec ratified) · **Owner:** Founding CTO · **Last Updated:** 2026-07-20
-· **Decisions:** ADR-0009 (rank), ADR-0011 (OCC), ADR-0013 (unified rank + scoped reorder)
+**Status:** v2.1 (Stitch 08 port) · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+· **Decisions:** ADR-0009 (rank), ADR-0011 (OCC), ADR-0013 (unified rank + scoped reorder), ADR-0065 (paging, epic groups, dialogs)
 
 ## Overview
 
@@ -78,6 +78,32 @@ New scopes (e.g. `sprint`) are added without touching existing callers.
 - BR-9 (**Row chips**): backlog rows and sprint rows carry the same epic/component/label chips
   as board cards (`IssueChips`, ADR-0018/0026), capped at three with a `+N`
   overflow so a dense single-line row never grows taller than its neighbours.
+- BR-8 (**amended 2026-12-15, ADR-0065**): the filter now narrows the sprint
+  cards too (07_sprint BR-13), so the same rule covers every section: while a
+  filter is on, **dragging is off everywhere**. The row "⋯" menu and the bulk
+  bar still move issues.
+- BR-10 (**Paging, Stitch 08**): the backlog card reads 25 issues per page
+  (25, 50 or 100 to choose), with the Issues page footer: "Showing 1–25 of
+  2,140", "Show N more" (appends), and page numbers for the pages already
+  reached (keyset paging can only jump to a page whose cursor it has seen).
+- BR-11 (**Group by epic, true counts — supersedes BR-7's grouping read**):
+  `group=EPIC` asks the server for the groups. Each group carries its count
+  under the filter; the first 3 groups with issues carry their first page and
+  are open, the rest are closed and read their first page when opened.
+  - A group shows when it has issues under the filter, **or** its epic is not
+    done (an open epic is a drop target even when empty). Epics oldest first;
+    **No epic** last.
+  - A group pages on its own: the backlog read with `epicId=<id>`, or
+    `noEpic=true` for No epic (a new field of the shared filter, ADR-0065).
+  - Dragging into a group still reassigns the epic (BR-7), unfiltered only
+    (BR-8).
+- BR-12 (**URL state**): the filter and the group live in the page URL, like
+  the Board (05_board BR-13), so a filtered, grouped backlog can be shared and
+  Back restores it.
+- BR-13 (**Bulk bar, Stitch 08b**): selecting rows (in any section) shows the
+  Issues page bulk bar with **Move to sprint** (any open sprint, or Backlog),
+  Assignee, Priority and Delete, all through the bulk-edit endpoint
+  (23_bulk_edit). Selection clears when the filter or group changes.
 
 ## Database
 
@@ -91,6 +117,11 @@ covering index **`issues(projectId, sprintId, rank)`** for the backlog query
 - **`GET /api/projects/{projectId}/backlog`** — keyset-paginated list of
   unscheduled issues ordered by `rank`. Returns `IssueListItemDto[]` + `nextCursor`
   + `canWrite`. Reuses the shared issue card DTO.
+  Takes the shared filter (`IssueFilter`, now including `noEpic=true`),
+  `cursor` and `take`. With **`group=EPIC`** (and no `epicId`/`noEpic`) it
+  returns `groups: BacklogEpicGroupDto[]` (`epicId`, `epicKey`, `title`,
+  `count`, `items` or null when closed, `nextCursor`) and an empty `items`
+  (BR-11, ADR-0065).
 - **`PATCH /api/issues/{issueId}/rank`** with `scope: "backlog"` — reorder within
   the backlog (ADR-0013). Shared endpoint with the Board.
 - **`PATCH /api/issues/{issueId}`** (`sprintId`) — assign to a sprint (activates
@@ -106,6 +137,14 @@ optimistic move + animate-back on server rejection (illegal/lost-race), OCC. A
 **Backlog** tab in the project nav. When Sprint ships, a "Sprint" section header
 appears above the list so dragging an issue into it assigns `sprintId` in one
 motion (BR-4). `VIEWER` sees a read-only list.
+
+**Stitch 08 (2026-12-15, ADR-0065):** the page is a column of cards under the
+shared filter row ("Group: None | Epic" and "+ Create sprint" on the right):
+one card per open sprint (07_sprint UI), then the **Backlog** card (title, a
+count chip, the 06 table: Type, Key, Title, Status, Priority, Assignee, Due;
+"+ Create issue"; the paging footer), then a closed **Completed sprints (n)**
+card that opens the history. 08b adds row checkboxes and the bulk bar; 08c
+splits the Backlog card into epic groups, each with its own count and footer.
 
 ## Acceptance Criteria
 

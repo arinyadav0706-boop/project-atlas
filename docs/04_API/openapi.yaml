@@ -492,6 +492,7 @@ paths:
         - { in: query, name: priority, schema: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] } }
         - { in: query, name: sprintId, schema: { type: string } }
         - { in: query, name: epicId, schema: { type: string } }
+        - { in: query, name: noEpic, schema: { type: boolean }, description: "Only `true` counts: no epic. Ignored when `epicId` is set (ADR-0065)." }
         - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: blocked, schema: { type: boolean } }
@@ -1914,6 +1915,36 @@ paths:
         "409":
           description: Sprint is not ACTIVE
 
+  /sprints/{sprintId}/issues:
+    parameters:
+      - $ref: "#/components/parameters/SprintIdParam"
+    get:
+      tags: [sprints]
+      summary: >
+        One page of a sprint's issues by rank, under the shared issue filter
+        (07_sprint BR-13, ADR-0065). Subtasks excluded. Any org member who can
+        see the project may read it.
+      parameters:
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { in: query, name: openOnly, schema: { type: boolean }, description: "Everything except DONE (the complete dialog's list)." }
+        - { in: query, name: search, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: assigneeId, schema: { type: string } }
+        - { in: query, name: unassigned, schema: { type: boolean } }
+        - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG] } }
+        - { in: query, name: priority, schema: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] } }
+        - { in: query, name: epicId, schema: { type: string } }
+        - { in: query, name: noEpic, schema: { type: boolean } }
+        - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprintIssuePage" }
+        "404": { description: Sprint not found, or in another organization }
+
   /issues/{issueId}/sprint:
     parameters:
       - $ref: "#/components/parameters/IssueIdParam"
@@ -1952,6 +1983,22 @@ paths:
           in: query
           schema: { type: integer, default: 50, maximum: 100 }
           description: Page size (capped at 100)
+        - name: group
+          in: query
+          schema: { type: string, enum: [NONE, EPIC] }
+          description: >
+            EPIC (with no `epicId`/`noEpic`) returns `groups` with true counts
+            under the filter and the first page of the first 3 non-empty groups;
+            `items` is then empty (06_backlog BR-11, ADR-0065).
+        - { in: query, name: epicId, schema: { type: string }, description: "One epic group's page." }
+        - { in: query, name: noEpic, schema: { type: boolean }, description: "The No epic group's page." }
+        - { in: query, name: search, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: assigneeId, schema: { type: string } }
+        - { in: query, name: unassigned, schema: { type: boolean } }
+        - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG] } }
+        - { in: query, name: priority, schema: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] } }
+        - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
       responses:
         "200":
           description: OK
@@ -2244,6 +2291,7 @@ paths:
         - { in: query, name: priority, schema: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] } }
         - { in: query, name: sprintId, schema: { type: string } }
         - { in: query, name: epicId, schema: { type: string } }
+        - { in: query, name: noEpic, schema: { type: boolean }, description: "Only `true` counts: no epic. Ignored when `epicId` is set (ADR-0065)." }
         - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key: `VWP-42` finds keys that start with it, and `42` finds number 42 in any project (22_saved_views BR-15)." }
@@ -3754,6 +3802,24 @@ components:
         doneIssues: { type: integer }
         totalStoryPoints: { type: integer }
         doneStoryPoints: { type: integer }
+        byCategory:
+          type: object
+          description: Issues per status category (the stacked bar, the complete dialog's breakdown; ADR-0065)
+          properties:
+            TODO: { type: integer }
+            IN_PROGRESS: { type: integer }
+            IN_REVIEW: { type: integer }
+            DONE: { type: integer }
+        unassignedOpen: { type: integer, description: Open (not DONE) issues nobody is assigned to }
+
+    SprintIssuePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/IssueCard" }
+        nextCursor: { type: string, nullable: true }
+        total: { type: integer, description: Issues matching the filter in this sprint }
 
     SprintWithProgress:
       allOf:
@@ -4780,6 +4846,26 @@ components:
         canWrite:
           type: boolean
           description: Whether the viewer may drag to reorder (MEMBER/LEAD)
+        total: { type: integer, description: Issues matching the filter across all pages }
+        groups:
+          type: array
+          nullable: true
+          description: Present only for `group=EPIC` (06_backlog BR-11)
+          items: { $ref: "#/components/schemas/BacklogEpicGroup" }
+
+    BacklogEpicGroup:
+      type: object
+      properties:
+        epicId: { type: string, nullable: true, description: null for No epic }
+        epicKey: { type: string, nullable: true }
+        title: { type: string }
+        count: { type: integer, description: Backlog issues in this group under the filter }
+        items:
+          type: array
+          nullable: true
+          description: The first page when the group opens with the page; null when it starts closed
+          items: { $ref: "#/components/schemas/IssueCard" }
+        nextCursor: { type: string, nullable: true }
 
     HomeResponse:
       type: object

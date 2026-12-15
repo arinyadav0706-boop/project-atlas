@@ -71,3 +71,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0062](0062-files-on-comments.md) | Files on comments are issue attachments linked to the comment | Accepted |
 | [0063](0063-watch-an-issue.md) | Watching an issue: participants watch by default and can unwatch | Accepted |
 | [0064](0064-board-swimlanes-and-sort.md) | Board swimlanes and sort | Accepted |
+| [0065](0065-backlog-paging-epic-groups-sprint-dialogs.md) | Backlog paging, epic groups and the sprint dialogs | Accepted |

@@ -1,7 +1,7 @@
 # Module: Sprint
 
-**Status:** v2.0 (MVP spec ratified) · **Owner:** Founding CTO · **Last Updated:** 2026-07-20
-· **Decisions:** ADR-0009 (rank), ADR-0011 (OCC), ADR-0013 (unified rank + scoped reorder), ADR-0014 (sprint assignment + backlog-page section)
+**Status:** v2.4 (Stitch 08/09 port) · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+· **Decisions:** ADR-0009 (rank), ADR-0011 (OCC), ADR-0013 (unified rank + scoped reorder), ADR-0014 (sprint assignment + backlog-page section), ADR-0065 (paging, status split, dialogs)
 
 ## Overview
 
@@ -60,6 +60,30 @@ themselves), follow-up-sprint at close, burndown/velocity.
   (up/down); order is a small integer `position` (ACTIVE always sorts first).
 - **BR-12 (bulk move):** `MEMBER`/`LEAD` may multi-select issues and move them all
   to a sprint or the backlog in one action (each a version-checked move).
+- **BR-7 (amended 2026-12-15, ADR-0065):** progress also carries the count per
+  status **category** (To Do, In Progress, In Review, Done) — the stacked bar
+  and the complete dialog's breakdown — and `unassignedOpen`, the open issues
+  nobody is assigned to (the start dialog). Subtasks stay out (26_subtasks
+  BR-5). A sprint card's progress is always the whole sprint, never the
+  filtered slice.
+- **BR-13 (paged, filtered sections):** the planning read takes the page's
+  filter. Each open sprint returns its first **25** issues under it, by rank,
+  with the filtered `total` and a `nextCursor`. Further pages come from
+  `GET /api/sprints/{sprintId}/issues` (filter, `cursor`, `take` ≤ 100). Reorder
+  and drag follow 06_backlog BR-8: off while a filter is on.
+- **BR-14 (start dialog, Stitch 09a/09c):** name, goal, start and end dates,
+  duration chips (1, 2, 3 weeks, Custom — a chip sets the end date from the
+  start date), and a summary: issues, unassigned open issues, "Ends in N
+  days". If another sprint is active the dialog says so, links to it and
+  cannot submit (BR-1). An end date not after the start is shown inline and
+  blocks submit (BR-2). The UI does not offer Start on a sprint with no
+  issues (Jira's rule); the API still accepts it (SPRINT-1).
+- **BR-15 (complete dialog, Stitch 09b):** shows "x of y issues done", the
+  per-category breakdown, and a choice for the open issues: each `PLANNED`
+  sprint ("n issues already planned") or the Backlog ("n issues · keeps their
+  current order"). "Show n open issues" lists them (the sprint issue read with
+  `openOnly=true`). A note says a completed sprint can't be reopened and done
+  issues stay with it for reports.
 
 ## Database
 
@@ -80,6 +104,9 @@ Reads/writes `Sprint` (existing) and `Issue` (`sprintId`, `rank`, `version`) —
 - **`POST /api/sprints/{sprintId}/start`** — `PLANNED → ACTIVE` (BR-1, BR-2; LEAD).
 - **`POST /api/sprints/{sprintId}/complete`** — `ACTIVE → COMPLETED`, incomplete
   issues → Backlog (BR-3; LEAD).
+- **`GET /api/sprints/{sprintId}/issues`** — one page of the sprint's issues by
+  rank under the shared filter (`cursor`, `take` ≤ 100): `{ items, nextCursor,
+  total }`. Subtasks excluded (BR-13, ADR-0065).
 - **`PATCH /api/issues/{issueId}/sprint`** — move an issue to a sprint or back to the
   Backlog, positioned between neighbours (ADR-0014, BR-6). Body:
   `{ sprintId: string | null, beforeId, afterId, expectedVersion }`.
@@ -132,6 +159,18 @@ any sprint or back to the backlog via the move endpoint — a non-drag path); an
 **star/pin toggle** on the project header (Favorites, ADR-0012). Depends on modules
 **not yet built** and deferred (see Future Scope / tech-debt): global search (⌘K),
 notifications, per-column search/filters, and the burndown chart.
+
+## Stitch 08/09 UI (v2.4, 2026-12-15)
+
+Each open sprint is a card: collapse chevron, name, status pill (Active green,
+Planned grey), dates ("9 Nov – 18 Nov · 3 days left", or "No dates"), the goal,
+and on the right "x of y done" (with the stacked status bar on the active
+sprint), **Complete sprint** (outlined) or **Start sprint** (filled; grey and
+disabled when the sprint is empty), and a "⋯" menu (Edit, Move up/down for
+planned sprints, Delete). The body is the 06 issue table with "+ Create issue"
+and the paging footer; an empty sprint shows a dashed drop zone ("Drag issues
+here to plan Sprint 26"). The panel also carries `backlogIssues`, the
+unfiltered backlog size the complete dialog quotes.
 
 ## Future Scope
 

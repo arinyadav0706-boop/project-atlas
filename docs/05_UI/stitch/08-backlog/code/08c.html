@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 08c — Backlog by epic</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0B0D12;
+      margin: 0;
+      padding: 0;
+      min-height: 1024px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono-key {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* SVG stroke & alignment helpers */
+    .icon {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body class="bg-white min-h-[1024px]">
+<div class="flex w-[1280px] min-w-[1280px] mx-auto min-h-[1024px] bg-white">
+<!-- LEFT 64px ICON RAIL -->
+<aside class="w-16 w-[64px] min-w-[64px] bg-white border-r border-[#E8EAED] flex flex-col items-center py-4 flex-shrink-0">
+<!-- Eagle Logo Tile (solid #2F7EDA) -->
+<a class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white mb-6 shadow-sm" href="#">
+<svg class="w-6 h-6 fill-current" viewbox="0 0 24 24">
+<path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 14.5l-3.5-3.5 1.41-1.41L11 13.67l5.59-5.59L18 9.5l-7 7z" fill="none"></path>
+<path class="hidden" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v2h-2zm0-10h2v8h-2z"></path>
+<!-- Stylized eagle wing icon -->
+<path d="M21.5 5.5C18.8 6.2 15.6 7.4 12 10.5C8.4 7.4 5.2 6.2 2.5 5.5C2.1 5.4 1.8 5.8 2 6.2C3.4 9.8 6.5 15.2 12 18.5C17.5 15.2 20.6 9.8 22 6.2C22.2 5.8 21.9 5.4 21.5 5.5Z"></path>
+</svg>
+</a>
+<!-- Rail Navigation Icons -->
+<div class="flex flex-col items-center space-y-4 w-full">
+<!-- Home -->
+<a class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+<!-- Projects (Active) -->
+<a class="w-10 h-10 rounded-lg flex items-center justify-center bg-[#EAF2FC] text-[#2F7EDA] font-semibold transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<rect height="7" rx="1.5" width="7" x="3" y="3"></rect>
+<rect height="7" rx="1.5" width="7" x="14" y="3"></rect>
+<rect height="7" rx="1.5" width="7" x="14" y="14"></rect>
+<rect height="7" rx="1.5" width="7" x="3" y="14"></rect>
+</svg>
+</a>
+<!-- Inbox / Notifications -->
+<a class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors relative" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+<!-- Tasks / Issues -->
+<a class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+<!-- Timeline / Timesheet -->
+<a class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="9"></circle>
+<path d="M12 7v5l3 3" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+<!-- Analytics / Reports -->
+<a class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+</div>
+<!-- Bottom Settings & User -->
+<div class="mt-auto flex flex-col items-center space-y-4 w-full">
+<a class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="3"></circle>
+<path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+<div class="w-9 h-9 rounded-full bg-[#1F63B8] text-white flex items-center justify-center font-semibold text-xs tracking-wider">
+          AY
+        </div>
+</div>
+</aside>
+<!-- MAIN WORKSPACE CONTENT -->
+<div class="flex-1 flex flex-col min-w-0 bg-white">
+<!-- TOP BAR (Projects / Platform, Search, + Create, Bell, Avatar) -->
+<header class="h-16 h-[64px] min-h-[64px] border-b border-[#E8EAED] flex items-center justify-between px-6 bg-white flex-shrink-0">
+<!-- Breadcrumb -->
+<div class="flex items-center space-x-2 text-sm">
+<a class="text-[#5F6672] hover:text-[#0B0D12]" href="#">Projects</a>
+<span class="text-[#8C919D]">/</span>
+<span class="font-semibold text-[#0B0D12]">Platform</span>
+</div>
+<!-- Right: Search ⌘K, + Create, Bell, User -->
+<div class="flex items-center space-x-4">
+<!-- Search Pill -->
+<div class="relative w-72">
+<span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-[#8C919D]">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<path d="M21 21l-4.35-4.35" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</span>
+<input class="w-full h-9 pl-9 pr-8 text-xs bg-[#F8F9FA] border border-[#E8EAED] rounded-full text-[#0B0D12] placeholder-[#8C919D] focus:outline-none focus:border-[#2F7EDA]" placeholder="Search" readonly="" type="text"/>
+<div class="absolute inset-y-0 right-0 flex items-center pr-2.5 pointer-events-none">
+<span class="text-[10px] bg-white border border-[#E8EAED] text-[#5F6672] px-1.5 py-0.5 rounded shadow-2xs font-medium">⌘K</span>
+</div>
+</div>
+<!-- + Create Button -->
+<button class="h-9 px-4 bg-[#2F7EDA] hover:bg-[#256bbd] text-white rounded-full text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-xs">
+<svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Create</span>
+</button>
+<!-- Bell with Notification Dot -->
+<button class="relative w-9 h-9 rounded-full flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] transition-colors">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E64980] border border-white"></span>
+</button>
+<!-- Avatar -->
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center font-semibold text-xs">
+            AY
+          </div>
+</div>
+</header>
+<!-- PROJECT HEADER (PL chip, Platform, Star, Lead, Avatar stack, + Create issue) -->
+<div class="px-6 pt-5 pb-4 bg-white flex items-center justify-between">
+<div class="flex items-center space-x-3.5">
+<!-- Project Chip -->
+<div class="w-10 h-10 rounded-xl bg-[#EAF2FC] text-[#2F7EDA] font-bold flex items-center justify-center text-sm tracking-wide">
+            PL
+          </div>
+<div>
+<div class="flex items-center space-x-2">
+<h1 class="text-xl font-bold text-[#0B0D12] leading-tight">Platform</h1>
+<button class="text-[#F59F00] hover:text-[#d98200] transition-colors">
+<svg class="w-4 h-4 fill-current" viewbox="0 0 24 24">
+<path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path>
+</svg>
+</button>
+</div>
+<p class="text-xs text-[#5F6672] mt-0.5">Core enterprise microservices · Lead: Arin Yadav</p>
+</div>
+</div>
+<div class="flex items-center space-x-4">
+<!-- Avatar Stack AY PS RM SC AK +4 -->
+<div class="flex items-center -space-x-1.5">
+<div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white ring-1 ring-[#E8EAED]" title="Arin Yadav">AY</div>
+<div class="w-6 h-6 rounded-full bg-[#7950F2] text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white ring-1 ring-[#E8EAED]" title="Priya Sharma">PS</div>
+<div class="w-6 h-6 rounded-full bg-[#2B8A3E] text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white ring-1 ring-[#E8EAED]" title="Rahul Mehta">RM</div>
+<div class="w-6 h-6 rounded-full bg-[#E8590C] text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white ring-1 ring-[#E8EAED]" title="Sarah Chen">SC</div>
+<div class="w-6 h-6 rounded-full bg-[#0C8599] text-white text-[10px] font-semibold flex items-center justify-center border-2 border-white ring-1 ring-[#E8EAED]" title="Anil Kumar">AK</div>
+<div class="w-6 h-6 rounded-full bg-[#F1F3F5] text-[#5F6672] text-[9px] font-bold flex items-center justify-center border-2 border-white ring-1 ring-[#E8EAED]">+4</div>
+</div>
+<!-- + Create issue header button -->
+<button class="h-8 px-3.5 bg-[#2F7EDA] hover:bg-[#256bbd] text-white rounded-full text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-xs">
+<svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Create issue</span>
+</button>
+</div>
+</div>
+<!-- TAB BAR (Underline tabs: Issues, Board, Backlog (ACTIVE), Timeline, Calendar, Reports, Settings) -->
+<div class="px-6 border-b border-[#E8EAED] flex space-x-6 text-xs font-medium">
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors" href="#">Issues</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors" href="#">Board</a>
+<a class="pb-3 text-[#2F7EDA] font-semibold border-b-2 border-[#2F7EDA] flex items-center space-x-1" href="#">
+<span>Backlog</span>
+</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors" href="#">Timeline</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors" href="#">Calendar</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors" href="#">Reports</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors" href="#">Settings</a>
+</div>
+<!-- FILTER ROW (One line, nowrap: Search 200px, Type, Assignee facepile, Priority, Epic, + Filter, Clear | Right: Group: None ▾, + Create sprint) -->
+<div class="px-6 py-3.5 flex items-center justify-between border-b border-[#E8EAED] bg-white">
+<!-- Left filter group -->
+<div class="flex items-center space-x-2 overflow-x-auto py-0.5">
+<!-- Search 200px -->
+<div class="relative w-[200px] flex-shrink-0">
+<span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-[#8C919D]">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<path d="M21 21l-4.35-4.35" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</span>
+<input class="w-full h-8 pl-8 pr-3 text-xs bg-[#F8F9FA] border border-[#E8EAED] rounded-full text-[#0B0D12] placeholder-[#8C919D] focus:outline-none focus:border-[#2F7EDA] whitespace-nowrap" placeholder="Search issues" type="text"/>
+</div>
+<!-- Type ▾ -->
+<button class="h-8 px-3 border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] rounded-full text-xs text-[#2E3440] font-medium flex items-center space-x-1.5 whitespace-nowrap flex-shrink-0">
+<span>Type</span>
+<svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Assignee facepile ▾ -->
+<button class="h-8 px-3 border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] rounded-full text-xs text-[#2E3440] font-medium flex items-center space-x-2 whitespace-nowrap flex-shrink-0">
+<span>Assignee</span>
+<div class="flex items-center -space-x-1">
+<span class="w-4 h-4 rounded-full bg-[#1F63B8] text-white text-[8px] font-bold flex items-center justify-center">A</span>
+<span class="w-4 h-4 rounded-full bg-[#7950F2] text-white text-[8px] font-bold flex items-center justify-center">P</span>
+<span class="w-4 h-4 rounded-full bg-[#2B8A3E] text-white text-[8px] font-bold flex items-center justify-center">R</span>
+<span class="w-4 h-4 rounded-full bg-[#E8590C] text-white text-[8px] font-bold flex items-center justify-center">S</span>
+</div>
+<svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Priority ▾ -->
+<button class="h-8 px-3 border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] rounded-full text-xs text-[#2E3440] font-medium flex items-center space-x-1.5 whitespace-nowrap flex-shrink-0">
+<span>Priority</span>
+<svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Epic ▾ -->
+<button class="h-8 px-3 border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] rounded-full text-xs text-[#2E3440] font-medium flex items-center space-x-1.5 whitespace-nowrap flex-shrink-0">
+<span>Epic</span>
+<svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- + Filter -->
+<button class="h-8 px-3 border border-dashed border-[#C2C6D4] bg-white hover:bg-[#F8F9FA] rounded-full text-xs text-[#5F6672] hover:text-[#0B0D12] font-medium flex items-center space-x-1.5 whitespace-nowrap flex-shrink-0">
+<svg class="w-3 h-3 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Filter</span>
+</button>
+<!-- Clear -->
+<button class="h-8 px-2.5 text-xs text-[#5F6672] hover:text-[#0B0D12] font-medium whitespace-nowrap flex-shrink-0">
+            Clear
+          </button>
+</div>
+<!-- Right group: Group: None ▾ + Create sprint -->
+<div class="flex items-center space-x-3 ml-4 flex-shrink-0">
+<div class="flex items-center space-x-1 text-xs text-[#5F6672] whitespace-nowrap"><span>Group:</span><button class="font-semibold text-[#2F7EDA] flex items-center space-x-1 hover:text-[#256bbd] bg-[#EAF2FC] px-2 py-0.5 rounded-full"><span>Epic</span><svg class="w-3 h-3 text-[#2F7EDA]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>
+<!-- Outlined pill + Create sprint -->
+<button class="h-8 px-3.5 border border-[#2F7EDA] text-[#2F7EDA] hover:bg-[#EAF2FC] rounded-full text-xs font-semibold flex items-center space-x-1.5 transition-colors whitespace-nowrap">
+<svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Create sprint</span>
+</button>
+</div>
+</div>
+<!-- MAIN BACKLOG CONTENT PADDING -->
+<div class="p-6 space-y-4 bg-[#FFFFFF]">
+<!-- CARD 1: Sprint 24 (active) -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-2xs overflow-hidden">
+<!-- Header 56px -->
+<div class="h-14 h-[56px] px-4 flex items-center justify-between border-b border-[#E8EAED] bg-white">
+<div class="flex items-center space-x-3">
+<button class="text-[#5F6672] hover:text-[#0B0D12] p-1">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<h2 class="text-base font-semibold text-[#0B0D12]">Sprint 24</h2>
+<!-- Pill "Active" -->
+<span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EBFBEE] text-[#2B8A3E]">Active</span>
+<span class="text-xs text-[#5F6672]">9 Nov – 18 Nov · 3 days left</span>
+<span class="text-xs text-[#8C919D]">·</span>
+<span class="text-xs text-[#2E3440] font-medium flex items-center space-x-1">
+<span class="text-[#5F6672]">Goal:</span>
+<span>Ship SSO and rate limiting</span>
+</span>
+</div>
+<div class="flex items-center space-x-3.5">
+<!-- Stacked progress 11 of 18 done -->
+<div class="flex items-center space-x-2">
+<span class="text-xs font-medium text-[#2E3440]">11 of 18 done</span>
+<!-- 160px stacked bar -->
+<div class="w-[160px] h-2 bg-[#DEE2E6] rounded-full overflow-hidden flex">
+<!-- Done #40C057 (11/18 = 61%) -->
+<div class="bg-[#40C057] h-full" style="width: 61%" title="Done: 11"></div>
+<!-- In Review #7950F2 (2/18 = 11%) -->
+<div class="bg-[#7950F2] h-full" style="width: 11%" title="In Review: 2"></div>
+<!-- In Progress #2F7EDA (3/18 = 17%) -->
+<div class="bg-[#2F7EDA] h-full" style="width: 17%" title="In Progress: 3"></div>
+<!-- To Do #DEE2E6 (2/18 = 11%) -->
+<div class="bg-[#DEE2E6] h-full" style="width: 11%" title="To Do: 2"></div>
+</div>
+</div>
+<!-- Outlined pill "Complete sprint" -->
+<button class="h-7 px-3 border border-[#E8EAED] hover:bg-[#F8F9FA] text-[#0B0D12] rounded-full text-xs font-medium transition-colors">
+                Complete sprint
+              </button>
+<!-- ⋯ -->
+<button class="w-7 h-7 flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] rounded-full hover:bg-[#F8F9FA]">
+<svg class="w-4 h-4 fill-current" viewbox="0 0 24 24">
+<circle cx="5" cy="12" r="2"></circle>
+<circle cx="12" cy="12" r="2"></circle>
+<circle cx="19" cy="12" r="2"></circle>
+</svg>
+</button>
+</div>
+</div>
+<!-- Column Header Row 40px, #F8F9FA, 12px 600 uppercase #5F6672 -->
+<div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] px-4 flex items-center text-[11px] font-semibold tracking-wider text-[#5F6672] uppercase select-none"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer"></div></div><div class="w-10 flex-shrink-0 whitespace-nowrap">TYPE</div><div class="w-20 flex-shrink-0 whitespace-nowrap">KEY</div><div class="flex-1 min-w-0 pr-4 whitespace-nowrap">TITLE</div><div class="w-28 flex-shrink-0 whitespace-nowrap">STATUS</div><div class="w-24 flex-shrink-0 whitespace-nowrap">PRIORITY</div><div class="w-16 flex-shrink-0 whitespace-nowrap">ASSIGNEE</div><div class="w-16 flex-shrink-0 text-right pr-2 whitespace-nowrap">DUE</div></div>
+<!-- Issue Rows (5 rows 44px) -->
+<div class="divide-y divide-[#E8EAED] bg-white text-xs"><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#E64980]"><span class="material-symbols-outlined text-[18px]">bug_report</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-142</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">SSO redirect loops on Safari</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#FDEDEC] text-[#C2413F] font-medium flex items-center space-x-1 flex-shrink-0"><svg class="w-2.5 h-2.5 stroke-2" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg><span>Blocked by 1</span></span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">auth</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F3F0FF] text-[#6741D9] font-medium flex-shrink-0">SSO revamp</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#C2413F] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 11l7-7 7 7M5 19l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Highest</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#C2413F] font-medium">Nov 12</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-145</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Rate-limit public API tokens</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">security</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">api</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#7950F2] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Priya Sharma">PS</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 18</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-122</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Zero-downtime database migration script</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">infra</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F3F0FF] text-[#6741D9]">In Review</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 18</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-112</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Rotate root TLS wildcard certificates</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">security</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EBFBEE] text-[#2B8A3E]">Done</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 10</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#40C057]"><span class="material-symbols-outlined text-[18px]">bookmark</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-150</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Audit log export to CSV</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">backend</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EEF0FB] text-[#4B5FBF] font-medium flex-shrink-0">Audit Trail</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">To Do</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#2F7EDA] font-medium"><span class="font-bold text-sm leading-none">=</span><span>Medium</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#E8590C] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Sarah Chen">SC</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 22</div></div></div>
+<!-- + Create issue row -->
+<div class="h-10 px-4 flex items-center border-t border-[#E8EAED] bg-white hover:bg-[#F8F9FA] transition-colors cursor-pointer text-xs font-medium text-[#5F6672] hover:text-[#2F7EDA]">
+<button class="flex items-center space-x-2 w-full text-left">
+<svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Create issue</span>
+</button>
+</div>
+<!-- Footer Pager: Showing 1–5 of 18 · Show 13 more · View all → | ‹ 1 2 3 4 › -->
+<div class="h-10 px-4 bg-[#F8F9FA] border-t border-[#E8EAED] flex items-center justify-between text-xs text-[#5F6672]">
+<div class="flex items-center space-x-2">
+<span>Showing 1–5 of 18</span>
+<span>·</span>
+<button class="text-[#2F7EDA] hover:underline font-medium">Show 13 more</button>
+<span>·</span>
+<button class="text-[#2F7EDA] hover:underline font-medium">View all →</button>
+</div>
+<div class="flex items-center space-x-1">
+<button class="w-6 h-6 flex items-center justify-center rounded text-[#8C919D] hover:bg-[#E8EAED]">‹</button>
+<button class="w-6 h-6 flex items-center justify-center rounded bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</button>
+<button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">2</button>
+<button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">3</button>
+<button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">4</button>
+<button class="w-6 h-6 flex items-center justify-center rounded text-[#5F6672] hover:bg-[#E8EAED]">›</button>
+</div>
+</div>
+</div>
+<!-- CARD 2: Sprint 25 (planned) -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-2xs overflow-hidden">
+<!-- Header -->
+<div class="h-14 h-[56px] px-4 flex items-center justify-between border-b border-[#E8EAED] bg-white">
+<div class="flex items-center space-x-3">
+<button class="text-[#5F6672] hover:text-[#0B0D12] p-1">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<h2 class="text-base font-semibold text-[#0B0D12]">Sprint 25</h2>
+<!-- Pill "Planned" -->
+<span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">Planned</span>
+<span class="text-xs text-[#5F6672]">19 Nov – 2 Dec</span>
+<span class="text-xs text-[#8C919D]">·</span>
+<span class="text-xs text-[#2E3440] font-medium flex items-center space-x-1">
+<span class="text-[#5F6672]">Goal:</span>
+<span>Audit trail + exports</span>
+</span>
+</div>
+<div class="flex items-center space-x-3.5">
+<span class="text-xs font-medium text-[#5F6672]">0 of 6 done</span>
+<!-- Solid blue pill "Start sprint" -->
+<button class="h-7 px-3.5 bg-[#2F7EDA] hover:bg-[#256bbd] text-white rounded-full text-xs font-semibold transition-colors">
+                Start sprint
+              </button>
+<!-- ⋯ -->
+<button class="w-7 h-7 flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] rounded-full hover:bg-[#F8F9FA]">
+<svg class="w-4 h-4 fill-current" viewbox="0 0 24 24">
+<circle cx="5" cy="12" r="2"></circle>
+<circle cx="12" cy="12" r="2"></circle>
+<circle cx="19" cy="12" r="2"></circle>
+</svg>
+</button>
+</div>
+</div>
+<!-- Column Header Row -->
+<div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] px-4 flex items-center text-[11px] font-semibold tracking-wider text-[#5F6672] uppercase select-none"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer"></div></div><div class="w-10 flex-shrink-0 whitespace-nowrap">TYPE</div><div class="w-20 flex-shrink-0 whitespace-nowrap">KEY</div><div class="flex-1 min-w-0 pr-4 whitespace-nowrap">TITLE</div><div class="w-28 flex-shrink-0 whitespace-nowrap">STATUS</div><div class="w-24 flex-shrink-0 whitespace-nowrap">PRIORITY</div><div class="w-16 flex-shrink-0 whitespace-nowrap">ASSIGNEE</div><div class="w-16 flex-shrink-0 text-right pr-2 whitespace-nowrap">DUE</div></div>
+<!-- 3 Issue Rows -->
+<div class="divide-y divide-[#E8EAED] bg-white text-xs"><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-156</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Configure Prometheus latency alerts</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">infra</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">To Do</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#5F6672] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Low</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#0C8599] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Anil Kumar">AK</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 24</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#15AABF]"><span class="material-symbols-outlined text-[18px]">subdirectory_arrow_right</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-162</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">GraphQL schema deprecation tags</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">api</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">To Do</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#5F6672] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Low</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 25</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#E64980]"><span class="material-symbols-outlined text-[18px]">bug_report</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-168</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">OIDC discovery endpoint caching</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">auth</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F3F0FF] text-[#6741D9] font-medium flex-shrink-0">SSO revamp</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">To Do</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#2F7EDA] font-medium"><span class="font-bold text-sm leading-none">=</span><span>Medium</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#2B8A3E] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Rahul Mehta">RM</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 26</div></div></div>
+<!-- Footer Pager: Showing 1–3 of 6 · Show 3 more -->
+<div class="h-10 px-4 bg-[#F8F9FA] border-t border-[#E8EAED] flex items-center justify-between text-xs text-[#5F6672]">
+<div class="flex items-center space-x-2">
+<span>Showing 1–3 of 6</span>
+<span>·</span>
+<button class="text-[#2F7EDA] hover:underline font-medium">Show 3 more</button>
+</div>
+</div>
+</div>
+<!-- CARD 3: Sprint 26 (planned, empty) -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-2xs overflow-hidden">
+<!-- Header -->
+<div class="h-14 h-[56px] px-4 flex items-center justify-between border-b border-[#E8EAED] bg-white">
+<div class="flex items-center space-x-3">
+<button class="text-[#5F6672] hover:text-[#0B0D12] p-1">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<h2 class="text-base font-semibold text-[#0B0D12]">Sprint 26</h2>
+<!-- Pill "Planned" -->
+<span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">Planned</span>
+<span class="text-xs text-[#5F6672]">No dates</span>
+</div>
+<div class="flex items-center space-x-3.5">
+<!-- "Start sprint" disabled grey -->
+<button class="h-7 px-3.5 bg-[#F1F3F5] text-[#8C919D] cursor-not-allowed rounded-full text-xs font-semibold" disabled="">
+                Start sprint
+              </button>
+<!-- ⋯ -->
+<button class="w-7 h-7 flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] rounded-full hover:bg-[#F8F9FA]">
+<svg class="w-4 h-4 fill-current" viewbox="0 0 24 24">
+<circle cx="5" cy="12" r="2"></circle>
+<circle cx="12" cy="12" r="2"></circle>
+<circle cx="19" cy="12" r="2"></circle>
+</svg>
+</button>
+</div>
+</div>
+<!-- Body: 72px dashed #C2C6D4 drop zone radius 10 with text "Drag issues here to plan Sprint 26" -->
+<div class="p-4 bg-white">
+<div class="h-[72px] rounded-[10px] border-2 border-dashed border-[#C2C6D4] flex items-center justify-center text-xs font-medium text-[#5F6672] bg-[#F8F9FA]">
+<span class="flex items-center space-x-2">
+<svg class="w-4 h-4 text-[#8C919D]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 14l-7 7m0 0l-7-7m7 7V3" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Drag issues here to plan Sprint 26</span>
+</span>
+</div>
+</div>
+</div>
+<!-- CARD 4: Backlog -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-2xs overflow-hidden"><div class="h-14 h-[56px] px-4 flex items-center justify-between border-b border-[#E8EAED] bg-white"><div class="flex items-center space-x-3"><h2 class="text-base font-semibold text-[#0B0D12]">Backlog</h2><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F1F3F5] text-[#5F6672]">2,140 issues</span></div><div><button class="w-7 h-7 flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] rounded-full hover:bg-[#F8F9FA]"><svg class="w-4 h-4 fill-current" viewbox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button></div></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] flex items-center px-4 cursor-pointer select-none space-x-2.5"><svg class="w-4 h-4 text-[#5F6672] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="bg-[#F3F0FF] text-[#6741D9] rounded-full px-2.5 py-0.5 text-[12px] font-medium inline-flex items-center space-x-1"><span class="material-symbols-outlined text-[14px]">bolt</span><span>SSO revamp</span></span><span class="text-xs text-[#5F6672] font-medium">412</span></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] px-4 flex items-center text-[11px] font-semibold tracking-wider text-[#5F6672] uppercase select-none"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer"></div></div><div class="w-10 flex-shrink-0 whitespace-nowrap">TYPE</div><div class="w-20 flex-shrink-0 whitespace-nowrap">KEY</div><div class="flex-1 min-w-0 pr-4 whitespace-nowrap">TITLE</div><div class="w-28 flex-shrink-0 whitespace-nowrap">STATUS</div><div class="w-24 flex-shrink-0 whitespace-nowrap">PRIORITY</div><div class="w-16 flex-shrink-0 whitespace-nowrap">ASSIGNEE</div><div class="w-16 flex-shrink-0 text-right pr-2 whitespace-nowrap">DUE</div></div><div class="divide-y divide-[#E8EAED] bg-white text-xs"><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#E64980]"><span class="material-symbols-outlined text-[18px]">bug_report</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-142</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">SSO redirect loops on Safari</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#FDEDEC] text-[#C2413F] font-medium flex-shrink-0"><svg class="w-2.5 h-2.5 stroke-2 inline mr-1" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg><span>Blocked by 1</span></span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">auth</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F3F0FF] text-[#6741D9] font-medium flex-shrink-0">SSO revamp</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#C2413F] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 11l7-7 7 7M5 19l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Highest</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#C2413F] font-medium">Nov 12</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#E64980]"><span class="material-symbols-outlined text-[18px]">bug_report</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-168</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">OIDC discovery endpoint caching</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">auth</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F3F0FF] text-[#6741D9] font-medium flex-shrink-0">SSO revamp</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">To Do</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#2F7EDA] font-medium"><span class="font-bold text-sm leading-none">=</span><span>Medium</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#2B8A3E] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Rahul Mehta">RM</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 26</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-171</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">SAML 2.0 metadata parser error handling</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">auth</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F3F0FF] text-[#6741D9] font-medium flex-shrink-0">SSO revamp</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F1F3F5] text-[#2E3440]">To Do</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 27</div></div></div><div class="h-10 px-4 bg-[#F8F9FA] border-t border-b border-[#E8EAED] flex items-center justify-between text-xs text-[#5F6672]"><div class="flex items-center space-x-2"><span>Showing 1–3 of 412</span><span>·</span><button class="text-[#2F7EDA] hover:underline font-medium">Show 25 more</button><span>·</span><button class="text-[#2F7EDA] hover:underline font-medium">View all →</button></div><div class="flex items-center space-x-3"><div class="flex items-center space-x-1 text-[#2E3440] bg-white border border-[#E8EAED] rounded px-2 py-0.5 cursor-pointer"><span>25</span><svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg></div><div class="flex items-center space-x-1"><button class="w-6 h-6 flex items-center justify-center rounded text-[#8C919D] hover:bg-[#E8EAED]">‹</button><button class="w-6 h-6 flex items-center justify-center rounded bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</button><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">2</button><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">3</button><span class="px-1 text-[#8C919D]">…</span><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">138</button><button class="w-6 h-6 flex items-center justify-center rounded text-[#5F6672] hover:bg-[#E8EAED]">›</button></div></div></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] flex items-center px-4 cursor-pointer select-none space-x-2.5"><svg class="w-4 h-4 text-[#5F6672] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="bg-[#F3F0FF] text-[#6741D9] rounded-full px-2.5 py-0.5 text-[12px] font-medium inline-flex items-center space-x-1"><span class="material-symbols-outlined text-[14px]">bolt</span><span>Core Infra</span></span><span class="text-xs text-[#5F6672] font-medium">268</span></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] px-4 flex items-center text-[11px] font-semibold tracking-wider text-[#5F6672] uppercase select-none"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer"></div></div><div class="w-10 flex-shrink-0 whitespace-nowrap">TYPE</div><div class="w-20 flex-shrink-0 whitespace-nowrap">KEY</div><div class="flex-1 min-w-0 pr-4 whitespace-nowrap">TITLE</div><div class="w-28 flex-shrink-0 whitespace-nowrap">STATUS</div><div class="w-24 flex-shrink-0 whitespace-nowrap">PRIORITY</div><div class="w-16 flex-shrink-0 whitespace-nowrap">ASSIGNEE</div><div class="w-16 flex-shrink-0 text-right pr-2 whitespace-nowrap">DUE</div></div><div class="divide-y divide-[#E8EAED] bg-white text-xs"><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-145</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Rate-limit public API tokens</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">security</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">api</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#7950F2] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Priya Sharma">PS</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 18</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-122</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Zero-downtime database migration script</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">infra</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#F3F0FF] text-[#6741D9]">In Review</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Arin Yadav">AY</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 18</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#40C057]"><span class="material-symbols-outlined text-[18px]">bookmark</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-149</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Kafka consumer group lag metric</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">infra</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#EAF3FD] text-[#1F63B8] font-medium flex-shrink-0">Core Infra</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#2F7EDA] font-medium"><span class="font-bold text-sm leading-none">=</span><span>Medium</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#0C8599] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Anil Kumar">AK</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 23</div></div></div><div class="h-10 px-4 bg-[#F8F9FA] border-t border-b border-[#E8EAED] flex items-center justify-between text-xs text-[#5F6672]"><div class="flex items-center space-x-2"><span>Showing 1–3 of 268</span><span>·</span><button class="text-[#2F7EDA] hover:underline font-medium">Show 25 more</button><span>·</span><button class="text-[#2F7EDA] hover:underline font-medium">View all →</button></div><div class="flex items-center space-x-3"><div class="flex items-center space-x-1 text-[#2E3440] bg-white border border-[#E8EAED] rounded px-2 py-0.5 cursor-pointer"><span>25</span><svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg></div><div class="flex items-center space-x-1"><button class="w-6 h-6 flex items-center justify-center rounded text-[#8C919D] hover:bg-[#E8EAED]">‹</button><button class="w-6 h-6 flex items-center justify-center rounded bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</button><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">2</button><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">3</button><span class="px-1 text-[#8C919D]">…</span><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">90</button><button class="w-6 h-6 flex items-center justify-center rounded text-[#5F6672] hover:bg-[#E8EAED]">›</button></div></div></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] flex items-center px-4 cursor-pointer select-none space-x-2.5"><svg class="w-4 h-4 text-[#5F6672] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="bg-[#F3F0FF] text-[#6741D9] rounded-full px-2.5 py-0.5 text-[12px] font-medium inline-flex items-center space-x-1"><span class="material-symbols-outlined text-[14px]">bolt</span><span>Audit Trail</span></span><span class="text-xs text-[#5F6672] font-medium">97</span></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] flex items-center px-4 cursor-pointer select-none space-x-2.5"><svg class="w-4 h-4 text-[#5F6672] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="bg-[#F1F3F5] text-[#5F6672] rounded-full px-2.5 py-0.5 text-[12px] font-medium inline-flex items-center space-x-1"><span>No epic</span></span><span class="text-xs text-[#5F6672] font-medium">1,363</span></div><div class="h-10 h-[40px] bg-[#F8F9FA] border-b border-[#E8EAED] px-4 flex items-center text-[11px] font-semibold tracking-wider text-[#5F6672] uppercase select-none"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer"></div></div><div class="w-10 flex-shrink-0 whitespace-nowrap">TYPE</div><div class="w-20 flex-shrink-0 whitespace-nowrap">KEY</div><div class="flex-1 min-w-0 pr-4 whitespace-nowrap">TITLE</div><div class="w-28 flex-shrink-0 whitespace-nowrap">STATUS</div><div class="w-24 flex-shrink-0 whitespace-nowrap">PRIORITY</div><div class="w-16 flex-shrink-0 whitespace-nowrap">ASSIGNEE</div><div class="w-16 flex-shrink-0 text-right pr-2 whitespace-nowrap">DUE</div></div><div class="divide-y divide-[#E8EAED] bg-white text-xs"><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-138</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">WebSocket reconnect backoff jitter</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">backend</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">api</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#2F7EDA] font-medium"><span class="font-bold text-sm leading-none">=</span><span>Medium</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#2B8A3E] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Rahul Mehta">RM</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 21</div></div><div class="h-11 h-[44px] px-4 flex items-center hover:bg-[#F8F9FA] transition-colors whitespace-nowrap"><div class="w-6 flex-shrink-0 flex items-center"><div class="w-4 h-4 rounded-full border border-[#C2C6D4] bg-white cursor-pointer hover:border-[#2F7EDA]"></div></div><div class="w-10 flex-shrink-0 flex items-center text-[#2F7EDA]"><span class="material-symbols-outlined text-[18px]">check_box</span></div><div class="w-20 flex-shrink-0 mono-key text-[#5F6672] font-medium text-[12px]">PL-158</div><div class="flex-1 min-w-0 pr-4 flex items-center space-x-2 overflow-hidden"><span class="font-medium text-[#0B0D12] truncate">Deadlock detection in billing transaction</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">backend</span><span class="px-1.5 py-0.5 rounded text-[10px] bg-[#F1F3F5] text-[#5F6672] flex-shrink-0">security</span></div><div class="w-28 flex-shrink-0"><span class="px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[#EAF3FD] text-[#1F63B8]">In Progress</span></div><div class="w-24 flex-shrink-0 flex items-center space-x-1 text-[#E8590C] font-medium"><svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 15l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>High</span></div><div class="w-16 flex-shrink-0 flex items-center"><div class="w-6 h-6 rounded-full bg-[#E8590C] text-white text-[10px] font-semibold flex items-center justify-center border border-white" title="Sarah Chen">SC</div></div><div class="w-16 flex-shrink-0 text-right pr-2 text-[#5F6672]">Nov 19</div></div></div><div class="h-10 px-4 bg-[#F8F9FA] border-t border-[#E8EAED] flex items-center justify-between text-xs text-[#5F6672]"><div class="flex items-center space-x-2"><span>Showing 1–2 of 1,363</span><span>·</span><button class="text-[#2F7EDA] hover:underline font-medium">Show 25 more</button><span>·</span><button class="text-[#2F7EDA] hover:underline font-medium">View all →</button></div><div class="flex items-center space-x-3"><div class="flex items-center space-x-1 text-[#2E3440] bg-white border border-[#E8EAED] rounded px-2 py-0.5 cursor-pointer"><span>25</span><svg class="w-3 h-3 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path></svg></div><div class="flex items-center space-x-1"><button class="w-6 h-6 flex items-center justify-center rounded text-[#8C919D] hover:bg-[#E8EAED]">‹</button><button class="w-6 h-6 flex items-center justify-center rounded bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</button><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">2</button><span class="px-1 text-[#8C919D]">…</span><button class="w-6 h-6 flex items-center justify-center rounded hover:bg-[#E8EAED] text-[#2E3440]">682</button><button class="w-6 h-6 flex items-center justify-center rounded text-[#5F6672] hover:bg-[#E8EAED]">›</button></div></div></div></div>
+<!-- ROW 5: Collapsed card "Completed sprints" with count 23 and chevron right -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-2xs h-12 px-4 flex items-center justify-between hover:bg-[#F8F9FA] transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-sm font-semibold text-[#0B0D12]">Completed sprints</span>
+<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[#F1F3F5] text-[#5F6672]">23</span>
+</div>
+<svg class="w-4 h-4 text-[#8C919D]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>
