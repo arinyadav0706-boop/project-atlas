@@ -2,19 +2,20 @@
 export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
-import { CalendarRange } from "lucide-react";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
-import { PageHeader } from "@/shared/components/ui/page-header";
+import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
 import { TimelineView } from "@/features/timeline/components/timeline-view";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { loadPageData } from "@/shared/lib/load-page-data";
 
-// Timeline (28_timeline.md §5, ADR-0047).
+// Timeline (28_timeline.md §5, ADR-0047, Stitch 14 / ADR-0070).
 //
 // The chart itself loads client-side: it depends on the zoom, which is a
 // client concern, and re-rendering the server component on every zoom change
-// would round-trip for something that is pure arithmetic.
+// would round-trip for something that is pure arithmetic. The project header
+// and tabs come from the project layout, as on Board and Issues.
 export default async function ProjectTimelinePage(props: {
   params: Promise<{ projectId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -23,23 +24,22 @@ export default async function ProjectTimelinePage(props: {
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const projects = await ProjectService.list(actor);
+  const [members, fields] = await loadPageData(() =>
+    Promise.all([
+      ProjectService.listMembers(actor, params.projectId),
+      CustomFieldService.filterable(actor),
+    ]),
+  );
 
   return (
-    <>
-      <PageHeader
-        icon={<CalendarRange />}
-        title="Timeline"
-        subtitle="When the work is planned, what blocks what, and where that plan breaks."
-        className="mb-5"
-      />
-      <TimelineView
-        projectId={params.projectId}
-        projects={projects.map((p) => ({ id: p.id, key: p.key, name: p.name }))}
-        currentUserId={actor.userId}
-        initialFilter={parseFilterFromParams(search)}
-      />
-    </>
+    <TimelineView
+      projectId={params.projectId}
+      // The Assignee picker lists this project's people, not the org's.
+      people={members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
+      fields={fields}
+      currentUserId={actor.userId}
+      initialFilter={parseFilterFromParams(search)}
+    />
   );
 }
 
@@ -53,8 +53,8 @@ export default async function ProjectTimelinePage(props: {
  * bars pushing the live ones past the row cap.
  *
  * Set as the initial FILTER rather than injected in the service, so the filter
- * bar visibly reads "Open (not done)" and one click clears it. A default the
- * user cannot see is a default they will misread.
+ * row visibly reads "Open only" and one click clears it. A default the user
+ * cannot see is a default they will misread.
  */
 function parseFilterFromParams(
   params: Record<string, string | string[] | undefined>,

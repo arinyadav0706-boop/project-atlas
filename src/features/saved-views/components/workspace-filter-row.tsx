@@ -176,18 +176,26 @@ export function WorkspaceFilterRow({
   moreFilters,
   moreOpen,
   onMoreOpenChange,
+  after,
+  end,
 }: {
   filter: IssueFilter;
-  sort: SavedViewSortDto;
-  projects: ProjectOption[];
+  /** Omitted on a one-project page (the Timeline): no Sort pill. */
+  sort?: SavedViewSortDto;
+  /** Omitted on a one-project page: no Project pill. */
+  projects?: ProjectOption[];
   people: PersonOption[];
   currentUserId: string;
   onChange: (next: IssueFilter) => void;
-  onSort: (next: SavedViewSortDto) => void;
+  onSort?: (next: SavedViewSortDto) => void;
   /** The panel behind "+ More filters". */
   moreFilters: React.ReactNode;
   moreOpen: boolean;
   onMoreOpenChange: (open: boolean) => void;
+  /** Inline after "+ More filters" (the Timeline's conflict pill). */
+  after?: React.ReactNode;
+  /** Right-aligned controls, after Sort. */
+  end?: React.ReactNode;
 }) {
   const chips = filterChips(filter, people, currentUserId).filter((c) => c.id !== "assignee");
   const assigned = Boolean(filter.assigneeId || filter.unassigned);
@@ -196,7 +204,7 @@ export function WorkspaceFilterRow({
     <div className="flex flex-wrap items-center gap-2">
       <SearchBox value={filter.search ?? ""} onChange={(search) => onChange(search ? { ...filter, search } : without(filter, "search"))} />
 
-      <ProjectPill filter={filter} projects={projects} onChange={onChange} />
+      {projects && <ProjectPill filter={filter} projects={projects} onChange={onChange} />}
 
       {!filter.type && !filter.subtask && <TypePill filter={filter} onChange={onChange} />}
 
@@ -236,27 +244,33 @@ export function WorkspaceFilterRow({
         </PopoverContent>
       </Popover>
 
+      {after}
+
       <div className="flex-1" />
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className={PILL}>
-            Sort: {SORT_TEXT[sort]}
-            <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} className="text-muted-foreground" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {ISSUE_SORTS.map((value) => (
-            <DropdownMenuItem
-              key={value}
-              onSelect={() => onSort(value)}
-              className={cn(value === sort && "font-semibold")}
-            >
-              {SORT_LONG[value]}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {sort && onSort && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className={PILL}>
+              Sort: {SORT_TEXT[sort]}
+              <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} className="text-muted-foreground" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {ISSUE_SORTS.map((value) => (
+              <DropdownMenuItem
+                key={value}
+                onSelect={() => onSort(value)}
+                className={cn(value === sort && "font-semibold")}
+              >
+                {SORT_LONG[value]}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+
+      {end}
     </div>
   );
 }

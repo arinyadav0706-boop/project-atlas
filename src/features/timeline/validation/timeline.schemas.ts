@@ -7,6 +7,8 @@ import { z } from "zod";
 export const MAX_TIMELINE_ROWS = 200;
 /** The tray is a staging area, not a second backlog. */
 export const MAX_UNSCHEDULED_ROWS = 50;
+/** BR-17 — totals past this read as "10,000"; counting further buys nothing. */
+export const TIMELINE_COUNT_CAP = 10_000;
 
 export const timelineZoom = z.enum(["DAY", "WEEK", "MONTH"]);
 

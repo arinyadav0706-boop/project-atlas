@@ -28,16 +28,18 @@ export {
 export type ZoomDto = "DAY" | "WEEK" | "MONTH";
 
 /** Pixels per day at each zoom. The only place the chart's scale is decided. */
+// Week and Month follow Stitch 14/14c: five weeks, or three months, across a
+// ~870px chart.
 export const PX_PER_DAY: Record<ZoomDto, number> = {
   DAY: 44,
-  WEEK: 14,
-  MONTH: 4.5,
+  WEEK: 24,
+  MONTH: 9,
 };
 
 /**
  * The narrowest a bar may be drawn, whatever the zoom says.
  *
- * Without this, a one-day bar is `pxPerDay` wide — 14px at Week, 12px at Month
+ * Without this, a one-day bar is `pxPerDay` wide — 24px at Week, 9px at Month
  * — which is not a control anybody can grab, and too narrow to host resize
  * handles. That is not a rare edge case: an issue with a due date and no start
  * IS one day (BR-3), and that is the overwhelmingly common shape of real data.
@@ -72,7 +74,7 @@ const MIN_DAYS = 14;
  * — a Gantt whose "now" marker is off-screen cannot answer the only question
  * anybody brings to it, which is whether they are behind.
  */
-export function buildAxis(spans: Span[], zoom: ZoomDto, today: Date): Axis {
+export function buildAxis(spans: Span[], zoom: ZoomDto, today: Date, minWidth = 0): Axis {
   const points = [startOfDay(today)];
   for (const s of spans) {
     points.push(s.start, s.end);
@@ -84,11 +86,14 @@ export function buildAxis(spans: Span[], zoom: ZoomDto, today: Date): Axis {
   from = addDays(from, -pad);
   to = addDays(to, pad);
 
+  const pxPerDay = PX_PER_DAY[zoom];
+  // At least two weeks, and at least the visible width: a short plan should
+  // not leave the right of the chart without an axis (Stitch 14d).
+  const minDays = Math.max(MIN_DAYS, Math.ceil(minWidth / pxPerDay));
   const span = daysBetween(from, to) + 1;
-  if (span < MIN_DAYS) to = addDays(from, MIN_DAYS - 1);
+  if (span < minDays) to = addDays(from, minDays - 1);
 
   const days = daysBetween(from, to) + 1;
-  const pxPerDay = PX_PER_DAY[zoom];
   return { from, to, days, pxPerDay, width: days * pxPerDay };
 }
 
@@ -178,13 +183,14 @@ export interface Tick {
   major: boolean;
 }
 
-const MONTH = { month: "short", year: "numeric", timeZone: "UTC" } as const;
+const SHORT_MONTH = { month: "short", timeZone: "UTC" } as const;
+const LONG_MONTH = { month: "long", year: "numeric", timeZone: "UTC" } as const;
 
 /**
- * Gridlines and labels for the axis.
+ * Gridlines and labels for the axis's lowest row.
  *
- * One tick per day is unreadable below day zoom, so each level ticks at the
- * granularity a reader can actually take in: days, week starts, month starts.
+ * One tick per day is unreadable below day zoom, so Week and Month tick at
+ * week starts ("Nov 2", Stitch 14/14c); the month row above names the months.
  */
 export function buildTicks(axis: Axis, zoom: ZoomDto): Tick[] {
   const ticks: Tick[] = [];
@@ -199,21 +205,36 @@ export function buildTicks(axis: Axis, zoom: ZoomDto): Tick[] {
         label: String(day.getUTCDate()),
         major: isWeekStart || isMonthStart,
       });
-    } else if (zoom === "WEEK") {
-      if (isWeekStart || i === 0) {
-        ticks.push({
-          x: i * axis.pxPerDay,
-          label: `${day.getUTCDate()} ${day.toLocaleDateString("en", { month: "short", timeZone: "UTC" })}`,
-          major: isMonthStart,
-        });
-      }
-    } else if (isMonthStart || i === 0) {
+    } else if (isWeekStart) {
       ticks.push({
         x: i * axis.pxPerDay,
-        label: day.toLocaleDateString("en", MONTH),
-        major: true,
+        label: `${day.toLocaleDateString("en", SHORT_MONTH)} ${day.getUTCDate()}`,
+        major: false,
       });
     }
   }
   return ticks;
+}
+
+export interface MonthBand {
+  x: number;
+  width: number;
+  /** "November 2026" — the chart shows it in capitals. */
+  label: string;
+}
+
+/** The month row over the ticks: one band per calendar month on the axis. */
+export function buildMonths(axis: Axis): MonthBand[] {
+  const bands: MonthBand[] = [];
+  for (let i = 0; i < axis.days; i++) {
+    const day = addDays(axis.from, i);
+    if (i === 0 || day.getUTCDate() === 1) {
+      bands.push({ x: i * axis.pxPerDay, width: 0, label: day.toLocaleDateString("en", LONG_MONTH) });
+    }
+  }
+  bands.forEach((band, i) => {
+    const next = bands[i + 1];
+    band.width = (next ? next.x : axis.width) - band.x;
+  });
+  return bands;
 }

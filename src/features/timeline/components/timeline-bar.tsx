@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import {
   barBox,
   daysBetween,
@@ -28,12 +29,25 @@ import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 // the decision made on release is always about the gesture that actually
 // happened.
 
+// Stitch 14: solid by status, Done a quiet green tint (its rail row is struck
+// through), an epic's own dates a violet wash, a roll-up dashed with a lock.
 const STATUS_FILL: Record<string, string> = {
-  TODO: "bg-muted-foreground dark:bg-neutral",
-  IN_PROGRESS: "bg-solid-blue",
-  IN_REVIEW: "bg-solid-violet",
-  DONE: "bg-solid-green",
+  TODO: "bg-muted-foreground dark:bg-neutral text-white shadow-card",
+  IN_PROGRESS: "bg-solid-blue text-white shadow-card",
+  IN_REVIEW: "bg-solid-violet text-white shadow-card",
+  DONE: "border border-solid-green bg-cat-green-tint text-cat-green-ink",
 };
+const EPIC_FILL =
+  "border-[1.5px] border-solid-violet bg-[color-mix(in_srgb,hsl(var(--solid-violet))_30%,transparent)] text-cat-violet-ink font-semibold";
+const ROLLUP_FILL =
+  "border-2 border-dashed border-solid-violet bg-cat-violet-tint text-cat-violet-ink font-semibold";
+
+/** A bar narrower than its key plus padding shows the key just outside it. */
+const keyFits = (key: string, width: number) => width >= key.length * 7 + 18;
+/** Above this there is room for the title after the key. */
+const TITLE_INSIDE_PX = 110;
+
+const DUE_LABEL = { month: "short", day: "numeric", timeZone: "UTC" } as const;
 
 export function TimelineBar({
   row,
@@ -42,11 +56,14 @@ export function TimelineBar({
   canEdit,
   onCommit,
   onSelect,
+  today,
 }: {
   row: TimelineRowDto;
   span: Span;
   axis: Axis;
   canEdit: boolean;
+  /** The chart's one clock, for "Overdue". */
+  today: Date;
   /** Days to shift each edge. Called once, on release. */
   onCommit: (row: TimelineRowDto, startShift: number, endShift: number) => void;
   onSelect: (row: TimelineRowDto) => void;
@@ -145,75 +162,120 @@ export function TimelineBar({
     : span;
   const box = barBox(axis, shown);
 
+  const epic = row.type === "EPIC";
+  const inside = row.rolledUp ? box.width >= 60 : keyFits(row.key, box.width);
+  const label = row.rolledUp
+    ? `${row.title} (Roll-up)`
+    : epic || box.width >= TITLE_INSIDE_PX
+      ? `${row.key} ${row.title}`
+      : row.key;
+  // Late is about the stored plan, not a drag preview, and never about work
+  // that is finished or a span the chart computed.
+  const overdue =
+    !row.rolledUp && row.status !== "DONE" && span.end.getTime() < today.getTime();
+  // What sits to the right of the bar: the key when it does not fit inside,
+  // then the overdue note.
+  const besideX = box.left + box.width + 6;
+
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`${row.key} ${row.title}`}
-      onPointerDown={onPointerDown("move")}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect(row);
-        }
-      }}
-      style={{ left: box.left, width: box.width }}
-      className={cn(
-        "group/bar absolute top-1.5 flex h-6 items-center rounded-md px-1.5 text-micro transition-shadow",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-        row.rolledUp
-          ? // Outlined, not solid — the visible difference between a date
-            // somebody chose and one the chart worked out (BR-6).
-            "border border-dashed border-cat-violet bg-cat-violet-tint text-cat-violet-ink"
-          : cn(STATUS_FILL[row.status] ?? "bg-muted-foreground dark:bg-neutral", "text-white shadow-card"),
-        draggable && "cursor-grab active:cursor-grabbing",
-        preview && "z-20 shadow-pop ring-1 ring-accent",
-        row.status === "DONE" && !row.rolledUp && "opacity-70",
-      )}
-      title={`${row.key} · ${row.title}`}
-    >
-      {/* Resize handles, on EVERY draggable bar.
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`${row.key} ${row.title}`}
+        onPointerDown={onPointerDown("move")}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect(row);
+          }
+        }}
+        style={{ left: box.left, width: box.width }}
+        className={cn(
+          "group/bar absolute top-2 z-10 flex h-6 items-center justify-between gap-1 rounded-md px-2 text-[11px] font-medium transition-shadow",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          row.rolledUp
+            ? ROLLUP_FILL
+            : epic
+              ? EPIC_FILL
+              : (STATUS_FILL[row.status] ?? STATUS_FILL.TODO),
+          draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+          preview && "z-20 shadow-pop ring-1 ring-accent",
+        )}
+        title={`${row.key} · ${row.title}`}
+      >
+        {/* Resize handles, on EVERY draggable bar.
 
-          These used to be gated behind `width > 28`, which read as a sensible
-          guard and was in fact a bug: a one-day bar is 14px at Week and 12px at
-          Month, so on real data — where most issues have a due date and no
-          start (BR-3) — resizing was impossible at every zoom but Day. The
-          floor in `barBox` (MIN_BAR_PX) now guarantees the room, so the gate is
-          gone rather than merely lowered.
+            These used to be gated behind `width > 28`, which read as a sensible
+            guard and was in fact a bug: a one-day bar was 14px at Week and 12px
+            at Month, so on real data — where most issues have a due date and no
+            start (BR-3) — resizing was impossible at every zoom but Day. The
+            floor in `barBox` (MIN_BAR_PX) now guarantees the room, so the gate
+            is gone rather than merely lowered.
 
-          4px wide with a -4px inset so the grab area spills just outside the
-          bar: at these sizes an edge you must hit exactly is an edge you miss. */}
-      {draggable && (
-        <>
-          <span
-            onPointerDown={onPointerDown("start")}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerCancel}
-            className="absolute -left-1 top-0 h-full w-2 cursor-ew-resize rounded-l-md bg-black/0 transition-colors hover:bg-black/25 group-hover/bar:bg-black/15"
-            aria-hidden
-          />
-          <span
-            onPointerDown={onPointerDown("end")}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerCancel}
-            className="absolute -right-1 top-0 h-full w-2 cursor-ew-resize rounded-r-md bg-black/0 transition-colors hover:bg-black/25 group-hover/bar:bg-black/15"
-            aria-hidden
-          />
-        </>
+            A 2px grip shows on hover; the 8px hit area spills just outside the
+            bar, because at these sizes an edge you must hit exactly is an edge
+            you miss. */}
+        {draggable && (
+          <>
+            <span
+              onPointerDown={onPointerDown("start")}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
+              className="absolute -left-1 top-0 flex h-full w-2 cursor-ew-resize items-center justify-center"
+              aria-hidden
+            >
+              <span className="h-3 w-0.5 rounded-full bg-current opacity-0 transition-opacity group-hover/bar:opacity-60" />
+            </span>
+            <span
+              onPointerDown={onPointerDown("end")}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
+              className="absolute -right-1 top-0 flex h-full w-2 cursor-ew-resize items-center justify-center"
+              aria-hidden
+            >
+              <span className="h-3 w-0.5 rounded-full bg-current opacity-0 transition-opacity group-hover/bar:opacity-60" />
+            </span>
+          </>
+        )}
+        {inside && (
+          <span className="min-w-0 truncate">
+            {row.rolledUp ? (
+              label
+            ) : (
+              <>
+                <span className="font-mono">{row.key}</span>
+                {label !== row.key && ` ${row.title}`}
+              </>
+            )}
+          </span>
+        )}
+        {row.blockedBy > 0 && box.width > 140 && (
+          <span className="shrink-0 rounded bg-black/20 px-1 text-[10px]">blocked</span>
+        )}
+        {row.rolledUp && inside && <MaterialSymbol name="lock" size={14} className="shrink-0" />}
+      </div>
+
+      {(!inside || overdue) && (
+        <div
+          style={{ left: besideX }}
+          className="pointer-events-none absolute top-2 z-10 flex h-6 items-center gap-2 whitespace-nowrap text-[11px]"
+          aria-hidden
+        >
+          {!inside && <span className="font-mono font-medium text-foreground">{row.key}</span>}
+          {overdue && (
+            <span className="flex items-center gap-1 font-semibold text-danger-ink">
+              <span className="h-1.5 w-1.5 rounded-full bg-danger-ink motion-safe:animate-pulse" />
+              Overdue ({span.end.toLocaleDateString("en", DUE_LABEL)})
+            </span>
+          )}
+        </div>
       )}
-      <span className="truncate">
-        {box.width > 60 ? row.title : box.width > 28 ? row.key : ""}
-      </span>
-      {row.blockedBy > 0 && box.width > 80 && (
-        <span className="ml-auto shrink-0 rounded bg-black/25 px-1 text-micro">
-          blocked
-        </span>
-      )}
-    </div>
+    </>
   );
 }

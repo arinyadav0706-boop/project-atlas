@@ -39,10 +39,12 @@ The plan asked for browser tests before the restyle; they are in
 
 ### 2. Two true totals (capped counts)
 
-- `scheduledTotal`: how many issues with a due date match the filter, so the
-  rail header and the truncation notice can say "200 of 236". Capped at
+- `scheduledTotal`: how many issues with a due date match the filter, plus
+  the rolled-up epics drawn without one (BR-6), so the rail header and the
+  truncation notice can say "200 of 236" counting what the chart draws. Capped at
   10,000 like every list count (22_saved_views BR-9a).
-- `unscheduledTotal`: how many have no due date, so the tray says
+- `unscheduledTotal`: how many have no due date — less the rolled-up epics,
+  which are drawn and so are not offered in the tray too — so the tray says
   "Unscheduled 12" even when it holds only the first 50.
 - Same where-builder as the rows, in the same request.
 
@@ -63,12 +65,14 @@ already filled in, so only the due date is needed.
 - A month row with a calendar icon over the day or week ticks; sprint bands
   named in a pill: "Sprint 24 · Active".
 - Bars are coloured by status category: To do grey, In progress blue, In
-  review violet, Done green and struck through. An epic with its own dates
+  review violet, Done a green tint with its rail row struck through. An epic with its own dates
   is a violet tint; a rolled-up epic stays dashed, with a lock.
 - A late bar (due before today, not done) has "Overdue (Nov 12)" beside it.
 - A short bar puts its key outside, to the right, instead of squeezing it.
 - The truncation notice is amber, says which 200 are shown, and offers
   Clear filters.
+- The scale follows the design: 24px a day at Week and 9px at Month, with
+  week-start ticks ("Nov 2") under the month row at both.
 
 ## Consequences
 

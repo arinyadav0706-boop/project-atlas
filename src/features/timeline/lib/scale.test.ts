@@ -10,6 +10,7 @@ import {
   isConflict,
   MIN_BAR_PX,
   PX_PER_DAY,
+  buildMonths,
   resolveDrag,
   spanOf,
   startOfDay,
@@ -191,7 +192,7 @@ describe("bar geometry", () => {
 // and every attempt to shrink a one-day bar. The user's hand moved and the app
 // navigated away. Distance decides now; these pin the arithmetic behind it.
 describe("resolving a drag", () => {
-  const WEEK = PX_PER_DAY.WEEK; // 14px per day
+  const WEEK = PX_PER_DAY.WEEK; // 24px per day
   const DAY = PX_PER_DAY.DAY; // 44px per day
 
   it("moves both edges together", () => {
@@ -259,15 +260,32 @@ describe("scheduling conflicts", () => {
   });
 });
 
+describe("filling the visible width", () => {
+  it("stretches a short plan's axis to the width it is shown in", () => {
+    const today = day("2026-08-15");
+    const axis = buildAxis([], "WEEK", today, 1200);
+    expect(axis.width).toBeGreaterThanOrEqual(1200);
+    expect(axis.width - 1200).toBeLessThan(PX_PER_DAY.WEEK);
+  });
+});
+
 describe("axis ticks", () => {
   const today = day("2026-08-15");
   const axis = buildAxis([{ start: day("2026-08-01"), end: day("2026-10-31") }], "MONTH", today);
 
-  it("ticks months at month zoom, not days", () => {
+  it("ticks week starts at month zoom, not days", () => {
     const ticks = buildTicks(axis, "MONTH");
-    // A tick per day at month zoom would be ~90 overlapping labels.
-    expect(ticks.length).toBeLessThan(8);
-    expect(ticks.every((t) => t.major)).toBe(true);
+    // A tick per day at month zoom would be ~130 overlapping labels.
+    expect(ticks.length).toBeLessThan(25);
+    expect(ticks[0]!.label).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+  });
+
+  it("names each month once, edge to edge", () => {
+    const months = buildMonths(axis);
+    expect(months[0]!.x).toBe(0);
+    expect(months.map((m) => m.label)).toContain("September 2026");
+    const last = months[months.length - 1]!;
+    expect(last.x + last.width).toBe(axis.width);
   });
 
   it("ticks every day at day zoom, marking week starts", () => {

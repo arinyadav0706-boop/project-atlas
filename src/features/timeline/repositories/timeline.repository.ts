@@ -76,12 +76,36 @@ export const TimelineRepository = {
     return prisma.issue.findMany({
       where: {
         ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
+        // BR-18: a start with no due date is still unscheduled — a bar needs a
+        // due date (BR-2). Matching `startDate: null` too left those issues
+        // on neither the chart nor the tray.
         dueDate: null,
-        startDate: null,
       },
       select: rowSelect,
       orderBy: [{ rank: "asc" }, { id: "asc" }],
       take,
+    });
+  },
+
+  /**
+   * True totals for "200 of 236" and "Unscheduled 12" (BR-17).
+   *
+   * `take: cap + 1` bounds the work on a huge project; the service clamps the
+   * result to the cap, which is what the response promises.
+   */
+  countByScheduled(
+    projectId: string,
+    filter: IssueFilter,
+    predicates: ResolvedPredicate[],
+    scheduled: boolean,
+    cap: number,
+  ) {
+    return prisma.issue.count({
+      where: {
+        ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
+        dueDate: scheduled ? { not: null } : null,
+      },
+      take: cap + 1,
     });
   },
 

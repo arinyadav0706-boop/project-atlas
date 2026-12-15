@@ -31,11 +31,11 @@ unscheduled tray. Not: auto-rescheduling dependents, critical path, portfolio
 | BR-10 | At most **200 bars**, chosen by **soonest due date** — a rule that is total (every drawn row has a due date) and statable ("the next 200 things due"). Deliberately not "earliest start": the chart *displays* by effective start (`startDate ?? dueDate`), which SQL cannot order by without COALESCE, so selecting on start would make the database's 200 a different set from the one displayed and silently drop rows the chart had decided to draw. The UI says when it truncated. |
 | BR-11 | Rescheduling is version-checked (ADR-0011) and needs the same write access as any issue edit. Moving an issue **never** moves anything else (ADR-0047 §7). |
 | BR-12 | The unscheduled tray lists undated issues, capped at 50. Scheduling one uses **date inputs plus a one-click "This week"**, not drag-from-tray-onto-axis: that gesture needs edge auto-scroll, a drop preview and a separate keyboard path, and none of it is faster than typing a date. Drag-from-tray is a tracked refinement (backlog TL-3), not a claim. |
-| BR-13 | A bar is never drawn narrower than **30px**, whatever the zoom's pixels-per-day says, and resize handles are on **every** draggable bar regardless of width. A one-day bar (BR-3, the shape of most real data) is 14px at Week and 4.5px at Month — unclickable, and with nowhere to put handles, so the only gesture that can turn it into a multi-day bar is unavailable exactly where it is needed. At Month zoom this overstates a one-day bar's width; the row and the tooltip carry the real dates. See ADR-0047 §9. |
+| BR-13 | A bar is never drawn narrower than **30px**, whatever the zoom's pixels-per-day says, and resize handles are on **every** draggable bar regardless of width. A one-day bar (BR-3, the shape of most real data) is 24px at Week and 9px at Month (Stitch 14's scale; 14px and 4.5px before it) — unclickable, and with nowhere to put handles, so the only gesture that can turn it into a multi-day bar is unavailable exactly where it is needed. At Month zoom this overstates a one-day bar's width; the row and the tooltip carry the real dates. See ADR-0047 §9. |
 | BR-14 | When there are rows but no `BLOCKS` links among them, the view says arrows come from Blocks links rather than showing nothing. No arrows and broken arrows look the same on screen. |
 | BR-15 | **A press is a click only if the pointer did not travel** (4px threshold, measured in pixels). A drag that resolves to zero days — shorter than one column at this zoom, or an edge clamped at the one-day minimum — is still a drag: it commits nothing and leaves you on the chart. It must never open the issue. The gesture is recorded in a ref as it happens, not in React state, because the release handler must reason about what the hand did rather than about what has finished rendering. See ADR-0047 §10. |
 | BR-16 | **Rows are grouped under their epic** (ADR-0070 §1). A drawn epic is followed by its drawn children; an issue whose epic is not drawn, or that has none, comes after the groups. Grouping orders the bars the cap chose (BR-10); it never changes which. |
-| BR-17 | **Totals are true and capped** (ADR-0070 §2). The response says how many dated issues match (`scheduledTotal`) and how many are undated (`unscheduledTotal`), each capped at 10,000, so the page can say "200 of 236" and "Unscheduled 12". |
+| BR-17 | **Totals are true and capped** (ADR-0070 §2). The response says how many issues the chart would draw — dated issues plus rolled-up epics (BR-6) — (`scheduledTotal`) and how many are undated and not rolled up (`unscheduledTotal`; a rolled-up epic is drawn, so the tray does not offer it too), each capped at 10,000, so the page can say "200 of 236" and "Unscheduled 12". |
 | BR-18 | **An issue with a start but no due date waits in the tray with its start filled in** (ADR-0070 §3): only the due date is missing. |
 
 ## 3. Database
@@ -75,7 +75,8 @@ Stitch 14 and 14b–14e (ADR-0070; departures UI-62).
 - **Rows** — grouped by epic (BR-16): the epic with an EPIC badge, its
   children indented; type icon, key and title on a fixed rail headed "ISSUE ·
   N items" ("200 OF 236" when capped); the bar on the scrolling right.
-- **Bars** — coloured by status category, struck through when Done, a violet
+- **Bars** — coloured by status category (Done a green tint, its rail row
+  struck through), a violet
   tint for an epic's own dates and dashed with a lock when rolled up (BR-6).
   A late bar has "Overdue (date)" beside it. A short bar's key sits outside.
   Drag the body to shift, the edges to resize; the edge handles are always

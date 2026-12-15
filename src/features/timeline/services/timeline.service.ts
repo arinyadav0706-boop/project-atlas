@@ -9,6 +9,7 @@ import { TimelineRepository } from "@/features/timeline/repositories/timeline.re
 import {
   MAX_TIMELINE_ROWS,
   MAX_UNSCHEDULED_ROWS,
+  TIMELINE_COUNT_CAP,
 } from "@/features/timeline/validation/timeline.schemas";
 import type { ScheduleIssueInput } from "@/features/timeline/validation/timeline.schemas";
 import { isConflict, spanOf, toDayString, unionSpan } from "@/features/timeline/lib/scale";
@@ -43,6 +44,7 @@ function toRow(row: Row, override?: Span | null): TimelineRowDto {
     version: row.version,
     rolledUp: Boolean(override),
     blockedBy: row._count.linksIn,
+    epicId: row.epicId,
   };
 }
 
@@ -57,13 +59,22 @@ export const TimelineService = {
     // what they filtered out. "Subtasks only" says the same thing.
     const wantsEpics = filter.type ? filter.type === "EPIC" : filter.subtask !== "only";
 
-    const [datedPlusOne, unscheduled, sprints, undatedEpics] = await Promise.all([
+    const [
+      datedPlusOne,
+      unscheduled,
+      sprints,
+      undatedEpics,
+      scheduledCount,
+      unscheduledCount,
+    ] = await Promise.all([
       TimelineRepository.datedIssues(projectId, filter, predicates, MAX_TIMELINE_ROWS),
       TimelineRepository.unscheduledIssues(projectId, filter, predicates, MAX_UNSCHEDULED_ROWS),
       TimelineRepository.sprintsWithDates(projectId),
       wantsEpics
         ? TimelineRepository.undatedEpics(projectId, filter, predicates)
         : Promise.resolve([] as Row[]),
+      TimelineRepository.countByScheduled(projectId, filter, predicates, true, TIMELINE_COUNT_CAP),
+      TimelineRepository.countByScheduled(projectId, filter, predicates, false, TIMELINE_COUNT_CAP),
     ]);
 
     // BR-6 — an Epic with no dates of its own spans its children. Epics that DO
@@ -102,9 +113,13 @@ export const TimelineService = {
       conflict: isConflict(spanById.get(l.sourceId) ?? null, spanById.get(l.targetId) ?? null),
     }));
 
+    // A rolled-up epic is drawn (from its children), so it is not also
+    // offered in the tray as if it were missing from the chart.
+    const rolledIds = new Set(rolledRows.map((r) => r.id));
+
     return {
       rows,
-      unscheduled: unscheduled.map((r) => toRow(r)),
+      unscheduled: unscheduled.filter((r) => !rolledIds.has(r.id)).map((r) => toRow(r)),
       sprints: sprints.map((s) => ({
         id: s.id,
         name: s.name,
@@ -115,6 +130,14 @@ export const TimelineService = {
       links,
       conflictCount: links.filter((l) => l.conflict).length,
       truncated,
+      // Rolled-up epics are drawn but carry no due date of their own, so the
+      // dated count misses them; adding them keeps "200 of N" counting the
+      // same things the chart draws.
+      scheduledTotal: Math.min(scheduledCount + rolledRows.length, TIMELINE_COUNT_CAP),
+      unscheduledTotal: Math.min(
+        Math.max(unscheduledCount - rolledRows.length, 0),
+        TIMELINE_COUNT_CAP,
+      ),
       canEdit: canWriteContent(role),
     };
   },

@@ -4489,8 +4489,8 @@ components:
                   two dates already loaded to draw the bars.
         conflictCount: { type: integer }
         truncated: { type: boolean, description: The 200-bar cap bit; the UI says so and points at the filter. }
-        scheduledTotal: { type: integer, description: "Dated issues matching the filter, capped at 10,000 (BR-17)." }
-        unscheduledTotal: { type: integer, description: "Undated issues matching the filter, capped at 10,000 (BR-17)." }
+        scheduledTotal: { type: integer, description: "Issues the chart would draw under the filter (dated issues plus rolled-up epics), capped at 10,000 (BR-17)." }
+        unscheduledTotal: { type: integer, description: "Undated issues matching the filter, less the rolled-up epics already drawn, capped at 10,000 (BR-17)." }
         canEdit: { type: boolean }
 
     IssueLinkType:

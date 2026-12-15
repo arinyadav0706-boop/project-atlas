@@ -10,9 +10,9 @@ import type { TimelineLinkDto } from "@/features/timeline/types/timeline.types";
 // cross rows. `pointer-events-none` throughout: the arrows are annotation, and
 // a line lying across a bar must never eat the drag.
 
-const ROW_H = 36;
+const ROW_H = 40;
 /** Where a bar's vertical centre sits inside its row. */
-const BAR_MID = 15;
+const BAR_MID = 20;
 
 export function DependencyArrows({
   links,
@@ -72,14 +72,14 @@ export function DependencyArrows({
           // Red is reserved for the impossible plan (BR-8): the blocker
           // finishes after the dependent starts. A normal arrow stays quiet —
           // if every arrow shouted, the ones that matter would not.
-          className={p.conflict ? "text-destructive" : "text-muted-foreground/45"}
+          className={p.conflict ? "text-danger-ink" : "text-muted-foreground"}
         >
           <path
             d={p.d}
             fill="none"
             stroke="currentColor"
-            strokeWidth={p.conflict ? 1.75 : 1.25}
-            strokeDasharray={p.conflict ? "4 3" : undefined}
+            strokeWidth={p.conflict ? 1.8 : 1.5}
+            strokeLinejoin="round"
           />
           <polygon
             points={`${p.x2},${p.y2} ${p.x2 - 5},${p.y2 - 3.5} ${p.x2 - 5},${p.y2 + 3.5}`}

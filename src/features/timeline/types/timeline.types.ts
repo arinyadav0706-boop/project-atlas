@@ -31,6 +31,8 @@ export interface TimelineRowDto {
   rolledUp: boolean;
   /** Open blockers — the same count the board badge shows. */
   blockedBy: number;
+  /** The row's epic, so the page can group children under it (BR-16). */
+  epicId: string | null;
 }
 
 /** One `BLOCKS` edge, as the chart needs it (BR-7). */
@@ -69,6 +71,10 @@ export interface TimelineDto {
    * than quietly showing a subset, which is the version people misread.
    */
   truncated: boolean;
+  /** Dated issues matching the filter, capped at 10,000 (BR-17). */
+  scheduledTotal: number;
+  /** Undated issues matching the filter, capped at 10,000 (BR-17). */
+  unscheduledTotal: number;
   /** Whether the viewer may drag anything at all. */
   canEdit: boolean;
 }
