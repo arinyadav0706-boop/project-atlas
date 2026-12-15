@@ -3,6 +3,7 @@ import { handleRoute } from "@/shared/lib/api";
 import { requireActor } from "@/features/authentication/services/actor.service";
 import { BoardService } from "@/features/board/services/board.service";
 import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
+import { parseBoardView, parseLane } from "@/features/board/validation/board.schemas";
 
 type Params = { params: Promise<{ projectId: string; statusId: string }> };
 
@@ -21,7 +22,13 @@ export async function GET(request: NextRequest, props: Params) {
   return handleRoute(async () => {
     const actor = await requireActor();
     const filter = parseIssueFilter(request.nextUrl.searchParams);
-    const takeParam = request.nextUrl.searchParams.get("take");
+    const q = request.nextUrl.searchParams;
+    const takeParam = q.get("take");
+    const { sort, group } = parseBoardView(q);
+    // Page two of a lane's column continues that lane (BR-11).
+    const laneKey = q.get("lane");
+    const lane =
+      laneKey !== null && group !== "NONE" ? { group, key: parseLane(group, laneKey) } : undefined;
     return NextResponse.json(
       await BoardService.getColumnPage(
         actor,
@@ -30,6 +37,7 @@ export async function GET(request: NextRequest, props: Params) {
         filter,
         request.nextUrl.searchParams.get("cursor") ?? undefined,
         takeParam ? Number(takeParam) : undefined,
+        { sort, lane },
       ),
     );
   });

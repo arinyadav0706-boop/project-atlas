@@ -111,8 +111,9 @@ tables.** `rank` is a string fractional key (ADR-0009); index
   }
   BoardLaneDto {
     key: string                     // user id, epic id, priority, or "none"
-    label: string                   // "Unassigned", "No epic", a name, "VWP-12 Title"
+    label: string                   // a name, an epic's title, "Highest", "Unassigned", "No epic"
     avatarUrl: string | null        // assignee lanes
+    issueKey: string | null         // epic lanes: the epic's key
     count: number
     counts: Record<statusId, number>
     columns: BoardColumnDto[] | null   // the first 3 lanes; null = load on open

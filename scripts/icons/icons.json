@@ -57,5 +57,10 @@
  "event:opsz=24",
  "open_in_full:opsz=24",
  "visibility:opsz=24",
- "visibility:fill=1,opsz=24"
+ "visibility:fill=1,opsz=24",
+ "equal:opsz=24",
+ "check_circle:opsz=24",
+ "lock:opsz=24",
+ "arrow_downward:opsz=24",
+ "view_kanban:opsz=24"
 ]

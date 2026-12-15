@@ -15,7 +15,9 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { CreateIssueDialog } from "./create-issue-dialog";
 import { ColumnHeader, IssueGroup, type GroupState } from "./issue-group";
-import { IssueFilterRow, type FilterOptions } from "./issue-filter-row";
+import { ChoiceMenu, IssueFilterRow, type FilterOptions } from "./issue-filter-row";
+import { SORT_LABEL } from "./issue-list-parts";
+import { PROJECT_ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import {
   issueListSearch,
@@ -57,6 +59,12 @@ export interface IssueListData {
 }
 
 const SEARCH_DELAY_MS = 300;
+
+const GROUP_CHOICES = [
+  { value: "status", short: "Status" },
+  { value: "none", short: "None" },
+] as const;
+const SORT_CHOICES = PROJECT_ISSUE_SORTS.map((value) => ({ value, ...SORT_LABEL[value] }));
 const ALL = "all";
 
 const keyOf = (group: { statusId: string | null }) => group.statusId ?? ALL;
@@ -323,6 +331,22 @@ export function IssuesView({
           setSearch("");
           navigate({ ...query, filter: {}, statusId: undefined });
         }}
+        trailing={
+          <>
+            <ChoiceMenu
+              label="Group"
+              value={query.group}
+              choices={GROUP_CHOICES}
+              onChange={(group) => navigate({ ...query, group })}
+            />
+            <ChoiceMenu
+              label="Sort"
+              value={query.sort}
+              choices={SORT_CHOICES}
+              onChange={(sort) => navigate({ ...query, sort })}
+            />
+          </>
+        }
       />
 
       <div className="px-4 md:px-8" aria-busy={navigating}>

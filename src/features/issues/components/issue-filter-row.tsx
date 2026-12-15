@@ -20,19 +20,17 @@ import {
   PILL,
   PRIORITIES,
   PRIORITY_META,
-  SORT_LABEL,
   TYPE_META,
   TypeIcon,
   statusPillClass,
 } from "./issue-list-parts";
 import { MAX_ISSUE_SEARCH_LENGTH, type IssueFilter } from "@/features/issues/types/issue-filter.types";
-import { PROJECT_ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
-import type { IssueListQuery } from "@/features/issues/lib/issue-list-url";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
 // Stitch 06's filter row. The four common facets are always-visible pills;
 // every value in force shows as its own blue chip with a ×, as 06c draws it;
-// the rarer facets live under "+ Filter". Group and Sort sit flush right.
+// the rarer facets live under "+ Filter". Group and Sort sit flush right,
+// passed in by the page (the Board, Stitch 07, offers different ones).
 
 export interface FilterOptions {
   statuses: WorkflowStatusDto[];
@@ -47,20 +45,29 @@ const DUE_LABEL = { OVERDUE: "Overdue", THIS_WEEK: "Due this week", NONE: "No du
 
 const MENU_LIST = "max-h-72 overflow-y-auto";
 
-export function IssueFilterRow({
+/** What the row reads and writes: the filter, and one status ("View all"). */
+export interface FilterRowQuery {
+  filter: IssueFilter;
+  statusId?: string;
+}
+
+export function IssueFilterRow<Q extends FilterRowQuery>({
   query,
   options,
   search,
   onSearch,
   onChange,
   onClear,
+  trailing,
 }: {
-  query: IssueListQuery;
+  query: Q;
   options: FilterOptions;
   search: string;
   onSearch: (text: string) => void;
-  onChange: (next: IssueListQuery) => void;
+  onChange: (next: Q) => void;
   onClear: () => void;
+  /** Group and Sort, flush right; each page brings its own choices. */
+  trailing?: React.ReactNode;
 }) {
   const { filter } = query;
   const setFilter = (patch: Partial<IssueFilter>) => {
@@ -367,41 +374,49 @@ export function IssueFilterRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-foreground-soft">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" className={cn(PILL, "px-2.5")}>
-              <span className="text-muted-foreground">Group:</span>
-              <span className="font-medium">{query.group === "status" ? "Status" : "None"}</span>
-              <Caret />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onChange({ ...query, group: "status" })}>Status</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onChange({ ...query, group: "none" })}>None</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" className={cn(PILL, "px-2.5")}>
-              <span className="text-muted-foreground">Sort:</span>
-              <span className="font-medium">{SORT_LABEL[query.sort].short}</span>
-              <Caret />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {PROJECT_ISSUE_SORTS.map((sort) => (
-              <DropdownMenuItem
-                key={sort}
-                onSelect={() => onChange({ ...query, sort })}
-                className={cn(sort === query.sort && "font-semibold")}
-              >
-                {SORT_LABEL[sort].long}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {trailing}
       </div>
     </div>
+  );
+}
+
+/**
+ * Stitch 06 and 07's "Group: Status" and "Sort: Rank" pills, each a menu.
+ * The Issues page and the Board offer different choices in the same control.
+ */
+export function ChoiceMenu<T extends string>({
+  label,
+  value,
+  choices,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  choices: readonly { value: T; short: string; long?: string }[];
+  onChange: (value: T) => void;
+}) {
+  const current = choices.find((c) => c.value === value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={cn(PILL, "px-2.5")}>
+          <span className="text-muted-foreground">{label}:</span>
+          <span className="font-medium">{current?.short ?? value}</span>
+          <Caret />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {choices.map((choice) => (
+          <DropdownMenuItem
+            key={choice.value}
+            onSelect={() => onChange(choice.value)}
+            className={cn(choice.value === value && "font-semibold")}
+          >
+            {choice.long ?? choice.short}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

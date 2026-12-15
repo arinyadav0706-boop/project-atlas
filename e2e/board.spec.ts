@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { DEMO_USERS, signInAs } from "./support/session";
+import { createProject } from "./support/project";
 
 // The board — the page the whole team leaves open all day, and the one that had
 // NO end-to-end coverage at all when it was redesigned.
@@ -89,10 +90,15 @@ test("a card dragged to another column stays there after a reload", async ({ pag
   const card = cards(todo).first();
   const title = (await card.innerText()).trim();
 
+  const saved = page.waitForResponse(
+    (r) => r.url().includes("/rank") && r.request().method() === "PATCH",
+  );
   await pointerDrag(page, card, inProgress);
 
   // Optimistic first…
   await expect(inProgress.getByText(title, { exact: true })).toBeVisible({ timeout: 15000 });
+  // A reload before the write lands would cancel it.
+  expect((await saved).ok()).toBeTruthy();
   // …then persisted. A reload is the only assertion that separates "the UI
   // moved it" from "the server accepted it", and the optimistic layout makes
   // the first one true either way.
@@ -106,21 +112,20 @@ test("a filter narrows the columns and shows a removable chip", async ({ page })
   await signInAs(page, DEMO_USERS.lead);
   await openBoard(page);
 
-  await page.getByRole("button", { name: "Filters" }).click();
-  await page.getByLabel("Type", { exact: true }).click();
-  await page.getByRole("option", { name: /^bug$/i }).click();
-  await page.getByRole("button", { name: /^done$/i }).click();
+  // Stitch 07's filter row: the Type pill is a menu, and the choice is a chip
+  // and a URL (05_board BR-13).
+  await page.getByRole("button", { name: "Type", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Bug" }).click();
+  await expect(page).toHaveURL(/type=BUG/);
 
   // The chip is what tells the reader WHY the board is emptier than they left
-  // it — the failure mode of every filter that only shows a count. Asserted via
-  // its remove button, which is unique; the word "Bug" also appears inside the
-  // panel's own Type control.
-  const chipRemove = page.getByRole("button", { name: /remove the type filter/i });
+  // it — the failure mode of every filter that only shows a count.
+  const chipRemove = page.getByRole("button", { name: "Remove Type: Bug" });
   await expect(chipRemove).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText("Type:")).toBeVisible();
 
   await chipRemove.click();
   await expect(chipRemove).toBeHidden({ timeout: 15000 });
+  await expect(page).not.toHaveURL(/type=/);
 });
 
 test("searching narrows the board and clearing restores it", async ({ page }) => {
@@ -136,7 +141,7 @@ test("searching narrows the board and clearing restores it", async ({ page }) =>
   expect(before).toBeGreaterThan(0);
 
   // By role, which ignores the hidden copy Next keeps while a page streams in.
-  const search = page.getByRole("textbox", { name: "Search board cards" });
+  const search = page.getByRole("searchbox", { name: "Search issues" });
   await search.fill("zzz-matches-nothing");
   await expect.poll(total, { timeout: 20000 }).toBe(0);
 
@@ -164,4 +169,97 @@ test("a lead's cards ARE marked draggable — the control for the viewer case", 
   await signInAs(page, DEMO_USERS.lead);
   await openBoard(page);
   expect(await page.locator("[aria-roledescription]").count()).toBeGreaterThan(0);
+});
+
+test("grouping by assignee draws a lane per person, and the URL keeps it", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  await openBoard(page);
+
+  await page.getByRole("button", { name: /^Group:/ }).click();
+  await page.getByRole("menuitem", { name: "Assignee" }).click();
+  await expect(page).toHaveURL(/group=ASSIGNEE/);
+  // ADR-0064: one lane per value, each a disclosure with its own count.
+  const lanes = page.getByRole("region", { name: / lane$/ });
+  await expect(lanes.first()).toBeVisible({ timeout: 20000 });
+  await expect(lanes.first().getByRole("button", { expanded: true })).toBeVisible();
+
+  // BR-13: the grouping is the URL, so a reload keeps it.
+  await page.reload();
+  await expect(lanes.first()).toBeVisible({ timeout: 20000 });
+
+  await page.getByRole("button", { name: /^Group:/ }).click();
+  await page.getByRole("menuitem", { name: "None" }).click();
+  await expect(page).not.toHaveURL(/group=/);
+  await expect(columns(page)).toHaveCount(4, { timeout: 20000 });
+  await expect(lanes).toHaveCount(0);
+});
+
+async function projectWithCard(page: Page, name: string) {
+  const projectId = await createProject(page, name);
+  const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `${name} card`, priority: "MEDIUM" },
+  });
+  expect(res.status()).toBe(201);
+  return projectId;
+}
+
+test("under another sort a card still changes column, and it sticks", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const name = `Sorted ${Date.now()}`;
+  const projectId = await projectWithCard(page, name);
+  await page.goto(`/projects/${projectId}/board?sort=PRIORITY_DESC`);
+  await expect(column(page, "To Do").getByText(`${name} card`)).toBeVisible({ timeout: 20000 });
+
+  // BR-10: a status change through the transition write, rank untouched.
+  const saved = page.waitForResponse(
+    (r) => r.url().includes("/transition") && r.request().method() === "POST",
+  );
+  await pointerDrag(page, cards(column(page, "To Do")).first(), column(page, "In Progress"));
+  await expect(column(page, "In Progress").getByText(`${name} card`)).toBeVisible({
+    timeout: 15000,
+  });
+  expect((await saved).ok()).toBeTruthy();
+  await page.reload();
+  await expect(column(page, "In Progress").getByText(`${name} card`)).toBeVisible({
+    timeout: 20000,
+  });
+});
+
+test("an enforced workflow veils the columns a card can't reach", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const name = `Veiled ${Date.now()}`;
+  const projectId = await projectWithCard(page, name);
+  const workflow = (await (await page.request.get(`/api/projects/${projectId}/statuses`)).json()) as {
+    statuses: { id: string; name: string }[];
+  };
+  const id = (status: string) => workflow.statuses.find((s) => s.name === status)!.id;
+  // To Do may only go to In Progress (30_workflow BR-10).
+  const put = await page.request.put(`/api/projects/${projectId}/transitions`, {
+    data: {
+      enforce: true,
+      transitions: [{ fromStatusId: id("To Do"), toStatusId: id("In Progress") }],
+    },
+  });
+  expect(put.ok()).toBeTruthy();
+
+  await page.goto(`/projects/${projectId}/board`);
+  const card = cards(column(page, "To Do")).first();
+  await expect(card).toBeVisible({ timeout: 20000 });
+  const from = await card.boundingBox();
+  const done = await column(page, "Done").boundingBox();
+  if (!from || !done) throw new Error("board not on screen");
+  await page.mouse.move(from.x + from.width / 2, from.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + 20, { steps: 5 });
+  await page.mouse.move(done.x + done.width / 2, done.y + 120, { steps: 12 });
+
+  // BR-12: Done is veiled while the card is in the air; In Progress isn't.
+  await expect(page.getByText("Can't move To Do → Done")).toBeVisible();
+  await expect(page.getByText("Move to In Progress first").first()).toBeVisible();
+  await expect(page.getByText("Can't move To Do → In Progress")).toHaveCount(0);
+  await page.mouse.up();
+
+  // Dropping on a veiled column changes nothing.
+  await page.reload();
+  await expect(column(page, "To Do").getByText(`${name} card`)).toBeVisible({ timeout: 20000 });
 });

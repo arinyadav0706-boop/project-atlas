@@ -72,8 +72,11 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await expect(page.getByText("frontend").first()).toBeVisible();
 
   // The label filter control narrows the board; the labeled card stays.
-  await page.getByRole("button", { name: "Filters" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "frontend", exact: true }).click();
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Labels" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "frontend" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByText(title)).toBeVisible({ timeout: 15000 });
+  await expect(page).toHaveURL(/labelIds=/);
+  // By role, which ignores the hidden copy Next keeps while the page streams in.
+  await expect(page.getByRole("link", { name: title })).toBeVisible({ timeout: 15000 });
 });

@@ -46,18 +46,28 @@ it("200 with an empty filter when no query params are given", async () => {
   } as never);
   const res = await GET(req(), params);
   expect(res.status).toBe(200);
-  expect(svc.getBoard).toHaveBeenCalledWith(actor, "proj-1", {});
+  expect(svc.getBoard).toHaveBeenCalledWith(actor, "proj-1", {}, { sort: "RANK", group: "NONE" });
 });
 
 it("parses BoardFilter fields from the query string (assignee/type + repeated labelIds)", async () => {
   actorMock.mockResolvedValue(actor);
   svc.getBoard.mockResolvedValue({} as never);
   await GET(req("?assigneeId=u-9&type=BUG&labelIds=l1&labelIds=l2"), params);
-  expect(svc.getBoard).toHaveBeenCalledWith(actor, "proj-1", {
-    assigneeId: "u-9",
-    type: "BUG",
-    labelIds: ["l1", "l2"],
-  });
+  expect(svc.getBoard).toHaveBeenCalledWith(
+    actor,
+    "proj-1",
+    { assigneeId: "u-9", type: "BUG", labelIds: ["l1", "l2"] },
+    { sort: "RANK", group: "NONE" },
+  );
+});
+
+it("passes sort and group through, and falls back on unknown values (BR-10, BR-11)", async () => {
+  actorMock.mockResolvedValue(actor);
+  svc.getBoard.mockResolvedValue({} as never);
+  await GET(req("?sort=PRIORITY_DESC&group=EPIC"), params);
+  expect(svc.getBoard).toHaveBeenLastCalledWith(actor, "proj-1", {}, { sort: "PRIORITY_DESC", group: "EPIC" });
+  await GET(req("?sort=KEY_ASC&group=SPRINT"), params);
+  expect(svc.getBoard).toHaveBeenLastCalledWith(actor, "proj-1", {}, { sort: "RANK", group: "NONE" });
 });
 
 it("422 on an invalid filter enum value", async () => {

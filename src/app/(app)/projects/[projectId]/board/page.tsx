@@ -7,26 +7,41 @@ import { ComponentService } from "@/features/components/services/component.servi
 import { IssueService } from "@/features/issues/services/issue.service";
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { BoardView } from "@/features/board/components/board-view";
+import { readBoardQuery } from "@/features/board/lib/board-url";
 import { loadPageData } from "@/shared/lib/load-page-data";
+
+// The project board (05_board, Stitch 07). Rendered from the URL (BR-13):
+// every filter, sort and group change is a navigation, so the server renders
+// the board and the client only pages columns, opens lanes and drags.
 
 export default async function ProjectBoardPage(props: {
   params: Promise<{ projectId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await props.params;
+  const [params, raw] = await Promise.all([props.params, props.searchParams]);
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  // Unfiltered board (project-level, ADR-0008) + the member list for the
-  // assignee filter, fetched in parallel.
-  const [board, members, labels, components, epics, sprints] = await loadPageData(() =>
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      search.append(key, v);
+    }
+  }
+  const query = readBoardQuery(search);
+
+  const [project, board, members, labels, components, epics, sprints] = await loadPageData(() =>
     Promise.all([
-      BoardService.getBoard(actor, params.projectId, {}),
+      ProjectService.get(actor, params.projectId),
+      BoardService.getBoard(actor, params.projectId, query.filter, {
+        sort: query.sort,
+        group: query.group,
+      }),
       ProjectService.listMembers(actor, params.projectId),
       LabelService.list(actor),
       ComponentService.list(actor, params.projectId),
       IssueService.listEpics(actor, params.projectId),
-      // Feeds the Sprint filter control (FUT-4). A kanban project returns none
-      // and the control simply doesn't render.
+      // A kanban project has no sprints, and the Sprint facet stays empty.
       SprintService.list(actor, params.projectId),
     ]),
   );
@@ -34,12 +49,18 @@ export default async function ProjectBoardPage(props: {
   return (
     <BoardView
       projectId={params.projectId}
-      initialBoard={board}
-      members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-      labels={labels.items}
-      components={components.items.map((c) => ({ id: c.id, name: c.name }))}
-      epics={epics}
-      sprints={sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }))}
+      projectName={project.name}
+      query={query}
+      board={board}
+      options={{
+        statuses: board.columns.map((c) => c.status),
+        members: members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl })),
+        labels: labels.items.map((l) => ({ id: l.id, name: l.name })),
+        components: components.items.map((c) => ({ id: c.id, name: c.name })),
+        epics,
+        sprints: sprints.map((s) => ({ id: s.id, name: s.name, status: s.status })),
+      }}
+      thisYear={new Date().getFullYear()}
     />
   );
 }

@@ -4719,11 +4719,12 @@ components:
 
     BoardLane:
       type: object
-      required: [key, label, avatarUrl, count, counts, columns]
+      required: [key, label, avatarUrl, issueKey, count, counts, columns]
       properties:
         key: { type: string, description: 'A user id, an epic id, a priority, or "none"' }
         label: { type: string }
         avatarUrl: { type: string, nullable: true }
+        issueKey: { type: string, nullable: true, description: "The epic's key, for an epic lane" }
         count: { type: integer }
         counts:
           type: object

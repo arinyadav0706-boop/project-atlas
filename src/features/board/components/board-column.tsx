@@ -1,114 +1,176 @@
 "use client";
 
+import { Fragment } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import { StatusSwatch } from "@/features/workflow/components/status-swatch";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { statusPillClass } from "@/features/issues/components/issue-list-parts";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
-import { BoardCard } from "./board-card";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import { BoardCard } from "./board-card";
 
-// One status column.
+// One status column, from Stitch 07: a grey well, the status pill and count
+// (no actions on the header), the cards, "+ Create issue", and a footer that
+// says how many of the column are loaded.
 //
-// It is a droppable so a card can land on an EMPTY column (where there is no
-// card to drop onto), and a SortableContext so cards reorder within it.
-//
-// The column owns its own scrolling. Previously the whole board scrolled as one
-// document, so a long To Do column pushed every other column's cards off screen
-// and you scrolled past 40 cards you did not care about to see whether Done had
-// anything in it. Now each column scrolls independently inside a fixed-height
-// board — which is what Jira, ClickUp, Linear and Trello all do, for this
-// reason.
+// A droppable, so a card can land on an empty column, and a SortableContext,
+// so cards reorder inside it. On the plain board the column scrolls on its
+// own inside a board that fills the screen: a long To Do must not push Done
+// off the page. In a swimlane it grows to a cap and then scrolls.
 
-const NUMBERS = new Intl.NumberFormat();
+const NUMBERS = new Intl.NumberFormat("en-US");
+
+/** Why a dragged card can't land here (05_board BR-12). */
+export interface BlockedDrop {
+  from: string;
+  to: string;
+  allowed: string[];
+}
 
 export function BoardColumn({
+  droppableId,
+  label,
   status,
   items,
   count,
   canWrite,
+  pageSize,
   hasMore,
   loadingMore = false,
   onLoadMore,
+  onCreate,
+  showHeader = true,
+  inLane = false,
+  blocked = null,
+  dropping = false,
+  dropBefore = null,
+  hideEpic = false,
+  thisYear,
 }: {
+  droppableId: string;
+  /** The region's name: "To Do column", plus the lane in a swimlane. */
+  label: string;
   status: WorkflowStatusDto;
   items: IssueListItemDto[];
-  /** Live total under the active filter — may exceed what is loaded. */
+  /** Live total under the filter; may exceed what is loaded. */
   count: number;
   canWrite: boolean;
+  pageSize: number;
   hasMore: boolean;
   loadingMore?: boolean;
   onLoadMore: () => void;
+  onCreate?: () => void;
+  showHeader?: boolean;
+  inLane?: boolean;
+  blocked?: BlockedDrop | null;
+  /** The dragged card is over this column, which accepts it. */
+  dropping?: boolean;
+  /** The card the drop would land before; the slot is drawn there. */
+  dropBefore?: string | null;
+  /** In an epic's lane every card has that epic; the chip says nothing. */
+  hideEpic?: boolean;
+  thisYear: number;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: columnDroppableId(status.id) });
+  const { setNodeRef } = useDroppable({ id: droppableId });
+  const remaining = Math.max(count - items.length, 0);
 
   return (
     <section
-      aria-label={`${status.name} column`}
-      className="flex h-full min-h-0 min-w-0 flex-col rounded-panel border border-border bg-surface-sunken"
+      aria-label={label}
+      className={cn(
+        "relative flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden rounded-[12px] border border-border bg-surface-sunken p-2",
+        inLane ? "max-h-[560px]" : "h-full",
+      )}
     >
-      {/* Sticky within the column, not within the page: scroll a column of 200
-          cards and you must still be able to see which column it is. */}
-      <header className="flex h-col-head shrink-0 items-center gap-2 border-b border-border-subtle px-3">
-        <StatusSwatch color={status.color} />
-        <h2 className="min-w-0 truncate text-label uppercase tracking-wide text-muted-foreground">
-          {status.name}
-        </h2>
-        <span className="ml-auto shrink-0 rounded-chip bg-muted px-1.5 text-meta font-medium tabular-nums text-muted-foreground">
-          {NUMBERS.format(count)}
-        </span>
-      </header>
+      {showHeader && (
+        <header className="flex h-10 shrink-0 items-center gap-2 px-2">
+          <h2 className={cn("truncate rounded-[6px] px-2 py-0.5 text-xs font-semibold", statusPillClass(status.color))}>
+            {status.name}
+          </h2>
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">
+            {NUMBERS.format(count)}
+          </span>
+        </header>
+      )}
 
       <div
         ref={setNodeRef}
-        className={cn(
-          "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 transition-colors",
-          isOver && "bg-accent/[0.07] ring-1 ring-inset ring-accent/40",
-        )}
+        className={cn("flex min-h-12 flex-col gap-2 overflow-y-auto", !inLane && "min-h-0 flex-1")}
       >
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           {items.map((item) => (
-            <BoardCard key={item.id} item={item} canWrite={canWrite} />
+            <Fragment key={item.id}>
+              {dropping && dropBefore === item.id && <DropSlot />}
+              <BoardCard item={item} canWrite={canWrite} thisYear={thisYear} hideEpic={hideEpic} />
+            </Fragment>
           ))}
         </SortableContext>
 
-        {items.length === 0 && (
-          <p className="px-1 py-8 text-center text-meta text-muted-foreground">
-            Nothing here
-          </p>
-        )}
+        {dropping && !items.some((i) => i.id === dropBefore) && <DropSlot />}
 
-        {/* The fix for UX-5. A column used to stop at 100 cards with no way to
-            reach card 101, while its own header counted 137 — a number the
-            reader had no way to reconcile with the list under it. */}
-        {hasMore && (
+        {onCreate && (
           <button
             type="button"
-            onClick={onLoadMore}
-            disabled={loadingMore}
-            className={cn(
-              "flex h-ctl-lg shrink-0 items-center justify-center gap-1.5 rounded-control border border-dashed border-border",
-              "text-meta font-medium text-muted-foreground transition-colors",
-              "hover:border-border-strong hover:text-foreground",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              "disabled:cursor-not-allowed disabled:opacity-60",
-            )}
+            onClick={onCreate}
+            className="mt-1 flex h-8 w-full shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            {loadingMore && <Loader2 className="size-3.5 animate-spin" />}
-            {/* Says how many are still hidden, not just "more" — the whole
-                point of the count is that the reader can act on it. */}
-            Load {NUMBERS.format(Math.max(count - items.length, 0))} more
+            <MaterialSymbol name="add:opsz=24" size={16} />
+            Create issue
           </button>
         )}
       </div>
+
+      {count > 0 && (
+        <div className="flex shrink-0 items-center justify-between border-t border-border/60 px-2 py-1 text-[11px] text-muted-foreground">
+          <span className="tabular-nums">
+            Showing {NUMBERS.format(items.length)} of {NUMBERS.format(count)}
+          </span>
+          {hasMore && (
+            <button
+              type="button"
+              onClick={onLoadMore}
+              disabled={loadingMore}
+              className="flex items-center gap-1 rounded font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+            >
+              {loadingMore && <Loader2 className="size-3 animate-spin" />}
+              Load {NUMBERS.format(Math.min(pageSize, remaining))} more
+            </button>
+          )}
+        </div>
+      )}
+
+      {blocked && (
+        // Stitch 07's restriction veil. Only drawn for a project that enforces
+        // its transitions; the server refuses the move either way.
+        <div className="absolute inset-0 z-10 flex select-none flex-col items-center justify-center bg-surface/70 p-6 text-center backdrop-blur-[1px]">
+          <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-surface text-muted-foreground shadow-card">
+            <MaterialSymbol name="lock:opsz=24" size={20} />
+          </div>
+          <p className="text-sm font-semibold text-foreground">
+            Can&apos;t move {blocked.from} → {blocked.to}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {blocked.allowed.length > 0
+              ? `Move to ${blocked.allowed.join(" or ")} first`
+              : `Nothing can follow ${blocked.from} in this project`}
+          </p>
+        </div>
+      )}
     </section>
   );
 }
 
-// Column droppable ids are namespaced so they never collide with card ids.
-export const COLUMN_DROP_PREFIX = "col:";
-/** Droppable id for a column. Keyed by STATUS ID (30_workflow BR-5). */
-export function columnDroppableId(statusId: string): string {
-  return `${COLUMN_DROP_PREFIX}${statusId}`;
+/** Stitch 07's slot: where the dragged card will land. */
+function DropSlot() {
+  return (
+    <div className="flex h-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-[10px] border-2 border-dashed border-eagle bg-accent-tint text-accent">
+      <MaterialSymbol name="arrow_downward:opsz=24" size={20} className="text-eagle" />
+      <span className="text-[11px] font-semibold tracking-wide">Drop issue here</span>
+    </div>
+  );
 }
+
+// Droppable ids are namespaced so they never collide with card ids.
+export const COLUMN_DROP_PREFIX = "col:";
