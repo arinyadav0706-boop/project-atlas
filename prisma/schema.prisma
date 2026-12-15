@@ -1318,7 +1318,8 @@ model Comment {
   updatedBy String?
   deletedAt DateTime?
 
-  mentions CommentMention[]
+  mentions    CommentMention[]
+  attachments Attachment[]
 
   // Ordered, keyset-paginated list per issue.
   @@index([issueId, createdAt])
@@ -1356,15 +1357,18 @@ model CommentMention {
 }
 
 model Attachment {
-  id           String @id @default(cuid())
+  id           String   @id @default(cuid())
   issueId      String
-  issue        Issue  @relation(fields: [issueId], references: [id])
+  issue        Issue    @relation(fields: [issueId], references: [id])
   uploadedById String
-  uploadedBy   User   @relation(fields: [uploadedById], references: [id])
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
   fileName     String
   storageKey   String
   mimeType     String
   sizeBytes    Int
+  /// Set when the file was posted on a comment (ADR-0062). Still the issue's file.
+  commentId    String?
+  comment      Comment? @relation(fields: [commentId], references: [id])
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1373,6 +1377,7 @@ model Attachment {
   deletedAt DateTime?
 
   @@index([issueId])
+  @@index([commentId])
   @@map("attachments")
 }
 
@@ -1449,11 +1454,18 @@ model AuditLog {
   entityId       String
   beforeData     Json?
   afterData      Json?
+  /// The issue the event is about, whatever the entity (ADR-0061). Comment,
+  /// attachment and work-log rows name their own id in entityId, so without
+  /// this one issue's history isn't one indexed read. No FK, like entityId:
+  /// the trail outlives what it describes.
+  issueId        String?
   createdAt      DateTime     @default(now())
 
   @@index([organizationId, createdAt])
-  // Per-entity activity timeline (e.g. one issue's history), newest first.
+  // Per-entity activity timeline, newest first.
   @@index([entityType, entityId, createdAt])
+  // One issue's Activity tab (04_issues BR-13).
+  @@index([issueId, createdAt])
   @@map("audit_logs")
 }
 

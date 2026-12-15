@@ -192,6 +192,12 @@ export interface IssueGroupsDto {
 }
 
 // Full shape for the detail view.
+export interface IssueSprintDto {
+  id: string;
+  name: string;
+  status: "PLANNED" | "ACTIVE" | "COMPLETED";
+}
+
 export interface IssueDetailDto extends IssueListItemDto {
   description: string | null;
   reporter: IssueAssigneeDto | null;
@@ -216,6 +222,10 @@ export interface IssueDetailDto extends IssueListItemDto {
   links: IssueLinkDto[];
   openBlockerKeys: string[];
   dueDate: string | null;
+  /** Day only (`YYYY-MM-DD`), as the timeline writes it (BR-15). */
+  startDate: string | null;
+  /** Null for the Backlog (BR-15). */
+  sprint: IssueSprintDto | null;
   createdAt: string;
   // The viewer's permissions on this issue, resolved server-side so the UI
   // never guesses.
@@ -232,4 +242,13 @@ export interface IssueDetailDto extends IssueListItemDto {
    * workflow all offer.
    */
   allowedStatuses: WorkflowStatusDto[];
+}
+
+/** Where an issue sits in the list it was opened from (04_issues BR-14). */
+export interface IssueNeighboursDto {
+  /** 1-based; null when the issue isn't in that list. */
+  position: number | null;
+  total: number;
+  previousId: string | null;
+  nextId: string | null;
 }

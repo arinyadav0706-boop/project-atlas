@@ -383,7 +383,7 @@ export const TimesheetService = {
         if (input.expectedVersion === undefined) throw new ValidationError("expectedVersion is required.");
         const ok = await TimesheetRepository.softDeleteLogIfVersion(current.id, input.expectedVersion, actor.userId);
         if (!ok) throw new ConflictError("This cell changed since you opened it — refresh and try again.");
-        await audit(actor, "WORKLOG_DELETED", "WorkLog", current.id, { timesheetId: sheet.id, date });
+        await audit(actor, "WORKLOG_DELETED", "WorkLog", current.id, { timesheetId: sheet.id, issueId: row.issueId, date });
       }
     } else if (current) {
       if (input.expectedVersion === undefined) throw new ValidationError("expectedVersion is required.");
@@ -394,7 +394,12 @@ export const TimesheetService = {
         actor.userId,
       );
       if (!updated) throw new ConflictError("This cell changed since you opened it — refresh and try again.");
-      await audit(actor, "WORKLOG_UPDATED", "WorkLog", current.id, { timesheetId: sheet.id, date, minutes: input.duration });
+      await audit(actor, "WORKLOG_UPDATED", "WorkLog", current.id, {
+        timesheetId: sheet.id,
+        issueId: row.issueId,
+        date,
+        minutes: input.duration,
+      });
     } else {
       const billable = billableForRow(row, policy);
       const created = await TimesheetRepository.createLog({
@@ -409,7 +414,12 @@ export const TimesheetService = {
         billable,
         billableOverridden: row.billableOverride !== null,
       });
-      await audit(actor, "WORKLOG_CREATED", "WorkLog", created.id, { timesheetId: sheet.id, date, minutes: input.duration });
+      await audit(actor, "WORKLOG_CREATED", "WorkLog", created.id, {
+        timesheetId: sheet.id,
+        issueId: row.issueId,
+        date,
+        minutes: input.duration,
+      });
     }
 
     const week = await weekFor(actor, ctx, period);

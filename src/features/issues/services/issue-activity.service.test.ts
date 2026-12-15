@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Actor } from "@/shared/types/actor";
+import { ValidationError } from "@/shared/lib/errors";
+
+vi.mock("@/features/issues/services/issue.service", () => ({
+  IssueService: { assertVisible: vi.fn() },
+}));
+vi.mock("@/features/issues/repositories/issue-activity.repository", () => ({
+  IssueActivityRepository: {
+    page: vi.fn(),
+    uploadNames: vi.fn(),
+    users: vi.fn(),
+    automationRules: vi.fn(),
+    sprints: vi.fn(),
+    labels: vi.fn(),
+    components: vi.fn(),
+    issues: vi.fn(),
+  },
+}));
+
+import { IssueService } from "@/features/issues/services/issue.service";
+import { IssueActivityRepository } from "@/features/issues/repositories/issue-activity.repository";
+import {
+  IssueActivityService,
+  decodeActivityCursor,
+  encodeActivityCursor,
+} from "./issue-activity.service";
+
+const repo = vi.mocked(IssueActivityRepository);
+const actor: Actor = { userId: "u1", orgRole: "MEMBER", organizationId: "org" };
+const at = new Date("2026-12-15T10:00:00Z");
+const row = (
+  over: Partial<{
+    id: string;
+    actorId: string | null;
+    action: string;
+    entityId: string;
+    beforeData: unknown;
+    afterData: unknown;
+  }>,
+) => ({
+  id: "a1",
+  actorId: "u1",
+  action: "ISSUE_CREATED",
+  entityId: "i1",
+  beforeData: null,
+  afterData: null,
+  createdAt: at,
+  ...over,
+});
+
+// Prisma types the JSON columns; the rows here are plain objects.
+const pageOf = (rows: ReturnType<typeof row>[]) =>
+  repo.page.mockResolvedValue(rows as never);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(IssueService.assertVisible).mockResolvedValue({
+    projectId: "p1",
+    role: "MEMBER",
+  });
+  for (const fn of [
+    repo.uploadNames,
+    repo.users,
+    repo.automationRules,
+    repo.sprints,
+    repo.labels,
+    repo.components,
+    repo.issues,
+  ]) {
+    fn.mockResolvedValue([] as never);
+  }
+});
+
+describe("IssueActivityService.list", () => {
+  it("shows a rule as an automation, never a person (31_automations BR-3)", async () => {
+    pageOf([
+      row({
+        actorId: "rule1",
+        action: "ISSUE_STATUS_CHANGED",
+        beforeData: { status: "To Do" },
+        afterData: { status: "Done" },
+      }),
+    ]);
+    repo.automationRules.mockResolvedValue([
+      { id: "rule1", name: "Close on merge", deletedAt: null },
+    ]);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 20 });
+    expect(page.items[0]).toMatchObject({
+      category: "status",
+      actor: { kind: "AUTOMATION", name: "Close on merge" },
+      changes: [{ field: "status", from: "To Do", to: "Done" }],
+    });
+  });
+
+  it("names what it can and says what was deleted", async () => {
+    pageOf([
+      row({
+        id: "a3",
+        action: "ISSUE_SPRINT_CHANGED",
+        beforeData: { sprintId: "gone" },
+        afterData: { sprintId: "s1" },
+      }),
+      row({
+        id: "a2",
+        action: "ISSUE_LABELS_SET",
+        afterData: { labelIds: ["l1", "l2"] },
+      }),
+      row({
+        id: "a1",
+        action: "ATTACHMENT_DELETED",
+        entityId: "f1",
+        afterData: { issueId: "i1" },
+      }),
+    ]);
+    repo.sprints.mockResolvedValue([{ id: "s1", name: "Sprint 24" }]);
+    repo.labels.mockResolvedValue([{ id: "l1", name: "auth" }]);
+    repo.uploadNames.mockResolvedValue([
+      { entityId: "f1", afterData: { fileName: "har.log" } },
+    ] as never);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 20 });
+    expect(page.items[0]!.changes).toEqual([
+      { field: "sprint", from: "a deleted sprint", to: "Sprint 24" },
+    ]);
+    expect(page.items[1]!.changes).toEqual([
+      { field: "labels", from: null, to: "auth, a deleted label" },
+    ]);
+    expect(page.items[2]).toMatchObject({ category: "files", fileName: "har.log" });
+  });
+
+  it("keeps edits in a fixed field order and never links a deleted comment", async () => {
+    pageOf([
+      row({
+        id: "a2",
+        action: "ISSUE_FIELDS_CHANGED",
+        beforeData: { dueDate: null, title: "a" },
+        afterData: { dueDate: "2026-12-01", title: "b" },
+      }),
+      row({
+        id: "a1",
+        action: "COMMENT_DELETED",
+        entityId: "c1",
+        afterData: { issueId: "i1" },
+      }),
+    ]);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 20 });
+    expect(page.items[0]!.changes.map((c) => c.field)).toEqual(["title", "dueDate"]);
+    expect(page.items[1]!.commentId).toBeNull();
+  });
+
+  it("returns a cursor only when there is another page", async () => {
+    pageOf([row({ id: "a2" }), row({ id: "a1" })]);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect(decodeActivityCursor(page.nextCursor!)).toEqual({ at, id: "a2" });
+  });
+});
+
+describe("activity cursor", () => {
+  it("round-trips and rejects garbage", () => {
+    const c = encodeActivityCursor({ createdAt: at, id: "x" });
+    expect(decodeActivityCursor(c)).toEqual({ at, id: "x" });
+    expect(() => decodeActivityCursor("bm9wZQ")).toThrow(ValidationError);
+  });
+});

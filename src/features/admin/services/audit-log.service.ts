@@ -12,13 +12,30 @@ type JsonRecord = Record<string, unknown>;
 // type stays inside the repository (Feature Architecture §2 — Prisma
 // imported only in *.repository.ts files); this service's public shape is
 // a plain JSON-compatible type.
+/**
+ * The issue an event is about, so one issue's Activity tab is one indexed read
+ * (ADR-0061). Comment, attachment and work-log rows keep their own id in
+ * entityId and name the issue in afterData. An event that names no issue
+ * stays out of every issue's history, silently, so a new kind of issue event
+ * needs a test that it shows there.
+ */
+export function issueIdOf(input: AuditLogInput): string | null {
+  if (input.entityType === "Issue") return input.entityId;
+  const named = input.afterData?.issueId;
+  return typeof named === "string" && named.length > 0 ? named : null;
+}
+
+function withIssue(input: AuditLogInput): AuditLogInput {
+  return { ...input, issueId: input.issueId ?? issueIdOf(input) };
+}
+
 export const AuditLogService = {
   record(input: AuditLogInput) {
-    return AuditLogRepository.create(input);
+    return AuditLogRepository.create(withIssue(input));
   },
 
   async recordMany(inputs: AuditLogInput[]) {
-    if (inputs.length > 0) await AuditLogRepository.createMany(inputs);
+    if (inputs.length > 0) await AuditLogRepository.createMany(inputs.map(withIssue));
   },
 
   // The read path (13_admin.md BR-2, VIEW_AUDIT_LOG). Org-scoped (F-1),

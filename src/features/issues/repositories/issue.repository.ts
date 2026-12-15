@@ -8,6 +8,7 @@ import type { Prisma, StatusCategory, IssueType } from "@prisma/client";
 import {
   issueFilterWhere,
   issueOrderBy,
+  reverseOrderBy,
 } from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
@@ -50,6 +51,9 @@ function projectListWhere(
 /** The shared filter plus the one thing only a single project can ask. */
 export type ProjectIssueFilter = IssueFilter & { statusId?: string };
 
+/** How far back the previous/next position is counted (04_issues BR-14). */
+export const MAX_POSITION_SCAN = 10_000;
+
 export const IssueRepository = {
   listByProject(
     projectId: string,
@@ -76,6 +80,68 @@ export const IssueRepository = {
    * the group headers and the status chips, and they must not change as the
    * reader narrows to one status or pages through it.
    */
+  /**
+   * Where one issue sits in a list: how many rows come before it and the ids
+   * either side (04_issues BR-14). The list's own where and order, so the
+   * arrows walk exactly what the page shows. Null when the issue isn't in it.
+   */
+  async neighbours(
+    projectId: string,
+    filter: ProjectIssueFilter,
+    sort: ProjectIssueSortDto,
+    customFields: ResolvedPredicate[],
+    issueId: string,
+  ): Promise<{ before: number | null; previousId: string | null; nextId: string | null } | null> {
+    const where = projectListWhere(projectId, filter, customFields);
+    const inList = await prisma.issue.count({ where: { AND: [where, { id: issueId }] } });
+    if (inList === 0) return null;
+    const orderBy = issueOrderBy(sort);
+    const reversed = reverseOrderBy(orderBy);
+    const after = { cursor: { id: issueId }, skip: 1 } as const;
+    // Prisma refuses a cursor on a count when the order has nullable columns
+    // (the due-date sorts), so the rows before are read as ids, bounded: a
+    // position past the cap is reported as unknown rather than read in full.
+    const [earlier, next] = await Promise.all([
+      prisma.issue.findMany({
+        where,
+        orderBy: reversed,
+        ...after,
+        take: MAX_POSITION_SCAN + 1,
+        select: { id: true },
+      }),
+      prisma.issue.findFirst({ where, orderBy, ...after, select: { id: true } }),
+    ]);
+    return {
+      before: earlier.length > MAX_POSITION_SCAN ? null : earlier.length,
+      previousId: earlier[0]?.id ?? null,
+      nextId: next?.id ?? null,
+    };
+  },
+
+  /** The first or last row of a list, for stepping into the next status group. */
+  async edge(
+    projectId: string,
+    filter: ProjectIssueFilter,
+    sort: ProjectIssueSortDto,
+    customFields: ResolvedPredicate[],
+    end: "first" | "last",
+  ): Promise<string | null> {
+    const orderBy = issueOrderBy(sort);
+    const row = await prisma.issue.findFirst({
+      where: projectListWhere(projectId, filter, customFields),
+      orderBy: end === "first" ? orderBy : reverseOrderBy(orderBy),
+      select: { id: true },
+    });
+    return row?.id ?? null;
+  },
+
+  findStatusId(id: string) {
+    return prisma.issue.findFirst({
+      where: { id, deletedAt: null },
+      select: { projectId: true, statusId: true },
+    });
+  },
+
   countByStatus(
     projectId: string,
     filter: ProjectIssueFilter = {},
@@ -101,6 +167,8 @@ export const IssueRepository = {
         epic: { select: { id: true, key: true, title: true } },
         // Parent breadcrumb for a subtask, same round-trip — ADR-0045.
         parent: { select: { id: true, key: true, title: true, type: true, status: true } },
+        // The issue page's Sprint field (BR-15).
+        sprint: { select: { id: true, name: true, status: true } },
       },
     });
   },
@@ -397,6 +465,7 @@ export const IssueRepository = {
           reporter: assigneeSelect,
           epic: { select: { id: true, key: true, title: true } },
           parent: { select: { id: true, key: true, title: true, type: true, status: true } },
+          sprint: { select: { id: true, name: true, status: true } },
         },
       });
       if (input.labelIds?.length) {

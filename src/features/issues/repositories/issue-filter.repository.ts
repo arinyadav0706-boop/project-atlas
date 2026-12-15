@@ -203,3 +203,27 @@ export function issueOrderBy(sort: ProjectIssueSortDto): Prisma.IssueOrderByWith
       return [{ updatedAt: "desc" }, { id: "asc" }];
   }
 }
+
+/**
+ * The same order walked backwards, nulls included: "nulls last" ascending
+ * becomes "nulls first" descending, so the reversed list is exactly the list
+ * read from the end. What the previous arrow and the position count use
+ * (04_issues BR-14).
+ */
+export function reverseOrderBy(
+  orderBy: Prisma.IssueOrderByWithRelationInput[],
+): Prisma.IssueOrderByWithRelationInput[] {
+  const flip = (dir: Prisma.SortOrder): Prisma.SortOrder => (dir === "asc" ? "desc" : "asc");
+  return orderBy.map((entry) =>
+    Object.fromEntries(
+      Object.entries(entry).map(([field, value]) => {
+        if (value === "asc" || value === "desc") return [field, flip(value)];
+        const sortNulls = value as Prisma.SortOrderInput;
+        return [
+          field,
+          { sort: flip(sortNulls.sort), nulls: sortNulls.nulls === "last" ? "first" : "last" },
+        ];
+      }),
+    ) as Prisma.IssueOrderByWithRelationInput,
+  );
+}

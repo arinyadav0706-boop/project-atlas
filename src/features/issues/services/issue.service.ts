@@ -26,6 +26,7 @@ import {
   type EpicSummaryDto,
   type IssueChildDto,
   type IssueDetailDto,
+  type IssueNeighboursDto,
   type IssueGroupsDto,
   type IssueListPageDto,
   type IssueParentDto,
@@ -124,6 +125,58 @@ function tally(
   return { counts, statusCounts };
 }
 
+type AuditValue = string | number | boolean | null;
+
+const dateOnly = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
+
+/**
+ * The fields an edit actually changed, before and after (BR-13). The
+ * description is long and lives on the issue, so only the fact that it
+ * changed is kept. Null when nothing the history tracks changed.
+ */
+export function changedFields(
+  existing: {
+    title: string;
+    description: string | null;
+    type: string;
+    parentId: string | null;
+    priority: string;
+    epicId: string | null;
+    storyPoints: number | null;
+    dueDate: Date | null;
+  },
+  write: {
+    title?: string;
+    description?: string | null;
+    type?: string;
+    parentId?: string | null;
+    priority?: string;
+    epicId?: string | null;
+    storyPoints?: number | null;
+    dueDate?: Date | null;
+  },
+): { before: Record<string, AuditValue>; after: Record<string, AuditValue> } | null {
+  const before: Record<string, AuditValue> = {};
+  const after: Record<string, AuditValue> = {};
+  const track = (field: string, from: AuditValue, to: AuditValue | undefined) => {
+    if (to === undefined || to === from) return;
+    before[field] = from;
+    after[field] = to;
+  };
+  track("title", existing.title, write.title);
+  if (write.description !== undefined && (write.description ?? "") !== (existing.description ?? "")) {
+    before.description = true;
+    after.description = true;
+  }
+  track("type", existing.type, write.type);
+  track("parentId", existing.parentId, write.parentId);
+  track("priority", existing.priority, write.priority);
+  track("epicId", existing.epicId, write.epicId);
+  track("storyPoints", existing.storyPoints, write.storyPoints);
+  track("dueDate", dateOnly(existing.dueDate), write.dueDate === undefined ? undefined : dateOnly(write.dueDate));
+  return Object.keys(after).length > 0 ? { before, after } : null;
+}
+
 async function resolve(
   projectId: string,
   actor: Actor,
@@ -215,6 +268,8 @@ async function toDetailDto(
     links: dependencies.links,
     openBlockerKeys: dependencies.openBlockerKeys,
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
+    startDate: row.startDate ? row.startDate.toISOString().slice(0, 10) : null,
+    sprint: row.sprint ?? null,
     createdAt: row.createdAt.toISOString(),
     canEdit: canWrite(role),
     canDelete: canWrite(role) && canDelete,
@@ -407,6 +462,82 @@ export const IssueService = {
     return { statuses, groups, counts };
   },
 
+  /**
+   * Previous and next in the list the issue was opened from, and its place in
+   * it (04_issues BR-14). Grouped by status, the list is each status's rows in
+   * workflow order, one status after another, as the Issues page draws it.
+   * Every read is the list's own where and order, so the arrows can't walk a
+   * different list from the one on screen.
+   */
+  async neighbours(
+    actor: Actor,
+    projectId: string,
+    issueId: string,
+    options: { filter: IssueFilter; statusId?: string; sort: ProjectIssueSortDto; group: "status" | "none" },
+  ): Promise<IssueNeighboursDto> {
+    await resolve(projectId, actor);
+    const { filter, sort } = options;
+    const predicates = await predicatesOf(actor, filter);
+    const [issue, grouped, statuses] = await Promise.all([
+      IssueRepository.findStatusId(issueId),
+      IssueRepository.countByStatus(projectId, { ...filter, statusId: options.statusId }, predicates),
+      WorkflowService.listStatuses(actor, projectId),
+    ]);
+    const { statusCounts } = tally(grouped);
+    const shown = options.statusId ? statuses.filter((s) => s.id === options.statusId) : statuses;
+    const total = shown.reduce((sum, s) => sum + (statusCounts[s.id] ?? 0), 0);
+    const outside: IssueNeighboursDto = { position: null, total, previousId: null, nextId: null };
+    if (!issue || issue.projectId !== projectId) return outside;
+
+    if (options.group === "none") {
+      const at = await IssueRepository.neighbours(
+        projectId,
+        { ...filter, statusId: options.statusId },
+        sort,
+        predicates,
+        issueId,
+      );
+      if (!at) return outside;
+      return {
+        position: at.before === null ? null : at.before + 1,
+        total,
+        previousId: at.previousId,
+        nextId: at.nextId,
+      };
+    }
+
+    const index = shown.findIndex((s) => s.id === issue.statusId);
+    if (index === -1) return outside;
+    const at = await IssueRepository.neighbours(projectId, { ...filter, statusId: issue.statusId }, sort, predicates, issueId);
+    if (!at) return outside;
+    const earlier = shown.slice(0, index).reduce((sum, s) => sum + (statusCounts[s.id] ?? 0), 0);
+    // At a group's edge, step into the nearest status that has rows.
+    const across = (statusList: typeof shown, end: "first" | "last") => {
+      const status = statusList.find((s) => (statusCounts[s.id] ?? 0) > 0);
+      return status
+        ? IssueRepository.edge(projectId, { ...filter, statusId: status.id }, sort, predicates, end)
+        : Promise.resolve(null);
+    };
+    const [previousId, nextId] = await Promise.all([
+      at.previousId ? at.previousId : across(shown.slice(0, index).reverse(), "last"),
+      at.nextId ? at.nextId : across(shown.slice(index + 1), "first"),
+    ]);
+    const position = at.before === null ? null : earlier + at.before + 1;
+    return { position, total, previousId, nextId };
+  },
+
+  /**
+   * The visibility check alone. Side reads (code links, activity) need to know
+   * the caller may see the issue without counting as opening it, which `get`
+   * does (34_code_integration BR-18).
+   */
+  async assertVisible(actor: Actor, issueId: string): Promise<{ projectId: string; role: ProjectRoleDto | null }> {
+    const row = await IssueRepository.findProjectId(issueId);
+    if (!row) throw new NotFoundError("Issue not found.");
+    const { role } = await resolve(row.projectId, actor);
+    return { projectId: row.projectId, role };
+  },
+
   async get(actor: Actor, issueId: string): Promise<IssueDetailDto> {
     const row = await IssueRepository.findDetail(issueId);
     if (!row) throw new NotFoundError("Issue not found.");
@@ -571,6 +702,16 @@ export const IssueService = {
         { values: input.customFields },
       );
     }
+    // The first line of the issue's history (BR-13). The key is in afterData
+    // because the admin audit log shows rows without joining the issue.
+    await AuditLogService.record({
+      organizationId: context.organizationId,
+      actorId: actor.userId,
+      action: "ISSUE_CREATED",
+      entityType: "Issue",
+      entityId: row.id,
+      afterData: { key: row.key, type: row.type },
+    });
     // The same audit rows as setting them later (17_labels, 18_components), so
     // the log reads the same however the labels got there.
     if (labelIds.length > 0) {
@@ -741,10 +882,7 @@ export const IssueService = {
     // Optimistic concurrency (ADR-0011): scalar FKs (assigneeId/epicId/parentId)
     // are set directly rather than via relation connect/disconnect, because the
     // version-checked write uses updateMany (which sets only scalar columns).
-    const row = await IssueRepository.updateWithVersion(
-      issueId,
-      input.expectedVersion,
-      {
+    const write = {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         // `effectiveType`, not `input.type`: a conversion decides the type from
@@ -760,9 +898,8 @@ export const IssueService = {
         ...(input.dueDate !== undefined
           ? { dueDate: input.dueDate ? new Date(input.dueDate) : null }
           : {}),
-      },
-      actor.userId,
-    );
+    };
+    const row = await IssueRepository.updateWithVersion(issueId, input.expectedVersion, write, actor.userId);
     if (!row) {
       throw new ConflictError(
         "This issue was changed by someone else — refresh to see the latest, then reapply your edit.",
@@ -781,6 +918,20 @@ export const IssueService = {
         entityId: issueId,
         beforeData: { assigneeId: existing.assigneeId },
         afterData: { assigneeId: input.assigneeId },
+      });
+    }
+    // The rest of the edit, for the issue's Activity tab (BR-13, ADR-0061).
+    // Assignee, sprint, labels and components have events of their own.
+    const fields = changedFields(existing, write);
+    if (fields) {
+      await AuditLogService.record({
+        organizationId: context.organizationId,
+        actorId: actor.userId,
+        action: "ISSUE_FIELDS_CHANGED",
+        entityType: "Issue",
+        entityId: issueId,
+        beforeData: fields.before,
+        afterData: fields.after,
       });
     }
     // Notify a newly-assigned user (reassignment to someone else — ADR-0019).

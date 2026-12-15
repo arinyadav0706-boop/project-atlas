@@ -1,3 +1,4 @@
+import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
 import { canWriteContent, elevate } from "@/features/authorization/permission";
@@ -196,6 +197,30 @@ export const TimelineService = {
       throw new ConflictError(
         "This issue was changed by someone else — refresh the timeline and try the move again.",
       );
+    }
+    // Dates moved here belong in the issue's history like any other edit
+    // (04_issues BR-13). Same action and shape as the issue PATCH.
+    const before: Record<string, string | null> = {};
+    const after: Record<string, string | null> = {};
+    const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+    if (input.startDate !== undefined && day(existing.startDate) !== day(nextStart)) {
+      before.startDate = day(existing.startDate);
+      after.startDate = day(nextStart);
+    }
+    if (input.dueDate !== undefined && day(existing.dueDate) !== day(nextDue)) {
+      before.dueDate = day(existing.dueDate);
+      after.dueDate = day(nextDue);
+    }
+    if (Object.keys(after).length > 0) {
+      await AuditLogService.record({
+        organizationId: context.organizationId,
+        actorId: actor.userId,
+        action: "ISSUE_FIELDS_CHANGED",
+        entityType: "Issue",
+        entityId: issueId,
+        beforeData: before,
+        afterData: after,
+      });
     }
     return toRow(row);
   },

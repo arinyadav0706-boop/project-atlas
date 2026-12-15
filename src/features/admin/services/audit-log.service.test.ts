@@ -1,9 +1,9 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 import { ForbiddenError } from "@/shared/lib/errors";
 
 vi.mock("@/features/admin/repositories/audit-log.repository", () => ({
-  AuditLogRepository: { create: vi.fn(), list: vi.fn() },
+  AuditLogRepository: { create: vi.fn(), createMany: vi.fn(), list: vi.fn() },
 }));
 
 import { AuditLogRepository } from "@/features/admin/repositories/audit-log.repository";
@@ -44,4 +44,28 @@ it("list scopes to the org, maps rows, and returns pagination", async () => {
   );
   expect(result.pagination).toEqual({ page: 2, pageSize: 25, total: 42 });
   expect(result.data[0]).toMatchObject({ action: "ORG_SETTINGS_CHANGED", afterData: { name: "y" } });
+});
+
+describe("issueId on write (ADR-0061)", () => {
+  const base = { organizationId: "org-1", actorId: "u", action: "X" };
+
+  it("takes an Issue row's own id", async () => {
+    await AuditLogService.record({ ...base, entityType: "Issue", entityId: "i-1" });
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ issueId: "i-1" }));
+  });
+
+  it("takes the issue a comment, file or work log names", async () => {
+    await AuditLogService.recordMany([
+      { ...base, entityType: "Comment", entityId: "c-1", afterData: { issueId: "i-2" } },
+      { ...base, entityType: "WorkLog", entityId: "w-1", afterData: { issueId: null, timesheetId: "t" } },
+      { ...base, entityType: "Project", entityId: "p-1" },
+    ]);
+    const rows = repo.createMany.mock.calls[0]![0];
+    expect(rows.map((r) => r.issueId)).toEqual(["i-2", null, null]);
+  });
+
+  it("keeps an explicit issueId", async () => {
+    await AuditLogService.record({ ...base, entityType: "Sprint", entityId: "s", issueId: "i-3" });
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ issueId: "i-3" }));
+  });
 });

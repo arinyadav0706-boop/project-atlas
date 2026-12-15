@@ -23,6 +23,8 @@ export interface AuditLogInput {
   entityId: string;
   beforeData?: Record<string, unknown>;
   afterData?: Record<string, unknown>;
+  /** Filled by AuditLogService; callers say which issue via entityId or afterData. */
+  issueId?: string | null;
 }
 
 function toRow(input: AuditLogInput) {
