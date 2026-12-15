@@ -264,6 +264,16 @@ never by adding a box.
   is decided on its own (`decideApproval`, one transaction) and reported as
   APPROVED, SLOT_APPROVED, CONFLICT or NOT_FOUND. "Review details" opens
   `/timesheets?timesheet=<id>`.
+- **BR-26 (Customize Home, ADR-0068, module 9b):** "Customize" opens a dialog
+  that reorders Home's six **rows** (Summary, Sprint, Work, Team, Projects,
+  Activity) with Move up / Move down, shows or hides each **panel** the viewer
+  can have, and resets to the default. A panel hidden beside its pair gives
+  the pair the whole row; a row with nothing left disappears. Hidden panels
+  are not computed. The layout never widens BR-22: team panels are built only
+  for the people allowed them, whatever the layout says, and the dialog lists
+  only the panels the viewer can have. Saved per person in `home_layouts`;
+  reset is a soft delete. The period switch and the header are not part of
+  the layout.
 - **BR-12 (Real data or nothing):** no element on Home ships with sample,
   estimated or decorative values. An element whose data does not exist is left
   out (see "Mockup elements we cannot back yet"), never imitated.
@@ -304,6 +314,11 @@ No changes to existing entities.
 
 ## API
 
+- **`GET /api/home/layout`** → `{ rows, hidden, customized }`;
+  **`PUT /api/home/layout`** `{ rows, hidden }` (rows: the six row ids, each
+  once; hidden: known panel ids, no repeats) → the saved layout;
+  **`DELETE /api/home/layout`** → 204, back to the default (BR-26, ADR-0068).
+  The signed-in person's own layout only.
 - **`GET /api/home?period=week|sprint|30d`** → `HomeDto` (v4.0, ADR-0067):
   composes all panels server-side in parallel, each bounded. Capped lists come
   back as `HomeList` (`{ items, truncated }`, BR-8).
@@ -442,6 +457,14 @@ exception: at most 4 cards that share the row (BR-5).
   end or overdue, and Completed counts those finished since it started.
 - Given my sprint is on day 7 of 15, then the burn-up's today point is on day
   7 and the header says "day 7 of 15".
+- Given I hide My week and move the Work row to the top in Customize, when I
+  save and reload, then My work and attention are the first row and the
+  burn-up spans its row alone (BR-26).
+- Given I am a member, when I open Customize, then Completed by assignee and
+  Team timesheets are not offered; and a layout that lists them as visible
+  still does not show them to me (BR-22, BR-26).
+- Given I press "Reset to default", then Home returns to the Stitch 02 order
+  with every panel I can have shown.
 
 ## Validation
 

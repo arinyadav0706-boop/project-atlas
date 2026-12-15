@@ -539,6 +539,14 @@ records an unwatch, which outranks participation), audit. Unique
 `(issueId, userId)`; index `userId`. Rows exist only for people who pressed
 the eye button: participants watch without one (10_notifications BR-5).
 
+### 2.32 `HomeLayout` (ADR-0068)
+
+`home_layouts`: `id`, `userId` unique FK → User, `layout Json`
+(`{ rows: RowId[], hidden: PanelId[] }`, 02_home BR-26), audit fields. One row
+per person; reset sets `deletedAt` and a later save clears it. Read is
+forgiving (unknown ids dropped, missing rows restored in default order), write
+is strict (Zod). Not mirrored to `audit_logs`: a personal display preference.
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,

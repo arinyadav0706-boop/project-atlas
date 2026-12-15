@@ -300,6 +300,37 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/HomeResponse" }
 
+  /home/layout:
+    get:
+      tags: [home]
+      summary: My Home layout, or the default (02_home BR-26, ADR-0068)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeLayout" }
+    put:
+      tags: [home]
+      summary: Save my Home layout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HomeLayoutInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeLayout" }
+        "422": { description: Rows are not the six row ids once each, or a hidden id is unknown or repeated }
+    delete:
+      tags: [home]
+      summary: Reset my Home layout to the default
+      responses:
+        "204": { description: Reset }
+
   /projects/{projectId}/star:
     parameters:
       - { name: projectId, in: path, required: true, schema: { type: string } }
@@ -4953,6 +4984,35 @@ components:
           description: The first page when the group opens with the page; null when it starts closed
           items: { $ref: "#/components/schemas/IssueCard" }
         nextCursor: { type: string, nullable: true }
+
+    HomeLayoutInput:
+      type: object
+      required: [rows, hidden]
+      properties:
+        rows:
+          type: array
+          description: The six row ids, each once, top to bottom.
+          minItems: 6
+          maxItems: 6
+          items:
+            type: string
+            enum: [summary, sprint, work, team, projects, activity]
+        hidden:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [summary, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
+
+    HomeLayout:
+      allOf:
+        - $ref: "#/components/schemas/HomeLayoutInput"
+        - type: object
+          required: [customized]
+          properties:
+            customized:
+              type: boolean
+              description: False when this is the default (nothing saved, or reset).
 
     HomeResponse:
       type: object
