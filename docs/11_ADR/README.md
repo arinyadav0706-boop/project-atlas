@@ -76,3 +76,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0067](0067-home-panel-set-and-team-panels.md) | Home's Stitch 02 panel set, and who sees the team panels (amends 0057) | Accepted |
 | [0068](0068-customize-home-layout.md) | Customize Home: a saved layout per person (rows reorder, panels hide) | Accepted |
 | [0069](0069-issues-workspace-view-panel.md) | The Stitch 13 Issues workspace: view panel, view counts, people picker (amends 0040) | Accepted |
+| [0070](0070-timeline-epic-groups-and-totals.md) | The Stitch 14 Timeline: epic groups, true totals, the tray as a table (amends 0047) | Accepted |

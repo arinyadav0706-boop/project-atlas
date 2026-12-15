@@ -1,7 +1,7 @@
 # 28 — Timeline
 
-- **Status:** v1.0 — V2 module
-- **ADR:** `docs/11_ADR/0047-timeline.md`
+- **Status:** v2.0 — Stitch 14 (module 11, 2026-12-16)
+- **ADR:** `docs/11_ADR/0047-timeline.md`, `docs/11_ADR/0070-timeline-epic-groups-and-totals.md`
 - **Depends on:** 27_dependencies (arrows), 07_sprints (bands),
   04_issues (dates), 22_saved_views (the shared filter)
 
@@ -34,6 +34,9 @@ unscheduled tray. Not: auto-rescheduling dependents, critical path, portfolio
 | BR-13 | A bar is never drawn narrower than **30px**, whatever the zoom's pixels-per-day says, and resize handles are on **every** draggable bar regardless of width. A one-day bar (BR-3, the shape of most real data) is 14px at Week and 4.5px at Month — unclickable, and with nowhere to put handles, so the only gesture that can turn it into a multi-day bar is unavailable exactly where it is needed. At Month zoom this overstates a one-day bar's width; the row and the tooltip carry the real dates. See ADR-0047 §9. |
 | BR-14 | When there are rows but no `BLOCKS` links among them, the view says arrows come from Blocks links rather than showing nothing. No arrows and broken arrows look the same on screen. |
 | BR-15 | **A press is a click only if the pointer did not travel** (4px threshold, measured in pixels). A drag that resolves to zero days — shorter than one column at this zoom, or an edge clamped at the one-day minimum — is still a drag: it commits nothing and leaves you on the chart. It must never open the issue. The gesture is recorded in a ref as it happens, not in React state, because the release handler must reason about what the hand did rather than about what has finished rendering. See ADR-0047 §10. |
+| BR-16 | **Rows are grouped under their epic** (ADR-0070 §1). A drawn epic is followed by its drawn children; an issue whose epic is not drawn, or that has none, comes after the groups. Grouping orders the bars the cap chose (BR-10); it never changes which. |
+| BR-17 | **Totals are true and capped** (ADR-0070 §2). The response says how many dated issues match (`scheduledTotal`) and how many are undated (`unscheduledTotal`), each capped at 10,000, so the page can say "200 of 236" and "Unscheduled 12". |
+| BR-18 | **An issue with a start but no due date waits in the tray with its start filled in** (ADR-0070 §3): only the due date is missing. |
 
 ## 3. Database
 
@@ -60,24 +63,32 @@ the same controls as every other list.
 
 ## 5. UI
 
-Route `/projects/{id}/timeline`, a tab beside Board and Backlog.
+Route `/projects/{id}/timeline`, a tab beside Board and Backlog. Built to
+Stitch 14 and 14b–14e (ADR-0070; departures UI-62).
 
-- **Axis** — zoom Day / Week / Month; today marked with a vertical line;
-  month and day headers appropriate to the zoom.
-- **Rows** — key, type icon and title on a fixed left rail; the bar on the
-  scrolling right.
-- **Bars** — solid for explicit dates, outlined for a rolled-up Epic (BR-6),
-  struck-through when Done. Drag the body to shift, the edges to resize; the
-  edge handles are always present and always at least 8px of grab area, on a
-  bar that is always at least 30px wide (BR-13).
+- **Header** — the Stitch filter row (search, Type, Assignee, "+ More
+  filters"), a red "N scheduling conflicts" pill (BR-8), and Day · Week ·
+  Month with a **Today** button that scrolls to today.
+- **Axis** — a month row with a calendar icon over the day or week ticks;
+  today marked with a line and a TODAY flag; sprint bands named in a pill
+  ("Sprint 24 · Active").
+- **Rows** — grouped by epic (BR-16): the epic with an EPIC badge, its
+  children indented; type icon, key and title on a fixed rail headed "ISSUE ·
+  N items" ("200 OF 236" when capped); the bar on the scrolling right.
+- **Bars** — coloured by status category, struck through when Done, a violet
+  tint for an epic's own dates and dashed with a lock when rolled up (BR-6).
+  A late bar has "Overdue (date)" beside it. A short bar's key sits outside.
+  Drag the body to shift, the edges to resize; the edge handles are always
+  present and always at least 8px of grab area, on a bar that is always at
+  least 30px wide (BR-13).
 - **Arrows** — SVG overlay from blocker's right edge to dependent's left;
-  **red when the plan is impossible** (BR-8), with the count in the header. When
-  there are none, a line says where they come from (BR-14).
-- **Sprint bands** — shaded, named, behind everything.
-- **Unscheduled tray** — a panel of undated issues, each with start/due inputs,
-  a **Schedule** button and a one-click **This week**. Keyboard-operable, and
-  testable without a browser.
-- **Truncation notice** — when the cap bites, say so and point at the filter.
+  **red when the plan is impossible** (BR-8). When there are none, a line says
+  where they come from (BR-14).
+- **Unscheduled** — a table: Type, Key, Title, Start, Due and Actions (This
+  week, Schedule). Four rows, then "View all N →"; the total is true (BR-17)
+  and a start already set is filled in (BR-18). Keyboard-operable.
+- **Truncation notice** — amber: "Showing 200 of 236 issues — the 200 due
+  soonest", with Clear filters.
 
 ## 6. Acceptance Criteria
 
