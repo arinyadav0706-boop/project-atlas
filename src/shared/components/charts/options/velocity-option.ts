@@ -5,8 +5,8 @@
 //   * issue counts under the axis, readable on touch
 //   * a dashed average line
 import type { EChartsOption } from "../echarts-core";
-import type { ChartTheme } from "../chart-theme";
-import { mean, shortSeriesLabel } from "../geometry";
+import { fade, type ChartTheme } from "../chart-theme";
+import { mean } from "../geometry";
 
 export interface VelocitySprint {
   name: string;
@@ -15,19 +15,53 @@ export interface VelocitySprint {
 }
 
 // Room reserved on the right for the average callout, which sits OUTSIDE the
-// plot area. Inside, it landed on top of the last bar's value label.
-const AVERAGE_GUTTER = 72;
+// plot area. Inside, it landed on top of a bar's value label (the Stitch 16
+// "avg 54 pts" over Sprint 18's 48 — a known slip in the design).
+const AVERAGE_GUTTER = 84;
 
-export function velocityOption(sprints: VelocitySprint[], theme: ChartTheme): EChartsOption {
+/** Bar fill: a top-down gradient; earlier sprints recede, the latest is full. */
+export function velocityBarFill(theme: ChartTheme, latest: boolean) {
+  const top = latest ? theme.accent : fade(theme.accent, 0.72);
+  const bottom = fade(theme.accent, latest ? 0.78 : 0.5);
+  return {
+    type: "linear" as const,
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: top },
+      { offset: 1, color: bottom },
+    ],
+  };
+}
+
+// Stitch 16: gradient bars, value labels, the latest sprint in full colour and
+// tagged "Latest", the average as a dashed violet line with a pill label.
+/**
+ * `compact` is for phone widths: sprint names are angled so they don't run
+ * into each other, and the average callout gives its 84px gutter back to the
+ * bars (the card states the average in text instead).
+ */
+export function velocityOption(
+  sprints: VelocitySprint[],
+  theme: ChartTheme,
+  { compact = false }: { compact?: boolean } = {},
+): EChartsOption {
   const average = mean(sprints.map((s) => s.points));
   const showsAverage = average !== null && average > 0;
+  const last = sprints.length - 1;
+  const fill = (params: { dataIndex: number }) => velocityBarFill(theme, params.dataIndex === last);
 
   return {
+    animationDuration: 500,
+    animationEasing: "cubicOut",
+    animationDelay: (index: number) => index * 40,
     grid: {
-      left: 8,
-      right: showsAverage ? AVERAGE_GUTTER : 12,
-      top: 24,
-      bottom: 8,
+      left: 4,
+      right: showsAverage && !compact ? AVERAGE_GUTTER : 12,
+      top: 40,
+      bottom: 2,
       containLabel: true,
     },
     xAxis: {
@@ -35,20 +69,15 @@ export function velocityOption(sprints: VelocitySprint[], theme: ChartTheme): EC
       data: sprints.map((s) => s.name),
       axisLabel: {
         color: theme.muted,
-        fontSize: 10,
+        fontSize: 11,
         // Every sprint gets a label. ECharts hides alternate category labels
         // when it thinks they will not fit, which silently drops half the
         // x-axis — a bar with no name underneath is unreadable.
         interval: 0,
-        // Two lines: the short sprint name, then its issue count. Keeping the
-        // count out of the tooltip is deliberate — tooltips do not exist on
-        // touch (docs/05_UI/03_Data_Visualisation.md rule 3).
-        formatter: (value: string) => {
-          const sprint = sprints.find((s) => s.name === value);
-          const issues = sprint?.issues ?? 0;
-          return `${shortSeriesLabel(value)}\n{sub|${issues} ${issues === 1 ? "issue" : "issues"}}`;
-        },
-        rich: { sub: { color: theme.muted, fontSize: 9, opacity: 0.75, padding: [2, 0, 0, 0] } },
+        rotate: compact ? 35 : 0,
+        formatter: (value: string, index: number) =>
+          index === last ? `{latest|${value}}` : value,
+        rich: { latest: { color: theme.foreground, fontWeight: 600, fontSize: 11 } },
       },
       axisLine: { lineStyle: { color: theme.border } },
       axisTick: { show: false },
@@ -58,20 +87,22 @@ export function velocityOption(sprints: VelocitySprint[], theme: ChartTheme): EC
       // The axis always starts at zero, so a flat series of 5s can never look
       // like a flat series of 34s.
       min: 0,
-      axisLabel: { color: theme.muted, fontSize: 10 },
-      splitLine: { lineStyle: { color: theme.border, type: "dashed" } },
+      axisLabel: { color: theme.muted, fontSize: 11 },
+      splitLine: { lineStyle: { color: theme.border } },
     },
     tooltip: {
       trigger: "axis",
-      backgroundColor: theme.surface,
-      borderColor: theme.border,
-      textStyle: { color: theme.foreground, fontSize: 11 },
+      axisPointer: { type: "shadow", shadowStyle: { color: fade(theme.accent, 0.06) } },
+      backgroundColor: theme.foreground,
+      borderWidth: 0,
+      padding: [6, 10],
+      textStyle: { color: theme.surface, fontSize: 11, fontWeight: 500 },
       formatter: (params: unknown) => {
         const rows = Array.isArray(params) ? params : [params];
-        const first = rows[0] as { name?: string } | undefined;
-        const sprint = sprints.find((s) => s.name === first?.name);
+        const first = rows[0] as { dataIndex?: number } | undefined;
+        const sprint = sprints[first?.dataIndex ?? -1];
         if (!sprint) return "";
-        return `${sprint.name}<br/>${sprint.points} points · ${sprint.issues} issues`;
+        return `${sprint.name} · ${sprint.points} pts · ${sprint.issues} ${sprint.issues === 1 ? "issue" : "issues"}`;
       },
     },
     series: [
@@ -79,57 +110,75 @@ export function velocityOption(sprints: VelocitySprint[], theme: ChartTheme): EC
         type: "bar",
         name: "Story points",
         data: sprints.map((s) => s.points),
-        itemStyle: { color: theme.accent, borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: fill, borderRadius: [6, 6, 0, 0] },
         // Stated explicitly rather than left to ECharts' default, which derives
         // the hover fill by lifting the base colour — and silently yields no
         // fill at all if that colour will not parse. A bar must never be able
         // to disappear on hover.
         emphasis: {
           itemStyle: {
-            color: theme.accent,
-            shadowBlur: 8,
-            shadowColor: "rgba(0, 0, 0, 0.22)",
+            color: fill,
+            shadowBlur: 10,
+            shadowColor: fade(theme.accent, 0.35),
           },
         },
-        barMaxWidth: 44,
+        barMaxWidth: 56,
         // Every bar carries its value, including a genuine zero — which is why
         // a 0-point sprint reads as "0" rather than an ambiguous sliver.
         label: {
           show: true,
           position: "top",
           color: theme.foreground,
-          fontSize: 10,
-          fontWeight: 500,
+          fontSize: 12,
+          fontWeight: 600,
           // A value sitting close to the average would otherwise be struck
           // through by the dashed line.
           backgroundColor: theme.surface,
           padding: [1, 3],
-          borderRadius: 2,
+          borderRadius: 3,
+          formatter: (params: { dataIndex: number; value: unknown }) =>
+            params.dataIndex === last
+              ? `{tag|Latest}\n${String(params.value)}`
+              : String(params.value),
+          rich: {
+            tag: {
+              color: theme.accent,
+              // Opaque: the dashed average line must not show through it.
+              backgroundColor: theme.surface,
+              borderColor: fade(theme.accent, 0.4),
+              borderWidth: 1,
+              borderRadius: 999,
+              padding: [2, 6],
+              fontSize: 10,
+              fontWeight: 600,
+              lineHeight: 22,
+            },
+          },
         },
         ...(showsAverage
           ? {
               markLine: {
                 silent: true,
                 symbol: "none",
+                // Behind the bars and their labels, so it never strikes
+                // through a value or the "Latest" tag.
+                z: 1,
                 // No `opacity` here. In ECharts the markLine's lineStyle
                 // opacity applies to the whole element *including its label*,
-                // so 0.45 rendered the callout at 45% and it washed out —
-                // exactly the "have to drain my eyes to read it" report. The
-                // line is distinguished from gridlines by being dashed and
-                // full-strength foreground, not by being faint.
-                lineStyle: { color: theme.foreground, type: "dashed", width: 1 },
+                // so 0.45 rendered the callout at 45% and it washed out.
+                lineStyle: { color: theme.review, type: "dashed", width: 1.5 },
                 label: {
-                  formatter: `avg ${Math.round(average! * 10) / 10}`,
-                  color: theme.foreground,
-                  fontSize: 10,
-                  fontWeight: 500,
+                  show: !compact,
+                  // Whole points, as the KPI tile states the same average.
+                  formatter: `avg ${Math.round(average!)} pts`,
+                  color: theme.surface,
+                  fontSize: 11,
+                  fontWeight: 600,
                   // Outside the plot, in the gutter reserved above.
                   position: "end",
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                  borderWidth: 1,
-                  borderRadius: 3,
-                  padding: [2, 5],
+                  backgroundColor: theme.review,
+                  borderRadius: 999,
+                  padding: [3, 8],
                 },
                 data: [{ yAxis: average }],
               },

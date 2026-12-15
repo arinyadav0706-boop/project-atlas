@@ -3,7 +3,7 @@
 // ideal/actual pair, dots on every data point, a today marker, and a real
 // zero-based axis. Pure and unit-tested.
 import type { EChartsOption } from "../echarts-core";
-import { toneColor, type ChartTheme } from "../chart-theme";
+import { fade, toneColor, type ChartTheme } from "../chart-theme";
 
 export type BurndownAxisUnit = "points" | "issues" | "hours";
 
@@ -62,6 +62,20 @@ export function burndownSummary(all: BurndownDatum[], unit: BurndownAxisUnit): s
   );
 }
 
+/** "20 pts left", "7 issues left", "12h left" — the today marker's words. */
+export function burndownRemainingLabel(value: number, unit: BurndownAxisUnit): string {
+  if (unit === "issues") return `${value} ${value === 1 ? "issue" : "issues"}`;
+  return formatBurndownValue(value, unit);
+}
+
+/** The ideal is a reference, so it reads rounded: "ideal 31", not "ideal 30.6 pts". */
+function idealLabel(value: number, unit: BurndownAxisUnit): string {
+  return unit === "hours" ? formatBurndownValue(value, unit) : String(Math.round(value));
+}
+
+// Stitch 16: a gradient area under Remaining, a dashed ideal to the sprint's
+// end, a "Today · 20 pts left" marker, and a dark one-line tooltip. The line
+// carries no per-day dots; hovering a day shows its point and its numbers.
 export function burndownLineOption(
   data: BurndownDatum[],
   unit: BurndownAxisUnit,
@@ -72,30 +86,27 @@ export function burndownLineOption(
   // The ideal is a reference, not a second dataset competing for attention.
   const idealColor = theme.neutral;
   const todayIndex = todayIso ? data.findIndex((d) => d.day === todayIso) : -1;
+  const today = todayIndex >= 0 ? data[todayIndex] : undefined;
 
   return {
-    grid: { left: 8, right: 16, top: 28, bottom: 24, containLabel: true },
-    legend: {
-      show: true,
-      top: 0,
-      right: 0,
-      itemWidth: 18,
-      itemHeight: 8,
-      textStyle: { color: theme.muted, fontSize: 10 },
-      data: ["Remaining", "Ideal"],
-    },
+    animationDuration: 700,
+    animationEasing: "cubicOut",
+    grid: { left: 4, right: 16, top: 34, bottom: 2, containLabel: true },
     xAxis: {
       type: "category",
       boundaryGap: false,
       data: data.map((d) => burndownDayLabel(d.day)),
       axisLabel: {
         color: theme.muted,
-        fontSize: 10,
+        fontSize: 11,
         // A 4-week sprint is 28 labels; let ECharts thin them rather than
         // overlap, but never drop the first one.
         showMinLabel: true,
+        formatter: (value: string, index: number) =>
+          index === todayIndex ? `{today|${value}}` : value,
+        rich: { today: { color: theme.foreground, fontWeight: 600, fontSize: 11 } },
       },
-      axisLine: { lineStyle: { color: theme.border } },
+      axisLine: { show: false },
       axisTick: { show: false },
     },
     yAxis: {
@@ -104,26 +115,28 @@ export function burndownLineOption(
       min: 0,
       axisLabel: {
         color: theme.muted,
-        fontSize: 10,
-        formatter: (value: number) => formatBurndownValue(value, unit),
+        fontSize: 11,
+        formatter: (value: number) =>
+          unit === "hours" ? formatBurndownValue(value, unit) : String(value),
       },
-      splitLine: { lineStyle: { color: theme.border, type: "dashed" } },
+      splitLine: { lineStyle: { color: theme.border } },
     },
     tooltip: {
       trigger: "axis",
-      backgroundColor: theme.surface,
-      borderColor: theme.border,
-      textStyle: { color: theme.foreground, fontSize: 11 },
+      backgroundColor: theme.foreground,
+      borderWidth: 0,
+      padding: [6, 10],
+      textStyle: { color: theme.surface, fontSize: 11, fontWeight: 500 },
+      axisPointer: { type: "line", lineStyle: { color: theme.muted, type: "dashed" } },
       formatter: (params: unknown) => {
         const rows = params as { dataIndex?: number }[];
-        const index = rows?.[0]?.dataIndex ?? -1;
-        const d = data[index];
+        const d = data[rows?.[0]?.dataIndex ?? -1];
         if (!d) return "";
-        return (
-          `${burndownDayLabel(d.day)}<br/>` +
-          (d.remaining === null ? "" : `Remaining: ${formatBurndownValue(d.remaining, unit)}<br/>`) +
-          `Ideal: ${formatBurndownValue(d.ideal, unit)}`
-        );
+        const day = burndownDayLabel(d.day);
+        const ideal = `ideal ${idealLabel(d.ideal, unit)}`;
+        return d.remaining === null
+          ? `${day} · ${ideal}`
+          : `${day} · ${burndownRemainingLabel(d.remaining, unit)} remaining · ${ideal}`;
       },
     },
     series: [
@@ -132,39 +145,68 @@ export function burndownLineOption(
         type: "line",
         data: data.map((d) => d.ideal),
         symbol: "none",
-        lineStyle: { color: idealColor, type: "dashed", width: 1 },
+        lineStyle: { color: idealColor, type: "dashed", width: 1.5 },
         itemStyle: { color: idealColor },
+        emphasis: { disabled: true },
         // Behind the real line: the reference must never obscure the fact.
         z: 1,
       },
       {
         name: "Remaining",
         type: "line",
-        data: data.map((d) => d.remaining),
-        // Dots on every point (§5): a burndown is read day by day, and a bare
-        // polyline hides which days actually carry a reading.
+        // Null after today, so the line stops there (ADR-0066).
+        data: data.map((d, i) =>
+          i === todayIndex && d.remaining !== null
+            ? {
+                value: d.remaining,
+                symbol: "circle",
+                symbolSize: 9,
+                itemStyle: { color: theme.surface, borderColor: accent, borderWidth: 2.5 },
+              }
+            : d.remaining,
+        ),
+        smooth: 0.3,
+        // Monotone along x: smoothing must never bulge above a real reading.
+        smoothMonotone: "x",
         symbol: "circle",
-        symbolSize: 5,
-        lineStyle: { color: accent, width: 2 },
-        itemStyle: { color: accent },
+        symbolSize: 8,
+        showSymbol: false,
+        lineStyle: { color: accent, width: 2.5 },
         // Explicit, so hover cannot render the marker unfilled (ADR-0036 rule 6).
-        emphasis: { itemStyle: { color: accent, borderColor: accent } },
+        itemStyle: { color: theme.surface, borderColor: accent, borderWidth: 2 },
+        emphasis: { itemStyle: { color: theme.surface, borderColor: accent, borderWidth: 2 } },
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: fade(accent, 0.4) },
+              { offset: 1, color: fade(accent, 0) },
+            ],
+          },
+        },
         z: 2,
         markLine:
-          todayIndex >= 0
+          today && today.remaining !== null
             ? {
                 silent: true,
                 symbol: "none",
-                lineStyle: { color: theme.foreground, type: "dotted", width: 1 },
+                lineStyle: { color: theme.foreground, type: "dashed", width: 1.5 },
                 label: {
                   show: true,
-                  formatter: "today",
-                  color: theme.muted,
-                  fontSize: 9,
-                  position: "insideEndTop",
+                  formatter: `Today · ${burndownRemainingLabel(today.remaining, unit)} left`,
+                  position: "end",
+                  color: theme.surface,
+                  backgroundColor: theme.foreground,
+                  borderRadius: 999,
+                  padding: [3, 9],
+                  fontSize: 11,
+                  fontWeight: 500,
                   // ECharts rotates a vertical markLine's label to run along
-                  // the line, which reads as sideways text on a chart where
-                  // every other label is horizontal.
+                  // the line, which reads as sideways text.
                   rotate: 0,
                 },
                 data: [{ xAxis: todayIndex }],

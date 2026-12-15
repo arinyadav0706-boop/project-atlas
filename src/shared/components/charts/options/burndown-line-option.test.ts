@@ -46,19 +46,40 @@ describe("burndownLineOption", () => {
   const option = burndownLineOption(data, "points", theme, "2026-08-04");
 
   it("plots the real line and the ideal as separate series", () => {
-    const series = option.series as { name: string; data: number[] }[];
+    const series = option.series as { name: string; data: unknown[] }[];
     expect(series.map((s) => s.name)).toEqual(["Ideal", "Remaining"]);
-    expect(series[1]!.data).toEqual([40, 34, 12]);
+    const values = series[1]!.data.map((d) =>
+      typeof d === "object" && d !== null ? (d as { value: number }).value : d,
+    );
+    expect(values).toEqual([40, 34, 12]);
     expect(series[0]!.data).toEqual([40, 20, 0]);
+  });
+
+  it("stops the line at today and keeps the ideal to the planned end", () => {
+    const partial = burndownLineOption(
+      [...data.slice(0, 2), { day: "2026-08-05", remaining: null, ideal: 0 }],
+      "points",
+      theme,
+      "2026-08-04",
+    );
+    const series = partial.series as { data: unknown[] }[];
+    expect(series[1]!.data[2]).toBeNull();
+    expect(series[0]!.data[2]).toBe(0);
   });
 
   it("starts the value axis at zero — never truncated to exaggerate a drop", () => {
     expect((option.yAxis as { min: number }).min).toBe(0);
   });
 
-  it("draws dots on every data point, so each day is visibly a reading", () => {
-    const series = option.series as { name: string; symbol?: string }[];
-    expect(series[1]!.symbol).toBe("circle");
+  it("marks today's reading with a point and shows other days on hover (Stitch 16)", () => {
+    const series = option.series as { showSymbol?: boolean; data: unknown[] }[];
+    expect(series[1]!.showSymbol).toBe(false);
+    expect(series[1]!.data[1]).toMatchObject({ value: 34, symbol: "circle" });
+  });
+
+  it("labels the today marker with what is left", () => {
+    const series = option.series as { markLine?: { label: { formatter: string } } }[];
+    expect(series[1]!.markLine?.label.formatter).toBe("Today · 34 pts left");
   });
 
   it("keeps the ideal behind the real line", () => {

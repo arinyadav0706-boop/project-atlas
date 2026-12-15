@@ -28,15 +28,20 @@ describe("statusDonutOption", () => {
     ]);
   });
 
-  it("drops zero-count statuses from the ring but keeps them in the legend", () => {
+  it("drops zero-count statuses from the ring (the HTML legend keeps them)", () => {
     const option = asAny(statusDonutOption(segments, TOTAL, theme));
     expect(option.series[0].data.map((d: any) => d.name)).not.toContain("In Review");
-    expect(option.legend.data).toContain("In Review");
   });
 
-  it("puts the total in the centre", () => {
+  it("leaves the total and legend to HTML, so they are text from the first frame", () => {
     const option = asAny(statusDonutOption(segments, TOTAL, theme));
-    expect(option.title.text).toBe("100");
+    expect(option.title).toBeUndefined();
+    expect(option.legend).toBeUndefined();
+  });
+
+  it("states count and share in the tooltip too", () => {
+    const option = asAny(statusDonutOption(segments, TOTAL, theme));
+    expect(option.tooltip.formatter({ name: "Done", value: 60 })).toBe("Done · 60 · 60%");
   });
 
   it("is a donut, not a pie — the hole carries the total", () => {
@@ -44,12 +49,6 @@ describe("statusDonutOption", () => {
     expect(option.series[0].radius[0]).not.toBe(0);
   });
 
-  it("shows count AND percentage in the legend, not only on hover (rule 3)", () => {
-    const option = asAny(statusDonutOption(segments, TOTAL, theme));
-    const label = option.legend.formatter("Done");
-    expect(label).toContain("60");
-    expect(label).toContain("60%");
-  });
 
   it("maps each status to its semantic tone colour", () => {
     const option = asAny(statusDonutOption(segments, TOTAL, theme));
@@ -68,7 +67,7 @@ describe("statusDonutOption", () => {
     const empty = segments.map((s) => ({ ...s, count: 0 }));
     const option = asAny(statusDonutOption(empty, 0, theme));
     expect(option.series[0].data).toEqual([]);
-    expect(option.legend.formatter("Done")).toContain("0%");
+    expect(option.tooltip.formatter({ name: "Done", value: 0 })).toBe("Done · 0 · 0%");
   });
 });
 

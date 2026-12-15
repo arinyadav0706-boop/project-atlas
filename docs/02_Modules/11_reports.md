@@ -124,7 +124,7 @@ Recharts candidate noted here originally was superseded.
   active sprint; column heads ("148 issues · by type · 19% sent back · 50
   done · 98 open"); hovering a ribbon highlights its path; type and stage
   nodes link to the issue list with that filter; "View as table"; the table
-  replaces the chart below 900 px. Footer: the definition of "sent back" and
+  replaces the chart below 900 px, where the toggle is hidden. Footer: the definition of "sent back" and
   the scope, plus the untracked count when it isn't zero.
 - **Sprint burndown:** a small progress ring by the title; sprint picker and
   Points / Issues / Hours; a gradient area under Remaining, a dashed ideal to
@@ -137,7 +137,9 @@ Recharts candidate noted here originally was superseded.
 - **Velocity:** gradient bars with value labels, the latest sprint in full
   colour and tagged "Latest", the average as a dashed line whose label never
   covers a bar's value; "Completed points · N completed sprints". Empty: "No
-  completed sprints yet".
+  completed sprints yet". On a phone (under 640 px) the sprint names are
+  angled and the average moves from the callout to the footer ("dashed line
+  = avg 242 pts").
 - **Cycle time:** the number in an orange ring, "Average In Progress → Done",
   "based on N issues done in the last 30 days"; "Trailing 30 days · from
   status history". Empty: a grey ring and "Not enough data".

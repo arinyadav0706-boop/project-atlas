@@ -25,6 +25,7 @@ export default function ChartCanvas({
 }: ChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
+  const drawnRef = useRef(false);
   // Bumped when the document's theme class changes, to re-resolve colours.
   const [themeEpoch, setThemeEpoch] = useState(0);
 
@@ -48,12 +49,22 @@ export default function ChartCanvas({
     instanceRef.current = chart;
 
     const theme = resolveChartTheme(container);
+    // Motion (ADR-0066): the first paint may draw in; a refetch only eases,
+    // and reduced motion gets none at all.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = reduced
+      ? { animation: false }
+      : drawnRef.current
+        ? { animationDuration: 300, animationDelay: 0 }
+        : {};
+    drawnRef.current = true;
     chart.setOption(
       {
         // Canvas produces no DOM, so this is the entire accessible
         // representation unless we also render a text summary (we do).
         aria: { enabled: true, decal: { show: false } },
         ...buildOption(theme),
+        ...motion,
       },
       // Replace rather than merge: a shorter series must not leave stale points
       // from the previous option behind.

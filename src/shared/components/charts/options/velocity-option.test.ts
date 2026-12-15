@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { velocityOption, velocitySummary, type VelocitySprint } from "./velocity-option";
+import {
+  velocityBarFill,
+  velocityOption,
+  velocitySummary,
+  type VelocitySprint,
+} from "./velocity-option";
 import { FALLBACK_CHART_THEME } from "../chart-theme";
 
 // The option object IS the chart. Asserting on it is how the display rules in
@@ -48,22 +53,23 @@ describe("velocityOption — the data itself", () => {
     expect(option.series[0].label.show).toBe(true);
   });
 
-  it("puts issue counts under the axis, where touch users can read them", () => {
+  it("tags the latest sprint and names it in bold (Stitch 16)", () => {
     const option = asAny(velocityOption(sprints, theme));
-    const label = option.xAxis.axisLabel.formatter("VWP Sprint 1");
-    expect(label).toContain("S1");
-    expect(label).toContain("12 issues");
+    expect(option.series[0].label.formatter({ dataIndex: 2, value: 0 })).toContain("{tag|Latest}");
+    expect(option.series[0].label.formatter({ dataIndex: 0, value: 34 })).toBe("34");
+    expect(option.xAxis.axisLabel.formatter("VWP Sprint 3", 2)).toBe("{latest|VWP Sprint 3}");
+    expect(option.xAxis.axisLabel.formatter("VWP Sprint 1", 0)).toBe("VWP Sprint 1");
   });
 
-  it("singularises a one-issue sprint", () => {
-    const option = asAny(velocityOption([{ name: "Sprint 4", points: 3, issues: 1 }], theme));
-    expect(option.xAxis.axisLabel.formatter("Sprint 4")).toContain("1 issue");
+  it("keeps issue counts in reach: the tooltip states them", () => {
+    const option = asAny(velocityOption(sprints, theme));
+    expect(option.tooltip.formatter([{ dataIndex: 0 }])).toBe("VWP Sprint 1 · 34 pts · 12 issues");
   });
 
   it("labels a genuine zero sprint as 0 rather than hiding it", () => {
     const option = asAny(velocityOption(sprints, theme));
     expect(option.series[0].data[2]).toBe(0);
-    expect(option.xAxis.axisLabel.formatter("VWP Sprint 3")).toContain("0 issues");
+    expect(option.series[0].label.formatter({ dataIndex: 1, value: 0 })).toBe("0");
   });
 });
 
@@ -75,7 +81,7 @@ describe("velocityOption — the average line (rule: velocity shows a trend)", (
     // (34 + 21 + 0) / 3
     expect(markLine.data[0].yAxis).toBeCloseTo(18.333, 3);
     expect(markLine.lineStyle.type).toBe("dashed");
-    expect(markLine.label.formatter).toBe("avg 18.3");
+    expect(markLine.label.formatter).toBe("avg 18 pts");
   });
 
   it("omits the line when every sprint scored zero — an average of 0 is noise", () => {
@@ -90,7 +96,7 @@ describe("velocityOption — theming (no hex anywhere)", () => {
   it("takes every colour from the supplied theme", () => {
     const custom = { ...theme, accent: "hsl(1 2% 3%)", border: "hsl(4 5% 6%)" };
     const option = asAny(velocityOption(sprints, custom));
-    expect(option.series[0].itemStyle.color).toBe("hsl(1 2% 3%)");
+    expect(option.series[0].itemStyle.color({ dataIndex: 2 }).colorStops[0].color).toBe("hsl(1 2% 3%)");
     expect(option.yAxis.splitLine.lineStyle.color).toBe("hsl(4 5% 6%)");
   });
 
@@ -107,27 +113,33 @@ describe("velocityOption — theming (no hex anywhere)", () => {
 describe("velocityOption — hover can never blank a bar", () => {
   it("states the emphasis fill explicitly instead of letting ECharts derive it", () => {
     const option = asAny(velocityOption(sprints, theme));
-    expect(option.series[0].emphasis.itemStyle.color).toBe(theme.accent);
+    expect(option.series[0].emphasis.itemStyle.color({ dataIndex: 2 })).toEqual(
+      velocityBarFill(theme, true),
+    );
   });
 
   it("keeps the emphasis fill identical to the resting fill", () => {
     const option = asAny(velocityOption(sprints, theme));
     expect(option.series[0].emphasis.itemStyle.color).toBe(option.series[0].itemStyle.color);
+    expect(option.series[0].itemStyle.color({ dataIndex: 0 })).toEqual(velocityBarFill(theme, false));
   });
 
   it("follows a custom theme into emphasis too", () => {
     const custom = { ...theme, accent: "hsl(9, 8%, 7%)" };
     const option = asAny(velocityOption(sprints, custom));
-    expect(option.series[0].emphasis.itemStyle.color).toBe("hsl(9, 8%, 7%)");
+    expect(option.series[0].emphasis.itemStyle.color({ dataIndex: 2 }).colorStops[0].color).toBe(
+      "hsl(9, 8%, 7%)",
+    );
   });
 });
 
 describe("velocityOption — the average label is readable", () => {
-  it("sits on a filled chip rather than bare over the plot area", () => {
+  it("sits on a filled violet pill rather than bare over the plot area", () => {
     const label = asAny(velocityOption(sprints, theme)).series[0].markLine.label;
-    expect(label.backgroundColor).toBe(theme.surface);
-    expect(label.color).toBe(theme.foreground);
-    expect(label.borderColor).toBe(theme.border);
+    expect(label.backgroundColor).toBe(theme.review);
+    expect(label.color).toBe(theme.surface);
+    // Whole points, matching the KPI tile.
+    expect(label.formatter).toBe("avg 18 pts");
   });
 
   // Regression: lineStyle.opacity on a markLine applies to the whole element,
@@ -168,5 +180,21 @@ describe("velocitySummary — the accessible text", () => {
 
   it("handles a single sprint without saying 'sprints'", () => {
     expect(velocitySummary([{ name: "S1", points: 5, issues: 2 }])).toContain("1 sprint:");
+  });
+
+  it("compact (phone) angles the sprint names and drops the average gutter and callout", () => {
+    const sprints = [
+      { name: "VWP Sprint 1", points: 260, issues: 9 },
+      { name: "VWP Sprint 2", points: 220, issues: 8 },
+    ];
+    const wide = asAny(velocityOption(sprints, theme));
+    const compact = asAny(velocityOption(sprints, theme, { compact: true }));
+    expect(wide.xAxis.axisLabel.rotate).toBe(0);
+    expect(compact.xAxis.axisLabel.rotate).toBe(35);
+    expect(compact.xAxis.axisLabel.interval).toBe(0);
+    expect(compact.grid.right).toBe(12);
+    expect(wide.grid.right).toBeGreaterThan(12);
+    expect(compact.series[0].markLine.label.show).toBe(false);
+    expect(compact.series[0].markLine.data).toEqual(wide.series[0].markLine.data);
   });
 });

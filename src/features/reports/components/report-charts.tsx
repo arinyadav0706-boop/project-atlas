@@ -1,0 +1,376 @@
+"use client";
+
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { apiRequest } from "@/shared/lib/api-client";
+import { cn } from "@/shared/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import {
+  Chart,
+  burndownLineOption,
+  burndownSummary,
+  formatBurndownValue,
+  statusDonutOption,
+  statusDonutSummary,
+  velocityOption,
+  velocitySummary,
+  percentOf,
+  type BurndownAxisUnit,
+  type ChartTheme,
+  type ChartTone,
+  type StatusSegment,
+} from "@/shared/components/charts";
+import type {
+  BurndownData,
+  ReportResultDto,
+  StatusBreakdownData,
+  VelocityData,
+} from "@/features/reports/types/report.types";
+import { averageVelocity, sprintProgress, sprintRange, weekdayDate } from "@/features/reports/lib/report-kpis";
+import { ReportEmpty, ReportPanel } from "./report-parts";
+
+// The Stitch 16 chart cards. Each draws through the shared ECharts wrapper
+// (ADR-0036); only the burndown fetches, because its sprint and unit are the
+// viewer's choice (BR-4).
+
+const CHIP = "rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums";
+
+const UNITS: { value: BurndownAxisUnit; label: string }[] = [
+  { value: "points", label: "Points" },
+  { value: "issues", label: "Issues" },
+  { value: "hours", label: "Hours" },
+];
+
+// A flat line reads as a broken chart. It usually isn't, so the cause is named.
+const FLAT_REASON: Record<NonNullable<BurndownData["flatReason"]>, string> = {
+  NOTHING_COMPLETED:
+    "The line is flat because nothing in this sprint reached Done inside its dates — not because the chart failed.",
+  ALL_DONE_BEFORE:
+    "The line is flat at zero: every issue was already Done before the sprint started, or was completed before status history was kept.",
+  NO_SIZE: "The line is flat because no issue in this sprint carries a value for this unit. Try another unit.",
+};
+
+function amount(value: number, unit: BurndownAxisUnit): string {
+  if (unit === "issues") return `${value} ${value === 1 ? "issue" : "issues"}`;
+  return formatBurndownValue(value, unit);
+}
+
+/** Stitch 16: a 36px ring by the card title. */
+function ProgressRing({ percent }: { percent: number }) {
+  const c = 2 * Math.PI * 14;
+  return (
+    <span className="relative flex size-9 items-center justify-center" aria-label={`${percent}% done`} role="img">
+      <svg viewBox="0 0 36 36" className="size-9 -rotate-90" aria-hidden>
+        <circle cx="18" cy="18" r="14" fill="none" strokeWidth="3.5" className="stroke-cat-blue-tint" />
+        <circle
+          cx="18"
+          cy="18"
+          r="14"
+          fill="none"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          className="stroke-cat-blue"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - Math.min(percent, 100) / 100)}
+        />
+      </svg>
+      <span className="absolute text-[9px] font-semibold text-foreground tabular-nums">{percent}%</span>
+    </span>
+  );
+}
+
+function UnitSwitch({ value, onChange }: { value: BurndownAxisUnit; onChange: (u: BurndownAxisUnit) => void }) {
+  return (
+    <div role="group" aria-label="Unit" className="flex items-center rounded-lg border border-border bg-muted p-0.5 text-[11px] font-medium">
+      {UNITS.map((u) => (
+        <button
+          key={u.value}
+          type="button"
+          aria-pressed={value === u.value}
+          onClick={() => onChange(u.value)}
+          className={cn(
+            "rounded-md px-2.5 py-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            value === u.value
+              ? "bg-surface font-semibold text-foreground shadow-card"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {u.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function BurndownCard({
+  initial,
+  projectId,
+  className,
+}: {
+  initial: BurndownData;
+  projectId: string;
+  className?: string;
+}) {
+  const [data, setData] = useState<BurndownData>(initial);
+  const [loading, setLoading] = useState(false);
+
+  const reload = useCallback(
+    async (next: { sprintId?: string | null; unit?: BurndownAxisUnit }) => {
+      const sprintId = next.sprintId ?? data.selectedSprintId;
+      const unit = next.unit ?? data.unit;
+      setLoading(true);
+      try {
+        const query = new URLSearchParams({ unit });
+        if (sprintId) query.set("sprintId", sprintId);
+        const result = await apiRequest<ReportResultDto>(
+          `/api/projects/${projectId}/reports/burndown?${query.toString()}`,
+        );
+        setData(result.data as BurndownData);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [data.selectedSprintId, data.unit, projectId],
+  );
+
+  // Memoised: a fresh `[]` on every render would rebuild the canvas each time.
+  const points = useMemo(() => data.series?.points ?? [], [data.series]);
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const buildOption = useCallback(
+    (theme: ChartTheme) => burndownLineOption(points, data.unit, theme, today),
+    [points, data.unit, today],
+  );
+  const progress = sprintProgress(data);
+  const selected = data.sprints.find((s) => s.id === data.selectedSprintId);
+  const range = data.startDate && data.endDate ? sprintRange(data.startDate, data.endDate) : null;
+
+  const basis = !data.sprintName
+    ? null
+    : data.series
+      ? [data.sprintName, range, `${amount(data.series.scope, data.unit)} in the sprint now`].filter(Boolean).join(" · ")
+      : [data.sprintName, data.sprintStatus === "PLANNED" ? "planned" : range, amount(data.issueCount, "issues")]
+          .filter(Boolean)
+          .join(" · ");
+
+  return (
+    <ReportPanel
+      id="report-burndown"
+      title="Sprint burndown"
+      className={className}
+      titleExtra={progress.percent !== null ? <ProgressRing percent={progress.percent} /> : null}
+      actions={
+        <>
+          {data.sprints.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Sprint: ${selected?.name ?? "none"}`}
+                  className="flex h-7 items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-xs font-medium text-foreground-soft hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  {selected?.name ?? "Sprint"}
+                  <span aria-hidden className="text-[9px]">▾</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {data.sprints.map((s) => (
+                  <DropdownMenuItem
+                    key={s.id}
+                    onSelect={() => reload({ sprintId: s.id })}
+                    className={cn(s.id === data.selectedSprintId && "font-semibold")}
+                  >
+                    {s.name}
+                    {s.status === "ACTIVE" ? " · active" : s.status === "PLANNED" ? " · planned" : ""}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <UnitSwitch value={data.unit} onChange={(unit) => reload({ unit })} />
+        </>
+      }
+      footer={
+        <div className="mt-2 flex flex-col gap-1.5 border-t border-border-subtle pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* The cohort caveat (ADR-0037 §1), every time. */}
+            <span className="text-[11px] text-muted-foreground">
+              Uses the sprint&apos;s issues now — issues added or removed mid-sprint are not reflected.
+            </span>
+            {data.series && (data.unsized > 0 || data.untrackedDone > 0) && (
+              <span className="flex flex-wrap gap-1.5">
+                {data.unsized > 0 && <span className={CHIP}>{data.unsized} unsized</span>}
+                {data.untrackedDone > 0 && (
+                  <span className={CHIP}>{data.untrackedDone} Done without a recorded transition</span>
+                )}
+              </span>
+            )}
+          </div>
+          {data.series && data.flatReason && (
+            <p className="text-[11px] text-foreground">{FLAT_REASON[data.flatReason]}</p>
+          )}
+          {basis && <p className="text-[11px] text-muted-foreground tabular-nums">{basis}</p>}
+        </div>
+      }
+    >
+      <div className={cn("relative mt-2.5 flex min-h-[260px] flex-1 flex-col transition-opacity", loading && "opacity-60")}>
+        {data.series && points.length > 0 ? (
+          <>
+            <div className="mb-1 flex items-center gap-2 pl-8" aria-hidden>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-cat-blue-tint px-2 py-0.5 text-[11px] font-medium text-cat-blue-ink">
+                <span className="h-[2.5px] w-2 rounded-sm bg-cat-blue" />
+                Remaining
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="w-2.5 border-t-2 border-dashed border-neutral" />
+                Ideal
+              </span>
+            </div>
+            <Chart buildOption={buildOption} height={270} summary={burndownSummary(points, data.unit)} />
+          </>
+        ) : data.reasonCode === "NOT_STARTED" && data.startDate ? (
+          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title={`${data.sprintName} hasn't started`}>
+            The burndown begins on the sprint&apos;s start date, {weekdayDate(data.startDate)}.
+          </ReportEmpty>
+        ) : data.reasonCode === "NO_DATES" ? (
+          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title={`${data.sprintName} has no dates yet`}>
+            The burndown begins once the sprint has a start and an end date.
+          </ReportEmpty>
+        ) : (
+          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title="No sprint yet">
+            {data.reason ?? "Plan a sprint on the Backlog to see its burndown here."}
+          </ReportEmpty>
+        )}
+      </div>
+    </ReportPanel>
+  );
+}
+
+// Workflow order, sentence case as Stitch 16 writes it.
+const STATUS_ROWS: { status: string; label: string; tone: ChartTone; dot: string }[] = [
+  { status: "TODO", label: "To do", tone: "neutral", dot: "bg-neutral" },
+  { status: "IN_PROGRESS", label: "In progress", tone: "accent", dot: "bg-cat-blue" },
+  { status: "IN_REVIEW", label: "In review", tone: "review", dot: "bg-cat-violet" },
+  { status: "DONE", label: "Done", tone: "success", dot: "bg-cat-green" },
+];
+
+export function StatusCard({ data, className }: { data: StatusBreakdownData; className?: string }) {
+  const rows = useMemo(
+    () =>
+      STATUS_ROWS.map((r) => ({
+        ...r,
+        count: data.segments.find((s) => s.status === r.status)?.count ?? 0,
+      })),
+    [data.segments],
+  );
+  const segments: StatusSegment[] = useMemo(
+    () => rows.map((r) => ({ status: r.status, label: r.label, count: r.count, tone: r.tone })),
+    [rows],
+  );
+  const buildOption = useCallback(
+    (theme: ChartTheme) => statusDonutOption(segments, data.total, theme),
+    [segments, data.total],
+  );
+
+  return (
+    <ReportPanel
+      id="report-status"
+      title="Status breakdown"
+      className={className}
+      footer={<p className="mt-2 text-[11px] text-muted-foreground">All live issues, Done included</p>}
+    >
+      {data.total === 0 ? (
+        <ReportEmpty icon="task_alt:opsz=24" tone="green" title="No issues yet">
+          The breakdown appears once the project has issues.
+        </ReportEmpty>
+      ) : (
+        <div className="flex flex-1 flex-col justify-center gap-3">
+          <div className="relative mx-auto my-1.5 size-[172px]">
+            <Chart buildOption={buildOption} height={172} summary={statusDonutSummary(segments, data.total)} />
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
+              <span className="text-2xl font-semibold leading-[1.1] text-foreground tabular-nums">
+                {data.total.toLocaleString("en-US")}
+              </span>
+              <span className="text-xs text-muted-foreground">issues</span>
+            </div>
+          </div>
+          <ul className="flex flex-col gap-2 text-xs tabular-nums">
+            {rows.map((r) => (
+              <li key={r.status} className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-foreground-soft">
+                  <span className={cn("size-2 rounded-full", r.dot)} aria-hidden />
+                  {r.label}
+                </span>
+                <span className="flex items-center gap-3.5">
+                  <span className="font-semibold text-foreground">{r.count.toLocaleString("en-US")}</span>
+                  <span className="w-[34px] text-right text-muted-foreground">{percentOf(r.count, data.total)}%</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* The same counts as a 100% bar (Stitch 16). */}
+          <div className="my-1 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden>
+            {rows
+              .filter((r) => r.count > 0)
+              .map((r) => (
+                <span key={r.status} className={cn("h-full", r.dot)} style={{ width: `${(r.count / data.total) * 100}%` }} />
+              ))}
+          </div>
+        </div>
+      )}
+    </ReportPanel>
+  );
+}
+
+export function VelocityCard({ data, className }: { data: VelocityData; className?: string }) {
+  // Memoised so the canvas is not torn down and rebuilt on every parent render.
+  const compact = useIsPhone();
+  const buildOption = useCallback(
+    (theme: ChartTheme) => velocityOption(data.sprints, theme, { compact }),
+    [data.sprints, compact],
+  );
+  const n = data.sprints.length;
+  const avg = averageVelocity(data).points;
+
+  return (
+    <ReportPanel
+      id="report-velocity"
+      title="Velocity"
+      className={className}
+      footer={
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Completed points · {n} completed {n === 1 ? "sprint" : "sprints"}
+          {/* On a phone the chart has no room for the average callout. */}
+          {compact && avg !== null && avg > 0 && <> · dashed line = avg {avg} pts</>}
+        </p>
+      }
+    >
+      {n === 0 ? (
+        <ReportEmpty icon="bar_chart:opsz=24" tone="violet" title="No completed sprints yet">
+          Velocity appears after your first sprint is completed.
+        </ReportEmpty>
+      ) : (
+        <div className="mt-2 flex-1">
+          <Chart buildOption={buildOption} height={270} summary={velocitySummary(data.sprints)} />
+        </div>
+      )}
+    </ReportPanel>
+  );
+}
+
+const PHONE = "(max-width: 639px)";
+
+function useIsPhone(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}

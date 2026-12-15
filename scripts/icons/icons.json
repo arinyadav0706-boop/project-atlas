@@ -65,5 +65,12 @@
  "view_kanban:opsz=24",
  "task_alt",
  "person_off",
- "calendar_today"
+ "calendar_today",
+ "bolt:fill=1,opsz=24",
+ "speed:fill=1,opsz=24",
+ "timelapse:fill=1,opsz=24",
+ "task_alt:opsz=24",
+ "show_chart:opsz=24",
+ "bar_chart:opsz=24",
+ "table_rows:opsz=24"
 ]

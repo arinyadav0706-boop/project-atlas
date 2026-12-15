@@ -10,6 +10,9 @@ export interface StatusSegment {
   tone: ChartTone;
 }
 
+// Stitch 16: a thick ring with rounded segment ends and small gaps. The total
+// sits in the hole and the legend (counts and percentages) beside it as HTML,
+// so both are plain text from the first frame (rule 3) — the ring is drawing.
 export function statusDonutOption(
   segments: StatusSegment[],
   total: number,
@@ -20,57 +23,33 @@ export function statusDonutOption(
   const drawn = segments.filter((s) => s.count > 0);
 
   return {
-    // The centre total, positioned by ECharts rather than hand-placed text.
-    title: {
-      text: String(total),
-      subtext: "issues",
-      left: "30%",
-      top: "center",
-      textAlign: "center",
-      textStyle: { color: theme.foreground, fontSize: 20, fontWeight: 600 },
-      subtextStyle: { color: theme.muted, fontSize: 10 },
-    },
+    animationDuration: 700,
+    animationEasing: "cubicOut",
     tooltip: {
       trigger: "item",
-      backgroundColor: theme.surface,
-      borderColor: theme.border,
-      textStyle: { color: theme.foreground, fontSize: 11 },
+      backgroundColor: theme.foreground,
+      borderWidth: 0,
+      padding: [6, 10],
+      textStyle: { color: theme.surface, fontSize: 11, fontWeight: 500 },
       formatter: (params: unknown) => {
         const p = params as { name?: string; value?: number };
-        return `${p.name}: ${p.value} (${percentOf(p.value ?? 0, total)}%)`;
+        return `${p.name} · ${p.value} · ${percentOf(p.value ?? 0, total)}%`;
       },
-    },
-    legend: {
-      orient: "vertical",
-      right: 0,
-      top: "center",
-      icon: "roundRect",
-      itemWidth: 10,
-      itemHeight: 10,
-      textStyle: { color: theme.muted, fontSize: 11 },
-      // Absolute value AND percentage in the legend — the numbers must be
-      // readable without hovering (rule 3).
-      formatter: (name: string) => {
-        const segment = segments.find((s) => s.label === name);
-        if (!segment) return name;
-        return `${name}  ${segment.count}  ${percentOf(segment.count, total)}%`;
-      },
-      data: segments.map((s) => s.label),
     },
     series: [
       {
         type: "pie",
         // Donut, not pie: the hole carries the total.
-        radius: ["58%", "80%"],
-        center: ["30%", "50%"],
-        avoidLabelOverlap: true,
-        itemStyle: { borderColor: theme.surface, borderWidth: 2 },
+        radius: ["56%", "93%"],
+        center: ["50%", "50%"],
+        // One segment alone is a full ring; a gap would read as a missing slice.
+        padAngle: drawn.length > 1 ? 2 : 0,
+        itemStyle: { borderRadius: 6 },
         label: { show: false },
         labelLine: { show: false },
         // Grow slightly on hover instead of recolouring. Each segment restates
         // its own fill so emphasis never falls back to ECharts' derived colour,
-        // which yields nothing at all when the base colour will not parse — the
-        // segment would blank out under the cursor.
+        // which yields nothing at all when the base colour will not parse.
         emphasis: { scale: true, scaleSize: 4 },
         data: drawn.map((s) => {
           const color = toneColor(theme, s.tone);
@@ -78,7 +57,7 @@ export function statusDonutOption(
             name: s.label,
             value: s.count,
             itemStyle: { color },
-            emphasis: { itemStyle: { color, borderColor: theme.surface, borderWidth: 2 } },
+            emphasis: { itemStyle: { color } },
           };
         }),
       },

@@ -1,31 +1,74 @@
 import { redirect } from "next/navigation";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ReportService } from "@/features/reports/services/report.service";
-import { ReportCard } from "@/features/reports/components/report-card";
 import { loadPageData } from "@/shared/lib/load-page-data";
+import { sprintChip } from "@/features/reports/lib/report-kpis";
+import { CycleTimeCard, KpiStrip } from "@/features/reports/components/report-parts";
+import { BurndownCard, StatusCard, VelocityCard } from "@/features/reports/components/report-charts";
+import { WorkFlowCard } from "@/features/reports/components/work-flow-card";
+import type {
+  BurndownData,
+  CycleTimeData,
+  StatusBreakdownData,
+  VelocityData,
+  WorkFlowData,
+} from "@/features/reports/types/report.types";
 
-// Reports tab (11_reports.md, ADR-0020). Generic: lists the registered reports
-// and runs each server-side, so a new report in the registry appears here with
-// no page change.
+// Reports tab (11_reports v3.0, Stitch 16, ADR-0066). Every report runs on the
+// server; the KPI strip and header chip read from those results (BR-7), so a
+// tile can never disagree with its card.
 export default async function ProjectReportsPage(props: {
   params: Promise<{ projectId: string }>;
 }) {
-  const params = await props.params;
+  const { projectId } = await props.params;
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const metas = await loadPageData(() =>
-    ReportService.listReports(actor, params.projectId),
+  const run = <T,>(id: string, params: Record<string, string> = {}) =>
+    ReportService.runReport(actor, projectId, id, params).then((r) => r.data as T);
+
+  const [burndown, velocity, status, cycleTime, workFlow] = await loadPageData(() =>
+    Promise.all([
+      run<BurndownData>("burndown"),
+      run<VelocityData>("velocity"),
+      run<StatusBreakdownData>("status-breakdown"),
+      run<CycleTimeData>("cycle-time"),
+      run<WorkFlowData>("work-flow"),
+    ]),
   );
-  const results = await Promise.all(
-    metas.map((m) => ReportService.runReport(actor, params.projectId, m.id, {})),
-  );
+  // A sprint with no points still has progress: the tile counts issues instead.
+  const burndownIssues =
+    burndown.series && burndown.series.scope === 0 && burndown.selectedSprintId
+      ? await run<BurndownData>("burndown", { unit: "issues", sprintId: burndown.selectedSprintId })
+      : undefined;
+  const chip = sprintChip(burndown);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {results.map((result) => (
-        <ReportCard key={result.id} result={result} projectId={params.projectId} />
-      ))}
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="text-[13px] text-muted-foreground">Live from this project&apos;s issues and sprints</span>
+        {chip && (
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground-soft tabular-nums">
+            {chip}
+          </span>
+        )}
+      </div>
+      <KpiStrip
+        burndown={burndown}
+        burndownIssues={burndownIssues}
+        velocity={velocity}
+        cycleTime={cycleTime}
+        status={status}
+      />
+      <WorkFlowCard initial={workFlow} projectId={projectId} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <BurndownCard initial={burndown} projectId={projectId} className="lg:col-span-8 lg:min-h-[440px]" />
+        <StatusCard data={status} className="lg:col-span-4 lg:min-h-[440px]" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <VelocityCard data={velocity} className="lg:col-span-8 lg:min-h-[380px]" />
+        <CycleTimeCard data={cycleTime} className="lg:col-span-4 lg:min-h-[380px]" />
+      </div>
     </div>
   );
 }

@@ -1,0 +1,250 @@
+import type { ReactNode } from "react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import { cn } from "@/shared/lib/utils";
+import type {
+  BurndownData,
+  CycleTimeData,
+  StatusBreakdownData,
+  VelocityData,
+} from "@/features/reports/types/report.types";
+import {
+  averageVelocity,
+  cycleTimeText,
+  openIssues,
+  sprintProgress,
+  weekdayDate,
+} from "@/features/reports/lib/report-kpis";
+
+// Stitch 16 building blocks with no client state: the card shell, the empty
+// state, the KPI strip and the cycle-time stat.
+
+export const PANEL = "rounded-card border border-border bg-surface shadow-card";
+
+export function ReportPanel({
+  id,
+  title,
+  titleExtra,
+  actions,
+  children,
+  footer,
+  className,
+}: {
+  id: string;
+  title: string;
+  titleExtra?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section aria-labelledby={id} className={cn(PANEL, "flex min-w-0 flex-col px-5 py-4", className)}>
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2.5">
+          <h2 id={id} className="text-[15px] font-semibold text-foreground">
+            {title}
+          </h2>
+          {titleExtra}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children}
+      {footer}
+    </section>
+  );
+}
+
+type Tone = "blue" | "violet" | "orange" | "green";
+
+const TILE: Record<Tone, string> = {
+  blue: "bg-cat-blue-tint text-cat-blue",
+  violet: "bg-cat-violet-tint text-cat-violet",
+  orange: "bg-cat-orange-tint text-cat-orange",
+  green: "bg-cat-green-tint text-cat-green",
+};
+
+/** Stitch 16b: an icon tile, a title and one sentence, centred in the card. */
+export function ReportEmpty({
+  icon,
+  tone,
+  title,
+  children,
+}: {
+  icon: MaterialSymbolName;
+  tone: Tone;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+      <span className={cn("flex size-14 items-center justify-center rounded-2xl", TILE[tone])}>
+        <MaterialSymbol name={icon} size={28} />
+      </span>
+      <p className="mt-4 text-[15px] font-semibold text-foreground">{title}</p>
+      <p className="mt-1 max-w-[420px] text-[13px] text-muted-foreground">{children}</p>
+    </div>
+  );
+}
+
+function Kpi({
+  icon,
+  tone,
+  label,
+  value,
+  children,
+}: {
+  icon: MaterialSymbolName;
+  tone: Tone;
+  label: string;
+  value: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn(PANEL, "flex min-h-[120px] items-center gap-3.5 px-4 py-3.5")}>
+      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", TILE[tone])}>
+        <MaterialSymbol name={icon} size={20} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <span className="truncate text-xs font-medium leading-[1.2] text-muted-foreground">{label}</span>
+        <span className="mb-1 mt-[3px] text-[28px] font-semibold leading-[1.15] text-foreground tabular-nums">
+          {/* No data is a dash, never a zero (rule 6). */}
+          {value ?? "—"}
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const SUB = "truncate text-[11px] text-muted-foreground tabular-nums";
+
+/** 11_reports BR-7: every tile is read from a report on the page. */
+export function KpiStrip({
+  burndown,
+  burndownIssues,
+  velocity,
+  cycleTime,
+  status,
+}: {
+  burndown: BurndownData;
+  burndownIssues?: BurndownData;
+  velocity: VelocityData;
+  cycleTime: CycleTimeData;
+  status: StatusBreakdownData;
+}) {
+  const progress = sprintProgress(burndown, burndownIssues);
+  const avg = averageVelocity(velocity);
+  const open = openIssues(status);
+  const unit = progress.unit === "points" ? "pts" : "issues";
+
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Kpi
+        icon="bolt:fill=1,opsz=24"
+        tone="blue"
+        label={progress.sprintName ? `${progress.sprintName} progress` : "Sprint progress"}
+        value={progress.percent === null ? null : `${progress.percent}%`}
+      >
+        <div className="flex items-center gap-2">
+          <span className={cn(SUB, "shrink-0")}>
+            {progress.percent !== null
+              ? `${progress.done} of ${progress.scope} ${unit} done`
+              : progress.startsOn
+                ? `Starts ${weekdayDate(progress.startsOn)}`
+                : progress.sprintName
+                  ? "Nothing to measure yet"
+                  : "No sprint yet"}
+          </span>
+          {progress.sprintName && (
+            <span className="h-[5px] min-w-8 flex-1 overflow-hidden rounded-full bg-cat-blue-tint" aria-hidden>
+              <span
+                className="block h-full rounded-full bg-cat-blue"
+                style={{ width: `${progress.percent ?? 0}%` }}
+              />
+            </span>
+          )}
+        </div>
+      </Kpi>
+      <Kpi
+        icon="speed:fill=1,opsz=24"
+        tone="violet"
+        label="Average velocity"
+        value={avg.points === null ? null : `${avg.points} pts`}
+      >
+        <span className={SUB}>
+          {avg.sprints === 0
+            ? "after your first completed sprint"
+            : avg.sprints === 1
+              ? "last completed sprint"
+              : `last ${avg.sprints} completed sprints`}
+        </span>
+      </Kpi>
+      <Kpi icon="timelapse:fill=1,opsz=24" tone="orange" label="Cycle time" value={cycleTimeText(cycleTime)}>
+        <span className={SUB}>
+          {cycleTime.averageDays === null
+            ? `no issues done in the last ${cycleTime.windowDays} days`
+            : `avg In Progress → Done · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
+        </span>
+      </Kpi>
+      <Kpi icon="task_alt:opsz=24" tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
+        <span className={SUB}>
+          of {open.total.toLocaleString("en-US")} · {open.done.toLocaleString("en-US")} done
+        </span>
+      </Kpi>
+    </div>
+  );
+}
+
+const RING = 2 * Math.PI * 76;
+
+/** A single number is not a chart (ADR-0036): an SVG ring around a stat. */
+export function CycleTimeCard({ data, className }: { data: CycleTimeData; className?: string }) {
+  const empty = data.averageDays === null;
+  return (
+    <ReportPanel
+      id="report-cycle-time"
+      title="Cycle time"
+      className={className}
+      footer={
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Trailing {data.windowDays} days · from status history
+        </p>
+      }
+    >
+      <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
+        <div className="relative size-[176px]">
+          <svg viewBox="0 0 176 176" className="size-full" aria-hidden>
+            <circle
+              cx="88"
+              cy="88"
+              r="76"
+              fill="none"
+              strokeWidth="12"
+              className={empty ? "stroke-muted" : "stroke-cat-orange"}
+              strokeDasharray={RING}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-[44px] font-semibold leading-none text-foreground tabular-nums">
+              {empty ? "—" : data.averageDays}
+            </span>
+            {!empty && (
+              <span className="mt-1 text-sm text-muted-foreground">
+                {data.averageDays === 1 ? "day" : "days"}
+              </span>
+            )}
+          </div>
+        </div>
+        <p className="mt-5 text-[15px] font-medium text-foreground">
+          {empty ? "Not enough data" : "Average In Progress → Done"}
+        </p>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          {empty
+            ? `No issues reached Done in the last ${data.windowDays} days.`
+            : `based on ${data.sampleSize} ${data.sampleSize === 1 ? "issue" : "issues"} done in the last ${data.windowDays} days`}
+        </p>
+      </div>
+    </ReportPanel>
+  );
+}

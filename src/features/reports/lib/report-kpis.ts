@@ -1,0 +1,96 @@
+import type {
+  BurndownData,
+  CycleTimeData,
+  StatusBreakdownData,
+  VelocityData,
+} from "@/features/reports/types/report.types";
+
+// The Reports KPI strip (11_reports BR-7): every tile is read from a report
+// already on the page, never computed on its own, so a tile and its card can
+// never disagree. Pure, so the arithmetic is tested.
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function parts(iso: string): { y: number; m: number; d: number; wd: number } {
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return { y: date.getUTCFullYear(), m: date.getUTCMonth(), d: date.getUTCDate(), wd: date.getUTCDay() };
+}
+
+/** "Nov 10–21", or "Nov 28 – Dec 9" across months. UTC days, as stored. */
+export function sprintRange(start: string, end: string): string {
+  const a = parts(start);
+  const b = parts(end);
+  if (a.m === b.m && a.y === b.y) return `${MONTHS[a.m]} ${a.d}–${b.d}`;
+  return `${MONTHS[a.m]} ${a.d} – ${MONTHS[b.m]} ${b.d}`;
+}
+
+/** "Mon Dec 7" — how 16b names a start date. */
+export function weekdayDate(iso: string): string {
+  const p = parts(iso);
+  return `${DAYS[p.wd]} ${MONTHS[p.m]} ${p.d}`;
+}
+
+export type ProgressUnit = "points" | "issues";
+
+export interface SprintProgress {
+  sprintName: string | null;
+  /** 0–100, or null when there is nothing to measure yet. */
+  percent: number | null;
+  done: number;
+  scope: number;
+  unit: ProgressUnit;
+  /** Set when the sprint hasn't started: its start date, for "Starts Mon Dec 7". */
+  startsOn: string | null;
+}
+
+/**
+ * Progress on the burndown's last drawn day. Points by default; `fallback`
+ * (the same sprint in issues) is used when no issue in it has points.
+ */
+export function sprintProgress(points: BurndownData, fallback?: BurndownData): SprintProgress {
+  const source = points.series && points.series.scope === 0 && fallback?.series ? fallback : points;
+  const unit: ProgressUnit = source.unit === "issues" ? "issues" : "points";
+  const base = {
+    sprintName: points.sprintName,
+    unit,
+    startsOn: points.reasonCode === "NOT_STARTED" ? points.startDate : null,
+  };
+  const drawn = source.series?.points.filter((p) => p.remaining !== null) ?? [];
+  const last = drawn[drawn.length - 1];
+  if (!source.series || !last || source.series.scope === 0) {
+    return { ...base, percent: null, done: 0, scope: source.series?.scope ?? 0 };
+  }
+  const scope = source.series.scope;
+  const done = Math.max(scope - (last.remaining ?? scope), 0);
+  return { ...base, percent: Math.round((done / scope) * 100), done, scope };
+}
+
+/** Mean of the bars the velocity card shows, to the nearest point. */
+export function averageVelocity(data: VelocityData): { points: number | null; sprints: number } {
+  const n = data.sprints.length;
+  if (n === 0) return { points: null, sprints: 0 };
+  const sum = data.sprints.reduce((s, x) => s + x.points, 0);
+  return { points: Math.round(sum / n), sprints: n };
+}
+
+export function openIssues(data: StatusBreakdownData): { open: number; total: number; done: number } {
+  const done = data.segments.find((s) => s.status === "DONE")?.count ?? 0;
+  return { open: data.total - done, total: data.total, done };
+}
+
+export function cycleTimeText(data: CycleTimeData): string | null {
+  return data.averageDays === null ? null : `${data.averageDays} ${data.averageDays === 1 ? "day" : "days"}`;
+}
+
+/** The header chip: "Sprint 24 · Nov 10–21" or "Sprint 1 · planned · starts Mon Dec 7". */
+export function sprintChip(data: BurndownData): string | null {
+  if (!data.sprintName) return null;
+  if (data.sprintStatus === "PLANNED") {
+    return data.startDate
+      ? `${data.sprintName} · planned · starts ${weekdayDate(data.startDate)}`
+      : `${data.sprintName} · planned`;
+  }
+  if (data.startDate && data.endDate) return `${data.sprintName} · ${sprintRange(data.startDate, data.endDate)}`;
+  return data.sprintName;
+}

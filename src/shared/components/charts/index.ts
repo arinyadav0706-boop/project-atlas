@@ -9,6 +9,7 @@ export type { ChartCanvasProps } from "./chart-canvas";
 export {
   resolveChartTheme,
   toneColor,
+  fade,
   FALLBACK_CHART_THEME,
   type ChartTheme,
   type ChartTone,
@@ -48,9 +49,17 @@ export {
 export {
   burndownLineOption,
   burndownSummary,
+  burndownRemainingLabel,
+  drawnDays,
   burndownDayLabel,
   burndownUnitLabel,
   formatBurndownValue,
   type BurndownAxisUnit,
   type BurndownDatum,
 } from "./options/burndown-line-option";
+export {
+  sankeyLayout,
+  type SankeyBox,
+  type SankeyLink,
+  type SankeyNode,
+} from "./options/sankey-layout";

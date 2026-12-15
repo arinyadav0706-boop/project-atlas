@@ -147,3 +147,19 @@ export function toneColor(theme: ChartTheme, tone: ChartTone): string {
       return theme.accent;
   }
 }
+
+/**
+ * The same colour at a lower opacity, for gradients and tints. Takes the
+ * comma forms `normalizeColor` emits (and hex), so ECharts can parse the
+ * result as well as the browser.
+ */
+export function fade(color: string, alpha: number): string {
+  const hsl = color.match(/^hsla?\(\s*([^,]+),\s*([^,]+),\s*([^,)]+)/i);
+  if (hsl) return `hsla(${hsl[1]}, ${hsl[2]}, ${hsl[3]}, ${alpha})`;
+  const hex = color.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const n = parseInt(hex[1]!, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  return color;
+}

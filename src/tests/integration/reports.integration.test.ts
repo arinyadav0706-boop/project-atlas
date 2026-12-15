@@ -242,7 +242,8 @@ describe("Reports integration", () => {
 
       const { data } = await ReportService.runReport(actor, project.id, "burndown", { sprintId: sprint.id });
       const burndown = data as BurndownData;
-      expect(burndown.series?.points.map((p) => p.remaining)).toEqual([8, 8, 3, 3, 3]);
+      // ADR-0066: the series runs to the planned end; days after today are null.
+      expect(burndown.series?.points.map((p) => p.remaining)).toEqual([8, 8, 3, 3, 3, null, null, null, null]);
       expect(burndown).toMatchObject({ untrackedDone: 0, flatReason: null });
     });
 
@@ -264,7 +265,7 @@ describe("Reports integration", () => {
       await backdate(a.id, [4, 3, 1]);
 
       const { data } = await ReportService.runReport(actor, project.id, "burndown", { sprintId: sprint.id });
-      expect((data as BurndownData).series?.points.map((p) => p.remaining)).toEqual([5, 0, 0, 5, 5]);
+      expect((data as BurndownData).series?.points.map((p) => p.remaining)).toEqual([5, 0, 0, 5, 5, null, null, null, null]);
     });
   });
 
