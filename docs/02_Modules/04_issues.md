@@ -1,6 +1,6 @@
 # Module: Issues
 
-**Status:** Draft v1.0 · **Owner:** Founding CTO · **Last Updated:** 2026-07-10
+**Status:** Draft v1.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 
 ## Overview
 
@@ -67,13 +67,39 @@ and Sprint are all views over `Issue`.
   components. A field added to the card reaches all four at once. Overdue is
   decided on the server, once per request (definition: `12_Metrics`).
 
+- BR-10 (the project's Issues page, Stitch 06/06b/06c): the list is grouped
+  by the project's **own workflow statuses**, in workflow order — never a
+  fixed four (30_workflow BR-1). Each group:
+  - shows its total under the current filters in its header;
+  - pages on its own: 25 rows by default (25/50/100), keyset like every list
+    (ADR-0040 §6), with "Showing 1–25 of N · Show 25 more · View all →" and
+    the pages the cursor stack can reach;
+  - starts collapsed when its category is Done, so finished work does not
+    push open work off the screen;
+  - "View all" narrows the page to that status.
+  Filters (type, status, assignee, priority, labels, epic, sprint, blocked,
+  due, search) and the sort (Rank by default, or updated, created, due,
+  priority, key) live in the URL, so a filtered list can be shared and Back
+  restores it. A column header row (Type · Key · Title · Status · Priority ·
+  Assignee · Due) sits above the groups; no story-points column. Rows can be
+  selected for bulk edit and bulk delete (23_bulk_edit BR-15) by anyone who can
+  write; a viewer sees no checkboxes.
+- BR-11 (create into a group): "Create issue" inside a group creates the issue
+  in the project's default status and then moves it to the group's status
+  through the normal transition (BR-5, 30_workflow), so the move is audited
+  and cycle time stays honest. If the workflow does not allow that move, the
+  issue stays in the default status and the person is told so.
+
 ## Database
 
 `Issue`, `Label`, `IssueLabel` — `docs/03_Database/01_Database_Design.md §2.7-2.9`.
 
 ## API
 
-`GET/POST /projects/{projectId}/issues`, `GET/PATCH/DELETE /issues/{issueId}`,
+`GET/POST /projects/{projectId}/issues` (the GET takes the full issue filter,
+`statusId`, `sort` and returns per-status totals — BR-10),
+`GET/PATCH/DELETE /issues/{issueId}`, `POST /issues/bulk/delete`
+(23_bulk_edit BR-15),
 `POST /issues/{issueId}/transition`, `PATCH /issues/{issueId}/rank` —
 `docs/04_API/openapi.yaml`.
 
@@ -95,6 +121,16 @@ description." whose only editor lived in a modal in the rail — it worked, but
 nothing on the page said so, which made an editable field look like a dead end
 (backlog UI-11).
 
+**Project Issues page (v1.1, Stitch 06, 06b, 06c):** project header (key
+tile, name, star, description and lead, member stack, "Create issue"),
+underline tabs, a row of filter pills with Group and Sort on the right, then
+one card holding the column header row and the status groups (BR-10). Rows are
+44px: checkbox, type icon, key, title, then Blocked-by, label, epic and subtask
+chips; on the right status, priority, assignee and due date (red when
+overdue). Selecting rows raises the floating bulk bar (06b). When filters match
+nothing the card shows "No issues match these filters" with Clear filters
+(06c); a project with no issues at all offers Create issue instead.
+
 ## Acceptance Criteria
 
 - Given a project with `issueKeyCounter = 5`, when a new issue is created,
@@ -107,6 +143,13 @@ nothing on the page said so, which made an editable field look like a dead end
 - Given two issues with adjacent `rank` keys, when a third issue is inserted
   between them, then a new key strictly between the two is generated and the
   row is written without any column rebalance.
+- Given a project whose workflow has five statuses, when its Issues page opens,
+  then it shows five groups in workflow order, each header with its own total,
+  and the Done group collapsed.
+- Given a group of 60 issues, when "Show 25 more" is pressed, then rows 26–50
+  are added under the first 25 and the footer reads "Showing 1–50 of 60".
+- Given filters that match nothing, then the card reads "No issues match these
+  filters", and Clear filters restores the full list.
 
 ## Validation
 

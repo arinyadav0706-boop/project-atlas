@@ -1,0 +1,414 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>EAGLES Agile - SCREEN 06 — Project issues v3</title>
+<!-- Fonts & Icons -->
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Roboto+Flex:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<!-- Tailwind Script -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#001b3e",
+            "on-primary-container": "#f0f3ff",
+            "tertiary-fixed-dim": "#acc8f6",
+            "on-secondary-fixed-variant": "#004787",
+            "primary-fixed-dim": "#aac7ff",
+            "secondary-container": "#589ffd",
+            "surface-container-highest": "#d9e3f3",
+            "inverse-on-surface": "#e9f1ff",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#e5efff",
+            "on-tertiary-container": "#eff3ff",
+            "tertiary-fixed": "#d4e3ff",
+            "on-tertiary-fixed": "#001c3a",
+            "tertiary": "#3b587f",
+            "surface-container-low": "#eef4ff",
+            "surface-tint": "#005db8",
+            "outline-variant": "#c2c6d4",
+            "surface": "#f8f9ff",
+            "on-primary-fixed-variant": "#00468d",
+            "secondary": "#005eb1",
+            "surface-dim": "#d1dbeb",
+            "surface-variant": "#d9e3f3",
+            "surface-bright": "#f8f9ff",
+            "error-container": "#ffdad6",
+            "outline": "#727783",
+            "background": "#f8f9ff",
+            "secondary-fixed": "#d5e3ff",
+            "inverse-surface": "#27313d",
+            "on-secondary-fixed": "#001c3b",
+            "on-background": "#121c28",
+            "inverse-primary": "#aac7ff",
+            "tertiary-container": "#547099",
+            "on-error": "#ffffff",
+            "secondary-fixed-dim": "#a7c8ff",
+            "error": "#ba1a1a",
+            "on-surface": "#121c28",
+            "on-surface-variant": "#424752",
+            "on-secondary": "#ffffff",
+            "on-secondary-container": "#003568",
+            "on-tertiary-fixed-variant": "#2b486f",
+            "primary-container": "#276eca",
+            "surface-container-high": "#dfe9f9",
+            "primary": "#0055aa",
+            "primary-fixed": "#d6e3ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "sans": ["Inter", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"],
+            "title-md": ["Roboto Flex"],
+            "label-sm": ["Roboto Flex"],
+            "body-lg": ["Roboto Flex"],
+            "display-lg": ["Roboto Flex"],
+            "headline-md": ["Roboto Flex"],
+            "headline-lg": ["Roboto Flex"],
+            "title-lg": ["Roboto Flex"],
+            "headline-lg-mobile": ["Roboto Flex"],
+            "label-md": ["Roboto Flex"],
+            "body-md": ["Roboto Flex"]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0B0D12;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-block;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+      -webkit-font-feature-settings: 'liga';
+      -webkit-font-smoothing: antialiased;
+    }
+    .issue-row {
+      transition: background-color 0.12s ease;
+    }
+    .issue-row:hover {
+      background-color: #F8F9FA;
+    }
+  </style>
+</head>
+<body class="bg-white min-h-[1024px] text-[#0B0D12]">
+<div class="flex min-h-[1024px] w-[1280px] mx-auto bg-white">
+<!-- LEFT 64PX ICON RAIL -->
+<aside class="w-[64px] min-w-[64px] border-r border-[#E8EAED] bg-white flex flex-col items-center py-4 justify-between">
+<div class="flex flex-col items-center gap-6 w-full">
+<!-- Logo tile #2F7EDA with white SVG eagle -->
+<div class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center shadow-sm">
+<svg class="w-6 h-6 text-white fill-current" viewBox="0 0 64 64">
+<path d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z"></path>
+</svg>
+</div>
+<!-- Navigation Rail Icons -->
+<nav class="flex flex-col items-center gap-3 w-full">
+<!-- Home -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">home</span>
+</a>
+<!-- Projects (Active) -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#EAF3FD] text-[#1F63B8] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px; font-variation-settings: 'FILL' 1;">grid_view</span>
+</a>
+<!-- Inbox -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">inbox</span>
+</a>
+<!-- Issues -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">check_circle</span>
+</a>
+<!-- Clock / Timesheets -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">schedule</span>
+</a>
+<!-- Analytics -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">insights</span>
+</a>
+</nav>
+</div>
+<!-- Bottom rail items -->
+<div class="flex flex-col items-center gap-3 w-full">
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">settings</span>
+</a>
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center font-mono font-semibold text-xs ring-2 ring-white">
+          AY
+        </div>
+</div>
+</aside>
+<!-- MAIN WRAPPER -->
+<div class="flex-1 flex flex-col min-w-0 bg-white">
+<!-- 64PX TOP BAR -->
+<header class="h-[64px] min-h-[64px] border-b border-[#E8EAED] px-8 flex items-center justify-between bg-white">
+<!-- Breadcrumb -->
+<div class="flex items-center gap-2 text-sm">
+<span class="text-[#5F6672] hover:text-[#0B0D12] cursor-pointer">Projects</span>
+<span class="text-[#5F6672]">/</span>
+<span class="text-[#0B0D12] font-semibold">Platform</span>
+</div>
+<!-- Right Top Actions -->
+<div class="flex items-center gap-3">
+<!-- Search Pill -->
+<div class="flex items-center gap-2 h-9 px-3 rounded-full border border-[#E8EAED] bg-[#F8F9FA] text-[#5F6672] text-xs hover:border-[#C2C6D4] transition-colors cursor-pointer w-48">
+<span class="material-symbols-outlined text-[18px]">search</span>
+<span class="flex-1">Search</span>
+<kbd class="px-1.5 py-0.5 rounded text-[10px] bg-white border border-[#E8EAED] font-mono text-[#5F6672]">⌘K</kbd>
+</div>
+<!-- + Create Pill -->
+<button class="h-9 px-4 rounded-full bg-[#2F7EDA] hover:bg-[#2563EB] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Create</span>
+</button>
+<!-- Notification Bell -->
+<button class="w-9 h-9 rounded-full border border-[#E8EAED] flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] hover:bg-[#F8F9FA] transition-colors relative">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="w-2 h-2 rounded-full bg-[#D9383A] absolute top-2 right-2 ring-2 ring-white"></span>
+</button>
+<!-- User Avatar AY -->
+<div class="w-8 h-8 rounded-full bg-[#EAF3FD] text-[#1F63B8] border border-[#C2C6D4] flex items-center justify-center font-mono font-semibold text-xs cursor-pointer">
+            AY
+          </div>
+</div>
+</header>
+<!-- PROJECT HEADER (padding 24px 32px) -->
+<section class="px-8 pt-6 pb-0 flex flex-col bg-white">
+<div class="flex items-start justify-between pb-6">
+<div class="flex items-start gap-4">
+<!-- 36px rounded-square chip "PL" -->
+<div class="w-9 h-9 rounded-lg bg-[#EAF3FD] text-[#1F63B8] flex items-center justify-center font-mono font-semibold text-sm">
+              PL
+            </div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<h1 class="text-2xl font-semibold text-[#0B0D12] tracking-tight">Platform</h1>
+<span class="material-symbols-outlined text-[#F5B400] text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="text-sm text-[#5F6672] mt-0.5">Core enterprise microservices · Lead: Arin Yadav</p>
+</div>
+</div>
+<!-- Right: Avatar Stack + + Create issue button -->
+<div class="flex items-center gap-4">
+<!-- Avatar stack -->
+<div class="flex items-center -space-x-1.5">
+<div class="w-7 h-7 rounded-full bg-[#EAF3FD] text-[#1F63B8] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Arin Yadav">AY</div>
+<div class="w-7 h-7 rounded-full bg-[#F3F0FF] text-[#6741D9] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Priya Sharma">PS</div>
+<div class="w-7 h-7 rounded-full bg-[#EBFBEE] text-[#2B8A3E] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Rohan Mehta">RM</div>
+<div class="w-7 h-7 rounded-full bg-[#FFF4E6] text-[#D9480F] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Sara Chen">SC</div>
+<div class="w-7 h-7 rounded-full bg-[#E3FAFC] text-[#0C8599] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Alex Kim">AK</div>
+<div class="w-7 h-7 rounded-full bg-[#F1F3F5] text-[#5F6672] ring-2 ring-white font-mono text-[10px] font-medium flex items-center justify-center">+4</div>
+</div>
+<!-- + Create issue pill -->
+<button class="h-8 px-3.5 rounded-full bg-[#2F7EDA] hover:bg-[#2563EB] text-white text-xs font-semibold flex items-center gap-1.5 transition-all">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+</div>
+</div>
+<!-- Underline tab switcher -->
+<div class="flex items-center gap-8 border-b border-[#E8EAED] text-sm font-medium">
+<!-- Active Tab: Issues -->
+<button class="pb-3 text-[#0B0D12] font-semibold border-b-2 border-[#2F7EDA] flex items-center gap-1.5 -mb-[1px]">
+<span>Issues</span>
+</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Board</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Backlog</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Timeline</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Calendar</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Reports</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Settings</button>
+</div>
+</section>
+<!-- FILTER ROW -->
+<section class="px-8 py-4 flex items-center justify-between gap-3 bg-white">
+<div class="flex items-center gap-2 text-xs min-w-0 flex-1">
+<!-- Search input pill (200px) -->
+<div class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white flex items-center gap-1.5 text-[#5F6672] w-48 shrink-0 hover:border-[#C2C6D4] whitespace-nowrap">
+<span class="material-symbols-outlined text-[16px]">search</span>
+<input class="bg-transparent border-none p-0 text-xs text-[#0B0D12] placeholder-[#5F6672] focus:ring-0 focus:outline-none w-full" placeholder="Search issues" type="text">
+</div>
+<!-- Type ▾ -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 shrink-0 whitespace-nowrap">
+<span>Type</span>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+</button>
+<!-- Status ▾ -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 shrink-0 whitespace-nowrap">
+<span>Status</span>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+</button>
+<!-- Assignee facepile pill -->
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+<span class="text-[#2E3440]">Assignee</span>
+<div class="flex items-center -space-x-1">
+<div class="w-4 h-4 rounded-full bg-[#EAF3FD] text-[#1F63B8] font-mono text-[8px] flex items-center justify-center font-bold ring-1 ring-white">AY</div>
+<div class="w-4 h-4 rounded-full bg-[#F3F0FF] text-[#6741D9] font-mono text-[8px] flex items-center justify-center font-bold ring-1 ring-white">PS</div>
+<div class="w-4 h-4 rounded-full bg-[#EBFBEE] text-[#2B8A3E] font-mono text-[8px] flex items-center justify-center font-bold ring-1 ring-white">RM</div>
+<div class="w-4 h-4 rounded-full bg-[#FFF4E6] text-[#D9480F] font-mono text-[8px] flex items-center justify-center font-bold ring-1 ring-white">SC</div>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+</button>
+<!-- Priority ▾ -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 shrink-0 whitespace-nowrap">
+<span>Priority</span>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+</button>
+<!-- Sprint (Active Filter) -->
+<button class="h-8 pl-3 pr-2 rounded-full border border-[#1F63B8]/30 bg-[#EAF3FD] text-[#1F63B8] font-medium flex items-center gap-1 hover:bg-[#dbeafe] shrink-0 whitespace-nowrap">
+<span>Sprint 24</span>
+<span class="material-symbols-outlined text-[14px] ml-0.5 hover:text-[#0B0D12]">close</span>
+</button>
+<!-- + Filter -->
+<button class="h-8 px-2.5 rounded-full border border-dashed border-[#C2C6D4] bg-white text-[#5F6672] hover:text-[#0B0D12] hover:border-[#5F6672] flex items-center gap-1 shrink-0 whitespace-nowrap">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Filter</span>
+</button>
+<!-- Clear -->
+<button class="text-[#5F6672] hover:text-[#0B0D12] px-2 text-xs font-medium transition-colors shrink-0 whitespace-nowrap">
+Clear
+</button>
+</div>
+<!-- Right Side Controls (flush right) -->
+<div class="flex items-center gap-2 text-xs text-[#2E3440] shrink-0 whitespace-nowrap">
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] flex items-center gap-1 shrink-0 whitespace-nowrap">
+<span class="text-[#5F6672]">Group:</span>
+<span class="font-medium">Status</span>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+</button>
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] flex items-center gap-1 shrink-0 whitespace-nowrap">
+<span class="text-[#5F6672]">Sort:</span>
+<span class="font-medium">Rank</span>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+</button>
+</div>
+</section>
+<!-- MAIN CONTENT: ISSUES CARD -->
+<main class="px-8 pb-10 flex-1">
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden"><!-- Card Header -->
+<div class="h-12 px-4 border-b border-[#E8EAED] flex items-center justify-between bg-white">
+<div class="flex items-center gap-2">
+<h2 class="text-sm font-semibold text-[#0B0D12]">Issues</h2>
+<span class="bg-[#F1F3F5] text-[#5F6672] rounded-full px-2 py-0.5 text-xs font-mono font-medium">4,767</span>
+</div>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] hover:bg-[#F1F3F5] transition-colors">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+</button>
+</div>
+<!-- ================= GROUP 1: TO DO (6 items) ================= -->
+<div class="h-10 px-4 bg-[#F8F9FA] border-b border-[#E8EAED] flex items-center justify-between text-[11px] font-semibold tracking-wider text-[#5F6672] uppercase select-none"><div class="flex items-center gap-3 flex-1 min-w-0"><div class="w-[52px] whitespace-nowrap shrink-0">Type</div><div class="w-14 shrink-0 whitespace-nowrap">Key</div><div class="flex-1 whitespace-nowrap">Title</div></div><div class="flex items-center gap-4 shrink-0 ml-4"><div class="w-[84px] whitespace-nowrap">Status</div><div class="w-20 whitespace-nowrap">Priority</div><div class="w-6 text-center whitespace-nowrap">Assignee</div><div class="w-14 text-right whitespace-nowrap">Due</div></div></div><div class="border-b border-[#E8EAED] bg-[#FCFCFD]">
+<div class="h-10 px-4 flex items-center justify-between bg-[#F8F9FA] border-b border-[#E8EAED]">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#5F6672] text-[16px] cursor-pointer">arrow_drop_down</span>
+<span class="px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] font-medium text-xs">To Do</span>
+<span class="text-xs text-[#5F6672] font-mono">1,248</span>
+</div>
+
+</div>
+<!-- ROW 1 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#E64980] text-[16px] shrink-0">bug_report</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-142</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">SSO redirect loops on Safari</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#FFF0F0] text-[#C92A2A] text-[11px] font-medium flex items-center gap-1 shrink-0"><span class="material-symbols-outlined text-[12px]">link_off</span><span>Blocked by 1</span></span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">auth</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">SSO revamp</span><span class="text-[#5F6672] text-[11px] flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[13px]">check_box</span><span>2/5</span></span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] font-medium text-[11px] text-center">To Do</span><div class="flex items-center gap-1 w-20 text-[#C92A2A] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_double_arrow_up</span><span>Highest</span></div><div class="w-6 h-6 rounded-full bg-[#EAF3FD] text-[#1F63B8] font-mono text-[10px] font-semibold flex items-center justify-center" title="Arin Yadav">AY</div><span class="w-14 text-right font-medium text-[#C92A2A]">Nov 12</span></div></div>
+<!-- ROW 2 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-145</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Rate-limit public API tokens</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">security</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">api</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Core Infra</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] font-medium text-[11px] text-center">To Do</span><div class="flex items-center gap-1 w-20 text-[#F76707] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span><span>High</span></div><div class="w-6 h-6 rounded-full bg-[#F3F0FF] text-[#6741D9] font-mono text-[10px] font-semibold flex items-center justify-center" title="Priya Sharma">PS</div><span class="w-14 text-right">Nov 18</span></div></div>
+<!-- ROW 3 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#40C057] text-[16px] shrink-0">bookmark</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-150</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Audit log export to CSV</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">backend</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Audit Trail</span><span class="text-[#5F6672] text-[11px] flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[13px]">check_box</span><span>0/3</span></span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] font-medium text-[11px] text-center">To Do</span><div class="flex items-center gap-1 w-20 text-[#2F7EDA] font-medium"><span class="material-symbols-outlined text-[16px]">drag_handle</span><span>Medium</span></div><div class="w-6 h-6 rounded-full bg-[#FFF4E6] text-[#D9480F] font-mono text-[10px] font-semibold flex items-center justify-center" title="Sara Chen">SC</div><span class="w-14 text-right">Nov 22</span></div></div>
+<!-- ROW 4 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-156</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Configure Prometheus latency alerts</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">infra</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Core Infra</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] font-medium text-[11px] text-center">To Do</span><div class="flex items-center gap-1 w-20 text-[#5F6672] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span><span>Low</span></div><div class="w-6 h-6 rounded-full bg-[#E3FAFC] text-[#0C8599] font-mono text-[10px] font-semibold flex items-center justify-center" title="Alex Kim">AK</div><span class="w-14 text-right">Nov 24</span></div></div>
+<!-- ROW 5 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#15AABF] text-[16px] shrink-0">subdirectory_arrow_right</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-162</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">GraphQL schema deprecation tags</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">api</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] font-medium text-[11px] text-center">To Do</span><div class="flex items-center gap-1 w-20 text-[#5F6672] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span><span>Low</span></div><div class="w-6 h-6 rounded-full bg-[#EAF3FD] text-[#1F63B8] font-mono text-[10px] font-semibold flex items-center justify-center" title="Arin Yadav">AY</div><span class="w-14 text-right">Nov 25</span></div></div>
+<!-- ROW 6 -->
+<!-- Inline + Add issue row -->
+<div class="h-9 px-4 flex items-center gap-2 text-xs font-medium text-[#5F6672] hover:text-[#2F7EDA] hover:bg-[#F8F9FA] cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</div>
+<div class="h-10 px-4 bg-white border-t border-[#F1F3F5] flex items-center justify-between text-[13px] text-[#5F6672]"><div class="flex items-center gap-3"><span>Showing 1–5 of 1,248</span><span class="text-[#C2C6D4]">•</span><button class="hover:text-[#1F63B8] cursor-pointer transition-colors">Show 25 more</button><span class="text-[#C2C6D4]">•</span><a class="text-[#1F63B8] font-medium hover:underline" href="#">View all →</a></div><div class="flex items-center gap-3"><div class="flex items-center gap-1 px-2 py-0.5 rounded border border-[#E8EAED] bg-white text-xs cursor-pointer hover:border-[#C2C6D4]"><span>25</span><span class="material-symbols-outlined text-[14px]">arrow_drop_down</span></div><div class="flex items-center gap-1 text-xs font-medium"><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">‹</button><span class="px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</span><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">2</button><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">3</button><span class="px-1 text-[#5F6672]">…</span><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">50</button><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">›</button></div></div></div></div>
+<!-- ================= GROUP 2: IN PROGRESS (5 items) ================= -->
+<div class="border-b border-[#E8EAED] bg-[#FCFCFD]">
+<div class="h-10 px-4 flex items-center justify-between bg-[#F8F9FA] border-b border-[#E8EAED]">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#5F6672] text-[16px] cursor-pointer">arrow_drop_down</span>
+<span class="px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-medium text-xs">In Progress</span>
+<span class="text-xs text-[#5F6672] font-mono">86</span>
+</div>
+
+</div>
+<!-- ROW 7 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#7950F2] text-[16px] shrink-0">bolt</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-120</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Migrate sessions to Redis cluster</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">infra</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Redis v7</span><span class="text-[#5F6672] text-[11px] flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[13px]">check_box</span><span>4/7</span></span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-medium text-[11px] text-center">In Progress</span><div class="flex items-center gap-1 w-20 text-[#C92A2A] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_double_arrow_up</span><span>Highest</span></div><div class="w-6 h-6 rounded-full bg-[#EAF3FD] text-[#1F63B8] font-mono text-[10px] font-semibold flex items-center justify-center" title="Arin Yadav">AY</div><span class="w-14 text-right font-medium">Nov 20</span></div></div>
+<!-- ROW 8 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#E64980] text-[16px] shrink-0">bug_report</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-131</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Fix connection pool starvation on DB failover</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#FFF0F0] text-[#C92A2A] text-[11px] font-medium flex items-center gap-1 shrink-0"><span class="material-symbols-outlined text-[12px]">link_off</span><span>Blocked by 1</span></span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">backend</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Core Infra</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-medium text-[11px] text-center">In Progress</span><div class="flex items-center gap-1 w-20 text-[#F76707] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span><span>High</span></div><div class="w-6 h-6 rounded-full bg-[#F3F0FF] text-[#6741D9] font-mono text-[10px] font-semibold flex items-center justify-center" title="Priya Sharma">PS</div><span class="w-14 text-right font-medium text-[#C92A2A]">Nov 15</span></div></div>
+<!-- ROW 9 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-138</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">WebSocket reconnect backoff jitter</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">backend</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">api</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-medium text-[11px] text-center">In Progress</span><div class="flex items-center gap-1 w-20 text-[#2F7EDA] font-medium"><span class="material-symbols-outlined text-[16px]">drag_handle</span><span>Medium</span></div><div class="w-6 h-6 rounded-full bg-[#EBFBEE] text-[#2B8A3E] font-mono text-[10px] font-semibold flex items-center justify-center" title="Rohan Mehta">RM</div><span class="w-14 text-right">Nov 21</span></div></div>
+<!-- ROW 10 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#40C057] text-[16px] shrink-0">bookmark</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-149</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Kafka consumer group lag metric</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">infra</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Core Infra</span><span class="text-[#5F6672] text-[11px] flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[13px]">check_box</span><span>1/2</span></span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-medium text-[11px] text-center">In Progress</span><div class="flex items-center gap-1 w-20 text-[#2F7EDA] font-medium"><span class="material-symbols-outlined text-[16px]">drag_handle</span><span>Medium</span></div><div class="w-6 h-6 rounded-full bg-[#E3FAFC] text-[#0C8599] font-mono text-[10px] font-semibold flex items-center justify-center" title="Alex Kim">AK</div><span class="w-14 text-right">Nov 23</span></div></div>
+<!-- ROW 11 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-158</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Deadlock detection in billing transaction</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">backend</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">security</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-medium text-[11px] text-center">In Progress</span><div class="flex items-center gap-1 w-20 text-[#F76707] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span><span>High</span></div><div class="w-6 h-6 rounded-full bg-[#FFF4E6] text-[#D9480F] font-mono text-[10px] font-semibold flex items-center justify-center" title="Sara Chen">SC</div><span class="w-14 text-right">Nov 19</span></div></div>
+<!-- Inline + Add issue row -->
+<div class="h-9 px-4 flex items-center gap-2 text-xs font-medium text-[#5F6672] hover:text-[#2F7EDA] hover:bg-[#F8F9FA] cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</div>
+<div class="h-10 px-4 bg-white border-t border-[#F1F3F5] flex items-center justify-between text-[13px] text-[#5F6672]"><div class="flex items-center gap-3"><span>Showing 1–5 of 86</span><span class="text-[#C2C6D4]">•</span><button class="hover:text-[#1F63B8] cursor-pointer transition-colors">Show 25 more</button><span class="text-[#C2C6D4]">•</span><a class="text-[#1F63B8] font-medium hover:underline" href="#">View all →</a></div><div class="flex items-center gap-3"><div class="flex items-center gap-1 px-2 py-0.5 rounded border border-[#E8EAED] bg-white text-xs cursor-pointer hover:border-[#C2C6D4]"><span>25</span><span class="material-symbols-outlined text-[14px]">arrow_drop_down</span></div><div class="flex items-center gap-1 text-xs font-medium"><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">‹</button><span class="px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</span><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">2</button><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">3</button><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">4</button><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">›</button></div></div></div></div>
+<!-- ================= GROUP 3: IN REVIEW (3 items) ================= -->
+<div class="border-b border-[#E8EAED] bg-[#FCFCFD]">
+<div class="h-10 px-4 flex items-center justify-between bg-[#F8F9FA] border-b border-[#E8EAED]">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#5F6672] text-[16px] cursor-pointer">arrow_drop_down</span>
+<span class="px-2 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] font-medium text-xs">In Review</span>
+<span class="text-xs text-[#5F6672] font-mono">23</span>
+</div>
+
+</div>
+<!-- ROW 12 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-122</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Zero-downtime database migration script</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">infra</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] text-[11px] font-medium shrink-0">Core Infra</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] font-medium text-[11px] text-center">In Review</span><div class="flex items-center gap-1 w-20 text-[#F76707] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span><span>High</span></div><div class="w-6 h-6 rounded-full bg-[#EAF3FD] text-[#1F63B8] font-mono text-[10px] font-semibold flex items-center justify-center" title="Arin Yadav">AY</div><span class="w-14 text-right">Nov 18</span></div></div>
+<!-- ROW 13 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-128</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">Docker image multi-arch build CI pipeline</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">infra</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] font-medium text-[11px] text-center">In Review</span><div class="flex items-center gap-1 w-20 text-[#2F7EDA] font-medium"><span class="material-symbols-outlined text-[16px]">drag_handle</span><span>Medium</span></div><div class="w-6 h-6 rounded-full bg-[#E3FAFC] text-[#0C8599] font-mono text-[10px] font-semibold flex items-center justify-center" title="Alex Kim">AK</div><span class="w-14 text-right">Nov 19</span></div></div>
+<!-- ROW 14 -->
+<div class="issue-row h-[44px] px-4 border-b border-[#E8EAED] flex items-center justify-between text-xs whitespace-nowrap bg-white"><div class="flex items-center gap-3 min-w-0 flex-1"><input class="w-4 h-4 rounded border-[#C2C6D4] text-[#2F7EDA] focus:ring-0 cursor-pointer shrink-0" type="checkbox"><span class="material-symbols-outlined text-[#2F7EDA] text-[16px] shrink-0">check_box</span><span class="font-mono font-medium text-xs text-[#5F6672] w-14 shrink-0">PL-134</span><span class="font-medium text-sm text-[#0B0D12] truncate max-w-[340px]">GRPC keepalive ping timeouts</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">backend</span><span class="px-1.5 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#5F6672] text-[11px] shrink-0">api</span></div><div class="flex items-center gap-4 text-[#5F6672] shrink-0 ml-4"><span class="w-[84px] px-2 py-0.5 rounded-[6px] bg-[#F3F0FF] text-[#6741D9] font-medium text-[11px] text-center">In Review</span><div class="flex items-center gap-1 w-20 text-[#5F6672] font-medium"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span><span>Low</span></div><div class="w-6 h-6 rounded-full bg-[#F3F0FF] text-[#6741D9] font-mono text-[10px] font-semibold flex items-center justify-center" title="Priya Sharma">PS</div><span class="w-14 text-right">Nov 20</span></div></div>
+<!-- Inline + Add issue row -->
+<div class="h-9 px-4 flex items-center gap-2 text-xs font-medium text-[#5F6672] hover:text-[#2F7EDA] hover:bg-[#F8F9FA] cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</div>
+<div class="h-10 px-4 bg-white border-t border-[#F1F3F5] flex items-center justify-between text-[13px] text-[#5F6672]"><div class="flex items-center gap-3"><span>Showing 1–3 of 23</span><span class="text-[#C2C6D4]">•</span><button class="hover:text-[#1F63B8] cursor-pointer transition-colors">Show 20 more</button><span class="text-[#C2C6D4]">•</span><a class="text-[#1F63B8] font-medium hover:underline" href="#">View all →</a></div><div class="flex items-center gap-3"><div class="flex items-center gap-1 px-2 py-0.5 rounded border border-[#E8EAED] bg-white text-xs cursor-pointer hover:border-[#C2C6D4]"><span>25</span><span class="material-symbols-outlined text-[14px]">arrow_drop_down</span></div><div class="flex items-center gap-1 text-xs font-medium"><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">‹</button><span class="px-2 py-0.5 rounded-[6px] bg-[#EAF3FD] text-[#1F63B8] font-semibold">1</span><button class="w-6 h-6 rounded flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">›</button></div></div></div></div>
+<!-- ================= GROUP 4: DONE (COLLAPSED) ================= -->
+<div class="bg-white">
+<div class="h-10 px-4 flex items-center justify-between bg-[#F8F9FA] cursor-pointer hover:bg-[#F1F3F5] transition-colors"><div class="flex items-center gap-2"><span class="material-symbols-outlined text-[#5F6672] text-[16px]">arrow_right</span><span class="px-2 py-0.5 rounded-[6px] bg-[#EBFBEE] text-[#2B8A3E] font-medium text-xs">Done</span><span class="text-xs text-[#5F6672] font-mono">3,410</span></div><span class="text-xs text-[#5F6672]">3,410 issues completed</span></div>
+</div></div>
+</main>
+<!-- PREDICTED FOOTER COMPONENT -->
+</div>
+</div>
+
+
+</body></html>

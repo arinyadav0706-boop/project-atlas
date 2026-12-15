@@ -1,6 +1,6 @@
 # 23 — Bulk Edit
 
-- **Status:** v1.0 — V2 module
+- **Status:** v1.1 — V2 module (bulk delete added 2026-12-15 for the project Issues page, 04_issues BR-10)
 - **ADR:** `docs/11_ADR/0041-bulk-edit.md`
 - **Depends on:** 22_saved_views (the cross-project list), 04_issues (rules),
   15_roles (project role), 13_admin (audit)
@@ -11,8 +11,9 @@ Select issues in the cross-project list and change one or more fields on all of
 them at once.
 
 Scope: **status, assignee, priority, sprint**, over an explicit selection of up
-to 100 issues, with a per-issue result. Not bulk delete, not label add/remove,
-not "apply to everything matching the filter" — see Future Scope.
+to 100 issues, with a per-issue result. Since v1.1 also **delete** (BR-15), on
+the project Issues page. Not label add/remove, not "apply to everything
+matching the filter" — see Future Scope.
 
 ## 2. Business Rules
 
@@ -32,6 +33,7 @@ not "apply to everything matching the filter" — see Future Scope.
 | BR-12 | Status changes are audited as `ISSUE_STATUS_CHANGED`, exactly as single transitions are — the cycle-time report reads that trail and must not develop a hole. Sprint changes are audited as `ISSUE_SPRINT_CHANGED`, for the same reason. |
 | BR-13 | Assignment notifications fire only for issues whose assignee actually changed to *someone else*, and are capped at 25 per operation. Beyond that they are suppressed and the response says so — a 100-issue reassignment must not spam one person with 100 notifications. |
 | BR-14 | The whole operation is one API call. The client never loops. |
+| BR-15 | **Bulk delete** (v1.1) is the single-issue delete (04_issues BR-2, BR-4a) applied to each selected id in turn: soft delete only; allowed for a project lead or the issue's reporter or assignee, otherwise `failed: forbidden`; `archived` in an archived project; an epic's children detach; a parent's subtasks go with it. A selected subtask that went with its selected parent is reported `deleted`, not `not_found`. Same 1–100 cap and per-issue outcomes as BR-1 and BR-3. The UI asks for confirmation first, naming the count. |
 
 ## 3. Database
 
@@ -43,6 +45,7 @@ does, through the same version-incrementing path.
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/issues/bulk` | Apply a change set to a selection. |
+| `POST` | `/api/issues/bulk/delete` | Soft-delete a selection (BR-15). Body `{ "issueIds": [...] }`; response `{ deleted, failed, results }`, each result `deleted` or `failed` with reason `not_found`, `forbidden` or `archived`. |
 
 Request:
 
@@ -112,6 +115,12 @@ not "Status" / "Priority" — the filter bar above already owns those accessible
 names, and two controls sharing a name on one page is ambiguous to a screen
 reader.
 
+On a project's Issues page (04_issues BR-10, Stitch 06b) the same API sits
+behind a floating bar: the count, Status, Assignee, Priority, Sprint, Delete
+and a close button. Each field applies as soon as a value is picked. Inside
+one project the assignee and sprint pickers are well defined, so all four
+fields are offered there.
+
 ## 6. Acceptance Criteria
 
 1. 40 issues, one in a project the caller cannot write: 39 updated, 1 failed
@@ -127,6 +136,9 @@ reader.
 8. Status changes appear in the audit log as `ISSUE_STATUS_CHANGED`.
 9. Reassigning 30 issues to one person sends at most 25 notifications and sets
    `notificationsSuppressed`.
+10. Bulk delete of 3 issues by a member who reported one of them: 1 deleted,
+    2 failed `forbidden`; only the one row gets `deletedAt`.
+11. Bulk delete of a parent and its subtask: both reported `deleted`.
 
 ## 7. Validation
 
@@ -138,5 +150,5 @@ de-duplicated. `changes` — an object with at least one key present; `status`,
 
 Apply-to-all-matching-filter (needs a confirmation step showing the count and a
 server-side re-count at apply time), label/component add-remove (needs the
-three-state control), bulk delete, undo, and bulk edit inside the Board and
+three-state control), undo, and bulk edit inside the Board and
 Backlog once selection exists there.

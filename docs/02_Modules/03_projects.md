@@ -121,6 +121,17 @@ existing org user), Danger Zone (archive/delete, behind a confirmation —
 still using the toast+Undo pattern for delete where feasible, per Design
 Principles §5).
 
+
+### Project header (every page under `/projects/{id}`)
+
+Drawn from Stitch 06 (`docs/05_UI/stitch/06-project-issues/code/06.html`): the
+project's key in a 36px round tile on its own colour, the name with its star,
+then "description · Lead: name" (either part left out when missing). On the
+right, up to five member faces and "+N", and "Create issue" for anyone who can
+write. Under it, text-only tabs: Issues, Board, Backlog, Timeline, Calendar,
+Reports, Settings, the current one bold over a blue line. The breadcrumb is in
+the shell's top bar. Archived and view-only badges sit beside the name.
+
 ## Acceptance Criteria
 
 - Given a user creates a project with key `ENG`, when the project is

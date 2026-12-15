@@ -1,0 +1,372 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>SCREEN 06c — No results</title>
+<!-- Fonts & Icons -->
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Roboto+Flex:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<!-- Tailwind Script -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#001b3e",
+            "on-primary-container": "#f0f3ff",
+            "tertiary-fixed-dim": "#acc8f6",
+            "on-secondary-fixed-variant": "#004787",
+            "primary-fixed-dim": "#aac7ff",
+            "secondary-container": "#589ffd",
+            "surface-container-highest": "#d9e3f3",
+            "inverse-on-surface": "#e9f1ff",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#e5efff",
+            "on-tertiary-container": "#eff3ff",
+            "tertiary-fixed": "#d4e3ff",
+            "on-tertiary-fixed": "#001c3a",
+            "tertiary": "#3b587f",
+            "surface-container-low": "#eef4ff",
+            "surface-tint": "#005db8",
+            "outline-variant": "#c2c6d4",
+            "surface": "#f8f9ff",
+            "on-primary-fixed-variant": "#00468d",
+            "secondary": "#005eb1",
+            "surface-dim": "#d1dbeb",
+            "surface-variant": "#d9e3f3",
+            "surface-bright": "#f8f9ff",
+            "error-container": "#ffdad6",
+            "outline": "#727783",
+            "background": "#f8f9ff",
+            "secondary-fixed": "#d5e3ff",
+            "inverse-surface": "#27313d",
+            "on-secondary-fixed": "#001c3b",
+            "on-background": "#121c28",
+            "inverse-primary": "#aac7ff",
+            "tertiary-container": "#547099",
+            "on-error": "#ffffff",
+            "secondary-fixed-dim": "#a7c8ff",
+            "error": "#ba1a1a",
+            "on-surface": "#121c28",
+            "on-surface-variant": "#424752",
+            "on-secondary": "#ffffff",
+            "on-secondary-container": "#003568",
+            "on-tertiary-fixed-variant": "#2b486f",
+            "primary-container": "#276eca",
+            "surface-container-high": "#dfe9f9",
+            "primary": "#0055aa",
+            "primary-fixed": "#d6e3ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "sans": ["Inter", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"],
+            "title-md": ["Roboto Flex"],
+            "label-sm": ["Roboto Flex"],
+            "body-lg": ["Roboto Flex"],
+            "display-lg": ["Roboto Flex"],
+            "headline-md": ["Roboto Flex"],
+            "headline-lg": ["Roboto Flex"],
+            "title-lg": ["Roboto Flex"],
+            "headline-lg-mobile": ["Roboto Flex"],
+            "label-md": ["Roboto Flex"],
+            "body-md": ["Roboto Flex"]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0B0D12;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-block;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+      -webkit-font-feature-settings: 'liga';
+      -webkit-font-smoothing: antialiased;
+    }
+    .issue-row {
+      transition: background-color 0.12s ease;
+    }
+    .issue-row:hover {
+      background-color: #F8F9FA;
+    }
+  </style>
+</head>
+<body class="bg-white min-h-[1024px] text-[#0B0D12]">
+<div class="flex min-h-[1024px] w-[1280px] mx-auto bg-white">
+<!-- LEFT 64PX ICON RAIL -->
+<aside class="w-[64px] min-w-[64px] border-r border-[#E8EAED] bg-white flex flex-col items-center py-4 justify-between">
+<div class="flex flex-col items-center gap-6 w-full">
+<!-- Logo tile #2F7EDA with white SVG eagle -->
+<div class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center shadow-sm">
+<svg class="w-6 h-6 text-white fill-current" viewBox="0 0 64 64">
+<path d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z"></path>
+</svg>
+</div>
+<!-- Navigation Rail Icons -->
+<nav class="flex flex-col items-center gap-3 w-full">
+<!-- Home -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">home</span>
+</a>
+<!-- Projects (Active) -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#EAF3FD] text-[#1F63B8] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px; font-variation-settings: 'FILL' 1;">grid_view</span>
+</a>
+<!-- Inbox -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">inbox</span>
+</a>
+<!-- Issues -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">check_circle</span>
+</a>
+<!-- Clock / Timesheets -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">schedule</span>
+</a>
+<!-- Analytics -->
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">insights</span>
+</a>
+</nav>
+</div>
+<!-- Bottom rail items -->
+<div class="flex flex-col items-center gap-3 w-full">
+<a class="w-10 h-10 rounded-xl flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" href="#">
+<span class="material-symbols-outlined" style="font-size: 22px;">settings</span>
+</a>
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center font-mono font-semibold text-xs ring-2 ring-white">
+          AY
+        </div>
+</div>
+</aside>
+<!-- MAIN WRAPPER -->
+<div class="flex-1 flex flex-col min-w-0 bg-white">
+<!-- 64PX TOP BAR -->
+<header class="h-[64px] min-h-[64px] border-b border-[#E8EAED] px-8 flex items-center justify-between bg-white">
+<!-- Breadcrumb -->
+<div class="flex items-center gap-2 text-sm">
+<span class="text-[#5F6672] hover:text-[#0B0D12] cursor-pointer">Projects</span>
+<span class="text-[#5F6672]">/</span>
+<span class="text-[#0B0D12] font-semibold">Platform</span>
+</div>
+<!-- Right Top Actions -->
+<div class="flex items-center gap-3">
+<!-- Search Pill -->
+<div class="flex items-center gap-2 h-9 px-3 rounded-full border border-[#E8EAED] bg-[#F8F9FA] text-[#5F6672] text-xs hover:border-[#C2C6D4] transition-colors cursor-pointer w-48">
+<span class="material-symbols-outlined text-[18px]">search</span>
+<span class="flex-1">Search</span>
+<kbd class="px-1.5 py-0.5 rounded text-[10px] bg-white border border-[#E8EAED] font-mono text-[#5F6672]">⌘K</kbd>
+</div>
+<!-- + Create Pill -->
+<button class="h-9 px-4 rounded-full bg-[#2F7EDA] hover:bg-[#2563EB] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Create</span>
+</button>
+<!-- Notification Bell -->
+<button class="w-9 h-9 rounded-full border border-[#E8EAED] flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] hover:bg-[#F8F9FA] transition-colors relative">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="w-2 h-2 rounded-full bg-[#D9383A] absolute top-2 right-2 ring-2 ring-white"></span>
+</button>
+<!-- User Avatar AY -->
+<div class="w-8 h-8 rounded-full bg-[#EAF3FD] text-[#1F63B8] border border-[#C2C6D4] flex items-center justify-center font-mono font-semibold text-xs cursor-pointer">
+            AY
+          </div>
+</div>
+</header>
+<!-- PROJECT HEADER (padding 24px 32px) -->
+<section class="px-8 pt-6 pb-0 flex flex-col bg-white">
+<div class="flex items-start justify-between pb-6">
+<div class="flex items-start gap-4">
+<!-- 36px rounded-square chip "PL" -->
+<div class="w-9 h-9 rounded-lg bg-[#EAF3FD] text-[#1F63B8] flex items-center justify-center font-mono font-semibold text-sm">
+              PL
+            </div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<h1 class="text-2xl font-semibold text-[#0B0D12] tracking-tight">Platform</h1>
+<span class="material-symbols-outlined text-[#F5B400] text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="text-sm text-[#5F6672] mt-0.5">Core enterprise microservices · Lead: Arin Yadav</p>
+</div>
+</div>
+<!-- Right: Avatar Stack + + Create issue button -->
+<div class="flex items-center gap-4">
+<!-- Avatar stack -->
+<div class="flex items-center -space-x-1.5">
+<div class="w-7 h-7 rounded-full bg-[#EAF3FD] text-[#1F63B8] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Arin Yadav">AY</div>
+<div class="w-7 h-7 rounded-full bg-[#F3F0FF] text-[#6741D9] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Priya Sharma">PS</div>
+<div class="w-7 h-7 rounded-full bg-[#EBFBEE] text-[#2B8A3E] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Rohan Mehta">RM</div>
+<div class="w-7 h-7 rounded-full bg-[#FFF4E6] text-[#D9480F] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Sara Chen">SC</div>
+<div class="w-7 h-7 rounded-full bg-[#E3FAFC] text-[#0C8599] ring-2 ring-white font-mono text-[11px] font-semibold flex items-center justify-center" title="Alex Kim">AK</div>
+<div class="w-7 h-7 rounded-full bg-[#F1F3F5] text-[#5F6672] ring-2 ring-white font-mono text-[10px] font-medium flex items-center justify-center">+4</div>
+</div>
+<!-- + Create issue pill -->
+<button class="h-8 px-3.5 rounded-full bg-[#2F7EDA] hover:bg-[#2563EB] text-white text-xs font-semibold flex items-center gap-1.5 transition-all">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+</div>
+</div>
+<!-- Underline tab switcher -->
+<div class="flex items-center gap-8 border-b border-[#E8EAED] text-sm font-medium">
+<!-- Active Tab: Issues -->
+<button class="pb-3 text-[#0B0D12] font-semibold border-b-2 border-[#2F7EDA] flex items-center gap-1.5 -mb-[1px]">
+<span>Issues</span>
+</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Board</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Backlog</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Timeline</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Calendar</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Reports</button>
+<button class="pb-3 text-[#5F6672] hover:text-[#0B0D12] transition-colors">Settings</button>
+</div>
+</section>
+<!-- FILTER ROW -->
+<section class="px-8 py-4 bg-white w-full flex items-center gap-2 flex-nowrap overflow-x-auto" style="display: flex; align-items: center; gap: 8px; width: 100%; flex-wrap: nowrap; overflow-x: auto;">
+  <!-- Search pill -->
+  <div class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white flex items-center gap-2 text-[#5F6672] text-[13px] hover:border-[#C2C6D4] shrink-0 whitespace-nowrap" style="width: 180px; height: 32px; font-size: 13px; flex-shrink: 0; white-space: nowrap;">
+    <span class="material-symbols-outlined text-[16px]">search</span>
+    <input class="bg-transparent border-none p-0 text-[13px] text-[#0B0D12] placeholder-[#5F6672] focus:ring-0 focus:outline-none w-full" placeholder="Search issues" type="text">
+  </div>
+
+  <!-- Type ▾ pill -->
+  <button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;">
+    <span>Type</span>
+    <span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+  </button>
+
+  <!-- Status ▾ pill -->
+  <button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;">
+    <span>Status</span>
+    <span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+  </button>
+
+  <!-- Assignee ▾ pill WITH facepile (AY PS RM SC) -->
+  <button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 10px; white-space: nowrap; flex-shrink: 0;">
+    <span>Assignee</span>
+    <div class="flex items-center -space-x-1">
+      <div class="w-4 h-4 rounded-full bg-[#EAF3FD] text-[#1F63B8] ring-1 ring-white font-mono text-[8px] font-semibold flex items-center justify-center">AY</div>
+      <div class="w-4 h-4 rounded-full bg-[#F3F0FF] text-[#6741D9] ring-1 ring-white font-mono text-[8px] font-semibold flex items-center justify-center">PS</div>
+      <div class="w-4 h-4 rounded-full bg-[#EBFBEE] text-[#2B8A3E] ring-1 ring-white font-mono text-[8px] font-semibold flex items-center justify-center">RM</div>
+      <div class="w-4 h-4 rounded-full bg-[#FFF4E6] text-[#D9480F] ring-1 ring-white font-mono text-[8px] font-semibold flex items-center justify-center">SC</div>
+    </div>
+    <span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+  </button>
+
+  <!-- Priority ▾ pill -->
+  <button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;">
+    <span>Priority</span>
+    <span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+  </button>
+
+  <!-- Active Filter Pill 1: RM avatar + Rohit M. + close -->
+  <button class="h-8 px-3 rounded-full border border-[#1F63B8]/30 bg-[#EAF3FD] text-[#1F63B8] font-medium flex items-center gap-1.5 text-[13px] hover:bg-[#dbeafe] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 10px; white-space: nowrap; flex-shrink: 0;">
+    <div class="w-4 h-4 rounded-full bg-[#EBFBEE] text-[#2B8A3E] font-mono text-[9px] font-semibold flex items-center justify-center ring-1 ring-white shrink-0">RM</div>
+    <span class="whitespace-nowrap">Rohit M.</span>
+    <span class="material-symbols-outlined text-[14px] hover:text-[#0B0D12] cursor-pointer shrink-0">close</span>
+  </button>
+
+  <!-- Active Filter Pill 2: red double chevron + Highest + close -->
+  <button class="h-8 px-3 rounded-full border border-[#1F63B8]/30 bg-[#EAF3FD] text-[#1F63B8] font-medium flex items-center gap-1.5 text-[13px] hover:bg-[#dbeafe] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 10px; white-space: nowrap; flex-shrink: 0;">
+    <span class="material-symbols-outlined text-[15px] text-[#C92A2A] shrink-0">keyboard_double_arrow_up</span>
+    <span class="whitespace-nowrap">Highest</span>
+    <span class="material-symbols-outlined text-[14px] hover:text-[#0B0D12] cursor-pointer shrink-0">close</span>
+  </button>
+
+  <!-- + Filter button -->
+  <button class="h-8 px-3 rounded-full border border-dashed border-[#C2C6D4] bg-white text-[#5F6672] hover:text-[#0B0D12] hover:border-[#5F6672] flex items-center gap-2 text-[13px] shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;">
+    <span class="material-symbols-outlined text-[16px]">add</span>
+    <span>Filter</span>
+  </button>
+
+  <!-- Clear button -->
+  <button class="h-8 px-2 text-[#5F6672] hover:text-[#0B0D12] text-[13px] font-medium transition-colors shrink-0 whitespace-nowrap flex items-center justify-center" style="height: 32px; font-size: 13px; padding: 0 8px; white-space: nowrap; flex-shrink: 0;">
+    Clear
+  </button>
+
+  <!-- Right items -->
+  <div class="flex items-center gap-2 text-[13px] text-[#2E3440] shrink-0 whitespace-nowrap" style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+    <button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] flex items-center gap-2 shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;">
+      <span class="text-[#5F6672]">Group:</span>
+      <span class="font-medium">Status</span>
+      <span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+    </button>
+    <button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white hover:bg-[#F8F9FA] flex items-center gap-2 shrink-0 whitespace-nowrap" style="height: 32px; font-size: 13px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;">
+      <span class="text-[#5F6672]">Sort:</span>
+      <span class="font-medium">Rank</span>
+      <span class="material-symbols-outlined text-[16px] text-[#5F6672]">arrow_drop_down</span>
+    </button>
+    
+    
+  </div>
+</section>
+<!-- MAIN CONTENT: ISSUES CARD -->
+<main class="px-8 pb-10 flex-1">
+<div class="bg-white border border-[#E8EAED] rounded-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden" style="min-height: 520px; height: 520px; display: flex; flex-direction: column;">
+<!-- Card Header -->
+<div class="h-12 px-4 border-b border-[#E8EAED] flex items-center justify-between bg-white">
+<div class="flex items-center gap-2">
+<h2 class="text-sm font-semibold text-[#0B0D12]">Issues</h2>
+<span class="bg-[#F1F3F5] text-[#5F6672] rounded-full px-2 py-0.5 text-xs font-mono font-medium">0</span>
+</div>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5F6672] hover:text-[#0B0D12] hover:bg-[#F1F3F5] transition-colors">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+</button>
+</div>
+<!-- ================= GROUP 1: TO DO (6 items) ================= -->
+<div class="flex-1 flex flex-col items-center justify-center p-8 bg-white text-center">
+<div class="w-24 h-24 rounded-3xl bg-[#EAF3FD] flex items-center justify-center shadow-sm">
+<svg class="w-10 h-10 text-[#276ECA]" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
+<path d="M8 11h6"></path>
+</svg>
+</div>
+<h3 class="text-lg font-semibold text-[#0B0D12] mt-4 tracking-tight">No issues match these filters</h3>
+<p class="text-sm text-[#5F6672] mt-1 max-w-sm">Try removing a filter or searching for a different key.</p>
+<button class="mt-4 px-4 py-2 rounded-full border border-[#C2C6D4] text-sm font-medium text-[#2E3440] hover:bg-[#F8F9FA] transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]">
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]">filter_alt_off</span>
+<span>Clear filters</span>
+</button>
+</div>
+<!-- ================= GROUP 2: IN PROGRESS (5 items) ================= -->
+<!-- ================= GROUP 3: IN REVIEW (3 items) ================= -->
+<!-- ================= GROUP 4: DONE (COLLAPSED) ================= -->
+</div>
+</main>
+<!-- PREDICTED FOOTER COMPONENT -->
+</div>
+</div>
+
+
+</body></html>
