@@ -222,7 +222,7 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
 | 14 ✅ | **Workload + people** (18, 19) (2026-12-16: ADR-0073, 21_workload v3.0. `teamId` on the issue filter behind "View unestimated"; overview with HTML weeks-queued chart, SVG Team mix ring, Overloaded and Has room side by side; By week as "Demand by week" with Total column and row; All people grouped by band with the drill-in table; Project balance route as a table (19b). Departures in UI-65.) | M | Team filter behind "View unestimated" | A link to a person must open the page that person is on |
-| 15 | **My team** (20) | S | Hide deactivated people | No e2e test today |
+| 15 ✅ | **My team** (20) (2026-12-16: ADR-0074, 20_teams v1.1. Deactivated and deleted people are hidden (BR-8); one NAME · EMAIL · TEAM table with the round pager, now shared as `PillPagination`; first e2e spec for the page. Departures in UI-66.) | S | Hide deactivated people | No e2e test today |
 | 16 | **Timesheets** (21) | M | Category on pinned rows in a new week; don't offer Unlock on weeks locked by age (TS-17) | Recently shipped and live, so this is a restyle only. "Note required" can't appear until TS-5 |
 
 ### Group F: finding things

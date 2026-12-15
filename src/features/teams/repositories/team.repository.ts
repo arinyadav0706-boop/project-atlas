@@ -121,9 +121,11 @@ export const TeamRepository = {
   },
 
   // Reports (managed users) with their team name, for the My Team view.
+  // Active people only (20_teams BR-8): the membership stays, so reactivating
+  // someone brings them back, but a deactivated account is not a report.
   reportsByUserIds(userIds: string[]) {
     return prisma.teamMembership.findMany({
-      where: { userId: { in: userIds } },
+      where: { userId: { in: userIds }, user: { isActive: true, deletedAt: null } },
       select: { user: memberUserSelect, team: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
     });

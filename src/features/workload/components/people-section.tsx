@@ -17,7 +17,7 @@ import {
   weeksLabel,
 } from "@/features/workload/components/status-meta";
 import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
-import { WorkloadPager } from "@/features/workload/components/workload-pager";
+import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import type {
   WorkloadIssueDto,
   WorkloadRowDto,
@@ -192,7 +192,7 @@ export function PeopleSection({
           );
         })
       )}
-      <WorkloadPager
+      <PillPagination
         label="People pages"
         noun="People"
         page={pager.currentPage}

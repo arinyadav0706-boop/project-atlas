@@ -70,6 +70,19 @@ describe("manager visibility (ADR-0032)", () => {
     expect(myTeam.reports.map((r) => r.userId).sort()).toEqual([s.u1.id, s.u2.id].sort());
   });
 
+  it("My team leaves out deactivated and deleted people (BR-8)", async () => {
+    const s = await seed("wx");
+    const team = await TeamService.create(s.adminActor, { name: "Crew", managerId: s.mgr.id });
+    await TeamService.addMember(s.adminActor, team.id, s.u1.id);
+    await TeamService.addMember(s.adminActor, team.id, s.u2.id);
+    await prisma.user.update({ where: { id: s.u2.id }, data: { isActive: false } });
+
+    expect((await TeamService.getMyTeam(s.mgrActor)).reports.map((r) => r.userId)).toEqual([s.u1.id]);
+
+    await prisma.user.update({ where: { id: s.u1.id }, data: { deletedAt: new Date() } });
+    expect(await TeamService.getMyTeam(s.mgrActor)).toEqual({ manages: true, reports: [] });
+  });
+
   it("a manager of an empty team still manages one, and the nav agrees", async () => {
     const s = await seed("wm");
     await TeamService.create(s.adminActor, { name: "New", managerId: s.mgr.id });

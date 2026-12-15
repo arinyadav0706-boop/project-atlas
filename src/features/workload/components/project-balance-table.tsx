@@ -6,7 +6,7 @@ import { usePagination } from "@/shared/hooks/use-pagination";
 import { stableTinted } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import { CARD, hours, SECTION_ORDER, STATUS_META } from "@/features/workload/components/status-meta";
-import { WorkloadPager } from "@/features/workload/components/workload-pager";
+import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import type { WorkloadProjectDto } from "@/features/workload/types/workload.types";
 
 // PROJECT · REMAINING · WHO CARRIES IT · PEOPLE · ISSUES · WEEKS PER PERSON (Stitch 19b).
@@ -67,7 +67,7 @@ export function ProjectBalanceTable({ projects }: { projects: WorkloadProjectDto
             Weeks per person is an even split among people already on it — a spread, not a forecast.
           </span>
         </div>
-        <WorkloadPager
+        <PillPagination
           label="Project pages"
           noun="Projects"
           page={pager.currentPage}
