@@ -1,0 +1,60 @@
+import { test, expect, type Page } from "@playwright/test";
+import { DEMO_USERS, signInAs } from "./support/session";
+
+// My team (20_teams.md). The seed has no teams, so the admin builds one with
+// the lead as its manager. These pin behaviour, not looks, so they hold across
+// the Stitch 20 restyle.
+
+async function userId(page: Page, email: string): Promise<string> {
+  const res = await page.request.get(`/api/admin/users?q=${encodeURIComponent(email)}`);
+  expect(res.ok()).toBe(true);
+  const body = (await res.json()) as { data: { id: string; email: string }[] };
+  const found = body.data.find((u) => u.email === email);
+  expect(found, email).toBeTruthy();
+  return found!.id;
+}
+
+/** A team managed by the lead, holding the member and the viewer. */
+async function makeManagedTeam(page: Page): Promise<string> {
+  const name = `Crew ${Date.now()}`;
+  const managerId = await userId(page, DEMO_USERS.lead);
+  const res = await page.request.post("/api/admin/teams", { data: { name, managerId } });
+  expect(res.ok(), `create team: ${res.status()}`).toBe(true);
+  const team = (await res.json()) as { id: string };
+  for (const email of [DEMO_USERS.member, DEMO_USERS.viewer]) {
+    const add = await page.request.post(`/api/admin/teams/${team.id}/members`, {
+      data: { userId: await userId(page, email) },
+    });
+    expect(add.ok(), `add member: ${add.status()}`).toBe(true);
+  }
+  return name;
+}
+
+test("a manager sees their reports with email and team, and can search them", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const teamName = await makeManagedTeam(page);
+
+  await signInAs(page, DEMO_USERS.lead);
+  await page.goto("/my-team");
+  await expect(page.getByRole("heading", { name: "My team", level: 1 })).toBeVisible({ timeout: 15000 });
+  const main = page.locator("#main");
+  await expect(main.getByText("Ananya Reddy").first()).toBeVisible();
+  await expect(main.getByText(DEMO_USERS.member).first()).toBeVisible();
+  await expect(main.getByText(DEMO_USERS.viewer).first()).toBeVisible();
+  await expect(main.getByText(teamName).first()).toBeVisible();
+  // The manager is not their own report.
+  await expect(main.getByText(DEMO_USERS.lead)).toHaveCount(0);
+
+  await page.getByPlaceholder("Search reports by name or email…").fill("ananya");
+  await expect(main.getByText(DEMO_USERS.member).first()).toBeVisible();
+  await expect(main.getByText(DEMO_USERS.viewer)).toHaveCount(0);
+
+  await page.getByPlaceholder("Search reports by name or email…").fill("zzzz-nobody");
+  await expect(main.getByText(/No team members match/)).toBeVisible();
+});
+
+test("someone who manages no team is told so", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.member);
+  await page.goto("/my-team");
+  await expect(page.getByText("You don't manage a team yet")).toBeVisible({ timeout: 15000 });
+});
