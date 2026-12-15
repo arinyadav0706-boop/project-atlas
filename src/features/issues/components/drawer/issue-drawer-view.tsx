@@ -129,28 +129,30 @@ export function IssueDrawerView({
 
             <header className="shrink-0 border-b border-border px-6 pt-6">
               <div className="mb-4 flex items-center justify-between gap-3">
+                {/* A phone keeps only the key: the project and parent links,
+                    truncated beside four buttons, read as bare slashes. */}
                 <nav
                   aria-label="Issue location"
                   className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
                 >
                   <Link
                     href={`/projects/${projectId}/issues`}
-                    className="truncate rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    className="truncate rounded hover:text-foreground max-sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     {projectName}
                   </Link>
-                  <span className="text-hint" aria-hidden>
+                  <span className="text-hint max-sm:hidden" aria-hidden>
                     /
                   </span>
                   {via && (
                     <>
                       <Link
                         {...drawerLink(via.key)}
-                        className="truncate rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        className="truncate rounded hover:text-foreground max-sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                       >
                         {via.title}
                       </Link>
-                      <span className="text-hint" aria-hidden>
+                      <span className="text-hint max-sm:hidden" aria-hidden>
                         /
                       </span>
                     </>

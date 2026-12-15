@@ -109,11 +109,12 @@ export function SubtaskPanel({
   // BR-15: a bounded part, then "View all N subtasks" on the Issues page.
   const shown = subtasks.slice(0, SHOWN);
   // The drawer's column is 380px (Stitch 10): narrower columns, and the
-  // assignee as an avatar alone.
+  // assignee as an avatar alone. The page's five fixed columns need 366px,
+  // more than a phone has, so below sm it drops Assignee and keeps the title.
   const drawer = useIssueSurface() === "drawer";
   const grid = drawer
     ? "grid grid-cols-[40px_56px_minmax(0,1fr)_68px_24px] items-center gap-x-3"
-    : "grid grid-cols-[44px_72px_minmax(0,1fr)_110px_140px] items-center";
+    : "grid grid-cols-[32px_68px_minmax(0,1fr)_84px] items-center gap-x-2 sm:grid-cols-[44px_72px_minmax(0,1fr)_110px_140px] sm:gap-x-0";
 
   return (
     <section aria-labelledby="subtasks-heading" className="flex flex-col gap-2.5">
@@ -168,7 +169,9 @@ export function SubtaskPanel({
               <span>Key</span>
               <span>Title</span>
               <span>Status</span>
-              <span className="text-right">{drawer ? "Who" : "Assignee"}</span>
+              <span className={cn("text-right", !drawer && "max-sm:hidden")}>
+                {drawer ? "Who" : "Assignee"}
+              </span>
             </div>
             <ul>
               {shown.map((subtask) => (
@@ -245,7 +248,12 @@ export function SubtaskPanel({
                       </span>
                     )}
                   </div>
-                  <div className="flex min-w-0 items-center justify-end gap-1.5">
+                  <div
+                    className={cn(
+                      "flex min-w-0 items-center justify-end gap-1.5",
+                      !drawer && "max-sm:hidden",
+                    )}
+                  >
                     {subtask.assignee ? (
                       <>
                         <UserAvatar
