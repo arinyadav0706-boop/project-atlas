@@ -1,7 +1,7 @@
 # Module: Home
 
-**Status:** v3.1 (personal work dashboard; phases 1–2 built, Quick actions pending) · **Owner:** Founding CTO · **Last Updated:** 2026-10-23
-· **Decisions:** ADR-0057 (nine-panel personal dashboard; supersedes ADR-0012's frozen section set), ADR-0012 (unified attention model, still in force)
+**Status:** v4.0 (Stitch 02 panel set, ADR-0067) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
+· **Decisions:** ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
 ## Overview
@@ -26,9 +26,34 @@ is fixed by ADR-0057, and every element on it must be backed by real data
   **nesting + global search/⌘K + pins**, not new top-level tabs or new Home
   widgets.
 
-## The panel set (ADR-0057)
+## The panel set (ADR-0067, amending ADR-0057)
 
-Home has a **closed set of nine panels**. A tenth panel needs a new ADR.
+Since v4.0 Home has the **twelve panels of the approved Stitch 02 screen**.
+A thirteenth needs a new ADR. Three of them are about other people and the
+server builds them only for the people allowed to see them (BR-22).
+
+| # | Panel | Who sees it | Rule |
+|---|---|---|---|
+| 1 | **Summary** (5 cards) | everyone | BR-10, BR-18 |
+| 2 | **Sprint burn-up** of my sprint | everyone with a sprint | BR-19 |
+| 3 | **My week** (my timesheet) | everyone whose org has a timesheet policy | BR-20 |
+| 4 | **My work** (Assigned / Reported / Mentioned) | everyone | BR-1, BR-13 |
+| 5 | **Needs your attention** | everyone | BR-2, BR-21 |
+| 6 | **Workload by status** (my open work) | everyone | BR-17 |
+| 7 | **Completed by assignee** (my sprint) | team managers and org admins with `MANAGE_TEAMS` | BR-22, BR-23 |
+| 8 | **Team timesheets** | team managers | BR-22, BR-24 |
+| 9 | **Projects** | everyone | BR-5, BR-15 |
+| 10 | **Upcoming · 14 days** | everyone | BR-16 |
+| 11 | **Recent activity** | everyone | BR-14 |
+| 12 | **Timesheet approvals** | anyone with a slot they can decide now | BR-25 |
+
+Your focus, Continue working, Quick actions and the capacity Workload panel
+left Home in v4.0 (ADR-0067 §1). Their rules below (BR-3, BR-4, BR-11) are kept
+for the record and marked as retired.
+
+### v3 panel set (ADR-0057, superseded by the table above)
+
+ADR-0057 gave Home a **closed set of nine panels**.
 Modules reach Home through these panels (attention through `AttentionSource`,
 events through Recent activity and Upcoming, shortcuts through Quick actions),
 never by adding a box.
@@ -76,11 +101,11 @@ never by adding a box.
   contract, **not** adding a widget. Bounded to 6 on Home (the fixed-size
   panel scrolls past what fits), newest/most-urgent first, with "View all" →
   `/issues?assigneeId=<me>&openOnly=true&sort=UPDATED_DESC`.
-- **BR-3 (Continue working):** my most recently *engaged* issues, from the
+- **BR-3 (Continue working)** *(retired in v4.0, ADR-0067; HOME-12)*: my most recently *engaged* issues, from the
   `RecentItem` signal (§Database), excluding items I've completed. Ranking is a
   **recency-weighted engagement score** (see §Continue-working algorithm), not
   raw "last viewed". Bounded (~5).
-- **BR-4 (Due soon):** my assigned, non-`DONE` issues with a `dueDate` within a
+- **BR-4 (Due soon)** *(retired; absorbed into Your focus, then into My work's order)*: my assigned, non-`DONE` issues with a `dueDate` within a
   rolling window (default 7 days, plus overdue), soonest first. Bounded.
 - **BR-5 (Projects strip):** the projects I am working in now — at most **4**,
   drawn only from projects I **opened in the last 30 days** (`RecentItem`,
@@ -114,20 +139,20 @@ never by adding a box.
 - **BR-10 (Summary counts):** all counts cover non-deleted issues **assigned to
   me** in my member projects (BR-7), computed server-side in one request:
   - *Open*: status category ≠ `DONE`.
-  - *Due this week*: open, with `dueDate` within the next 7 days **or already
-    overdue**. Same window as Your focus, so the two never disagree.
+  - *Due*: open, due within the period's window (BR-18) **or already
+    overdue**. For This week that is 12_Metrics' "Due this week".
   - *In progress*: category `IN_PROGRESS`. *In review* (category `IN_REVIEW`)
     shows as a secondary line on the same card.
   - *Blocked*: open, with at least one open `BLOCKS` link pointing at it
     (ADR-0046 §3). "Blocked" is a question asked of the link table, never a
     status.
-  - *Completed (30 days)*: currently in a `DONE`-category status, and an
+  - *Completed* (the period's window, BR-18): currently in a `DONE`-category status, and an
     `ISSUE_STATUS_CHANGED` audit row moved it into category `DONE` within the
     last 30 days. Candidates are limited to issues updated in that window, so
     the audit read stays bounded. Counted for the current assignee, so an issue
     reassigned after completion counts for its new assignee.
   - No trend arrows until weekly history exists (BR-12).
-- **BR-11 (Your focus):** my open issues due within 7 days or overdue, soonest
+- **BR-11 (Your focus)** *(retired in v4.0, ADR-0067)*: my open issues due within 7 days or overdue, soonest
   first; then my highest-priority open issues without a near due date, to fill
   the panel. Bounded (~5). No goal ring or meetings (BR-12).
 - **BR-13 (My Work tabs):** selected by the `work` URL parameter, so a tab is
@@ -161,13 +186,84 @@ never by adding a box.
 - **BR-16 (Upcoming):** the next 14 days, in date order, capped at 6: due dates
   of my open issues, plus start dates of PLANNED sprints and end dates of ACTIVE
   sprints in my member projects. No meetings (BR-12).
-- **BR-17 (Workload panel):** my own queue, using the Workload module's
+- **BR-17 (Workload by status, v4.0):** my **open** issues (BR-10's scope)
+  split into To do, In progress and In review, with the total in the donut's
+  hole and "N blocked" as a note, since blocked cuts across the three. Done is
+  never in it. With the period on "Sprint" it counts only issues in my sprint.
+  The capacity view below moved to the Workload page. *(v3 text:)* my own queue, using the Workload module's
   definitions: remaining effort ÷ weekly capacity, the same status bands, and
   unestimated issues counted but never guessed. Home shows **no team
   comparison**. Workload only lets team managers and admins see other people's
   load (Workload BR-8), and a team median on everyone's Home would leak that
   through the back door. People who can open the Workload page get a link to
   it.
+- **BR-18 (Period switch):** `period=week|sprint|30d` in the URL, default
+  `week`; days are UTC days (12_Metrics). It sets:
+  - *Due*: due this Monday–Sunday (12_Metrics "Due this week") / by my
+    sprint's end / in the next 30 days, each plus overdue.
+  - *Completed*: since Monday / since my sprint started, across all my
+    projects / the last 30 days, compared with the window before it (last week
+    to the same weekday / the same number of days before the sprint started /
+    the 30 days before).
+  - *Workload by status*: only my sprint's issues on "Sprint".
+
+  "Sprint" is disabled without a sprint (BR-19). Card second lines: "across N
+  projects", "N overdue", "+N in review", "waiting on others", "+N vs last
+  week" (or the period's wording). Only Completed has a sparkline
+  (completions per day); the others have no history (BR-12). Each card links
+  to the issue list filtered the same way where a filter exists (BR-9; Due →
+  `due=THIS_WEEK` on This week). My week and Team timesheets ignore the switch
+  (BR-20, BR-24).
+- **BR-19 (My sprint and the burn-up):** my sprint is the ACTIVE sprint with
+  both dates set, in my member projects, holding the most issues assigned to
+  me (open ones first), ties to the latest start. With none, there is no
+  sprint and the panel shows an empty state. A sprint where I have no issues
+  is never picked. The burn-up is the Reports burndown turned over (completed
+  = scope − remaining, 11_reports BR-4, 12_Metrics §6): the sprint's issues as
+  they are now, a flat scope, points or issues when nothing is sized, and the
+  same counters ("N unsized", "N Done without a recorded transition"). It also
+  draws the previous completed sprint of the same project by day number, with
+  "+N vs <name>" at today's day; that sprint has the same caveat, said in its
+  tooltip. A strip shows completed work by issue type. The header reads
+  "<weekday>, <d Mon> · <sprint>, day N of M" in calendar days, or "<sprint> ·
+  ended N days ago" past the end.
+- **BR-20 (My week):** the timesheet policy's period containing today: hours
+  per day, expected hours (37_timesheets BR-13) as the target, billable and
+  non-billable totals, the status ("Draft · due Fri"), and Submit while the
+  week can be submitted (the existing submit endpoint, with the week's
+  version). Left out when the organization has no timesheet policy.
+- **BR-21 (More attention sources):** *blocked* (an open `BLOCKS` link onto
+  my open issue, created in the last 14 days), *overdue* (my open issues past
+  due), *mentioned* (a `CommentMention` of me in the last 14 days). Live kinds:
+  ASSIGNED, UPDATED, MENTION, BLOCKED, OVERDUE; REVIEW_REQUEST and APPROVAL
+  stay reserved. No "Dismiss all" (UI-31).
+- **BR-22 (Team panels follow Workload BR-8, server-side):** a *team manager*
+  manages at least one team, directly or through a parent team
+  (`managesAnyTeam`, ADR-0032) and sees the people `getManagedUserIds`
+  returns; an *org admin* here holds `MANAGE_TEAMS` and sees everyone.
+  Completed by assignee is built for both; Team timesheets for team managers
+  only. For anyone else the service never computes the panel and the response
+  has no field for it. A saved layout (9b) is filtered by the same check.
+- **BR-23 (Completed by assignee):** the burn-up's replay grouped by current
+  assignee: sprint issues Done on the last drawn day, in the burn-up's unit.
+  Bars for the people BR-22 lets me see, at most 6, the viewer marked "You";
+  the footer gives the whole sprint's total, which every member already sees
+  in Reports.
+- **BR-24 (Team timesheets):** for each person I manage (myself excluded):
+  logged against expected minutes for their period containing today, people
+  without a policy period left out. Sorted by expected − logged, furthest
+  behind first; overtime in red. At most 8, with "+N more" and the team total.
+  An empty team shows an empty state.
+- **BR-25 (Timesheet approvals):** the queue is the sheets in which I hold a
+  slot I can decide now: one pure predicate, shared with approve and return
+  (ADR-0059 §6.3), read in two queries. Newest submission first. Each row
+  carries the round and the minutes I may see (the whole week, or only my
+  projects' lines for a PROJECT-only approver, BR-31 of 37_timesheets). Home
+  loads up to 50 and shows 5. Approve decides one; "Approve all (n)" confirms,
+  then sends the loaded rows with their rounds to the bulk endpoint. Each row
+  is decided on its own (`decideApproval`, one transaction) and reported as
+  APPROVED, SLOT_APPROVED, CONFLICT or NOT_FOUND. "Review details" opens
+  `/timesheets?timesheet=<id>`.
 - **BR-12 (Real data or nothing):** no element on Home ships with sample,
   estimated or decorative values. An element whose data does not exist is left
   out (see "Mockup elements we cannot back yet"), never imitated.
@@ -208,36 +304,45 @@ No changes to existing entities.
 
 ## API
 
-- **`GET /api/home`** → `HomeDto`: composes all panels server-side in
-  parallel, each bounded. Capped lists come back as `HomeList`
-  (`{ items, truncated }`, BR-8).
+- **`GET /api/home?period=week|sprint|30d`** → `HomeDto` (v4.0, ADR-0067):
+  composes all panels server-side in parallel, each bounded. Capped lists come
+  back as `HomeList` (`{ items, truncated }`, BR-8).
   ```
   HomeDto {
-    summary: HomeSummaryDto            // BR-10
+    period: "week" | "sprint" | "30d"
+    summary: HomeSummaryDto               // BR-10, BR-18
+    sprint: HomeSprintDto | null          // BR-19
+    myWeek: HomeWeekDto | null            // BR-20
     myWork: HomeList<IssueListItemDto>
-    attention: HomeList<AttentionItemDto>
-    continueWorking: IssueListItemDto[]
-    focus: HomeList<IssueListItemDto>     // Your focus (BR-11); replaces dueSoon
+    attention: HomeList<AttentionItemDto> // BR-2, BR-21
+    statusMix: { todo, inProgress, inReview, blocked }   // BR-17
+    completedByAssignee?: { people: { userId, name, avatarUrl, value, isMe }[],
+      total, unit }                       // only for BR-22's viewers
+    teamTimesheets?: { people: { userId, name, avatarUrl, loggedMinutes,
+      expectedMinutes }[], more, loggedMinutes, expectedMinutes }
+                                          // team managers only (BR-22, BR-24)
+    approvals: TimesheetApprovalQueue | null   // BR-25; null with none waiting
     activity: HomeList<ActivityItemDto>   // BR-14, default tab
     upcoming: UpcomingItemDto[]           // BR-16
-    workload: PersonalWorkloadDto         // BR-17
     starredProjects: HomeProjectDto[]     // each with stats (BR-15)
     recentProjects: HomeProjectDto[]      // starred + recent ≤ 4 in total (BR-5)
   }
-  // Home's issue rows also carry `projectName` (the My work Project column;
-  // optional on IssueListItemDto, populated by Home only).
-  ActivityItemDto = { id, kind: COMMENT | STATUS | ASSIGNMENT, occurredAt,
-    occurredAgo, actor | null, issue { id, key, title, projectId }, href }
-    + excerpt (COMMENT) | status (STATUS) | assignee, toMe (ASSIGNMENT)
-  UpcomingItemDto = { id, kind: DUE | SPRINT_START | SPRINT_END, date, title,
-    context, href }
-  PersonalWorkloadDto = { openIssues, unestimated, remainingMinutes,
-    weeksOfWork, status, workingWeek, truncated, canViewTeam }
-  HomeSummaryDto {
-    open: number; dueThisWeek: number; inProgress: number;
-    inReview: number; blocked: number; completedLast30Days: number
-  }
+  HomeSummaryDto { open, projects, due, overdue, inProgress, inReview, blocked,
+    completed, completedBefore, completedByDay[] }
+  HomeSprintDto { id, name, projectId, day, days, ended, unit, scope,
+    completed, unsized, untrackedDone, points[{ date, completed | null }],
+    previous { name, completed[] } | null, completedByType[{ type, value }] }
+  HomeWeekDto { periodStart, periodEnd, status, dueDate, version, canSubmit,
+    targetMinutes, billableMinutes, nonBillableMinutes, days[{ date, minutes }] }
+  ActivityItemDto, UpcomingItemDto: unchanged from v3.
   ```
+  `focus`, `continueWorking` and `workload` left in v4.0.
+- **`GET /api/timesheets/approvals?limit=`** → `TimesheetApprovalQueue
+  { total, items[{ timesheetId, round, owner, periodStart, periodLabel,
+  visibleMinutes, submittedAt }] }` (BR-25).
+- **`POST /api/timesheets/approvals/approve`** `{ items: [{ timesheetId,
+  round }] }` (1–50, unique) → `{ results: [{ timesheetId, outcome }] }`,
+  outcome APPROVED | SLOT_APPROVED | CONFLICT | NOT_FOUND (BR-25).
 - **`POST /api/projects/{projectId}/star`** / **`DELETE …/star`**: toggle a
   `Favorite` for the current user (RBAC: any member who can see the project).
 - **Interaction capture:** opening an issue upserts a `RecentItem`
@@ -251,6 +356,24 @@ No changes to existing entities.
 See `docs/04_API/openapi.yaml`.
 
 ## UI
+
+### Stitch 02 (v4.0)
+
+Port of the approved v14 screen (`docs/05_UI/stitch/02-home/`):
+
+- **Header:** "Good evening, Arin", the date and sprint day line, the period
+  switch (This week · Sprint · 30 days) and Customize (from 9b).
+- **Row 1:** five Summary cards with duotone icon tiles (open blue, due
+  orange, in progress violet, blocked pink, completed green).
+- **Row 2:** Sprint burn-up (8 of 12) beside My week (4 of 12).
+- **Row 3:** My work beside Needs your attention.
+- **Row 4:** Workload by status, Completed by assignee and Team timesheets in
+  thirds. Without the team panels, Workload by status takes their room.
+- **Row 5:** Projects beside Upcoming. **Row 6:** Recent activity beside
+  Timesheet approvals (Recent activity spans the row when there are none).
+- Issue types use the type tokens (plan §2), not Stitch's sample colours.
+
+### v3 layout (superseded)
 
 Layout follows the management-approved mockup (design canvas "0 · Home"). A
 greeting header with today's date, then the Summary row; below it a main
@@ -305,6 +428,19 @@ exception: at most 4 cards that share the row (BR-5).
 - Given no data source exists for an element in the mockup (trend, meeting,
   goal), when Home renders, then that element is absent, never shown with a
   placeholder value.
+- Given I manage no team and am not an org admin, when I open Home, then
+  neither Completed by assignee nor Team timesheets is rendered, and the
+  `/api/home` response has no field for them.
+- Given I manage a team of three, when I open Home, then Team timesheets lists
+  those three (not me) with this period's hours against expected.
+- Given two submitted timesheets wait for my approval, when I press "Approve
+  all (2)", then both are approved, each with its own audit row, and the panel
+  empties; if one of them was decided by someone else meanwhile, the other is
+  still approved and I am told which one failed.
+- Given the period is "Sprint", then Due counts open issues due by my sprint's
+  end or overdue, and Completed counts those finished since it started.
+- Given my sprint is on day 7 of 15, then the burn-up's today point is on day
+  7 and the header says "day 7 of 15".
 
 ## Validation
 

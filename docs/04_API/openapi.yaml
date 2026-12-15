@@ -286,7 +286,13 @@ paths:
   /home:
     get:
       tags: [home]
-      summary: Personal Home — summary counts, My Work, attention, your focus, continue working, projects (ADR-0057)
+      summary: Personal Home — the Stitch 02 panel set (ADR-0067, amending ADR-0057)
+      parameters:
+        - name: period
+          in: query
+          required: false
+          description: Due and Completed windows (02_home BR-18).
+          schema: { type: string, enum: [week, sprint, 30d], default: week }
       responses:
         "200":
           description: OK
@@ -3066,6 +3072,75 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /timesheets/approvals:
+    get:
+      tags: [timesheets]
+      summary: Timesheets waiting for the caller's decision (02_home BR-25, ADR-0067)
+      description: >
+        Timesheets whose current round has a slot the caller can decide now —
+        the same rule the approve endpoint applies (ADR-0059 §6.3). Newest
+        submission first.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 5 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimesheetApprovalQueue" }
+
+  /timesheets/approvals/approve:
+    post:
+      tags: [timesheets]
+      summary: Approve several timesheets, each on its own (ADR-0067 §5)
+      description: >
+        Items run one after another through the same decision path as
+        POST /timesheets/{timesheetId}/approve (one transaction each). The
+        round the caller saw is required, so a week returned and resubmitted
+        since (a new round) is never approved unseen. One failure never stops
+        the rest. NOT_FOUND covers both "does not exist" and "not yours to see".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items:
+                    type: object
+                    required: [timesheetId, round]
+                    properties:
+                      timesheetId: { type: string }
+                      round: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The outcome per item, in request order
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        timesheetId: { type: string }
+                        outcome:
+                          type: string
+                          enum: [APPROVED, SLOT_APPROVED, CONFLICT, NOT_FOUND]
+                          description: >
+                            APPROVED — the timesheet is approved. SLOT_APPROVED — my
+                            slots are approved and others still decide. CONFLICT — it
+                            changed (another round, already decided, not my turn).
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /timesheets/{timesheetId}/return:
     post:
       tags: [timesheets]
@@ -4882,11 +4957,71 @@ components:
     HomeResponse:
       type: object
       description: >
-        The composed Home payload (ADR-0057, docs/02_Modules/02_home.md). A CLOSED
+        The composed Home payload (ADR-0067, docs/02_Modules/02_home.md). A CLOSED
         set of panels; future modules feed these (esp. `attention`), never adding
         new ones. Capped lists carry `truncated` so a count is never a hidden floor.
+        `completedByAssignee` and `teamTimesheets` are present only for the
+        people 02_home BR-22 allows; for anyone else the field is absent.
       properties:
+        period: { type: string, enum: [week, sprint, 30d] }
         summary: { $ref: "#/components/schemas/HomeSummary" }
+        sprint:
+          allOf: [{ $ref: "#/components/schemas/HomeSprint" }]
+          nullable: true
+        myWeek:
+          allOf: [{ $ref: "#/components/schemas/HomeWeek" }]
+          nullable: true
+        statusMix:
+          type: object
+          description: My open work by status (BR-17). Done is never in it.
+          properties:
+            todo: { type: integer }
+            inProgress: { type: integer }
+            inReview: { type: integer }
+            blocked: { type: integer, description: Cuts across the three; a note, not a slice. }
+        completedByAssignee:
+          type: object
+          description: >
+            Team managers and MANAGE_TEAMS admins only (BR-22, BR-23). The
+            burn-up's replay by current assignee; bars only for people the
+            viewer may see, at most 6. `total` is the whole sprint's.
+          properties:
+            unit: { type: string, enum: [points, issues] }
+            total: { type: number }
+            people:
+              type: array
+              items:
+                type: object
+                properties:
+                  userId: { type: string }
+                  name: { type: string }
+                  avatarUrl: { type: string, nullable: true }
+                  value: { type: number }
+                  isMe: { type: boolean }
+        teamTimesheets:
+          type: object
+          description: >
+            Team managers only (BR-22, BR-24). The people they manage, themselves
+            excluded, each in their policy period containing today; furthest
+            behind first, at most 8.
+          properties:
+            loggedMinutes: { type: integer }
+            expectedMinutes: { type: integer }
+            more: { type: integer, description: People beyond the 8 shown. }
+            people:
+              type: array
+              items:
+                type: object
+                properties:
+                  userId: { type: string }
+                  name: { type: string }
+                  avatarUrl: { type: string, nullable: true }
+                  loggedMinutes: { type: integer }
+                  expectedMinutes: { type: integer }
+        approvals:
+          allOf: [{ $ref: "#/components/schemas/TimesheetApprovalQueue" }]
+          nullable: true
+          description: Null when nothing waits for the caller (BR-25). Up to 50 items.
         myWork: { $ref: "#/components/schemas/HomeIssueList" }
         attention:
           type: object
@@ -4895,12 +5030,6 @@ components:
               type: array
               items: { $ref: "#/components/schemas/AttentionItem" }
             truncated: { type: boolean }
-        continueWorking:
-          type: array
-          items: { $ref: "#/components/schemas/Issue" }
-        focus:
-          allOf: [{ $ref: "#/components/schemas/HomeIssueList" }]
-          description: Due within 7 days or overdue first, then open work by priority (BR-11).
         activity:
           type: object
           description: Recent activity on my issues, last 14 days, default tab (BR-14).
@@ -4913,7 +5042,6 @@ components:
           type: array
           description: My due dates and sprint boundaries, next 14 days, at most 6 (BR-16).
           items: { $ref: "#/components/schemas/HomeUpcomingItem" }
-        workload: { $ref: "#/components/schemas/PersonalWorkload" }
         starredProjects:
           type: array
           description: Starred projects opened in the last 30 days; together with recentProjects at most 4 (BR-5).
@@ -5016,23 +5144,123 @@ components:
       type: object
       description: >
         Counts over the caller's assigned issues in their member projects (BR-10).
-        No trend fields until weekly history exists.
+        Due and Completed follow the period (BR-18). No trend fields for counts
+        without history; Completed compares with the window before it.
       properties:
         open: { type: integer }
-        dueThisWeek: { type: integer, description: Due within 7 days or overdue. }
+        projects: { type: integer, description: Member projects holding my open issues. }
+        due: { type: integer, description: Due within the period's window, or overdue. }
+        overdue: { type: integer }
         inProgress: { type: integer }
         inReview: { type: integer }
         blocked: { type: integer, description: Open, with an open BLOCKS link pointing at it. }
-        completedLast30Days: { type: integer, description: Entered a DONE-category status in the last 30 days (audit log). }
+        completed: { type: integer, description: Entered a DONE-category status within the period's window (audit log). }
+        completedBefore: { type: integer, description: The same count over the window before. }
+        completedByDay:
+          type: array
+          description: Completions per day across the window, oldest first (the sparkline).
+          items: { type: integer }
+
+    HomeSprint:
+      type: object
+      description: >
+        My sprint and its burn-up (02_home BR-19): the Reports burndown turned
+        over, with its rules (the sprint's issues now, a flat scope, UTC
+        calendar days).
+      properties:
+        id: { type: string }
+        name: { type: string }
+        projectId: { type: string }
+        day: { type: integer }
+        days: { type: integer }
+        ended: { type: boolean, description: Past its end date; the chart stops at the end. }
+        unit: { type: string, enum: [points, issues], description: Issues when nothing in the sprint is sized. }
+        scope: { type: number }
+        completed: { type: number }
+        unsized: { type: integer }
+        untrackedDone: { type: integer }
+        points:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              completed: { type: number, nullable: true, description: Null after today. }
+        previous:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+            completed: { type: array, items: { type: number }, description: By day number. }
+        completedByType:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string }
+              value: { type: number }
+
+    HomeWeek:
+      type: object
+      description: My current timesheet period (02_home BR-20).
+      properties:
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        status: { type: string }
+        dueDate: { type: string, format: date, nullable: true }
+        version: { type: integer }
+        canSubmit: { type: boolean }
+        targetMinutes: { type: integer }
+        billableMinutes: { type: integer }
+        nonBillableMinutes: { type: integer }
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              minutes: { type: integer }
+
+    TimesheetApprovalQueue:
+      type: object
+      description: >
+        Timesheets in which the caller holds a slot they can decide now
+        (ADR-0059 §6.3), newest submission first.
+      properties:
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              timesheetId: { type: string }
+              round: { type: integer, description: Send it back with a bulk approve. }
+              owner:
+                type: object
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  avatarUrl: { type: string, nullable: true }
+              periodStart: { type: string, format: date }
+              periodLabel: { type: string, example: "Week 46" }
+              visibleMinutes:
+                type: integer
+                description: >
+                  The minutes the caller may see: the whole week, or only their
+                  projects' lines for a PROJECT-only approver (37_timesheets BR-31).
+              submittedAt: { type: string, format: date-time }
 
     AttentionItem:
       type: object
-      description: One item in the unified attention inbox, from any AttentionSource.
+      description: >
+        One item in the unified attention inbox, from any AttentionSource.
+        Live kinds: ASSIGNED, UPDATED, MENTION, BLOCKED, OVERDUE (02_home BR-21);
+        REVIEW_REQUEST and APPROVAL are reserved.
       properties:
         id: { type: string }
         kind:
           type: string
-          enum: [ASSIGNED, UPDATED, MENTION, REVIEW_REQUEST, APPROVAL]
+          enum: [ASSIGNED, UPDATED, MENTION, BLOCKED, OVERDUE, REVIEW_REQUEST, APPROVAL]
         title: { type: string }
         href: { type: string }
         actorId: { type: string, nullable: true }

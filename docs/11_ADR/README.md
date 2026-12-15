@@ -63,7 +63,7 @@ place — supersede it with a new numbered ADR that links back.
 | [0054](0054-backfill-and-provider-auth.md) | Backfill, and authenticating to the git host | Accepted |
 | [0055](0055-v1-v2-ui-transition.md) | Shipping the V2 UI without forking the product | Superseded by 0060 |
 | [0056](0056-time-reporting.md) | Time reporting for HR: who logged what, against what capacity | Proposed; section 4 superseded by 0059 |
-| [0057](0057-home-personal-work-dashboard.md) | Home becomes a personal work dashboard (supersedes ADR-0012's frozen section set) | Accepted |
+| [0057](0057-home-personal-work-dashboard.md) | Home becomes a personal work dashboard (supersedes ADR-0012's frozen section set) | Accepted; panel set amended by 0067 |
 | [0058](0058-unify-ui-branches-on-main.md) | One UI on `main` — this branch's design system, main's pages | Accepted |
 | [0059](0059-timesheets-and-activities.md) | Weekly timesheets, org-defined activities, and approval | Accepted |
 | [0060](0060-ui-rollout-local-branches.md) | Roll out the new UI from local branches, without a flag | Accepted |
@@ -73,3 +73,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0064](0064-board-swimlanes-and-sort.md) | Board swimlanes and sort | Accepted |
 | [0065](0065-backlog-paging-epic-groups-sprint-dialogs.md) | Backlog paging, epic groups and the sprint dialogs | Accepted |
 | [0066](0066-reports-work-flow-and-chart-motion.md) | The Work flow report, the Stitch 16 Reports page and chart motion | Accepted |
+| [0067](0067-home-panel-set-and-team-panels.md) | Home's Stitch 02 panel set, and who sees the team panels (amends 0057) | Accepted |

@@ -1,6 +1,6 @@
 # ADR-0057: Home becomes a personal work dashboard (supersedes ADR-0012's frozen section set)
 
-**Status:** Accepted
+**Status:** Accepted. The panel set (the nine panels and their phasing) is amended by ADR-0067 (2026-12-16); the three rules stand, with team panels gated as ADR-0067 §2 says.
 **Date:** 2026-10-23
 **Deciders:** Founders, after management review of the Home mockup (October 2026)
 
