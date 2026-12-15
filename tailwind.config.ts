@@ -54,6 +54,7 @@ const config: Config = {
         danger: trio("danger"),
         neutral: { DEFAULT: token("neutral") },
         star: { DEFAULT: token("star"), empty: token("star-empty") },
+        "control-off": token("control-off"),
         "success-text": token("success-text"),
         eagle: { DEFAULT: token("eagle"), hover: token("eagle-hover") },
         // Stitch 05b's greys (globals.css).

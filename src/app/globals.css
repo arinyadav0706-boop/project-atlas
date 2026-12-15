@@ -52,8 +52,11 @@
   --success: 130.8 50.4% 50.2%; /* #40C057 */
   /* Stitch colours with no older token (screen 05). */
   --star: 44.1 100.0% 48.0%; /* #F5B400 */
-  --star-empty: 216.0 12.2% 83.9%; /* #D1D5DB */
-  --success-text: 132.0 52.5% 35.5%; /* #2B8A3E */
+  /* Stitch drew #D1D5DB; darkened to 3.2:1 so the outline can be seen (UI-48). */
+  --star-empty: 220.0 8.3% 57.6%; /* #8A909C */
+  /* A switch's off track, 3:1 against the card (UI-48). */
+  --control-off: 220.0 8.3% 57.6%; /* #8A909C */
+  --success-text: 132.9 52.5% 31.4%; /* #267A38 */
   /* Stitch 05c's solid blue button and icon ("Eagle Blue"). */
   --eagle: 213.9 67.6% 47.3%; /* #276ECA */
   --eagle-hover: 215 69.2% 40.8%; /* #205CB0 */
@@ -119,12 +122,12 @@
   /* One gradient in the product (DESIGN.md, Blue). Starts darker than the
      approved image, whose light end fails contrast under white text. */
   --action: linear-gradient(135deg, hsl(var(--action-from)), hsl(var(--action-to)));
-  /* The Stitch screens' button (05, 21, 24b, 28…). Lighter than --action:
-     white 12px text on its top edge is 3.45:1, logged as UI-48. */
-  --action-stitch: linear-gradient(180deg, #3b8beb 0%, #2569c9 100%);
-  --action-stitch-hover: linear-gradient(180deg, #327edb 0%, #1f5cb5 100%);
+  /* The Stitch screens' button (05, 21, 24b, 28…). Stitch starts it at
+     #3B8BEB, where white text is 3.45:1; it starts at #2B74D1 (4.64:1), UI-48. */
+  --action-stitch: linear-gradient(180deg, #2b74d1 0%, #2569c9 100%);
+  --action-stitch-hover: linear-gradient(180deg, #2569c9 0%, #1f5cb5 100%);
   /* The same two blues on a slant, as Profile (27b) draws its Save. */
-  --action-stitch-diagonal: linear-gradient(135deg, #3b8beb 0%, #2569c9 100%);
+  --action-stitch-diagonal: linear-gradient(135deg, #2b74d1 0%, #2569c9 100%);
 }
 
 /* Dark is opt-in: applied only when `dark` is set on <html>. Values only, no
@@ -170,7 +173,8 @@
   --neutral: 220 8.9% 46.1%; /* #6B7280 */
   --success: 130 56.8% 56.5%; /* #51CF66 */
   --star: 44.1 100.0% 48.0%; /* #F5B400 */
-  --star-empty: 222.9 12.3% 33.5%; /* #4B5160 */
+  --star-empty: 220.0 8.9% 46.1%; /* #6B7280 */
+  --control-off: 220.0 8.9% 46.1%; /* #6B7280 */
   --success-text: 131.2 47.1% 60.0%; /* #69C97B */
   /* Same blue in dark: white text on it is 5.0:1. */
   --eagle: 213.9 67.6% 47.3%; /* #276ECA */

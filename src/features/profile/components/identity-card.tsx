@@ -14,7 +14,7 @@ import {
 import { updateProfileSchema } from "@/features/profile/validation/profile.schemas";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
-import { initialsOf, stableBright } from "@/shared/lib/stable-colour";
+import { initialsOf, stableColour } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import { toast } from "@/shared/lib/toast";
 
@@ -137,7 +137,7 @@ function AvatarField({
             aria-label={profile.name}
             className={cn(
               "flex size-20 select-none items-center justify-center rounded-full text-2xl font-semibold text-white",
-              stableBright(profile.name),
+              stableColour(profile.name),
             )}
           >
             {initialsOf(profile.name)}

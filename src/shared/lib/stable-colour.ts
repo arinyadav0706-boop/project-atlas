@@ -24,43 +24,29 @@ export function stableColour(text: string): (typeof GROUNDS)[number] {
   return GROUNDS[pick(text, GROUNDS.length)]!;
 }
 
-// The Stitch screens' palette (05): bright grounds for avatars, and the same
-// colour at 12% behind its own text for project keys. Same order as GROUNDS,
-// so a project keeps its colour family.
-const BRIGHT = [
-  "bg-cat-blue",
-  "bg-cat-orange",
-  "bg-cat-violet",
-  "bg-cat-green",
-  "bg-cat-pink",
-  "bg-cat-cyan",
-] as const;
-
+// A project key in its own colour on that colour at 12% (Stitch 05). The
+// letters use the -ink shade: Stitch's bright ones were 2.1–4.2:1 (UI-48).
 const TINTED = [
-  "bg-cat-blue/[0.12] text-cat-blue",
-  "bg-cat-orange/[0.12] text-cat-orange",
-  "bg-cat-violet/[0.12] text-cat-violet",
-  "bg-cat-green/[0.12] text-cat-green",
-  "bg-cat-pink/[0.12] text-cat-pink",
-  "bg-cat-cyan/[0.12] text-cat-cyan",
+  "bg-cat-blue/[0.12] text-cat-blue-ink",
+  "bg-cat-orange/[0.12] text-cat-orange-ink",
+  "bg-cat-violet/[0.12] text-cat-violet-ink",
+  "bg-cat-green/[0.12] text-cat-green-ink",
+  "bg-cat-pink/[0.12] text-cat-pink-ink",
+  "bg-cat-cyan/[0.12] text-cat-cyan-ink",
 ] as const;
 
-// A project's name takes its key's colour on hover (Stitch 05).
+// A project's name takes its key's colour on hover (Stitch 05), as words.
 const HOVER_TEXT = [
-  "group-hover:text-cat-blue",
-  "group-hover:text-cat-orange",
-  "group-hover:text-cat-violet",
-  "group-hover:text-cat-green",
-  "group-hover:text-cat-pink",
-  "group-hover:text-cat-cyan",
+  "group-hover:text-cat-blue-ink",
+  "group-hover:text-cat-orange-ink",
+  "group-hover:text-cat-violet-ink",
+  "group-hover:text-cat-green-ink",
+  "group-hover:text-cat-pink-ink",
+  "group-hover:text-cat-cyan-ink",
 ] as const;
 
 export function stableHoverText(text: string): (typeof HOVER_TEXT)[number] {
   return HOVER_TEXT[pick(text, HOVER_TEXT.length)]!;
-}
-
-export function stableBright(text: string): (typeof BRIGHT)[number] {
-  return BRIGHT[pick(text, BRIGHT.length)]!;
 }
 
 export function stableTinted(text: string): (typeof TINTED)[number] {

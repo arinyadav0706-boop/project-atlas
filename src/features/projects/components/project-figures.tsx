@@ -1,5 +1,5 @@
 import type { ProjectDirectoryItemDto } from "@/features/projects/types/project-directory.types";
-import { initialsOf, stableBright } from "@/shared/lib/stable-colour";
+import { initialsOf, stableColour } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 
 // The small pictures of a project's numbers, shared by its card and its row,
@@ -13,7 +13,8 @@ export const openIssues = ({ issues }: Pick<Item, "issues">) =>
   issues.todo + issues.inProgress + issues.inReview;
 
 /**
- * Initials on the person's bright colour, or their photo. Stitch's sizes:
+ * Initials on the person's colour, or their photo. Stitch drew bright grounds;
+ * these are the darker ones white text can be read on (UI-48). Stitch's sizes:
  * `size-6 text-[10px]` on cards and the lead column, `size-5 text-[9px]` in a row.
  */
 export function PersonDot({ person, className }: { person: Person; className: string }) {
@@ -22,7 +23,7 @@ export function PersonDot({ person, className }: { person: Person; className: st
       title={person.name}
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium text-white",
-        stableBright(person.name),
+        stableColour(person.name),
         className,
       )}
     >

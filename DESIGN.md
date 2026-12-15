@@ -24,7 +24,7 @@ colors:
   button-from: "#2B74D1"
   button-to: "#2160B8"
   # Ported Stitch screens
-  stitch-button: ["#3B8BEB", "#2569C9"]
+  stitch-button: ["#2B74D1", "#2569C9"]
   eagle: "#276ECA"
   star: "#F5B400"
   # Categories: bright / ink / tint
@@ -60,8 +60,10 @@ Version 4, 2026-12-15. The rules here come from the 28 approved screens in
 own HTML, class for class: its spacing, sizes, colours, icons and font. Where
 that code and this file disagree, the code decides, and this file is corrected
 (Arin's decision). What stays here: the tokens every screen shares, dark-theme
-values, and rules for things Stitch never drew. Contrast that Stitch gets wrong
-is kept and listed in the backlog (UI-48), not silently changed.
+values, and rules for things Stitch never drew. One exception: where a Stitch
+colour fails contrast (4.5:1 for words, 3:1 for icons and control edges), the
+nearest darker shade is used instead, so the look stays and it can be read
+(Arin, 2026-12-15; the list is backlog UI-48).
 
 The values live in `src/app/globals.css` and `tailwind.config.ts`. Change them
 there and here together. `src/tests/design-tokens.test.ts` checks the contrast
@@ -114,7 +116,7 @@ No other grey is used for text. Placeholder text is `muted-foreground`.
 | `accent-tint` | `#EAF3FD` | Selected item, active chip, icon tile |
 | `brand` | `#2F7EDA` | Logo, icons, focus ring, underline, switches, progress, first chart series |
 | `bg-action` | `#2B74D1` to `#2160B8` | Primary button on screens not yet ported |
-| `bg-action-stitch` | `#3B8BEB` to `#2569C9`, top to bottom | Primary pill on ported screens (`Button variant="gradient"`) |
+| `bg-action-stitch` | `#2B74D1` to `#2569C9`, top to bottom (Stitch's `#3B8BEB` start fails contrast) | Primary pill on ported screens (`Button variant="gradient"`) |
 | `eagle` | `#276ECA` | Solid blue button and icon of Stitch 05c and 05b |
 
 `#2F7EDA` with white text is 4.1:1, which is too low, so it never carries words.

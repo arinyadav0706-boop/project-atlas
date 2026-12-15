@@ -7,7 +7,6 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Switch } from "@/shared/components/ui/switch";
 import { apiRequest } from "@/shared/lib/api-client";
 import { toast } from "@/shared/lib/toast";
-import { cn } from "@/shared/lib/utils";
 
 /** One switch for every in-app notification (BR-2). It saves itself. */
 export function NotificationsCard({ profile }: { profile: ProfileDto }) {
@@ -65,14 +64,14 @@ export function NotificationsCard({ profile }: { profile: ProfileDto }) {
           </div>
         </div>
         {/* Busy rather than disabled: a disabled switch fades on every flip and
-            drops the keyboard focus. Off is 27d's grey, without a shadow. */}
+            drops the keyboard focus. The thumb has no shadow, as in 27. */}
         <Switch
           checked={enabled}
           onCheckedChange={onToggle}
           aria-busy={busy || undefined}
           aria-label="In-app notifications"
           aria-describedby="notifications-note"
-          className={cn("[&>span]:shadow-none", !enabled && "bg-border-strong")}
+          className="[&>span]:shadow-none"
         />
       </div>
     </ProfileCard>

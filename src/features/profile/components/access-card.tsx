@@ -7,7 +7,7 @@ import type { ProfileDto } from "@/features/profile/types/profile.types";
 import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
-import { stableBright } from "@/shared/lib/stable-colour";
+import { stableColour } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 
 const PAGE_SIZE = 25;
@@ -61,11 +61,11 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
                       href={`/projects/${membership.projectId}/issues`}
                       className="flex w-fit max-w-full items-center gap-2.5 rounded text-[13px] font-medium text-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
-                      {/* 27: a 24px square in the project's bright colour. */}
+                      {/* 27: a 24px square in the project's colour, the dark shade (UI-48). */}
                       <span
                         className={cn(
                           "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 text-[11px] font-semibold text-white",
-                          stableBright(membership.projectKey),
+                          stableColour(membership.projectKey),
                         )}
                       >
                         {membership.projectKey}
@@ -107,8 +107,9 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
 
 // Stitch 27's role pills, which differ from the Projects page's (05).
 const ROLE_PILL: Record<ProjectRoleDto, string> = {
-  LEAD: "bg-cat-violet-tint text-cat-violet",
-  MEMBER: "bg-accent-tint text-brand",
+  // The -ink words, as Stitch's bright ones were under 4.5:1 (UI-48).
+  LEAD: "bg-cat-violet-tint text-cat-violet-ink",
+  MEMBER: "bg-accent-tint text-accent",
   VIEWER: "bg-border text-muted-foreground",
 };
 const ROLE_LABEL: Record<ProjectRoleDto, string> = {
