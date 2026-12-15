@@ -1,16 +1,30 @@
-import { test, expect } from "@playwright/test";
-import { signInAs } from "./support/session";
+import { test, expect, type Page } from "@playwright/test";
+import { DEMO_USERS, signInAs } from "./support/session";
 
-// A widget that follows a saved view must open that view's issues, not every
-// issue (25_dashboards.md BR-4).
-test("a saved-view widget opens the issues it counted", async ({ page }) => {
-  await signInAs(page, "kavya.iyer@consint.ai");
-  const stamp = Date.now();
-  const json = async (method: "post" | "put", url: string, data: unknown) => {
+// Dashboards (25_dashboards.md). These pin behaviour, not looks, so they hold
+// across a restyle.
+
+async function api(page: Page) {
+  return async (method: "post" | "put", url: string, data: unknown) => {
     const res = await page.request[method](url, { data });
     expect(res.ok(), `${method} ${url}: ${res.status()}`).toBe(true);
     return res.json();
   };
+}
+
+/** The owner's Edit control: a button before Stitch 17, a switch after. */
+function editToggle(page: Page) {
+  return page
+    .getByRole("button", { name: "Edit", exact: true })
+    .or(page.getByRole("switch", { name: "Edit" }));
+}
+
+// A widget that follows a saved view must open that view's issues, not every
+// issue (BR-4).
+test("a saved-view widget opens the issues it counted", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const stamp = Date.now();
   const view = await json("post", "/api/saved-views", {
     name: `Bugs ${stamp}`,
     filter: { type: "BUG" },
@@ -26,4 +40,107 @@ test("a saved-view widget opens the issues it counted", async ({ page }) => {
   await expect(open).toHaveAttribute("href", "/issues?type=BUG", { timeout: 15000 });
   await open.click();
   await page.waitForURL(/\/issues\?.*type=BUG/);
+});
+
+test("each card type shows its data, and a list row opens its issue", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const dashboard = await json("post", "/api/dashboards", { name: `Types ${Date.now()}` });
+  await json("put", `/api/dashboards/${dashboard.id}/widgets`, {
+    widgets: [
+      { title: "All issues", type: "STAT" },
+      { title: "By status", type: "BREAKDOWN", width: "MEDIUM", breakdownBy: "STATUS" },
+      { title: "Latest", type: "LIST", width: "MEDIUM" },
+    ],
+  });
+  const data = (await (await page.request.get(`/api/dashboards/${dashboard.id}/data`)).json()) as {
+    kind: string;
+    count?: number;
+    items?: { id: string; key: string; title: string }[];
+  }[];
+  const stat = data.find((d) => d.kind === "stat")!;
+  const first = data.find((d) => d.kind === "list")!.items![0]!;
+
+  await page.goto(`/dashboards?d=${dashboard.id}`);
+  for (const title of ["All issues", "By status", "Latest"]) {
+    await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 15000 });
+  }
+  await expect(page.getByText(stat.count!.toLocaleString("en-US"), { exact: true }).first()).toBeVisible();
+
+  const row = page.getByRole("link", { name: new RegExp(first.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await page.waitForURL(new RegExp(`/issues/${first.id}`));
+});
+
+test("the owner adds, edits and removes a card in edit mode", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const dashboard = await json("post", "/api/dashboards", { name: `Edit ${Date.now()}` });
+  await json("put", `/api/dashboards/${dashboard.id}/widgets`, {
+    widgets: [{ title: "Keep me", type: "STAT" }],
+  });
+
+  await page.goto(`/dashboards?d=${dashboard.id}`);
+  await expect(page.getByRole("heading", { name: "Keep me" })).toBeVisible({ timeout: 15000 });
+  // Out of edit mode, a card offers no grip and no pencil.
+  await expect(page.getByRole("button", { name: "Edit Keep me" })).toHaveCount(0);
+
+  await editToggle(page).click();
+  await expect(page.getByRole("button", { name: "Reorder Keep me" })).toBeVisible();
+
+  // Add a list card.
+  await page.getByRole("button", { name: /Add card/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "List" }).or(dialog.getByRole("button", { name: /^List/ })).first().click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Fresh list");
+  await dialog.getByRole("button", { name: /^(Add|Save) card$/ }).click();
+  await expect(page.getByRole("heading", { name: "Fresh list" })).toBeVisible({ timeout: 15000 });
+
+  // Rename it.
+  await page.getByRole("button", { name: "Edit Fresh list" }).click();
+  await dialog.getByLabel("Title", { exact: true }).fill("Renamed list");
+  await dialog.getByRole("button", { name: "Save card" }).click();
+  await expect(page.getByRole("heading", { name: "Renamed list" })).toBeVisible({ timeout: 15000 });
+
+  // Remove it, and the removal is saved.
+  await page.getByRole("button", { name: "Edit Renamed list" }).click();
+  await dialog.getByRole("button", { name: /Remove card/ }).click();
+  await expect(page.getByRole("heading", { name: "Renamed list" })).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const saved = (await (await page.request.get(`/api/dashboards/${dashboard.id}`)).json()) as {
+        widgets: { title: string }[];
+      };
+      return saved.widgets.map((w) => w.title);
+    })
+    .toEqual(["Keep me"]);
+});
+
+test("someone else's shared dashboard is read-only", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const name = `Shared ${Date.now()}`;
+  const dashboard = await json("post", "/api/dashboards", { name, visibility: "SHARED" });
+  await json("put", `/api/dashboards/${dashboard.id}/widgets`, {
+    widgets: [{ title: "Team count", type: "STAT" }],
+  });
+
+  await page.context().clearCookies();
+  await signInAs(page, DEMO_USERS.member);
+  await page.goto(`/dashboards?d=${dashboard.id}`);
+  await expect(page.getByRole("heading", { name: "Team count" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("heading", { name, level: 1 }).or(page.getByRole("heading", { name, level: 2 })).first()).toBeVisible();
+  await expect(editToggle(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Add card/ })).toHaveCount(0);
+});
+
+test("a dashboard with no cards invites the owner to add one", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const dashboard = await json("post", "/api/dashboards", { name: `Empty ${Date.now()}` });
+  await page.goto(`/dashboards?d=${dashboard.id}`);
+  await expect(page.getByText("No cards yet").filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: /Add your first card/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
 });
