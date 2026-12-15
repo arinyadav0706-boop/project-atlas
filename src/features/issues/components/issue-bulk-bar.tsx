@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -32,9 +32,14 @@ function Divider() {
   return <span aria-hidden className="h-5 w-px shrink-0 bg-border" />;
 }
 
+export type BulkField = "status" | "assignee" | "priority" | "sprint";
+
 export function IssueBulkBar({
   count,
   options,
+  fields = ["status", "assignee", "priority", "sprint"],
+  sprintLabel = "Sprint",
+  noSprintLabel = "No sprint",
   busy,
   onApply,
   onDelete,
@@ -42,6 +47,10 @@ export function IssueBulkBar({
 }: {
   count: number;
   options: Pick<FilterOptions, "statuses" | "members" | "sprints">;
+  /** Which fields, in order: the Backlog (Stitch 08b) leads with the sprint. */
+  fields?: BulkField[];
+  sprintLabel?: string;
+  noSprintLabel?: string;
   busy: boolean;
   onApply: (changes: BulkEditChanges) => void;
   onDelete: () => Promise<void>;
@@ -50,6 +59,69 @@ export function IssueBulkBar({
   const [confirming, setConfirming] = useState(false);
   const openSprints = options.sprints.filter((s) => s.status !== "COMPLETED");
   const noun = count === 1 ? "issue" : "issues";
+  const renderField = (field: BulkField) => {
+    switch (field) {
+      case "status":
+        return (
+          <Field label="Status" disabled={busy}>
+            {options.statuses.map((s) => (
+              <DropdownMenuItem key={s.id} onSelect={() => onApply({ statusId: s.id })}>
+                <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
+                  {s.name}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </Field>
+        );
+      case "assignee":
+        return (
+          <Field label="Assignee" disabled={busy}>
+            <div className="max-h-72 overflow-y-auto">
+              <DropdownMenuItem onSelect={() => onApply({ assigneeId: null })} className="gap-2">
+                <span className="size-5 rounded-full border border-dashed border-control-off" />
+                Unassigned
+              </DropdownMenuItem>
+              {options.members.map((m) => (
+                <DropdownMenuItem key={m.userId} onSelect={() => onApply({ assigneeId: m.userId })} className="gap-2">
+                  <span
+                    className={cn(
+                      "flex size-5 items-center justify-center rounded-full font-mono text-[9px] font-semibold",
+                      stableTinted(m.name),
+                    )}
+                  >
+                    {initialsOf(m.name)}
+                  </span>
+                  {m.name}
+                </DropdownMenuItem>
+              ))}
+            </div>
+          </Field>
+        );
+      case "priority":
+        return (
+          <Field label="Priority" disabled={busy}>
+            {PRIORITIES.map((p) => (
+              <DropdownMenuItem key={p} onSelect={() => onApply({ priority: p })} className={cn("gap-1", PRIORITY_META[p].tone)}>
+                <MaterialSymbol name={PRIORITY_META[p].icon} size={16} />
+                {PRIORITY_META[p].label}
+              </DropdownMenuItem>
+            ))}
+          </Field>
+        );
+      case "sprint":
+        return (
+          <Field label={sprintLabel} disabled={busy}>
+            <DropdownMenuItem onSelect={() => onApply({ sprintId: null })}>{noSprintLabel}</DropdownMenuItem>
+            {openSprints.map((s) => (
+              <DropdownMenuItem key={s.id} onSelect={() => onApply({ sprintId: s.id })}>
+                {s.name}
+              </DropdownMenuItem>
+            ))}
+          </Field>
+        );
+    }
+  };
+
 
   return (
     <>
@@ -61,56 +133,12 @@ export function IssueBulkBar({
         <span className="text-sm font-semibold text-foreground" aria-live="polite">
           {count} selected
         </span>
-        <Divider />
-        <Field label="Status" disabled={busy}>
-          {options.statuses.map((s) => (
-            <DropdownMenuItem key={s.id} onSelect={() => onApply({ statusId: s.id })}>
-              <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
-                {s.name}
-              </span>
-            </DropdownMenuItem>
-          ))}
-        </Field>
-        <Divider />
-        <Field label="Assignee" disabled={busy}>
-          <div className="max-h-72 overflow-y-auto">
-            <DropdownMenuItem onSelect={() => onApply({ assigneeId: null })} className="gap-2">
-              <span className="size-5 rounded-full border border-dashed border-control-off" />
-              Unassigned
-            </DropdownMenuItem>
-            {options.members.map((m) => (
-              <DropdownMenuItem key={m.userId} onSelect={() => onApply({ assigneeId: m.userId })} className="gap-2">
-                <span
-                  className={cn(
-                    "flex size-5 items-center justify-center rounded-full font-mono text-[9px] font-semibold",
-                    stableTinted(m.name),
-                  )}
-                >
-                  {initialsOf(m.name)}
-                </span>
-                {m.name}
-              </DropdownMenuItem>
-            ))}
-          </div>
-        </Field>
-        <Divider />
-        <Field label="Priority" disabled={busy}>
-          {PRIORITIES.map((p) => (
-            <DropdownMenuItem key={p} onSelect={() => onApply({ priority: p })} className={cn("gap-1", PRIORITY_META[p].tone)}>
-              <MaterialSymbol name={PRIORITY_META[p].icon} size={16} />
-              {PRIORITY_META[p].label}
-            </DropdownMenuItem>
-          ))}
-        </Field>
-        <Divider />
-        <Field label="Sprint" disabled={busy}>
-          <DropdownMenuItem onSelect={() => onApply({ sprintId: null })}>No sprint</DropdownMenuItem>
-          {openSprints.map((s) => (
-            <DropdownMenuItem key={s.id} onSelect={() => onApply({ sprintId: s.id })}>
-              {s.name}
-            </DropdownMenuItem>
-          ))}
-        </Field>
+        {fields.map((field) => (
+          <Fragment key={field}>
+            <Divider />
+            {renderField(field)}
+          </Fragment>
+        ))}
         <Divider />
         <button
           type="button"

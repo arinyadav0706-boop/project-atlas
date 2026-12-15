@@ -155,7 +155,8 @@ null), `beforeId`/`afterId` (nullable), `expectedVersion` (required, OCC).
 
 Built on the existing backend, no schema change: **duration** and **issue count**
 on each sprint header; a per-row **"…" actions menu** (open the issue; move it into
-any sprint or back to the backlog via the move endpoint — a non-drag path); and a
+any sprint or back to the backlog via the move endpoint — a non-drag path; replaced
+in v2.4 by the bulk bar's "Move to sprint", UI-58); and a
 **star/pin toggle** on the project header (Favorites, ADR-0012). Depends on modules
 **not yet built** and deferred (see Future Scope / tech-debt): global search (⌘K),
 notifications, per-column search/filters, and the burndown chart.

@@ -48,6 +48,11 @@ export interface IssueFilter {
   hasEstimate?: boolean;
   sprintId?: string;
   epicId?: string;
+  /**
+   * No epic: the Backlog's "No epic" group pages through this (ADR-0065).
+   * A named `epicId` wins over it, like `assigneeId` over `unassigned`.
+   */
+  noEpic?: true;
   assigneeId?: string;
   /** Nobody is assigned. A named `assigneeId` wins over it. */
   unassigned?: true;

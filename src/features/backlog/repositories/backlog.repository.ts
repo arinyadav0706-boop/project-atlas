@@ -29,7 +29,7 @@ export const BacklogRepository = {
       MAX_BACKLOG_PAGE_SIZE,
     );
     return prisma.issue.findMany({
-      where: backlogWhere(projectId, filter),
+      where: planningWhere(projectId, null, filter),
       select: issueCardSelect,
       orderBy: [{ rank: "asc" }, { id: "asc" }],
       take: take + 1,
@@ -40,7 +40,32 @@ export const BacklogRepository = {
   // Total under the active filter. The list is keyset-paginated, so without
   // this a filtered backlog could show "50 items" when it means "50 so far".
   countUnscheduled(projectId: string, filter: IssueFilter = {}) {
-    return prisma.issue.count({ where: backlogWhere(projectId, filter) });
+    return prisma.issue.count({ where: planningWhere(projectId, null, filter) });
+  },
+
+  // True per-epic counts for the grouped backlog (BR-11, ADR-0065): one
+  // grouped count under the filter. Subtasks are already out, so an issue's
+  // own epicId is its group.
+  async epicCounts(projectId: string, filter: IssueFilter = {}) {
+    const rest = { ...filter };
+    delete rest.epicId;
+    delete rest.noEpic;
+    const rows = await prisma.issue.groupBy({
+      by: ["epicId"],
+      where: planningWhere(projectId, null, rest),
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.epicId, r._count._all]));
+  },
+
+  // The project's epics for the group headers, oldest first (the board's
+  // lane order, ADR-0064).
+  epics(projectId: string) {
+    return prisma.issue.findMany({
+      where: { projectId, type: "EPIC", deletedAt: null },
+      select: { id: true, key: true, title: true, status: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
   },
 };
 
@@ -49,7 +74,10 @@ export const BacklogRepository = {
 // backlog; nor would one listing subtasks (26_subtasks BR-5) — a subtask is not
 // independently plannable, and a backlog four times longer than the number of
 // real decisions in it is a worse backlog.
-function backlogWhere(projectId: string, filter: IssueFilter) {
+//
+// Shared with the sprint sections (07_sprint BR-13): a sprint's planning list
+// is the same definition with `sprintId = X`.
+export function planningWhere(projectId: string, sprintId: string | null, filter: IssueFilter) {
   const { type, ...rest } = filter;
   // Rewritten through the SHARED filter rather than pinned as a raw clause: a
   // hand-written `type: { not: SUBTASK }` spread on top would silently discard
@@ -64,5 +92,5 @@ function backlogWhere(projectId: string, filter: IssueFilter) {
     ...(type && type !== "SUBTASK" ? { type } : {}),
     subtask: "exclude",
   };
-  return { ...issueFilterWhere({ projectIds: [projectId] }, scoped), sprintId: null };
+  return { ...issueFilterWhere({ projectIds: [projectId] }, scoped), sprintId };
 }

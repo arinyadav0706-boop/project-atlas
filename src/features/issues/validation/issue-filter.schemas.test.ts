@@ -51,6 +51,7 @@ describe("what it does keep", () => {
     { due: "THIS_WEEK" },
     { dueFrom: "2026-12-01", dueTo: "2026-12-31" },
     { unassigned: true },
+    { noEpic: true },
     { parentId: "i1", search: "VWP-42" },
     { hasEstimate: false },
     { projectIds: ["p1"] },
@@ -62,6 +63,7 @@ describe("what it does keep", () => {
   it("writes only the side that wins", () => {
     const q = issueFilterToQuery({ due: "NONE", dueTo: "2026-12-31", unassigned: true, assigneeId: "u1" });
     expect(q.toString()).toBe("assigneeId=u1&due=NONE");
+    expect(issueFilterToQuery({ epicId: "e1", noEpic: true }).toString()).toBe("epicId=e1");
   });
 
   it("refuses a value it doesn't know, so an API client never gets an unfiltered list", () => {

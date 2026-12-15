@@ -17,6 +17,7 @@ export function issueFilterToQuery(filter: IssueFilter): URLSearchParams {
   for (const id of filter.projectIds ?? []) q.append("projectIds", id);
   if (filter.sprintId) q.set("sprintId", filter.sprintId);
   if (filter.epicId) q.set("epicId", filter.epicId);
+  else if (filter.noEpic) q.set("noEpic", "true");
   if (filter.assigneeId) q.set("assigneeId", filter.assigneeId);
   else if (filter.unassigned) q.set("unassigned", "true");
   if (filter.due) q.set("due", filter.due);

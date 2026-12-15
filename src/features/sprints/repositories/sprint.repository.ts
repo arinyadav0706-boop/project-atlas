@@ -3,6 +3,9 @@ import { NotFoundError } from "@/shared/lib/errors";
 import type { Prisma } from "@prisma/client";
 // One card shape for every list surface — see issue-card.repository.ts.
 import { issueCardSelect } from "@/features/issues/repositories/issue-card.repository";
+// The backlog's definition of a planning list, with this sprint's id.
+import { planningWhere } from "@/features/backlog/repositories/backlog.repository";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Sprint lifecycle + the derived progress read live here; issue membership
@@ -172,15 +175,41 @@ export const SprintRepository = {
     });
   },
 
-  // The sprint's issues, ordered by the shared rank (ADR-0013), for the panel.
-  // Subtasks are not listed here (BR-5): they follow their parent into the
-  // sprint and are worked from the parent's page, so a planning list showing
-  // both would be planning the same work twice.
-  listSprintIssues(projectId: string, sprintId: string) {
+  // One page of a sprint's issues by the shared rank (ADR-0013), under the
+  // page's filter (BR-13). Subtasks are not listed (26_subtasks BR-5): they
+  // follow their parent into the sprint and are worked from the parent's page,
+  // so a planning list showing both would plan the same work twice. Fetches
+  // `take + 1` so the service can tell whether another page exists.
+  listIssuesPage(
+    projectId: string,
+    sprintId: string,
+    filter: IssueFilter,
+    page: { cursor?: string; take: number },
+  ) {
     return prisma.issue.findMany({
-      where: { projectId, sprintId, deletedAt: null, type: { not: "SUBTASK" } },
+      where: planningWhere(projectId, sprintId, filter),
       select: issueCardSelect,
       orderBy: [{ rank: "asc" }, { id: "asc" }],
+      take: page.take + 1,
+      ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
+    });
+  },
+
+  countIssues(projectId: string, sprintId: string, filter: IssueFilter) {
+    return prisma.issue.count({ where: planningWhere(projectId, sprintId, filter) });
+  },
+
+  // Open issues nobody owns, for the start dialog (BR-14). Same population as
+  // the progress counts: no subtasks.
+  unassignedOpen(sprintId: string) {
+    return prisma.issue.count({
+      where: {
+        sprintId,
+        deletedAt: null,
+        type: { not: "SUBTASK" },
+        status: { not: "DONE" },
+        assigneeId: null,
+      },
     });
   },
 

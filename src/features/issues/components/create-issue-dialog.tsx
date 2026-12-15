@@ -215,6 +215,7 @@ export function CreateIssueDialog({
   projectId: initialProjectId,
   lockProject = false,
   statusName,
+  sprintId: initialSprintId = null,
   withHotkey = false,
   onCreated,
   trigger,
@@ -227,6 +228,8 @@ export function CreateIssueDialog({
   lockProject?: boolean;
   /** Where the issue will end up, when that isn't the default status (BR-11). */
   statusName?: string;
+  /** Starts in this sprint, for a create inside a Backlog sprint card. */
+  sprintId?: string | null;
   withHotkey?: boolean;
   onCreated?: (issue: IssueDetailDto) => void | Promise<void>;
   /** Replaces the default button. Null renders none, for a dialog opened only
@@ -264,8 +267,9 @@ export function CreateIssueDialog({
     setWasOpen(open);
     if (open) {
       setProjectId(initialProjectId);
-      setDraft(EMPTY);
-      setMoreOpen(false);
+      setDraft(initialSprintId ? { ...EMPTY, sprintId: initialSprintId } : EMPTY);
+      // The chosen sprint lives under "More", so it is opened to show it.
+      setMoreOpen(Boolean(initialSprintId));
       setKeptFrom(null);
       setAttempted(false);
     }

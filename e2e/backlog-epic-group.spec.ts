@@ -2,10 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
 
-// Backlog "Group by epic" view (ADR-0026): toggling the view splits the backlog
-// into a collapsible section per epic + a trailing "No epic" section; a child
-// sits under its parent, an unparented issue under "No epic", and a section
-// collapses/expands. Kavya is LEAD of any project she creates. Password: Passw0rd!.
+// Backlog "Group: Epic" (ADR-0026, Stitch 08c, 06_backlog BR-11): the backlog
+// splits into a collapsible group per epic + a trailing "No epic" group, each
+// with the server's count; a child sits under its parent, an unparented issue
+// under "No epic", and a group collapses and expands. The group is in the URL.
+// Kavya is LEAD of any project she creates. Password: Passw0rd!.
 
 async function signIn(page: Page, email: string) {
   // Restores a session saved once by e2e/auth.setup.ts. Posting
@@ -59,11 +60,16 @@ test("group the backlog by epic: child under its parent, orphan under No epic, c
   // Flat view: no epic group header yet.
   await expect(noEpicGroup).toHaveCount(0);
 
-  // Switch "Group by" → Epic.
-  await page.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "Epic", exact: true }).click();
+  // Switch "Group: None" → Epic.
+  await page.getByRole("button", { name: /^Group:/ }).click();
+  await page.getByRole("menuitem", { name: "Epic", exact: true }).click();
+  await page.waitForURL(/group=EPIC/);
   await expect(epicGroup).toBeVisible({ timeout: 15000 });
   await expect(noEpicGroup).toBeVisible();
+  // True counts: one child under the epic; the orphan and the epic itself
+  // (an epic has no epic) under No epic.
+  await expect(epicGroup.locator(":scope > span").last()).toHaveText("1");
+  await expect(noEpicGroup.locator(":scope > span").last()).toHaveText("2");
 
   // Child sits under its parent epic; the orphan under "No epic".
   await expect(page.getByRole("link", { name: childTitle })).toBeVisible();

@@ -1,0 +1,136 @@
+"use client";
+
+import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import type { SprintWithProgressDto } from "@/features/sprints/types/sprint.types";
+import { CARD, Chevron } from "./sprint-card";
+import { sprintRange } from "./sprint-dates";
+
+// The Backlog card's frame (Stitch 08), the 08c epic group header, and the
+// closed "Completed sprints" card that opens the history.
+
+const NUMBERS = new Intl.NumberFormat("en-US");
+
+export function BacklogCard({
+  total,
+  filtered,
+  children,
+}: {
+  total: number;
+  filtered: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label="Backlog" className={CARD}>
+      <div className="flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
+        <h2 className="text-base font-semibold text-foreground">Backlog</h2>
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+          {NUMBERS.format(total)} {filtered ? "matching" : total === 1 ? "issue" : "issues"}
+        </span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Stitch 08c: a chevron, the epic as a violet pill (No epic in grey), the count. */
+export function EpicGroupHeader({
+  epicKey,
+  title,
+  count,
+  open,
+  onToggle,
+}: {
+  epicKey: string | null;
+  title: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex h-10 w-full select-none items-center gap-2.5 border-b border-border bg-surface-sunken px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+    >
+      <MaterialSymbol
+        name="expand_more:opsz=24"
+        size={16}
+        className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")}
+      />
+      <span
+        title={epicKey ?? undefined}
+        className={cn(
+          "inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+          epicKey ? "bg-cat-violet-tint text-cat-violet-ink" : "bg-muted text-muted-foreground",
+        )}
+      >
+        {epicKey && <MaterialSymbol name="bolt:opsz=24" size={14} className="shrink-0" />}
+        <span className="truncate">{title}</span>
+      </span>
+      <span className="text-xs font-medium text-muted-foreground">{NUMBERS.format(count)}</span>
+    </button>
+  );
+}
+
+export function CompletedSprints({
+  sprints,
+  open,
+  onToggle,
+  canManage,
+  onDelete,
+}: {
+  sprints: SprintWithProgressDto[];
+  open: boolean;
+  onToggle: () => void;
+  canManage: boolean;
+  onDelete: (sprint: SprintWithProgressDto) => void;
+}) {
+  return (
+    <section aria-label="Completed sprints" className={CARD}>
+      <div className="flex h-12 items-center justify-between px-4">
+        <div className="flex items-center gap-3">
+          <Chevron open={open} onToggle={onToggle} label="completed sprints" />
+          <h2 className="text-sm font-semibold text-foreground">Completed sprints</h2>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            {NUMBERS.format(sprints.length)}
+          </span>
+        </div>
+      </div>
+      {open && (
+        <ul className="border-t border-border">
+          {sprints.map((s) => (
+            <li
+              key={s.id}
+              className="flex h-12 items-center justify-between gap-3 border-b border-border-subtle px-4 text-xs last:border-b-0"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="truncate text-sm font-medium text-foreground">{s.name}</span>
+                <span className="shrink-0 rounded-[6px] bg-muted px-2 py-0.5 font-medium text-foreground-soft">
+                  Completed
+                </span>
+                <span className="shrink-0 text-muted-foreground">{sprintRange(s.startDate, s.endDate)}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-muted-foreground">
+                  {NUMBERS.format(s.progress.doneIssues)} of {NUMBERS.format(s.progress.totalIssues)} done
+                </span>
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(s)}
+                    aria-label={`Delete ${s.name}`}
+                    className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-danger-tint hover:text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    <MaterialSymbol name="delete" size={16} />
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -19,8 +19,9 @@ async function createBacklogIssue(page: Page, title: string) {
   await page.getByRole("button", { name: "Create issue" }).first().click();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
-  // The created issue's key toast (KEY-N created) — not the project toast.
-  await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
+  // The dialog closing is the per-create signal: success toasts stack across
+  // consecutive creates, so "KEY-N created" can match more than one.
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15000 });
 }
 
 async function goToBacklog(page: Page) {
@@ -29,13 +30,40 @@ async function goToBacklog(page: Page) {
 }
 
 async function createSprint(page: Page, name: string) {
-  await page.getByRole("button", { name: /create sprint/i }).click();
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: /^create$/i }).click();
+  await page.getByRole("button", { name: "Create sprint" }).click();
+  await page.getByLabel("Sprint name").fill(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Create sprint" }).click();
   await expect(page.getByText(/sprint created/i).first()).toBeVisible({ timeout: 15000 });
   // A drag started while the dialog fades out grabs its overlay, not the card.
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator("section").filter({ hasText: name })).toBeVisible({ timeout: 15000 });
+  await expect(sprintCard(page, name)).toBeVisible({ timeout: 15000 });
+}
+
+/** A sprint's card (Stitch 08): a region named after the sprint. */
+function sprintCard(page: Page, name: string) {
+  return page.getByRole("region", { name, exact: true });
+}
+
+/** The 06 row holding an issue, for its checkbox. */
+function row(page: Page, title: string) {
+  return page.locator("div.h-\\[44px\\]").filter({ hasText: title });
+}
+
+/** Select rows, then the bulk bar's Move to sprint (Stitch 08b). */
+async function moveWithBulkBar(page: Page, titles: string[], target: string) {
+  for (const title of titles) await row(page, title).getByRole("checkbox").click();
+  await expect(page.getByText(`${titles.length} selected`)).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: "Set move to sprint" }).click();
+  await page.getByRole("menuitem", { name: target, exact: true }).click();
+}
+
+async function startSprint(page: Page, name: string) {
+  await sprintCard(page, name).getByRole("button", { name: "Start sprint" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Start date").fill("2026-08-01");
+  await dialog.getByLabel("End date").fill("2026-08-14");
+  await dialog.getByRole("button", { name: "Start sprint" }).click();
+  await expect(page.getByText(/sprint started/i)).toBeVisible({ timeout: 15000 });
 }
 
 // dnd-kit uses a PointerSensor with a 5px activation distance, so a plain
@@ -83,120 +111,110 @@ test("LEAD can create a sprint and drag a backlog card into it", async ({ page }
   const sprintName = `E2E Sprint ${Date.now()}`;
   await createSprint(page, sprintName);
 
-  const section = page.locator("section").filter({ hasText: sprintName });
-  await dragCardInto(page, issueTitle, section.getByText(/drag issues here to plan this sprint/i));
+  const card = sprintCard(page, sprintName);
+  // An empty sprint has nothing to start (07_sprint BR-14).
+  await expect(card.getByRole("button", { name: "Start sprint" })).toBeDisabled();
+  await dragCardInto(page, issueTitle, card.getByText(`Drag issues here to plan ${sprintName}`));
 
-  // That sprint's section now counts the moved issue (0/1 done).
-  await expect(section.getByText(/\/1 done/i)).toBeVisible({ timeout: 15000 });
+  // The sprint's header counts the moved issue (the server's count, BR-7).
+  await expect(card.getByText("0 of 1 done")).toBeVisible({ timeout: 15000 });
+  await expect(card.getByRole("link", { name: issueTitle })).toBeVisible();
 });
 
-// Regression: after completing a sprint, its issues must not persist in the
-// panel without a reload (client re-syncs on router.refresh, ADR-0014 follow-up),
-// and the completed sprint appears in history and is deletable.
+// After completing a sprint its issues must not linger without a reload, and
+// the completed sprint shows in the history, where it can be deleted.
 test("completing a sprint moves it to history and re-syncs the panel", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await createProject(page, `Lifecycle ${Date.now()}`);
-  await goToBacklog(page);
-
-  await createSprint(page, `Lifecycle Sprint ${Date.now()}`);
-
-  await page.getByRole("button", { name: /start sprint/i }).click();
-  await page.getByLabel("Start date").fill("2026-08-01T09:00");
-  await page.getByLabel("End date").fill("2026-08-14T09:00");
-  await page.getByRole("dialog").getByRole("button", { name: /^start$/i }).click();
-  await expect(page.getByText(/sprint started/i)).toBeVisible({ timeout: 15000 });
-
-  await page.getByRole("button", { name: /complete sprint/i }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^complete$/i }).click();
-  await expect(page.getByText(/sprint completed/i)).toBeVisible({ timeout: 15000 });
-
-  // Without a reload: it's gone from the planning area and shows in history.
-  await expect(page.getByText(/completed sprints/i)).toBeVisible({ timeout: 15000 });
-
-  // Delete it from history.
-  await page
-    .getByText(/completed sprints/i)
-    .locator("xpath=following-sibling::div[1]")
-    .getByRole("button", { name: /^delete$/i })
-    .first()
-    .click();
-  await page.getByRole("dialog").getByRole("button", { name: /^delete$/i }).click();
-  await expect(page.getByText(/sprint deleted/i)).toBeVisible({ timeout: 15000 });
-});
-
-test("row '…' menu moves an issue into a sprint without dragging", async ({ page }) => {
-  await signIn(page, "kavya.iyer@consint.ai");
-  await createProject(page, `Menu ${Date.now()}`);
-  const issueTitle = `Menu issue ${Date.now()}`;
+  const issueTitle = `Lifecycle issue ${Date.now()}`;
   await createBacklogIssue(page, issueTitle);
   await goToBacklog(page);
 
-  const sprintName = `Menu Sprint ${Date.now()}`;
+  const sprintName = `Lifecycle Sprint ${Date.now()}`;
   await createSprint(page, sprintName);
+  await moveWithBulkBar(page, [issueTitle], sprintName);
+  await expect(sprintCard(page, sprintName).getByText("0 of 1 done")).toBeVisible({ timeout: 15000 });
+  await startSprint(page, sprintName);
 
-  // Open the backlog row's actions menu and move it into the sprint.
-  const row = page.locator("div").filter({ hasText: issueTitle }).last();
-  await row.getByRole("button", { name: /issue actions/i }).click();
-  await page.getByRole("menuitem", { name: new RegExp(`move to ${sprintName}`, "i") }).click();
+  // Stitch 09b: the split, the destination, the open issues.
+  await sprintCard(page, sprintName).getByRole("button", { name: "Complete sprint" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("of 1 issue done")).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: /Backlog/ })).toHaveAttribute("aria-checked", "true");
+  await dialog.getByRole("button", { name: "Show 1 open issue" }).click();
+  await expect(dialog.getByRole("list", { name: "Open issues" }).getByText(issueTitle)).toBeVisible({
+    timeout: 15000,
+  });
+  await dialog.getByRole("button", { name: "Complete sprint" }).click();
+  await expect(page.getByText(/sprint completed/i)).toBeVisible({ timeout: 15000 });
 
-  const section = page.locator("section").filter({ hasText: sprintName });
-  await expect(section.getByText(/\/1 done/i)).toBeVisible({ timeout: 15000 });
+  // Without a reload: the card is gone, the issue is back in the backlog, and
+  // the sprint is in the closed history.
+  await expect(sprintCard(page, sprintName)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Backlog" }).getByRole("link", { name: issueTitle })).toBeVisible();
+  const history = page.getByRole("region", { name: "Completed sprints" });
+  await history.getByRole("button", { name: "Expand completed sprints" }).click();
+  await history.getByRole("button", { name: `Delete ${sprintName}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText(/sprint deleted/i)).toBeVisible({ timeout: 15000 });
 });
 
-test("inline create adds an issue to the backlog", async ({ page }) => {
+test("Create issue inside a sprint card creates it in that sprint", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await createProject(page, `Inline ${Date.now()}`);
   await goToBacklog(page);
+  const sprintName = `Inline Sprint ${Date.now()}`;
+  await createSprint(page, sprintName);
 
   const title = `Inline issue ${Date.now()}`;
-  await page.getByLabel("New issue title").fill(title);
-  await page.getByLabel("New issue title").press("Enter");
+  await sprintCard(page, sprintName).getByRole("button", { name: "Create issue" }).click();
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
 
-  await expect(page.getByText(/created/i)).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText(title)).toBeVisible({ timeout: 15000 });
+  await expect(sprintCard(page, sprintName).getByRole("link", { name: title })).toBeVisible({ timeout: 15000 });
+  await expect(sprintCard(page, sprintName).getByText("0 of 1 done")).toBeVisible();
 });
 
 test("completing can move incomplete issues to a follow-up sprint", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await createProject(page, `Followup ${Date.now()}`);
-  const issueTitle = `Followup issue ${Date.now()}`;
+  const stamp = Date.now();
+  const issueTitle = `Followup issue ${stamp}`;
+  const otherTitle = `Followup other ${stamp}`;
   await createBacklogIssue(page, issueTitle);
+  await createBacklogIssue(page, otherTitle);
   await goToBacklog(page);
 
-  const stamp = Date.now();
   const active = `Active ${stamp}`;
   const next = `Next ${stamp}`;
   await createSprint(page, active);
   await createSprint(page, next);
 
-  // Put the issue into the active sprint, then start it. Use the row "…" menu
-  // (proven, viewport-independent) rather than a drag — with two sprint sections
-  // stacked above the backlog the card and drop zone aren't co-visible, which
-  // makes a pointer drag flaky here; the drag path itself is covered elsewhere.
-  const activeSection = page.locator("section").filter({ hasText: active });
-  const backlogRow = page.locator("div").filter({ hasText: issueTitle }).last();
-  await backlogRow.getByRole("button", { name: /issue actions/i }).click();
-  await page.getByRole("menuitem", { name: new RegExp(`move to ${active}`, "i") }).click();
-  await expect(activeSection.getByText(/\/1 done/i)).toBeVisible({ timeout: 15000 });
-  await activeSection.getByRole("button", { name: /start sprint/i }).click();
-  await page.getByLabel("Start date").fill("2026-08-01T09:00");
-  await page.getByLabel("End date").fill("2026-08-14T09:00");
-  await page.getByRole("dialog").getByRole("button", { name: /^start$/i }).click();
-  await expect(page.getByText(/sprint started/i)).toBeVisible({ timeout: 15000 });
+  await moveWithBulkBar(page, [issueTitle], active);
+  await expect(sprintCard(page, active).getByText("0 of 1 done")).toBeVisible({ timeout: 15000 });
+  await moveWithBulkBar(page, [otherTitle], next);
+  await expect(sprintCard(page, next).getByText("0 of 1 done")).toBeVisible({ timeout: 15000 });
+  await startSprint(page, active);
 
-  // Complete it, sending the incomplete issue to the "Next" sprint.
-  await page.getByRole("button", { name: /complete sprint/i }).click();
-  await page.getByRole("dialog").getByRole("combobox").click();
-  await page.getByRole("option", { name: new RegExp(next, "i") }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^complete$/i }).click();
+  // Stitch 09c: another sprint can't start while one runs.
+  await sprintCard(page, next).getByRole("button", { name: "Start sprint" }).click();
+  await expect(page.getByRole("alert").getByText(`${active} is still active`)).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Start sprint" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  // The next sprint is preselected (Stitch 09b) and says what it already holds.
+  await sprintCard(page, active).getByRole("button", { name: "Complete sprint" }).click();
+  const target = page.getByRole("radio", { name: new RegExp(next) });
+  await expect(target).toHaveAttribute("aria-checked", "true");
+  await expect(target).toContainText("1 issue already planned");
+  await page.getByRole("dialog").getByRole("button", { name: "Complete sprint" }).click();
   await expect(page.getByText(/sprint completed/i)).toBeVisible({ timeout: 15000 });
 
-  // The issue is now in the "Next" sprint section.
-  const nextSection = page.locator("section").filter({ hasText: next });
-  await expect(nextSection.getByText(/\/1 done/i)).toBeVisible({ timeout: 15000 });
+  await expect(sprintCard(page, next).getByText("0 of 2 done")).toBeVisible({ timeout: 15000 });
+  await expect(sprintCard(page, next).getByRole("link", { name: issueTitle })).toBeVisible();
 });
 
-test("reorder buttons change the planned-sprint queue order", async ({ page }) => {
+test("the ⋯ menu changes the planned-sprint queue order", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
   await createProject(page, `Queue ${Date.now()}`);
   await goToBacklog(page);
@@ -207,12 +225,11 @@ test("reorder buttons change the planned-sprint queue order", async ({ page }) =
   await createSprint(page, first);
   await createSprint(page, second);
 
-  // "second" starts below "first"; move it up.
-  const secondSection = page.locator("section").filter({ hasText: second });
-  await secondSection.getByRole("button", { name: /move sprint up/i }).click();
+  await sprintCard(page, second).getByRole("button", { name: `${second} actions` }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
 
-  // After reorder, the first sprint section on the page is now "second".
-  await expect(page.locator("section h3").first()).toHaveText(second, { timeout: 15000 });
+  // The first sprint card on the page is now "second".
+  await expect(page.locator("section[aria-label] h2").first()).toHaveText(second, { timeout: 15000 });
 });
 
 test("bulk select moves multiple issues into a sprint", async ({ page }) => {
@@ -225,19 +242,40 @@ test("bulk select moves multiple issues into a sprint", async ({ page }) => {
 
   const sprintName = `Bulk Sprint ${stamp}`;
   await createSprint(page, sprintName);
+  await moveWithBulkBar(page, [`Bulk A ${stamp}`, `Bulk B ${stamp}`], sprintName);
 
-  // Select both backlog issues.
-  await page.getByRole("checkbox", { name: new RegExp(`select`, "i") }).nth(0).click();
-  await page.getByRole("checkbox", { name: new RegExp(`select`, "i") }).nth(1).click();
-  await expect(page.getByText(/2 selected/i)).toBeVisible({ timeout: 15000 });
+  await expect(sprintCard(page, sprintName).getByText("0 of 2 done")).toBeVisible({ timeout: 15000 });
+});
 
-  // Choose the sprint as the destination and move.
-  await page.getByText(/2 selected/i).locator("xpath=..").getByRole("combobox").click();
-  await page.getByRole("option", { name: new RegExp(sprintName, "i") }).click();
-  await page.getByRole("button", { name: /^move$/i }).click();
+test("a filter narrows every card, lives in the URL and turns dragging off", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  await createProject(page, `Filter ${Date.now()}`);
+  const stamp = Date.now();
+  const inSprint = `Sprint kiwi ${stamp}`;
+  const otherInSprint = `Sprint plum ${stamp}`;
+  const inBacklog = `Backlog kiwi ${stamp}`;
+  await createBacklogIssue(page, inSprint);
+  await createBacklogIssue(page, otherInSprint);
+  await createBacklogIssue(page, inBacklog);
+  await goToBacklog(page);
+  const sprintName = `Filter Sprint ${stamp}`;
+  await createSprint(page, sprintName);
+  await moveWithBulkBar(page, [inSprint, otherInSprint], sprintName);
+  await expect(sprintCard(page, sprintName).getByText("0 of 2 done")).toBeVisible({ timeout: 15000 });
 
-  const section = page.locator("section").filter({ hasText: sprintName });
-  await expect(section.getByText(/\/2 done/i)).toBeVisible({ timeout: 15000 });
+  await page.getByRole("searchbox", { name: "Search issues" }).fill("kiwi");
+  await page.waitForURL(/search=kiwi/);
+  const card = sprintCard(page, sprintName);
+  await expect(card.getByRole("link", { name: otherInSprint })).toHaveCount(0, { timeout: 15000 });
+  await expect(card.getByRole("link", { name: inSprint })).toBeVisible();
+  // The header still describes the whole sprint (ADR-0065 §2).
+  await expect(card.getByText("0 of 2 done")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Backlog" }).getByText("1 matching")).toBeVisible();
+  await expect(page.getByText(/Dragging is off while a filter is on/)).toBeVisible();
+
+  // Shared and restored by the URL.
+  await page.reload();
+  await expect(sprintCard(page, sprintName).getByRole("link", { name: otherInSprint })).toHaveCount(0);
 });
 
 test("star toggle pins and unpins the project", async ({ page }) => {
@@ -253,7 +291,7 @@ test("star toggle pins and unpins the project", async ({ page }) => {
   });
 });
 
-// Multi-sprint planning (ADR-0015): several sprints coexist as sections; an
+// Multi-sprint planning (ADR-0015): several sprints coexist as cards; an
 // issue can be dragged into a chosen one.
 test("LEAD can plan multiple sprints and drag into a chosen one", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
@@ -268,15 +306,11 @@ test("LEAD can plan multiple sprints and drag into a chosen one", async ({ page 
   await createSprint(page, alpha);
   await createSprint(page, beta);
 
-  const alphaSection = page.locator("section").filter({ hasText: alpha });
-  const betaSection = page.locator("section").filter({ hasText: beta });
-  await expect(alphaSection).toBeVisible({ timeout: 15000 });
-  await expect(betaSection).toBeVisible({ timeout: 15000 });
-
-  // Drag the backlog card specifically into the Beta section.
-  await dragCardInto(page, issueTitle, betaSection.getByText(/drag issues here to plan this sprint/i));
+  const alphaCard = sprintCard(page, alpha);
+  const betaCard = sprintCard(page, beta);
+  await dragCardInto(page, issueTitle, betaCard.getByText(`Drag issues here to plan ${beta}`));
 
   // Beta counts the issue; Alpha stays empty — it landed in the chosen sprint.
-  await expect(betaSection.getByText(/\/1 done/i)).toBeVisible({ timeout: 15000 });
-  await expect(alphaSection.getByText(/0\/0 done/i)).toBeVisible({ timeout: 15000 });
+  await expect(betaCard.getByText("0 of 1 done")).toBeVisible({ timeout: 15000 });
+  await expect(alphaCard.getByText("0 of 0 done")).toBeVisible({ timeout: 15000 });
 });

@@ -23,11 +23,15 @@ import type {
   MoveIssueToSprintInput,
   UpdateSprintInput,
 } from "@/features/sprints/validation/sprint.schemas";
-import type {
-  SprintDto,
-  SprintPanelDto,
-  SprintProgressDto,
-  SprintWithProgressDto,
+import { BacklogRepository } from "@/features/backlog/repositories/backlog.repository";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import {
+  SPRINT_SECTION_PAGE,
+  type SprintDto,
+  type SprintIssuePageDto,
+  type SprintPanelDto,
+  type SprintProgressDto,
+  type SprintWithProgressDto,
 } from "@/features/sprints/types/sprint.types";
 
 // Business rules from docs/02_Modules/07_sprint.md. RBAC (BR-4) and the sprint
@@ -70,24 +74,52 @@ async function withProgress(
   row: NonNullable<SprintRow>,
   role: ProjectRoleDto | null,
 ): Promise<SprintWithProgressDto> {
-  const grouped = await SprintRepository.progressByStatus(row.id);
+  const [grouped, unassignedOpen] = await Promise.all([
+    SprintRepository.progressByStatus(row.id),
+    SprintRepository.unassignedOpen(row.id),
+  ]);
   const progress: SprintProgressDto = {
     totalIssues: 0,
     doneIssues: 0,
     totalStoryPoints: 0,
     doneStoryPoints: 0,
+    byCategory: { TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, DONE: 0 },
+    unassignedOpen,
   };
   for (const g of grouped) {
     const count = g._count._all;
     const points = g._sum.storyPoints ?? 0;
     progress.totalIssues += count;
     progress.totalStoryPoints += points;
+    progress.byCategory[g.status] += count;
     if (g.status === "DONE") {
       progress.doneIssues += count;
       progress.doneStoryPoints += points;
     }
   }
   return { ...toDto(row), progress, canManage: canManage(role) };
+}
+
+const MAX_SPRINT_PAGE = 100;
+
+async function readPage(
+  projectId: string,
+  sprintId: string,
+  filter: IssueFilter,
+  page: { cursor?: string; take: number },
+): Promise<SprintIssuePageDto> {
+  const [rows, total] = await Promise.all([
+    SprintRepository.listIssuesPage(projectId, sprintId, filter, page),
+    SprintRepository.countIssues(projectId, sprintId, filter),
+  ]);
+  const hasMore = rows.length > page.take;
+  const items = hasMore ? rows.slice(0, page.take) : rows;
+  const now = new Date();
+  return {
+    items: items.map((row) => toIssueCardDto(row, now)),
+    nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
+    total,
+  };
 }
 
 // Load a sprint, enforce tenant scope via its project, and yield the caller's
@@ -147,20 +179,26 @@ export const SprintService = {
 
   // The Backlog page's Sprint section (ADR-0014): the current sprint (if any),
   // its rank-ordered issues, and whether the viewer may drag (MEMBER/LEAD).
-  async getPanel(actor: Actor, projectId: string): Promise<SprintPanelDto> {
+  // The planning view (ADR-0015) under the page's filter (BR-13): each open
+  // sprint with its first page, the history, and the unfiltered backlog size.
+  // Bounded: at most SPRINT_SECTION_PAGE issues per sprint.
+  async getPanel(
+    actor: Actor,
+    projectId: string,
+    filter: IssueFilter = {},
+    take: number = SPRINT_SECTION_PAGE,
+  ): Promise<SprintPanelDto> {
     const { role } = await resolve(projectId, actor);
-    const now = new Date();
-    const [planningRows, completedRows] = await Promise.all([
+    const [planningRows, completedRows, backlogIssues] = await Promise.all([
       SprintRepository.listPlanning(projectId),
       SprintRepository.listCompleted(projectId),
+      BacklogRepository.countUnscheduled(projectId),
     ]);
     const [sprints, completedSprints] = await Promise.all([
       Promise.all(
         planningRows.map(async (s) => ({
           sprint: await withProgress(s, role),
-          items: (await SprintRepository.listSprintIssues(projectId, s.id)).map((row) =>
-            toIssueCardDto(row, now),
-          ),
+          ...(await readPage(projectId, s.id, filter, { take })),
         })),
       ),
       Promise.all(completedRows.map((s) => withProgress(s, role))),
@@ -170,7 +208,22 @@ export const SprintService = {
       completedSprints,
       canWrite: canWrite(role),
       canManage: canManage(role),
+      backlogIssues,
     };
+  },
+
+  // One page of a sprint's issues (BR-13): the section's Show more and pages,
+  // and the complete dialog's open-issue list (`openOnly`, BR-15). Readable by
+  // anyone who can see the project (projects are org-visible, BR-4).
+  async listIssues(
+    actor: Actor,
+    sprintId: string,
+    filter: IssueFilter = {},
+    page: { cursor?: string; take?: number } = {},
+  ): Promise<SprintIssuePageDto> {
+    const { sprint } = await loadSprint(sprintId, actor);
+    const take = Math.min(Math.max(page.take ?? SPRINT_SECTION_PAGE, 1), MAX_SPRINT_PAGE);
+    return readPage(sprint.projectId, sprint.id, filter, { cursor: page.cursor, take });
   },
 
   // BR-4 + safeguard: only a LEAD may delete a sprint, and an ACTIVE sprint

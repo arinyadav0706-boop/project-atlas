@@ -14,7 +14,9 @@ vi.mock("@/features/sprints/repositories/sprint.repository", () => ({
     start: vi.fn(),
     complete: vi.fn(),
     progressByStatus: vi.fn(),
-    listSprintIssues: vi.fn(),
+    listIssuesPage: vi.fn(),
+    countIssues: vi.fn(),
+    unassignedOpen: vi.fn(),
     releaseIssues: vi.fn(),
     softDelete: vi.fn(),
     statusOf: vi.fn(),
@@ -32,6 +34,9 @@ vi.mock("@/features/issues/repositories/issue.repository", () => ({
     setSubtasksSprint: vi.fn(),
   },
 }));
+vi.mock("@/features/backlog/repositories/backlog.repository", () => ({
+  BacklogRepository: { countUnscheduled: vi.fn() },
+}));
 vi.mock("@/features/projects/services/project.service", () => ({
   ProjectService: { getContext: vi.fn(), getMemberRole: vi.fn() },
 }));
@@ -45,6 +50,7 @@ import { SprintRepository } from "@/features/sprints/repositories/sprint.reposit
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { BacklogRepository } from "@/features/backlog/repositories/backlog.repository";
 import { SprintService } from "./sprint.service";
 import {
   ConflictError,
@@ -57,6 +63,7 @@ const sprints = vi.mocked(SprintRepository);
 const issues = vi.mocked(IssueRepository);
 const projects = vi.mocked(ProjectService);
 const audit = vi.mocked(AuditLogService);
+const backlog = vi.mocked(BacklogRepository);
 
 const actor: Actor = { userId: "user-1", orgRole: "MEMBER", organizationId: "org-1" };
 const ctx = {
@@ -116,7 +123,10 @@ beforeEach(() => {
   sprints.progressByStatus.mockResolvedValue([] as never);
   sprints.listCompleted.mockResolvedValue([] as never);
   sprints.listPlanning.mockResolvedValue([] as never);
-  sprints.listSprintIssues.mockResolvedValue([] as never);
+  sprints.listIssuesPage.mockResolvedValue([] as never);
+  sprints.countIssues.mockResolvedValue(0);
+  sprints.unassignedOpen.mockResolvedValue(0);
+  backlog.countUnscheduled.mockResolvedValue(0);
 });
 
 describe("create", () => {
@@ -271,15 +281,20 @@ describe("progress (BR-7, derived)", () => {
     projects.getMemberRole.mockResolvedValue("MEMBER");
     sprints.progressByStatus.mockResolvedValue([
       { status: "TODO", _count: { _all: 2 }, _sum: { storyPoints: 5 } },
+      { status: "IN_REVIEW", _count: { _all: 1 }, _sum: { storyPoints: null } },
       { status: "DONE", _count: { _all: 3 }, _sum: { storyPoints: 8 } },
     ] as never);
+    sprints.unassignedOpen.mockResolvedValue(2);
     sprints.listByProject.mockResolvedValue([sprintRow({ status: "ACTIVE", enforceTransitions: false })] as never);
     const list = await SprintService.list(actor, "proj-1");
     expect(list[0]!.progress).toEqual({
-      totalIssues: 5,
+      totalIssues: 6,
       doneIssues: 3,
       totalStoryPoints: 13,
       doneStoryPoints: 8,
+      // The stacked bar and the complete dialog (ADR-0065).
+      byCategory: { TODO: 2, IN_PROGRESS: 0, IN_REVIEW: 1, DONE: 3 },
+      unassignedOpen: 2,
     });
   });
 });
@@ -343,9 +358,46 @@ describe("getPanel", () => {
       sprintRow({ id: "active-1", status: "ACTIVE", enforceTransitions: false }),
       sprintRow({ id: "plan-1", status: "PLANNED" }),
     ] as never);
-    sprints.listSprintIssues.mockResolvedValue([] as never);
     const panel = await SprintService.getPanel(actor, "proj-1");
     expect(panel.sprints.map((s) => s.sprint.id)).toEqual(["active-1", "plan-1"]);
+  });
+
+  it("reads each sprint's first page under the filter, with its total (BR-13)", async () => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    sprints.listPlanning.mockResolvedValue([sprintRow({ id: "plan-1", status: "PLANNED" })] as never);
+    // take + 1 rows: there is another page.
+    sprints.listIssuesPage.mockResolvedValue(
+      [issueRow({ id: "a" }), issueRow({ id: "b" }), issueRow({ id: "c" })] as never,
+    );
+    sprints.countIssues.mockResolvedValue(7);
+    backlog.countUnscheduled.mockResolvedValue(40);
+    const panel = await SprintService.getPanel(actor, "proj-1", { priority: "HIGH" }, 2);
+    expect(sprints.listIssuesPage).toHaveBeenCalledWith("proj-1", "plan-1", { priority: "HIGH" }, { take: 2 });
+    expect(panel.sprints[0]!.items.map((i) => i.id)).toEqual(["a", "b"]);
+    expect(panel.sprints[0]!.nextCursor).toBe("b");
+    expect(panel.sprints[0]!.total).toBe(7);
+    // The complete dialog quotes the whole backlog, not the filtered one.
+    expect(panel.backlogIssues).toBe(40);
+    expect(backlog.countUnscheduled).toHaveBeenCalledWith("proj-1");
+  });
+});
+
+describe("listIssues (BR-13)", () => {
+  it("pages a sprint inside the caller's organization", async () => {
+    projects.getMemberRole.mockResolvedValue(null);
+    sprints.findById.mockResolvedValue(sprintRow({ status: "ACTIVE" }) as never);
+    sprints.listIssuesPage.mockResolvedValue([issueRow({ id: "x" })] as never);
+    sprints.countIssues.mockResolvedValue(1);
+    const page = await SprintService.listIssues(actor, "sprint-1", { openOnly: true }, { cursor: "c1", take: 500 });
+    // Capped at 100, and a non-member of an org-visible project may read.
+    expect(sprints.listIssuesPage).toHaveBeenCalledWith("proj-1", "sprint-1", { openOnly: true }, { cursor: "c1", take: 100 });
+    expect(page).toMatchObject({ nextCursor: null, total: 1 });
+  });
+
+  it("hides a sprint from another organization", async () => {
+    sprints.findById.mockResolvedValue(sprintRow() as never);
+    projects.getContext.mockResolvedValue({ ...ctx, organizationId: "other-org" });
+    await expect(SprintService.listIssues(actor, "sprint-1")).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("includes completed sprints with progress", async () => {

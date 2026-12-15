@@ -183,18 +183,22 @@ export function IssueGroup({
   );
 }
 
-function GroupFooter({
+/** Shared with the Backlog cards (06_backlog BR-10). */
+export function GroupFooter({
   state,
   onShowMore,
   onPage,
   onPageSize,
   onViewAll,
+  sizes = true,
 }: {
   state: GroupState;
   onShowMore: () => void;
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
   onViewAll?: () => void;
+  /** The rows-per-page menu; a Backlog sprint card has none (Stitch 08). */
+  sizes?: boolean;
 }) {
   const { total, items, pageStart, pageSize, cursors, nextCursor, loading } = state;
   if (!footerShown(state)) return null;
@@ -242,25 +246,27 @@ function GroupFooter({
         )}
       </div>
       <div className="flex items-center gap-3">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Rows per page"
-              className="flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs transition-colors hover:border-outline-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <span>{pageSize}</span>
-              <MaterialSymbol name="arrow_drop_down:opsz=24" size={14} />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[5rem]">
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <DropdownMenuItem key={size} onSelect={() => onPageSize(size)}>
-                {size}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {sizes && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Rows per page"
+                className="flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs transition-colors hover:border-outline-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <span>{pageSize}</span>
+                <MaterialSymbol name="arrow_drop_down:opsz=24" size={14} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[5rem]">
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <DropdownMenuItem key={size} onSelect={() => onPageSize(size)}>
+                  {size}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <nav aria-label="Pages" className="flex items-center gap-1 text-xs font-medium">
           <PageButton
             label="Previous page"
@@ -307,7 +313,7 @@ function GroupFooter({
 }
 
 /** Nothing beyond what is shown and nothing before it: no footer to speak of. */
-function footerShown({ items, pageStart, pageSize, total }: GroupState): boolean {
+export function footerShown({ items, pageStart, pageSize, total }: GroupState): boolean {
   return items.length > 0 && !(pageStart === 0 && pageStart * pageSize + items.length >= total);
 }
 
@@ -338,7 +344,8 @@ function PageButton({
 /** Clicks on these inside a row act on themselves, not on the row. */
 const OWN_CLICK = "a, button, input, [role=checkbox], [role=menu]";
 
-function IssueRow({
+/** Shared with the Backlog, which wraps it to make it draggable. */
+export function IssueRow({
   item,
   selectable,
   selected,

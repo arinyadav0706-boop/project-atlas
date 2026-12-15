@@ -1,6 +1,10 @@
-import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import type { IssueListItemDto, IssueStatusDto } from "@/features/issues/types/issue.types";
 
 // DTOs returned to the client — never the raw Prisma model.
+
+// A sprint section's first page, and every later one (BR-13). Here, not in the
+// service, because the client pages with the same size.
+export const SPRINT_SECTION_PAGE = 25;
 
 export type SprintStatusDto = "PLANNED" | "ACTIVE" | "COMPLETED";
 
@@ -21,6 +25,11 @@ export interface SprintProgressDto {
   doneIssues: number;
   totalStoryPoints: number;
   doneStoryPoints: number;
+  // Per status category: the card's stacked bar and the complete dialog's
+  // breakdown (BR-7, ADR-0065).
+  byCategory: Record<IssueStatusDto, number>;
+  // Open issues nobody is assigned to, for the start dialog (BR-14).
+  unassignedOpen: number;
 }
 
 export interface SprintWithProgressDto extends SprintDto {
@@ -30,10 +39,17 @@ export interface SprintWithProgressDto extends SprintDto {
   canManage: boolean;
 }
 
-// One sprint section in the planning view: the sprint plus its ordered issues.
-export interface SprintSectionDto {
-  sprint: SprintWithProgressDto;
+// One page of a sprint's issues by rank under the page's filter (BR-13).
+export interface SprintIssuePageDto {
   items: IssueListItemDto[];
+  nextCursor: string | null;
+  // Issues in this sprint matching the filter, across all pages.
+  total: number;
+}
+
+// One sprint section in the planning view: the sprint plus its first page.
+export interface SprintSectionDto extends SprintIssuePageDto {
+  sprint: SprintWithProgressDto;
 }
 
 // The Backlog page's planning view (ADR-0015): every non-completed sprint
@@ -51,4 +67,7 @@ export interface SprintPanelDto {
   // BR-4). Carried at the panel level so the "Create sprint" control shows even
   // when there are no sprints yet.
   canManage: boolean;
+  // The whole backlog's size, unfiltered: the complete dialog's "Backlog,
+  // n issues" (BR-15).
+  backlogIssues: number;
 }

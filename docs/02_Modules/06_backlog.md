@@ -78,10 +78,12 @@ New scopes (e.g. `sprint`) are added without touching existing callers.
 - BR-9 (**Row chips**): backlog rows and sprint rows carry the same epic/component/label chips
   as board cards (`IssueChips`, ADR-0018/0026), capped at three with a `+N`
   overflow so a dense single-line row never grows taller than its neighbours.
+  Since Stitch 08 (ADR-0065) the rows are the Issues table's rows, so they
+  show the epic chip in the Epic column as Stitch draws it.
 - BR-8 (**amended 2026-12-15, ADR-0065**): the filter now narrows the sprint
   cards too (07_sprint BR-13), so the same rule covers every section: while a
-  filter is on, **dragging is off everywhere**. The row "⋯" menu and the bulk
-  bar still move issues.
+  filter is on, **dragging is off everywhere**. The bulk bar (select rows,
+  then "Move to sprint") still moves issues; rows have no "⋯" menu (UI-58).
 - BR-10 (**Paging, Stitch 08**): the backlog card reads 25 issues per page
   (25, 50 or 100 to choose), with the Issues page footer: "Showing 1–25 of
   2,140", "Show N more" (appends), and page numbers for the pages already

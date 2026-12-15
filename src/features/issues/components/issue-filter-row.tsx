@@ -59,6 +59,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
   onChange,
   onClear,
   trailing,
+  epicPill = false,
 }: {
   query: Q;
   options: FilterOptions;
@@ -68,6 +69,8 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
   onClear: () => void;
   /** Group and Sort, flush right; each page brings its own choices. */
   trailing?: React.ReactNode;
+  /** Epic as a pill after Priority instead of under + Filter (Stitch 08). */
+  epicPill?: boolean;
 }) {
   const { filter } = query;
   const setFilter = (patch: Partial<IssueFilter>) => {
@@ -119,15 +122,18 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
           ))}
         </Facet>
 
-        <Facet label="Status">
-          {options.statuses.map((s) => (
-            <DropdownMenuItem key={s.id} onSelect={() => onChange({ ...query, statusId: s.id })}>
-              <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
-                {s.name}
-              </span>
-            </DropdownMenuItem>
-          ))}
-        </Facet>
+        {/* The Backlog has no status narrowing: its sections are sprints. */}
+        {options.statuses.length > 0 && (
+          <Facet label="Status">
+            {options.statuses.map((s) => (
+              <DropdownMenuItem key={s.id} onSelect={() => onChange({ ...query, statusId: s.id })}>
+                <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
+                  {s.name}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </Facet>
+        )}
 
         <Facet
           label="Assignee"
@@ -166,6 +172,19 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
             </DropdownMenuItem>
           ))}
         </Facet>
+
+        {epicPill && options.epics.length > 0 && (
+          <Facet label="Epic">
+            <div className={cn(MENU_LIST, "max-w-72")}>
+              {options.epics.map((e) => (
+                <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
+                  <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
+                  <span className="truncate">{e.title}</span>
+                </DropdownMenuItem>
+              ))}
+            </div>
+          </Facet>
+        )}
 
         {filter.type && (
           <Chip label={`Type: ${TYPE_META[filter.type].label}`} onRemove={() => setFilter({ type: undefined })}>
@@ -293,7 +312,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             )}
-            {options.epics.length > 0 && (
+            {!epicPill && options.epics.length > 0 && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Epic</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className={cn(MENU_LIST, "max-w-72")}>

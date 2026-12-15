@@ -100,7 +100,7 @@ export function issueFilterWhere(
           }),
     ...(filter.priority ? { priority: filter.priority } : {}),
     ...(filter.sprintId ? { sprintId: filter.sprintId } : {}),
-    ...(filter.epicId ? { epicId: filter.epicId } : {}),
+    ...(filter.epicId ? { epicId: filter.epicId } : filter.noEpic ? { epicId: null } : {}),
     ...(filter.parentId ? { parentId: filter.parentId } : {}),
     ...(filter.componentIds?.length
       ? { components: { some: { componentId: { in: filter.componentIds } } } }

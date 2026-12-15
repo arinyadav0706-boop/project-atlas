@@ -7,40 +7,70 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { LabelService } from "@/features/labels/services/label.service";
 import { ComponentService } from "@/features/components/services/component.service";
 import { SprintPlanningView } from "@/features/sprints/components/sprint-planning-view";
+import { readBacklogQuery } from "@/features/backlog/lib/backlog-url";
 import { loadPageData } from "@/shared/lib/load-page-data";
+
+// The Backlog page (06_backlog, 07_sprint, Stitch 08). Rendered from the URL
+// (06_backlog BR-12): every filter and group change is a navigation, so the
+// server renders the first page of every list and the client only pages,
+// drags and opens dialogs.
+
+// Stitch 08's "25 ▾".
+const BACKLOG_PAGE_SIZE = 25;
 
 export default async function ProjectBacklogPage(props: {
   params: Promise<{ projectId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await props.params;
+  const [params, raw] = await Promise.all([props.params, props.searchParams]);
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  // The Backlog page is the planning view (ADR-0014): the current sprint
-  // section over the backlog list, drag between them.
-  // The unfiltered backlog plus everything the filter bar needs to render
-  // its options, fetched in parallel (same shape as the Board page).
-  const [sprintPanel, backlog, epics, members, labels, components] = await loadPageData(
-    () =>
-      Promise.all([
-        SprintService.getPanel(actor, params.projectId),
-        BacklogService.getBacklog(actor, params.projectId, {}),
-        IssueService.listEpics(actor, params.projectId),
-        ProjectService.listMembers(actor, params.projectId),
-        LabelService.list(actor),
-        ComponentService.list(actor, params.projectId),
-      ]),
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      search.append(key, v);
+    }
+  }
+  const query = readBacklogQuery(search);
+
+  const [project, panel, backlog, epics, members, labels, components] = await loadPageData(() =>
+    Promise.all([
+      ProjectService.get(actor, params.projectId),
+      SprintService.getPanel(actor, params.projectId, query.filter),
+      BacklogService.getBacklog(
+        actor,
+        params.projectId,
+        query.filter,
+        { take: BACKLOG_PAGE_SIZE },
+        { group: query.group },
+      ),
+      IssueService.listEpics(actor, params.projectId),
+      ProjectService.listMembers(actor, params.projectId),
+      LabelService.list(actor),
+      ComponentService.list(actor, params.projectId),
+    ]),
   );
 
   return (
     <SprintPlanningView
       projectId={params.projectId}
-      initialSprint={sprintPanel}
-      initialBacklog={backlog}
-      epics={epics}
-      members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-      labels={labels.items}
-      components={components.items.map((c) => ({ id: c.id, name: c.name }))}
+      projectName={project.name}
+      query={query}
+      panel={panel}
+      backlog={backlog}
+      pageSize={BACKLOG_PAGE_SIZE}
+      options={{
+        // The sections are the status question's answer here: no Status facet.
+        statuses: [],
+        members: members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl })),
+        labels: labels.items.map((l) => ({ id: l.id, name: l.name })),
+        components: components.items.map((c) => ({ id: c.id, name: c.name })),
+        epics,
+        // Open sprints, for the bulk bar's Move to sprint.
+        sprints: panel.sprints.map((s) => ({ id: s.sprint.id, name: s.sprint.name, status: s.sprint.status })),
+      }}
+      thisYear={new Date().getFullYear()}
     />
   );
 }
