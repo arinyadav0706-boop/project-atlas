@@ -4,6 +4,7 @@ import {
   MAX_COMMENT_PAGE_SIZE,
   type CommentRow,
 } from "@/features/comments/repositories/comment.repository";
+import { issueAudience } from "@/features/issues/services/issue-audience";
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
 import {
   ProjectService,
@@ -351,16 +352,16 @@ export const CommentService = {
 
     const target = await IssueRepository.findNotificationContext(issueId);
     if (target) {
-      // Participation is the signal a person cares (ADR-0038 §3): assignee,
-      // reporter, and everyone who has already commented here.
-      const participants = await CommentRepository.participantIds(issueId);
+      // The issue's watchers (ADR-0063): participants (ADR-0038 §3) unless
+      // they unwatched, plus anyone who pressed Watch. The new comment is
+      // already written, so its author counts as a participant from here on.
       await NotificationService.commentPosted(actor, {
         issueId,
         issueKey: target.key,
         commentId: row.id,
         preview: plainPreview(input.body),
         mentionedIds: mentionedUserIds,
-        participantIds: [target.assigneeId, target.reporterId, ...participants],
+        participantIds: await issueAudience(issueId, target),
       });
     }
     const dto = toDto(row, actor, role, context.status);

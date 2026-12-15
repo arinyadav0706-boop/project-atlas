@@ -9,6 +9,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { SetBreadcrumb, type Crumb } from "@/shared/components/app-shell/breadcrumb";
 import { TopBarActions } from "@/shared/components/app-shell/top-bar-slot";
 import { BAR_BUTTON, IssueActionsMenu } from "./issue-actions-menu";
+import { WatchButton } from "./watch-button";
 import type {
   IssueDetailDto,
   IssueNeighboursDto,
@@ -121,6 +122,7 @@ export function IssuePageHeader({
           >
             <Link2 className="size-3.5 text-muted-foreground" />
           </button>
+          <WatchButton issueId={issue.id} version={issue.version} />
           <IssueActionsMenu
             projectId={projectId}
             issue={issue}

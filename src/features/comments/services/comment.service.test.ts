@@ -23,6 +23,9 @@ vi.mock("@/features/comments/repositories/comment.repository", () => ({
 vi.mock("@/features/issues/repositories/issue.repository", () => ({
   IssueRepository: { findProjectId: vi.fn(), findNotificationContext: vi.fn() },
 }));
+vi.mock("@/features/issues/repositories/issue-watch.repository", () => ({
+  IssueWatchRepository: { rows: vi.fn() },
+}));
 vi.mock("@/features/notifications/services/notification.service", () => ({
   NotificationService: { commentPosted: vi.fn() },
 }));
@@ -35,6 +38,7 @@ vi.mock("@/features/admin/services/audit-log.service", () => ({
 
 import { CommentRepository } from "@/features/comments/repositories/comment.repository";
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
+import { IssueWatchRepository } from "@/features/issues/repositories/issue-watch.repository";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { CommentService } from "./comment.service";
@@ -50,6 +54,7 @@ import { createCommentSchema } from "@/features/comments/validation/comment.sche
 const comments = vi.mocked(CommentRepository);
 const issues = vi.mocked(IssueRepository);
 const projects = vi.mocked(ProjectService);
+const watches = vi.mocked(IssueWatchRepository);
 
 const actor: Actor = { userId: "user-1", orgRole: "MEMBER", organizationId: "org-1" };
 const ctx = {
@@ -101,6 +106,7 @@ beforeEach(() => {
   comments.countTopLevel.mockResolvedValue(0 as never);
   comments.participantIds.mockResolvedValue([] as never);
   comments.resolveMentionableIds.mockResolvedValue([] as never);
+  watches.rows.mockResolvedValue([] as never);
 });
 
 describe("list", () => {
@@ -265,7 +271,21 @@ describe("mentions", () => {
 
     expect(notifications.commentPosted).toHaveBeenCalledWith(
       actor,
-      expect.objectContaining({ participantIds: [null, "u-rep", "u-prior"] }),
+      expect.objectContaining({ participantIds: ["u-prior", "u-rep"] }),
+    );
+  });
+
+  it("drops a participant who unwatched and adds someone who watches (ADR-0063)", async () => {
+    comments.participantIds.mockResolvedValue(["u-prior"] as never);
+    watches.rows.mockResolvedValue([
+      { userId: "u-rep", watching: false },
+      { userId: "u-fan", watching: true },
+    ] as never);
+    await CommentService.create(actor, "issue-1", { body: "hi" } as never);
+
+    expect(notifications.commentPosted).toHaveBeenCalledWith(
+      actor,
+      expect.objectContaining({ participantIds: ["u-prior", "u-fan"] }),
     );
   });
 

@@ -21,6 +21,7 @@ import {
   ValidationError,
 } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
+import { issueAudience } from "@/features/issues/services/issue-audience";
 import {
   SUBTASK_PARENT_TYPES,
   type EpicSummaryDto,
@@ -1039,13 +1040,14 @@ export const IssueService = {
       beforeData: { status: existing.workflowStatus.name, category: existing.status },
       afterData: { status: target.name, category: target.category },
     });
-    // Notify the assignee + reporter of the status change (ADR-0019).
+    // Everyone watching the issue (ADR-0063): participants unless they
+    // unwatched, plus anyone who pressed Watch.
     await NotificationService.issueStatusChanged(actor, {
       issueId,
       issueKey: existing.key,
       // The name a human recognises, not the category behind it.
       status: target.name,
-      recipientIds: [existing.assigneeId, existing.reporterId],
+      recipientIds: await issueAudience(issueId, existing),
     });
     // …and anyone this issue was blocking (ADR-0046 §6). Best-effort inside
     // the service it belongs to, so a notification failure can never fail the

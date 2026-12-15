@@ -72,6 +72,9 @@ vi.mock("@/features/dependencies/services/dependency.service", () => ({
     notifyUnblocked: async () => undefined,
   },
 }));
+vi.mock("@/features/issues/services/issue-audience", () => ({
+  issueAudience: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("@/features/notifications/services/notification.service", () => ({
   NotificationService: { issueAssigned: vi.fn(), issueStatusChanged: vi.fn(), issueCommented: vi.fn() },
 }));

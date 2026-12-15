@@ -62,7 +62,9 @@ export const NotificationRepository = {
   async enabledRecipients(userIds: string[]): Promise<string[]> {
     if (userIds.length === 0) return [];
     const users = await prisma.user.findMany({
-      where: { id: { in: userIds }, notificationsEnabled: true, deletedAt: null },
+      // Deactivated people hear nothing (ADR-0063 §4): they can no longer
+      // sign in to read it, and a watcher who left must stop hearing.
+      where: { id: { in: userIds }, notificationsEnabled: true, isActive: true, deletedAt: null },
       select: { id: true },
     });
     return users.map((u) => u.id);

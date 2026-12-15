@@ -55,5 +55,7 @@
  "expand_more:opsz=24",
  "cached:opsz=24",
  "event:opsz=24",
- "open_in_full:opsz=24"
+ "open_in_full:opsz=24",
+ "visibility:opsz=24",
+ "visibility:fill=1,opsz=24"
 ]

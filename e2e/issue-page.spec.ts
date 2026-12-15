@@ -123,3 +123,29 @@ test("the drawer opens from the list, saves an edit, closes with Esc and reopens
     page.getByRole("dialog").getByRole("button", { name: "Change priority" }),
   ).toHaveText(/Highest/);
 });
+
+test("the reporter watches by default and can stop, and it sticks (ADR-0063)", async ({
+  page,
+}) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const projectId = await createProject(page, `Watch ${stamp}`);
+  await seed(page, projectId, [`Watch me ${stamp}`]);
+  await page.goto(`/projects/${projectId}/issues`);
+  await openIssuePage(page, `Watch me ${stamp}`);
+
+  const eye = page.getByRole("button", { name: /^Watchers:/ });
+  await expect(eye).toHaveAccessibleName("Watchers: 1, you're watching", { timeout: 15000 });
+  await eye.click();
+  const popover = page.getByRole("dialog");
+  await expect(popover.getByRole("list", { name: "Watchers" })).toContainText("Kavya");
+  await popover.getByRole("button", { name: "Stop watching" }).click();
+  await expect(eye).toHaveAccessibleName("Watchers: 0");
+
+  // Stored, not just local state.
+  await page.reload();
+  await expect(eye).toHaveAccessibleName("Watchers: 0", { timeout: 15000 });
+  await eye.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Watch", exact: true }).click();
+  await expect(eye).toHaveAccessibleName("Watchers: 1, you're watching");
+});

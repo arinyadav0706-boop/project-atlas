@@ -301,6 +301,7 @@ model User {
   dashboards         Dashboard[]          @relation("DashboardOwner")
   managedTeams       Team[]               @relation("TeamManager")
   teamMemberships    TeamMembership[]     @relation("TeamMembershipUser")
+  issueWatches       IssueWatcher[]
   recurrences        RecurringIssue[]     @relation("RecurrenceReporter")
   apiTokens          ApiToken[]           @relation("ApiTokenOwner")
   recurrenceTargets  RecurringIssue[]     @relation("RecurrenceAssignee")
@@ -1115,6 +1116,7 @@ model Issue {
 
   comments          Comment[]
   attachments       Attachment[]
+  watchers          IssueWatcher[]
   labels            IssueLabel[]
   components        IssueComponent[]
   workLogs          WorkLog[]
@@ -1149,6 +1151,28 @@ model Issue {
   @@index([statusId])
   @@index([recurrenceId])
   @@map("issues")
+}
+
+/// Who pressed the eye button on an issue (ADR-0063). Participants (reporter,
+/// assignee, commenters) watch without a row; `watching = false` records an
+/// unwatch, which outranks participation (10_notifications BR-5).
+model IssueWatcher {
+  id       String  @id @default(cuid())
+  issueId  String
+  issue    Issue   @relation(fields: [issueId], references: [id])
+  userId   String
+  user     User    @relation(fields: [userId], references: [id])
+  watching Boolean
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?
+  updatedBy String?
+  deletedAt DateTime?
+
+  @@unique([issueId, userId])
+  @@index([userId])
+  @@map("issue_watchers")
 }
 
 /// The ORDERING relationship between issues (ADR-0046), as opposed to the two

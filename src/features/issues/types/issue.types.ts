@@ -252,3 +252,12 @@ export interface IssueNeighboursDto {
   previousId: string | null;
   nextId: string | null;
 }
+
+/** GET /issues/{issueId}/watchers (ADR-0063). */
+export interface IssueWatchersDto {
+  /** Whether the caller watches the issue. */
+  watching: boolean;
+  count: number;
+  /** Active watchers, the caller first, then by name. */
+  watchers: { userId: string; name: string; avatarUrl: string | null }[];
+}

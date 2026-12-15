@@ -20,6 +20,7 @@ import {
   IssueActionsMenu,
 } from "@/features/issues/components/detail/issue-actions-menu";
 import { IssueTitle } from "@/features/issues/components/detail/issue-title";
+import { WatchButton } from "@/features/issues/components/detail/watch-button";
 import {
   DayValue,
   EpicValue,
@@ -171,6 +172,7 @@ export function IssueDrawerView({
                       className="text-muted-foreground"
                     />
                   </button>
+                  <WatchButton issueId={issue.id} version={issue.version} />
                   <Link
                     href={fullPageHref}
                     aria-label="Open full page"
