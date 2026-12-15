@@ -1,89 +1,89 @@
 import Link from "next/link";
-import { AtSign, CircleCheck, GitPullRequest, Inbox, RefreshCw, UserPlus } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import type { AttentionItemDto, AttentionKind } from "@/features/home/types/home.types";
 import { HomeService } from "@/features/home/services/home.service";
-import { HomeSection, HomeEmpty } from "@/features/home/components/home-section";
+import { CountPill, HomeEmpty, HomePanel, IconTile, type TileTone } from "@/features/home/components/home-panel";
+import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import type { AttentionItemDto, AttentionKind } from "@/features/home/types/home.types";
 import type { Actor } from "@/shared/types/actor";
 
-// The unified attention inbox (ADR-0012). Renders items from ALL registered
-// AttentionSources uniformly; hidden when empty to keep Home calm.
+// The attention inbox (ADR-0012, BR-2, BR-21), Stitch 02's right of My work.
+// Every registered source renders the same way; the tile says why the item is
+// here before the words do. No "Dismiss all" (UI-31).
+const KIND: Record<AttentionKind, { icon: MaterialSymbolName; tone: TileTone; why: string }> = {
+  BLOCKED: { icon: "warning", tone: "pink", why: "Blocked" },
+  OVERDUE: { icon: "alarm", tone: "orange", why: "Overdue" },
+  MENTION: { icon: "alternate_email", tone: "cyan", why: "Mentioned" },
+  UPDATED: { icon: "swap_horiz", tone: "blue", why: "Changed" },
+  ASSIGNED: { icon: "person_add", tone: "blue", why: "Assigned" },
+  REVIEW_REQUEST: { icon: "rate_review", tone: "violet", why: "Review requested" },
+  APPROVAL: { icon: "task_alt", tone: "green", why: "Approval" },
+};
+
 export async function AttentionSection({ actor, projectIds }: { actor: Actor; projectIds: string[] }) {
   const { items, truncated } = await HomeService.attention(actor, projectIds);
-
-  // Renders even when empty. In the paired two-column grid an absent card
-  // leaves a hole and shifts every card below it out of its pair — and "you
-  // are caught up" is information, not the absence of it.
-  if (items.length === 0) {
-    return (
-      <HomeSection title="Needs your attention">
-        <HomeEmpty icon={<Inbox />} title="You're all caught up!">
-          We&apos;ll show mentions, reviews and updates that need your attention here.
-        </HomeEmpty>
-      </HomeSection>
-    );
-  }
-
   return (
-    <HomeSection
+    <HomePanel
+      id="home-attention"
       title="Needs your attention"
-      count={items.length}
-      countTruncated={truncated}
-      // Home shows the top four. The attention source today is "my issues that
-      // changed", so the full answer is my open work, most recently updated
-      // first — the same question, on the page that holds all of it (BR-9).
-      viewAll={{
-        href: `/issues?assigneeId=${actor.userId}&openOnly=true&sort=UPDATED_DESC`,
-        label: "View all",
-      }}
+      count={items.length > 0 ? <CountPill tone="danger">{`${items.length}${truncated ? "+" : ""}`}</CountPill> : undefined}
+      className="h-full"
+      footer={
+        items.length > 0 ? (
+          <>
+            <span />
+            {/* The fullest answer to "what of mine moved" is my open work,
+                most recently updated first (BR-9). */}
+            <Link
+              href={`/issues?assigneeId=${encodeURIComponent(actor.userId)}&openOnly=true&sort=UPDATED_DESC`}
+              className="rounded-sm text-[12.5px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              View all
+            </Link>
+          </>
+        ) : undefined
+      }
     >
-      <ul className="-mx-2 flex flex-col">
-        {items.map((item) => (
-          <li key={item.id} className="border-t border-border-subtle first:border-t-0">
-            <AttentionRow item={item} />
-          </li>
-        ))}
-      </ul>
-    </HomeSection>
+      {items.length === 0 ? (
+        <HomeEmpty icon="inbox" tone="green" title="You're all caught up!">
+          Blockers, overdue work, mentions and changes to your issues show up here.
+        </HomeEmpty>
+      ) : (
+        <ul className="-mx-1.5 my-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Row item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </HomePanel>
   );
 }
 
-// Each kind gets its own glyph and tint, as in the reference — severity reads
-// before the words do. The sentence says why the item is here.
-const KIND: Record<AttentionKind, { icon: typeof Inbox; tone: string; why: string }> = {
-  ASSIGNED: { icon: UserPlus, tone: "bg-cat-blue-tint text-cat-blue-ink", why: "Assigned to you" },
-  UPDATED: { icon: RefreshCw, tone: "bg-warning-tint text-warning-ink", why: "Changed since you last looked" },
-  MENTION: { icon: AtSign, tone: "bg-cat-violet-tint text-cat-violet-ink", why: "You were mentioned" },
-  REVIEW_REQUEST: { icon: GitPullRequest, tone: "bg-cat-blue-tint text-cat-blue-ink", why: "Your review was requested" },
-  APPROVAL: { icon: CircleCheck, tone: "bg-success-tint text-success-ink", why: "Waiting for your approval" },
-};
-
-function AttentionRow({ item }: { item: AttentionItemDto }) {
+function Row({ item }: { item: AttentionItemDto }) {
   const kind = KIND[item.kind];
-  // Sources title issue items "KEY · Title"; the key is drawn as a link-blue
-  // label like everywhere else on Home.
-  const at = item.title.indexOf(" · ");
-  const key = at > 0 ? item.title.slice(0, at) : null;
-  const title = at > 0 ? item.title.slice(at + 3) : item.title;
   return (
     <Link
       href={item.href}
-      className="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      className="flex items-center justify-between gap-2 rounded-lg p-1.5 transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     >
-      <span
-        aria-hidden
-        className={cn("flex size-[34px] shrink-0 items-center justify-center rounded-full", kind.tone)}
-      >
-        <kind.icon className="size-4" strokeWidth={2.2} />
-      </span>
-      <span className="min-w-0 flex-1">
-        {/* Two lines for the title rather than a few words and an ellipsis:
-            this panel is narrow, and a cut-off title says nothing. */}
-        <span className="line-clamp-2 text-[12px] leading-4 font-semibold text-foreground">
-          {key && <span className="mr-1.5 text-micro font-medium text-accent">{key}</span>}
-          {title}
+      <span className="flex min-w-0 items-center gap-3">
+        <IconTile icon={kind.icon} tone={kind.tone} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[13.5px] font-semibold text-foreground">
+            <span className="sr-only">{kind.why}: </span>
+            {item.title}
+          </span>
+          {item.detail && <span className="truncate text-[12px] text-muted-foreground">{item.detail}</span>}
         </span>
-        <span className="mt-0.5 block text-micro leading-4 text-muted-foreground">{kind.why}</span>
+      </span>
+      <span
+        className={cn(
+          "ml-2 shrink-0 text-[11.5px] font-medium tabular-nums",
+          item.kind === "OVERDUE" ? "text-danger-ink" : "text-muted-foreground",
+        )}
+      >
+        <time dateTime={item.occurredAt}>{item.occurredAgo}</time>
       </span>
     </Link>
   );

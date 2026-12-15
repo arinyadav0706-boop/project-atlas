@@ -5,6 +5,7 @@
 
 import type {
   ActivityPickerDto,
+  ApprovalOutcome,
   PinnedTimesheetRowDto,
   TimesheetApprovalDto,
   TimesheetCellSaveResultDto,
@@ -93,6 +94,13 @@ export const timesheetApi = {
   history: (timesheetId: string) => call<TimesheetApprovalDto[]>(`/timesheets/${timesheetId}/history`),
   approve: (timesheetId: string, comment?: string) =>
     call<TimesheetWeekDto>(`/timesheets/${timesheetId}/approve`, "POST", comment ? { comment } : {}),
+  // Home's approvals panel (ADR-0067 §5): each sheet with the round it showed.
+  approveMany: (items: { timesheetId: string; round: number }[]) =>
+    call<{ results: { timesheetId: string; outcome: ApprovalOutcome }[] }>(
+      "/timesheets/approvals/approve",
+      "POST",
+      { items },
+    ),
   returnLines: (timesheetId: string, rows: { rowId: string; reason: string }[], comment?: string) =>
     call<TimesheetWeekDto>(`/timesheets/${timesheetId}/return`, "POST", { rows, ...(comment ? { comment } : {}) }),
   unlock: (timesheetId: string, reason: string) =>

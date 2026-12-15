@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildBurndown,
+  doneAt,
   drawnPoints,
   burndownDays,
   sizeOf,
@@ -311,5 +312,30 @@ describe("edge cases that must not produce a misleading chart", () => {
       AFTER,
     );
     expect(series.points.every((p) => p.remaining === 2)).toBe(true);
+  });
+});
+
+describe("doneAt (02_home BR-19, BR-23)", () => {
+  it("agrees with the series on the same day, including a reopened issue", () => {
+    const issues = [
+      { id: "a", status: "DONE", storyPoints: 3, estimateMinutes: null },
+      { id: "b", status: "IN_PROGRESS", storyPoints: 5, estimateMinutes: null },
+    ];
+    const transitions = [
+      { issueId: "a", from: "TODO", to: "DONE", at: new Date("2026-12-02T09:00:00Z") },
+      { issueId: "b", from: "TODO", to: "DONE", at: new Date("2026-12-02T10:00:00Z") },
+      { issueId: "b", from: "DONE", to: "IN_PROGRESS", at: new Date("2026-12-03T10:00:00Z") },
+    ];
+    expect([...doneAt(issues, transitions, "2026-12-01")]).toEqual([]);
+    expect([...doneAt(issues, transitions, "2026-12-02")].sort()).toEqual(["a", "b"]);
+    expect([...doneAt(issues, transitions, "2026-12-03")]).toEqual(["a"]);
+    const series = buildBurndown(
+      issues,
+      transitions,
+      { startDate: new Date("2026-12-01T00:00:00Z"), endDate: new Date("2026-12-03T00:00:00Z") },
+      "points",
+      new Date("2026-12-03T12:00:00Z"),
+    );
+    expect(series.points.map((p) => series.scope - (p.remaining ?? 0))).toEqual([0, 8, 3]);
   });
 });

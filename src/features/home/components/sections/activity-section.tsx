@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Activity } from "lucide-react";
 import { HomeService } from "@/features/home/services/home.service";
-import { HomeSection, HomeEmpty } from "@/features/home/components/home-section";
+import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { PanelTabs } from "@/features/home/components/panel-tabs";
 import { UserAvatar } from "@/shared/components/ui/avatar";
+import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
 import type { Actor } from "@/shared/types/actor";
 import type { ActivityItemDto, HomeActivityTab } from "@/features/home/types/home.types";
 
@@ -15,9 +15,8 @@ const TABS: { tab: HomeActivityTab; label: string }[] = [
 ];
 
 // Recent activity (BR-14): what other people did to my work in the last two
-// weeks. Every row is a recorded event — a comment, an audited status change or
-// reassignment — never something inferred from an issue's current state.
-// The fixed-height panel scrolls past what fits, level with Workload beside it.
+// weeks, every row a recorded event. "View audit log" only for people who can
+// open it (the page enforces that itself; this only avoids a dead link).
 export async function ActivitySection({
   actor,
   projectIds,
@@ -30,73 +29,60 @@ export async function ActivitySection({
   hrefFor: (tab: HomeActivityTab) => string;
 }) {
   const { items } = await HomeService.activity(actor, projectIds, tab);
-  const tabs = (
-    <PanelTabs
-      label="Activity views"
-      tabs={TABS.map((t) => ({
-        href: hrefFor(t.tab),
-        label: t.label,
-        active: t.tab === tab,
-      }))}
-    />
-  );
-  if (items.length === 0) {
-    return (
-      <HomeSection title="Recent activity" tabs={tabs}>
-        <HomeEmpty icon={<Activity />} title="Nothing new">
-          Comments, status changes and reassignments on your issues from the last two
-          weeks will appear here.
-        </HomeEmpty>
-      </HomeSection>
-    );
-  }
   return (
-    <HomeSection title="Recent activity" tabs={tabs}>
-      <ul className="flex flex-col">
-        {items.map((item) => (
-          <li key={item.id}>
-            <ActivityRow item={item} />
-          </li>
-        ))}
-      </ul>
-    </HomeSection>
+    <HomePanel
+      id="home-activity"
+      title="Recent activity"
+      link={hasCapability(actor, AdminCapability.VIEW_AUDIT_LOG) ? { href: "/admin/audit-log", label: "View audit log" } : undefined}
+      wide
+      className="h-full !py-[18px]"
+      tabs={
+        <PanelTabs
+          label="Activity views"
+          size="sm"
+          tabs={TABS.map((t) => ({ href: hrefFor(t.tab), label: t.label, active: t.tab === tab }))}
+        />
+      }
+    >
+      {items.length === 0 ? (
+        <HomeEmpty icon="history" tone="violet" title="Nothing new">
+          Comments, status changes and reassignments on your issues from the last two weeks show up here.
+        </HomeEmpty>
+      ) : (
+        <ul className="-mx-1.5 my-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Row item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </HomePanel>
   );
 }
 
-function ActivityRow({ item }: { item: ActivityItemDto }) {
+function Row({ item }: { item: ActivityItemDto }) {
   const who = item.actor?.name ?? (item.kind === "COMMENT" ? "An automation" : "Someone");
   return (
     <Link
       href={item.href}
-      className="flex min-h-12 gap-2.5 rounded-control px-2 py-1.5 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     >
-      <UserAvatar
-        name={who}
-        src={item.actor?.avatarUrl}
-        className="mt-0.5 size-[30px] shrink-0"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[12px] leading-4 text-foreground">
-          <span className="font-medium">{who}</span>{" "}
-          <span className="text-muted-foreground">
-            <Sentence item={item} />
-          </span>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <UserAvatar name={who} src={item.actor?.avatarUrl} className="size-7 shrink-0 text-[10px]" />
+        <span className="truncate text-[13px] text-foreground-soft">
+          <span className="font-semibold text-foreground">{who}</span> <Sentence item={item} />
         </span>
-        {item.kind === "COMMENT" && item.excerpt && (
-          <span className="mt-1 line-clamp-1 block text-micro leading-4 text-muted-foreground">
-            {item.excerpt}
-          </span>
-        )}
       </span>
-      <span className="shrink-0 whitespace-nowrap text-micro leading-4 tabular-nums text-muted-foreground">
+      <time dateTime={item.occurredAt} className="ml-2 shrink-0 text-[11.5px] text-muted-foreground tabular-nums">
         {item.occurredAgo}
-      </span>
+      </time>
     </Link>
   );
 }
 
 function Key({ item }: { item: ActivityItemDto }) {
-  return <span className="font-medium text-accent">{item.issue.key}</span>;
+  return <span className="font-mono text-[12px] font-semibold text-accent">{item.issue.key}</span>;
 }
 
 function Sentence({ item }: { item: ActivityItemDto }) {
@@ -105,27 +91,27 @@ function Sentence({ item }: { item: ActivityItemDto }) {
       return (
         <>
           commented on <Key item={item} />
+          {item.excerpt && <span className="text-muted-foreground"> · {item.excerpt}</span>}
         </>
       );
     case "STATUS":
       return (
         <>
           moved <Key item={item} /> to{" "}
-          <span className="text-foreground">{item.status}</span>
+          <span className="font-medium text-foreground">{item.status}</span>
         </>
       );
     case "ASSIGNMENT":
       if (item.toMe) {
         return (
           <>
-            assigned <Key item={item} /> to <span className="text-foreground">you</span>
+            assigned <Key item={item} /> to <span className="font-semibold text-foreground">You</span>
           </>
         );
       }
       return item.assignee ? (
         <>
-          assigned <Key item={item} /> to{" "}
-          <span className="text-foreground">{item.assignee.name}</span>
+          assigned <Key item={item} /> to <span className="font-semibold text-foreground">{item.assignee.name}</span>
         </>
       ) : (
         <>

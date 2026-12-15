@@ -1,0 +1,32 @@
+import { HomeRepository } from "@/features/home/repositories/home.repository";
+import { plainPreview } from "@/features/comments/lib/mentions";
+import type { AttentionSource } from "@/features/home/types/attention";
+import type { AttentionItemDto } from "@/features/home/types/home.types";
+import { shortAgo } from "./ago";
+
+// BR-21: someone @mentioned me in a comment in the last 14 days.
+const WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+export const mentionSource: AttentionSource = {
+  key: "mention",
+
+  async collect({ actor, memberProjectIds, limit }): Promise<AttentionItemDto[]> {
+    const now = Date.now();
+    const rows = await HomeRepository.mentionsOfMe(memberProjectIds, actor.userId, new Date(now - WINDOW_MS), limit);
+    return rows.map((m) => {
+      const { issue } = m.comment;
+      // A rule's comment has no author (08_comments BR-9).
+      const who = m.comment.author?.name.split(" ")[0] ?? (m.comment.automationRuleId ? "An automation" : "Someone");
+      return {
+        id: `mention:${m.id}`,
+        kind: "MENTION" as const,
+        title: `Mentioned in ${issue.key}`,
+        detail: `${who}: "${plainPreview(m.comment.body, 80)}"`,
+        href: `/projects/${issue.projectId}/issues/${issue.id}`,
+        actorId: m.comment.authorId,
+        occurredAt: m.createdAt.toISOString(),
+        occurredAgo: shortAgo(m.createdAt, now),
+      };
+    });
+  },
+};

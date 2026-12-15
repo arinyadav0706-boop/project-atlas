@@ -186,6 +186,25 @@ export function buildBurndown(
   };
 }
 
+/**
+ * The issues Done at the end of `day` (YYYY-MM-DD), by the same replay as the
+ * series — so a breakdown of "completed" (by type, by assignee: 02_home BR-19,
+ * BR-23) always adds up to the burn-up it sits beside.
+ */
+export function doneAt(issues: BurndownIssue[], transitions: StatusTransition[], day: string): Set<string> {
+  const byIssue = new Map<string, StatusTransition[]>();
+  for (const t of transitions) {
+    const list = byIssue.get(t.issueId);
+    if (list) list.push(t);
+    else byIssue.set(t.issueId, [t]);
+  }
+  for (const list of byIssue.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
+  const at = endOfUtcDay(new Date(`${day}T00:00:00.000Z`));
+  return new Set(
+    issues.filter((i) => statusAt(i.status, byIssue.get(i.id) ?? [], at) === DONE).map((i) => i.id),
+  );
+}
+
 /** The days already drawn: today and before. Empty until the sprint starts. */
 export function drawnPoints(points: BurndownPoint[]): (BurndownPoint & { remaining: number })[] {
   return points.filter((p): p is BurndownPoint & { remaining: number } => p.remaining !== null);

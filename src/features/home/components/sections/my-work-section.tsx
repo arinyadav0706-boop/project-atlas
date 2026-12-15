@@ -1,16 +1,13 @@
-import { ListChecks } from "lucide-react";
-import { HomeService } from "@/features/home/services/home.service";
-import { HomeSection, HomeEmpty } from "@/features/home/components/home-section";
 import Link from "next/link";
-import { UserAvatar } from "@/shared/components/ui/avatar";
-import {
-  IssueTypeIcon,
-  PriorityLabel,
-  StatusPill,
-} from "@/features/issues/components/issue-meta";
-import { cn } from "@/shared/lib/utils";
-import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import { HomeService } from "@/features/home/services/home.service";
+import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { PanelTabs } from "@/features/home/components/panel-tabs";
+import { UserAvatar } from "@/shared/components/ui/avatar";
+import { StatusPill, priorityLabel } from "@/features/issues/components/issue-meta";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { cn } from "@/shared/lib/utils";
+import { addDays, startOfWeek, toDayString } from "@/shared/lib/day";
+import type { IssueListItemDto, IssuePriorityDto } from "@/features/issues/types/issue.types";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeWorkTab } from "@/features/home/types/home.types";
 
@@ -21,22 +18,23 @@ const TABS: { tab: HomeWorkTab; label: string }[] = [
 ];
 
 const EMPTY: Record<HomeWorkTab, { title: string; body: string }> = {
-  assigned: {
-    title: "Nothing assigned to you",
-    body: "Work assigned to you will show up here.",
-  },
-  reported: {
-    title: "Nothing open that you reported",
-    body: "Open issues you created will show up here.",
-  },
-  mentioned: {
-    title: "No open mentions",
-    body: "Open issues where someone @mentions you will show up here.",
-  },
+  assigned: { title: "Nothing assigned to you", body: "Work assigned to you will show up here." },
+  reported: { title: "Nothing open that you reported", body: "Open issues you created will show up here." },
+  mentioned: { title: "No open mentions", body: "Open issues where someone @mentions you will show up here." },
 };
 
-// Async server component — suspends on its own fetch so it streams independently
-// (Performance doc). Always rendered (empty state doubles as light onboarding).
+// Stitch 02 draws priority as a filled flag. The colours are the app's
+// priority colours (issue-meta), not the screen's sample ones.
+const FLAG: Record<IssuePriorityDto, string> = {
+  HIGHEST: "text-destructive",
+  HIGH: "text-cat-orange",
+  MEDIUM: "text-cat-blue",
+  LOW: "text-muted-foreground",
+  LOWEST: "text-muted-foreground",
+};
+
+// Row 3 of Stitch 02 (BR-1, BR-13). The panel has a fixed height and the
+// table scrolls inside it under a sticky header.
 export async function MyWorkSection({
   actor,
   projectIds,
@@ -49,15 +47,25 @@ export async function MyWorkSection({
   /** The Home URL with this panel's tab switched, every other tab kept. */
   hrefFor: (tab: HomeWorkTab) => string;
 }) {
-  // All of them: the panel has a fixed height and scrolls inside (05_UI).
   const { items, truncated } = await HomeService.workTab(actor, projectIds, tab);
+  const sunday = toDayString(addDays(startOfWeek(new Date()), 6));
+  const dueThisWeek = items.filter((i) => i.dueDate && toDayString(new Date(i.dueDate)) <= sunday).length;
+  const showAssignee = tab !== "assigned";
+
   return (
-    <HomeSection
+    <HomePanel
+      id="home-my-work"
       title="My work"
-      // A bare "10+": the tabs and the link share this header, and the noun is
-      // in the title already.
-      count={items.length}
-      countTruncated={truncated}
+      note={`${items.length}${truncated ? "+" : ""} open · ${dueThisWeek} due this week`}
+      wide
+      className="h-full !py-[18px]"
+      // Only "Assigned to me" has a list page that answers the same question:
+      // the issue filter has no reporter or mention facet (BR-9, BR-13).
+      link={
+        tab === "assigned"
+          ? { href: `/issues?assigneeId=${encodeURIComponent(actor.userId)}&openOnly=true`, label: "View all" }
+          : undefined
+      }
       tabs={
         <PanelTabs
           label="My work views"
@@ -65,114 +73,97 @@ export async function MyWorkSection({
             href: hrefFor(t.tab),
             label: t.label,
             active: t.tab === tab,
+            // "10+" when the list is capped: a floor must not read as the total.
+            count: `${items.length}${truncated ? "+" : ""}`,
           }))}
         />
       }
-      // Only "Assigned to me" has a list page that answers the same question.
-      // IssueFilter has no reporter or mention facet, and a link that lands on a
-      // different question is a dead end dressed as a shortcut (BR-9, BR-13).
-      viewAll={
-        tab === "assigned"
-          ? {
-              href: `/issues?assigneeId=${actor.userId}&openOnly=true`,
-              label: "View all",
-            }
-          : undefined
-      }
     >
-      {items.length > 0 ? (
-        <MyWorkTable items={items} showAssignee={tab !== "assigned"} />
-      ) : (
-        <HomeEmpty icon={<ListChecks />} title={EMPTY[tab].title}>
+      {items.length === 0 ? (
+        <HomeEmpty icon="task_alt" tone="blue" title={EMPTY[tab].title}>
           {EMPTY[tab].body}
         </HomeEmpty>
+      ) : (
+        <div className="-mx-1 my-1 min-h-0 flex-1 overflow-auto">
+          <table className="w-full min-w-[560px] border-collapse text-left text-[13px]">
+            <thead className="sticky top-0 z-10 bg-surface-sunken">
+              <tr className="h-8 text-[11.5px] uppercase tracking-[0.03em] text-muted-foreground">
+                <th scope="col" className="px-3 font-medium">Issue</th>
+                <th scope="col" className="px-3 font-medium">Project</th>
+                <th scope="col" className="px-3 font-medium">Status</th>
+                <th scope="col" className="px-3 font-medium">Priority</th>
+                <th scope="col" className="px-3 text-right font-medium">Due</th>
+                {showAssignee && (
+                  <th scope="col" className="w-8 px-2">
+                    <span className="sr-only">Assignee</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {items.map((item) => (
+                <Row key={item.id} item={item} showAssignee={showAssignee} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </HomeSection>
+    </HomePanel>
   );
 }
 
-// Column tracks shared by the header and every row, so the columns line up.
-const COLUMNS = "grid-cols-[minmax(0,1fr)_96px_84px_80px_52px]";
-const COLUMNS_WITH_ASSIGNEE = "grid-cols-[minmax(0,1fr)_96px_84px_80px_52px_22px]";
-
-/**
- * My work as a table, as in the approved reference: Issue · Project · Status ·
- * Priority · Due. Not `DataTable` — seven rows in a half-width panel, no sorting, no paging.
- * No row checkboxes: Home has no bulk action, and a checkbox that selects
- * nothing is decoration.
- */
-function MyWorkTable({ items, showAssignee }: { items: IssueListItemDto[]; showAssignee: boolean }) {
-  const columns = showAssignee ? COLUMNS_WITH_ASSIGNEE : COLUMNS;
+function Row({ item, showAssignee }: { item: IssueListItemDto; showAssignee: boolean }) {
+  const href = `/projects/${item.projectId}/issues/${item.id}`;
   return (
-    <div role="table" aria-label="My work" className="-mx-2">
-      <div
-        role="row"
+    <tr className="group relative h-11 transition-colors hover:bg-surface-sunken">
+      <td className="max-w-0 px-3 sm:w-[46%]">
+        <span className="flex min-w-0 items-center gap-2">
+          {/* The key is the row's link; its ::after covers the whole row. */}
+          <Link
+            href={href}
+            className="shrink-0 font-mono text-[12px] font-semibold text-accent after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
+          >
+            {item.key}
+          </Link>
+          <span className="truncate font-medium text-foreground">{item.title}</span>
+        </span>
+      </td>
+      <td className="max-w-0 truncate px-3 text-[12.5px] text-muted-foreground" title={item.projectName ?? undefined}>
+        {item.projectName ?? "—"}
+      </td>
+      <td className="px-3">
+        <StatusPill status={item.status} name={item.workflowStatus?.name} className="h-[22px] rounded-badge px-2 text-[11px] font-semibold" />
+      </td>
+      <td className="px-3">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-medium text-foreground-soft">
+          <MaterialSymbol name="flag:fill=1" size={14} className={FLAG[item.priority]} />
+          {priorityLabel(item.priority)}
+        </span>
+      </td>
+      <td
         className={cn(
-          // Sticky: the rows scroll under it inside the fixed-height panel.
-          "sticky top-0 z-10 grid h-8 items-center gap-3 border-b border-border bg-background px-4 text-micro font-medium text-muted-foreground",
-          columns,
+          "whitespace-nowrap px-3 text-right text-[12px] tabular-nums",
+          // Overdue is decided by the service against one request clock.
+          item.dueOverdue ? "font-semibold text-danger-ink" : "text-muted-foreground",
         )}
       >
-        <span role="columnheader">Issue</span>
-        <span role="columnheader">Project</span>
-        <span role="columnheader">Status</span>
-        <span role="columnheader">Priority</span>
-        <span role="columnheader" className="text-right">
-          Due
-        </span>
-        {showAssignee && <span role="columnheader" className="sr-only">Assignee</span>}
-      </div>
-      {items.map((item) => (
-        <Link
-          key={item.id}
-          role="row"
-          href={`/projects/${item.projectId}/issues/${item.id}`}
-          className={cn(
-            "grid h-[38px] items-center gap-3 border-b border-border-subtle px-4 transition-colors last:border-b-0 hover:bg-muted",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
-            columns,
+        {item.dueDate ? formatDue(item.dueDate) : "—"}
+        {item.dueOverdue && <span className="sr-only"> (overdue)</span>}
+      </td>
+      {showAssignee && (
+        <td className="px-2">
+          {item.assignee ? (
+            <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-[22px]" title={item.assignee.name} alt={item.assignee.name} />
+          ) : (
+            <span className="sr-only">Unassigned</span>
           )}
-        >
-          <span role="cell" className="flex min-w-0 items-center gap-2">
-            <IssueTypeIcon type={item.type} className="size-3.5 shrink-0" />
-            <span className="shrink-0 text-micro font-medium text-accent">{item.key}</span>
-            <span className="min-w-0 truncate text-[12px] text-foreground">{item.title}</span>
-          </span>
-          <span role="cell" className="truncate text-micro text-muted-foreground" title={item.projectName}>
-            {item.projectName ?? "—"}
-          </span>
-          <span role="cell" className="flex items-center">
-            <StatusPill status={item.status} />
-          </span>
-          <span role="cell" className="flex items-center">
-            <PriorityLabel priority={item.priority} />
-          </span>
-          <span
-            role="cell"
-            className={cn(
-              "text-right text-micro tabular-nums whitespace-nowrap",
-              // Overdue is decided by the service against one request clock.
-              item.dueOverdue ? "font-medium text-destructive" : "text-foreground/80",
-            )}
-          >
-            {item.dueDate ? formatDue(item.dueDate) : "—"}
-          </span>
-          {showAssignee && (
-            <span role="cell">
-              {item.assignee ? (
-                <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-[22px]" title={item.assignee.name} alt={item.assignee.name} />
-              ) : (
-                <span className="sr-only">Unassigned</span>
-              )}
-            </span>
-          )}
-        </Link>
-      ))}
-    </div>
+        </td>
+      )}
+    </tr>
   );
 }
 
 // A due date is a day: label it in UTC, the calendar the rest of the app uses.
 function formatDue(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }

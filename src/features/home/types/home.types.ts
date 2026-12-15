@@ -1,8 +1,9 @@
-import type { IssueListItemDto } from "@/features/issues/types/issue.types";
-import type { PersonalWorkloadDto } from "@/features/workload/types/workload.types";
+import type { IssueListItemDto, IssueTypeDto } from "@/features/issues/types/issue.types";
+import type { TimesheetApprovalQueueDto } from "@/features/timesheets/types/timesheet.types";
+import type { HomePeriod } from "@/features/home/lib/home-period";
 
-// DTOs for the Home landing page (ADR-0057, docs/02_Modules/02_home.md). Home
-// has a CLOSED set of nine panels; future modules feed these, never adding new
+// DTOs for the Home landing page (ADR-0067, docs/02_Modules/02_home.md). Home
+// has a CLOSED set of twelve panels; future modules feed these, never adding new
 // ones. Panels whose data does not exist yet are absent, not faked (BR-12).
 
 // Service-layer mirrors of the Prisma enums, so services/callers never import
@@ -23,9 +24,11 @@ export type InteractionTypeDto =
 export type AttentionKind =
   | "ASSIGNED" // newly assigned to me
   | "UPDATED" // an issue I own changed since I last looked
-  | "MENTION" // future (comments)
-  | "REVIEW_REQUEST" // future
-  | "APPROVAL"; // future
+  | "MENTION" // I was @mentioned in a comment (BR-21)
+  | "BLOCKED" // a new open blocker on my open issue (BR-21)
+  | "OVERDUE" // my open issue is past its due date (BR-21)
+  | "REVIEW_REQUEST" // reserved: review requests are not stored
+  | "APPROVAL"; // reserved: approvals have their own panel (BR-25)
 
 export interface AttentionItemDto {
   // Stable, source-namespaced id (e.g. "updated:<issueId>") for React keys.
@@ -35,6 +38,10 @@ export interface AttentionItemDto {
   href: string;
   actorId: string | null;
   occurredAt: string; // ISO
+  /** The second line Stitch draws under the title (who, why). */
+  detail: string | null;
+  /** "12m", "3h", "1d" — computed on the server so rendering never reads the clock (HOME-14). */
+  occurredAgo: string;
 }
 
 /**
@@ -118,34 +125,102 @@ export interface UpcomingItemDto {
 }
 
 /**
- * The Summary row (BR-10): counts over the caller's assigned issues in their
- * member projects. No trend fields — there is no weekly history to compare
- * against, and a delta with an invented baseline is worse than none (BR-12).
+ * The Summary row (BR-10, BR-18): counts over the caller's assigned issues in
+ * their member projects. Due and Completed follow the period. Completed is the
+ * only card with history (the audit log), so it is the only one compared.
  */
 export interface HomeSummaryDto {
   open: number;
-  /** Due within the Your-focus window, or already overdue. */
-  dueThisWeek: number;
+  /** Member projects holding my open issues. */
+  projects: number;
+  /** Open, due within the period's window or already overdue. */
+  due: number;
+  overdue: number;
   inProgress: number;
   inReview: number;
   /** Open, with an open BLOCKS link pointing at it (ADR-0046 §3). */
   blocked: number;
-  /** Entered a DONE-category status in the last 30 days, per the audit log. */
-  completedLast30Days: number;
+  /** Entered a DONE-category status within the period's window. */
+  completed: number;
+  /** The same count over the window before. */
+  completedBefore: number;
+  /** Completions per UTC day across the window, oldest first. */
+  completedByDay: number[];
 }
 
-// One composed payload for the whole page. Sections depending on not-yet-built
-// modules return [] — the contract is stable from day one.
+/** My sprint and its burn-up (BR-19). */
+export interface HomeSprintDto {
+  id: string;
+  name: string;
+  projectId: string;
+  /** Calendar day of the sprint today, 1-based, capped at `days`. */
+  day: number;
+  days: number;
+  /** Whole days past its end date; 0 while it runs. */
+  endedDaysAgo: number;
+  unit: "points" | "issues";
+  scope: number;
+  completed: number;
+  unsized: number;
+  untrackedDone: number;
+  points: { day: string; completed: number | null }[];
+  previous: { name: string; completed: number[] } | null;
+  completedByType: { type: IssueTypeDto; value: number }[];
+}
+
+/** My timesheet's current period (BR-20). */
+export interface HomeWeekDto {
+  periodStart: string;
+  periodEnd: string;
+  status: "DRAFT" | "SUBMITTED" | "RETURNED" | "APPROVED";
+  dueAt: string;
+  version: number;
+  canSubmit: boolean;
+  targetMinutes: number;
+  billableMinutes: number;
+  nonBillableMinutes: number;
+  days: { date: string; minutes: number }[];
+}
+
+export interface HomeStatusMixDto {
+  todo: number;
+  inProgress: number;
+  inReview: number;
+  blocked: number;
+}
+
+/** Team managers and MANAGE_TEAMS admins only (BR-22, BR-23). */
+export interface HomeCompletedByAssigneeDto {
+  unit: "points" | "issues";
+  /** The whole sprint's completed work. */
+  total: number;
+  people: { userId: string; name: string; avatarUrl: string | null; value: number; isMe: boolean }[];
+}
+
+/** Team managers only (BR-22, BR-24). */
+export interface HomeTeamTimesheetsDto {
+  loggedMinutes: number;
+  expectedMinutes: number;
+  /** People beyond those listed. */
+  more: number;
+  people: { userId: string; name: string; avatarUrl: string | null; loggedMinutes: number; expectedMinutes: number }[];
+}
+
+// One composed payload for the whole page (v4.0, ADR-0067). Team fields are
+// absent, not empty, for anyone the service did not build them for (BR-22).
 export interface HomeDto {
+  period: HomePeriod;
   summary: HomeSummaryDto;
+  sprint: HomeSprintDto | null;
+  myWeek: HomeWeekDto | null;
   myWork: HomeList<IssueListItemDto>;
   attention: HomeList<AttentionItemDto>;
-  continueWorking: IssueListItemDto[];
-  /** Due soon first, then the highest-priority open work (BR-11). */
-  focus: HomeList<IssueListItemDto>;
+  statusMix: HomeStatusMixDto;
+  completedByAssignee?: HomeCompletedByAssigneeDto;
+  teamTimesheets?: HomeTeamTimesheetsDto;
+  approvals: TimesheetApprovalQueueDto | null;
   activity: HomeList<ActivityItemDto>;
   upcoming: UpcomingItemDto[];
-  workload: PersonalWorkloadDto;
   starredProjects: HomeProjectDto[];
   recentProjects: HomeProjectDto[];
 }

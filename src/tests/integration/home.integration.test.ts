@@ -10,7 +10,8 @@ import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
 // Integration — real Postgres. Proves Home's cross-project scoping (BR-7),
-// starred/recent projects, and the "Continue working" signal end to end.
+// starred/recent projects, the Summary and burn-up, the team-panel gate
+// (BR-22) and the attention sources (BR-21) end to end.
 
 async function reset() {
   await prisma.$executeRawUnsafe('TRUNCATE "organizations" RESTART IDENTITY CASCADE');
@@ -78,21 +79,6 @@ describe("Home cross-project scope (BR-7)", () => {
   });
 });
 
-describe("Continue working", () => {
-  it("surfaces recently-engaged live issues, ranked", async () => {
-    const { actor, user, p1 } = await seed();
-    const a = await assignIssue(p1.id, user.id, "edited");
-    const b = await assignIssue(p1.id, user.id, "viewed");
-    await RecentItemService.record(actor, "ISSUE", b.id, "VIEWED");
-    await RecentItemService.record(actor, "ISSUE", a.id, "EDITED");
-
-    const ids = await HomeService.memberProjectIds(actor);
-    const items = await HomeService.continueWorking(actor, ids);
-    expect(items.map((i) => i.id)).toContain(a.id);
-    expect(items.map((i) => i.id)).toContain(b.id);
-  });
-});
-
 describe("Project strip", () => {
   it("records a visit to a project, but never one in another organization (F-1)", async () => {
     const { actor, p1 } = await seed("visit");
@@ -154,10 +140,11 @@ describe("Summary counts (BR-10)", () => {
   // proves the count reads the category the service actually writes.
   it("counts my open, due, in-progress, in-review, blocked and completed work", async () => {
     const { org, actor, user, p1, p3 } = await seed();
-    const todoDue = await assignIssue(p1.id, user.id, "todo, due tomorrow");
+    // Due today: always this week (tomorrow is next week on a Sunday), never overdue.
+    const todoDue = await assignIssue(p1.id, user.id, "todo, due today");
     await prisma.issue.update({
       where: { id: todoDue.id },
-      data: { dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+      data: { dueDate: new Date(new Date().toISOString().slice(0, 10)) },
     });
     const moving = await assignIssue(p1.id, user.id, "in progress");
     await prisma.issue.update({
@@ -188,14 +175,20 @@ describe("Summary counts (BR-10)", () => {
     });
 
     const ids = await HomeService.memberProjectIds(actor);
-    expect(await HomeService.summary(actor, ids)).toEqual({
+    const summary = await HomeService.summary(actor, ids);
+    expect(summary).toEqual({
       open: 4, // todoDue, moving, review, blocker
-      dueThisWeek: 1,
+      projects: 1,
+      due: 1,
+      overdue: 0,
       inProgress: 1,
       inReview: 1,
       blocked: 1,
-      completedLast30Days: 1,
+      completed: 1,
+      completedBefore: 0,
+      completedByDay: expect.any(Array),
     });
+    expect(summary.completedByDay.at(-1)).toBe(1);
   });
 
   it("counts work finished before statuses had names, but not a status only named DONE", async () => {
@@ -214,7 +207,7 @@ describe("Summary counts (BR-10)", () => {
       ],
     });
     const ids = await HomeService.memberProjectIds(actor);
-    expect((await HomeService.summary(actor, ids)).completedLast30Days).toBe(1);
+    expect((await HomeService.summary(actor, ids, "30d")).completed).toBe(1);
   });
 
   it("does not count a DONE issue that never passed through a recorded transition", async () => {
@@ -225,26 +218,109 @@ describe("Summary counts (BR-10)", () => {
       data: { status: "DONE", statusId: await statusFor(p1.id, "DONE") },
     });
     const ids = await HomeService.memberProjectIds(actor);
-    expect((await HomeService.summary(actor, ids)).completedLast30Days).toBe(0);
+    expect((await HomeService.summary(actor, ids, "30d")).completed).toBe(0);
   });
 });
 
-describe("Your focus (BR-11)", () => {
-  it("puts due work first, then fills with open work by priority", async () => {
-    const { actor, user, p1 } = await seed();
-    const low = await assignIssue(p1.id, user.id, "low, no date");
-    await prisma.issue.update({ where: { id: low.id }, data: { priority: "LOW" } });
-    const high = await assignIssue(p1.id, user.id, "high, no date");
-    await prisma.issue.update({ where: { id: high.id }, data: { priority: "HIGH" } });
-    const due = await assignIssue(p1.id, user.id, "due in two days");
-    await prisma.issue.update({
-      where: { id: due.id },
-      data: { dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000), priority: "LOW" },
+describe("My sprint, burn-up and team panels (BR-19, BR-22, BR-23)", () => {
+  async function sprintWithWork() {
+    const base = await seed();
+    const { org, user, actor, p1 } = base;
+    const day = 24 * 60 * 60 * 1000;
+    const sprint = await prisma.sprint.create({
+      data: {
+        projectId: p1.id,
+        name: "Sprint 9",
+        status: "ACTIVE",
+        startDate: new Date(Date.now() - 3 * day),
+        endDate: new Date(Date.now() + 7 * day),
+        createdBy: user.id,
+      },
     });
+    const other = await colleague(org, p1.id);
+    const mine = await assignIssue(p1.id, user.id, "my story");
+    const theirs = await assignIssue(p1.id, other.user.id, "their bug");
+    const open = await assignIssue(p1.id, user.id, "still open");
+    await prisma.issue.update({ where: { id: mine.id }, data: { sprintId: sprint.id, storyPoints: 3, type: "STORY" } });
+    await prisma.issue.update({ where: { id: theirs.id }, data: { sprintId: sprint.id, storyPoints: 2, type: "BUG" } });
+    await prisma.issue.update({ where: { id: open.id }, data: { sprintId: sprint.id, storyPoints: 5 } });
+    for (const [who, issue] of [[actor, mine], [other.actor, theirs]] as const) {
+      let v = (await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } })).version;
+      for (const status of ["IN_PROGRESS", "DONE"] as const) {
+        v = (await IssueService.transition(who, issue.id, await statusFor(p1.id, status), v)).version;
+      }
+    }
+    return { ...base, sprint, other };
+  }
+
+  it("picks the sprint I have work in and burns it up by the Reports replay", async () => {
+    const { actor, sprint } = await sprintWithWork();
+    const ids = await HomeService.memberProjectIds(actor);
+    const ref = await HomeService.mySprint(actor, ids);
+    expect(ref?.id).toBe(sprint.id);
+    const burnUp = await HomeService.burnUp(actor, ref);
+    expect(burnUp).toMatchObject({ name: "Sprint 9", unit: "points", scope: 10, completed: 5, day: 4, days: 11 });
+    expect(burnUp?.completedByType).toEqual(
+      expect.arrayContaining([
+        { type: "STORY", value: 3 },
+        { type: "BUG", value: 2 },
+      ]),
+    );
+    // On "Sprint", the donut counts only that sprint's open work.
+    expect(await HomeService.statusMix(actor, ids, "sprint", ref)).toEqual({ todo: 1, inProgress: 0, inReview: 0, blocked: 0 });
+  });
+
+  it("builds Completed by assignee and Team timesheets only for a team manager, over the people they manage", async () => {
+    const { org, actor, user, other } = await sprintWithWork();
+    const ids = await HomeService.memberProjectIds(actor);
+    const ref = await HomeService.mySprint(actor, ids);
+
+    // Not a manager: neither panel exists, and getHome carries no field for them.
+    expect(await HomeService.completedByAssignee(actor, ref)).toBeUndefined();
+    const plain = await HomeService.getHome(actor);
+    expect("completedByAssignee" in plain).toBe(false);
+    expect("teamTimesheets" in plain).toBe(false);
+
+    // Managing a team that does not include the colleague: only my own bar.
+    const team = await prisma.team.create({ data: { organizationId: org.id, name: "Mine", managerId: user.id } });
+    const managerActor = { ...actor, userId: user.id };
+    const narrow = await HomeService.completedByAssignee(managerActor, ref);
+    expect(narrow?.total).toBe(5);
+    expect(narrow?.people.map((p) => [p.name, p.value, p.isMe])).toEqual([["User", 3, true]]);
+
+    // Once the colleague is in my team, they appear, and in Team timesheets too (not me).
+    await prisma.teamMembership.create({ data: { teamId: team.id, userId: other.user.id } });
+    const wide = await HomeService.completedByAssignee(managerActor, ref);
+    expect(wide?.people.map((p) => p.name)).toEqual(["User", "Colleague"]);
+    const sheets = await HomeService.teamTimesheets(managerActor);
+    expect(sheets?.people.map((p) => p.name)).toEqual(["Colleague"]);
+    expect(sheets?.people[0]!.expectedMinutes).toBeGreaterThan(0);
+  });
+});
+
+describe("Attention sources (BR-21)", () => {
+  it("adds blocked, overdue and mentioned items, newest first, each with a detail line", async () => {
+    const { org, actor, user, p1 } = await seed();
+    const other = await colleague(org, p1.id);
+    const late = await assignIssue(p1.id, user.id, "late work");
+    await prisma.issue.update({ where: { id: late.id }, data: { dueDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) } });
+    const blocked = await assignIssue(p1.id, user.id, "waiting");
+    const blocker = await assignIssue(p1.id, other.user.id, "upstream fix");
+    await prisma.issueLink.create({ data: { organizationId: org.id, sourceId: blocker.id, targetId: blocked.id, type: "BLOCKS" } });
+    await CommentService.create(other.actor, blocked.id, { body: `@[${user.name}](user:${user.id}) can you look?` });
 
     const ids = await HomeService.memberProjectIds(actor);
-    const { items } = await HomeService.focus(actor, ids);
-    expect(items.map((i) => i.title)).toEqual(["due in two days", "high, no date", "low, no date"]);
+    const { items } = await HomeService.attention(actor, ids);
+    const kinds = items.map((i) => i.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["BLOCKED", "OVERDUE", "MENTION"]));
+    const byKind = Object.fromEntries(items.map((i) => [i.kind, i]));
+    expect(byKind.BLOCKED!.title).toBe(`${blocked.key} blocked by ${blocker.key}`);
+    expect(byKind.BLOCKED!.detail).toBe("upstream fix");
+    expect(byKind.MENTION!.detail).toBe('Colleague: "@User can you look?"');
+    expect(byKind.OVERDUE!.title).toBe(`${late.key} passed its due date`);
+    // Newest first.
+    const times = items.map((i) => i.occurredAt);
+    expect([...times].sort().reverse()).toEqual(times);
   });
 });
 

@@ -314,7 +314,8 @@ No changes to existing entities.
     sprint: HomeSprintDto | null          // BR-19
     myWeek: HomeWeekDto | null            // BR-20
     myWork: HomeList<IssueListItemDto>
-    attention: HomeList<AttentionItemDto> // BR-2, BR-21
+    attention: HomeList<AttentionItemDto> // BR-2, BR-21; each with `detail`
+                                          // and `occurredAgo` ("12m", "6 Dec")
     statusMix: { todo, inProgress, inReview, blocked }   // BR-17
     completedByAssignee?: { people: { userId, name, avatarUrl, value, isMe }[],
       total, unit }                       // only for BR-22's viewers

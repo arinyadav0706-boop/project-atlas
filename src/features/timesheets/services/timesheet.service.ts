@@ -19,7 +19,8 @@ import {
 } from "@/features/timesheets/services/timesheet-week";
 import { addDays, fromIsoDate, toIsoDate, todayIn, deadlineFor, type IsoDate } from "@/features/timesheets/lib/period";
 import { planApprovers } from "@/features/timesheets/lib/approvers";
-import { resolveBillable } from "@/features/timesheets/lib/rules";
+import { planDays, resolveBillable } from "@/features/timesheets/lib/rules";
+import { TeamService } from "@/features/teams/services/team.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
@@ -303,6 +304,57 @@ export const TimesheetService = {
   async getWeek(actor: Actor, periodStart: IsoDate): Promise<TimesheetWeekDto> {
     const ctx = await loadContext(actor.organizationId);
     return weekFor(actor, ctx, requirePeriodStart(ctx, periodStart));
+  },
+
+  /**
+   * Home's Team timesheets (02_home BR-24, ADR-0067 §2): logged against
+   * expected minutes in the period containing today, for people the caller
+   * manages (ADR-0032). Anyone outside that set is dropped here, whatever the
+   * caller asked for — the gate lives in the service, not the page.
+   */
+  async teamPeriod(
+    actor: Actor,
+    userIds: string[],
+  ): Promise<{ periodStart: IsoDate; periodEnd: IsoDate; people: { userId: string; loggedMinutes: number; expectedMinutes: number }[] }> {
+    const ctx = await loadContext(actor.organizationId);
+    const latest = ctx.policies.at(-1)!;
+    const period = requirePeriod(ctx, todayIn(latest.timezone));
+    const managed = await TeamService.getManagedUserIds(actor);
+    const ids = userIds.filter((id) => id !== actor.userId && managed.has(id));
+    if (ids.length === 0) return { periodStart: period.start, periodEnd: period.end, people: [] };
+    const from = fromIsoDate(period.start);
+    const to = fromIsoDate(period.end);
+    const hrConnected = ctx.settings.hrConnectedAt !== null;
+    const [logged, holidays, leave] = await Promise.all([
+      TimesheetRepository.loggedMinutesByUser(actor.organizationId, ids, from, to),
+      hrConnected ? TimesheetRepository.holidays(actor.organizationId, from, to) : Promise.resolve([]),
+      hrConnected ? TimesheetRepository.approvedLeaveForUsers(ids, from, to) : Promise.resolve([]),
+    ]);
+    const days: IsoDate[] = [];
+    for (let d = period.start; d <= period.end; d = addDays(d, 1)) days.push(d);
+    const holidayMap = new Map(holidays.map((h) => [toIsoDate(h.date), h.name]));
+    return {
+      periodStart: period.start,
+      periodEnd: period.end,
+      people: ids.map((userId) => {
+        const plan = planDays({
+          days,
+          weekStartDay: period.policy.weekStartDay,
+          workingMinutesPerDay: ctx.settings.workingMinutesPerDay,
+          workingDaysPerWeek: ctx.settings.workingDaysPerWeek,
+          hrConnected,
+          holidays: holidayMap,
+          leave: new Map(
+            leave.filter((l) => l.userId === userId).map((l) => [toIsoDate(l.date), { minutes: l.minutes, type: l.type }]),
+          ),
+        });
+        return {
+          userId,
+          loggedMinutes: logged.get(userId) ?? 0,
+          expectedMinutes: plan.reduce((sum, p) => sum + p.expectedMinutes, 0),
+        };
+      }),
+    };
   },
 
   // The current period's first day, for the page's default route.

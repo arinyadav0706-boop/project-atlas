@@ -2,6 +2,7 @@ import { HomeRepository } from "@/features/home/repositories/home.repository";
 import { RecentItemRepository } from "@/features/home/repositories/recent-item.repository";
 import type { AttentionSource } from "@/features/home/types/attention";
 import type { AttentionItemDto } from "@/features/home/types/home.types";
+import { shortAgo } from "./ago";
 
 // V1 attention source: issues assigned to me that someone ELSE changed since I
 // last looked (or that I've never opened). Uses only existing data — proof that
@@ -12,6 +13,7 @@ export const assignedChangedSource: AttentionSource = {
   key: "assigned-changed",
 
   async collect({ actor, memberProjectIds, limit }): Promise<AttentionItemDto[]> {
+    const now = Date.now();
     const candidates = await HomeRepository.attentionCandidates(
       memberProjectIds,
       actor.userId,
@@ -36,10 +38,12 @@ export const assignedChangedSource: AttentionSource = {
       .map((c) => ({
         id: `updated:${c.id}`,
         kind: "UPDATED" as const,
-        title: `${c.key} · ${c.title}`,
+        title: `${c.key} was updated`,
         href: `/projects/${c.projectId}/issues/${c.id}`,
         actorId: c.updatedBy ?? null,
         occurredAt: c.updatedAt.toISOString(),
+        detail: c.title,
+        occurredAgo: shortAgo(c.updatedAt, now),
       }));
   },
 };

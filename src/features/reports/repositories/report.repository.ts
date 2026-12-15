@@ -155,7 +155,38 @@ export const ReportRepository = {
   sprintCohort(sprintId: string) {
     return prisma.issue.findMany({
       where: { sprintId, deletedAt: null },
-      select: { id: true, status: true, storyPoints: true, estimateMinutes: true },
+      select: { id: true, status: true, storyPoints: true, estimateMinutes: true, type: true, assigneeId: true },
+    });
+  },
+
+  // Home's burn-up (02_home BR-19): the sprint with its org, for the tenant check.
+  sprintForReplay(sprintId: string) {
+    return prisma.sprint.findFirst({
+      where: { id: sprintId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        projectId: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+        project: { select: { organizationId: true } },
+      },
+    });
+  },
+
+  // The completed sprint before `before` in the same project, for the burn-up's comparison line.
+  previousCompletedSprint(projectId: string, before: Date) {
+    return prisma.sprint.findFirst({
+      where: {
+        projectId,
+        deletedAt: null,
+        status: "COMPLETED",
+        startDate: { not: null, lt: before },
+        endDate: { not: null },
+      },
+      orderBy: { startDate: "desc" },
+      select: { id: true },
     });
   },
 

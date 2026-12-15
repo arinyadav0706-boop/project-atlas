@@ -1,8 +1,15 @@
 import { HomeRepository } from "@/features/home/repositories/home.repository";
+import { cache } from "react";
 import { RecentItemRepository } from "@/features/home/repositories/recent-item.repository";
 import { FavoriteRepository } from "@/features/home/repositories/favorite.repository";
 import { AttentionComposer } from "@/features/home/services/attention";
-import { WorkloadService } from "@/features/workload/services/workload.service";
+import { ReportService } from "@/features/reports/services/report.service";
+import { TeamService } from "@/features/teams/services/team.service";
+import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
+import { TimesheetApprovalService } from "@/features/timesheets/services/timesheet-approval.service";
+import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
+import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
+import { daysBetween, startOfDay, toDayString } from "@/shared/lib/day";
 import { plainPreview } from "@/features/comments/lib/mentions";
 import { relativeTime } from "@/shared/lib/relative-time";
 import { isOverdue } from "@/shared/lib/day";
@@ -12,19 +19,23 @@ import type {
   ActivityPersonDto,
   AttentionItemDto,
   HomeActivityTab,
+  HomeCompletedByAssigneeDto,
   HomeDto,
   HomeList,
   HomeProjectDto,
   HomeProjectStatsDto,
+  HomeSprintDto,
+  HomeStatusMixDto,
   HomeSummaryDto,
+  HomeTeamTimesheetsDto,
+  HomeWeekDto,
   HomeWorkTab,
-  InteractionTypeDto,
   UpcomingItemDto,
 } from "@/features/home/types/home.types";
-import type { PersonalWorkloadDto } from "@/features/workload/types/workload.types";
+import type { TimesheetApprovalQueueDto } from "@/features/timesheets/types/timesheet.types";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 
-// Home orchestration (ADR-0057, 02_home.md). Each section is an independent,
+// Home orchestration (ADR-0067, 02_home.md v4.0). Each section is an independent,
 // bounded, org+membership-scoped method (BR-7) so the page can stream them in
 // separate <Suspense> boundaries; getHome() composes them for the API/tests.
 // Project membership is resolved once per request via React cache().
@@ -35,17 +46,18 @@ import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 // Home panels have a fixed height and scroll inside (02_home.md UI), so these
 // are how much a panel holds, not how much fits on screen.
 const MY_WORK_LIMIT = 7;
-const FOCUS_LIMIT = 5;
-const CONTINUE_LIMIT = 5;
 // BR-5: the strip shows at most four projects, all opened within 30 days.
 const PROJECT_STRIP_LIMIT = 4;
 const PROJECT_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 // Over-fetch: archived or out-of-org projects are dropped after the read.
 const PROJECT_RECENT_FETCH = 20;
 const ATTENTION_LIMIT = 6;
-const DUE_SOON_WINDOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const COMPLETED_WINDOW_DAYS = 30;
+// BR-23 / BR-24: how many people the team panels list.
+const ASSIGNEE_BARS = 6;
+const TEAM_ROWS = 8;
+// BR-25: Home loads this many waiting timesheets (bulk approve's cap) and shows a handful.
+const APPROVALS_LOADED = 50;
 // Five, to sit level with the Workload panel beside it.
 const ACTIVITY_LIMIT = 5;
 const ACTIVITY_WINDOW_DAYS = 14;
@@ -80,24 +92,38 @@ const NO_STATS: HomeProjectStatsDto = {
 
 const NO_SUMMARY: HomeSummaryDto = {
   open: 0,
-  dueThisWeek: 0,
+  projects: 0,
+  due: 0,
+  overdue: 0,
   inProgress: 0,
   inReview: 0,
   blocked: 0,
-  completedLast30Days: 0,
+  completed: 0,
+  completedBefore: 0,
+  completedByDay: [],
 };
 
-// Engagement weights for "Continue working" (BR-3): active work outranks a
-// passive view; recency decays with a 24h half-life.
-const INTERACTION_WEIGHT: Record<InteractionTypeDto, number> = {
-  VIEWED: 1,
-  ASSIGNED: 2,
-  MENTIONED: 2,
-  COMMENTED: 3,
-  TRANSITIONED: 3,
-  EDITED: 3,
-};
-const DECAY_HALF_LIFE_MS = 24 * 60 * 60 * 1000;
+/** My sprint (BR-19), resolved once per page and passed to the panels that need it. */
+export interface HomeSprintRef {
+  id: string;
+  name: string;
+  projectId: string;
+  startDate: Date;
+  endDate: Date;
+}
+
+// The burn-up and Completed by assignee stream separately but read the same
+// replay; cache() makes that one read per request.
+const replayOf = cache((actor: Actor, sprintId: string) => ReportService.sprintReplay(actor, sprintId));
+
+/** BR-22: who may see the team panels, decided here and nowhere else. */
+const teamAccess = cache(async (actor: Actor) => {
+  const [manages, admin] = await Promise.all([
+    TeamService.managesAnyTeam(actor),
+    Promise.resolve(hasCapability(actor, AdminCapability.MANAGE_TEAMS)),
+  ]);
+  return { manages, admin };
+});
 
 type IssueCardRow = Awaited<ReturnType<typeof HomeRepository.myWork>>[number];
 
@@ -358,57 +384,196 @@ export const HomeService = {
   },
 
   // BR-17: the caller's own queue, from the Workload module's own definitions.
-  workload(actor: Actor): Promise<PersonalWorkloadDto> {
-    return WorkloadService.getMyQueue(actor);
+  // BR-19: the ACTIVE, dated sprint holding most of my issues (open first),
+  // ties to the latest start. A sprint where I have nothing is never mine.
+  async mySprint(actor: Actor, projectIds: string[]): Promise<HomeSprintRef | null> {
+    if (projectIds.length === 0) return null;
+    const candidates = await HomeRepository.mySprintCandidates(projectIds, actor.userId);
+    const best = candidates
+      .filter((c) => c.startDate && c.endDate && c.all > 0)
+      .sort(
+        (a, b) =>
+          b.open - a.open || b.all - a.all || b.startDate!.getTime() - a.startDate!.getTime() || a.id.localeCompare(b.id),
+      )[0];
+    if (!best) return null;
+    return { id: best.id, name: best.name, projectId: best.projectId, startDate: best.startDate!, endDate: best.endDate! };
   },
 
-  // BR-11: what is due (soonest first), then — only if that leaves room — my
-  // most urgent open work. The fill read is skipped when due items already fill
-  // the panel, so the common busy case is one query.
-  async focus(actor: Actor, projectIds: string[]): Promise<HomeList<IssueListItemDto>> {
-    if (projectIds.length === 0) return empty();
-    const now = Date.now();
-    const before = new Date(now + DUE_SOON_WINDOW_DAYS * DAY_MS);
-    const due = await HomeRepository.dueSoon(
-      projectIds,
-      actor.userId,
-      before,
-      FOCUS_LIMIT + 1,
-    );
-    if (due.length > FOCUS_LIMIT)
-      return capped(
-        due.map((r) => toCard(r, now)),
-        FOCUS_LIMIT,
-      );
-    const fill = await HomeRepository.focusFill(
-      projectIds,
-      actor.userId,
-      before,
-      FOCUS_LIMIT - due.length + 1,
-    );
-    return capped(
-      [...due, ...fill].map((r) => toCard(r, now)),
-      FOCUS_LIMIT,
-    );
-  },
-
-  // BR-10: the Summary row, one request for all six numbers.
-  async summary(actor: Actor, projectIds: string[]): Promise<HomeSummaryDto> {
+  // BR-10 / BR-18: the Summary row for the period, in one request.
+  async summary(
+    actor: Actor,
+    projectIds: string[],
+    period: HomePeriod = "week",
+    sprint: HomeSprintRef | null = null,
+  ): Promise<HomeSummaryDto> {
     if (projectIds.length === 0) return NO_SUMMARY;
-    const now = Date.now();
-    const [counts, completedLast30Days] = await Promise.all([
-      HomeRepository.summaryCounts(
-        projectIds,
-        actor.userId,
-        new Date(now + DUE_SOON_WINDOW_DAYS * DAY_MS),
-      ),
-      HomeRepository.completedSince(
-        projectIds,
-        actor.userId,
-        new Date(now - COMPLETED_WINDOW_DAYS * DAY_MS),
-      ),
+    const now = new Date();
+    const w = periodWindows(period, now, sprint);
+    const [counts, events] = await Promise.all([
+      HomeRepository.summaryCounts(projectIds, actor.userId, w.dueBefore, startOfDay(now)),
+      HomeRepository.completions(projectIds, actor.userId, w.previousFrom),
     ]);
-    return { ...counts, completedLast30Days };
+    // Distinct issues: a reopened-and-redone issue is one completion per window.
+    const distinct = (keep: (at: Date) => boolean) =>
+      new Set(events.filter((e) => keep(e.at)).map((e) => e.issueId)).size;
+    return {
+      ...counts,
+      completed: distinct((at) => at >= w.completedFrom && at <= now),
+      completedBefore: distinct((at) => at >= w.previousFrom && at < w.previousTo),
+      completedByDay: w.days.map((day) =>
+        distinct((at) => at >= w.completedFrom && toDayString(at) === day),
+      ),
+    };
+  },
+
+  // BR-19: my sprint's burn-up, by the Reports burndown's own replay.
+  async burnUp(actor: Actor, sprint: HomeSprintRef | null): Promise<HomeSprintDto | null> {
+    if (!sprint) return null;
+    const replay = await replayOf(actor, sprint.id);
+    if (!replay) return null;
+    const today = toDayString(new Date());
+    const days = replay.points.length;
+    const index = replay.points.findIndex((p) => p.day === today);
+    const last = replay.points.at(-1)?.day ?? today;
+    const day = index >= 0 ? index + 1 : today > last ? days : 0;
+    const drawn = replay.points.filter((p) => p.completed !== null);
+
+    let previous: HomeSprintDto["previous"] = null;
+    const previousId = await ReportService.previousSprintId(actor, sprint.id);
+    if (previousId) {
+      const before = await ReportService.sprintReplay(actor, previousId);
+      // Only comparable in the same unit.
+      if (before && before.unit === replay.unit) {
+        previous = {
+          name: before.sprint.name,
+          completed: before.points.flatMap((p) => (p.completed === null ? [] : [p.completed])),
+        };
+      }
+    }
+
+    const byType = new Map<string, number>();
+    for (const issue of replay.issues) {
+      if (issue.done) byType.set(issue.type, (byType.get(issue.type) ?? 0) + issue.size);
+    }
+    return {
+      id: sprint.id,
+      name: sprint.name,
+      projectId: sprint.projectId,
+      day,
+      days,
+      endedDaysAgo: today > last ? daysBetween(last, today) : 0,
+      unit: replay.unit,
+      scope: replay.scope,
+      completed: drawn.at(-1)?.completed ?? 0,
+      unsized: replay.unsized,
+      untrackedDone: replay.untrackedDone,
+      points: replay.points,
+      previous,
+      completedByType: replay.issues
+        .map((i) => i.type)
+        .filter((t, i, all) => all.indexOf(t) === i)
+        .map((type) => ({ type, value: byType.get(type) ?? 0 })),
+    };
+  },
+
+  // BR-17: my open work by status; on "Sprint", only my sprint's.
+  statusMix(
+    actor: Actor,
+    projectIds: string[],
+    period: HomePeriod = "week",
+    sprint: HomeSprintRef | null = null,
+  ): Promise<HomeStatusMixDto> {
+    if (projectIds.length === 0) return Promise.resolve({ todo: 0, inProgress: 0, inReview: 0, blocked: 0 });
+    return HomeRepository.statusMix(projectIds, actor.userId, period === "sprint" && sprint ? sprint.id : null);
+  },
+
+  /**
+   * BR-22 / BR-23: undefined for anyone who may not see it — the caller then
+   * renders nothing and the API carries no field. Bars only for people the
+   * viewer may see (Workload BR-8); the total is the whole sprint's.
+   */
+  async completedByAssignee(
+    actor: Actor,
+    sprint: HomeSprintRef | null,
+  ): Promise<HomeCompletedByAssigneeDto | undefined> {
+    const access = await teamAccess(actor);
+    if (!access.manages && !access.admin) return undefined;
+    const replay = sprint ? await replayOf(actor, sprint.id) : null;
+    if (!replay) return { unit: "points", total: 0, people: [] };
+    const visible = access.admin ? null : await TeamService.getManagedUserIds(actor);
+    const byPerson = new Map<string, number>();
+    let total = 0;
+    for (const issue of replay.issues) {
+      if (!issue.done) continue;
+      total += issue.size;
+      if (issue.assigneeId && (!visible || visible.has(issue.assigneeId))) {
+        byPerson.set(issue.assigneeId, (byPerson.get(issue.assigneeId) ?? 0) + issue.size);
+      }
+    }
+    const top = [...byPerson.entries()]
+      .filter(([, value]) => value > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, ASSIGNEE_BARS);
+    const users = new Map(
+      (await HomeRepository.usersByIds(top.map(([id]) => id), actor.organizationId)).map((u) => [u.id, u]),
+    );
+    return {
+      unit: replay.unit,
+      total,
+      people: top.flatMap(([userId, value]) => {
+        const user = users.get(userId);
+        return user ? [{ userId, name: user.name, avatarUrl: user.avatarUrl, value, isMe: userId === actor.userId }] : [];
+      }),
+    };
+  },
+
+  // BR-22 / BR-24: team managers only; undefined for everyone else.
+  async teamTimesheets(actor: Actor): Promise<HomeTeamTimesheetsDto | undefined> {
+    if (!(await teamAccess(actor)).manages) return undefined;
+    const managed = [...(await TeamService.getManagedUserIds(actor))].filter((id) => id !== actor.userId);
+    const team = await TimesheetService.teamPeriod(actor, managed);
+    const sorted = [...team.people].sort(
+      (a, b) =>
+        b.expectedMinutes - b.loggedMinutes - (a.expectedMinutes - a.loggedMinutes) || a.userId.localeCompare(b.userId),
+    );
+    const shown = sorted.slice(0, TEAM_ROWS);
+    const users = new Map(
+      (await HomeRepository.usersByIds(shown.map((p) => p.userId), actor.organizationId)).map((u) => [u.id, u]),
+    );
+    return {
+      loggedMinutes: team.people.reduce((n, p) => n + p.loggedMinutes, 0),
+      expectedMinutes: team.people.reduce((n, p) => n + p.expectedMinutes, 0),
+      more: Math.max(sorted.length - shown.length, 0),
+      people: shown.flatMap((p) => {
+        const user = users.get(p.userId);
+        return user ? [{ ...p, name: user.name, avatarUrl: user.avatarUrl }] : [];
+      }),
+    };
+  },
+
+  // BR-20: my timesheet's current period. Reads never create a timesheet.
+  async myWeek(actor: Actor): Promise<HomeWeekDto | null> {
+    const periodStart = await TimesheetService.currentPeriodStart(actor).catch(() => null);
+    if (!periodStart) return null;
+    const week = await TimesheetService.getWeek(actor, periodStart);
+    return {
+      periodStart: week.periodStart,
+      periodEnd: week.periodEnd,
+      status: week.status,
+      dueAt: week.dueAt,
+      version: week.version,
+      canSubmit: week.permissions.canSubmit,
+      targetMinutes: week.totals.expectedMinutes,
+      billableMinutes: week.totals.billableMinutes,
+      nonBillableMinutes: week.totals.nonBillableMinutes,
+      days: week.days.map((d) => ({ date: d.date, minutes: d.totalMinutes })),
+    };
+  },
+
+  // BR-25: what waits for my decision; null when nothing does.
+  async approvals(actor: Actor): Promise<TimesheetApprovalQueueDto | null> {
+    const queue = await TimesheetApprovalService.queue(actor, APPROVALS_LOADED);
+    return queue.total > 0 ? queue : null;
   },
 
   async attention(
@@ -422,39 +587,6 @@ export const HomeService = {
       limit: ATTENTION_LIMIT + 1,
     });
     return capped(items, ATTENTION_LIMIT);
-  },
-
-  // BR-3: rank recent issues by engagement weight × recency decay; keep only
-  // live (non-done, in-scope) issues; cap.
-  async continueWorking(actor: Actor, projectIds: string[]): Promise<IssueListItemDto[]> {
-    if (projectIds.length === 0) return [];
-    const recent = await RecentItemRepository.listByType(
-      actor.userId,
-      "ISSUE",
-      CONTINUE_LIMIT * 3,
-    );
-    if (recent.length === 0) return [];
-    const rows = await HomeRepository.issuesByIds(
-      recent.map((r) => r.entityId),
-      projectIds,
-    );
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    const now = Date.now();
-    return recent
-      .map((item) => {
-        const row = byId.get(item.entityId);
-        if (!row) return null;
-        const weight =
-          INTERACTION_WEIGHT[item.interactionType as InteractionTypeDto] ?? 1;
-        const score =
-          weight *
-          Math.pow(0.5, (now - item.lastInteractedAt.getTime()) / DECAY_HALF_LIFE_MS);
-        return { row, score };
-      })
-      .filter((x): x is { row: IssueCardRow; score: number } => x !== null)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, CONTINUE_LIMIT)
-      .map((x) => toCard(x.row));
   },
 
   // BR-5: up to four projects opened in the last 30 days, starred first, then
@@ -502,39 +634,39 @@ export const HomeService = {
   },
 
   // One composed payload (API / tests / non-streaming consumers). Resolves
-  // membership once, then runs the sections in parallel.
-  async getHome(actor: Actor): Promise<HomeDto> {
+  // membership and my sprint once, then runs the panels in parallel.
+  async getHome(actor: Actor, period: HomePeriod = "week"): Promise<HomeDto> {
     const projectIds = await this.memberProjectIds(actor);
-    const [
-      summary,
-      myWork,
-      focus,
-      attention,
-      continueWorking,
-      strip,
-      activity,
-      upcoming,
-      workload,
-    ] = await Promise.all([
-      this.summary(actor, projectIds),
-      this.myWork(actor, projectIds),
-      this.focus(actor, projectIds),
-      this.attention(actor, projectIds),
-      this.continueWorking(actor, projectIds),
-      this.projectStrip(actor),
-      this.activity(actor, projectIds),
-      this.upcoming(actor, projectIds),
-      this.workload(actor),
-    ]);
+    const sprint = await this.mySprint(actor, projectIds);
+    const [summary, burnUp, myWeek, myWork, attention, statusMix, byAssignee, team, approvals, strip, activity, upcoming] =
+      await Promise.all([
+        this.summary(actor, projectIds, period, sprint),
+        this.burnUp(actor, sprint),
+        this.myWeek(actor),
+        this.myWork(actor, projectIds),
+        this.attention(actor, projectIds),
+        this.statusMix(actor, projectIds, period, sprint),
+        this.completedByAssignee(actor, sprint),
+        this.teamTimesheets(actor),
+        this.approvals(actor),
+        this.projectStrip(actor),
+        this.activity(actor, projectIds),
+        this.upcoming(actor, projectIds),
+      ]);
     return {
+      period: sprint || period !== "sprint" ? period : "week",
       summary,
+      sprint: burnUp,
+      myWeek,
       myWork,
       attention,
-      continueWorking,
-      focus,
+      statusMix,
+      // BR-22: absent, not empty, for anyone the service did not build them for.
+      ...(byAssignee ? { completedByAssignee: byAssignee } : {}),
+      ...(team ? { teamTimesheets: team } : {}),
+      approvals,
       activity,
       upcoming,
-      workload,
       starredProjects: strip.starredProjects,
       recentProjects: strip.recentProjects,
     };

@@ -16,7 +16,10 @@ vi.mock("@/features/home/services/home.service", () => ({
 
 import { getActor } from "@/features/authentication/services/actor.service";
 import { HomeService } from "@/features/home/services/home.service";
+import { NextRequest } from "next/server";
 import { GET } from "./route";
+
+const req = (q = "") => new NextRequest(`http://localhost/api/home${q}`);
 
 const actorMock = vi.mocked(getActor);
 const svc = vi.mocked(HomeService);
@@ -26,34 +29,45 @@ beforeEach(() => vi.resetAllMocks());
 
 it("401 when unauthenticated", async () => {
   actorMock.mockResolvedValue(null);
-  expect((await GET()).status).toBe(401);
+  expect((await GET(req())).status).toBe(401);
   expect(svc.getHome).not.toHaveBeenCalled();
 });
 
 it("200 with the composed home payload", async () => {
   actorMock.mockResolvedValue(actor);
   svc.getHome.mockResolvedValue({
-    summary: { open: 0, dueThisWeek: 0, inProgress: 0, inReview: 0, blocked: 0, completedLast30Days: 0 },
+    period: "sprint",
+    summary: {
+      open: 0,
+      projects: 0,
+      due: 0,
+      overdue: 0,
+      inProgress: 0,
+      inReview: 0,
+      blocked: 0,
+      completed: 0,
+      completedBefore: 0,
+      completedByDay: [],
+    },
+    sprint: null,
+    myWeek: null,
     myWork: { items: [], truncated: false },
     attention: { items: [], truncated: false },
-    continueWorking: [],
-    focus: { items: [], truncated: false },
+    statusMix: { todo: 0, inProgress: 0, inReview: 0, blocked: 0 },
+    approvals: null,
     activity: { items: [], truncated: false },
     upcoming: [],
-    workload: {
-      openIssues: 0,
-      unestimated: 0,
-      remainingMinutes: 0,
-      weeksOfWork: 0,
-      status: "IDLE",
-      workingWeek: { minutesPerDay: 480, daysPerWeek: 5, weeklyMinutes: 2400, label: "8h × 5 days" },
-      truncated: false,
-      canViewTeam: false,
-    },
     starredProjects: [],
     recentProjects: [],
   });
-  const res = await GET();
+  const res = await GET(req("?period=sprint"));
   expect(res.status).toBe(200);
-  expect(svc.getHome).toHaveBeenCalledWith(actor);
+  expect(svc.getHome).toHaveBeenCalledWith(actor, "sprint");
+});
+
+it("falls back to this week for an unknown period", async () => {
+  actorMock.mockResolvedValue(actor);
+  svc.getHome.mockResolvedValue({} as never);
+  await GET(req("?period=decade"));
+  expect(svc.getHome).toHaveBeenCalledWith(actor, "week");
 });

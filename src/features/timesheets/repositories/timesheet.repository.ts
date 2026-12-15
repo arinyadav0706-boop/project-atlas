@@ -431,6 +431,23 @@ export const TimesheetRepository = {
     });
   },
 
+  // Home's Team timesheets (02_home BR-24): the same two reads, for many people at once.
+  approvedLeaveForUsers(userIds: string[], from: Date, to: Date) {
+    return prisma.employeeLeave.findMany({
+      where: { userId: { in: userIds }, deletedAt: null, status: "APPROVED", date: { gte: from, lte: to } },
+      select: { userId: true, date: true, minutes: true, type: true },
+    });
+  },
+
+  async loggedMinutesByUser(organizationId: string, userIds: string[], from: Date, to: Date) {
+    const rows = await prisma.workLog.groupBy({
+      by: ["userId"],
+      where: { organizationId, userId: { in: userIds }, deletedAt: null, workDate: { gte: from, lte: to } },
+      _sum: { minutes: true },
+    });
+    return new Map(rows.map((r) => [r.userId, r._sum.minutes ?? 0]));
+  },
+
   // ── Pinned rows ───────────────────────────────────────────────────────────
 
   pinnedRows(userId: string) {

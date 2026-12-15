@@ -72,5 +72,16 @@
  "task_alt:opsz=24",
  "show_chart:opsz=24",
  "bar_chart:opsz=24",
- "table_rows:opsz=24"
+ "table_rows:opsz=24",
+ "flag:fill=1",
+ "rate_review",
+ "alarm",
+ "swap_horiz",
+ "alternate_email",
+ "person_add",
+ "inbox",
+ "history",
+ "event_upcoming",
+ "groups",
+ "pending_actions"
 ]

@@ -5,10 +5,10 @@ vi.mock("@/features/home/repositories/home.repository", () => ({
   HomeRepository: {
     memberProjectIds: vi.fn(),
     myWork: vi.fn(),
-    dueSoon: vi.fn(),
-    focusFill: vi.fn(),
     summaryCounts: vi.fn(),
-    completedSince: vi.fn(),
+    completions: vi.fn(),
+    mySprintCandidates: vi.fn(),
+    statusMix: vi.fn(),
     myReported: vi.fn(),
     mentionedIssueIds: vi.fn(),
     activityCandidates: vi.fn(),
@@ -32,20 +32,35 @@ vi.mock("@/features/home/repositories/favorite.repository", () => ({
 vi.mock("@/features/home/services/attention", () => ({
   AttentionComposer: { compose: vi.fn() },
 }));
-vi.mock("@/features/workload/services/workload.service", () => ({
-  WorkloadService: { getMyQueue: vi.fn() },
+vi.mock("@/features/reports/services/report.service", () => ({
+  ReportService: { sprintReplay: vi.fn(), previousSprintId: vi.fn() },
+}));
+vi.mock("@/features/teams/services/team.service", () => ({
+  TeamService: { managesAnyTeam: vi.fn(), getManagedUserIds: vi.fn() },
+}));
+vi.mock("@/features/timesheets/services/timesheet.service", () => ({
+  TimesheetService: { teamPeriod: vi.fn(), currentPeriodStart: vi.fn(), getWeek: vi.fn() },
+}));
+vi.mock("@/features/timesheets/services/timesheet-approval.service", () => ({
+  TimesheetApprovalService: { queue: vi.fn() },
 }));
 
 import { HomeRepository } from "@/features/home/repositories/home.repository";
 import { RecentItemRepository } from "@/features/home/repositories/recent-item.repository";
 import { FavoriteRepository } from "@/features/home/repositories/favorite.repository";
 import { AttentionComposer } from "@/features/home/services/attention";
+import { ReportService } from "@/features/reports/services/report.service";
+import { TeamService } from "@/features/teams/services/team.service";
+import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { HomeService } from "./home.service";
 
 const home = vi.mocked(HomeRepository);
 const recent = vi.mocked(RecentItemRepository);
 const favorite = vi.mocked(FavoriteRepository);
 const attention = vi.mocked(AttentionComposer);
+const reports = vi.mocked(ReportService);
+const teams = vi.mocked(TeamService);
+const timesheets = vi.mocked(TimesheetService);
 
 const actor: Actor = { userId: "u1", orgRole: "MEMBER", organizationId: "org-1" };
 
@@ -85,10 +100,10 @@ describe("membership scope", () => {
 
   it("returns empty sections when the user is in no projects (BR-7)", async () => {
     expect(await HomeService.myWork(actor, [])).toEqual({ items: [], truncated: false });
-    // `continueWorking` is ranked, not capped-with-a-count, so it stays a plain
-    // array — the truncation flag exists for the sections that show a number.
-    expect(await HomeService.continueWorking(actor, [])).toEqual([]);
+    expect(await HomeService.statusMix(actor, [])).toEqual({ todo: 0, inProgress: 0, inReview: 0, blocked: 0 });
+    expect(await HomeService.mySprint(actor, [])).toBeNull();
     expect(home.myWork).not.toHaveBeenCalled();
+    expect(home.statusMix).not.toHaveBeenCalled();
   });
 });
 
@@ -125,119 +140,106 @@ describe("myWork", () => {
   });
 });
 
-describe("focus (BR-11)", () => {
-  it("fills with priority work only when due items leave room", async () => {
-    home.dueSoon.mockResolvedValue([
-      issueRow("d1", { dueDate: new Date("2026-07-21T00:00:00Z") }),
-    ] as never);
-    home.focusFill.mockResolvedValue([issueRow("f1"), issueRow("f2")] as never);
-    const { items, truncated } = await HomeService.focus(actor, IDS);
-    expect(items.map((i) => i.id)).toEqual(["d1", "f1", "f2"]);
-    expect(truncated).toBe(false);
-    // Asks for exactly the room left, plus one to learn whether there is more.
-    expect(home.focusFill.mock.calls[0]![3]).toBe(5);
-  });
+describe("summary (BR-10, BR-18)", () => {
+  const COUNTS = { open: 3, projects: 2, due: 1, overdue: 0, inProgress: 1, inReview: 1, blocked: 0 };
 
-  it("skips the fill read when due items already fill the panel", async () => {
-    const due = ["a", "b", "c", "d", "e", "f"].map((id) =>
-      issueRow(id, { dueDate: new Date("2026-07-21T00:00:00Z") }),
-    );
-    home.dueSoon.mockResolvedValue(due as never);
-    const { items, truncated } = await HomeService.focus(actor, IDS);
-    expect(items).toHaveLength(5);
-    expect(truncated).toBe(true);
-    expect(home.focusFill).not.toHaveBeenCalled();
-  });
-
-  it("reports more when the fill itself overflows", async () => {
-    home.dueSoon.mockResolvedValue([] as never);
-    home.focusFill.mockResolvedValue(
-      ["a", "b", "c", "d", "e", "f"].map((id) => issueRow(id)) as never,
-    );
-    const { items, truncated } = await HomeService.focus(actor, IDS);
-    expect(items).toHaveLength(5);
-    expect(truncated).toBe(true);
-  });
-});
-
-describe("summary (BR-10)", () => {
-  it("combines the counts with completions from the audit log", async () => {
-    home.summaryCounts.mockResolvedValue({
-      open: 3,
-      dueThisWeek: 1,
-      inProgress: 1,
-      inReview: 1,
-      blocked: 0,
-    });
-    home.completedSince.mockResolvedValue(1);
-    expect(await HomeService.summary(actor, IDS)).toEqual({
-      open: 3,
-      dueThisWeek: 1,
-      inProgress: 1,
-      inReview: 1,
-      blocked: 0,
-      completedLast30Days: 1,
-    });
-    expect(home.summaryCounts).toHaveBeenCalledWith(IDS, "u1", expect.any(Date));
-  });
-
-  it("uses a 7-day due window and a 30-day completion window", async () => {
-    home.summaryCounts.mockResolvedValue({
-      open: 0,
-      dueThisWeek: 0,
-      inProgress: 0,
-      inReview: 0,
-      blocked: 0,
-    });
-    home.completedSince.mockResolvedValue(0);
-    const before = Date.now();
-    await HomeService.summary(actor, IDS);
-    const dueBefore = (home.summaryCounts.mock.calls[0]![2] as Date).getTime();
-    const since = (home.completedSince.mock.calls[0]![2] as Date).getTime();
-    const day = 24 * 60 * 60 * 1000;
-    expect(Math.round((dueBefore - before) / day)).toBe(7);
-    expect(Math.round((before - since) / day)).toBe(30);
+  it("counts distinct completions in the window and the one before, and per day", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T10:00:00Z")); // a Wednesday
+    try {
+      home.summaryCounts.mockResolvedValue(COUNTS);
+      home.completions.mockResolvedValue([
+        { issueId: "a", at: new Date("2026-12-14T09:00:00Z") },
+        // Reopened and done again the same week: still one completion.
+        { issueId: "a", at: new Date("2026-12-16T08:00:00Z") },
+        { issueId: "b", at: new Date("2026-12-16T09:00:00Z") },
+        // Last week, before the same weekday and time: the comparison.
+        { issueId: "c", at: new Date("2026-12-08T09:00:00Z") },
+        // Last week but after that moment: in neither window.
+        { issueId: "d", at: new Date("2026-12-11T09:00:00Z") },
+      ]);
+      const s = await HomeService.summary(actor, IDS, "week");
+      expect(s).toEqual({ ...COUNTS, completed: 2, completedBefore: 1, completedByDay: [1, 0, 2] });
+      // Due runs to the end of Sunday; history is read from last Monday.
+      expect((home.summaryCounts.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z");
+      expect((home.completions.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-07T00:00:00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is all zeros, without a query, for someone in no projects (BR-7)", async () => {
     const s = await HomeService.summary(actor, []);
-    expect(Object.values(s).every((n) => n === 0)).toBe(true);
+    expect(s.open + s.due + s.completed).toBe(0);
     expect(home.summaryCounts).not.toHaveBeenCalled();
-    expect(home.completedSince).not.toHaveBeenCalled();
+    expect(home.completions).not.toHaveBeenCalled();
   });
 });
 
-describe("continueWorking (BR-3 ranking)", () => {
-  it("ranks by engagement weight × recency and drops issues that aren't live", async () => {
-    const now = Date.now();
-    recent.listByType.mockResolvedValue([
-      {
-        entityId: "viewed-recent",
-        interactionType: "VIEWED",
-        lastInteractedAt: new Date(now - 60_000),
-      },
-      {
-        entityId: "edited-recent",
-        interactionType: "EDITED",
-        lastInteractedAt: new Date(now - 60_000),
-      },
-      {
-        entityId: "done-or-gone",
-        interactionType: "EDITED",
-        lastInteractedAt: new Date(now),
-      },
-    ] as never);
-    // The third id resolves to no live issue (done/deleted/out-of-scope).
-    home.issuesByIds.mockResolvedValue([
-      issueRow("viewed-recent"),
-      issueRow("edited-recent"),
-    ] as never);
+describe("mySprint (BR-19)", () => {
+  const sprint = (id: string, open: number, all: number, start: string) => ({
+    id,
+    name: id,
+    projectId: "p1",
+    startDate: new Date(start),
+    endDate: new Date("2026-12-31"),
+    open,
+    all,
+  });
 
-    const items = await HomeService.continueWorking(actor, IDS);
-    // Same recency, but EDITED (weight 3) outranks VIEWED (weight 1).
-    expect(items.map((i) => i.id)).toEqual(["edited-recent", "viewed-recent"]);
-    // The unresolved id is excluded.
-    expect(items.map((i) => i.id)).not.toContain("done-or-gone");
+  it("picks the sprint with most of my open issues, then most issues, then the latest start", async () => {
+    home.mySprintCandidates.mockResolvedValue([
+      sprint("few-open", 1, 9, "2026-12-01"),
+      sprint("most-open-old", 4, 4, "2026-11-01"),
+      sprint("most-open-new", 4, 4, "2026-12-01"),
+    ]);
+    expect((await HomeService.mySprint(actor, IDS))?.id).toBe("most-open-new");
+  });
+
+  it("is null when none of my issues is in an active, dated sprint", async () => {
+    home.mySprintCandidates.mockResolvedValue([]);
+    expect(await HomeService.mySprint(actor, IDS)).toBeNull();
+  });
+});
+
+describe("team panels are built only for those allowed (BR-22)", () => {
+  const replay = {
+    sprint: { id: "s1", name: "S1", projectId: "p1", startDate: "2026-12-01", endDate: "2026-12-14" },
+    unit: "points" as const,
+    scope: 13,
+    points: [],
+    unsized: 0,
+    untrackedDone: 0,
+    issues: [
+      { id: "i1", type: "TASK" as const, assigneeId: "u1", size: 3, done: true },
+      { id: "i2", type: "TASK" as const, assigneeId: "managed", size: 5, done: true },
+      { id: "i3", type: "BUG" as const, assigneeId: "stranger", size: 2, done: true },
+      { id: "i4", type: "BUG" as const, assigneeId: "managed", size: 3, done: false },
+    ],
+  };
+  const ref = { id: "s1", name: "S1", projectId: "p1", startDate: new Date(), endDate: new Date() };
+
+  it("builds nothing for someone who manages no team and is not a team admin", async () => {
+    teams.managesAnyTeam.mockResolvedValue(false);
+    expect(await HomeService.completedByAssignee({ ...actor, userId: "plain-1" }, ref)).toBeUndefined();
+    expect(await HomeService.teamTimesheets({ ...actor, userId: "plain-2" })).toBeUndefined();
+    expect(reports.sprintReplay).not.toHaveBeenCalled();
+    expect(timesheets.teamPeriod).not.toHaveBeenCalled();
+  });
+
+  it("shows a manager only the people they manage, with the whole sprint's total", async () => {
+    teams.managesAnyTeam.mockResolvedValue(true);
+    teams.getManagedUserIds.mockResolvedValue(new Set(["u1", "managed"]));
+    reports.sprintReplay.mockResolvedValue(replay);
+    home.usersByIds.mockImplementation(((ids: string[]) =>
+      Promise.resolve(ids.map((id) => ({ id, name: id, avatarUrl: null })))) as never);
+    const mgr = { ...actor, userId: "u1" };
+    const dto = await HomeService.completedByAssignee(mgr, ref);
+    expect(dto?.total).toBe(10);
+    expect(dto?.people.map((p) => [p.userId, p.value, p.isMe])).toEqual([
+      ["managed", 5, false],
+      ["u1", 3, true],
+    ]);
   });
 });
 

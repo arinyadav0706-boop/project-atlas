@@ -79,6 +79,23 @@ export interface WorkFlowData {
   flows: { type: IssueTypeDto; path: WorkFlowPath; stage: IssueStatusDto; count: number }[];
 }
 
+/**
+ * A sprint replayed by the burndown's rules, for Home's burn-up (02_home
+ * BR-19, BR-23). Not a report: no envelope, no chart type.
+ */
+export interface SprintReplay {
+  sprint: { id: string; name: string; projectId: string; startDate: string; endDate: string };
+  /** Points, or issues when nothing in the sprint is sized. */
+  unit: "points" | "issues";
+  scope: number;
+  /** Per planned day: completed so far, null after today. */
+  points: { day: string; completed: number | null }[];
+  unsized: number;
+  untrackedDone: number;
+  /** Each cohort issue's size in `unit` and whether it was Done on the last drawn day. */
+  issues: { id: string; type: IssueTypeDto; assigneeId: string | null; size: number; done: boolean }[];
+}
+
 export type ReportData =
   | VelocityData
   | StatusBreakdownData

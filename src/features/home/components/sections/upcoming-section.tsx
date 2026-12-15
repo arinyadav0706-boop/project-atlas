@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { CalendarRange } from "lucide-react";
 import { HomeService } from "@/features/home/services/home.service";
-import { HomeSection, HomeEmpty } from "@/features/home/components/home-section";
-import { cn } from "@/shared/lib/utils";
+import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import type { Actor } from "@/shared/types/actor";
 import type { UpcomingItemDto } from "@/features/home/types/home.types";
 
@@ -12,74 +10,51 @@ const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
   SPRINT_END: "Sprint ends",
 };
 
-// The rail's coloured edge says what kind of date it is at a glance; the label
-// says it in words, so colour is never the only signal.
-const KIND_EDGE: Record<UpcomingItemDto["kind"], string> = {
-  DUE: "bg-warning",
-  SPRINT_START: "bg-accent",
-  SPRINT_END: "bg-success",
-};
-
-// Upcoming (BR-16): my due dates and sprint boundaries, the next two weeks. No
-// meetings — there is no calendar source, and Home does not show what it
-// cannot back (BR-12). Up to six; the fixed-height panel scrolls past what fits
-// (there is no calendar page for a "View all" to go to).
-export async function UpcomingSection({
-  actor,
-  projectIds,
-}: {
-  actor: Actor;
-  projectIds: string[];
-}) {
+// Upcoming · 14 days (BR-16): my due dates and sprint boundaries. No meetings
+// and no "Sync calendar": there is no calendar source (BR-12). Up to six; the
+// fixed-height panel scrolls past what fits.
+export async function UpcomingSection({ actor, projectIds }: { actor: Actor; projectIds: string[] }) {
   const items = await HomeService.upcoming(actor, projectIds);
-  if (items.length === 0) {
-    return (
-      <HomeSection title="Upcoming">
-        <HomeEmpty icon={<CalendarRange />} title="Nothing in the next two weeks">
-          Your due dates and sprint starts and ends will appear here.
-        </HomeEmpty>
-      </HomeSection>
-    );
-  }
   return (
-    <HomeSection title="Upcoming">
-      <ul className="flex flex-col">
-        {items.map((item) => (
-          <li key={item.id}>
-            <Link
-              href={item.href}
-              className="grid grid-cols-[3rem_3px_minmax(0,1fr)] gap-2.5 rounded-control px-2 py-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-            >
-              <span className="text-micro leading-4">
-                {/* A due date is a day, not an instant: label it in UTC, the
-                      same calendar the timeline and due chips use. */}
-                <span className="block font-semibold text-foreground">
-                  {new Date(item.date).toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                    timeZone: "UTC",
-                  })}
-                </span>
-                <span className="block text-muted-foreground">
-                  {new Date(item.date).toLocaleDateString(undefined, {
-                    weekday: "short",
-                    timeZone: "UTC",
-                  })}
-                </span>
-              </span>
-              <span className={cn("rounded-full", KIND_EDGE[item.kind])} aria-hidden />
-              <span className="min-w-0">
-                <span className="block truncate text-[12px] font-medium leading-4 text-foreground">
-                  {item.title}
-                </span>
-                <span className="mt-0.5 block truncate text-micro leading-4 text-muted-foreground">
-                  {KIND_LABEL[item.kind]} · {item.context}
-                </span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </HomeSection>
+    <HomePanel id="home-upcoming" title="Upcoming · 14 days" className="h-full">
+      {items.length === 0 ? (
+        <HomeEmpty icon="calendar_today" tone="blue" title="Nothing in the next two weeks">
+          Your due dates and sprint starts and ends show up here.
+        </HomeEmpty>
+      ) : (
+        <ul className="-mx-1.5 my-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+          {items.map((item) => {
+            // A due date is a day, not an instant: label it in UTC.
+            const date = new Date(item.date);
+            return (
+              <li key={item.id}>
+                <Link
+                  href={item.href}
+                  className="flex items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                >
+                  <time
+                    dateTime={item.date.slice(0, 10)}
+                    className="flex size-10 shrink-0 flex-col items-center justify-center rounded-[10px] bg-cat-blue-tint text-cat-blue-ink"
+                  >
+                    <span className="text-[15px] font-semibold leading-none tabular-nums">
+                      {date.toLocaleDateString("en-US", { day: "numeric", timeZone: "UTC" })}
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase">
+                      {date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
+                    </span>
+                  </time>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13.5px] font-semibold text-foreground">{item.title}</span>
+                    <span className="truncate text-[12px] text-muted-foreground">
+                      {KIND_LABEL[item.kind]} · {item.context}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </HomePanel>
   );
 }

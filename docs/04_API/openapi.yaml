@@ -5265,6 +5265,15 @@ components:
         href: { type: string }
         actorId: { type: string, nullable: true }
         occurredAt: { type: string, format: date-time }
+        detail:
+          type: string
+          nullable: true
+          description: The row's second line, such as the blocker's title or a mention excerpt.
+        occurredAgo:
+          type: string
+          description: >
+            "12m", "3h", "1d", or "6 Dec" past a week, decided by the server
+            against one request clock (HOME-14).
 
     SearchResponse:
       type: object

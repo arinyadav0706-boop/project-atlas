@@ -16,7 +16,7 @@ async function openHome(page: Page) {
   );
 }
 
-function panel(page: Page, name: string) {
+function panel(page: Page, name: string | RegExp) {
   return page.getByRole("region", { name });
 }
 
@@ -25,32 +25,47 @@ function panel(page: Page, name: string) {
 // wait for the header link, which the loaded panel always has.
 async function projectStrip(page: Page) {
   const strip = panel(page, "Projects");
-  await expect(strip.getByRole("link", { name: "View all projects" })).toBeVisible({
-    timeout: 20000,
-  });
+  await expect(strip.getByRole("link", { name: "View all" })).toBeVisible({ timeout: 20000 });
   return strip;
 }
 
-test("every section renders, including the ones that are empty", async ({ page }) => {
+test("every panel renders, including the ones that are empty", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
 
-  // Every phase-1 panel, always (ADR-0057). An absent panel leaves a hole in
-  // the grid and shifts every panel below it out of its column — and "you are
-  // caught up" is information, not the absence of it.
+  // The Stitch 02 panel set for everyone (ADR-0067). An empty panel says so
+  // rather than leaving a hole in the grid.
   for (const name of [
     "Summary",
+    /burn-up/,
+    "My week",
     "My work",
     "Needs your attention",
-    "Your focus",
-    "Upcoming",
-    "Continue working",
+    "Workload by status",
     "Projects",
+    "Upcoming · 14 days",
     "Recent activity",
-    "Workload",
   ]) {
-    await expect(panel(page, name)).toBeVisible({ timeout: 20000 });
+    await expect(page.getByRole("region", { name })).toBeVisible({ timeout: 20000 });
   }
+});
+
+test("the team panels are built only for the people allowed them", async ({ browser }) => {
+  // BR-22: a member gets neither; an org admin with MANAGE_TEAMS gets
+  // Completed by assignee; Team timesheets is for team managers, and the demo
+  // team has none, so nobody here gets it.
+  const member = await browser.newPage();
+  await signInAs(member, DEMO_USERS.member);
+  await openHome(member);
+  await expect(panel(member, "Workload by status")).toBeVisible({ timeout: 20000 });
+  await expect(panel(member, "Completed by assignee")).toHaveCount(0);
+  await expect(panel(member, "Team timesheets")).toHaveCount(0);
+
+  const admin = await browser.newPage();
+  await signInAs(admin, DEMO_USERS.admin);
+  await openHome(admin);
+  await expect(panel(admin, "Completed by assignee")).toBeVisible({ timeout: 20000 });
+  await expect(panel(admin, "Team timesheets")).toHaveCount(0);
 });
 
 test("'View all' on My work lands on this person's open issues", async ({ page }) => {
@@ -69,49 +84,55 @@ test("'View all' on My work lands on this person's open issues", async ({ page }
   });
 });
 
-test("a My work tab changes the list and keeps the other panel's tab", async ({ page }) => {
+test("a My work tab changes the list and keeps the other choices", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
-  await page.goto("/home?activity=comments");
+  await page.goto("/home?activity=comments&period=30d");
 
   const myWork = panel(page, "My work");
   await myWork.getByRole("link", { name: "Reported by me" }).click();
   await expect(page).toHaveURL(/work=reported/, { timeout: 20000 });
-  // Switching one panel must not reset the other.
+  // Switching one panel must not reset the others.
   await expect(page).toHaveURL(/activity=comments/);
+  await expect(page).toHaveURL(/period=30d/);
   await expect(
-    panel(page, "My work").getByRole("link", { name: "Reported by me" }),
+    panel(page, "My work").getByRole("link", { name: /Reported by me/ }),
   ).toHaveAttribute("aria-current", "page");
   // No "View all" here: there is no list page that answers "reported by me".
   await expect(panel(page, "My work").getByRole("link", { name: /view all/i })).toHaveCount(0);
 });
 
-test("'View all' on Your focus sorts by due date", async ({ page }) => {
+test("the period switch changes the Due card and its link", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
+  const summary = page.getByRole("region", { name: "Summary" });
 
-  // The seeded lead always has open work. Never skip on a missing link: the
-  // panel streams in, so "not there yet" looks the same as "nothing open".
-  await panel(page, "Your focus").getByRole("link", { name: /view all/i }).click();
-  await expect(page).toHaveURL(/sort=DUE_DATE_ASC/, { timeout: 20000 });
+  // BR-18: on This week, Due is 12_Metrics' "Due this week", and the card opens
+  // the same filter on the issue list (HOME-10).
+  await expect(summary.getByRole("link", { name: /Due this week/ })).toHaveAttribute("href", /due=THIS_WEEK/, {
+    timeout: 20000,
+  });
+
+  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "30 days" }).click();
+  await expect(page).toHaveURL(/period=30d/, { timeout: 20000 });
+  await expect(summary.getByRole("link", { name: /Due in 30 days/ })).toHaveAttribute("href", /dueTo=\d{4}-\d{2}-\d{2}/, {
+    timeout: 20000,
+  });
 });
 
-test("a capped section says so rather than reporting the cap as the total", async ({ page }) => {
-  // The regression this guards: the count was `items.length` on a list capped
-  // at ten, so someone with forty open issues was told they had ten. A number
-  // that is quietly a floor is worse than no number.
+test("a capped list says so rather than reporting the cap as the total", async ({ page }) => {
+  // The regression this guards: the count was `items.length` on a capped list,
+  // so someone with forty open issues was told they had ten. A number that is
+  // quietly a floor is worse than no number.
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
 
-  // A bare "10" / "10+" since the tabs moved into this header.
-  const badge = panel(page, "My work").getByText(/^\d+\+?$/);
-  await expect(badge).toBeVisible({ timeout: 20000 });
-
-  const text = await badge.innerText();
+  const tab = panel(page, "My work").getByRole("link", { name: /Assigned to me/ });
+  await expect(tab).toHaveText(/\d+\+?$/, { timeout: 20000 });
+  const claimed = /(\d+)\+?$/.exec(await tab.innerText())![1]!;
   const shown = await panel(page, "My work").locator('a[href*="/issues/"]').count();
-  const claimed = Number(/^\d+/.exec(text)![0]);
   // Whatever the number is, it is the number of rows actually on screen — and
   // if it carries a "+", there are more behind it.
-  expect(claimed).toBe(shown);
+  expect(Number(claimed)).toBe(shown);
 });
 
 test("a project tile opens that project", async ({ page }) => {
@@ -170,7 +191,7 @@ test("looking at the Projects page does not count as opening them", async ({ pag
   }
 });
 
-test("the project strip shows at most four cards", async ({ page }) => {
+test("the project list shows at most four projects", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
   const cards = (await projectStrip(page)).locator('a[href^="/projects/"][href$="/issues"]');
