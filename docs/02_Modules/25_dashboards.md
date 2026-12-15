@@ -1,7 +1,7 @@
 # 25 — Dashboards
 
-- **Status:** v1.0 — V2 module
-- **ADR:** `docs/11_ADR/0044-dashboards.md`
+- **Status:** v2.0 — V2 module (Stitch 17, 2026-12-16)
+- **ADR:** `docs/11_ADR/0044-dashboards.md`, amended by `0072-dashboards-stitch-17.md`
 - **Depends on:** 22_saved_views (cross-project query, sharing model),
   24_custom_fields (filter predicates), ADR-0036 (chart kit)
 
@@ -30,6 +30,7 @@ scheduled digests, not free pixel layout.
 | BR-10 | `LIST` widgets return at most 10 rows; `BREAKDOWN` at most 12 groups, with the remainder collapsed into "Other" so a 200-assignee org does not render 200 bars. |
 | BR-11 | Deleting is a soft delete, like everything else. |
 | BR-12 | A stored widget filter that fails validation yields an empty filter and a visible warning on that widget — the dashboard still opens (same posture as ADR-0040 BR-8). |
+| BR-13 | **A LIST card can choose its order** (ADR-0072 §1): any of the saved-view sorts, stored in `sort`; null is "Recently updated", the order before it existed. A LIST card on a saved view uses **the view's** sort, read live like its filter. `sort` on any other card is ignored and not stored. The footer names the order ("oldest first"). |
 
 ## 3. Database
 
@@ -62,11 +63,17 @@ model DashboardWidget {
   filter      Json
   savedViewId String?
   breakdownBy DashboardBreakdownBy?
+  /// LIST with an inline filter only (BR-13); null = recently updated.
+  sort        SavedViewSort?
   @@index([dashboardId])
 }
 ```
 
 No new issue columns — a widget is a query, not a stored result.
+
+Migration `20261216180000_dashboard_widget_sort` adds `sort` (ADR-0072). List
+rows carry the issue's `createdAt` for their age, and assignee slices and
+owners carry `avatarUrl` — read from existing columns.
 
 ## 4. API
 
@@ -82,28 +89,44 @@ No new issue columns — a widget is a query, not a stored result.
 
 ## 5. UI
 
-Route `/dashboards`, sidebar entry for everyone.
+Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
+17b–17e (ADR-0072; departures UI-64).
 
-- **Rail** — the caller's dashboards and shared ones, same shape as the
-  saved-view rail. `?d=<id>` is resolved server-side, so a dashboard is a link.
+- **Rail** — a card: MY DASHBOARDS, then SHARED with the owner's avatar and
+  name under each, then "+ New dashboard". `?d=<id>` is resolved server-side,
+  so a dashboard is a link.
+- **Header** — a tile icon, the name, "Shared with everyone" or "Private",
+  "Owned by you" or "Owned by Name", and an **Edit** switch on the right
+  (owners and org admins only).
 - **Grid** — 3 columns, widgets reflowing to one below `lg`. Every row has the
-  same fixed height, growing with the screen's height (05_UI §Fixed-size
-  panels); a list or breakdown longer than its card scrolls inside it, so one
-  long widget never stretches its row.
-- **Edit mode** — one toggle, ClickUp's model. Off, the page is just the numbers;
-  on, each card grows a drag grip and an edit pencil, and the delete/rename
-  controls appear. Reordering saves immediately and refetches nothing — widget
-  ids survive a save, so the data already on screen stays correct.
-- **Widget card** — title, the value/chart/list, and a footer stating what it is
-  counting and over how many projects ("this filter · 3 projects"), because a
-  number without its definition is the thing that makes dashboards untrustworthy
-  — and on a shared dashboard two people legitimately see different numbers.
-- **Add / edit card** — one dialog: type, title, size, dimension for a
-  breakdown, and the source as an explicit either/or — build a filter here, or
-  point at a saved view. Removing a card lives in the same dialog.
+  same fixed height (05_UI §Fixed-size panels); a list or breakdown longer
+  than its card scrolls inside it, so one long widget never stretches its row.
+- **Number card** — a tinted icon tile chosen from what the filter is about
+  (a bug for type = Bug, a calendar for due dates, a person for assignee) and
+  the number in large type.
+- **Breakdown card** — the total top right ("217 issues"); per group a label
+  and count above a bar; status and priority bars take those colours; an
+  assignee row leads with the avatar.
+- **List card** — type icon, key, title and the issue's age ("41d").
+- **Footer** — every card says what it counts and over how many projects
+  ("type = Bug · not Done · 3 projects", "type = Bug · oldest first · 3
+  projects"), or names its saved view — because a number without its
+  definition is the thing that makes dashboards untrustworthy, and on a
+  shared dashboard two people legitimately see different numbers.
+- **Edit mode** — one switch, ClickUp's model. Off, the page is just the
+  numbers; on, each card gets a dashed outline, a drag grip and a pencil, a
+  dashed "+ Add widget" tile ends the grid, and the header says "7 of 12
+  widgets". Reordering saves immediately and refetches nothing — widget ids
+  survive a save, so the data already on screen stays correct.
+- **Add / edit card** — one dialog: Number · Breakdown · List, Title, Small ·
+  Medium · Large ("Medium = 2 of 3 columns"), Break down by for a breakdown,
+  Sort for a list with its own filter (BR-13), and the source as two cards —
+  Build a filter, or Use a saved view ("Stays in sync when the view
+  changes"). "7 of 12 cards on this dashboard". Remove card lives here.
 - **Empty dashboard** — an empty state with the add action, not a blank grid.
-- **Read-only** — a shared dashboard someone else owns shows no Edit and no Add;
-  `canEdit` comes from the server, and the service re-checks it anyway.
+- **Read-only** — a shared dashboard someone else owns shows no Edit and no
+  Add; `canEdit` comes from the server, and the service re-checks it anyway.
+  A card whose saved view the viewer cannot see says "Unavailable" (BR-5).
 
 ## 6. Acceptance Criteria
 
@@ -117,13 +140,16 @@ Route `/dashboards`, sidebar entry for everyone.
 6. A 13th widget is a 422.
 7. A non-owner cannot PATCH or DELETE a shared dashboard (403).
 8. Reordering persists and survives a reload.
+9. A LIST card set to "Oldest first" lists the oldest-created issues first and
+   says so in its footer; on a saved view it follows the view's sort (BR-13).
 
 ## 7. Validation
 
 `createDashboardSchema` — name 1–80, visibility enum.
 `widgetSchema` — title 1–60; type enum; width enum; `filter` the shared
 `issueFilterSchema`; `savedViewId` optional; `breakdownBy` required when
-type is `BREAKDOWN` and refused otherwise.
+type is `BREAKDOWN` and refused otherwise. `sort` optional, one of the saved-view sorts;
+kept only for a `LIST` with an inline filter (BR-13).
 
 ## 8. Future Scope
 

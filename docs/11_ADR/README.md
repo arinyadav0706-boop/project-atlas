@@ -78,3 +78,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0069](0069-issues-workspace-view-panel.md) | The Stitch 13 Issues workspace: view panel, view counts, people picker (amends 0040) | Accepted |
 | [0070](0070-timeline-epic-groups-and-totals.md) | The Stitch 14 Timeline: epic groups, true totals, the tray as a table (amends 0047) | Accepted |
 | [0071](0071-calendar-stitch-15.md) | The Stitch 15 Calendar: one header line, a true Unscheduled total, start-only issues (amends 0048) | Accepted |
+| [0072](0072-dashboards-stitch-17.md) | The Stitch 17 Dashboards: list sort (migration), issue age, avatars (amends 0044) | Accepted |

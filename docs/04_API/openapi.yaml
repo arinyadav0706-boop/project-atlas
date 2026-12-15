@@ -3505,10 +3505,11 @@ components:
         visibility: { type: string, enum: [PRIVATE, SHARED] }
         owner:
           type: object
-          required: [id, name]
+          required: [id, name, avatarUrl]
           properties:
             id: { type: string }
             name: { type: string }
+            avatarUrl: { type: string, nullable: true, description: "Shown beside a shared dashboard (ADR-0072)." }
         canEdit:
           type: boolean
           description: Caller owns it, or is an org admin (BR-2).
@@ -3523,10 +3524,11 @@ components:
         visibility: { type: string, enum: [PRIVATE, SHARED] }
         owner:
           type: object
-          required: [id, name]
+          required: [id, name, avatarUrl]
           properties:
             id: { type: string }
             name: { type: string }
+            avatarUrl: { type: string, nullable: true, description: "Shown beside a shared dashboard (ADR-0072)." }
         canEdit: { type: boolean }
         widgets: { type: array, items: { $ref: "#/components/schemas/DashboardWidgetDto" } }
 
@@ -3553,6 +3555,14 @@ components:
           nullable: true
           enum: [STATUS, PRIORITY, TYPE, ASSIGNEE]
           description: Required for BREAKDOWN, refused otherwise.
+        sort:
+          type: string
+          nullable: true
+          enum: [UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC]
+          description: >
+            LIST with an inline filter only (25_dashboards BR-13); null means
+            recently updated. A LIST on a saved view uses the view's sort.
+            Ignored — and not stored — for any other widget.
 
     DashboardWidgetDto:
       allOf:
@@ -3597,9 +3607,10 @@ components:
               key: { type: string }
               label: { type: string }
               count: { type: integer }
+              avatarUrl: { type: string, nullable: true, description: "By assignee only — the person's avatar (ADR-0072)." }
         items:
           type: array
-          description: "kind=list. At most 10 rows (BR-10)."
+          description: "kind=list. At most 10 rows (BR-10), in the widget's sort (BR-13); each carries createdAt for its age."
           items: { $ref: "#/components/schemas/Issue" }
         total: { type: integer, description: "kind=breakdown|list — everything matching, not just what is shown." }
         reason: { type: string, description: "kind=unavailable — why, in words a reader can act on." }
