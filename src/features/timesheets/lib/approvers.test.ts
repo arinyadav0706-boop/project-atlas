@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coveredProjectIds, planApprovers, type ApproverInputs } from "./approvers";
+import { actionableSlots, coveredProjectIds, planApprovers, type ApproverInputs, type RoundSlot } from "./approvers";
 
 // ADR-0059 §6.3 / 37_timesheets BR-29, BR-30 — and above all: nobody ever
 // approves their own lines.
@@ -99,5 +99,50 @@ describe("functional manager (Q2)", () => {
     expect(slots({ ...base, relations: ["FUNCTIONAL"], functionalManagerId: null })).toEqual([
       ["FUNCTIONAL", null, "admin", "FUNCTIONAL"],
     ]);
+  });
+});
+
+describe("actionableSlots (ADR-0067 §5: one rule for approve, return and the queue)", () => {
+  const slot = (id: string, approverId: string, extra: Partial<RoundSlot> = {}): RoundSlot => ({
+    id,
+    approverId,
+    fallbackFrom: null,
+    sequence: 0,
+    status: "PENDING",
+    ...extra,
+  });
+  const who = (actorId: string, isAdmin = false, admins: string[] = []) => ({
+    actorId,
+    ownerId: "owner",
+    isAdmin,
+    adminIds: new Set(admins),
+  });
+
+  it("gives an approver their own pending slots only", () => {
+    const round = [slot("a", "mgr"), slot("b", "lead", { sequence: 1 }), slot("c", "mgr", { status: "APPROVED" })];
+    expect(actionableSlots(round, who("mgr"), "PARALLEL").map((s) => s.id)).toEqual(["a"]);
+  });
+
+  it("never gives the owner anything, even an admin owner", () => {
+    expect(actionableSlots([slot("a", "owner")], { ...who("owner", true, ["owner"]) }, "PARALLEL")).toEqual([]);
+  });
+
+  it("lets any admin decide a slot an admin holds as a stand-in, but not a person's own slot", () => {
+    const round = [
+      slot("stand-in", "admin1", { fallbackFrom: "REPORTING" }),
+      slot("own", "admin1", { sequence: 1 }),
+    ];
+    expect(actionableSlots(round, who("admin2", true, ["admin1", "admin2"]), "PARALLEL").map((s) => s.id)).toEqual([
+      "stand-in",
+    ]);
+    // A non-admin never inherits stand-in slots.
+    expect(actionableSlots(round, who("member", false, ["admin1"]), "PARALLEL")).toEqual([]);
+  });
+
+  it("in SEQUENTIAL mode waits until every earlier slot is decided", () => {
+    const round = [slot("first", "mgr"), slot("second", "lead", { sequence: 1 })];
+    expect(actionableSlots(round, who("lead"), "SEQUENTIAL")).toEqual([]);
+    const later = [slot("first", "mgr", { status: "APPROVED" }), slot("second", "lead", { sequence: 1 })];
+    expect(actionableSlots(later, who("lead"), "SEQUENTIAL").map((s) => s.id)).toEqual(["second"]);
   });
 });

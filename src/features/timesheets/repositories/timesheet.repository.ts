@@ -585,6 +585,137 @@ export const TimesheetRepository = {
     });
   },
 
+  /**
+   * ADR-0067 §5: decide `slotIds` and, when that completes the round, approve
+   * the sheet — all or nothing. The slots must still be PENDING and the sheet
+   * still SUBMITTED in `round` at `version`; otherwise nothing is written and
+   * the caller hears CONFLICT. (Before this, a version conflict after the
+   * slot write left a week half-decided.)
+   */
+  async approveSlots(input: {
+    timesheetId: string;
+    round: number;
+    version: number;
+    slotIds: string[];
+    comment: string | null;
+    deciderId: string;
+    lockOnApproval: boolean;
+  }): Promise<"CONFLICT" | "SLOT_APPROVED" | "APPROVED"> {
+    const conflict = new Error("timesheet-approval-conflict");
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const now = new Date();
+        const decided = await tx.timesheetApproval.updateMany({
+          where: { id: { in: input.slotIds }, timesheetId: input.timesheetId, round: input.round, status: "PENDING" },
+          data: { status: "APPROVED", decidedAt: now, comment: input.comment, approverId: input.deciderId },
+        });
+        if (decided.count !== input.slotIds.length) throw conflict;
+        const open = await tx.timesheetApproval.count({
+          where: { timesheetId: input.timesheetId, round: input.round, status: { in: ["PENDING", "RETURNED"] } },
+        });
+        if (open > 0) {
+          // Still waiting on others: the sheet must not have moved meanwhile.
+          const still = await tx.timesheet.count({
+            where: { id: input.timesheetId, round: input.round, status: "SUBMITTED", deletedAt: null },
+          });
+          if (still !== 1) throw conflict;
+          return "SLOT_APPROVED" as const;
+        }
+        const sheet = await tx.timesheet.updateMany({
+          where: {
+            id: input.timesheetId,
+            version: input.version,
+            round: input.round,
+            status: "SUBMITTED",
+            deletedAt: null,
+          },
+          data: {
+            status: "APPROVED",
+            approvedAt: now,
+            lockedAt: input.lockOnApproval ? now : null,
+            updatedBy: input.deciderId,
+            version: { increment: 1 },
+          },
+        });
+        if (sheet.count !== 1) throw conflict;
+        return "APPROVED" as const;
+      });
+    } catch (error) {
+      if (error === conflict) return "CONFLICT";
+      throw error;
+    }
+  },
+
+  // ── The approvals queue (ADR-0067 §5): two reads, never one per sheet ──────
+
+  /** Sheets with a PENDING slot held by `approverIds`, still SUBMITTED. */
+  async queueCandidates(input: {
+    organizationId: string;
+    ownApproverId: string;
+    standInAdminIds: string[];
+    take: number;
+  }) {
+    const slots = await prisma.timesheetApproval.findMany({
+      where: {
+        status: "PENDING",
+        timesheet: { organizationId: input.organizationId, status: "SUBMITTED", deletedAt: null },
+        OR: [
+          { approverId: input.ownApproverId },
+          ...(input.standInAdminIds.length
+            ? [{ approverId: { in: input.standInAdminIds }, fallbackFrom: { not: null } }]
+            : []),
+        ],
+      },
+      select: { timesheetId: true },
+      distinct: ["timesheetId"],
+      take: input.take,
+    });
+    if (slots.length === 0) return [];
+    return prisma.timesheet.findMany({
+      where: { id: { in: slots.map((s) => s.timesheetId) } },
+      select: {
+        ...sheetSelect,
+        user: { select: { id: true, name: true, avatarUrl: true } },
+        policy: { select: { approvalMode: true } },
+        approvals: {
+          select: {
+            id: true,
+            round: true,
+            relation: true,
+            projectId: true,
+            approverId: true,
+            fallbackFrom: true,
+            sequence: true,
+            status: true,
+          },
+          orderBy: [{ round: "asc" }, { sequence: "asc" }],
+        },
+      },
+      orderBy: [{ submittedAt: "desc" }, { id: "asc" }],
+    });
+  },
+
+  /** Live logged minutes per sheet, split by the line's project (null = none). */
+  async minutesBySheetAndProject(timesheetIds: string[]) {
+    if (timesheetIds.length === 0) return [];
+    const rows = await prisma.timesheetRow.findMany({
+      where: { timesheetId: { in: timesheetIds }, deletedAt: null },
+      select: { id: true, timesheetId: true, projectId: true, issue: { select: { projectId: true } } },
+    });
+    if (rows.length === 0) return [];
+    const sums = await prisma.workLog.groupBy({
+      by: ["timesheetRowId"],
+      where: { timesheetRowId: { in: rows.map((r) => r.id) }, deletedAt: null },
+      _sum: { minutes: true },
+    });
+    const byRow = new Map(sums.map((x) => [x.timesheetRowId, x._sum.minutes ?? 0]));
+    return rows.map((r) => ({
+      timesheetId: r.timesheetId,
+      projectId: r.issue ? r.issue.projectId : r.projectId,
+      minutes: byRow.get(r.id) ?? 0,
+    }));
+  },
+
   skipPending(timesheetId: string, round: number) {
     return prisma.timesheetApproval.updateMany({
       where: { timesheetId, round, status: "PENDING" },

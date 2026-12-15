@@ -108,3 +108,41 @@ export function coveredProjectIds(
     projectIds: new Set(mine.flatMap((s) => (s.projectId ? [s.projectId] : []))),
   };
 }
+
+export type SlotStatus = "PENDING" | "APPROVED" | "RETURNED" | "SKIPPED";
+
+export interface RoundSlot {
+  id: string;
+  approverId: string;
+  fallbackFrom: Relation | null;
+  sequence: number;
+  status: SlotStatus;
+}
+
+/**
+ * The current round's slots `actorId` can decide now (ADR-0059 §6.3) — the
+ * one rule shared by approve, return and the approvals queue (ADR-0067 §5).
+ *
+ * Their own slots, and for an org admin any slot an admin holds as a
+ * stand-in: "an org admin approves", so any admin may, not only the one picked
+ * at submit, or a week stalls on an admin account nobody watches. Never the
+ * owner. In SEQUENTIAL mode only while every earlier slot is decided.
+ */
+export function actionableSlots<S extends RoundSlot>(
+  round: S[],
+  who: { actorId: string; ownerId: string; isAdmin: boolean; adminIds: ReadonlySet<string> },
+  mode: "PARALLEL" | "SEQUENTIAL",
+): S[] {
+  if (who.actorId === who.ownerId) return [];
+  const pending = round.filter((a) => a.status === "PENDING");
+  const mine = pending.filter(
+    (a) =>
+      a.approverId === who.actorId ||
+      (who.isAdmin && a.fallbackFrom !== null && who.adminIds.has(a.approverId)),
+  );
+  if (mode === "SEQUENTIAL" && mine.length > 0) {
+    const firstPending = Math.min(...pending.map((a) => a.sequence));
+    return mine.filter((a) => a.sequence === firstPending);
+  }
+  return mine;
+}

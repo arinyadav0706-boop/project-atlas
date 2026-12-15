@@ -286,6 +286,82 @@ describe("org-admin stand-in (ADR-0059 §6.3, Q5)", () => {
   });
 });
 
+describe("the approvals queue and bulk approve (ADR-0067 §5, 02_home BR-25)", () => {
+  it("lists only sheets the caller can decide now, with the minutes they may see", async () => {
+    const s = await seed("tq", { relations: ["REPORTING", "PROJECT"] });
+    const issueRow = await TimesheetService.addRow(s.a.ana, s.period, { issueId: s.i1.id });
+    const hrRow = await TimesheetService.addRow(s.a.ana, s.period, { activityId: (await hrActivity(s.org.id)).id });
+    await TimesheetService.saveCell(s.a.ana, s.period, issueRow.id!, s.day, { duration: 90 });
+    await TimesheetService.saveCell(s.a.ana, s.period, hrRow.id!, s.day, { duration: 60 });
+    const sub = await TimesheetService.submit(s.a.ana, s.period, (await TimesheetService.getWeek(s.a.ana, s.period)).version);
+
+    // The project lead sees their project's 90 minutes, never the HR hour.
+    const lead = await TimesheetApprovalService.queue(s.a.lee, 5);
+    expect(lead.total).toBe(1);
+    expect(lead.items[0]).toMatchObject({ timesheetId: sub.id, round: 1, visibleMinutes: 90 });
+    expect(lead.items[0]!.owner.id).toBe(s.ana.id);
+    // The reporting manager approves the whole week.
+    expect((await TimesheetApprovalService.queue(s.a.mgr, 5)).items[0]!.visibleMinutes).toBe(150);
+    // Nobody else: the owner, a colleague, an admin holding no stand-in slot.
+    for (const a of [s.a.ana, s.a.bo, s.a.admin]) {
+      expect(await TimesheetApprovalService.queue(a, 5)).toEqual({ total: 0, items: [] });
+    }
+  });
+
+  it("decides each item on its own and reports a typed outcome", async () => {
+    const s = await seed("tb", { relations: ["REPORTING", "PROJECT"] });
+    const row = await TimesheetService.addRow(s.a.ana, s.period, { issueId: s.i1.id });
+    await TimesheetService.saveCell(s.a.ana, s.period, row.id!, s.day, { duration: 60 });
+    const sub = await TimesheetService.submit(s.a.ana, s.period, (await TimesheetService.getWeek(s.a.ana, s.period)).version);
+    const id = sub.id!;
+
+    // My part done, the manager still to decide.
+    expect(await TimesheetApprovalService.approveMany(s.a.lee, [{ timesheetId: id, round: 1 }])).toEqual({
+      results: [{ timesheetId: id, outcome: "SLOT_APPROVED" }],
+    });
+    // A round the manager never saw is refused, and nothing is written.
+    const stale = await TimesheetApprovalService.approveMany(s.a.mgr, [{ timesheetId: id, round: 2 }]);
+    expect(stale.results[0]!.outcome).toBe("CONFLICT");
+    expect(await prisma.timesheetApproval.count({ where: { timesheetId: id, status: "PENDING" } })).toBe(1);
+    // Someone with no say, and an id that does not exist, read the same.
+    const outsider = await TimesheetApprovalService.approveMany(s.a.bo, [
+      { timesheetId: id, round: 1 },
+      { timesheetId: "missing", round: 1 },
+    ]);
+    expect(outsider.results.map((r) => r.outcome)).toEqual(["NOT_FOUND", "NOT_FOUND"]);
+
+    const done = await TimesheetApprovalService.approveMany(s.a.mgr, [{ timesheetId: id, round: 1 }]);
+    expect(done.results[0]!.outcome).toBe("APPROVED");
+    expect(await prisma.timesheet.findUniqueOrThrow({ where: { id }, select: { status: true } })).toEqual({ status: "APPROVED" });
+    expect(await prisma.auditLog.count({ where: { entityId: id, action: "TIMESHEET_APPROVED" } })).toBe(1);
+    expect(await TimesheetApprovalService.queue(s.a.mgr, 5)).toEqual({ total: 0, items: [] });
+  });
+
+  it("writes nothing when the sheet changed under the decision", async () => {
+    const s = await seed("tv");
+    const row = await TimesheetService.addRow(s.a.ana, s.period, { issueId: s.i1.id });
+    await TimesheetService.saveCell(s.a.ana, s.period, row.id!, s.day, { duration: 60 });
+    const sub = await TimesheetService.submit(s.a.ana, s.period, (await TimesheetService.getWeek(s.a.ana, s.period)).version);
+    const before = await prisma.timesheet.findUniqueOrThrow({ where: { id: sub.id! }, select: { version: true, round: true } });
+    // The version check fails inside the transaction, so the slot must stay PENDING too.
+    const { TimesheetRepository } = await import("@/features/timesheets/repositories/timesheet.repository");
+    const slot = await prisma.timesheetApproval.findFirstOrThrow({ where: { timesheetId: sub.id! } });
+    const outcome = await TimesheetRepository.approveSlots({
+      timesheetId: sub.id!,
+      round: before.round,
+      version: before.version + 1,
+      slotIds: [slot.id],
+      comment: null,
+      deciderId: s.mgr.id,
+      lockOnApproval: true,
+    });
+    expect(outcome).toBe("CONFLICT");
+    expect(await prisma.timesheetApproval.findUniqueOrThrow({ where: { id: slot.id }, select: { status: true } })).toEqual({
+      status: "PENDING",
+    });
+  });
+});
+
 describe("unlock week (BR-34, Q13)", () => {
   it("needs an org admin and a reason, notifies the owner, and sends an edited week back for approval", async () => {
     const s = await seed("tg");

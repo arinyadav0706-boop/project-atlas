@@ -80,6 +80,22 @@ export const submitSchema = z.object({ expectedVersion: version });
 
 export const approveSchema = z.object({ comment: z.string().trim().max(1000).optional() });
 
+// ADR-0067 §5: bulk approve. Each item names the round the approver saw.
+export const approveManySchema = z.object({
+  items: z
+    .array(z.object({ timesheetId: z.string().min(1).max(64), round: z.number().int().min(1) }))
+    .min(1)
+    .max(50)
+    .refine((items) => new Set(items.map((i) => i.timesheetId)).size === items.length, {
+      message: "Each timesheet can be listed once.",
+    }),
+});
+export type ApproveManyInput = z.infer<typeof approveManySchema>;
+
+export const approvalQueueQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(5),
+});
+
 export const returnSchema = z.object({
   rows: z
     .array(z.object({ rowId: id, reason: z.string().trim().min(1, "Give a reason.").max(500) }))

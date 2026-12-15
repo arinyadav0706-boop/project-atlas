@@ -73,6 +73,26 @@ export interface TimesheetApprovalDto {
   comment: string | null;
 }
 
+/** The approver's queue (ADR-0067 §5, 02_home BR-25). */
+export interface TimesheetApprovalQueueItemDto {
+  timesheetId: string;
+  /** Send it back with a bulk approve, so a resubmitted week is never approved unseen. */
+  round: number;
+  owner: { id: string; name: string; avatarUrl: string | null };
+  periodStart: string;
+  periodLabel: string;
+  /** The whole week, or only the caller's projects' lines for a PROJECT-only approver. */
+  visibleMinutes: number;
+  submittedAt: string | null;
+}
+
+export interface TimesheetApprovalQueueDto {
+  total: number;
+  items: TimesheetApprovalQueueItemDto[];
+}
+
+export type ApprovalOutcome = "APPROVED" | "SLOT_APPROVED" | "CONFLICT" | "NOT_FOUND";
+
 export interface TimesheetTotalsDto {
   loggedMinutes: number;
   expectedMinutes: number;

@@ -4,13 +4,18 @@ import {
 } from "@/features/timesheets/repositories/timesheet.repository";
 import { buildWeek, isLocked, periodFor } from "@/features/timesheets/services/timesheet-week";
 import { ensureOrgDefaults } from "@/features/timesheets/services/timesheet.service";
-import { coveredProjectIds } from "@/features/timesheets/lib/approvers";
+import { actionableSlots as actionableFor, coveredProjectIds } from "@/features/timesheets/lib/approvers";
 import { toIsoDate, todayIn } from "@/features/timesheets/lib/period";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
-import type { TimesheetApprovalDto, TimesheetWeekDto } from "@/features/timesheets/types/timesheet.types";
+import type {
+  ApprovalOutcome,
+  TimesheetApprovalDto,
+  TimesheetApprovalQueueDto,
+  TimesheetWeekDto,
+} from "@/features/timesheets/types/timesheet.types";
 import type { ReturnInput } from "@/features/timesheets/validation/timesheet.schemas";
 
 // The approver's and the admin's side of the lifecycle (ADR-0059 §4, §6.3,
@@ -48,29 +53,86 @@ async function context(sheet: TimesheetRecord) {
   };
 }
 
-// The current round's slots belonging to this approver that can act now:
-// all of them in PARALLEL mode; in SEQUENTIAL mode only while every earlier
-// slot of the round is decided.
-// The current round's slots this actor can act on now. Their own slots — and,
-// for an org admin, any slot an admin holds as a stand-in (ADR-0059 §6.3: "an
-// org admin approves", so any admin may, not only the one picked at submit;
-// otherwise a week can stall on an admin account nobody watches). Never the
-// owner. In SEQUENTIAL mode only while every earlier slot is decided.
+// The current round's slots this actor can act on now — the shared rule in
+// lib/approvers (ADR-0067 §5), fed from the database.
 async function actionableSlots(sheet: TimesheetRecord, actor: Actor, mode: "PARALLEL" | "SEQUENTIAL") {
   const round = await TimesheetRepository.approvals(sheet.id, sheet.round);
-  const pending = round.filter((a) => a.status === "PENDING");
+  const isAdmin = actor.orgRole === "ADMIN";
   const adminIds =
-    actor.orgRole === "ADMIN" && actor.userId !== sheet.userId
+    isAdmin && actor.userId !== sheet.userId
       ? new Set(await TimesheetRepository.orgAdminIds(sheet.organizationId))
       : new Set<string>();
-  const mine = pending.filter(
-    (a) => a.approverId === actor.userId || (a.fallbackFrom !== null && adminIds.has(a.approverId)),
-  );
-  if (mode === "SEQUENTIAL") {
-    const firstPending = Math.min(...pending.map((a) => a.sequence));
-    return { round, mine: mine.filter((a) => a.sequence === firstPending) };
-  }
+  const mine = actionableFor(round, { actorId: actor.userId, ownerId: sheet.userId, isAdmin, adminIds }, mode);
   return { round, mine };
+}
+
+// The queue reads at most this many sheets; Home shows a handful and bulk
+// approve takes 50 at a time, so this only bounds a pathological backlog.
+const QUEUE_CANDIDATES = 500;
+const QUEUE_MAX = 50;
+
+/**
+ * ADR-0067 §5: the single decision path behind approve and bulk approve.
+ * Checks (in order) that the caller may see the sheet, that it is still in
+ * `expectedRound` when one is given, and that they hold an actionable slot;
+ * then decides and, if the round is complete, approves — in one transaction.
+ * Audit rows and the owner's notification follow only what committed.
+ */
+async function decideApproval(
+  actor: Actor,
+  timesheetId: string,
+  opts: { comment?: string; expectedRound?: number },
+): Promise<{ sheet: TimesheetRecord; outcome: "APPROVED" | "SLOT_APPROVED" }> {
+  const sheet = await loadSheet(actor, timesheetId);
+  await requireDecider(actor, sheet);
+  const { policy } = await context(sheet);
+  if (sheet.status !== "SUBMITTED") throw new ConflictError("This timesheet is not waiting for approval.");
+  if (opts.expectedRound !== undefined && sheet.round !== opts.expectedRound) {
+    throw new ConflictError("This timesheet was resubmitted since you opened it — refresh and try again.");
+  }
+  const { round, mine } = await actionableSlots(sheet, actor, policy.approvalMode);
+  if (mine.length === 0) {
+    if (round.some((a) => a.approverId === actor.userId)) {
+      throw new ConflictError("You have already decided, or it is not your turn yet.");
+    }
+    throw new NotFoundError("Timesheet not found.");
+  }
+  const outcome = await TimesheetRepository.approveSlots({
+    timesheetId: sheet.id,
+    round: sheet.round,
+    version: sheet.version,
+    slotIds: mine.map((a) => a.id),
+    comment: opts.comment?.trim() || null,
+    deciderId: actor.userId,
+    lockOnApproval: policy.autoLockOnApproval,
+  });
+  if (outcome === "CONFLICT") {
+    throw new ConflictError("This timesheet changed since you opened it — refresh and try again.");
+  }
+  await AuditLogService.record({
+    organizationId: actor.organizationId,
+    actorId: actor.userId,
+    action: "TIMESHEET_APPROVAL_DECIDED",
+    entityType: "Timesheet",
+    entityId: sheet.id,
+    afterData: { round: sheet.round, decision: "APPROVED", slots: mine.map((a) => a.relation) },
+  });
+  if (outcome === "APPROVED") {
+    await AuditLogService.record({
+      organizationId: actor.organizationId,
+      actorId: actor.userId,
+      action: "TIMESHEET_APPROVED",
+      entityType: "Timesheet",
+      entityId: sheet.id,
+      afterData: { round: sheet.round, locked: policy.autoLockOnApproval },
+    });
+    await NotificationService.timesheetApproved(actor, {
+      timesheetId: sheet.id,
+      ownerId: sheet.userId,
+      periodLabel: periodLabel(sheet),
+    });
+  }
+  return { sheet, outcome };
 }
 
 // BR-32: before anything about the week's state is said, the caller must be
@@ -154,53 +216,74 @@ export const TimesheetApprovalService = {
 
   // BR-30a: approved when every slot of the current round is approved.
   async approve(actor: Actor, timesheetId: string, comment?: string): Promise<TimesheetWeekDto> {
-    const sheet = await loadSheet(actor, timesheetId);
-    await requireDecider(actor, sheet);
-    const { policy } = await context(sheet);
-    if (sheet.status !== "SUBMITTED") throw new ConflictError("This timesheet is not waiting for approval.");
-    const { round, mine } = await actionableSlots(sheet, actor, policy.approvalMode);
-    if (mine.length === 0) {
-      if (round.some((a) => a.approverId === actor.userId)) {
-        throw new ConflictError("You have already decided, or it is not your turn yet.");
-      }
-      throw new NotFoundError("Timesheet not found.");
-    }
-    await TimesheetRepository.decide(mine.map((a) => a.id), "APPROVED", comment?.trim() || null, actor.userId);
-
-    const after = await TimesheetRepository.approvals(sheet.id, sheet.round);
-    const done = after.every((a) => a.status === "APPROVED" || a.status === "SKIPPED");
-    await AuditLogService.record({
-      organizationId: actor.organizationId,
-      actorId: actor.userId,
-      action: "TIMESHEET_APPROVAL_DECIDED",
-      entityType: "Timesheet",
-      entityId: sheet.id,
-      afterData: { round: sheet.round, decision: "APPROVED", slots: mine.map((a) => a.relation) },
-    });
-    if (done) {
-      const now = new Date();
-      const ok = await TimesheetRepository.updateSheetIfVersion(sheet.id, sheet.version, {
-        status: "APPROVED",
-        approvedAt: now,
-        lockedAt: policy.autoLockOnApproval ? now : null,
-        updatedBy: actor.userId,
-      });
-      if (!ok) throw new ConflictError("This timesheet changed since you opened it — refresh and try again.");
-      await AuditLogService.record({
-        organizationId: actor.organizationId,
-        actorId: actor.userId,
-        action: "TIMESHEET_APPROVED",
-        entityType: "Timesheet",
-        entityId: sheet.id,
-        afterData: { round: sheet.round, locked: policy.autoLockOnApproval },
-      });
-      await NotificationService.timesheetApproved(actor, {
-        timesheetId: sheet.id,
-        ownerId: sheet.userId,
-        periodLabel: periodLabel(sheet),
-      });
-    }
+    const { sheet } = await decideApproval(actor, timesheetId, { comment });
     return weekForViewer(actor, sheet);
+  },
+
+  /**
+   * GET /timesheets/approvals (ADR-0067 §5, 02_home BR-25): the sheets in
+   * which the caller holds a slot they can decide now, newest submission
+   * first. Each row carries the minutes the caller may see — a PROJECT-only
+   * approver sees their projects' lines only (BR-31), as in weekForViewer.
+   */
+  async queue(actor: Actor, limit: number): Promise<TimesheetApprovalQueueDto> {
+    const take = Math.min(Math.max(1, Math.floor(limit)), QUEUE_MAX);
+    const isAdmin = actor.orgRole === "ADMIN";
+    const adminIds = isAdmin ? new Set(await TimesheetRepository.orgAdminIds(actor.organizationId)) : new Set<string>();
+    const candidates = await TimesheetRepository.queueCandidates({
+      organizationId: actor.organizationId,
+      ownApproverId: actor.userId,
+      standInAdminIds: [...adminIds],
+      take: QUEUE_CANDIDATES,
+    });
+    const actionable = candidates.filter((sheet) => {
+      const round = sheet.approvals.filter((a) => a.round === sheet.round);
+      const who = { actorId: actor.userId, ownerId: sheet.userId, isAdmin, adminIds };
+      return actionableFor(round, who, sheet.policy.approvalMode).length > 0;
+    });
+    const shown = actionable.slice(0, take);
+    const minutes = await TimesheetRepository.minutesBySheetAndProject(shown.map((s) => s.id));
+    const items = shown.map((sheet) => {
+      const cover = isAdmin ? null : coveredProjectIds(sheet.approvals, actor.userId);
+      const visible = minutes
+        .filter((m) => m.timesheetId === sheet.id)
+        .filter((m) => !cover || cover.wholeWeek || (m.projectId !== null && cover.projectIds.has(m.projectId)))
+        .reduce((sum, m) => sum + m.minutes, 0);
+      return {
+        timesheetId: sheet.id,
+        round: sheet.round,
+        owner: sheet.user,
+        periodStart: toIsoDate(sheet.periodStart),
+        periodLabel: periodLabel(sheet),
+        visibleMinutes: visible,
+        submittedAt: sheet.submittedAt?.toISOString() ?? null,
+      };
+    });
+    return { total: actionable.length, items };
+  },
+
+  /**
+   * POST /timesheets/approvals/approve (ADR-0067 §5): one decision per item,
+   * one after another, each through decideApproval. A failure is reported
+   * for its item and never stops the rest; "not found" and "not yours to
+   * see" read the same.
+   */
+  async approveMany(
+    actor: Actor,
+    items: { timesheetId: string; round: number }[],
+  ): Promise<{ results: { timesheetId: string; outcome: ApprovalOutcome }[] }> {
+    const results: { timesheetId: string; outcome: ApprovalOutcome }[] = [];
+    for (const item of items) {
+      try {
+        const { outcome } = await decideApproval(actor, item.timesheetId, { expectedRound: item.round });
+        results.push({ timesheetId: item.timesheetId, outcome });
+      } catch (error) {
+        if (error instanceof NotFoundError) results.push({ timesheetId: item.timesheetId, outcome: "NOT_FOUND" });
+        else if (error instanceof ConflictError) results.push({ timesheetId: item.timesheetId, outcome: "CONFLICT" });
+        else throw error;
+      }
+    }
+    return { results };
   },
 
   // BR-26: return specific lines with a reason. Ends the round: the other
