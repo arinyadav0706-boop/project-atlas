@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -60,7 +60,7 @@ export function CreateSubtaskDialog({
   initialTitle?: string;
   onCreated?: () => void;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<IssuePriorityDto>("MEDIUM");
@@ -104,7 +104,7 @@ export function CreateSubtaskDialog({
       });
       onOpenChange(false);
       onCreated?.();
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't create the subtask.");
     } finally {

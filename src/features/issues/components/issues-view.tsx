@@ -431,8 +431,6 @@ export function IssuesView({
                   return (
                     <IssueGroup
                       key={key}
-                      projectId={projectId}
-                      listSearch={issueListSearch(query)}
                       status={status}
                       state={state}
                       last={index === shown.length - 1}

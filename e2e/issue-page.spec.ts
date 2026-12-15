@@ -1,8 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
-// The issue page (Stitch 11, 04_issues BR-13 to BR-15). Kavya is LEAD of any
+// The issue page and drawer (Stitch 10, 11, 04_issues BR-13 to BR-15). Kavya is LEAD of any
 // project she creates.
 
 async function seed(page: Page, projectId: string, titles: string[]) {
@@ -29,7 +30,8 @@ test("the arrows walk the list it was opened from; an edit shows in Activity", a
 
   // BR-14: opened from a filtered, sorted list, the arrows walk that list.
   await page.goto(`/projects/${projectId}/issues?search=Walk&group=none&sort=KEY_ASC`);
-  await page.getByRole("link", { name: `Walk A ${stamp}` }).click();
+  // Through the drawer, whose "Open full page" takes the list's query along.
+  await openIssuePage(page, `Walk A ${stamp}`);
   await page.waitForURL(/\/issues\/[^?]+\?.*search=Walk/);
   await expect(
     page.getByRole("heading", { level: 1, name: `Walk A ${stamp}` }),
@@ -73,4 +75,51 @@ test("the arrows walk the list it was opened from; an edit shows in Activity", a
   ).toBeVisible({
     timeout: 15000,
   });
+});
+
+test("the drawer opens from the list, saves an edit, closes with Esc and reopens on reload", async ({
+  page,
+}) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const projectId = await createProject(page, `Drawer ${stamp}`);
+  await seed(page, projectId, [`Drawer A ${stamp}`]);
+
+  await page.goto(`/projects/${projectId}/issues`);
+  await page.getByRole("link", { name: `Drawer A ${stamp}` }).click();
+  await page.waitForURL(/\/issues\?.*issue=/);
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("heading", { name: `Drawer A ${stamp}` })).toBeVisible({
+    timeout: 15000,
+  });
+
+  // The pill row edits the issue; the drawer and the list behind both update.
+  await drawer.getByRole("button", { name: "Change priority" }).click();
+  await page.getByRole("menuitem", { name: "Highest" }).click();
+  await expect(drawer.getByRole("button", { name: "Change priority" })).toHaveText(
+    /Highest/,
+    { timeout: 15000 },
+  );
+
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(page).not.toHaveURL(/issue=/);
+
+  // Esc went Back, so the drawer's URL is the next history entry: Forward
+  // reopens it, and so does a reload.
+  await page.goForward();
+  await expect(
+    page.getByRole("dialog").getByRole("tab", { name: "Details" }),
+  ).toBeVisible({
+    timeout: 15000,
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("dialog").getByRole("tab", { name: "Details" }),
+  ).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Change priority" }),
+  ).toHaveText(/Highest/);
 });

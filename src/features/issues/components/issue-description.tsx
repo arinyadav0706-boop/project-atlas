@@ -8,6 +8,7 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
 import { SectionLabel } from "./detail/detail-ui";
 import { useIssueEdit } from "./detail/issue-edit-lock";
+import { useIssueSurface } from "./detail/issue-surface";
 
 // The description, edited where it is read.
 //
@@ -22,6 +23,9 @@ import { useIssueEdit } from "./detail/issue-edit-lock";
 
 export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   const { locked, run } = useIssueEdit();
+  // Stitch 10 sets the drawer's text a size down from the page's.
+  const text =
+    useIssueSurface() === "drawer" ? "text-[13px] leading-5" : "text-[14px] leading-[22px]";
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(issue.description ?? "");
   const [saving, setSaving] = useState(false);
@@ -138,8 +142,8 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
       <p
         className={
           issue.canEdit
-            ? "-mx-2 cursor-text whitespace-pre-wrap rounded-lg px-2 py-1 text-[14px] leading-[22px] text-foreground-soft transition-colors hover:bg-surface-sunken"
-            : "whitespace-pre-wrap text-[14px] leading-[22px] text-foreground-soft"
+            ? `-mx-2 cursor-text whitespace-pre-wrap rounded-lg px-2 py-1 ${text} text-foreground-soft transition-colors hover:bg-surface-sunken`
+            : `whitespace-pre-wrap ${text} text-foreground-soft`
         }
         onClick={() => issue.canEdit && setEditing(true)}
       >

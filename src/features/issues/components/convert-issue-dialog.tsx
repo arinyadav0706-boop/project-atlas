@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -41,7 +41,7 @@ export function ConvertIssueDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const toSubtask = issue.type !== "SUBTASK";
   const [parentId, setParentId] = useState<string>("");
   const [candidates, setCandidates] = useState<IssueListItemDto[] | null>(null);
@@ -87,7 +87,7 @@ export function ConvertIssueDialog({
       });
       toast.success(toSubtask ? "Converted to a subtask." : "Converted to an issue.");
       onOpenChange(false);
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't convert this issue.");
     } finally {

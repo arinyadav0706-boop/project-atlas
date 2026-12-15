@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { toast } from "@/shared/lib/toast";
 
-// One edit at a time per issue, held until the page has re-rendered with the
+// One edit at a time per issue, held until the page or drawer has re-rendered with the
 // new version. Every edit on the page and drawer is version-checked
 // (ADR-0011) against `issue.version` from the last render; without the lock a
 // second edit made before the refresh lands would carry the old version and
@@ -20,7 +20,7 @@ interface EditLock {
 const LockContext = createContext<EditLock | null>(null);
 
 function useLockState(): EditLock {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [writing, setWriting] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const locked = writing || refreshing;
@@ -32,7 +32,9 @@ function useLockState(): EditLock {
         await write();
         // In a transition, so `refreshing` stays true until the new render,
         // and with it the new version, has committed.
-        startRefresh(() => router.refresh());
+        startRefresh(async () => {
+          await refresh();
+        });
         return true;
       } catch (error) {
         toast.error(error instanceof Error ? error.message : failure);
@@ -41,7 +43,7 @@ function useLockState(): EditLock {
         setWriting(false);
       }
     },
-    [router],
+    [refresh],
   );
 
   return useMemo(() => ({ locked, run }), [locked, run]);

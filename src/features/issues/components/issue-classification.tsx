@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { toast } from "@/shared/lib/toast";
 import { Plus, Tag, Boxes } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -17,7 +17,7 @@ import type {
   ComponentDto,
   ComponentListDto,
 } from "@/features/components/types/component.types";
-import { DetailRow } from "@/features/issues/components/detail/detail-ui";
+import { DetailRow } from "@/features/issues/components/detail/detail-row";
 
 // Labels + components on the issue detail (17_labels.md, 18_components.md).
 // Both are chip lists with an add-dropdown. Labels can be created inline by any
@@ -49,7 +49,7 @@ export function IssueClassification({
   initialComponents: ComponentDto[];
   componentCatalog: ComponentListDto;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [labels, setLabels] = useState<LabelDto[]>(initialLabels);
   const [catalog, setCatalog] = useState<LabelDto[]>(labelCatalog.items);
   const [components, setComponents] = useState<ComponentDto[]>(initialComponents);
@@ -121,7 +121,7 @@ export function IssueClassification({
       setComponents(updated);
       // A newly added component with a lead may have auto-assigned the issue —
       // refresh so the assignee panel reflects it (BR-3).
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't update components.");
     } finally {

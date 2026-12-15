@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "@/shared/lib/toast";
@@ -46,7 +46,7 @@ export function EditIssueDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [submitting, setSubmitting] = useState(false);
   const isSubtask = issue.type === "SUBTASK";
 
@@ -79,7 +79,7 @@ export function EditIssueDialog({
       });
       toast.success("Issue updated");
       onOpenChange(false);
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update the issue.");
     } finally {

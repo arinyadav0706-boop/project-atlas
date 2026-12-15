@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
 // The Create dialog (Stitch 12, 12b, 12c; 04_issues BR-12). Kavya leads any
 // project she creates. Sprint, components and the all-or-nothing write are
@@ -51,7 +52,6 @@ test("top bar Create: a new label inline, Create another, then the error summary
 
   // Both issues carry the label that was made in the dialog.
   await page.goto(`/projects/${projectId}/issues`);
-  await page.getByRole("link", { name: `Second ${tag}` }).click();
-  await page.waitForURL(/\/issues\/.+/);
+  await openIssuePage(page, `Second ${tag}`);
   await expect(page.getByLabel(`Remove label lbl-${tag}`)).toBeVisible({ timeout: 15000 });
 });

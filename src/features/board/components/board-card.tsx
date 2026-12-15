@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/shared/lib/utils";
@@ -13,17 +14,16 @@ import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 // static, read-only card — BR-5). A PointerSensor distance constraint on the
 // board lets a plain click fall through to the issue link instead of dragging.
 export function BoardCard({
-  projectId,
   item,
   canWrite,
   overlay = false,
 }: {
-  projectId: string;
   item: IssueListItemDto;
   canWrite: boolean;
   overlay?: boolean;
 }) {
   const sortable = useSortable({ id: item.id, disabled: !canWrite });
+  const open = useIssueDrawerLink()(item.key);
   const style = {
     transform: CSS.Transform.toString(sortable.transform),
     transition: sortable.transition,
@@ -53,11 +53,15 @@ export function BoardCard({
     >
       <div className="flex items-start justify-between gap-2">
         <Link
-          href={`/projects/${projectId}/issues/${item.id}`}
+          // Opens the drawer over this page (04_issues BR-15).
+          href={open.href}
           // Don't let a click that starts a drag also navigate; and kill the
           // browser's native anchor drag so it can't hijack the dnd gesture.
           draggable={false}
-          onClick={(e) => sortable.isDragging && e.preventDefault()}
+          onClick={(e) => {
+            if (sortable.isDragging) e.preventDefault();
+            else open.onClick(e);
+          }}
           className="line-clamp-2 text-body font-medium text-foreground hover:text-accent focus-visible:outline-none focus-visible:underline"
         >
           {item.title}

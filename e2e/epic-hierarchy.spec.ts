@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
 // Epic hierarchy UX (ADR-0026): create an Epic, associate a Story via the
 // searchable selector, and see the hierarchy on both detail views. Kavya is
@@ -41,8 +42,7 @@ test("create an epic, link a story to it, and see the hierarchy both ways", asyn
 
   // Open the story → its Details show the parent epic (the breadcrumb names
   // it too, so the check is scoped to the card).
-  await page.getByRole("link", { name: storyTitle }).click();
-  await page.waitForURL(/\/issues\/.+/);
+  await openIssuePage(page, storyTitle);
   const details = page.getByRole("region", { name: "Details" });
   await expect(details.getByRole("link", { name: new RegExp(epicTitle, "i") })).toBeVisible({
     timeout: 15000,

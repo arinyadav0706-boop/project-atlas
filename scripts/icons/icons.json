@@ -50,5 +50,10 @@
  "star:fill=1,opsz=24",
  "star:opsz=24",
  "check:wght=700,opsz=24",
- "filter_alt_off:opsz=24"
+ "filter_alt_off:opsz=24",
+ "link:opsz=24",
+ "expand_more:opsz=24",
+ "cached:opsz=24",
+ "event:opsz=24",
+ "open_in_full:opsz=24"
 ]

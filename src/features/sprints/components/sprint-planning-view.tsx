@@ -45,6 +45,7 @@ import {
 import { BacklogItem } from "@/features/backlog/components/backlog-item";
 import { BoardFilterBar } from "@/features/board/components/board-filter-bar";
 import { issueFilterToQuery, isIssueFilterActive } from "@/features/issues/lib/issue-filter-query";
+import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { InlineCreateIssue } from "@/features/backlog/components/inline-create-issue";
 import { IssueTypeIcon } from "@/features/issues/components/issue-meta";
@@ -134,6 +135,14 @@ export function SprintPlanningView({
 
   const [sprintItems, setSprintItems] =
     useState<Record<string, IssueListItemDto[]>>(initialMap);
+  // A refresh after a write brings new sprint items; adjusted during render so
+  // the old ones are never painted. (The backlog list is filtered on the
+  // server by this view's own filter, so it rereads itself instead.)
+  const [seenSprint, setSeenSprint] = useState(initialSprint);
+  if (seenSprint !== initialSprint) {
+    setSeenSprint(initialSprint);
+    setSprintItems(initialMap);
+  }
   const [backlogItems, setBacklogItems] = useState<IssueListItemDto[]>(initialBacklog.items);
   const [nextCursor, setNextCursor] = useState<string | null>(initialBacklog.nextCursor);
   const [activeItem, setActiveItem] = useState<IssueListItemDto | null>(null);
@@ -374,6 +383,14 @@ export function SprintPlanningView({
 
   const onChanged = useCallback(() => router.refresh(), [router]);
 
+  // An edit in the issue drawer: the drawer refreshes the server data (the
+  // sprints); page one of the backlog is reread under the current filter.
+  useIssueChanged(
+    useCallback(() => {
+      void applyFilter(filter);
+    }, [applyFilter, filter]),
+  );
+
   const toggleCollapse = useCallback((id: string) => {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
@@ -530,6 +547,9 @@ export function SprintPlanningView({
 
   return (
     <DndContext
+      // A fixed id: dnd-kit numbers its aria ids from a module counter, which
+      // differs between the server render and the client and fails hydration.
+      id="backlog-dnd"
       sensors={sensors}
       collisionDetection={collisionDetection}
       onDragStart={onDragStart}
@@ -553,7 +573,6 @@ export function SprintPlanningView({
             <SprintSection
               key={sprint.id}
               sprint={sprint}
-              projectId={projectId}
               items={sprintItems[sprint.id] ?? []}
               canWrite={canWrite}
               canManage={canManage}
@@ -645,7 +664,6 @@ export function SprintPlanningView({
                 group={g}
                 collapsed={collapsedGroups.has(g.listId)}
                 onToggle={() => toggleCollapse(g.listId)}
-                projectId={projectId}
                 canWrite={backlogDraggable}
                 renderLeading={rowLeading}
                 renderTrailing={(item) => rowMenu(item, null)}
@@ -655,7 +673,6 @@ export function SprintPlanningView({
         ) : (
           <DroppableList
             listId={BACKLOG_LIST}
-            projectId={projectId}
             items={backlogItems}
             canWrite={backlogDraggable}
             emptyText="The backlog is empty — new issues land here until they're scheduled."
@@ -710,7 +727,7 @@ export function SprintPlanningView({
 
       <DragOverlay>
         {activeItem && (
-          <BacklogItem projectId={projectId} item={activeItem} canWrite={canWrite} overlay />
+          <BacklogItem item={activeItem} canWrite={canWrite} overlay />
         )}
       </DragOverlay>
 
@@ -750,7 +767,6 @@ export function SprintPlanningView({
 
 function SprintSection({
   sprint,
-  projectId,
   items,
   canWrite,
   canManage,
@@ -761,7 +777,6 @@ function SprintSection({
   renderTrailing,
 }: {
   sprint: SprintWithProgressDto;
-  projectId: string;
   items: IssueListItemDto[];
   canWrite: boolean;
   canManage: boolean;
@@ -853,7 +868,6 @@ function SprintSection({
 
       <DroppableList
         listId={sprintListId(sprint.id)}
-        projectId={projectId}
         items={items}
         canWrite={canWrite}
         emptyText="Drag issues here to plan this sprint."
@@ -912,7 +926,6 @@ function CompletedSprintCard({
 
 function DroppableList({
   listId,
-  projectId,
   items,
   canWrite,
   emptyText,
@@ -921,7 +934,6 @@ function DroppableList({
   renderTrailing,
 }: {
   listId: ListId;
-  projectId: string;
   items: IssueListItemDto[];
   canWrite: boolean;
   emptyText: string;
@@ -944,7 +956,6 @@ function DroppableList({
         {items.map((item) => (
           <BacklogItem
             key={item.id}
-            projectId={projectId}
             item={item}
             canWrite={canWrite}
             showEpic={showEpic}
@@ -967,7 +978,6 @@ function BacklogGroup({
   group,
   collapsed,
   onToggle,
-  projectId,
   canWrite,
   renderLeading,
   renderTrailing,
@@ -975,7 +985,6 @@ function BacklogGroup({
   group: { listId: ListId; epicKey: string | null; title: string; items: IssueListItemDto[] };
   collapsed: boolean;
   onToggle: () => void;
-  projectId: string;
   canWrite: boolean;
   renderLeading?: (item: IssueListItemDto) => React.ReactNode;
   renderTrailing?: (item: IssueListItemDto) => React.ReactNode;
@@ -1003,7 +1012,6 @@ function BacklogGroup({
       {!collapsed && (
         <DroppableList
           listId={group.listId}
-          projectId={projectId}
           items={group.items}
           canWrite={canWrite}
           showEpic={false}

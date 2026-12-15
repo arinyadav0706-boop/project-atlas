@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
 // Notifications end-to-end (10_notifications.md, ADR-0019). Two browser
 // contexts: Kavya (LEAD) assigns an issue to Aditi; Aditi sees the bell light
@@ -38,8 +39,7 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   await kavya.getByLabel("Title").fill(title);
   await kavya.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(kavya.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
-  await kavya.getByRole("link", { name: title }).click();
-  await kavya.waitForURL(/\/issues\/.+/);
+  await openIssuePage(kavya, title);
 
   // Assigned from the Details card's picker (Stitch 11).
   await kavya.getByRole("button", { name: "Change assignee" }).click();

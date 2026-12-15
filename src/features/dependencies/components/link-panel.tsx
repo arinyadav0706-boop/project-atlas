@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
+import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { EyeOff, X } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -54,7 +55,8 @@ export function LinkPanel({
   links: IssueLinkDto[];
   canEdit: boolean;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
+  const drawer = useIssueSurface() === "drawer";
   const [adding, setAdding] = useState(false);
   const [relation, setRelation] = useState<LinkRelationDto>("IS_BLOCKED_BY");
   const [key, setKey] = useState("");
@@ -73,7 +75,7 @@ export function LinkPanel({
       });
       setKey("");
       setAdding(false);
-      router.refresh();
+      void refresh();
     } catch (error) {
       // The cycle refusal names the whole loop, so it is worth the room.
       toast.error(error instanceof Error ? error.message : "Couldn't link those issues.", {
@@ -87,7 +89,7 @@ export function LinkPanel({
   async function remove(link: IssueLinkDto) {
     try {
       await apiRequest(`/api/issue-links/${link.id}`, { method: "DELETE" });
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't remove the link.");
     }
@@ -160,7 +162,13 @@ export function LinkPanel({
             {group.items.map((link) => (
               <li
                 key={link.id}
-                className="group/link flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 py-2.5"
+                className={cn(
+                  "group/link flex items-center gap-2 border border-border",
+                  // Stitch 10's rows are tighter, on the sunken fill.
+                  drawer
+                    ? "rounded-lg bg-surface-sunken px-2.5 py-[7px]"
+                    : "rounded-[10px] bg-surface px-3.5 py-2.5",
+                )}
               >
                 <Row link={link} />
                 {canEdit && (
@@ -232,6 +240,7 @@ const CATEGORY_PILL: Record<IssueStatusDto, string> = {
 };
 
 function Row({ link }: { link: IssueLinkDto }) {
+  const drawer = useIssueSurface() === "drawer";
   // BR-6: the link is real and shown, the issue behind it is not described.
   // Dropping the row instead would make "nothing is blocking this" a lie.
   if (link.issue.restricted) {
@@ -250,10 +259,18 @@ function Row({ link }: { link: IssueLinkDto }) {
       className="flex min-w-0 flex-1 items-center gap-2.5 focus-visible:outline-none focus-visible:underline"
     >
       <TypeIcon type={issue.type} />
-      <span className="shrink-0 font-mono text-[12px] font-medium text-accent">{issue.key}</span>
       <span
         className={cn(
-          "min-w-0 flex-1 truncate text-[13px] font-medium text-foreground",
+          "shrink-0 font-mono font-medium text-accent",
+          drawer ? "text-[11px]" : "text-[12px]",
+        )}
+      >
+        {issue.key}
+      </span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate font-medium text-foreground",
+          drawer ? "text-[12px]" : "text-[13px]",
           issue.status === "DONE" && "text-muted-foreground line-through",
         )}
       >
@@ -261,7 +278,8 @@ function Row({ link }: { link: IssueLinkDto }) {
       </span>
       <span
         className={cn(
-          "shrink-0 rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+          "shrink-0 font-semibold",
+          drawer ? "rounded px-1.5 py-px text-[10px]" : "rounded-[6px] px-2 py-0.5 text-[11px]",
           statusPillClass(CATEGORY_PILL[issue.status]),
         )}
       >

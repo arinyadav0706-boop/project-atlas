@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
 // Labels & Components on the issue detail + Project Settings (ADR-0018).
 // Kavya is LEAD of any project she creates. Seeded password: Passw0rd!.
@@ -40,8 +41,7 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await page.getByLabel("Title").fill(title);
   await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
-  await page.getByRole("link", { name: title }).click();
-  await page.waitForURL(/\/issues\/.+/);
+  await openIssuePage(page, title);
 
   // Reporter is Kavya; assignee is empty → exactly one "Kavya Iyer" in the
   // Details card (the meta card below it names the reporter too).

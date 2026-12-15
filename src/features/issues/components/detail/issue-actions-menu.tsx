@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { CornerDownRight, MoreHorizontal, Pencil, Repeat, Trash2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -48,7 +48,7 @@ export function IssueActionsMenu({
   /** Where to go once the issue is gone; the page goes to the list. */
   onDeleted: () => void;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [editing, setEditing] = useState(false);
   const [converting, setConverting] = useState(false);
   // "Repeat this…" (32_recurring BR-2) saves a TEMPLATE, not a property of this
@@ -72,7 +72,7 @@ export function IssueActionsMenu({
       toast.success(`${issue.key} deleted`);
       setConfirmingDelete(false);
       onDeleted();
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete the issue.");
     } finally {

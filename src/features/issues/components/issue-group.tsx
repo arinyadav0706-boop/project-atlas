@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { initialsOf, stableTinted } from "@/shared/lib/stable-colour";
 import { PAGE_SIZE_OPTIONS, pageWindow } from "@/shared/lib/pagination";
@@ -57,7 +57,6 @@ export function ColumnHeader({ selectable }: { selectable: boolean }) {
 }
 
 export function IssueGroup({
-  projectId,
   status,
   state,
   last,
@@ -73,12 +72,7 @@ export function IssueGroup({
   onPageSize,
   onViewAll,
   thisYear,
-  listSearch,
 }: {
-  projectId: string;
-  /** The list's query string, carried into each issue link so the issue
-   *  page's arrows walk this same list (04_issues BR-14). */
-  listSearch: string;
   /** Null when the list is not grouped: rows only, no header. */
   status: WorkflowStatusDto | null;
   state: GroupState;
@@ -158,13 +152,11 @@ export function IssueGroup({
             {state.items.map((item) => (
               <IssueRow
                 key={item.id}
-                projectId={projectId}
                 item={item}
                 selectable={selectable}
                 selected={selected.has(item.id)}
                 onSelect={onSelect}
                 thisYear={thisYear}
-                listSearch={listSearch}
               />
             ))}
           </div>
@@ -347,32 +339,30 @@ function PageButton({
 const OWN_CLICK = "a, button, input, [role=checkbox], [role=menu]";
 
 function IssueRow({
-  projectId,
   item,
   selectable,
   selected,
   onSelect,
   thisYear,
-  listSearch,
 }: {
-  projectId: string;
-  listSearch: string;
   item: IssueListItemDto;
   selectable: boolean;
   selected: boolean;
   onSelect: (id: string, on: boolean) => void;
   thisYear: number;
 }) {
-  const router = useRouter();
-  const href = `/projects/${projectId}/issues/${item.id}${listSearch}`;
+  // Opens the drawer over the list (04_issues BR-15); its "Open full page"
+  // carries this list's query, so the page's arrows walk it (BR-14).
+  const open = useIssueDrawerLink()(item.key);
   const labels = item.labels ?? [];
   return (
     <div
       onClick={(event) => {
+        if (event.defaultPrevented) return;
         if ((event.target as HTMLElement).closest(OWN_CLICK)) return;
         // Selecting a title to copy it is not a request to open it.
         if (window.getSelection()?.toString()) return;
-        router.push(href);
+        window.history.pushState(null, "", open.href);
       }}
       className={cn(
         "flex h-[44px] cursor-pointer items-center justify-between whitespace-nowrap border-b px-4 text-xs transition-colors",
@@ -402,7 +392,8 @@ function IssueRow({
           {item.key}
         </span>
         <Link
-          href={href}
+          href={open.href}
+          onClick={open.onClick}
           className="max-w-[340px] truncate rounded text-sm font-medium min-[1600px]:max-w-[600px] text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {item.title}

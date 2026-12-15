@@ -32,9 +32,9 @@ function column(page: Page, name: string) {
   return page.getByRole("region", { name: `${name} column` });
 }
 
-/** Cards in a column, located by their title link. */
+/** Cards in a column, located by their title link (it opens the drawer). */
 function cards(col: Locator) {
-  return col.locator('a[href*="/issues/"]');
+  return col.locator('a[href*="issue="]');
 }
 
 // dnd-kit uses a PointerSensor with a 5px activation distance, so `dragTo()`

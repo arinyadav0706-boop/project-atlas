@@ -376,6 +376,9 @@ export function DashboardsWorkspace({
             </Card>
           ) : (
             <DndContext
+              // A fixed id: dnd-kit numbers its aria ids from a module counter, which
+              // differs between the server render and the client and fails hydration.
+              id="dashboards-dnd"
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={onDragEnd}

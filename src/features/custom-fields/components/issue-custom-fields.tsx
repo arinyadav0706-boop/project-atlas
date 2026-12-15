@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
-import { DetailRow } from "@/features/issues/components/detail/detail-ui";
+import { DetailRow } from "@/features/issues/components/detail/detail-row";
 import { CustomFieldControl } from "@/features/custom-fields/components/custom-field-control";
 import type {
   CustomFieldValueDto,

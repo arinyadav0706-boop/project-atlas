@@ -17,6 +17,7 @@ import {
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
+import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
 import { Bleed, Toolbar, Workspace } from "@/shared/components/layout/app-frame";
 import { BoardColumn, COLUMN_DROP_PREFIX } from "./board-column";
 import { BoardCard } from "./board-card";
@@ -109,6 +110,10 @@ export function BoardView({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // An edit in the issue drawer rereads the board under the same filter.
+  const [reloads, setReloads] = useState(0);
+  useIssueChanged(useCallback(() => setReloads((n) => n + 1), []));
+
   // Refetch when the filter changes (skip the initial server-provided board).
   useEffect(() => {
     if (firstRender.current) {
@@ -138,7 +143,7 @@ export function BoardView({
     return () => {
       cancelled = true;
     };
-  }, [projectId, filter]);
+  }, [projectId, filter, reloads]);
 
   /**
    * The next page of one column (UX-5).
@@ -308,6 +313,9 @@ export function BoardView({
       </Toolbar>
 
       <DndContext
+        // A fixed id: dnd-kit numbers its aria ids from a module counter, which
+        // differs between the server render and the client and fails hydration.
+        id="board-dnd"
         sensors={sensors}
         collisionDetection={boardCollisionDetection}
         onDragStart={onDragStart}
@@ -338,7 +346,6 @@ export function BoardView({
                 className="h-full min-w-[272px] max-w-[420px] flex-1 shrink-0 basis-[304px] snap-start"
               >
                 <BoardColumn
-                  projectId={projectId}
                   status={status}
                   items={columns[status.id] ?? []}
                   count={columnCounts[status.id] ?? 0}
@@ -354,7 +361,7 @@ export function BoardView({
 
         <DragOverlay>
           {activeCard && (
-            <BoardCard projectId={projectId} item={activeCard} canWrite={canWrite} overlay />
+            <BoardCard item={activeCard} canWrite={canWrite} overlay />
           )}
         </DragOverlay>
       </DndContext>

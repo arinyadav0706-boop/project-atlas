@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
 // Story points are set on the issue page, not in Create (founder decision
 // 2026-12-14, 04_issues BR-12), and shown on the issue detail (unblocks
@@ -27,8 +28,7 @@ test("story points are set on the issue page and appear on it", async ({ page })
   await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
 
-  await page.getByRole("link", { name: title }).click();
-  await page.waitForURL(/\/issues\/.+/);
+  await openIssuePage(page, title);
 
   // Set through the ⋯ menu's Edit issue (04_issues BR-15); the page itself
   // doesn't show points (Stitch 11), so the dialog is where to read them back.

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
 import { signInAs } from "./support/session";
+import { openIssuePage } from "./support/issue";
 
 // Attachments on the issue detail page. Kavya is LEAD of any project she creates.
 // Each test uses its own project (isolation). Seeded password: Passw0rd!.
@@ -17,8 +18,7 @@ async function openNewIssue(page: Page, title: string) {
   await page.getByLabel("Title").fill(title);
   await page.getByRole("dialog").getByRole("button", { name: /create issue/i }).click();
   await expect(page.getByText(/-\d+ created/i)).toBeVisible({ timeout: 15000 });
-  await page.getByRole("link", { name: title }).click();
-  await page.waitForURL(/\/issues\/.+/);
+  await openIssuePage(page, title);
 }
 
 test("upload, download, and delete an attachment", async ({ page }) => {

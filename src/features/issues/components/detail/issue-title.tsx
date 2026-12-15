@@ -8,7 +8,7 @@ import { useIssueEdit } from "./issue-edit-lock";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
 
 // The title row of Stitch 11 (36px type tile, 28px title) and the drawer's
-// smaller one. Edited where it is read: click it, Enter saves, Esc abandons.
+// (Stitch 10: 32px tile, 22px title). Edited where it is read: click it, Enter saves, Esc abandons.
 
 export function IssueTitle({
   issue,
@@ -53,8 +53,13 @@ export function IssueTitle({
   }
 
   return (
-    <div className="flex items-center gap-3.5">
-      <TypeTile type={issue.type} />
+    <div
+      className={cn("flex", size === "page" ? "items-center gap-3.5" : "items-start gap-3")}
+    >
+      <TypeTile
+        type={issue.type}
+        className={size === "drawer" ? "size-8 min-w-8" : undefined}
+      />
       {editing ? (
         <input
           autoFocus

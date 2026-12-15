@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
+import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -61,7 +62,7 @@ export function SubtaskPanel({
   progress: SubtaskProgressDto;
   canEdit: boolean;
 }) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [title, setTitle] = useState("");
   const [adding, setAdding] = useState(false);
   const [fullFormOpen, setFullFormOpen] = useState(false);
@@ -80,7 +81,7 @@ export function SubtaskPanel({
         body: { title: trimmed },
       });
       setTitle("");
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't add the subtask.");
     } finally {
@@ -96,7 +97,7 @@ export function SubtaskPanel({
         method: "POST",
         body: { statusId: to.id, expectedVersion: subtask.version },
       });
-      router.refresh();
+      void refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't change the status.");
     } finally {
@@ -107,7 +108,12 @@ export function SubtaskPanel({
   const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
   // BR-15: a bounded part, then "View all N subtasks" on the Issues page.
   const shown = subtasks.slice(0, SHOWN);
-  const grid = "grid grid-cols-[44px_72px_minmax(0,1fr)_110px_140px] items-center";
+  // The drawer's column is 380px (Stitch 10): narrower columns, and the
+  // assignee as an avatar alone.
+  const drawer = useIssueSurface() === "drawer";
+  const grid = drawer
+    ? "grid grid-cols-[40px_56px_minmax(0,1fr)_68px_24px] items-center gap-x-3"
+    : "grid grid-cols-[44px_72px_minmax(0,1fr)_110px_140px] items-center";
 
   return (
     <section aria-labelledby="subtasks-heading" className="flex flex-col gap-2.5">
@@ -152,26 +158,38 @@ export function SubtaskPanel({
             <div
               className={cn(
                 grid,
-                "border-b border-border bg-surface-sunken px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
+                "border-b border-border bg-surface-sunken font-semibold uppercase text-muted-foreground",
+                drawer
+                  ? "px-3 py-1.5 text-[10px] tracking-[0.03em]"
+                  : "px-3.5 py-2 text-[11px] tracking-[0.06em]",
               )}
             >
               <span>Type</span>
               <span>Key</span>
               <span>Title</span>
               <span>Status</span>
-              <span className="text-right">Assignee</span>
+              <span className="text-right">{drawer ? "Who" : "Assignee"}</span>
             </div>
             <ul>
               {shown.map((subtask) => (
                 <li
                   key={subtask.id}
-                  className={cn(grid, "border-b border-muted px-3.5 py-2.5 text-[13px]")}
+                  className={cn(
+                    grid,
+                    "border-b border-muted",
+                    drawer ? "px-3 py-2 text-[12px]" : "px-3.5 py-2.5 text-[13px]",
+                  )}
                 >
                   <span className="flex items-center text-cat-cyan-ink">
                     <MaterialSymbol name="subdirectory_arrow_right:opsz=24" size={16} />
                     <span className="sr-only">Subtask</span>
                   </span>
-                  <span className="font-mono text-[12px] font-medium text-muted-foreground">
+                  <span
+                    className={cn(
+                      "font-mono font-medium text-muted-foreground",
+                      drawer ? "text-[11px]" : "text-[12px]",
+                    )}
+                  >
                     {subtask.key}
                   </span>
                   <Link
@@ -235,12 +253,21 @@ export function SubtaskPanel({
                           src={subtask.assignee.avatarUrl}
                           className="size-[22px] text-[10px]"
                         />
-                        <span className="truncate text-[12px] text-foreground-soft">
+                        <span
+                          className={cn(
+                            "truncate text-[12px] text-foreground-soft",
+                            drawer && "sr-only",
+                          )}
+                        >
                           {subtask.assignee.name}
                         </span>
                       </>
                     ) : (
-                      <span className="text-[12px] text-muted-foreground">Unassigned</span>
+                      <span
+                        className={cn("text-[12px] text-muted-foreground", drawer && "sr-only")}
+                      >
+                        Unassigned
+                      </span>
                     )}
                   </div>
                 </li>

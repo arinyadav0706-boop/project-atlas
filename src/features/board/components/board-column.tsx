@@ -24,7 +24,6 @@ import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 const NUMBERS = new Intl.NumberFormat();
 
 export function BoardColumn({
-  projectId,
   status,
   items,
   count,
@@ -33,7 +32,6 @@ export function BoardColumn({
   loadingMore = false,
   onLoadMore,
 }: {
-  projectId: string;
   status: WorkflowStatusDto;
   items: IssueListItemDto[];
   /** Live total under the active filter — may exceed what is loaded. */
@@ -71,7 +69,7 @@ export function BoardColumn({
       >
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           {items.map((item) => (
-            <BoardCard key={item.id} projectId={projectId} item={item} canWrite={canWrite} />
+            <BoardCard key={item.id} item={item} canWrite={canWrite} />
           ))}
         </SortableContext>
 

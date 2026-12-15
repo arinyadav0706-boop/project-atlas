@@ -67,37 +67,6 @@ export function SidebarCard({
   );
 }
 
-/** A Details row: a 110px label, then the value. */
-export function DetailRow({
-  label,
-  children,
-  align = "center",
-}: {
-  label: string;
-  children: React.ReactNode;
-  /** `start` for values that can wrap onto a second line (labels). */
-  align?: "center" | "start";
-}) {
-  return (
-    <div
-      className={cn(
-        "flex min-h-[26px] gap-0",
-        align === "center" ? "items-center" : "items-start",
-      )}
-    >
-      <span
-        className={cn(
-          "w-[110px] min-w-[110px] text-[12px] text-muted-foreground",
-          align === "start" && "pt-1",
-        )}
-      >
-        {label}
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
-}
-
 /** The value text of a Details row. */
 export const DETAIL_VALUE = "text-[13px] font-medium text-foreground";
 
