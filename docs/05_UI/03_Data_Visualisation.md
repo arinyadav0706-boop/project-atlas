@@ -90,7 +90,11 @@ canvas per table row would be slow and absurd.
 8. **Responsive and printable.** Charts reflow to container width; wide grids
    scroll horizontally inside their own container, never the page.
 9. **Motion is a transition, not decoration** — a brief ease on value change;
-   no entrance animations that delay reading.
+   no entrance animations that delay reading. **Exception (ADR-0066):** the
+   Reports page draws its charts in once on first paint (700 ms at most, never
+   on refetch), and Work flow's dots drift along its ribbons. All of it stops
+   under reduced motion, off screen and in print, and the numbers are text from
+   the first frame.
 10. **Accessible.** A chart is a `figure` with a caption, has a text summary
     for screen readers, and every interactive cell is keyboard-reachable.
 

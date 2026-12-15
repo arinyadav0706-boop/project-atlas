@@ -2199,6 +2199,17 @@ paths:
         in: query
         description: Trailing window for cycle-time (default 30).
         schema: { type: integer }
+      - name: sprintId
+        in: query
+        description: >-
+          burndown and work-flow (ADR-0066). An id outside the project falls
+          back (burndown to its default sprint, work-flow to every live
+          issue) rather than 404s: it is a chart parameter.
+        schema: { type: string }
+      - name: unit
+        in: query
+        description: burndown only.
+        schema: { type: string, enum: [points, issues, hours], default: points }
     get:
       tags: [reports]
       summary: Run one report; the registry dispatches by id, result carries its chartType
@@ -4681,18 +4692,19 @@ components:
         name: { type: string }
         description: { type: string }
         category: { type: string, enum: [delivery, flow, workload] }
-        chartType: { type: string, enum: [bar, donut, kpi, line] }
+        chartType: { type: string, enum: [bar, donut, kpi, line, sankey] }
 
     ReportResult:
       type: object
       description: >-
         A computed report. `data` is a per-report shape selected by `chartType`
         (velocity → {sprints[]}, status-breakdown → {total,segments[]},
-        cycle-time → {averageDays,sampleSize,windowDays}).
+        cycle-time → {averageDays,sampleSize,windowDays}, burndown →
+        BurndownReport, work-flow → WorkFlowReport).
       properties:
         id: { type: string }
         name: { type: string }
-        chartType: { type: string, enum: [bar, donut, kpi, line] }
+        chartType: { type: string, enum: [bar, donut, kpi, line, sankey] }
         generatedAt: { type: string, format: date-time }
         data: { type: object }
 
@@ -5082,6 +5094,78 @@ components:
         averageDays: { type: number }
         sampleSize: { type: integer }
         windowDays: { type: integer }
+
+    BurndownReport:
+      type: object
+      description: Sprint burndown (ADR-0037, ADR-0066). `series` is null when no line can be drawn; `reasonCode` says why.
+      properties:
+        unit: { type: string, enum: [points, issues, hours] }
+        sprints:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              status: { type: string, enum: [PLANNED, ACTIVE, COMPLETED] }
+        selectedSprintId: { type: string, nullable: true }
+        sprintName: { type: string, nullable: true }
+        sprintStatus: { type: string, nullable: true, enum: [PLANNED, ACTIVE, COMPLETED] }
+        startDate: { type: string, format: date, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        series:
+          type: object
+          nullable: true
+          properties:
+            scope: { type: number }
+            points:
+              type: array
+              description: Start to planned end, UTC days. `remaining` is null after today.
+              items:
+                type: object
+                properties:
+                  day: { type: string, format: date }
+                  remaining: { type: number, nullable: true }
+                  ideal: { type: number }
+        reason: { type: string, nullable: true }
+        reasonCode: { type: string, nullable: true, enum: [NO_SPRINT, NO_DATES, NOT_STARTED] }
+        issueCount: { type: integer }
+        unsized: { type: integer }
+        untrackedDone: { type: integer }
+        flatReason: { type: string, nullable: true, enum: [NOTHING_COMPLETED, ALL_DONE_BEFORE, NO_SIZE] }
+
+    WorkFlowReport:
+      type: object
+      description: >-
+        Work flow (11_reports BR-6, 12_Metrics §9, ADR-0066). One row per
+        type, path and stage with a non-zero count. Totals per type, path and
+        stage are sums of `flows`.
+      properties:
+        total: { type: integer }
+        untracked: { type: integer, description: Issues outside To do with no recorded status change; counted as STRAIGHT. }
+        sprint:
+          type: object
+          nullable: true
+          description: The sprint in scope; null for every live issue.
+          properties:
+            id: { type: string }
+            name: { type: string }
+        activeSprint:
+          type: object
+          nullable: true
+          description: The project's active sprint, offered as the card's second scope.
+          properties:
+            id: { type: string }
+            name: { type: string }
+        flows:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { $ref: "#/components/schemas/IssueType" }
+              path: { type: string, enum: [NOT_STARTED, STRAIGHT, SENT_BACK] }
+              stage: { $ref: "#/components/schemas/IssueStatus" }
+              count: { type: integer }
 
     # ── Timesheets (ADR-0059, 37_timesheets.md) — PROPOSED ──────────────────
     TimesheetRowInput:

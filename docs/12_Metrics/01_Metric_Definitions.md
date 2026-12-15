@@ -141,8 +141,9 @@ These terms mean exactly this, everywhere:
 ### 6. Sprint burndown
 
 - **Question:** how much work was still open on each day of the sprint?
-- **Scope:** one sprint in one project, `startDate → min(endDate, today)`, UTC
-  days inclusive. A sprint without both dates has no burndown (`null`, with a
+- **Scope:** one sprint in one project, `startDate → endDate`, UTC days
+  inclusive. Days after today carry no `remaining` (null), so the line stops
+  at today while the ideal runs to the planned end (ADR-0066). A sprint without both dates has no burndown (`null`, with a
   reason) — never a chart drawn over invented dates.
 - **Cohort:** the issues **currently** in the sprint. This is the metric's one
   approximation and it is stated on the chart (ADR-0037 §1): sprint membership
@@ -157,7 +158,8 @@ These terms mean exactly this, everywhere:
   2. the `beforeData` category of the **earliest** recorded transition — the true
      prior state, which is why no starting status is ever guessed; else
   3. the issue's current status (it has never changed).
-- **Ideal line:** straight, `scope → 0` across the same days. A reference, not a
+- **Ideal line:** straight, `scope → 0` across the planned days, reaching zero
+  on `endDate`. A reference, not a
   target; not working-day-aware (ADR-0037 §5).
 - **Honesty counters, always returned:**
   - `unsized` — cohort issues with no value for the chosen unit. The line is a
@@ -172,6 +174,12 @@ These terms mean exactly this, everywhere:
     cause it reads as a broken chart.
 - **Empty sample:** a sprint with no issues returns `scope = 0` and an empty
   series with a reason — never a chart of zeros presented as progress.
+- **No sprint has run:** the next planned sprint (head of the Backlog queue) is
+  selected and returned with its dates and `reasonCode = NOT_STARTED` (or
+  `NO_DATES`), so the page can say when the burndown begins (Stitch 16b).
+- **Sprint progress** (the Reports KPI tile): `(scope − remaining on the last
+  drawn day) / scope`, in points; in issues when no issue in the sprint has
+  points.
 - **Where:** `src/features/reports/lib/burndown.ts` (pure),
   `report.repository.ts → sprintBurndownInputs`, `report.registry.ts → burndown`
 - **Tested:** `burndown.test.ts` · **ADR-0037**
@@ -202,6 +210,33 @@ These terms mean exactly this, everywhere:
 - **Where:** `project-directory.repository.ts`, `project-directory.service.ts`
 
 ---
+
+### 9. Work flow (sent back)
+
+- **Question:** what kind of work comes in, how much of it gets sent back, and
+  where is it now?
+- **Scope:** every live issue in one project, or in one sprint of it; all
+  types, subtasks included, Done included. The total equals the status
+  breakdown's for the same scope.
+- **Stage order:** To do < In progress < In review < Done, by **category**
+  (shared vocabulary: status in history). Moves between two statuses of the
+  same category are not moves between stages.
+- **Path**, first match wins:
+  1. **Sent back** — at least one recorded `ISSUE_STATUS_CHANGED` whose
+     `afterData` stage is earlier than its `beforeData` stage. Reopening a Done
+     issue counts.
+  2. **Not started** — in a To do stage now, and no recorded change ever
+     reached another stage.
+  3. **Straight through** — everything else.
+- **Untracked:** an issue outside To do with no recorded status change moved
+  before history existed (or was created in a later stage), so it can't be
+  classified. It counts as straight through and is counted in `untracked`,
+  which the card states whenever it isn't zero.
+- **Now:** the issue's current status category; equals the status breakdown.
+- **Where:** `report.repository.ts → workFlowRows` (grouped in Postgres),
+  `src/features/reports/lib/work-flow.ts` (pure), `report.registry.ts → workFlow`
+- **Tested:** `work-flow.test.ts`, `report-work-flow.integration.test.ts` ·
+  **ADR-0066**
 
 ## Planned metrics — definitions agreed up front
 

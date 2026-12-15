@@ -72,3 +72,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0063](0063-watch-an-issue.md) | Watching an issue: participants watch by default and can unwatch | Accepted |
 | [0064](0064-board-swimlanes-and-sort.md) | Board swimlanes and sort | Accepted |
 | [0065](0065-backlog-paging-epic-groups-sprint-dialogs.md) | Backlog paging, epic groups and the sprint dialogs | Accepted |
+| [0066](0066-reports-work-flow-and-chart-motion.md) | The Work flow report, the Stitch 16 Reports page and chart motion | Accepted |

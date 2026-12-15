@@ -1,10 +1,10 @@
 # Module: Reports
 
-**Status:** v2.0 (MVP implemented) · **Owner:** Founding CTO · **Last Updated:** 2026-07-23
+**Status:** v3.0 (Stitch 16 + Work flow, ADR-0066) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
 
 ## Overview
 
-Three baseline reports per project: velocity, status breakdown, and cycle
+Five reports per project: velocity, sprint burndown, status breakdown, cycle time and work flow (v3.0). The first three were the baseline: velocity, status breakdown, and cycle
 time. No new tables — velocity/status reads existing `Issue`/`Sprint`
 data; cycle time reads the `ISSUE_STATUS_CHANGED` entries already written
 to `AuditLog` for this purpose (`docs/03_Database/01_Database_Design.md §2.13`).
@@ -50,8 +50,33 @@ is the documented scale seam.
     recorded DONE transition, so replay counts them done from day one).
   - A sprint that has not started, or has no dates, returns **no series and a
     reason** — never a flat line presented as progress.
+  - **Dates and the planned end (v3.0, ADR-0066):** the result carries the
+    sprint's `startDate` and `endDate`, and `points` run to the planned end;
+    days after today have `remaining: null`, so the ideal reaches zero on the
+    last day while the line stops at today.
+  - **Before any sprint has run** the next planned sprint (head of the
+    Backlog queue) is selected, with its dates and `reasonCode`
+    `NOT_STARTED` (or `NO_DATES`; `NO_SPRINT` when there is none), so the
+    card can say "Sprint 1 hasn't started — the burndown begins on Mon Dec 7".
   - `ISSUE_SPRINT_CHANGED` is audited on single moves, and since 2026-12-14 on
     bulk edit, sprint completion and sprint deletion, so v2 can replay true membership and draw scope-change markers.
+- BR-6 (**Work flow**, v3.0, ADR-0066, 12_Metrics §9): a Sankey from every
+  live issue → its type → its path (Not started, Straight through, Sent back)
+  → its stage now, for the project or one sprint (`sprintId`). "Sent back" is
+  any recorded move to an earlier stage, Done → anything included. Issues
+  outside To do with no recorded change are `untracked`: counted as straight
+  through and stated on the card. The stage column equals the status
+  breakdown for the same scope. Grouped in Postgres; never loads history
+  into the app.
+- BR-7 (**KPI strip and header chip**, v3.0): four tiles, each read from a
+  report already on the page and never computed separately: sprint progress
+  (burndown's last drawn day, points, or issues when the sprint has no
+  points), average velocity (mean of the bars shown), cycle time, and open
+  issues (status breakdown). The header chip names the burndown's sprint and
+  dates, or "planned · starts Mon Dec 7".
+- BR-8 (**Motion**, v3.0, ADR-0066): charts draw in once on first paint
+  (700 ms at most, never on refetch); Work flow's dots drift along its
+  ribbons. All motion stops under reduced motion, off screen and in print.
 - BR-5: reports are read-only and respect the same project-visibility
   rules as everything else (any authenticated employee can view, per
   `03_projects.md` BR-7).
@@ -66,6 +91,9 @@ Reads `Issue`, `Sprint`, `AuditLog` (filtered `action = ISSUE_STATUS_CHANGED`)
 `GET /projects/{projectId}/reports/velocity`,
 `GET /projects/{projectId}/reports/status-breakdown`,
 `GET /projects/{projectId}/reports/cycle-time` — `docs/04_API/openapi.yaml`.
+Every report also runs through `GET /projects/{projectId}/reports/{reportId}`:
+`burndown` takes `sprintId` and `unit`, `work-flow` takes `sprintId`
+(v3.0).
 
 ## UI
 
@@ -84,7 +112,48 @@ Recharts candidate noted here originally was superseded.
 - **Cycle time** — a single stat card with its sample size; not a canvas,
   because one number is not a chart.
 
+### Stitch 16 (v3.0)
+
+- **Header:** "Live from this project's issues and sprints" and a chip with
+  the burndown's sprint ("Sprint 24 · Nov 10–21", or "Sprint 1 · planned ·
+  starts Mon Dec 7").
+- **KPI strip** (BR-7): four tiles with a 40px duotone icon tile each:
+  progress (blue, with a bar), average velocity (violet), cycle time
+  (orange), open issues (green). A tile with no data shows "—" and why.
+- **Work flow** (BR-6), full width under the strip: "All live issues" or the
+  active sprint; column heads ("148 issues · by type · 19% sent back · 50
+  done · 98 open"); hovering a ribbon highlights its path; type and stage
+  nodes link to the issue list with that filter; "View as table"; the table
+  replaces the chart below 900 px. Footer: the definition of "sent back" and
+  the scope, plus the untracked count when it isn't zero.
+- **Sprint burndown:** a small progress ring by the title; sprint picker and
+  Points / Issues / Hours; a gradient area under Remaining, a dashed ideal to
+  the sprint's end and a "Today · 20 pts left" marker; the cohort caveat and
+  the counters as chips; "Sprint 24 · Nov 10–21 · 62 pts in the sprint now".
+  Not started: an icon, "Sprint 1 hasn't started" and the start date (16b).
+- **Status breakdown:** a thick donut with the total in the hole, a legend
+  with counts and percentages, a 100% bar under it, and "All live issues,
+  Done included".
+- **Velocity:** gradient bars with value labels, the latest sprint in full
+  colour and tagged "Latest", the average as a dashed line whose label never
+  covers a bar's value; "Completed points · N completed sprints". Empty: "No
+  completed sprints yet".
+- **Cycle time:** the number in an orange ring, "Average In Progress → Done",
+  "based on N issues done in the last 30 days"; "Trailing 30 days · from
+  status history". Empty: a grey ring and "Not enough data".
+
 ## Acceptance Criteria
+
+- Given issues whose history moved In review → In progress, Done → To do,
+  and To do → To do (another To do status), when Work flow is requested, then
+  the first two are Sent back and the third is Not started.
+- Given an issue in progress with no recorded status change, when Work flow is
+  requested, then it counts as Straight through and in `untracked`.
+- Given any project, when Work flow and the status breakdown are requested,
+  then the stage totals equal the status counts.
+- Given a project whose only sprint is planned with a start date, when the
+  burndown is requested, then it selects that sprint, returns its dates, no
+  series and `reasonCode = NOT_STARTED`.
 
 - Given a project with 3 completed sprints, when the velocity report is
   requested, then it returns committed vs. completed points per sprint in
@@ -110,6 +179,8 @@ input.
 - `sprint_daily_snapshot`, which would serve burndown v2 **and** retire
   velocity's "history moves" caveat (BR-1) in one change.
 - Cumulative flow diagram.
+- Work flow by path in the issue list ("sent back" as a filter), so path
+  nodes can link too (ADR-0066).
 - Custom/user-selectable date ranges (today: fixed trailing windows).
 - Cross-project rollup reports.
 - CSV export.
