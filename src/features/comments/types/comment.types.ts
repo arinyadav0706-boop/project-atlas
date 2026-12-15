@@ -24,8 +24,20 @@ export interface CommentMentionDto {
   name: string;
 }
 
-// The comment shape. Designed to grow (ADR-0016): future `reactions` and
-// `attachments` are optional additions that won't break clients.
+// A file posted with a comment (ADR-0062). Still the issue's attachment, so
+// download and delete go through the attachments routes by `id`.
+export interface CommentAttachmentDto {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+// 08_comments BR-10.
+export const MAX_COMMENT_ATTACHMENTS = 10;
+
+// The comment shape. Designed to grow (ADR-0016): a future `reactions` is an
+// optional addition that won't break clients.
 export interface CommentDto {
   id: string;
   issueId: string;
@@ -54,6 +66,8 @@ export interface CommentDto {
    * the rest inline.
    */
   replies: CommentDto[];
+  // Non-deleted files posted with this comment, oldest first (BR-10).
+  attachments: CommentAttachmentDto[];
 }
 
 // Which end of the thread paging starts from. Items inside a page are always

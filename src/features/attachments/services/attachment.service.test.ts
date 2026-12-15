@@ -47,6 +47,7 @@ function row(overrides: Record<string, unknown> = {}) {
   return {
     id: "att-1",
     issueId: "issue-1",
+    commentId: null,
     fileName: "report.pdf",
     mimeType: "application/pdf",
     sizeBytes: 1234,
@@ -135,14 +136,18 @@ describe("download", () => {
     projects.getMemberRole.mockResolvedValue("MEMBER");
     repo.findById.mockResolvedValue(detailRow() as never);
     storage.getObject.mockResolvedValue(null);
-    await expect(AttachmentService.download(actor, "att-1")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(AttachmentService.download(actor, "att-1")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it("treats an attachment in another org as absent (F-1)", async () => {
     projects.getContext.mockResolvedValue({ ...ctx, organizationId: "org-2" });
     projects.getMemberRole.mockResolvedValue("MEMBER");
     repo.findById.mockResolvedValue(detailRow() as never);
-    await expect(AttachmentService.download(actor, "att-1")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(AttachmentService.download(actor, "att-1")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });
 
@@ -165,7 +170,9 @@ describe("delete", () => {
     projects.getContext.mockResolvedValue(ctx);
     projects.getMemberRole.mockResolvedValue("MEMBER");
     repo.findById.mockResolvedValue(detailRow({ uploadedById: "other" }) as never);
-    await expect(AttachmentService.delete(actor, "att-1")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(AttachmentService.delete(actor, "att-1")).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it("still removes the row if the blob delete fails (BR-6)", async () => {
@@ -174,5 +181,20 @@ describe("delete", () => {
     storage.delete.mockRejectedValue(new Error("storage down"));
     await AttachmentService.delete(actor, "att-1");
     expect(repo.softDelete).toHaveBeenCalled();
+  });
+});
+
+describe("list (BR-7, files on comments)", () => {
+  it("lists every file of the issue, a comment's included, with its commentId", async () => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    repo.listByIssue.mockResolvedValue([
+      row({ id: "att-1" }),
+      row({ id: "att-2", commentId: "c1" }),
+    ] as never);
+    const list = await AttachmentService.list(actor, "issue-1");
+    expect(list.items.map((a) => [a.id, a.commentId])).toEqual([
+      ["att-1", null],
+      ["att-2", "c1"],
+    ]);
   });
 });

@@ -11,6 +11,7 @@ const uploaderSelect = {
 const attachmentSelect = {
   id: true,
   issueId: true,
+  commentId: true,
   fileName: true,
   mimeType: true,
   sizeBytes: true,

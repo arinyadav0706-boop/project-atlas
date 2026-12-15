@@ -38,7 +38,10 @@ async function resolve(
   if (!context || context.organizationId !== actor.organizationId) {
     throw new NotFoundError("Issue not found.");
   }
-  const role = elevate(actor, await ProjectService.getMemberRole(projectId, actor.userId));
+  const role = elevate(
+    actor,
+    await ProjectService.getMemberRole(projectId, actor.userId),
+  );
   return { context, role };
 }
 
@@ -52,6 +55,7 @@ function toDto(
   return {
     id: row.id,
     issueId: row.issueId,
+    commentId: row.commentId,
     fileName: row.fileName,
     mimeType: row.mimeType,
     sizeBytes: row.sizeBytes,
@@ -96,7 +100,11 @@ export const AttachmentService = {
     assertValidUpload(file.mimeType, sizeBytes);
 
     const storageKey = `attachments/${issueId}/${randomUUID()}`;
-    await getStorageAdapter().upload({ storageKey, buffer: file.buffer, mimeType: file.mimeType });
+    await getStorageAdapter().upload({
+      storageKey,
+      buffer: file.buffer,
+      mimeType: file.mimeType,
+    });
 
     const row = await AttachmentRepository.create({
       issueId,
@@ -141,7 +149,9 @@ export const AttachmentService = {
     const allowed =
       canWrite(role) && (existing.uploadedById === actor.userId || role === "LEAD");
     if (!allowed) {
-      throw new ForbiddenError("Only the uploader or a project lead can delete this file.");
+      throw new ForbiddenError(
+        "Only the uploader or a project lead can delete this file.",
+      );
     }
 
     await AttachmentRepository.softDelete(attachmentId, actor.userId);

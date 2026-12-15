@@ -1,6 +1,10 @@
 import { prisma } from "@/shared/lib/db";
 import type { Prisma } from "@prisma/client";
-import type { CommentOrder } from "@/features/comments/types/comment.types";
+import {
+  MAX_COMMENT_ATTACHMENTS,
+  type CommentOrder,
+} from "@/features/comments/types/comment.types";
+import { ValidationError } from "@/shared/lib/errors";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // The comment write path is small and single-owner; RBAC + audit live in the service.
@@ -8,6 +12,12 @@ import type { CommentOrder } from "@/features/comments/types/comment.types";
 const authorSelect = {
   select: { id: true, name: true, avatarUrl: true },
 } as const;
+
+// Outside the `as const` below: Prisma's orderBy takes a mutable array.
+const attachmentOrder: Prisma.AttachmentOrderByWithRelationInput[] = [
+  { createdAt: "asc" },
+  { id: "asc" },
+];
 
 const commentSelect = {
   id: true,
@@ -24,6 +34,15 @@ const commentSelect = {
   // rather than being copied into the comment, so renaming a rule renames it
   // everywhere it has ever spoken.
   automationRule: { select: { id: true, name: true } },
+  // Joined here rather than fetched per comment, so a page of comments stays
+  // one query for its files (ADR-0062 §6). A file deleted from the issue drops
+  // off its comment too.
+  attachments: {
+    where: { deletedAt: null },
+    select: { id: true, fileName: true, mimeType: true, sizeBytes: true },
+    orderBy: attachmentOrder,
+    take: MAX_COMMENT_ATTACHMENTS,
+  },
 } as const;
 
 // Keyset pagination — never return an unbounded thread (Performance doc, standard
@@ -71,7 +90,9 @@ export const CommentRepository = {
     });
     return new Map(
       rows
-        .filter((r): r is typeof r & { parentCommentId: string } => r.parentCommentId !== null)
+        .filter(
+          (r): r is typeof r & { parentCommentId: string } => r.parentCommentId !== null,
+        )
         .map((r) => [r.parentCommentId, r._count._all]),
     );
   },
@@ -150,9 +171,10 @@ export const CommentRepository = {
     });
   },
 
-  // Create the comment and its mention index in one transaction — a comment
-  // whose mentions did not save would notify nobody and be invisible to
-  // "mentions me", silently.
+  // Create the comment, its mention index and its file links in one
+  // transaction — a comment whose mentions did not save would notify nobody and
+  // be invisible to "mentions me", silently; one whose files did not link would
+  // be posted without what it refers to.
   create(input: {
     issueId: string;
     /** A person, or a rule — never both, never neither (CHECK `comments_one_author`). */
@@ -161,6 +183,8 @@ export const CommentRepository = {
     body: string;
     parentCommentId: string | null;
     mentionedUserIds: string[];
+    /** Distinct ids; only ever non-empty for a person author (BR-10). */
+    attachmentIds: string[];
   }) {
     // Whoever or whatever wrote it, for the audit columns.
     const writer = input.authorId ?? input.automationRuleId;
@@ -186,7 +210,36 @@ export const CommentRepository = {
           skipDuplicates: true,
         });
       }
-      return row;
+      if (input.attachmentIds.length === 0) return row;
+      // A rule uploads nothing, so it has no files to claim (BR-10). Checked
+      // here too because a null uploader filter would match anyone's files.
+      if (input.authorId === null) {
+        throw new ValidationError("An automated comment can't carry files.");
+      }
+
+      // One conditional update rather than read-then-write (ADR-0062 §1): the
+      // row lock makes a second post racing for the same file see it already
+      // claimed, so it matches fewer rows than it asked for. Throwing here is
+      // what rolls back the comment too — nothing is half-posted.
+      const linked = await tx.attachment.updateMany({
+        where: {
+          id: { in: input.attachmentIds },
+          issueId: input.issueId,
+          uploadedById: input.authorId,
+          deletedAt: null,
+          commentId: null,
+        },
+        data: { commentId: row.id, updatedBy: writer },
+      });
+      if (linked.count !== input.attachmentIds.length) {
+        throw new ValidationError(
+          "Some files can't be added: each must be your own upload on this issue, not removed and not already on a comment.",
+        );
+      }
+      return tx.comment.findUniqueOrThrow({
+        where: { id: row.id },
+        select: commentSelect,
+      });
     });
   },
 
@@ -198,7 +251,10 @@ export const CommentRepository = {
    * someone in another tenant — the composer offers only visible users, but the
    * composer is not a security boundary.
    */
-  async resolveMentionableIds(userIds: string[], organizationId: string): Promise<string[]> {
+  async resolveMentionableIds(
+    userIds: string[],
+    organizationId: string,
+  ): Promise<string[]> {
     if (userIds.length === 0) return [];
     const rows = await prisma.user.findMany({
       where: { id: { in: userIds }, organizationId, isActive: true, deletedAt: null },
@@ -309,7 +365,12 @@ export const CommentRepository = {
     return prisma.$transaction(async (tx) => {
       const result = await tx.comment.updateMany({
         where: { id, version: expectedVersion, deletedAt: null },
-        data: { body, editedAt: new Date(), version: { increment: 1 }, updatedBy: actorId },
+        data: {
+          body,
+          editedAt: new Date(),
+          version: { increment: 1 },
+          updatedBy: actorId,
+        },
       });
       if (result.count === 0) return null;
 
@@ -323,7 +384,11 @@ export const CommentRepository = {
       });
       if (mentionedUserIds.length > 0) {
         await tx.commentMention.createMany({
-          data: mentionedUserIds.map((userId) => ({ commentId: id, userId, createdBy: actorId })),
+          data: mentionedUserIds.map((userId) => ({
+            commentId: id,
+            userId,
+            createdBy: actorId,
+          })),
           skipDuplicates: true,
         });
       }
@@ -334,6 +399,7 @@ export const CommentRepository = {
   // Soft-deletes the comment and, for a root, its replies — a thread whose root
   // vanished would otherwise leave orphans reachable only by direct link.
   // Mentions go too, so a deleted comment stops showing in "mentions me".
+  // Their files stay on the issue as plain attachments (ADR-0062 §4).
   softDelete(id: string, actorId: string) {
     return prisma.$transaction(async (tx) => {
       const now = new Date();
@@ -348,6 +414,10 @@ export const CommentRepository = {
         data: { deletedAt: now, version: { increment: 1 }, updatedBy: actorId },
       });
       await tx.commentMention.deleteMany({ where: { commentId: { in: ids } } });
+      await tx.attachment.updateMany({
+        where: { commentId: { in: ids } },
+        data: { commentId: null, updatedBy: actorId },
+      });
       return { id, deletedCount: ids.length };
     });
   },

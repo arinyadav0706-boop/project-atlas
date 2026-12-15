@@ -15,6 +15,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  ValidationError,
 } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import type { ProjectRoleDto } from "@/features/projects/types/project.types";
@@ -49,7 +50,10 @@ async function resolve(
   if (!context || context.organizationId !== actor.organizationId) {
     throw new NotFoundError("Issue not found.");
   }
-  const role = elevate(actor, await ProjectService.getMemberRole(projectId, actor.userId));
+  const role = elevate(
+    actor,
+    await ProjectService.getMemberRole(projectId, actor.userId),
+  );
   return { context, role };
 }
 
@@ -105,6 +109,7 @@ function toDto(
     mentions: parseMentions(row.body).map((m) => ({ userId: m.userId, name: m.name })),
     replyCount: extra.replyCount ?? 0,
     replies: extra.replies ?? [],
+    attachments: row.attachments,
   };
 }
 
@@ -159,7 +164,10 @@ export const CommentService = {
     if (!issue) throw new NotFoundError("Issue not found.");
     const { context, role } = await resolve(issue.projectId, actor);
 
-    const pageSize = Math.min(page.take ?? DEFAULT_COMMENT_PAGE_SIZE, MAX_COMMENT_PAGE_SIZE);
+    const pageSize = Math.min(
+      page.take ?? DEFAULT_COMMENT_PAGE_SIZE,
+      MAX_COMMENT_PAGE_SIZE,
+    );
     const rows = await CommentRepository.listByIssue(issueId, {
       cursor: page.cursor,
       take: pageSize,
@@ -216,7 +224,10 @@ export const CommentService = {
     const issue = await IssueRepository.findNotificationContext(root.issueId);
     if (!issue) throw new NotFoundError("Issue not found.");
 
-    const pageSize = Math.min(page.take ?? DEFAULT_COMMENT_PAGE_SIZE, MAX_COMMENT_PAGE_SIZE);
+    const pageSize = Math.min(
+      page.take ?? DEFAULT_COMMENT_PAGE_SIZE,
+      MAX_COMMENT_PAGE_SIZE,
+    );
     const rows = await CommentRepository.listReplies(commentId, {
       cursor: page.cursor,
       take: pageSize,
@@ -310,6 +321,13 @@ export const CommentService = {
       parentCommentId = parent.parentCommentId ?? parent.id;
     }
 
+    // Files are claimed by the repository's conditional update, not checked
+    // here: a check-then-link would let two posts race for the same file.
+    const attachmentIds = [...new Set(input.attachmentIds ?? [])];
+    if (actor.automation && attachmentIds.length > 0) {
+      throw new ValidationError("An automated comment can't carry files.");
+    }
+
     const mentionedUserIds = await resolveMentions(input.body, context.organizationId);
 
     const row = await CommentRepository.create({
@@ -321,8 +339,15 @@ export const CommentService = {
       body: input.body,
       parentCommentId,
       mentionedUserIds,
+      attachmentIds,
     });
-    await recordEvent(context.organizationId, actor.userId, "COMMENT_CREATED", row.id, issueId);
+    await recordEvent(
+      context.organizationId,
+      actor.userId,
+      "COMMENT_CREATED",
+      row.id,
+      issueId,
+    );
 
     const target = await IssueRepository.findNotificationContext(issueId);
     if (target) {
@@ -340,7 +365,11 @@ export const CommentService = {
     }
     const dto = toDto(row, actor, role, context.status);
     // After the write commits, best-effort (ADR-0052 §8).
-    await WebhookService.emit(context.organizationId, "comment.created", toPublicComment(dto));
+    await WebhookService.emit(
+      context.organizationId,
+      "comment.created",
+      toPublicComment(dto),
+    );
     return dto;
   },
 
@@ -364,7 +393,9 @@ export const CommentService = {
     const mentionedUserIds = await resolveMentions(input.body, context.organizationId);
     // Only people the edit *added* get notified. Re-notifying everyone already
     // named would turn a typo fix into a second ping for the whole thread.
-    const previouslyMentioned = new Set(parseMentions(existing.body).map((m) => m.userId));
+    const previouslyMentioned = new Set(
+      parseMentions(existing.body).map((m) => m.userId),
+    );
     const newlyMentioned = mentionedUserIds.filter((id) => !previouslyMentioned.has(id));
 
     const row = await CommentRepository.updateWithVersion(
@@ -379,7 +410,13 @@ export const CommentService = {
         "This comment was changed since you opened it — refresh and reapply your edit.",
       );
     }
-    await recordEvent(context.organizationId, actor.userId, "COMMENT_UPDATED", row.id, row.issueId);
+    await recordEvent(
+      context.organizationId,
+      actor.userId,
+      "COMMENT_UPDATED",
+      row.id,
+      row.issueId,
+    );
 
     if (newlyMentioned.length > 0) {
       const target = await IssueRepository.findNotificationContext(row.issueId);
@@ -410,7 +447,9 @@ export const CommentService = {
     const allowed =
       canWrite(role) && (existing.authorId === actor.userId || role === "LEAD");
     if (!allowed) {
-      throw new ForbiddenError("Only the author or a project lead can delete this comment.");
+      throw new ForbiddenError(
+        "Only the author or a project lead can delete this comment.",
+      );
     }
     await CommentRepository.softDelete(commentId, actor.userId);
     await recordEvent(

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Actor } from "@/shared/types/actor";
+import { automationActor, type Actor } from "@/shared/types/actor";
 
 vi.mock("@/features/comments/repositories/comment.repository", () => ({
   DEFAULT_COMMENT_PAGE_SIZE: 50,
@@ -42,7 +42,10 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  ValidationError,
 } from "@/shared/lib/errors";
+import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { createCommentSchema } from "@/features/comments/validation/comment.schemas";
 
 const comments = vi.mocked(CommentRepository);
 const issues = vi.mocked(IssueRepository);
@@ -70,6 +73,7 @@ function row(overrides: Record<string, unknown> = {}) {
     version: 0,
     createdAt: new Date("2026-07-14T00:00:00Z"),
     author: { id: "user-1", name: "Founder", avatarUrl: null },
+    attachments: [],
     ...overrides,
   };
 }
@@ -128,12 +132,16 @@ describe("list", () => {
   it("treats an issue in another org as absent (F-1)", async () => {
     projects.getContext.mockResolvedValue({ ...ctx, organizationId: "org-2" });
     projects.getMemberRole.mockResolvedValue("MEMBER");
-    await expect(CommentService.list(actor, "issue-1", {})).rejects.toBeInstanceOf(NotFoundError);
+    await expect(CommentService.list(actor, "issue-1", {})).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it("throws NotFound when the issue does not exist", async () => {
     issues.findProjectId.mockResolvedValue(null as never);
-    await expect(CommentService.list(actor, "issue-1", {})).rejects.toBeInstanceOf(NotFoundError);
+    await expect(CommentService.list(actor, "issue-1", {})).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });
 
@@ -154,7 +162,11 @@ describe("create", () => {
   });
 
   it("rejects commenting on an archived project", async () => {
-    projects.getContext.mockResolvedValue({ ...ctx, status: "ARCHIVED", enforceTransitions: false });
+    projects.getContext.mockResolvedValue({
+      ...ctx,
+      status: "ARCHIVED",
+      enforceTransitions: false,
+    });
     projects.getMemberRole.mockResolvedValue("MEMBER");
     await expect(
       CommentService.create(actor, "issue-1", { body: "hi" }),
@@ -200,7 +212,9 @@ describe("delete", () => {
   it("forbids a MEMBER from deleting another's comment", async () => {
     projects.getMemberRole.mockResolvedValue("MEMBER");
     comments.findById.mockResolvedValue(detailRow({ authorId: "other" }) as never);
-    await expect(CommentService.delete(actor, "c1")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(CommentService.delete(actor, "c1")).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect(comments.softDelete).not.toHaveBeenCalled();
   });
 });
@@ -352,13 +366,20 @@ describe("threads", () => {
 
   it("a reply has no thread page of its own", async () => {
     // Otherwise a reply would render a page claiming a structure we don't have.
-    comments.findById.mockResolvedValue(detailRow({ parentCommentId: "root-1" }) as never);
-    await expect(CommentService.thread(actor, "c1", {})).rejects.toBeInstanceOf(NotFoundError);
+    comments.findById.mockResolvedValue(
+      detailRow({ parentCommentId: "root-1" }) as never,
+    );
+    await expect(CommentService.thread(actor, "c1", {})).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it("returns the root, its replies and the issue breadcrumb", async () => {
     comments.findById.mockResolvedValue(detailRow({ id: "root-1" }) as never);
-    comments.listReplies.mockResolvedValue([row({ id: "r1" }), row({ id: "r2" })] as never);
+    comments.listReplies.mockResolvedValue([
+      row({ id: "r1" }),
+      row({ id: "r2" }),
+    ] as never);
     comments.replyCounts.mockResolvedValue(new Map([["root-1", 2]]) as never);
 
     const thread = await CommentService.thread(actor, "root-1", {});
@@ -371,6 +392,143 @@ describe("threads", () => {
       key: "P-1",
       title: "t",
       projectId: "proj-1",
+    });
+  });
+});
+
+// ---- ADR-0062: files on comments (BR-10) ----
+
+const audit = vi.mocked(AuditLogService);
+const file = (id: string) => ({
+  id,
+  fileName: `${id}.log`,
+  mimeType: "text/plain",
+  sizeBytes: 1800,
+});
+
+describe("files on comments", () => {
+  beforeEach(() => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+  });
+
+  it("passes the distinct ids to the linking write and returns the files", async () => {
+    comments.create.mockResolvedValue(
+      row({ attachments: [file("a1"), file("a2")] }) as never,
+    );
+
+    const c = await CommentService.create(actor, "issue-1", {
+      body: "see logs",
+      attachmentIds: ["a1", "a2", "a1"],
+    });
+
+    expect(comments.create).toHaveBeenCalledWith(
+      expect.objectContaining({ authorId: "user-1", attachmentIds: ["a1", "a2"] }),
+    );
+    expect(c.attachments).toEqual([file("a1"), file("a2")]);
+  });
+
+  it("sends no ids when the comment has no files", async () => {
+    comments.create.mockResolvedValue(row() as never);
+    const c = await CommentService.create(actor, "issue-1", { body: "hi" });
+    expect(comments.create).toHaveBeenCalledWith(
+      expect.objectContaining({ attachmentIds: [] }),
+    );
+    expect(c.attachments).toEqual([]);
+  });
+
+  it("lets a reply carry files too", async () => {
+    comments.findById.mockResolvedValue(detailRow({ id: "root-1" }) as never);
+    comments.create.mockResolvedValue(
+      row({ id: "r1", parentCommentId: "root-1", attachments: [file("a1")] }) as never,
+    );
+    const c = await CommentService.create(actor, "issue-1", {
+      body: "repro",
+      parentCommentId: "root-1",
+      attachmentIds: ["a1"],
+    });
+    expect(comments.create).toHaveBeenCalledWith(
+      expect.objectContaining({ parentCommentId: "root-1", attachmentIds: ["a1"] }),
+    );
+    expect(c.attachments).toEqual([file("a1")]);
+  });
+
+  // Another uploader's file, another issue's, a deleted one or one already on a
+  // comment all fail the repository's conditional update the same way; the
+  // repository rolls back and throws. What the service owes is that nothing
+  // after the write happens.
+  it.each(["another uploader", "another issue", "deleted", "already linked"])(
+    "a file that fails the claim (%s) → 422 and nothing recorded or sent",
+    async () => {
+      comments.create.mockRejectedValue(new ValidationError("Some files can't be added"));
+      await expect(
+        CommentService.create(actor, "issue-1", { body: "x", attachmentIds: ["a1"] }),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(notifications.commentPosted).not.toHaveBeenCalled();
+    },
+  );
+
+  it("never lets an automation post files", async () => {
+    const rule = automationActor("org-1", { id: "rule-1", name: "Escalate" });
+    await expect(
+      CommentService.create(rule, "issue-1", { body: "x", attachmentIds: ["a1"] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(comments.create).not.toHaveBeenCalled();
+  });
+
+  it("carries files on list items, reply previews and the thread", async () => {
+    comments.listByIssue.mockResolvedValue([
+      row({ id: "root-1", attachments: [file("a1")] }),
+    ] as never);
+    comments.previewReplies.mockResolvedValue(
+      new Map([
+        [
+          "root-1",
+          [row({ id: "r1", parentCommentId: "root-1", attachments: [file("a2")] })],
+        ],
+      ]) as never,
+    );
+    const page = await CommentService.list(actor, "issue-1", {});
+    expect(page.items[0]!.attachments).toEqual([file("a1")]);
+    expect(page.items[0]!.replies[0]!.attachments).toEqual([file("a2")]);
+
+    comments.findById.mockResolvedValue(
+      detailRow({ id: "root-1", attachments: [file("a1")] }) as never,
+    );
+    comments.listReplies.mockResolvedValue([
+      row({ id: "r1", attachments: [file("a2")] }),
+    ] as never);
+    const thread = await CommentService.thread(actor, "root-1", {});
+    expect(thread.root.attachments).toEqual([file("a1")]);
+    expect(thread.replies[0]!.attachments).toEqual([file("a2")]);
+  });
+
+  it("deleting goes through the soft delete that unlinks the files (ADR-0062 §4)", async () => {
+    comments.findById.mockResolvedValue(
+      detailRow({ attachments: [file("a1")] }) as never,
+    );
+    await CommentService.delete(actor, "c1");
+    expect(comments.softDelete).toHaveBeenCalledWith("c1", "user-1");
+  });
+
+  describe("createCommentSchema.attachmentIds", () => {
+    it("accepts up to 10 trimmed ids", () => {
+      const ids = Array.from({ length: 10 }, (_, n) => ` a${n} `);
+      const parsed = createCommentSchema.parse({ body: "x", attachmentIds: ids });
+      expect(parsed.attachmentIds?.[0]).toBe("a0");
+    });
+
+    it("rejects more than 10", () => {
+      const ids = Array.from({ length: 11 }, (_, n) => `a${n}`);
+      expect(
+        createCommentSchema.safeParse({ body: "x", attachmentIds: ids }).success,
+      ).toBe(false);
+    });
+
+    it("rejects an empty id", () => {
+      expect(
+        createCommentSchema.safeParse({ body: "x", attachmentIds: ["  "] }).success,
+      ).toBe(false);
     });
   });
 });

@@ -11,6 +11,9 @@ export interface AttachmentUploaderDto {
 export interface AttachmentDto {
   id: string;
   issueId: string;
+  // Set when the file was posted on a comment (09_attachments BR-7). It is
+  // still listed with the issue's files either way.
+  commentId: string | null;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
