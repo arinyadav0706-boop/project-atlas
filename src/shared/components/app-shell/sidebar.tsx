@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { cn } from "@/shared/lib/utils";
 import { LogoMark } from "@/shared/components/brand/logo";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { ADMIN_ITEM, isActivePath, navItems, type NavItem } from "./nav-items";
 
@@ -71,25 +72,32 @@ export function Sidebar({
         <Link
           href="/home"
           aria-label="EAGLES home"
-          className="mx-3 flex h-10 shrink-0 items-center gap-3 rounded-menu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="mx-3 flex h-10 shrink-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-menu bg-brand">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand shadow-sm">
             <LogoMark className="w-6 text-white" />
           </span>
-          <Label open={open} className="text-base font-semibold tracking-tight text-foreground">
+          <Label
+            open={open}
+            className="text-base font-semibold tracking-tight text-foreground"
+          >
             EAGLES
           </Label>
         </Link>
 
-        <ul className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-0.5">
+        <ul className="mt-6 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-0.5">
           {navItems({ isOrgAdmin, managesTeam }).map((item) => (
             <li key={item.href}>
-              <RailLink item={item} open={open} active={isActivePath(pathname, item.href)} />
+              <RailLink
+                item={item}
+                open={open}
+                active={isActivePath(pathname, item.href)}
+              />
             </li>
           ))}
         </ul>
 
-        <div className="flex flex-col gap-2 px-3 pt-2">
+        <div className="flex flex-col gap-3 px-3 pt-2">
           {isOrgAdmin && (
             <RailLink
               item={ADMIN_ITEM}
@@ -101,14 +109,21 @@ export function Sidebar({
             href="/profile"
             aria-label={`Your profile, ${name}`}
             aria-current={isActivePath(pathname, "/profile") ? "page" : undefined}
-            className="flex h-11 items-center gap-3 rounded-field px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="flex h-10 items-center gap-3 rounded-xl px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            <UserAvatar name={name} src={image} className="size-8 text-label" />
+            <UserAvatar
+              name={name}
+              src={image}
+              own
+              className="size-8 text-xs font-semibold"
+            />
             <Label open={open} className="min-w-0 flex-1">
               <span className="block truncate text-control font-medium text-foreground">
                 {name}
               </span>
-              <span className="block truncate text-micro text-muted-foreground">{user.email}</span>
+              <span className="block truncate text-micro text-muted-foreground">
+                {user.email}
+              </span>
             </Label>
           </Link>
         </div>
@@ -117,20 +132,28 @@ export function Sidebar({
   );
 }
 
-function RailLink({ item, open, active }: { item: NavItem; open: boolean; active: boolean }) {
+function RailLink({
+  item,
+  open,
+  active,
+}: {
+  item: NavItem;
+  open: boolean;
+  active: boolean;
+}) {
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-field px-2.5 text-body font-medium transition-colors duration-150",
+        "flex h-10 items-center gap-3 rounded-xl px-[9px] text-sm font-medium transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
         active
           ? "bg-accent-tint text-accent"
           : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <item.icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+      <MaterialSymbol name={active ? item.activeIcon : item.icon} size={22} />
       <Label open={open}>{item.label}</Label>
     </Link>
   );

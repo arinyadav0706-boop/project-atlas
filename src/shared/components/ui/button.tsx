@@ -15,6 +15,9 @@ const buttonVariants = cva(
         default: `${PRIMARY} font-semibold`,
         primary: `${PRIMARY} font-semibold`,
         accent: `${PRIMARY} font-semibold`,
+        // The pill of the Stitch screens: lighter blue, no bold.
+        gradient:
+          "bg-action-stitch font-medium text-white shadow-[0_1px_2px_rgba(37,105,201,0.2)] hover:bg-action-stitch-hover",
         outline:
           "border border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-sunken",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -42,7 +45,7 @@ const buttonVariants = cva(
   }
 );
 
-const PRIMARY_VARIANTS: unknown[] = [undefined, null, "default", "primary", "accent"];
+const PRIMARY_VARIANTS: unknown[] = [undefined, null, "default", "primary", "accent", "gradient"];
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,

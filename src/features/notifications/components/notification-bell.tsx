@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
 import {
   DropdownMenu,
@@ -88,13 +88,12 @@ export function NotificationBell() {
       <DropdownMenuTrigger asChild>
         <button
           aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ""}`}
-          className="relative flex size-9 items-center justify-center rounded-full border border-border bg-surface-sunken text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <Bell className="size-[18px]" aria-hidden />
+          <MaterialSymbol name="notifications" size={20} />
+          {/* A dot, as Stitch draws it; the number is in the label. */}
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-micro font-semibold leading-4 text-destructive-foreground ring-2 ring-background">
-              {unread > 99 ? "99+" : unread}
-            </span>
+            <span className="absolute right-2 top-2 size-2 rounded-full bg-brand ring-2 ring-surface" />
           )}
         </button>
       </DropdownMenuTrigger>

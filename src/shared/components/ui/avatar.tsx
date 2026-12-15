@@ -50,6 +50,7 @@ function UserAvatar({
   className,
   title,
   icon,
+  own = false,
 }: {
   name: string;
   src?: string | null;
@@ -59,6 +60,8 @@ function UserAvatar({
   title?: string;
   /** Instead of initials, for an author that isn't a person (an automation). */
   icon?: React.ReactNode;
+  /** The signed-in person in the shell: always the same blue (Stitch 05, 06, 08). */
+  own?: boolean;
 }) {
   return (
     <Avatar
@@ -70,7 +73,9 @@ function UserAvatar({
       <AvatarFallback
         className={cn(
           "text-[length:inherit] leading-none tracking-tight",
-          icon ? "bg-muted text-muted-foreground" : cn(stableColour(name), "text-white"),
+          icon
+            ? "bg-muted text-muted-foreground"
+            : cn(own ? "bg-solid-blue" : stableColour(name), "text-white"),
         )}
       >
         {icon ?? initialsOf(name)}

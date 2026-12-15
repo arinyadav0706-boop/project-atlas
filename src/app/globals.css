@@ -50,6 +50,21 @@
      the ground behind those words. */
   --neutral: 210 10.8% 71%; /* #ADB5BD */
   --success: 130.8 50.4% 50.2%; /* #40C057 */
+  /* Stitch colours with no older token (screen 05). */
+  --star: 44.1 100.0% 48.0%; /* #F5B400 */
+  --star-empty: 216.0 12.2% 83.9%; /* #D1D5DB */
+  --success-text: 132.0 52.5% 35.5%; /* #2B8A3E */
+  /* Stitch 05c's solid blue button and icon ("Eagle Blue"). */
+  --eagle: 213.9 67.6% 47.3%; /* #276ECA */
+  --eagle-hover: 215 69.2% 40.8%; /* #205CB0 */
+  /* Stitch 05b and 05c drew in Tailwind's greys; these are the ones that differ
+     visibly (ΔE > 2) from our own. Dark values follow the nearest token. */
+  --gray-900: 220.9 39.3% 11.0%; /* #111827 */
+  --gray-700: 216.9 19.1% 26.7%; /* #374151 */
+  --gray-500: 220.0 8.9% 46.1%; /* #6B7280 */
+  --hint: 232.9 7.4% 45.3%; /* #6B6D7C */
+  --quiet: 235.7 7.6% 36.1%; /* #555663 */
+  --accent-line: 215.3 77.3% 91.4%; /* #D8E6FA */
   --success-ink: 132.9 52.5% 31.4%; /* #267A38 */
   --success-tint: 131.3 66.7% 95.3%; /* #EBFBEE */
   --warning: 35.3 77.8% 54.1%; /* #E59A2F */
@@ -99,6 +114,10 @@
   /* One gradient in the product (DESIGN.md, Blue). Starts darker than the
      approved image, whose light end fails contrast under white text. */
   --action: linear-gradient(135deg, hsl(var(--action-from)), hsl(var(--action-to)));
+  /* The Stitch screens' button (05, 21, 24b, 28…). Lighter than --action:
+     white 12px text on its top edge is 3.45:1, logged as UI-48. */
+  --action-stitch: linear-gradient(180deg, #3b8beb 0%, #2569c9 100%);
+  --action-stitch-hover: linear-gradient(180deg, #327edb 0%, #1f5cb5 100%);
 }
 
 /* Dark is opt-in: applied only when `dark` is set on <html>. Values only, no
@@ -143,6 +162,19 @@
   /* Status */
   --neutral: 220 8.9% 46.1%; /* #6B7280 */
   --success: 130 56.8% 56.5%; /* #51CF66 */
+  --star: 44.1 100.0% 48.0%; /* #F5B400 */
+  --star-empty: 222.9 12.3% 33.5%; /* #4B5160 */
+  --success-text: 131.2 47.1% 60.0%; /* #69C97B */
+  /* Same blue in dark: white text on it is 5.0:1. */
+  --eagle: 213.9 67.6% 47.3%; /* #276ECA */
+  --eagle-hover: 215 69.2% 40.8%; /* #205CB0 */
+  /* Stitch 05b's greys (see the light theme). */
+  --gray-900: 220.0 18.7% 93.7%; /* #ECEEF2 */
+  --gray-700: 221.5 13.7% 81.4%; /* #C9CDD6 */
+  --gray-500: 221.1 10.5% 64.5%; /* #9BA1AE */
+  --hint: 221.1 10.5% 64.5%; /* #9BA1AE */
+  --quiet: 221.1 10.5% 64.5%; /* #9BA1AE */
+  --accent-line: 215.4 45.2% 24.3%; /* #22395A */
   --success-ink: 131.2 47.1% 60%; /* #69C97B */
   --success-tint: 140 29% 12.2%; /* #16281C */
   --warning: 29.2 83.3% 64.7%; /* #F0A35A */

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Google_Sans_Flex, Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/shared/components/ui/toaster";
 import "./globals.css";
 
@@ -7,6 +7,17 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+});
+
+// Stitch drew Home and Projects in Google Sans Flex and the other screens in
+// Inter; each screen keeps its own (RouteFont).
+const googleSansFlex = Google_Sans_Flex({
+  subsets: ["latin"],
+  variable: "--font-gsans",
+  display: "swap",
+  preload: false,
+  // Next has no size metrics for it, so it can't build a matched fallback.
+  adjustFontFallback: false,
 });
 
 // Issue keys and code only (DESIGN.md, Type).
@@ -30,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // `themeScript` adds a class before React starts, so the two can differ here.
     <html
       lang="en"
-      className={`${inter.variable} ${jetBrainsMono.variable}`}
+      className={`${inter.variable} ${googleSansFlex.variable} ${jetBrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

@@ -14,17 +14,22 @@ export function SegmentedControl<T extends string>({
   options,
   onChange,
   shape = "square",
+  look = "default",
   className,
 }: {
   /** What is being chosen. Read out, not shown. */
   label: string;
   value: T;
-  options: readonly { value: T; label: string; count?: number }[];
+  /** With an icon, the label is read out and shown on hover instead. */
+  options: readonly { value: T; label: string; count?: number; icon?: React.ReactNode }[];
   onChange: (value: T) => void;
   /** Round is for page headers, square for card headers and toolbars. */
   shape?: "square" | "round";
+  /** `stitch`: the 32px pills of the ported Stitch screens (05). Always round. */
+  look?: "default" | "stitch";
   className?: string;
 }) {
+  const stitch = look === "stitch";
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
   function onKeyDown(event: React.KeyboardEvent, index: number) {
@@ -55,7 +60,7 @@ export function SegmentedControl<T extends string>({
       aria-label={label}
       className={cn(
         "inline-flex items-center bg-muted p-0.5",
-        shape === "round" ? "rounded-full" : "rounded-control",
+        stitch ? "h-8 rounded-full text-xs" : shape === "round" ? "rounded-full" : "rounded-control",
         className,
       )}
     >
@@ -70,22 +75,43 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            aria-label={option.icon ? option.label : undefined}
+            title={option.icon ? option.label : undefined}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 whitespace-nowrap px-3 text-control font-medium transition-colors duration-150",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              shape === "round" ? "rounded-full" : "rounded-[6px]",
-              active
-                ? "bg-surface font-semibold text-foreground shadow-card dark:bg-border-strong"
-                : "text-muted-foreground hover:text-foreground",
+              stitch
+                ? cn(
+                    "rounded-full font-medium transition-colors",
+                    option.icon
+                      ? "flex size-7 items-center justify-center [&>svg]:size-3.5"
+                      : "whitespace-nowrap px-3 py-1",
+                    active
+                      ? "bg-surface text-foreground shadow-sm dark:bg-border-strong"
+                      : "text-muted-foreground hover:text-foreground",
+                  )
+                : cn(
+                    "inline-flex h-7 items-center gap-1.5 whitespace-nowrap text-control font-medium transition-colors duration-150",
+                    option.icon ? "px-2 [&>svg]:size-4" : "px-3",
+                    shape === "round" ? "rounded-full" : "rounded-[6px]",
+                    active
+                      ? "bg-surface font-semibold text-foreground shadow-card dark:bg-border-strong"
+                      : "text-muted-foreground hover:text-foreground",
+                  ),
             )}
           >
-            {option.label}
+            {option.icon ?? option.label}
             {option.count !== undefined && (
-              <span className="text-micro tabular-nums text-muted-foreground">
-                {option.count}
+              <span
+                className={cn(
+                  "tabular-nums",
+                  stitch ? cn("ml-0.5", active && "text-muted-foreground dark:text-foreground-soft") : cn("text-micro", active && "text-foreground-soft"),
+                )}
+              >
+                {/* The space is for screen readers, which would run the two together. */}{" "}
+                {option.count.toLocaleString()}
               </span>
             )}
           </button>

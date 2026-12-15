@@ -11,9 +11,11 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { SearchPalette } from "@/features/search/components/search-palette";
+import { TopBarBreadcrumb } from "./breadcrumb";
 
-// On every page: search, notifications and the account. Nothing else belongs
-// here until it works from anywhere ("Create" joins in module 4, UI-37).
+// On every page, as Stitch draws it (05, 06, 08): where you are on the left;
+// search, notifications and the account on the right. "Create" joins in
+// module 4 (UI-37), when it works from anywhere.
 
 export function TopBar({
   userName,
@@ -35,34 +37,42 @@ export function TopBar({
   const image = session?.user ? session.user.image : userImage;
 
   return (
-    <header className="flex h-topbar shrink-0 items-center justify-end gap-2.5 border-b border-border bg-surface px-6">
-      {searchEnabled && (
-        <div className="w-[260px] min-w-0">
-          <SearchPalette />
-        </div>
-      )}
-      <NotificationBell />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            aria-label={`Account, ${name}`}
-            className="rounded-full transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            <UserAvatar name={name} src={image} className="size-8 text-label" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <div className="px-2.5 py-1.5 text-meta font-medium text-foreground">
-            {name}
+    <header className="flex h-16 min-h-16 shrink-0 items-center justify-between gap-6 border-b border-border bg-surface px-6">
+      <TopBarBreadcrumb />
+      <div className="flex shrink-0 items-center gap-3">
+        {searchEnabled && (
+          <div className="w-[260px] min-w-0">
+            <SearchPalette />
           </div>
-          <DropdownMenuItem asChild>
-            <Link href="/profile">Profile</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => signOut({ redirectTo: "/sign-in" })}>
-            Sign out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        )}
+        <NotificationBell />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              aria-label={`Account, ${name}`}
+              className="rounded-full transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <UserAvatar
+                name={name}
+                src={image}
+                own
+                className="size-8 text-xs font-semibold"
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <div className="px-2.5 py-1.5 text-meta font-medium text-foreground">
+              {name}
+            </div>
+            <DropdownMenuItem asChild>
+              <Link href="/profile">Profile</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => signOut({ redirectTo: "/sign-in" })}>
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </header>
   );
 }

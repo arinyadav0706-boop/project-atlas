@@ -4,6 +4,7 @@ import { FeatureFlagService } from "@/features/admin/services/feature-flag.servi
 import { TeamService } from "@/features/teams/services/team.service";
 import { Sidebar } from "@/shared/components/app-shell/sidebar";
 import { TopBar } from "@/shared/components/app-shell/top-bar";
+import { RouteFont } from "@/shared/components/app-shell/route-font";
 import { AppProviders } from "./providers";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -34,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Skip to content
       </a>
-      <div className="flex h-screen">
+      <RouteFont className="flex h-screen">
         <Sidebar
           isOrgAdmin={actor.orgRole === "ADMIN"}
           managesTeam={managesTeam}
@@ -66,7 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {children}
           </main>
         </div>
-      </div>
+      </RouteFont>
     </AppProviders>
   );
 }

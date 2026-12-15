@@ -13,11 +13,58 @@ const GROUNDS = [
   "bg-solid-cyan",
 ] as const;
 
-/** A background class that white text is readable on, in both themes. */
-export function stableColour(text: string): (typeof GROUNDS)[number] {
+function pick(text: string, count: number): number {
   let hash = 0;
   for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  return GROUNDS[hash % GROUNDS.length]!;
+  return hash % count;
+}
+
+/** A background class that white text is readable on, in both themes. */
+export function stableColour(text: string): (typeof GROUNDS)[number] {
+  return GROUNDS[pick(text, GROUNDS.length)]!;
+}
+
+// The Stitch screens' palette (05): bright grounds for avatars, and the same
+// colour at 12% behind its own text for project keys. Same order as GROUNDS,
+// so a project keeps its colour family.
+const BRIGHT = [
+  "bg-cat-blue",
+  "bg-cat-orange",
+  "bg-cat-violet",
+  "bg-cat-green",
+  "bg-cat-pink",
+  "bg-cat-cyan",
+] as const;
+
+const TINTED = [
+  "bg-cat-blue/[0.12] text-cat-blue",
+  "bg-cat-orange/[0.12] text-cat-orange",
+  "bg-cat-violet/[0.12] text-cat-violet",
+  "bg-cat-green/[0.12] text-cat-green",
+  "bg-cat-pink/[0.12] text-cat-pink",
+  "bg-cat-cyan/[0.12] text-cat-cyan",
+] as const;
+
+// A project's name takes its key's colour on hover (Stitch 05).
+const HOVER_TEXT = [
+  "group-hover:text-cat-blue",
+  "group-hover:text-cat-orange",
+  "group-hover:text-cat-violet",
+  "group-hover:text-cat-green",
+  "group-hover:text-cat-pink",
+  "group-hover:text-cat-cyan",
+] as const;
+
+export function stableHoverText(text: string): (typeof HOVER_TEXT)[number] {
+  return HOVER_TEXT[pick(text, HOVER_TEXT.length)]!;
+}
+
+export function stableBright(text: string): (typeof BRIGHT)[number] {
+  return BRIGHT[pick(text, BRIGHT.length)]!;
+}
+
+export function stableTinted(text: string): (typeof TINTED)[number] {
+  return TINTED[pick(text, TINTED.length)]!;
 }
 
 /**

@@ -10,6 +10,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { ViewOnlyBadge } from "@/shared/components/ui/view-only-badge";
 import { AppFrame, WorkspaceHeader } from "@/shared/components/layout/app-frame";
 import { ProjectTabs } from "@/features/projects/components/project-tabs";
+import { SetBreadcrumb } from "@/shared/components/app-shell/breadcrumb";
 import { StarProjectButton } from "@/features/projects/components/star-project-button";
 
 // The shell around every project-scoped page (Issues, Board, Backlog, …),
@@ -46,6 +47,7 @@ export default async function ProjectLayout(props: {
   return (
     <AppFrame>
       <RecordProjectVisit projectId={params.projectId} />
+      <SetBreadcrumb items={[{ label: "Projects", href: "/projects" }, { label: project.name }]} />
       <WorkspaceHeader
         // The back-link becomes a breadcrumb rather than its own line. Same
         // destination, same one click, 28px less chrome on every project page.

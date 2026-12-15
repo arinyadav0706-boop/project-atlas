@@ -53,6 +53,14 @@ const config: Config = {
         warning: trio("warning"),
         danger: trio("danger"),
         neutral: { DEFAULT: token("neutral") },
+        star: { DEFAULT: token("star"), empty: token("star-empty") },
+        "success-text": token("success-text"),
+        eagle: { DEFAULT: token("eagle"), hover: token("eagle-hover") },
+        // Stitch 05b's greys (globals.css).
+        gray: { 900: token("gray-900"), 700: token("gray-700"), 500: token("gray-500") },
+        hint: token("hint"),
+        quiet: token("quiet"),
+        "accent-line": token("accent-line"),
         info: token("info"),
         // Timesheets (37_timesheets §5.6).
         holiday: { DEFAULT: token("holiday"), ink: token("holiday-ink") },
@@ -84,6 +92,8 @@ const config: Config = {
       },
       backgroundImage: {
         action: "var(--action)",
+        "action-stitch": "var(--action-stitch)",
+        "action-stitch-hover": "var(--action-stitch-hover)",
       },
       borderRadius: {
         // By role, for new code.
@@ -93,20 +103,25 @@ const config: Config = {
         menu: "12px",
         card: "14px",
         dialog: "16px",
-        // The sizes and older names that pages already use, moved onto the same
-        // steps so every page changes together.
+        // Older names that pages already use. Tailwind's own md, lg, xl and 2xl
+        // keep their standard sizes, because the Stitch code relies on them.
         chip: "6px",
         panel: "14px",
-        md: "8px",
-        lg: "10px",
-        xl: "14px",
-        "2xl": "14px",
       },
       // Nothing below 11px. `micro` is for table headers, pills and counts.
       fontSize: {
-        kpi: ["28px", { lineHeight: "34px", fontWeight: "600", letterSpacing: "-0.02em" }],
-        "page-title": ["22px", { lineHeight: "28px", fontWeight: "600", letterSpacing: "-0.015em" }],
-        section: ["15px", { lineHeight: "22px", fontWeight: "600", letterSpacing: "-0.006em" }],
+        kpi: [
+          "28px",
+          { lineHeight: "34px", fontWeight: "600", letterSpacing: "-0.02em" },
+        ],
+        "page-title": [
+          "22px",
+          { lineHeight: "28px", fontWeight: "600", letterSpacing: "-0.015em" },
+        ],
+        section: [
+          "15px",
+          { lineHeight: "22px", fontWeight: "600", letterSpacing: "-0.006em" },
+        ],
         body: ["14px", { lineHeight: "20px" }],
         control: ["13px", { lineHeight: "18px" }],
         label: ["12px", { lineHeight: "16px", fontWeight: "500" }],
@@ -138,7 +153,10 @@ const config: Config = {
         overlay: "0 20px 48px rgb(11 13 18 / 0.18)",
       },
       keyframes: {
-        sheen: { from: { backgroundPosition: "130% 0" }, to: { backgroundPosition: "-70% 0" } },
+        sheen: {
+          from: { backgroundPosition: "130% 0" },
+          to: { backgroundPosition: "-70% 0" },
+        },
         // `translate`, not `transform`, so a tilted card keeps its tilt.
         float: { "50%": { translate: "0 var(--float)" } },
       },
@@ -147,15 +165,28 @@ const config: Config = {
         float: "float 8s ease-in-out infinite",
       },
       fontFamily: {
+        gsans: [
+          "var(--font-gsans)",
+          "var(--font-inter)",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "sans-serif",
+        ],
         sans: [
           "var(--font-inter)",
           "-apple-system",
           "BlinkMacSystemFont",
-          "\"SF Pro Text\"",
+          '"SF Pro Text"',
           "Inter",
           "sans-serif",
         ],
-        mono: ["var(--font-jetbrains-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        mono: [
+          "var(--font-jetbrains-mono)",
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "monospace",
+        ],
       },
     },
   },

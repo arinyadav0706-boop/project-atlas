@@ -1,0 +1,21 @@
+[
+ "home",
+ "home:fill=1,opsz=22",
+ "grid_view",
+ "grid_view:fill=1,opsz=22",
+ "check_circle",
+ "check_circle:fill=1,opsz=22",
+ "dashboard",
+ "dashboard:fill=1,opsz=22",
+ "schedule",
+ "schedule:fill=1,opsz=22",
+ "group",
+ "group:fill=1,opsz=22",
+ "speed",
+ "speed:fill=1,opsz=22",
+ "settings",
+ "settings:fill=1,opsz=22",
+ "search",
+ "notifications",
+ "add"
+]
