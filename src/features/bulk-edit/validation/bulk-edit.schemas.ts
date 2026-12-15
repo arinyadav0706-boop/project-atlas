@@ -41,3 +41,15 @@ export const bulkEditSchema = z.object({
 
 export type BulkEditInput = z.infer<typeof bulkEditSchema>;
 export type BulkEditChanges = z.infer<typeof changesSchema>;
+
+// Bulk delete (BR-15): the same selection rules as an edit, and nothing else to
+// say — what a delete does is fixed by the single-issue rules.
+export const bulkDeleteSchema = z.object({
+  issueIds: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one issue.")
+    .max(MAX_BULK_ISSUES, `You can delete at most ${MAX_BULK_ISSUES} issues at once.`)
+    .transform((ids) => [...new Set(ids)]),
+});
+
+export type BulkDeleteInput = z.infer<typeof bulkDeleteSchema>;

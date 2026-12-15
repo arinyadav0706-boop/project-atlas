@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
+import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { addDays, startOfDay, startOfWeek } from "@/shared/lib/day";
 import { customFieldWhere } from "@/features/custom-fields/repositories/field-predicate.repository";
 
@@ -160,4 +161,45 @@ function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
     return [{ OR: [inTitle, { key: { startsWith: text } }] }];
   }
   return [inTitle];
+}
+
+/**
+ * Sort, as an `orderBy` with a total tiebreaker.
+ *
+ * Every option ends with `id` so the ordering is total and the keyset cursor is
+ * deterministic. Without it, two issues sharing an `updatedAt` can swap places
+ * between pages and the reader sees one twice while another never appears.
+ *
+ * Nulls are placed last on the date sorts: an issue with no due date is not
+ * "due first", which is what ascending nulls would imply.
+ */
+export function issueOrderBy(sort: ProjectIssueSortDto): Prisma.IssueOrderByWithRelationInput[] {
+  switch (sort) {
+    // The team's own order (BR-7). `status` first keeps one status's issues
+    // together when no status is filtered; `createdAt` breaks ties between
+    // issues that were never ranked.
+    case "RANK":
+      return [{ status: "asc" }, { rank: "asc" }, { createdAt: "desc" }, { id: "asc" }];
+    case "UPDATED_ASC":
+      return [{ updatedAt: "asc" }, { id: "asc" }];
+    case "CREATED_DESC":
+      return [{ createdAt: "desc" }, { id: "asc" }];
+    case "CREATED_ASC":
+      return [{ createdAt: "asc" }, { id: "asc" }];
+    case "DUE_DATE_ASC":
+      return [{ dueDate: { sort: "asc", nulls: "last" } }, { id: "asc" }];
+    case "DUE_DATE_DESC":
+      return [{ dueDate: { sort: "desc", nulls: "last" } }, { id: "asc" }];
+    // `priority` is a Postgres enum declared LOWEST→HIGHEST, so "desc" is
+    // most-urgent-first. Named by what the reader wants, not by the sort word.
+    case "PRIORITY_DESC":
+      return [{ priority: "desc" }, { id: "asc" }];
+    case "PRIORITY_ASC":
+      return [{ priority: "asc" }, { id: "asc" }];
+    case "KEY_ASC":
+      return [{ key: "asc" }, { id: "asc" }];
+    case "UPDATED_DESC":
+    default:
+      return [{ updatedAt: "desc" }, { id: "asc" }];
+  }
 }

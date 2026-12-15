@@ -40,3 +40,20 @@ export interface BulkEditResultDto {
    */
   notificationsSuppressed: boolean;
 }
+
+/** Why one issue could not be deleted (BR-15) — the single delete's refusals. */
+export type BulkDeleteFailureReason = "not_found" | "forbidden" | "archived";
+
+export interface BulkDeleteResultItemDto {
+  issueId: string;
+  key: string | null;
+  outcome: "deleted" | "failed";
+  reason?: BulkDeleteFailureReason;
+  message?: string;
+}
+
+export interface BulkDeleteResultDto {
+  deleted: number;
+  failed: number;
+  results: BulkDeleteResultItemDto[];
+}

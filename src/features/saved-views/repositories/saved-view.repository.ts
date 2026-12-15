@@ -1,6 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
-import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
+import {
+  issueFilterWhere,
+  issueOrderBy,
+} from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
   DEFAULT_PAGE_SIZE,
@@ -59,42 +62,6 @@ const crossProjectSelect = {
   },
 } as const;
 
-/**
- * Sort, as an `orderBy` with a total tiebreaker.
- *
- * Every option ends with `id` so the ordering is total and the keyset cursor is
- * deterministic. Without it, two issues sharing an `updatedAt` can swap places
- * between pages and the reader sees one twice while another never appears.
- *
- * Nulls are placed last on the date sorts: an issue with no due date is not
- * "due first", which is what ascending nulls would imply.
- */
-function orderFor(sort: SavedViewSortDto): Prisma.IssueOrderByWithRelationInput[] {
-  switch (sort) {
-    case "UPDATED_ASC":
-      return [{ updatedAt: "asc" }, { id: "asc" }];
-    case "CREATED_DESC":
-      return [{ createdAt: "desc" }, { id: "asc" }];
-    case "CREATED_ASC":
-      return [{ createdAt: "asc" }, { id: "asc" }];
-    case "DUE_DATE_ASC":
-      return [{ dueDate: { sort: "asc", nulls: "last" } }, { id: "asc" }];
-    case "DUE_DATE_DESC":
-      return [{ dueDate: { sort: "desc", nulls: "last" } }, { id: "asc" }];
-    // `priority` is a Postgres enum declared LOWEST→HIGHEST, so "desc" is
-    // most-urgent-first. Named by what the reader wants, not by the sort word.
-    case "PRIORITY_DESC":
-      return [{ priority: "desc" }, { id: "asc" }];
-    case "PRIORITY_ASC":
-      return [{ priority: "asc" }, { id: "asc" }];
-    case "KEY_ASC":
-      return [{ key: "asc" }, { id: "asc" }];
-    case "UPDATED_DESC":
-    default:
-      return [{ updatedAt: "desc" }, { id: "asc" }];
-  }
-}
-
 export const SavedViewRepository = {
   /** Active projects the caller belongs to, in their org (BR-2). */
   memberProjectIds(organizationId: string, userId: string) {
@@ -132,7 +99,7 @@ export const SavedViewRepository = {
     return prisma.issue.findMany({
       where: issueFilterWhere({ projectIds }, filter, customFields),
       select: crossProjectSelect,
-      orderBy: orderFor(sort),
+      orderBy: issueOrderBy(sort),
       take: page.take + 1,
       ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
     });

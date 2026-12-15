@@ -1,20 +1,11 @@
 import { z } from "zod";
+import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { issueFilterSchema } from "@/features/issues/validation/issue-filter.schemas";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/22_saved_views.md §7.
 
-export const savedViewSort = z.enum([
-  "UPDATED_DESC",
-  "UPDATED_ASC",
-  "CREATED_DESC",
-  "CREATED_ASC",
-  "DUE_DATE_ASC",
-  "DUE_DATE_DESC",
-  "PRIORITY_DESC",
-  "PRIORITY_ASC",
-  "KEY_ASC",
-]);
+export const savedViewSort = z.enum(ISSUE_SORTS);
 
 export const savedViewVisibility = z.enum(["PRIVATE", "SHARED"]);
 

@@ -5,6 +5,16 @@ import { WorkflowRepository } from "@/features/workflow/repositories/workflow.re
 import { issueCardSelect } from "@/features/issues/repositories/issue-card.repository";
 import { rankAppend } from "@/shared/lib/rank";
 import type { Prisma, StatusCategory, IssueType } from "@prisma/client";
+import {
+  issueFilterWhere,
+  issueOrderBy,
+} from "@/features/issues/repositories/issue-filter.repository";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import {
+  DEFAULT_PROJECT_ISSUE_SORT,
+  type ProjectIssueSortDto,
+} from "@/features/issues/types/issue-sort.types";
+import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 
 // Prisma is imported ONLY in *.repository.ts files. Key generation reads
 // and increments the owning Project row in the same transaction, so keys
@@ -20,50 +30,60 @@ const assigneeSelect = {
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
 
-function issueWhere(
+/**
+ * The project list's `where`: the shared filter builder (ADR-0008) scoped to
+ * one project, plus an optional single workflow status — how one status group
+ * on the Issues page asks for its own next page (04_issues BR-10).
+ */
+function projectListWhere(
   projectId: string,
-  filters: { status?: StatusCategory; assigneeId?: string; type?: IssueType },
-) {
+  filter: ProjectIssueFilter,
+  customFields: ResolvedPredicate[],
+): Prisma.IssueWhereInput {
+  const { statusId, ...rest } = filter;
   return {
-    projectId,
-    deletedAt: null,
-    ...(filters.status ? { status: filters.status } : {}),
-    ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
-    ...(filters.type ? { type: filters.type } : {}),
+    ...issueFilterWhere({ projectIds: [projectId] }, rest, customFields),
+    ...(statusId ? { statusId } : {}),
   };
 }
+
+/** The shared filter plus the one thing only a single project can ask. */
+export type ProjectIssueFilter = IssueFilter & { statusId?: string };
 
 export const IssueRepository = {
   listByProject(
     projectId: string,
-    filters: { status?: StatusCategory; assigneeId?: string; type?: IssueType },
+    filter: ProjectIssueFilter,
     page: { cursor?: string; take?: number } = {},
+    sort: ProjectIssueSortDto = DEFAULT_PROJECT_ISSUE_SORT,
+    customFields: ResolvedPredicate[] = [],
   ) {
     const take = Math.min(page.take ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
     return prisma.issue.findMany({
-      where: issueWhere(projectId, filters),
+      where: projectListWhere(projectId, filter, customFields),
       select: issueCardSelect,
-      orderBy: [
-        { status: "asc" },
-        { rank: "asc" },
-        { createdAt: "desc" },
-        { id: "asc" },
-      ],
+      orderBy: issueOrderBy(sort),
       // Fetch one extra row to detect whether a further page exists.
       take: take + 1,
       ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
     });
   },
 
-  // Per-status totals for the filter chips — independent of the current
-  // status filter and of pagination, so the counts stay stable as you page.
+  /**
+   * Totals per workflow status (and so per category) under the filter.
+   *
+   * The caller strips the status constraints first: these are the numbers on
+   * the group headers and the status chips, and they must not change as the
+   * reader narrows to one status or pages through it.
+   */
   countByStatus(
     projectId: string,
-    filters: { assigneeId?: string; type?: IssueType } = {},
+    filter: ProjectIssueFilter = {},
+    customFields: ResolvedPredicate[] = [],
   ) {
     return prisma.issue.groupBy({
-      by: ["status"],
-      where: issueWhere(projectId, filters),
+      by: ["status", "statusId"],
+      where: projectListWhere(projectId, filter, customFields),
       _count: { _all: true },
     });
   },

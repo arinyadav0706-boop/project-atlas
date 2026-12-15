@@ -51,18 +51,34 @@ describe("GET /projects/:id/issues", () => {
     expect(svc.list).not.toHaveBeenCalled();
   });
 
-  it("200 and passes cursor/take/status through to the service", async () => {
+  it("200 and passes the filter, status, sort and page through to the service", async () => {
     actorMock.mockResolvedValue(actor);
     svc.list.mockResolvedValue(emptyPage as never);
     const res = await GET(
-      new NextRequest(`${URL_BASE}?status=TODO&take=10&cursor=abc`),
+      new NextRequest(
+        `${URL_BASE}?status=TODO&priority=HIGH&statusId=st-2&sort=DUE_DATE_ASC&take=10&cursor=abc`,
+      ),
       params,
     );
+    expect(res.status).toBe(200);
+    expect(svc.list).toHaveBeenCalledWith(actor, "proj-1", {
+      filter: { status: "TODO", priority: "HIGH" },
+      statusId: "st-2",
+      sort: "DUE_DATE_ASC",
+      take: 10,
+      cursor: "abc",
+    });
+  });
+
+  it("an unknown sort falls back to the default rather than failing", async () => {
+    actorMock.mockResolvedValue(actor);
+    svc.list.mockResolvedValue(emptyPage as never);
+    const res = await GET(new NextRequest(`${URL_BASE}?sort=SIDEWAYS`), params);
     expect(res.status).toBe(200);
     expect(svc.list).toHaveBeenCalledWith(
       actor,
       "proj-1",
-      expect.objectContaining({ status: "TODO", take: 10, cursor: "abc" }),
+      expect.objectContaining({ sort: undefined, statusId: undefined }),
     );
   });
 });

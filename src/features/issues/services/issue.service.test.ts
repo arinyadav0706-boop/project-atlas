@@ -41,6 +41,7 @@ vi.mock("@/features/workflow/services/workflow.service", () => ({
     requireStatus: vi.fn(),
     assertTransitionAllowed: vi.fn(),
     reachableStatuses: vi.fn(),
+    listStatuses: vi.fn(),
   },
 }));
 
@@ -169,9 +170,55 @@ describe("list (pagination + counts)", () => {
   beforeEach(() => {
     projects.getMemberRole.mockResolvedValue("MEMBER");
     repo.countByStatus.mockResolvedValue([
-      { status: "TODO", _count: { _all: 2 } },
-      { status: "DONE", _count: { _all: 1 } },
+      { status: "TODO", statusId: "st-todo", _count: { _all: 2 } },
+      { status: "DONE", statusId: "st-done", _count: { _all: 1 } },
     ] as never);
+  });
+
+  it("totals each workflow status, so every group header has its number (BR-10)", async () => {
+    repo.countByStatus.mockResolvedValue([
+      { status: "TODO", statusId: "st-todo", _count: { _all: 2 } },
+      // Two statuses can share a category; each keeps its own total.
+      { status: "TODO", statusId: "st-triage", _count: { _all: 4 } },
+      { status: "DONE", statusId: "st-done", _count: { _all: 1 } },
+    ] as never);
+    repo.listByProject.mockResolvedValue([] as never);
+
+    const page = await IssueService.list(actor, "proj-1");
+
+    expect(page.statusCounts).toEqual({ "st-todo": 2, "st-triage": 4, "st-done": 1 });
+    expect(page.counts.TODO).toBe(6);
+  });
+
+  it("counts under the filter WITHOUT its status, and lists with statusId and sort", async () => {
+    repo.listByProject.mockResolvedValue([] as never);
+
+    await IssueService.list(actor, "proj-1", {
+      filter: { status: "TODO", openOnly: true, priority: "HIGH" },
+      statusId: "st-todo",
+      sort: "PRIORITY_DESC",
+      take: 25,
+    });
+
+    expect(repo.countByStatus).toHaveBeenCalledWith("proj-1", { priority: "HIGH" }, []);
+    expect(repo.listByProject).toHaveBeenCalledWith(
+      "proj-1",
+      { status: "TODO", openOnly: true, priority: "HIGH", statusId: "st-todo" },
+      { cursor: undefined, take: 25 },
+      "PRIORITY_DESC",
+      [],
+    );
+  });
+
+  it("a take that is not a positive number reads as the default page", async () => {
+    repo.listByProject.mockResolvedValue([] as never);
+
+    await IssueService.list(actor, "proj-1", { take: Number("abc") });
+    await IssueService.list(actor, "proj-1", { take: 0 });
+
+    for (const call of repo.listByProject.mock.calls) {
+      expect(call[2]).toEqual({ cursor: undefined, take: 50 });
+    }
   });
 
   it("returns a nextCursor when the repo yields more than a page", async () => {
@@ -211,6 +258,51 @@ describe("list (pagination + counts)", () => {
       IN_REVIEW: 0,
       DONE: 1,
     });
+  });
+});
+
+describe("listGrouped (the Issues page, BR-10)", () => {
+  const statuses = [
+    { id: "st-todo", name: "To Do", category: "TODO" as const, color: "slate", position: 0, isDefault: true },
+    { id: "st-ip", name: "In Progress", category: "IN_PROGRESS" as const, color: "sky", position: 1, isDefault: false },
+    { id: "st-done", name: "Done", category: "DONE" as const, color: "emerald", position: 2, isDefault: false },
+  ];
+
+  beforeEach(() => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    workflow.listStatuses.mockResolvedValue(statuses);
+    repo.countByStatus.mockResolvedValue([
+      { status: "TODO", statusId: "st-todo", _count: { _all: 3 } },
+      { status: "DONE", statusId: "st-done", _count: { _all: 1 } },
+    ] as never);
+  });
+
+  it("gives every workflow status a group, in order, and reads only the non-empty ones", async () => {
+    repo.listByProject.mockImplementation((async (_p: string, filter: { statusId?: string }) =>
+      filter.statusId === "st-todo"
+        ? [issueRow({ id: "a" }), issueRow({ id: "b" }), issueRow({ id: "c" })]
+        : [issueRow({ id: "z" })]) as never);
+
+    const result = await IssueService.listGrouped(actor, "proj-1", { take: 2 });
+
+    expect(result.groups.map((g) => [g.statusId, g.total, g.items.length, g.nextCursor])).toEqual([
+      ["st-todo", 3, 2, "b"],
+      ["st-ip", 0, 0, null],
+      ["st-done", 1, 1, null],
+    ]);
+    // The empty In Progress group costs no query.
+    expect(repo.listByProject).toHaveBeenCalledTimes(2);
+    expect(result.statuses).toEqual(statuses);
+  });
+
+  it("with statusId reads only that group, and a foreign id reads nothing", async () => {
+    repo.listByProject.mockResolvedValue([] as never);
+
+    const one = await IssueService.listGrouped(actor, "proj-1", { statusId: "st-done" });
+    expect(one.groups.map((g) => g.statusId)).toEqual(["st-done"]);
+
+    const none = await IssueService.listGrouped(actor, "proj-1", { statusId: "st-elsewhere" });
+    expect(none.groups).toEqual([]);
   });
 });
 

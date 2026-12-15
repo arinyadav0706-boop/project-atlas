@@ -26,6 +26,7 @@ import {
   type EpicSummaryDto,
   type IssueChildDto,
   type IssueDetailDto,
+  type IssueGroupsDto,
   type IssueListPageDto,
   type IssueParentDto,
   type IssueStatusCounts,
@@ -48,6 +49,8 @@ import {
   assertValidSubtaskParent,
 } from "@/features/issues/services/hierarchy";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { DependencyService } from "@/features/dependencies/services/dependency.service";
 import { AutomationService } from "@/features/automations/services/automation.service";
 import { RecurrenceService } from "@/features/recurrence/services/recurrence.service";
@@ -78,6 +81,45 @@ type InternalCreateIssueInput = Omit<CreateIssueInput, "type"> & {
 };
 
 const canWrite = canWriteContent;
+
+/**
+ * The filter minus its status constraints — what the per-status totals are
+ * counted under, so a group header keeps its number while the reader narrows
+ * to one status.
+ */
+function withoutStatus(filter: IssueFilter): IssueFilter {
+  const rest = { ...filter };
+  delete rest.status;
+  delete rest.openOnly;
+  return rest;
+}
+
+/** Types come from the definitions, never from the request (ADR-0043 §2). */
+async function predicatesOf(actor: Actor, filter: IssueFilter) {
+  return filter.customFields?.length
+    ? CustomFieldService.resolvePredicates(actor, filter.customFields)
+    : [];
+}
+
+/** `?take=abc` or `?take=0` reads as the default rather than reaching the query. */
+function pageSizeOf(take: number | undefined): number {
+  if (take === undefined || !Number.isFinite(take) || take < 1) return DEFAULT_PAGE_SIZE;
+  return Math.min(Math.floor(take), MAX_PAGE_SIZE);
+}
+
+/** Category totals (the status chips) and per-status totals (the groups). */
+function tally(
+  grouped: { status: IssueStatusDto; statusId: string; _count: { _all: number } }[],
+): { counts: IssueStatusCounts; statusCounts: Record<string, number> } {
+  const counts: IssueStatusCounts = { ALL: 0, TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, DONE: 0 };
+  const statusCounts: Record<string, number> = {};
+  for (const row of grouped) {
+    counts[row.status] += row._count._all;
+    counts.ALL += row._count._all;
+    statusCounts[row.statusId] = (statusCounts[row.statusId] ?? 0) + row._count._all;
+  }
+  return { counts, statusCounts };
+}
 
 async function resolve(
   projectId: string,
@@ -212,6 +254,12 @@ export const IssueService = {
     actor: Actor,
     projectId: string,
     options: {
+      /** The shared filter (ADR-0008); `projectIds` is ignored — the path is the scope. */
+      filter?: IssueFilter;
+      /** One of this project's workflow statuses (04_issues BR-10). */
+      statusId?: string;
+      sort?: ProjectIssueSortDto;
+      /** Shorthands kept for the public API, merged into `filter`. */
       status?: IssueStatusDto;
       assigneeId?: string;
       type?: IssueTypeDto;
@@ -220,17 +268,26 @@ export const IssueService = {
     } = {},
   ): Promise<IssueListPageDto> {
     await resolve(projectId, actor); // existence check + (implicit) visibility
-    const { status, assigneeId, type, cursor, take } = options;
-    const pageSize = Math.min(take ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+    const { statusId, sort, cursor, take } = options;
+    const filter: IssueFilter = {
+      ...options.filter,
+      ...(options.status ? { status: options.status } : {}),
+      ...(options.assigneeId ? { assigneeId: options.assigneeId } : {}),
+      ...(options.type ? { type: options.type } : {}),
+    };
+    const pageSize = pageSizeOf(take);
+    const predicates = await predicatesOf(actor, filter);
 
     // Page and counts are independent — fetch them together.
     const [rows, grouped] = await Promise.all([
       IssueRepository.listByProject(
         projectId,
-        { status, assigneeId, type },
+        { ...filter, statusId },
         { cursor, take: pageSize },
+        sort,
+        predicates,
       ),
-      IssueRepository.countByStatus(projectId, { assigneeId, type }),
+      IssueRepository.countByStatus(projectId, withoutStatus(filter), predicates),
     ]);
 
     // listByProject fetches pageSize + 1 to detect a further page.
@@ -238,20 +295,71 @@ export const IssueService = {
     const items = hasMore ? rows.slice(0, pageSize) : rows;
     const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
 
-    const counts: IssueStatusCounts = {
-      ALL: 0,
-      TODO: 0,
-      IN_PROGRESS: 0,
-      IN_REVIEW: 0,
-      DONE: 0,
-    };
-    for (const row of grouped) {
-      counts[row.status] = row._count._all;
-      counts.ALL += row._count._all;
-    }
-
     const now = new Date();
-    return { items: items.map((row) => toIssueCardDto(row, now)), nextCursor, counts };
+    return {
+      items: items.map((row) => toIssueCardDto(row, now)),
+      nextCursor,
+      ...tally(grouped),
+    };
+  },
+
+  /**
+   * The Issues page's first render: one group per workflow status, each with
+   * its total and its first page (04_issues BR-10).
+   *
+   * One count query plus one page per status that has anything in it — a
+   * handful of bounded reads, never the whole project. With `statusId` set
+   * ("View all", or the Status filter) only that group is read.
+   */
+  async listGrouped(
+    actor: Actor,
+    projectId: string,
+    options: {
+      filter?: IssueFilter;
+      statusId?: string;
+      sort?: ProjectIssueSortDto;
+      take?: number;
+    } = {},
+  ): Promise<IssueGroupsDto> {
+    await resolve(projectId, actor);
+    const filter = options.filter ?? {};
+    const pageSize = pageSizeOf(options.take);
+    const predicates = await predicatesOf(actor, filter);
+    const [statuses, grouped] = await Promise.all([
+      WorkflowService.listStatuses(actor, projectId),
+      IssueRepository.countByStatus(projectId, withoutStatus(filter), predicates),
+    ]);
+    const { counts, statusCounts } = tally(grouped);
+    // A status filter outside this project's workflow narrows to nothing,
+    // exactly as the list itself would.
+    const shown = options.statusId
+      ? statuses.filter((s) => s.id === options.statusId)
+      : statuses;
+    const now = new Date();
+    const groups = await Promise.all(
+      shown.map(async (status) => {
+        const total = statusCounts[status.id] ?? 0;
+        if (total === 0) {
+          return { statusId: status.id, total, items: [], nextCursor: null };
+        }
+        const rows = await IssueRepository.listByProject(
+          projectId,
+          { ...filter, statusId: status.id },
+          { take: pageSize },
+          options.sort,
+          predicates,
+        );
+        const hasMore = rows.length > pageSize;
+        const items = hasMore ? rows.slice(0, pageSize) : rows;
+        return {
+          statusId: status.id,
+          total,
+          items: items.map((row) => toIssueCardDto(row, now)),
+          nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
+        };
+      }),
+    );
+    return { statuses, groups, counts };
   },
 
   async get(actor: Actor, issueId: string): Promise<IssueDetailDto> {

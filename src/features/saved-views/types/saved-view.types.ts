@@ -1,21 +1,13 @@
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 
 // DTOs for saved views and the cross-project issue list (ADR-0040,
 // docs/02_Modules/22_saved_views.md). Never the raw Prisma model.
 
 export type SavedViewVisibilityDto = "PRIVATE" | "SHARED";
 
-export type SavedViewSortDto =
-  | "UPDATED_DESC"
-  | "UPDATED_ASC"
-  | "CREATED_DESC"
-  | "CREATED_ASC"
-  | "DUE_DATE_ASC"
-  | "DUE_DATE_DESC"
-  | "PRIORITY_DESC"
-  | "PRIORITY_ASC"
-  | "KEY_ASC";
+export type SavedViewSortDto = IssueSortDto;
 
 export const DEFAULT_SORT: SavedViewSortDto = "UPDATED_DESC";
 

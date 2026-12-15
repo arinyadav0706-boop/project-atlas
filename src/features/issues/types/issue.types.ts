@@ -172,6 +172,23 @@ export interface IssueListPageDto {
   items: IssueListItemDto[];
   nextCursor: string | null;
   counts: IssueStatusCounts;
+  /** Per workflow status id, under the filter without its status (04_issues BR-10). */
+  statusCounts: Record<string, number>;
+}
+
+/** One status group on the project Issues page: its total and first page. */
+export interface IssueGroupDto {
+  statusId: string;
+  total: number;
+  items: IssueListItemDto[];
+  nextCursor: string | null;
+}
+
+export interface IssueGroupsDto {
+  /** The project's workflow, in order — every group, shown or not. */
+  statuses: WorkflowStatusDto[];
+  groups: IssueGroupDto[];
+  counts: IssueStatusCounts;
 }
 
 // Full shape for the detail view.
