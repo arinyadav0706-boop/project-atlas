@@ -177,10 +177,17 @@ Checked: 1,399 unit tests and 442 integration tests pass. In the full browser ru
 - The footer doesn't promise the next key ("Creates PL-157"), because another person can take it first.
 - The toast is the app's Stitch 27d toast with a "View issue" action, not 12c's dark pill, so every toast looks the same.
 - The required star and the Bug segment's text use the darker pink (#C2255C), and Create uses the 27d gradient, to pass contrast. The Active sprint chip got its own tokens (#16794B on #E7F5EE); the error banner's border is a new `danger-line` token.
-- The `/api/v1` create keeps its old fields; adding sprint, labels and components there is API-8.
+- The `/api/v1` create keeps its old fields; adding sprint, labels and components there is API-11.
 - Radix's dialog, popover, menu, select and tooltip were upgraded together: the dialog and popover were on different releases of Radix's layer code, so a popover inside a dialog couldn't be clicked. `npm audit` was 21 findings before and after the upgrade; they are new advisories since August (SEC-6, go-live).
 
 Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tests pass twice in a row with no retries. Two harness fixes were needed: each test now starts with an empty write budget (E2E-2), and one date-chip check matches only the visible copy. Pressing `c` on Projects opens only Create project, because the issue dialog now steps aside when another shortcut has handled the key. Photographed filled, with errors, in dark mode and at phone width (390 px, nothing overflows sideways); the top bar "+ Create" shows on every page.
+
+**Module 5, started 2026-12-15.** Founder decisions the same day: the Activity tab reads the audit log by a new `issueId` column (ADR-0061), and the previous and next arrows walk the list the issue was opened from (04_issues BR-14). Files on comments follow ADR-0062. Docs: 04_issues v1.3 (BR-13 to BR-15), 08_comments v2.2 (BR-10), 09_attachments v2.1 (BR-7), 34_code_integration v1.2 (BR-16 to BR-18). Built in this order, each step tested before the next:
+
+1. **Backend.** One migration (`audit_logs.issueId` with backfill, `attachments.commentId`); record the edits not recorded so far; the activity, neighbours, code-links summary and paged list endpoints; sprint and start date in the detail; pipeline status on merge requests and commits; code links no longer mark the issue viewed.
+2. **Issue page (11)**, ported from Stitch, with sections shared with the drawer.
+3. **Drawer (10, 10b, 10c, 10d)**, opened from Board, Backlog and the Issues pages.
+4. **View all development (11b).**
 
 ### Group B: the issue core
 

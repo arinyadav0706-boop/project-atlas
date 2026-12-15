@@ -1,6 +1,6 @@
 # Module: Attachments
 
-**Status:** v2.0 (MVP spec) · **Owner:** Founding CTO · **Last Updated:** 2026-07-21
+**Status:** v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 · **Decisions:** ADR-0004 (storage portability), ADR-0017 (attachments/storage architecture)
 
 ## Overview
@@ -43,6 +43,12 @@ documented scale seam (ADR-0017). No provider SDK ever leaks into feature code.
   underlying storage object; if the storage delete fails, the DB row is
   still removed and the orphaned object is left for a periodic cleanup job
   (V2) rather than blocking the user-facing delete.
+- BR-7 (files on comments, ADR-0062): an attachment may also point at one
+  comment (`commentId`), set when that comment is posted (08_comments BR-10).
+  It is still the issue's file: it is listed in the issue's Attachments,
+  downloaded and deleted by the rules above. Deleting the comment clears the
+  link, so the file is a plain issue file again. `AttachmentDto` carries
+  `commentId`.
 
 ## Database
 

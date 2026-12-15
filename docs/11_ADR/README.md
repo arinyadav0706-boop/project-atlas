@@ -67,3 +67,5 @@ place — supersede it with a new numbered ADR that links back.
 | [0058](0058-unify-ui-branches-on-main.md) | One UI on `main` — this branch's design system, main's pages | Accepted |
 | [0059](0059-timesheets-and-activities.md) | Weekly timesheets, org-defined activities, and approval | Accepted |
 | [0060](0060-ui-rollout-local-branches.md) | Roll out the new UI from local branches, without a flag | Accepted |
+| [0061](0061-issue-activity-from-audit-log.md) | An issue's Activity tab reads the audit log by issue id | Accepted |
+| [0062](0062-files-on-comments.md) | Files on comments are issue attachments linked to the comment | Accepted |

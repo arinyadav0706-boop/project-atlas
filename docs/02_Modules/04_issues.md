@@ -1,6 +1,6 @@
 # Module: Issues
 
-**Status:** Draft v1.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+**Status:** Draft v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 
 ## Overview
 
@@ -110,6 +110,57 @@ and Sprint are all views over `Issue`.
     default status, and BR-11 moves it when it is created inside a group.
   - Story points are not set at creation in the app (founder decision
     2026-12-14, 08_Implementation_Plan §8). The API still accepts them.
+- BR-13 (an issue's history, Stitch 10d, ADR-0061): the Activity tab shows one
+  issue's recorded events, newest first, grouped by day, filtered by All,
+  Status, Comments, Files or Time, 20 at a time.
+  - Anyone who can see the issue can read it. It is the record of what
+    happened, so it includes events whose object later changed: a work log
+    since deleted still shows "logged 1h" followed by its removal, and an
+    edit in a draft timesheet week shows like any other. Work logs are already
+    readable by everyone who can see the project (19_time_tracking BR-1), so
+    nothing new is exposed. Comment text is not copied into it, and a deleted
+    comment shows as "deleted a comment".
+  - Filters: Status is status changes; Comments, Files and Time are comment,
+    file and work-log events, and Time includes the estimate. Sprints,
+    labels and components are recorded by id and shown by their current
+    name; one deleted since reads "a deleted sprint" (or label, component).
+    Time logged in the timesheet against the issue is included; time against
+    an activity has no issue and never appears.
+  - Recorded from now on, besides what already was (status, assignee, sprint,
+    labels, components, estimate, comments, files, work logs): the issue's
+    creation (`ISSUE_CREATED`) and edits to title, description, priority,
+    type, due date, start date, epic and story points
+    (`ISSUE_FIELDS_CHANGED`, changed fields only). A description edit records
+    that it changed, not the text. Edits made before this change aren't in
+    the history, and nothing claims they are.
+  - A change made by an automation shows the rule's name with an
+    "Automation" badge, never a person (31_automations BR-3).
+- BR-14 (previous and next, Stitch 11): the issue page's arrows and "3 of
+  1,248" walk the list the issue was opened from (founder decision
+  2026-12-15). The Issues page's link carries its filters, sort and grouping;
+  the arrows walk the same rows in the same order (grouped by status: each
+  status's rows in workflow order, then the next status), built from the
+  same filter and order code as the list, so the two can't disagree. Opened
+  any other way, they walk the project's Issues page with no filters. The
+  count is exact; the arrows are disabled at either end. An issue that no
+  longer matches the list (edited since it was opened) shows no arrows or
+  count rather than wrong ones.
+- BR-15 (the issue page and side drawer, Stitch 10 and 11): both show the same
+  sections from the same components: description, subtasks, linked issues,
+  development, attachments, then Comments, Activity and Time.
+  - The detail now includes the sprint (name and state) and the start date.
+  - Every section that can grow shows a bounded part and a "View all" link:
+    at most 5 subtasks and 5 linked issues, 4 files, and for development 2
+    merge requests, 1 branch and 3 commits with the count per kind
+    (34_code_integration BR-16).
+  - The drawer opens over Board, Backlog and the Issues pages, keeps its own
+    URL (`?issue=KEY`) so back closes it and a reload reopens it, and "Open
+    full page" goes to the page. Esc closes it.
+  - The status menu offers only the statuses the workflow allows next (BR-6,
+    ADR-0049); the server checks again.
+  - Story points aren't shown (Stitch 10, 11); they are set through the ⋯
+    menu's "Edit issue" (BR-12). Neither view has a Watch button until
+    watching ships (module 5b).
 
 ## Database
 
@@ -120,7 +171,9 @@ and Sprint are all views over `Issue`.
 `GET/POST /projects/{projectId}/issues` (the GET takes the full issue filter,
 `statusId`, `sort` and returns per-status totals — BR-10; the POST takes
 `sprintId`, `labelIds` and `componentIds` — BR-12),
-`GET/PATCH/DELETE /issues/{issueId}`, `POST /issues/bulk/delete`
+`GET/PATCH/DELETE /issues/{issueId}`, `GET /issues/{issueId}/activity`
+(BR-13), `GET /projects/{projectId}/issues/neighbours` (BR-14),
+`POST /issues/bulk/delete`
 (23_bulk_edit BR-15),
 `POST /issues/{issueId}/transition`, `PATCH /issues/{issueId}/rank` —
 `docs/04_API/openapi.yaml`.
@@ -169,6 +222,20 @@ After creating, a toast "KEY created · View issue" (12c); with Create another
 on, the dialog stays open, keeps everything but Title and Description, and
 focuses Title.
 
+**Issue page and drawer (v1.3, Stitch 10, 10b, 10c, 10d, 11, 11b):** BR-15.
+The page is two columns: the main column (title with its type icon,
+description, subtasks table, linked issues, development, attachments, then the
+Comments · Activity · Time tabs) and a 320px sidebar with Details (status,
+assignee, reporter, priority, sprint, epic, labels, components, start and due
+dates, custom fields), Time tracking (estimate, logged, remaining and a bar,
+"Log time") and the created and updated lines. The top row has the breadcrumb,
+the previous and next arrows with "3 of N" (BR-14), copy link and the ⋯ menu.
+The drawer is 640px with the same header actions plus "Open full page" and
+close, a row of status, assignee, priority, sprint and due date controls, and
+Details · Comments · Activity · Time tabs; Details puts the reporter, labels,
+components, epic, dates and custom fields in a right-hand column. 11b, "View
+all development", is its own page (34_code_integration BR-16).
+
 ## Acceptance Criteria
 
 - Given a project with `issueKeyCounter = 5`, when a new issue is created,
@@ -196,6 +263,25 @@ focuses Title.
   created with that component, then the owner is its assignee.
 - Given a completed sprint, when an issue is created in it, then the request
   fails and nothing is written.
+- Given an issue whose title and priority are edited, a comment posted and an
+  hour logged, when its Activity tab opens, then those four events are listed
+  newest first under today, and the Comments filter shows only the comment.
+- Given a status changed by an automation rule, then Activity shows the rule's
+  name with an "Automation" badge, not a person.
+- Given the Issues page filtered to Bugs and sorted by priority, when the third
+  row is opened and Next pressed, then the page shows the fourth row of that
+  list and "4 of N", where N is the filtered total.
+- Given the last issue of that list, then Next is disabled.
+- Given a list sorted by due date where some issues have none and two share a
+  date, then walking it with Next visits every row exactly once, in the
+  list's order.
+- Given a work log on the issue entered in the timesheet, then Activity's Time
+  filter shows it; given time logged against an activity, then no issue shows
+  it.
+- Given an issue with 9 subtasks, then the page and the drawer show 5 and
+  "View all 9 subtasks".
+- Given an issue open in the drawer, when the browser's back is pressed, then
+  the drawer closes and the board is where it was.
 
 ## Validation
 

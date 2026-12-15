@@ -1,7 +1,7 @@
 # Module: Comments
 
-**Status:** v2.0 (MVP spec) · **Owner:** Founding CTO · **Last Updated:** 2026-07-21
-· **Decisions:** ADR-0011 (OCC), ADR-0016 (comments architecture)
+**Status:** v2.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+· **Decisions:** ADR-0011 (OCC), ADR-0016 (comments architecture), ADR-0062 (files on comments)
 
 > Supersedes the Phase-2 draft (which scoped one-level threading + @mentions into
 > V1). Those depend on the Notifications module (not yet built) and are on the
@@ -23,8 +23,8 @@ delete your own (a `LEAD` may delete any). Body is a **bounded Markdown subset**
 rendered to React elements — never to an HTML string, so no raw HTML can survive
 (XSS boundary). **v2.0 (ADR-0038) adds @mentions, participant notifications, and
 one-level reply threads with their own overflow page.** **v2.1 (CMT-4) renders the
-Markdown that `bodyFormat` had been promising since the table was created.** Deferred
-(see Future Scope): reactions, comment attachments, rich-text editor, revision history,
+Markdown that `bodyFormat` had been promising since the table was created.** **v2.2 (ADR-0062) lets a comment carry files (BR-10).** Deferred
+(see Future Scope): reactions, rich-text editor, revision history,
 visibility, real-time, AI summaries.
 
 ## Business Rules
@@ -56,6 +56,13 @@ visibility, real-time, AI summaries.
   reply to a reply re-parents to the same root, so threads are always one deep. The
   issue page shows each root with its **newest 3** replies; beyond that, `View all N
   replies` links to the thread's own page. Deleting a root soft-deletes its replies.
+- **BR-10 (files on a comment, ADR-0062, Stitch 10b and 11):** a new comment may
+  carry up to 10 files, uploaded first as issue attachments by the same person
+  (09_attachments BR-7) and sent as `attachmentIds`. Each must be on the same issue,
+  by the comment's author, not deleted and not already on a comment; otherwise the
+  post fails with `422` and nothing is linked. Files are set when the comment is
+  posted: editing changes the text only, and deleting the comment unlinks its files
+  (and its replies' files), which stay on the issue. A posted comment shows its files as chips that download.
 - **BR-6 (audit + event seam):** create/edit/delete record an audit entry and are the
   single place future notifications/real-time/AI hook in (ADR-0016) — no other write
   path.
@@ -80,7 +87,7 @@ covered). See `docs/03_Database/01_Database_Design.md`.
 
 - **`GET /api/issues/{issueId}/comments?cursor=&take=&order=`** — keyset-paginated
   list; `order` is `oldest` (default) or `newest` (BR-2). Returns `CommentDto[]` + `nextCursor` + `canComment`.
-- **`POST /api/issues/{issueId}/comments`** — create; body `{ body, parentCommentId? }`.
+- **`POST /api/issues/{issueId}/comments`** — create; body `{ body, parentCommentId?, attachmentIds? }` (BR-10).
 - **`PATCH /api/comments/{commentId}`** — edit own; body `{ body, expectedVersion }`.
 - **`DELETE /api/comments/{commentId}`** — delete own (or any, as `LEAD`).
 - **`GET /api/comments/{commentId}/thread?cursor=&take=`** — one thread: the root plus
@@ -90,7 +97,7 @@ covered). See `docs/03_Database/01_Database_Design.md`.
   project members first. Not a directory.
 
 The list response now carries `totalCount`; each `CommentDto` carries `mentions`,
-`replyCount`, and (on a root) a `replies` preview. See `docs/04_API/openapi.yaml`.
+`replyCount`, `attachments` (BR-10), and (on a root) a `replies` preview. See `docs/04_API/openapi.yaml`.
 
 ## UI
 
@@ -128,14 +135,15 @@ and a chip is built from an id-shaped capture, so nothing reaches
 
 ## Validation
 
-`createCommentSchema`: `body` trimmed 1–10 000; `parentCommentId` optional string.
+`createCommentSchema`: `body` trimmed 1–10 000; `parentCommentId` optional string;
+`attachmentIds` optional, at most 10 distinct ids (BR-10).
 `updateCommentSchema`: `body` trimmed 1–10 000; `expectedVersion` required (OCC).
 
 ## Future Scope (all additive — ADR-0016)
 
 - **Threaded replies** (render nesting off `parentCommentId`); **@mentions**
   (`comment_mentions`, parse-on-write, drives notifications); **reactions**
-  (`comment_reactions`); **attachments** (`attachments.commentId`); **rich-text
+  (`comment_reactions`); **rich-text
   editor** (change `bodyFormat` + renderer); **edit history** (`comment_revisions`);
   **visibility** (internal/public); **real-time** (subscribe the event seam);
   **AI summaries** (consume the thread); **external integrations** (API-first).

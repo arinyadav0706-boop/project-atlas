@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=1280, initial-scale=1.0" name="viewport"/>
+<title>SCREEN 10c — Issue drawer time v2</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=swap" rel="stylesheet"/>
+<style>
+    body {
+      font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #F8F9FA;
+      color: #0B0D12;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-key {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .material-symbols-outlined.fill-1 {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D2D6DB;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9FA0B5;
+    }
+  </style>
+</head>
+<body class="min-w-[1280px] bg-[#F8F9FA] text-[#0B0D12]">
+<!-- Top Root Wrapper with exact 1280 width and relative coordinate space -->
+<div class="relative w-[1280px] min-h-[1024px] mx-auto overflow-hidden bg-[#F8F9FA]" style="min-height: 1400px; height: 1400px;">
+<!-- ========================================================= -->
+<!-- UNDERLYING BOARD (DIMMED / BLURRED BACKGROUND) -->
+<!-- ========================================================= -->
+<div class="flex w-full min-h-[1024px] filter blur-[2px] opacity-40 select-none pointer-events-none" style="min-height: 1400px; height: 1400px;">
+<!-- 64px Left Rail -->
+<aside class="w-[64px] min-h-[1024px] bg-white border-r border-[#E8EAED] flex flex-col items-center py-4 shrink-0" style="min-height: 1400px; height: 1400px;">
+<!-- Logo tile 40x40 #2F7EDA with White Eagle -->
+<div class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white shadow-sm mb-6">
+<svg class="w-6 h-6" fill="currentColor" viewbox="0 0 24 24">
+<path d="M12 2L4 6v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V6l-8-4zm-1 6.5h2v3h3v2h-3v3h-2v-3H8v-2h3v-3z" opacity="0.3"></path>
+<path d="M12 3.19L5.5 6.44v5.38c0 4.67 3.18 9.07 6.5 10.18 3.32-1.11 6.5-5.51 6.5-10.18V6.44L12 3.19zm3.5 8.31h-2.5v2.5h-2v-2.5H8.5v-2h2.5V7h2v2.5h2.5v2z" fill="#FFFFFF"></path>
+</svg>
+</div>
+<nav class="flex flex-col gap-4 items-center w-full text-[#5F6672]">
+<div class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">
+<span class="material-symbols-outlined text-[22px]">home</span>
+</div>
+<div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#EAF2FC] text-[#276ECA]">
+<span class="material-symbols-outlined text-[22px]">view_kanban</span>
+</div>
+<div class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">
+<span class="material-symbols-outlined text-[22px]">mail</span>
+</div>
+<div class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">
+<span class="material-symbols-outlined text-[22px]">check_circle</span>
+</div>
+<div class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">
+<span class="material-symbols-outlined text-[22px]">schedule</span>
+</div>
+<div class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">
+<span class="material-symbols-outlined text-[22px]">insights</span>
+</div>
+</nav>
+<div class="mt-auto flex flex-col gap-4 items-center">
+<div class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672]">
+<span class="material-symbols-outlined text-[22px]">settings</span>
+</div>
+<div class="w-8 h-8 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-xs font-semibold">
+            AY
+          </div>
+</div>
+</aside>
+<!-- Main Board Content Dummy Behind -->
+<main class="flex-1 p-8">
+<!-- Top bar dummy -->
+<div class="flex items-center justify-between pb-6 border-b border-[#E8EAED]">
+<div class="flex items-center gap-3">
+<span class="text-xs text-[#5F6672]">Projects</span>
+<span class="text-xs text-[#5F6672]">/</span>
+<span class="text-xs font-medium text-[#0B0D12]">Platform</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="w-64 h-9 bg-white border border-[#E8EAED] rounded-full px-3 text-xs text-[#5F6672] flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">search</span>
+<span>Search issues...</span>
+</div>
+<div class="w-24 h-9 bg-[#276ECA] rounded-full text-white text-xs font-semibold flex items-center justify-center">
+              + Create
+            </div>
+</div>
+</div>
+<!-- Project Header -->
+<div class="py-6 flex items-center gap-4">
+<div class="w-10 h-10 rounded-xl bg-[#EAF3FD] text-[#276ECA] font-bold flex items-center justify-center text-sm">
+            PL
+          </div>
+<div>
+<h1 class="text-xl font-bold flex items-center gap-2">Platform <span class="material-symbols-outlined text-amber-400 text-lg fill-1">star</span></h1>
+<p class="text-xs text-[#5F6672]">Core enterprise microservices · Lead: Arin Yadav</p>
+</div>
+</div>
+<!-- Columns Grid -->
+<div class="grid grid-cols-4 gap-6 pt-4">
+<!-- Column 1 -->
+<div class="bg-[#F1F3F5] rounded-2xl p-3 flex flex-col gap-3">
+<div class="flex justify-between items-center px-1 font-semibold text-xs text-[#5F6672]">
+<span>TO DO</span>
+<span>1,248</span>
+</div>
+<div class="bg-white p-4 rounded-xl border border-[#E8EAED] shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-mono text-[#5F6672]">PL-142</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980]"></span>
+</div>
+<p class="text-xs font-semibold text-[#0B0D12]">SSO redirect loops on Safari</p>
+</div>
+<div class="bg-white p-4 rounded-xl border border-[#E8EAED] shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-mono text-[#5F6672]">PL-150</span>
+</div>
+<p class="text-xs font-semibold text-[#0B0D12]">Audit log export to CSV</p>
+</div>
+</div>
+<!-- Column 2 -->
+<div class="bg-[#F1F3F5] rounded-2xl p-3 flex flex-col gap-3">
+<div class="flex justify-between items-center px-1 font-semibold text-xs text-[#5F6672]">
+<span>IN PROGRESS</span>
+<span>86</span>
+</div>
+<div class="bg-white p-4 rounded-xl border border-[#E8EAED] shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<span class="text-xs font-mono text-[#5F6672]">PL-120</span>
+</div>
+<p class="text-xs font-semibold text-[#0B0D12]">Migrate sessions to Redis cluster</p>
+</div>
+</div>
+<!-- Column 3 -->
+<div class="bg-[#F1F3F5] rounded-2xl p-3">
+<div class="flex justify-between items-center px-1 font-semibold text-xs text-[#5F6672]">
+<span>IN REVIEW</span>
+<span>23</span>
+</div>
+</div>
+<!-- Column 4 -->
+<div class="bg-[#F1F3F5] rounded-2xl p-3">
+<div class="flex justify-between items-center px-1 font-semibold text-xs text-[#5F6672]">
+<span>DONE</span>
+<span>3,410</span>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- ========================================================= -->
+<!-- REAL 64px RAIL OVERLAY (CRISP AND INTERACTIVE ON CANVAS) -->
+<!-- ========================================================= -->
+<aside class="absolute left-0 top-0 w-[64px] min-h-[1024px] bg-white border-r border-[#E8EAED] flex flex-col items-center py-4 z-20 shadow-[1px_0_4px_rgba(0,0,0,0.03)]" style="min-height: 1400px; height: 1400px;">
+<!-- 40x40 Eagle Tile with Exact Brand Mark -->
+<div class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white shadow-sm mb-6 cursor-pointer">
+<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24">
+<path d="M12 2L3 7v9l9 5 9-5V7l-9-5z" fill="#2F7EDA" stroke="#2F7EDA"></path>
+<path d="M12 22V12" stroke="#FFFFFF" stroke-width="1.8"></path>
+<path d="M12 12L3 7" stroke="#FFFFFF" stroke-width="1.8"></path>
+<path d="M12 12l9-5" stroke="#FFFFFF" stroke-width="1.8"></path>
+<circle cx="12" cy="7" fill="#FFFFFF" r="2.5"></circle>
+</svg>
+</div>
+<nav class="flex flex-col gap-4 items-center w-full text-[#5F6672]">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672] transition-colors">
+<span class="material-symbols-outlined text-[22px]">home</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#EAF2FC] text-[#276ECA] transition-colors">
+<span class="material-symbols-outlined text-[22px]">view_kanban</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672] transition-colors">
+<span class="material-symbols-outlined text-[22px]">mail</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672] transition-colors">
+<span class="material-symbols-outlined text-[22px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672] transition-colors">
+<span class="material-symbols-outlined text-[22px]">schedule</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672] transition-colors">
+<span class="material-symbols-outlined text-[22px]">insights</span>
+</button>
+</nav>
+<div class="mt-auto flex flex-col gap-4 items-center pb-2">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[#F1F3F5] text-[#5F6672] transition-colors">
+<span class="material-symbols-outlined text-[22px]">settings</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-xs font-semibold tracking-wide">
+          AY
+        </div>
+</div>
+</aside>
+<!-- ========================================================= -->
+<!-- ABSOLUTE SCRIM (rgba(11,13,18,0.24)) -->
+<!-- ========================================================= -->
+<div class="absolute inset-0 bg-[#0B0D12]/[0.24] backdrop-blur-[1px] z-10" style="min-height: 1400px; height: 1400px;"></div>
+<!-- ========================================================= -->
+<!-- 640px RIGHT DRAWER (SCREEN 10c — Issue drawer time v2) -->
+<!-- ========================================================= -->
+<div class="absolute top-0 right-0 w-[640px] min-h-[1024px] bg-white z-30 shadow-[-12px_0_36px_rgba(11,13,18,0.14)] border-l border-[#E8EAED] flex flex-col" style="min-height: 1400px; height: 1400px;">
+<!-- Drawer Header Bar -->
+<div class="px-6 pt-5 pb-4 border-b border-[#E8EAED] bg-white shrink-0">
+<!-- Top Row: Breadcrumb & Utility Actions -->
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-1.5 text-xs text-[#5F6672]">
+<a class="hover:text-[#0B0D12] transition-colors" href="#">Platform</a>
+<span>/</span>
+<span class="inline-flex items-center gap-1 text-[#5F6672]">
+<span class="material-symbols-outlined text-[14px] text-[#7950F2]">bolt</span>
+<span>SSO revamp</span>
+</span>
+<span>/</span>
+<span class="font-mono-key text-[#1F63B8] font-semibold bg-[#EAF3FD] px-1.5 py-0.5 rounded text-[11px]">PL-142</span>
+</div>
+<div class="flex items-center gap-1 text-[#5F6672]">
+<button class="w-7 h-7 rounded-lg hover:bg-[#F1F3F5] flex items-center justify-center transition-colors text-[#5F6672]" title="Copy link">
+<span class="material-symbols-outlined text-[17px]">link</span>
+</button>
+<button class="w-7 h-7 rounded-lg hover:bg-[#F1F3F5] flex items-center justify-center transition-colors text-[#5F6672]" title="Watch issue">
+<span class="material-symbols-outlined text-[17px]">visibility</span>
+</button>
+<button class="w-7 h-7 rounded-lg hover:bg-[#F1F3F5] flex items-center justify-center transition-colors text-[#5F6672]" title="More actions">
+<span class="material-symbols-outlined text-[17px]">more_horiz</span>
+</button>
+<button class="w-7 h-7 rounded-lg hover:bg-[#F1F3F5] hover:text-[#0B0D12] flex items-center justify-center transition-colors text-[#5F6672] ml-1" title="Close drawer">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+<!-- Issue Title Row -->
+<div class="flex items-start gap-2.5 mb-4">
+<div class="w-6 h-6 rounded-lg bg-[#FDE8EF] text-[#E64980] flex items-center justify-center shrink-0 mt-0.5" title="Bug">
+<span class="material-symbols-outlined text-[16px]">bug_report</span>
+</div>
+<h2 class="text-[19px] font-semibold text-[#0B0D12] leading-tight tracking-tight">
+            SSO redirect loops on Safari
+          </h2>
+</div>
+<!-- Control Pills Row: In Progress · Arin Yadav · Highest · Sprint 24 · Nov 12 (NO story points) -->
+<div class="flex items-center flex-wrap gap-2 pt-0.5">
+<!-- Status Pill -->
+<div class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#EAF2FC] text-[#276ECA] text-xs font-medium border border-[#D0E2FB] cursor-pointer hover:bg-[#DCEBFC] transition-colors">
+<span class="w-1.5 h-1.5 rounded-full bg-[#276ECA]"></span>
+<span>In Progress</span>
+<span class="material-symbols-outlined text-[14px] text-[#276ECA]">expand_more</span>
+</div>
+<!-- Assignee Pill -->
+<div class="inline-flex items-center gap-1.5 h-7 pl-1 pr-2.5 rounded-full bg-[#F1F3F5] text-[#2E3440] text-xs font-medium border border-[#E8EAED] cursor-pointer hover:bg-[#EAECEF] transition-colors">
+<div class="w-5 h-5 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-semibold">
+              AY
+            </div>
+<span>Arin Yadav</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</div>
+<!-- Priority Pill -->
+<div class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#FDEDEC] text-[#C2413F] text-xs font-medium border border-[#FCD8D6] cursor-pointer hover:bg-[#FCD8D6] transition-colors">
+<span class="material-symbols-outlined text-[15px] text-[#C2413F]">keyboard_double_arrow_up</span>
+<span>Highest</span>
+<span class="material-symbols-outlined text-[14px] text-[#C2413F]">expand_more</span>
+</div>
+<!-- Sprint Pill -->
+<div class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#F1F3F5] text-[#2E3440] text-xs font-medium border border-[#E8EAED] cursor-pointer hover:bg-[#EAECEF] transition-colors">
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">sync</span>
+<span>Sprint 24</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</div>
+<!-- Due Date Pill -->
+<div class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#FFF5F5] text-[#C2413F] text-xs font-medium border border-[#FFE3E3] cursor-pointer hover:bg-[#FFE3E3] transition-colors">
+<span class="material-symbols-outlined text-[14px] text-[#C2413F]">calendar_today</span>
+<span>Nov 12</span>
+</div>
+</div>
+</div>
+<!-- Tabs Navigation: Details · Comments 6 · Activity · Time (ACTIVE) -->
+<div class="px-6 border-b border-[#E8EAED] bg-white flex items-center gap-6 shrink-0">
+<button class="py-3 text-[13px] font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors relative">
+          Details
+        </button>
+<button class="py-3 text-[13px] font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors relative flex items-center gap-1.5">
+<span>Comments</span>
+<span class="px-1.5 py-0.2 rounded-full bg-[#F1F3F5] text-[#5F6672] text-[11px] font-semibold">6</span>
+</button>
+<button class="py-3 text-[13px] font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors relative">
+          Activity
+        </button>
+<button class="py-3 text-[13px] font-semibold text-[#1F63B8] relative border-b-2 border-[#2F7EDA]">
+          Time
+        </button>
+</div>
+<!-- Drawer Content Scroll Body (Time Tab Body, padding 24, flex-1) -->
+<div class="p-6 flex flex-col gap-5 overflow-y-auto flex-1 bg-[#FAFAFA]">
+<!-- ========================================================= -->
+<!-- 1) SUMMARY CARD -->
+<!-- ========================================================= -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+<!-- Card Header / Title + Edit estimate Link -->
+<div class="flex items-center justify-between mb-4">
+<span class="text-xs font-semibold uppercase tracking-wider text-[#5F6672]">Time Tracking</span>
+<button class="text-xs font-medium text-[#1F63B8] hover:text-[#2569C9] hover:underline flex items-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[14px]">edit</span>
+<span>Edit estimate</span>
+</button>
+</div>
+<!-- Three stats in a row: Original estimate 8h · Logged 6h 30m · Remaining 1h 30m -->
+<div class="grid grid-cols-3 gap-4 pb-4 border-b border-[#F1F3F5]">
+<!-- Stat 1 -->
+<div>
+<p class="text-[12px] text-[#5F6672] font-medium mb-1">Original estimate</p>
+<p class="text-[20px] font-semibold text-[#0B0D12] tracking-tight">8h</p>
+</div>
+<!-- Stat 2 -->
+<div>
+<p class="text-[12px] text-[#5F6672] font-medium mb-1">Logged</p>
+<p class="text-[20px] font-semibold text-[#276ECA] tracking-tight">6h 30m</p>
+</div>
+<!-- Stat 3 -->
+<div>
+<p class="text-[12px] text-[#5F6672] font-medium mb-1">Remaining</p>
+<p class="text-[20px] font-semibold text-[#0B0D12] tracking-tight">1h 30m</p>
+</div>
+</div>
+<!-- Progress Bar & Caption -->
+<div class="pt-4">
+<div class="w-full h-2 rounded-[4px] bg-[#EAF3FD] overflow-hidden flex">
+<div class="bg-[#2F7EDA] h-full rounded-[4px] transition-all duration-300" style="width: 81%;"></div>
+</div>
+<div class="flex justify-between items-center mt-2 text-[12px]">
+<span class="text-[#276ECA] font-medium">81% of estimate used</span>
+<span class="text-[#5F6672]">19% remaining</span>
+</div>
+</div>
+</div>
+<!-- ========================================================= -->
+<!-- 2) "LOG TIME" FORM CARD -->
+<!-- ========================================================= -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+<div class="flex items-center gap-2 mb-4">
+<div class="w-6 h-6 rounded-lg bg-[#EAF3FD] text-[#276ECA] flex items-center justify-center">
+<span class="material-symbols-outlined text-[15px]">timer</span>
+</div>
+<h3 class="text-sm font-semibold text-[#0B0D12]">Log time</h3>
+</div>
+<!-- Inputs Row: Duration & Date -->
+<div class="grid grid-cols-2 gap-4 mb-4">
+<!-- Duration Input -->
+<div>
+<label class="block text-[12px] font-medium text-[#2E3440] mb-1.5">
+                Duration <span class="text-[#C2413F]">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-9 px-3 text-[13px] text-[#0B0D12] font-medium bg-[#FAFAFA] border border-[#D2D6DB] rounded-lg focus:bg-white focus:border-[#2F7EDA] focus:outline-none focus:ring-2 focus:ring-[#2F7EDA]/15 transition-all" type="text" value="1h 30m"/>
+</div>
+<p class="text-[11px] text-[#5F6672] mt-1">e.g. 45m, 2h, 1h 30m</p>
+</div>
+<!-- Date Input -->
+<div>
+<label class="block text-[12px] font-medium text-[#2E3440] mb-1.5">
+                Date <span class="text-[#C2413F]">*</span>
+</label>
+<div class="relative flex items-center">
+<input class="w-full h-9 pl-9 pr-3 text-[13px] text-[#0B0D12] font-medium bg-[#FAFAFA] border border-[#D2D6DB] rounded-lg focus:bg-white focus:border-[#2F7EDA] focus:outline-none focus:ring-2 focus:ring-[#2F7EDA]/15 transition-all" type="text" value="Nov 15, 2026"/>
+<span class="material-symbols-outlined text-[16px] text-[#5F6672] absolute left-3 pointer-events-none">calendar_today</span>
+</div>
+<p class="text-[11px] text-[#5F6672] mt-1">Date performed</p>
+</div>
+</div>
+<!-- Full-width Note Textarea -->
+<div class="mb-4">
+<div class="flex items-center justify-between mb-1.5">
+<label class="text-[12px] font-medium text-[#2E3440]">Work description (optional)</label>
+<span class="text-[11px] text-[#5F6672] font-mono-key">0/500</span>
+</div>
+<textarea class="w-full p-3 text-[13px] text-[#0B0D12] bg-[#FAFAFA] border border-[#D2D6DB] rounded-lg focus:bg-white focus:border-[#2F7EDA] focus:outline-none focus:ring-2 focus:ring-[#2F7EDA]/15 placeholder-[#9FA0B5] resize-none transition-all" placeholder="What did you work on?" rows="3"></textarea>
+</div>
+<!-- Right-aligned action buttons -->
+<div class="flex items-center justify-end gap-2 pt-1 border-t border-[#F1F3F5]">
+<button class="h-9 px-4 rounded-lg text-xs font-semibold text-[#5F6672] hover:text-[#0B0D12] hover:bg-[#F1F3F5] transition-colors">
+              Cancel
+            </button>
+<button class="h-9 px-4 rounded-[10px] text-xs font-semibold text-white bg-gradient-to-r from-[#3B8BEB] to-[#2569C9] hover:from-[#327edb] hover:to-[#1e5eb8] shadow-sm flex items-center gap-1.5 transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-[15px]">add</span>
+<span>Log time</span>
+</button>
+</div>
+</div>
+<!-- ========================================================= -->
+<!-- 3) "WORK LOG" LIST CARD -->
+<!-- ========================================================= -->
+<div class="bg-white border border-[#E8EAED] rounded-[14px] overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+<!-- Card Header -->
+<div class="px-5 py-4 border-b border-[#E8EAED] flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="text-sm font-semibold text-[#0B0D12]">Work log</span>
+<span class="px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[11px] font-semibold text-[#5F6672]">9</span>
+</div>
+<span class="text-[12px] text-[#5F6672]">Total logged: 6h 30m</span>
+</div>
+<!-- Column Header Row: MEMBER · DATE · DURATION · NOTE, 11px uppercase #5F6672, light #F8F9FA -->
+<div class="grid grid-cols-[140px_72px_75px_1fr_36px] items-center px-4 py-2.5 bg-[#F8F9FA] border-b border-[#E8EAED] text-[11px] font-semibold uppercase tracking-wider text-[#5F6672]">
+<span>MEMBER</span>
+<span>DATE</span>
+<span>DURATION</span>
+<span>NOTE</span>
+<span class="text-right"></span>
+</div>
+<!-- 5 Rows -->
+<div class="divide-y divide-[#F1F3F5] text-[13px]">
+<!-- Row 1: AY Arin Yadav · Nov 14 · 2h · "Traced redirect chain in Safari devtools" (Show ⋯ menu on first row) -->
+<div class="grid grid-cols-[140px_72px_75px_1fr_36px] items-center px-4 py-3 hover:bg-[#F9FAFB] transition-colors group">
+<div class="flex items-center gap-2 min-w-0 pr-2">
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-semibold shrink-0">
+                  AY
+                </div>
+<span class="font-medium text-[#0B0D12] truncate">Arin Yadav</span>
+</div>
+<span class="text-[#5F6672] text-[12px]">Nov 14</span>
+<span class="font-semibold text-[#0B0D12]">2h</span>
+<div class="truncate text-[#2E3440] pr-2" title="Traced redirect chain in Safari devtools">
+                Traced redirect chain in Safari devtools
+              </div>
+<div class="flex justify-end">
+<button class="w-6 h-6 rounded flex items-center justify-center text-[#5F6672] hover:bg-[#EAECEF] hover:text-[#0B0D12] transition-colors">
+<span class="material-symbols-outlined text-[16px]">more_horiz</span>
+</button>
+</div>
+</div>
+<!-- Row 2: PS Priya Sharma · Nov 13 · 1h 30m · "Reproduced on staging IdP" -->
+<div class="grid grid-cols-[140px_72px_75px_1fr_36px] items-center px-4 py-3 hover:bg-[#F9FAFB] transition-colors group">
+<div class="flex items-center gap-2 min-w-0 pr-2">
+<div class="w-6 h-6 rounded-full bg-[#7950F2] text-white flex items-center justify-center text-[10px] font-semibold shrink-0">
+                  PS
+                </div>
+<span class="font-medium text-[#0B0D12] truncate">Priya Sharma</span>
+</div>
+<span class="text-[#5F6672] text-[12px]">Nov 13</span>
+<span class="font-semibold text-[#0B0D12]">1h 30m</span>
+<div class="truncate text-[#2E3440] pr-2" title="Reproduced on staging IdP">
+                Reproduced on staging IdP
+              </div>
+<div class="flex justify-end">
+<button class="w-6 h-6 rounded opacity-0 group-hover:opacity-100 flex items-center justify-center text-[#5F6672] hover:bg-[#EAECEF] hover:text-[#0B0D12] transition-all">
+<span class="material-symbols-outlined text-[16px]">more_horiz</span>
+</button>
+</div>
+</div>
+<!-- Row 3: SC Sarah Chen · Nov 13 · 45m · "Reviewed cookie flags" -->
+<div class="grid grid-cols-[140px_72px_75px_1fr_36px] items-center px-4 py-3 hover:bg-[#F9FAFB] transition-colors group">
+<div class="flex items-center gap-2 min-w-0 pr-2">
+<div class="w-6 h-6 rounded-full bg-[#F76707] text-white flex items-center justify-center text-[10px] font-semibold shrink-0">
+                  SC
+                </div>
+<span class="font-medium text-[#0B0D12] truncate">Sarah Chen</span>
+</div>
+<span class="text-[#5F6672] text-[12px]">Nov 13</span>
+<span class="font-semibold text-[#0B0D12]">45m</span>
+<div class="truncate text-[#2E3440] pr-2" title="Reviewed cookie flags">
+                Reviewed cookie flags
+              </div>
+<div class="flex justify-end">
+<button class="w-6 h-6 rounded opacity-0 group-hover:opacity-100 flex items-center justify-center text-[#5F6672] hover:bg-[#EAECEF] hover:text-[#0B0D12] transition-all">
+<span class="material-symbols-outlined text-[16px]">more_horiz</span>
+</button>
+</div>
+</div>
+<!-- Row 4: AY Arin Yadav · Nov 12 · 1h 15m · "Patched SameSite on callback" -->
+<div class="grid grid-cols-[140px_72px_75px_1fr_36px] items-center px-4 py-3 hover:bg-[#F9FAFB] transition-colors group">
+<div class="flex items-center gap-2 min-w-0 pr-2">
+<div class="w-6 h-6 rounded-full bg-[#276ECA] text-white flex items-center justify-center text-[10px] font-semibold shrink-0">
+                  AY
+                </div>
+<span class="font-medium text-[#0B0D12] truncate">Arin Yadav</span>
+</div>
+<span class="text-[#5F6672] text-[12px]">Nov 12</span>
+<span class="font-semibold text-[#0B0D12]">1h 15m</span>
+<div class="truncate text-[#2E3440] pr-2" title="Patched SameSite on callback">
+                Patched SameSite on callback
+              </div>
+<div class="flex justify-end">
+<button class="w-6 h-6 rounded opacity-0 group-hover:opacity-100 flex items-center justify-center text-[#5F6672] hover:bg-[#EAECEF] hover:text-[#0B0D12] transition-all">
+<span class="material-symbols-outlined text-[16px]">more_horiz</span>
+</button>
+</div>
+</div>
+<!-- Row 5: AK Anil Kumar · Nov 11 · 1h · "Wrote regression test plan" -->
+<div class="grid grid-cols-[140px_72px_75px_1fr_36px] items-center px-4 py-3 hover:bg-[#F9FAFB] transition-colors group">
+<div class="flex items-center gap-2 min-w-0 pr-2">
+<div class="w-6 h-6 rounded-full bg-[#12B886] text-white flex items-center justify-center text-[10px] font-semibold shrink-0">
+                  AK
+                </div>
+<span class="font-medium text-[#0B0D12] truncate">Anil Kumar</span>
+</div>
+<span class="text-[#5F6672] text-[12px]">Nov 11</span>
+<span class="font-semibold text-[#0B0D12]">1h</span>
+<div class="truncate text-[#2E3440] pr-2" title="Wrote regression test plan">
+                Wrote regression test plan
+              </div>
+<div class="flex justify-end">
+<button class="w-6 h-6 rounded opacity-0 group-hover:opacity-100 flex items-center justify-center text-[#5F6672] hover:bg-[#EAECEF] hover:text-[#0B0D12] transition-all">
+<span class="material-symbols-outlined text-[16px]">more_horiz</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Pager Footer inside Card: left "Showing 1–5 of 9 entries", right "5 / page", prev/next with "1 2" (1 active) -->
+<div class="px-5 py-3 bg-[#FAFBFD] border-t border-[#E8EAED] flex items-center justify-between text-xs text-[#5F6672]">
+<span>Showing 1–5 of 9 entries</span>
+<div class="flex items-center gap-4">
+<!-- Rows per page select -->
+<div class="flex items-center gap-1.5">
+<span class="text-[#5F6672]">Rows:</span>
+<div class="relative inline-flex items-center">
+<select class="appearance-none bg-white border border-[#D2D6DB] rounded-md px-2.5 py-1 text-xs text-[#0B0D12] font-medium pr-6 focus:outline-none focus:border-[#2F7EDA] cursor-pointer">
+<option>5 / page</option>
+<option>10 / page</option>
+<option>25 / page</option>
+</select>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672] absolute right-1.5 pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Pagination buttons -->
+<div class="flex items-center gap-1">
+<button class="w-7 h-7 rounded border border-[#E8EAED] bg-white text-[#9FA0B5] flex items-center justify-center cursor-not-allowed">
+<span class="material-symbols-outlined text-[14px]">chevron_left</span>
+</button>
+<button class="w-7 h-7 rounded bg-[#EAF3FD] text-[#1F63B8] font-semibold flex items-center justify-center">
+                  1
+                </button>
+<button class="w-7 h-7 rounded border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F1F3F5] font-medium flex items-center justify-center transition-colors">
+                  2
+                </button>
+<button class="w-7 h-7 rounded border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F1F3F5] flex items-center justify-center transition-colors">
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

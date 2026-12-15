@@ -1,6 +1,6 @@
 # 34 — Code integration
 
-- **Status:** v1.1 — V2 module (v1.1 adds the GitHub provider)
+- **Status:** v1.2 — V2 module (v1.1 adds the GitHub provider; v1.2, 2026-12-15, adds the bounded Development summary, the paged list and pipeline status on merge requests and commits)
 - **ADR:** `docs/11_ADR/0053-code-integration.md`
 - **Depends on:** 04_issues, 03_projects (keys are the routing), 30_workflow
   (a transition target is a status), 15_roles, ADR-0052 (the webhook patterns
@@ -41,6 +41,9 @@ backfilling history.
 | BR-13 | Anyone who can see an issue can see its Development panel. Code links are metadata about work, not a second permission system. |
 | BR-14 | **Merged is read in each provider's own vocabulary.** GitLab says `state: "merged"`. GitHub has no merged state: a merged pull request is `state: "closed"` with `merged: true`. Reading `state` alone would show every merged GitHub PR as Closed and would never fire BR-7 — wrong only in the one case anybody cares about, which is why it is a rule and a test rather than a reviewer's attention. |
 | BR-15 | **Signature verification reads the raw body, never a re-serialised one.** `JSON.parse` then `JSON.stringify` changes key order and whitespace, so the HMAC would never match. The endpoint reads the body as text once and hands the same string to both `verify` and `parse`. |
+| BR-16 | **The Development panel is bounded; the full list is paged** (Stitch 11, 11b). The panel reads a summary: the count per kind, the 2 newest merge requests, the newest branch and the 3 newest commits, each kind newest first by `occurredAt`. "View all development" opens a page with a tab per kind, a search on title and branch or sha, a repository filter, and 10 rows a page (keyset by `occurredAt`, then id). An issue with 400 commits costs the same to open as one with 3. |
+| BR-17 | **A pipeline result reaches every link it is about.** Besides the branch it ran on, it updates the merge request the provider names in the event (GitLab `merge_request.iid`, GitHub `check_suite.pull_requests[].number`) and the commit it ran for (its sha). Only links in the same connection and repository are touched. A merge request or commit no event has named shows no pipeline chip, rather than a guess. |
+| BR-18 | **Reading code links is not viewing the issue.** The visibility check behind `/code-links` doesn't touch "recently viewed" (02_home); only opening the issue does. |
 
 ## 3. Database
 
@@ -112,7 +115,8 @@ model CodeLink {
 | `POST` | `/api/admin/code-connections` | Create one; the response carries the secret and webhook URL, once. |
 | `PATCH` | `/api/admin/code-connections/{id}` | Rename, activate, set the on-merge status. |
 | `DELETE` | `/api/admin/code-connections/{id}` | Soft-delete. |
-| `GET` | `/api/issues/{issueId}/code-links` | The Development panel's data. |
+| `GET` | `/api/issues/{issueId}/code-links` | Every link, newest first (kept for existing callers). With `kind`, `q`, `repository`, `cursor`, `limit` (≤ 50, default 10) it returns one page and `nextCursor` (BR-16). |
+| `GET` | `/api/issues/{issueId}/code-links/summary` | Counts per kind and the newest few of each (BR-16). |
 
 ## 5. What each provider sends, and what we make of it
 
@@ -153,8 +157,12 @@ ignored: accepting it would let a downgrade attack pick the weaker digest.
 
 ## 6. UI
 
-- **Issue → Development panel** — branches, commits and merge requests, each
-  with state and a link out. Empty state explains the convention, because a
+- **Issue → Development panel** — counts per kind as pills, then up to 2 merge
+  requests (state and pipeline), the newest branch ("+N more") and the 3 newest
+  commits, each with a link out (BR-16). "View all development" opens
+  `/projects/{id}/issues/{issueId}/development` (Stitch 11b): tabs per kind, a
+  table of title, repository, author, pipeline, state and updated, search and
+  paging. Empty state explains the convention, because a
   feature nobody knows the trigger for is a feature nobody uses.
 - **Admin → Code** — connections, each showing its webhook URL, the events to
   subscribe to, and the on-merge behaviour.

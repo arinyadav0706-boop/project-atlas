@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1280, initial-scale=1.0">
+  <title>SCREEN 11b — Development view all</title>
+  <!-- Google Fonts: Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Material Symbols Outlined -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0B0D12;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      display: inline-block;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-white text-[#0B0D12]">
+  <!-- Root Container: strictly 1280px wide and 1100px min-height without h-screen, h-full, sticky or fixed -->
+  <div style="width: 1280px; min-height: 1100px; display: flex; background-color: #FFFFFF;">
+    
+    <!-- LEFT RAIL: 64px white, right border #E8EAED -->
+    <div style="width: 64px; min-width: 64px; border-right: 1px solid #E8EAED; background-color: #FFFFFF; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 16px 0;">
+      <!-- Top Group -->
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%;">
+        <!-- Logo tile: 36px #2F7EDA radius 12 with simple white eagle-head SVG -->
+        <div style="width: 36px; height: 36px; background-color: #2F7EDA; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(47, 126, 218, 0.25);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 14.5C4 14.5 7.5 12 11 12C14 12 18 13.5 20 11.5C21 10.5 21.5 8 20.5 6C19.5 4 16.5 4 14 5C12 5.8 10 7.5 8.5 9.5C7.2 11.2 5.5 13.2 4 14.5Z" fill="white" fill-opacity="0.95"/>
+            <path d="M12 12C14 12 17.5 11 19 9.5C20 8.5 20.5 7.5 20 6.5C18.5 7.5 15.5 8.5 13 9C10.5 9.5 8 11.5 6.5 13.5C8 12.8 10 12 12 12Z" fill="white"/>
+            <path d="M11 13.5L8.5 18H11.5L14 15.5L12.5 14L11 13.5Z" fill="white" fill-opacity="0.85"/>
+            <circle cx="16.5" cy="7.5" r="1" fill="#2F7EDA"/>
+          </svg>
+        </div>
+
+        <!-- Rail Navigation Icons -->
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%;">
+          <!-- home -->
+          <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Home">
+            <span class="material-symbols-outlined" style="font-size: 20px;">home</span>
+          </a>
+          <!-- view_kanban (active: #EAF3FD / #2F7EDA) -->
+          <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background-color: #EAF3FD; color: #2F7EDA; text-decoration: none;" title="Board">
+            <span class="material-symbols-outlined" style="font-size: 20px;">view_kanban</span>
+          </a>
+          <!-- mail -->
+          <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Inbox">
+            <span class="material-symbols-outlined" style="font-size: 20px;">mail</span>
+          </a>
+          <!-- check_circle -->
+          <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Issues">
+            <span class="material-symbols-outlined" style="font-size: 20px;">check_circle</span>
+          </a>
+          <!-- schedule -->
+          <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Timesheets">
+            <span class="material-symbols-outlined" style="font-size: 20px;">schedule</span>
+          </a>
+          <!-- trending_up -->
+          <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Analytics">
+            <span class="material-symbols-outlined" style="font-size: 20px;">trending_up</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Bottom Group: settings + avatar AY #2F7EDA -->
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%;">
+        <a href="#" style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Settings">
+          <span class="material-symbols-outlined" style="font-size: 20px;">settings</span>
+        </a>
+        <div style="width: 32px; height: 32px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; letter-spacing: 0.02em;" title="Arin Yadav">
+          AY
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT AREA -->
+    <div style="flex: 1; display: flex; flex-direction: column; background-color: #FFFFFF; min-width: 0;">
+      
+      <!-- TOP BAR: padding 20px 32px, bottom border -->
+      <div style="padding: 20px 32px; border-bottom: 1px solid #E8EAED; display: flex; align-items: center; justify-content: space-between; background-color: #FFFFFF;">
+        <!-- Breadcrumb & Back action -->
+        <div style="display: flex; align-items: center; gap: 16px;">
+          <!-- Left of title a back arrow button "← Back to issue" -->
+          <a href="#" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #1F63B8; text-decoration: none; padding: 6px 10px; border-radius: 8px; background-color: #F8F9FA; border: 1px solid #E8EAED; transition: background-color 0.15s ease;">
+            <span class="material-symbols-outlined" style="font-size: 16px;">arrow_back</span>
+            <span>Back to issue</span>
+          </a>
+
+          <div style="height: 18px; width: 1px; background-color: #E8EAED;"></div>
+
+          <!-- Breadcrumb: Projects / Platform / PL-142 SSO redirect loops on Safari / Development -->
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5F6672;">
+            <span style="color: #5F6672;">Projects</span>
+            <span style="color: #A0A6B1; font-size: 11px;">/</span>
+            <span style="color: #5F6672;">Platform</span>
+            <span style="color: #A0A6B1; font-size: 11px;">/</span>
+            <!-- PL-142 mono chip #EAF3FD #1F63B8 -->
+            <span class="font-mono" style="background-color: #EAF3FD; color: #1F63B8; padding: 2px 7px; border-radius: 4px; font-size: 12px; font-weight: 600;">PL-142</span>
+            <span style="color: #2E3440; font-weight: 500;">SSO redirect loops on Safari</span>
+            <span style="color: #A0A6B1; font-size: 11px;">/</span>
+            <span style="color: #0B0D12; font-weight: 600;">Development</span>
+          </div>
+        </div>
+
+        <!-- Right helper indicators / quick links -->
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #5F6672; background-color: #F8F9FA; padding: 4px 10px; border-radius: 20px; border: 1px solid #E8EAED;">
+            <span style="width: 6px; height: 6px; border-radius: 9999px; background-color: #2B8A3E;"></span>
+            <span>Synced 2m ago</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- HEADER: padding 32 32 0 -->
+      <div style="padding: 32px 32px 0 32px; background-color: #FFFFFF;">
+        <!-- Title & Subtitle -->
+        <div style="margin-bottom: 20px;">
+          <h1 style="font-size: 24px; font-weight: 600; color: #0B0D12; margin: 0 0 6px 0; line-height: 1.25;">Development</h1>
+          <p style="font-size: 13px; color: #5F6672; margin: 0; line-height: 1.4;">Branches, commits and merge requests that mention PL-142 · GitLab and GitHub</p>
+        </div>
+
+        <!-- Tabs row (bottom border #E8EAED) -->
+        <div style="border-bottom: 1px solid #E8EAED; display: flex; align-items: center; justify-content: space-between; padding-bottom: 0;">
+          <!-- Tabs left -->
+          <div style="display: flex; align-items: center; gap: 28px;">
+            <!-- Merge requests 2 -->
+            <button type="button" style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 2px 14px 2px; font-size: 14px; font-weight: 500; color: #5F6672; background: none; border: none; cursor: pointer; position: relative;">
+              <span>Merge requests</span>
+              <span style="font-size: 11px; font-weight: 500; color: #5F6672; background-color: #F1F3F5; padding: 1px 7px; border-radius: 9999px;">2</span>
+            </button>
+
+            <!-- Branches 2 -->
+            <button type="button" style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 2px 14px 2px; font-size: 14px; font-weight: 500; color: #5F6672; background: none; border: none; cursor: pointer; position: relative;">
+              <span>Branches</span>
+              <span style="font-size: 11px; font-weight: 500; color: #5F6672; background-color: #F1F3F5; padding: 1px 7px; border-radius: 9999px;">2</span>
+            </button>
+
+            <!-- Commits 12 (ACTIVE: #1F63B8 600, 2px #2F7EDA underline; counts in small grey chips) -->
+            <button type="button" style="display: inline-flex; align-items: center; gap: 7px; padding: 10px 2px 14px 2px; font-size: 14px; font-weight: 600; color: #1F63B8; background: none; border: none; cursor: pointer; position: relative; border-bottom: 2px solid #2F7EDA; margin-bottom: -1px;">
+              <span>Commits</span>
+              <span style="font-size: 11px; font-weight: 600; color: #1F63B8; background-color: #EAF3FD; padding: 1px 7px; border-radius: 9999px;">12</span>
+            </button>
+          </div>
+
+          <!-- Right side of tabs row: search input 240px "Search commits…" and select "All repositories ▾" -->
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+            <!-- Search Input: 240px -->
+            <div style="position: relative; width: 240px;">
+              <span class="material-symbols-outlined" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #5F6672;">search</span>
+              <input type="text" placeholder="Search commits…" style="width: 100%; height: 34px; padding: 0 12px 0 32px; font-size: 13px; color: #0B0D12; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 8px; outline: none;" />
+            </div>
+
+            <!-- Select "All repositories ▾" -->
+            <div style="position: relative;">
+              <select style="height: 34px; padding: 0 28px 0 12px; font-size: 13px; color: #2E3440; font-weight: 500; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 8px; outline: none; appearance: none; cursor: pointer;">
+                <option>All repositories</option>
+                <option>platform/auth-service</option>
+                <option>platform/web-e2e</option>
+              </select>
+              <span class="material-symbols-outlined" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #5F6672; pointer-events: none;">expand_more</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLE CARD: margin 24 32, white, 1px #E8EAED, radius 14 -->
+      <div style="margin: 24px 32px; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(11, 13, 18, 0.02);">
+        
+        <!-- Header row #F8F9FA 11px uppercase #5F6672, nowrap -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 38px; background-color: #F8F9FA; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 11px; font-weight: 600; color: #5F6672; letter-spacing: 0.05em; text-transform: uppercase;">
+          <div style="white-space: nowrap;">COMMIT</div>
+          <div style="white-space: nowrap;">MESSAGE</div>
+          <div style="white-space: nowrap;">REPOSITORY</div>
+          <div style="white-space: nowrap;">AUTHOR</div>
+          <div style="white-space: nowrap;">PIPELINE</div>
+          <div style="white-space: nowrap;">DATE</div>
+          <div></div>
+        </div>
+
+        <!-- 10 rows, 48px, hairline dividers -->
+        
+        <!-- Row 1: 9f3c2a1 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">9f3c2a1</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>set SameSite=None on callback cookie</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</div>
+            <span style="color: #2E3440; white-space: nowrap;">Arin Yadav</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #EBFBEE; color: #2B8A3E; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">check</span>
+              <span>Passed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 19, 14:02</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 2: 7b21e90 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">7b21e90</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>add Safari ITP regression test</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #7950F2; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">PS</div>
+            <span style="color: #2E3440; white-space: nowrap;">Priya Sharma</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">sync</span>
+              <span>Running</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 19, 12:40</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 3: 4d8e6f3 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">4d8e6f3</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>log redirect chain in callback</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</div>
+            <span style="color: #2E3440; white-space: nowrap;">Arin Yadav</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #EBFBEE; color: #2B8A3E; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">check</span>
+              <span>Passed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 18, 18:15</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 4: c0a7d52 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">c0a7d52</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>revert cookie path change</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #F76707; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">SC</div>
+            <span style="color: #2E3440; white-space: nowrap;">Sarah Chen</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #FFF0F0; color: #C92A2A; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">close</span>
+              <span>Failed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 18, 16:03</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 5: e51b3f8 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">e51b3f8</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>cookie path change for /auth</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #F76707; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">SC</div>
+            <span style="color: #2E3440; white-space: nowrap;">Sarah Chen</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #FFF0F0; color: #C92A2A; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">close</span>
+              <span>Failed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 18, 15:47</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 6: 2a9c4d0 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">2a9c4d0</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>add SameSite to e2e fixtures</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/web-e2e</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #7950F2; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">PS</div>
+            <span style="color: #2E3440; white-space: nowrap;">Priya Sharma</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #EBFBEE; color: #2B8A3E; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">check</span>
+              <span>Passed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 17, 11:20</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 7: 8f0e7b6 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">8f0e7b6</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>Safari 17 in e2e browser matrix</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/web-e2e</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #7950F2; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">PS</div>
+            <span style="color: #2E3440; white-space: nowrap;">Priya Sharma</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #EBFBEE; color: #2B8A3E; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">check</span>
+              <span>Passed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 17, 10:58</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 8: 6c3d1a4 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">6c3d1a4</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>debug flag for IdP callback</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</div>
+            <span style="color: #2E3440; white-space: nowrap;">Arin Yadav</span>
+          </div>
+          <div>
+            <span style="display: inline-flex; align-items: center; gap: 4px; background-color: #EBFBEE; color: #2B8A3E; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">
+              <span class="material-symbols-outlined" style="font-size: 13px;">check</span>
+              <span>Passed</span>
+            </span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 16, 17:30</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 9: b7e2f19 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; border-bottom: 1px solid #E8EAED; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">b7e2f19</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>capture HAR in staging</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</div>
+            <span style="color: #2E3440; white-space: nowrap;">Arin Yadav</span>
+          </div>
+          <div>
+            <span style="color: #5F6672; font-weight: 500; font-size: 14px; padding-left: 10px;">—</span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 16, 11:05</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Row 10: 1e4a8c7 -->
+        <div style="display: grid; grid-template-columns: 110px 1fr 180px 140px 130px 120px 40px; align-items: center; height: 48px; padding: 0 20px; font-size: 13px;">
+          <div>
+            <span class="font-mono" style="background-color: #F1F3F5; color: #1F63B8; font-weight: 500; font-size: 12px; padding: 3px 7px; border-radius: 4px;">1e4a8c7</span>
+          </div>
+          <div style="min-width: 0; padding-right: 16px;">
+            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B0D12; font-weight: 500;">
+              <span class="font-mono" style="color: #5F6672; font-weight: 500; font-size: 12px; margin-right: 4px;">PL-142</span>
+              <span>initial repro notes</span>
+            </div>
+          </div>
+          <div class="font-mono" style="color: #5F6672; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">platform/auth-service</div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; border-radius: 9999px; background-color: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</div>
+            <span style="color: #2E3440; white-space: nowrap;">Arin Yadav</span>
+          </div>
+          <div>
+            <span style="color: #5F6672; font-weight: 500; font-size: 14px; padding-left: 10px;">—</span>
+          </div>
+          <div style="color: #5F6672; font-size: 12px; white-space: nowrap;">Nov 15, 16:22</div>
+          <div style="display: flex; justify-content: flex-end;">
+            <a href="#" style="color: #5F6672; text-decoration: none; display: flex; align-items: center;" title="View commit on Git host">
+              <span class="material-symbols-outlined" style="font-size: 15px;">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Footer inside card: "Showing 1–10 of 12 commits" left; right "Rows: 10 / page ▾", prev chevron, page 1 active (#EAF3FD #1F63B8), page 2, next chevron -->
+        <div style="display: flex; align-items: center; justify-content: space-between; height: 52px; background-color: #FFFFFF; border-top: 1px solid #E8EAED; padding: 0 20px; font-size: 12px; color: #5F6672;">
+          <!-- Left count -->
+          <div>
+            <span>Showing <strong style="color: #2E3440; font-weight: 600;">1–10</strong> of <strong style="color: #2E3440; font-weight: 600;">12</strong> commits</span>
+          </div>
+
+          <!-- Right pager -->
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <!-- Rows per page selector -->
+            <div style="display: flex; align-items: center; gap: 4px; cursor: pointer; color: #2E3440; font-weight: 500;">
+              <span>Rows: 10 / page</span>
+              <span class="material-symbols-outlined" style="font-size: 15px; color: #5F6672;">expand_more</span>
+            </div>
+
+            <div style="width: 1px; height: 16px; background-color: #E8EAED;"></div>
+
+            <!-- Page indicators & chevrons -->
+            <div style="display: flex; align-items: center; gap: 4px;">
+              <!-- Prev chevron -->
+              <button type="button" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #A0A6B1; cursor: not-allowed;" disabled>
+                <span class="material-symbols-outlined" style="font-size: 16px;">chevron_left</span>
+              </button>
+
+              <!-- Page 1 (active: #EAF3FD #1F63B8) -->
+              <button type="button" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #2F7EDA; background-color: #EAF3FD; color: #1F63B8; font-size: 12px; font-weight: 600; cursor: pointer;">
+                1
+              </button>
+
+              <!-- Page 2 -->
+              <button type="button" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 12px; font-weight: 500; cursor: pointer;">
+                2
+              </button>
+
+              <!-- Next chevron -->
+              <button type="button" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #5F6672; cursor: pointer;">
+                <span class="material-symbols-outlined" style="font-size: 16px;">chevron_right</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</body>
+</html>

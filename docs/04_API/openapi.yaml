@@ -537,6 +537,44 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Issue" }
 
+  /projects/{projectId}/issues/neighbours:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [issues]
+      summary: Previous and next issue in a project Issues list, and the position (04_issues BR-14)
+      description: >
+        Takes the same filter, `sort` and `group` query parameters as
+        `GET /projects/{projectId}/issues`, plus `issueId`. Grouped by status,
+        rows are walked one status at a time in workflow order. With no filter
+        the project's whole Issues list is walked. An issue outside the list
+        returns `position: null` and no neighbours.
+      parameters:
+        - name: issueId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: group
+          in: query
+          schema: { type: string, enum: [status, none], default: status }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [position, total, previousId, nextId]
+                properties:
+                  position: { type: integer, nullable: true, description: 1-based }
+                  total: { type: integer }
+                  previousId: { type: string, nullable: true }
+                  nextId: { type: string, nullable: true }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /issues/{issueId}:
     parameters:
       - $ref: "#/components/parameters/IssueIdParam"
@@ -574,6 +612,107 @@ paths:
         triage. Both are soft deletes; nothing is hard-deleted.
       responses:
         "204": { description: Deleted }
+
+  /issues/{issueId}/activity:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: One issue's recorded history, newest first (04_issues BR-13, ADR-0061)
+      description: >
+        Readable by anyone who can see the issue. Keyset-paged by
+        (createdAt, id). Comment text is never included.
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [all, status, comments, files, time], default: all }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 50 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/IssueActivity" }
+                  nextCursor: { type: string, nullable: true }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /issues/{issueId}/code-links:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [code-integration]
+      summary: An issue's code links (34_code_integration BR-16)
+      description: >
+        With none of `kind`, `q`, `repository`, `cursor` or `limit`, returns
+        every link newest first as a bare array (the original shape). With any
+        of them, returns one page. Reading doesn't mark the issue viewed (BR-18).
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [MERGE_REQUEST, BRANCH, COMMIT] }
+        - name: q
+          in: query
+          description: Matches title or external id (branch name, sha, MR number).
+          schema: { type: string, maxLength: 200 }
+        - name: repository
+          in: query
+          schema: { type: string }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, maximum: 50 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items: { $ref: "#/components/schemas/CodeLink" }
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/CodeLink" }
+                      nextCursor: { type: string, nullable: true }
+                      repositories: { type: array, items: { type: string } }
+
+  /issues/{issueId}/code-links/summary:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [code-integration]
+      summary: Counts per kind and the newest few links of each (34_code_integration BR-16)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  counts:
+                    type: object
+                    properties:
+                      MERGE_REQUEST: { type: integer }
+                      BRANCH: { type: integer }
+                      COMMIT: { type: integer }
+                  mergeRequests: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/CodeLink" } }
+                  branches: { type: array, maxItems: 1, items: { $ref: "#/components/schemas/CodeLink" } }
+                  commits: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/CodeLink" } }
 
   # ── Subtasks (ADR-0045, 26_subtasks.md) ────────────────────────────────────
   /issues/{issueId}/subtasks:
@@ -920,6 +1059,14 @@ paths:
                 parentCommentId:
                   type: string
                   nullable: true
+                attachmentIds:
+                  type: array
+                  maxItems: 10
+                  items: { type: string }
+                  description: >
+                    Files already uploaded to this issue by the author and not on
+                    another comment (08_comments BR-10, ADR-0062). Any that fails
+                    the check fails the whole post with 422.
       responses:
         "201":
           description: Created
@@ -3461,6 +3608,14 @@ components:
         assigneeId: { type: string, nullable: true }
         reporterId: { type: string }
         sprintId: { type: string, nullable: true }
+        sprint:
+          type: object
+          nullable: true
+          description: Present on the issue detail (04_issues BR-15).
+          properties:
+            id: { type: string }
+            name: { type: string }
+            state: { type: string, enum: [PLANNED, ACTIVE, COMPLETED] }
         epicId: { type: string, nullable: true }
         # Hierarchy (ADR-0026), present on the issue detail: the parent Epic
         # summary (for a child) and the child issues (for an Epic).
@@ -4096,6 +4251,58 @@ components:
         dueDate: { type: string, format: date-time }
         labelIds: { type: array, items: { type: string } }
 
+    CodeLink:
+      type: object
+      description: One branch, commit or merge request linked to an issue (34_code_integration).
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [MERGE_REQUEST, BRANCH, COMMIT] }
+        externalId: { type: string, description: MR number, commit sha or branch name }
+        title: { type: string }
+        url: { type: string }
+        state: { type: string, enum: [OPEN, MERGED, CLOSED, NONE] }
+        authorName: { type: string, nullable: true }
+        repository: { type: string }
+        pipelineStatus: { type: string, nullable: true, description: As the provider reports it (BR-17) }
+        occurredAt: { type: string, format: date-time }
+
+    IssueActivity:
+      type: object
+      description: One recorded event in an issue's history (04_issues BR-13, ADR-0061).
+      required: [id, action, category, at, actor]
+      properties:
+        id: { type: string }
+        action:
+          type: string
+          description: >
+            The audit action, e.g. ISSUE_CREATED, ISSUE_FIELDS_CHANGED,
+            ISSUE_STATUS_CHANGED, ISSUE_ASSIGNEE_CHANGED, ISSUE_SPRINT_CHANGED,
+            ISSUE_LABELS_SET, ISSUE_COMPONENTS_SET, ISSUE_ESTIMATE_SET,
+            COMMENT_CREATED, COMMENT_UPDATED, COMMENT_DELETED,
+            ATTACHMENT_UPLOADED, ATTACHMENT_DELETED, WORKLOG_CREATED,
+            WORKLOG_UPDATED, WORKLOG_DELETED.
+        category: { type: string, enum: [status, comments, files, time, other] }
+        at: { type: string, format: date-time }
+        actor:
+          type: object
+          properties:
+            kind: { type: string, enum: [USER, AUTOMATION, SYSTEM] }
+            id: { type: string, nullable: true }
+            name: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        changes:
+          type: array
+          description: Field changes, display-ready. A description change has no values.
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              from: { type: string, nullable: true }
+              to: { type: string, nullable: true }
+        commentId: { type: string, nullable: true }
+        fileName: { type: string, nullable: true }
+        minutes: { type: integer, nullable: true }
+
     Comment:
       type: object
       description: CommentDto (ADR-0016) — designed to grow (reactions/mentions/attachments/replyCount later).
@@ -4116,6 +4323,16 @@ components:
         version: { type: integer, description: OCC token (ADR-0011) }
         canEdit: { type: boolean }
         canDelete: { type: boolean }
+        attachments:
+          type: array
+          description: Files posted with the comment (08_comments BR-10).
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              fileName: { type: string }
+              mimeType: { type: string }
+              sizeBytes: { type: integer }
 
     Attachment:
       type: object
@@ -4125,6 +4342,7 @@ components:
       properties:
         id: { type: string }
         issueId: { type: string }
+        commentId: { type: string, nullable: true, description: Set when the file was posted on a comment (ADR-0062). }
         fileName: { type: string }
         mimeType: { type: string }
         sizeBytes: { type: integer }

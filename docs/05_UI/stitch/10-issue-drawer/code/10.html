@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 10 — Issue drawer v3</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #F8F9FA;
+      color: #0B0D12;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .material-symbols-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom scrollbar styling for drawer */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #D2D6DB;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #9FA0B5;
+    }
+  </style>
+</head>
+<body style="min-width: 1280px; width: 1280px; min-height: 1400px; height: 1400px; position: relative; overflow: hidden; background: #F8F9FA;">
+<!-- APP WRAPPER: 1280x1024 -->
+<div style="width: 1280px; min-height: 1400px; height: 1400px; display: flex; position: relative;">
+<!-- 64px LEFT ICON RAIL -->
+<aside style="width: 64px; min-height: 1400px; height: 1400px; background: #FFFFFF; border-right: 1px solid #E8EAED; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 0; box-sizing: border-box; flex-shrink: 0; z-index: 1;">
+<!-- Top group -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%;">
+<!-- Eagle Logo Tile #2F7EDA with white eagle-head glyph -->
+<div style="width: 36px; height: 36px; background: #2F7EDA; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(47,126,218,0.25); flex-shrink: 0;"><svg fill="none" height="20" viewbox="0 0 24 24" width="20" xmlns="http://www.w3.org/2000/svg"><path d="M7 16c1-3 3-5 7-6 1.5-.4 3-1.4 3.5-2.5-1.5.5-3 .5-4.5.2 2-1 3.5-2.2 4-3.7-2 .5-4 .2-5.5-.5 3-1.5 4.5-2.8 5-4-3 1-5.5.8-8-.5-1 2.5-2.5 4-4.5 5.5-2 1.5-3.5 3.5-4 6.5-.5 3 .5 5.5 2 7 1.5 1.5 3 2 5 2z" fill="#FFFFFF"></path></svg></div>
+<!-- Rail Navigation Icons -->
+<nav style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%;">
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 22px;">home</span>
+</button>
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #2F7EDA; background: #EAF3FD; border: none; cursor: pointer;">
+<span class="material-symbols-outlined material-symbols-filled" style="font-size: 22px;">view_kanban</span>
+</button>
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 22px;">mail</span>
+</button>
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 22px;">check_circle</span>
+</button>
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 22px;">schedule</span>
+</button>
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 22px;">trending_up</span>
+</button>
+</nav>
+</div>
+<!-- Bottom group: settings & avatar -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%;">
+<button style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 20px;">settings</span>
+</button>
+<div style="width: 34px; height: 34px; border-radius: 9999px; background: #2F7EDA; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; letter-spacing: -0.02em;">
+          AY
+        </div>
+</div>
+</aside>
+<!-- MAIN PAGE CONTENT (BOARD) -->
+<main style="flex: 1; min-height: 1400px; height: 1400px; display: flex; flex-direction: column; overflow: hidden; background: #F8F9FA;">
+<!-- Page Top Header -->
+<header style="background: #FFFFFF; border-bottom: 1px solid #E8EAED; padding: 16px 28px 0 28px; box-sizing: border-box;">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+<!-- Breadcrumb & Title -->
+<div>
+<div style="font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+<span>Projects</span>
+<span style="color: #9FA0B5;">/</span>
+<span style="color: #2E3440; font-weight: 500;">Platform</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<h1 style="font-size: 20px; font-weight: 700; color: #0B0D12; margin: 0; letter-spacing: -0.015em;">Platform</h1>
+<span class="material-symbols-outlined material-symbols-filled" style="color: #F5B400; font-size: 18px;">star</span>
+</div>
+</div>
+<!-- Top Actions -->
+<div style="display: flex; align-items: center; gap: 12px;">
+<div style="display: flex; align-items: center; background: #F1F3F5; border-radius: 9999px; padding: 6px 14px; gap: 8px; width: 220px;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">search</span>
+<span style="font-size: 13px; color: #9FA0B5;">Search issues ⌘K</span>
+</div>
+<button style="background: #2F7EDA; color: #FFFFFF; border: none; border-radius: 9999px; height: 34px; padding: 0 16px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+<span>Create issue</span>
+</button>
+</div>
+</div>
+<!-- Tabs Row -->
+<div style="display: flex; align-items: center; gap: 24px; font-size: 13px; font-weight: 500; color: #5F6672;">
+<span style="padding: 10px 0; cursor: pointer;">Issues</span>
+<span style="padding: 10px 0; color: #2F7EDA; font-weight: 600; border-bottom: 2px solid #2F7EDA; cursor: pointer;">Board</span>
+<span style="padding: 10px 0; cursor: pointer;">Backlog</span>
+<span style="padding: 10px 0; cursor: pointer;">Timeline</span>
+<span style="padding: 10px 0; cursor: pointer;">Calendar</span>
+<span style="padding: 10px 0; cursor: pointer;">Reports</span>
+<span style="padding: 10px 0; cursor: pointer;">Settings</span>
+</div>
+</header>
+<!-- Filter pills bar -->
+<div style="padding: 14px 28px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #E8EAED; background: #FFFFFF;">
+<div style="display: flex; align-items: center; background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 9999px; padding: 4px 12px; gap: 6px; font-size: 12px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 14px;">search</span>
+<span>Search issues...</span>
+</div>
+<div style="border: 1px solid #E8EAED; border-radius: 9999px; padding: 4px 10px; font-size: 12px; color: #2E3440; display: flex; align-items: center; gap: 4px; background: #FFFFFF;">
+<span>Type</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">expand_more</span>
+</div>
+<div style="border: 1px solid #E8EAED; border-radius: 9999px; padding: 4px 10px; font-size: 12px; color: #2E3440; display: flex; align-items: center; gap: 4px; background: #FFFFFF;">
+<span>Status</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">expand_more</span>
+</div>
+<div style="border: 1px solid #E8EAED; border-radius: 9999px; padding: 4px 10px; font-size: 12px; color: #2E3440; display: flex; align-items: center; gap: 4px; background: #FFFFFF;">
+<span>Assignee</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">expand_more</span>
+</div>
+<div style="border: 1px solid #E8EAED; border-radius: 9999px; padding: 4px 10px; font-size: 12px; color: #2E3440; display: flex; align-items: center; gap: 4px; background: #FFFFFF;">
+<span>Priority</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">expand_more</span>
+</div>
+<div style="background: #EAF3FD; border: 1px solid #D2E4F9; border-radius: 9999px; padding: 4px 10px; font-size: 12px; color: #1F63B8; font-weight: 500; display: flex; align-items: center; gap: 6px;">
+<span>Sprint 24</span>
+<span class="material-symbols-outlined" style="font-size: 13px; cursor: pointer;">close</span>
+</div>
+</div>
+<!-- Board Columns Container -->
+<div style="padding: 20px 28px; display: flex; gap: 20px; flex: 1; overflow: hidden;">
+<!-- Column 1: To Do -->
+<div style="width: 270px; background: #EDEFF3; border-radius: 12px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #2E3440; padding: 2px 4px;">
+<span>To Do <span style="font-size: 12px; font-weight: 400; color: #5F6672; margin-left: 4px;">1,248</span></span>
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">more_horiz</span>
+</div>
+<!-- PL-142 Card -->
+<div style="background: #FFFFFF; border: 1px solid #2F7EDA; box-shadow: 0 1px 3px rgba(47,126,218,0.15); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span class="font-mono" style="font-size: 11px; font-weight: 600; color: #5F6672;">PL-142</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #E64980;">bug_report</span>
+</div>
+<div style="font-size: 13px; font-weight: 600; color: #0B0D12; line-height: 17px;">
+              SSO redirect loops on Safari
+            </div>
+<div style="display: flex; align-items: center; gap: 6px;">
+<span style="background: #FFF0F0; color: #C92A2A; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;">Blocked by 1</span>
+<span style="background: #F1F3F5; color: #5F6672; font-size: 10px; padding: 2px 6px; border-radius: 4px;">auth</span>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #C92A2A; margin-top: 4px;">
+<span style="display: flex; align-items: center; gap: 4px;">
+<span class="material-symbols-outlined" style="font-size: 13px;">calendar_today</span> Nov 12
+              </span>
+<div style="width: 22px; height: 22px; border-radius: 9999px; background: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;">AY</div>
+</div>
+</div>
+<!-- PL-150 Card -->
+<div style="background: #FFFFFF; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span class="font-mono" style="font-size: 11px; font-weight: 600; color: #5F6672;">PL-150</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #40C057;">bookmark</span>
+</div>
+<div style="font-size: 13px; font-weight: 500; color: #0B0D12; line-height: 17px;">
+              Audit log export to CSV
+            </div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #5F6672; margin-top: 4px;">
+<span>Nov 22</span>
+<div style="width: 22px; height: 22px; border-radius: 9999px; background: #F76707; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;">SC</div>
+</div>
+</div>
+</div>
+<!-- Column 2: In Progress -->
+<div style="width: 270px; background: #EDEFF3; border-radius: 12px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #2E3440; padding: 2px 4px;">
+<span>In Progress <span style="font-size: 12px; font-weight: 400; color: #5F6672; margin-left: 4px;">86</span></span>
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">more_horiz</span>
+</div>
+<!-- PL-120 Card -->
+<div style="background: #FFFFFF; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span class="font-mono" style="font-size: 11px; font-weight: 600; color: #5F6672;">PL-120</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #7950F2;">bolt</span>
+</div>
+<div style="font-size: 13px; font-weight: 500; color: #0B0D12; line-height: 17px;">
+              Migrate sessions to Redis cluster
+            </div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #5F6672; margin-top: 4px;">
+<span>Nov 20 · 4/7</span>
+<div style="width: 22px; height: 22px; border-radius: 9999px; background: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;">AY</div>
+</div>
+</div>
+<!-- PL-145 Card -->
+<div style="background: #FFFFFF; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span class="font-mono" style="font-size: 11px; font-weight: 600; color: #5F6672;">PL-145</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #2F7EDA;">check_box</span>
+</div>
+<div style="font-size: 13px; font-weight: 500; color: #0B0D12; line-height: 17px;">
+              Rate-limit public API tokens
+            </div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #5F6672; margin-top: 4px;">
+<span>Nov 18</span>
+<div style="width: 22px; height: 22px; border-radius: 9999px; background: #7950F2; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;">PS</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- SCRIM OVERLAY: Covers whole 1280x1024 page -->
+<div style="position: absolute; top: 0; left: 0; width: 1280px; min-height: 1400px; height: 1400px; background: rgba(11, 13, 18, 0.24); backdrop-filter: blur(1.5px); z-index: 40; pointer-events: auto;"></div>
+<!-- RIGHT DRAWER: 640px wide, 1024px tall, absolute right:0 top:0 -->
+<section style="position: absolute; right: 0; top: 0; width: 640px; min-height: 1400px; height: 1400px; background: #FFFFFF; border-top-left-radius: 16px; border-bottom-left-radius: 16px; box-shadow: -8px 0 32px rgba(11, 13, 18, 0.16), -2px 0 8px rgba(11, 13, 18, 0.06); z-index: 50; overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box;">
+<!-- DRAWER HEADER: padding 24px -->
+<div style="padding: 24px 24px 16px 24px; border-bottom: 1px solid #E8EAED; background: #FFFFFF; flex-shrink: 0;">
+<!-- Top bar: Breadcrumb & Icons -->
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+<!-- Breadcrumb: Platform / SSO revamp / PL-142 -->
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5F6672;">
+<span style="cursor: pointer; hover:color: #0B0D12;">Platform</span>
+<span style="color: #9FA0B5;">/</span>
+<span style="cursor: pointer; hover:color: #0B0D12;">SSO revamp</span>
+<span style="color: #9FA0B5;">/</span>
+<span class="font-mono" style="background: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px;">PL-142</span>
+</div>
+<!-- Action icon buttons -->
+<div style="display: flex; align-items: center; gap: 6px;">
+<button style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #E8EAED; background: #FFFFFF; color: #5F6672; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Copy link">
+<span class="material-symbols-outlined" style="font-size: 18px;">link</span>
+</button>
+<button style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #E8EAED; background: #FFFFFF; color: #5F6672; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Watch issue">
+<span class="material-symbols-outlined" style="font-size: 18px;">visibility</span>
+</button>
+<button style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #E8EAED; background: #FFFFFF; color: #5F6672; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="More actions">
+<span class="material-symbols-outlined" style="font-size: 18px;">more_horiz</span>
+</button>
+<!-- Close button: 36px bordered square -->
+<button style="width: 36px; height: 36px; border-radius: 8px; border: 1px solid #E8EAED; background: #FFFFFF; color: #2E3440; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-left: 4px;" title="Close drawer">
+<span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+</button>
+</div>
+</div>
+<!-- Title Row: Bug icon + SSO redirect loops on Safari -->
+<div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px;">
+<div style="width: 32px; height: 32px; border-radius: 8px; background: #FFF0F6; border: 1px solid #FFDEEB; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;">
+<span class="material-symbols-outlined" style="font-size: 20px; color: #E64980;">bug_report</span>
+</div>
+<h2 style="margin: 0; font-size: 22px; font-weight: 600; color: #0B0D12; line-height: 28px; letter-spacing: -0.015em;">
+            SSO redirect loops on Safari
+          </h2>
+</div>
+<!-- Control Row: single line, nowrap, flex-shrink: 0, no story points -->
+<div style="display: flex; align-items: center; gap: 8px; overflow-x: auto; white-space: nowrap; padding-bottom: 4px; margin-bottom: 16px;">
+<!-- Status pill: In Progress #1F63B8 on #EAF3FD with dot + chevron -->
+<div style="flex-shrink: 0; background: #EAF3FD; border: 1px solid #D2E4F9; border-radius: 9999px; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1F63B8; cursor: pointer;">
+<span style="width: 6px; height: 6px; border-radius: 9999px; background: #1F63B8;"></span>
+<span>In Progress</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">expand_more</span>
+</div>
+<!-- Assignee pill: avatar AY Arin Yadav -->
+<div style="flex-shrink: 0; background: #F1F3F5; border: 1px solid #E8EAED; border-radius: 9999px; height: 28px; padding: 0 10px 0 4px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440; cursor: pointer;">
+<div style="width: 20px; height: 20px; border-radius: 9999px; background: #2F7EDA; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;">AY</div>
+<span>Arin Yadav</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">expand_more</span>
+</div>
+<!-- Priority pill: Highest red #C92A2A on #FFF0F0 -->
+<div style="flex-shrink: 0; background: #FFF0F0; border: 1px solid #FFD8D8; border-radius: 9999px; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #C92A2A; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_double_arrow_up</span>
+<span>Highest</span>
+<span class="material-symbols-outlined" style="font-size: 14px;">expand_more</span>
+</div>
+<!-- Sprint pill: Sprint 24 -->
+<div style="flex-shrink: 0; background: #F8F9FA; border: 1px solid #E8EAED; border-radius: 9999px; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: #2E3440; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">cached</span>
+<span>Sprint 24</span>
+<span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">expand_more</span>
+</div>
+<!-- Due pill: Nov 12 red calendar -->
+<div style="flex-shrink: 0; background: #FFF0F0; border: 1px solid #FFD8D8; border-radius: 9999px; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #C92A2A; cursor: pointer;">
+<span class="material-symbols-outlined" style="font-size: 14px;">event</span>
+<span>Nov 12</span>
+</div>
+</div>
+<!-- Tabs Row with 1px #E8EAED bottom border: Details (active), Comments [6], Activity, Time -->
+<div style="display: flex; align-items: center; gap: 24px; font-size: 13px; font-weight: 500; color: #5F6672; margin-bottom: -17px;">
+<div style="padding-bottom: 12px; color: #1F63B8; font-weight: 600; border-bottom: 2px solid #2F7EDA; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+<span>Details</span>
+</div>
+<div style="padding-bottom: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; hover:color: #0B0D12;">
+<span>Comments</span>
+<span style="background: #F1F3F5; color: #5F6672; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 9999px;">6</span>
+</div>
+<div style="padding-bottom: 12px; cursor: pointer; hover:color: #0B0D12;">
+<span>Activity</span>
+</div>
+<div style="padding-bottom: 12px; cursor: pointer; hover:color: #0B0D12;">
+<span>Time</span>
+</div>
+</div>
+</div>
+<!-- DETAILS BODY (2 COLUMNS): Left 380px, Right meta 180px separated by 1px #E8EAED -->
+<div style="flex: 1; display: flex; overflow: hidden; background: #FFFFFF;">
+<!-- LEFT COLUMN: 380px, scrollable -->
+<div class="custom-scroll" style="width: 380px; padding: 20px 20px 40px 24px; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; border-right: 1px solid #E8EAED;">
+<!-- SECTION 1: Description -->
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<div style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.05em;">
+              Description
+            </div>
+<p style="margin: 0; font-size: 13px; color: #2E3440; line-height: 20px;">
+              Users on Safari 17 get stuck in a redirect loop after the IdP callback. Happens only when Intelligent Tracking Prevention is on. Expected: user lands on /home after sign-in.
+            </p>
+<div style="margin-top: 4px; padding: 8px 12px; background: #F8F9FA; border: 1px solid #E8EAED; border-radius: 8px; font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 8px;">
+<span style="font-weight: 600; color: #2E3440;">Repro:</span>
+<span>staging IdP · Safari 17.4 · ITP on</span>
+</div>
+</div>
+<!-- SECTION 2: Subtasks 2/5 -->
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Subtasks</span>
+<span style="font-size: 12px; font-weight: 600; color: #2E3440;">2/5</span>
+</div>
+<span style="font-size: 11px; font-weight: 600; color: #40C057;">40%</span>
+</div>
+<!-- Thin progress bar 40% #40C057 -->
+<div style="width: 100%; height: 5px; background: #EDEFF3; border-radius: 9999px; overflow: hidden;">
+<div style="width: 40%; height: 100%; background: #40C057; border-radius: 9999px;"></div>
+</div>
+<!-- Bordered List with Header and 5 Rows -->
+<div style="border: 1px solid #E8EAED; border-radius: 10px; overflow: hidden; background: #FFFFFF;"><div style="display: grid; grid-template-columns: 40px 56px 1fr 68px 24px; column-gap: 12px; padding: 6px 12px; background: #F8F9FA; border-bottom: 1px solid #E8EAED; font-size: 10px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.03em; align-items: center;"><span style="width: 40px; white-space: nowrap;">Type</span><span style="width: 56px; white-space: nowrap;">Key</span><span>Title</span><span>Status</span><span style="text-align: right;">Who</span></div><div style="display: grid; grid-template-columns: 40px 56px 1fr 68px 24px; column-gap: 12px; padding: 8px 12px; border-bottom: 1px solid #E8EAED; align-items: center; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 14px; color: #15AABF;">subdirectory_arrow_right</span><span class="font-mono" style="font-size: 11px; color: #5F6672; width: 56px;">PL-151</span><span style="color: #2E3440; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;">Set SameSite=None on callback cookie</span><span style="background: #EBFBEE; color: #2B8A3E; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-align: center;">Done</span><div style="width: 20px; height: 20px; border-radius: 9999px; background: #2F7EDA; color: #FFFFFF; font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-left: auto;">AY</div></div><div style="display: grid; grid-template-columns: 40px 56px 1fr 68px 24px; column-gap: 12px; padding: 8px 12px; border-bottom: 1px solid #E8EAED; align-items: center; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 14px; color: #15AABF;">subdirectory_arrow_right</span><span class="font-mono" style="font-size: 11px; color: #5F6672; width: 56px;">PL-152</span><span style="color: #2E3440; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;">Add Safari to e2e matrix</span><span style="background: #EBFBEE; color: #2B8A3E; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-align: center;">Done</span><div style="width: 20px; height: 20px; border-radius: 9999px; background: #F76707; color: #FFFFFF; font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-left: auto;">SC</div></div><div style="display: grid; grid-template-columns: 40px 56px 1fr 68px 24px; column-gap: 12px; padding: 8px 12px; border-bottom: 1px solid #E8EAED; align-items: center; font-size: 12px; background: #FAFCFF;"><span class="material-symbols-outlined" style="font-size: 14px; color: #15AABF;">subdirectory_arrow_right</span><span class="font-mono" style="font-size: 11px; color: #5F6672; width: 56px;">PL-153</span><span style="color: #0B0D12; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;">Regression test for ITP</span><span style="background: #EAF3FD; color: #1F63B8; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-align: center;">In Progress</span><div style="width: 20px; height: 20px; border-radius: 9999px; background: #7950F2; color: #FFFFFF; font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-left: auto;">PS</div></div><div style="display: grid; grid-template-columns: 40px 56px 1fr 68px 24px; column-gap: 12px; padding: 8px 12px; border-bottom: 1px solid #E8EAED; align-items: center; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 14px; color: #15AABF;">subdirectory_arrow_right</span><span class="font-mono" style="font-size: 11px; color: #5F6672; width: 56px;">PL-154</span><span style="color: #2E3440; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;">Update IdP docs</span><span style="background: #F1F3F5; color: #2E3440; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-align: center;">To Do</span><div style="width: 20px; height: 20px; border-radius: 9999px; background: #12B886; color: #FFFFFF; font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-left: auto;">AK</div></div><div style="display: grid; grid-template-columns: 40px 56px 1fr 68px 24px; column-gap: 12px; padding: 8px 12px; border-bottom: 1px solid #E8EAED; align-items: center; font-size: 12px;"><span class="material-symbols-outlined" style="font-size: 14px; color: #15AABF;">subdirectory_arrow_right</span><span class="font-mono" style="font-size: 11px; color: #5F6672; width: 56px;">PL-155</span><span style="color: #2E3440; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;">Monitor redirect metric</span><span style="background: #F1F3F5; color: #2E3440; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-align: center;">To Do</span><div style="width: 20px; height: 20px; border-radius: 9999px; background: #FAB005; color: #FFFFFF; font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-left: auto;">RM</div></div><button style="width: 100%; border: none; background: transparent; padding: 8px 12px; font-size: 12px; font-weight: 600; color: #1F63B8; display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left;"><span class="material-symbols-outlined" style="font-size: 16px;">add</span><span>Create subtask</span></button></div>
+</div>
+<!-- SECTION 3: Linked Issues -->
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Linked issues</span>
+<button style="border: none; background: transparent; color: #1F63B8; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 0;">
+<span class="material-symbols-outlined" style="font-size: 14px;">add</span>
+<span>Link issue</span>
+</button>
+</div>
+<!-- Blocked by group -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; color: #C92A2A; text-transform: uppercase; letter-spacing: 0.02em;">Blocked by</span>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #FFFBFB; border: 1px solid #FFE3E3; border-radius: 8px; font-size: 12px;">
+<div style="display: flex; align-items: center; gap: 6px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 14px; color: #2F7EDA;">check_box</span>
+<span class="font-mono" style="font-size: 11px; color: #5F6672; flex-shrink: 0;">PL-131</span>
+<span style="color: #0B0D12; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Rotate IdP signing keys</span>
+</div>
+<span style="background: #F3F0FF; color: #6741D9; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; flex-shrink: 0; margin-left: 6px;">In Review</span>
+</div>
+</div>
+<!-- Relates to group -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; color: #5F6672; text-transform: uppercase; letter-spacing: 0.02em;">Relates to</span>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #F8F9FA; border: 1px solid #E8EAED; border-radius: 8px; font-size: 12px;">
+<div style="display: flex; align-items: center; gap: 6px; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 14px; color: #40C057;">bookmark</span>
+<span class="font-mono" style="font-size: 11px; color: #5F6672; flex-shrink: 0;">PL-120</span>
+<span style="color: #0B0D12; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Migrate sessions to Redis cluster</span>
+</div>
+<span style="background: #EAF3FD; color: #1F63B8; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; flex-shrink: 0; margin-left: 6px;">In Progress</span>
+</div>
+</div>
+</div>
+<!-- SECTION 4: Development -->
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">
+              Development
+            </div>
+<div style="border: 1px solid #E8EAED; border-radius: 10px; padding: 10px 12px; background: #FFFFFF; display: flex; flex-direction: column; gap: 8px;">
+<!-- Branch -->
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">alt_route</span>
+<span class="font-mono" style="font-size: 11px; font-weight: 500; color: #1F63B8; background: #F1F3F5; padding: 2px 6px; border-radius: 4px;">fix/PL-142-safari-redirect</span>
+</div>
+<!-- Commits -->
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6672; padding-left: 2px;">
+<span class="material-symbols-outlined" style="font-size: 15px; color: #5F6672;">commit</span>
+<span>3 commits · latest 2h ago</span>
+</div>
+<!-- Merge request -->
+<div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #F1F3F5; padding-top: 8px; margin-top: 2px;">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #0B0D12; font-weight: 500; overflow: hidden;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #2B8A3E;">call_merge</span>
+<span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">!482 Fix SameSite on callback</span>
+</div>
+<span style="background: #EBFBEE; color: #2B8A3E; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 9999px;">Open</span>
+</div>
+</div>
+</div>
+<!-- SECTION 5: Attachments 2 -->
+<div style="display: flex; flex-direction: column; gap: 10px;"><div style="display: flex; align-items: center; justify-content: space-between;"><div style="display: flex; align-items: center; gap: 6px;"><span style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.05em;">Attachments 2</span></div></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"><div style="border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px;"><div style="display: flex; align-items: center; gap: 10px; overflow: hidden;"><div style="width: 32px; height: 32px; border-radius: 8px; background: #F1F3F5; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #5F6672;"><span class="material-symbols-outlined" style="font-size: 18px;">description</span></div><div style="overflow: hidden;"><div style="font-size: 12px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">har.log</div><div style="font-size: 11px; color: #5F6672;">1.8 MB</div></div></div><button style="border: none; background: transparent; color: #5F6672; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;"><span class="material-symbols-outlined" style="font-size: 16px;">download</span></button></div><div style="border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px;"><div style="display: flex; align-items: center; gap: 10px; overflow: hidden;"><div style="width: 32px; height: 32px; border-radius: 8px; background: #F1F3F5; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #5F6672;"><span class="material-symbols-outlined" style="font-size: 18px;">image</span></div><div style="overflow: hidden;"><div style="font-size: 12px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">safari-loop.png</div><div style="font-size: 11px; color: #5F6672;">640 KB</div></div></div><button style="border: none; background: transparent; color: #5F6672; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;"><span class="material-symbols-outlined" style="font-size: 16px;">visibility</span></button></div></div></div>
+</div>
+<!-- RIGHT META COLUMN: 180px, 16px gaps, label 11px uppercase #5F6672, value 13px #2E3440 -->
+<div class="custom-scroll" style="width: 259px; padding: 20px 20px 40px 20px; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #FAFBFD;">
+<!-- Reporter -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Reporter</span>
+<div style="display: flex; align-items: center; gap: 8px;">
+<div style="width: 22px; height: 22px; border-radius: 9999px; background: #7950F2; color: #FFFFFF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;">PS</div>
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Priya Sharma</span>
+</div>
+</div>
+<!-- Labels: auth, safari -->
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Labels</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px;">
+<span style="background: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 4px;">auth</span>
+<span style="background: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 4px;">safari</span>
+</div>
+</div>
+<!-- Components: Identity -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Components</span>
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Identity</span>
+</div>
+<!-- Epic: SSO revamp chip #F3F0FF text #6741D9 -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Epic</span>
+<div>
+<span style="background: #F3F0FF; color: #6741D9; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
+<span class="material-symbols-outlined" style="font-size: 13px;">bolt</span>
+<span>SSO revamp</span>
+</span>
+</div>
+</div>
+<!-- Start date: Nov 4 -->
+<div style="display: flex; flex-direction: column; gap: 10px;"><div style="display: flex; align-items: center; justify-content: space-between;"><div style="display: flex; align-items: center; gap: 6px;"><span style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.05em;">Attachments 2</span></div></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"><div style="border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px;"><div style="display: flex; align-items: center; gap: 10px; overflow: hidden;"><div style="width: 32px; height: 32px; border-radius: 8px; background: #F1F3F5; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #5F6672;"><span class="material-symbols-outlined" style="font-size: 18px;">description</span></div><div style="overflow: hidden;"><div style="font-size: 12px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">har.log</div><div style="font-size: 11px; color: #5F6672;">1.8 MB</div></div></div><button style="border: none; background: transparent; color: #5F6672; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;"><span class="material-symbols-outlined" style="font-size: 16px;">download</span></button></div><div style="border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px;"><div style="display: flex; align-items: center; gap: 10px; overflow: hidden;"><div style="width: 32px; height: 32px; border-radius: 8px; background: #F1F3F5; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #5F6672;"><span class="material-symbols-outlined" style="font-size: 18px;">image</span></div><div style="overflow: hidden;"><div style="font-size: 12px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">safari-loop.png</div><div style="font-size: 11px; color: #5F6672;">640 KB</div></div></div><button style="border: none; background: transparent; color: #5F6672; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;"><span class="material-symbols-outlined" style="font-size: 16px;">visibility</span></button></div></div></div>
+<!-- Due date: Nov 12 (red) -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Due date</span>
+<span style="font-size: 13px; font-weight: 600; color: #C92A2A; display: flex; align-items: center; gap: 4px;">
+<span class="material-symbols-outlined" style="font-size: 14px;">event</span>
+<span>Nov 12</span>
+</span>
+</div>
+<!-- Environment: Staging -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Environment</span>
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Staging</span>
+</div>
+<!-- Created: Nov 3, 10:14 -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Created</span>
+<span style="font-size: 13px; font-weight: 400; color: #5F6672;">Nov 3, 10:14</span>
+</div>
+<!-- Updated: 2h ago -->
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Updated</span>
+<span style="font-size: 13px; font-weight: 400; color: #5F6672;">2h ago</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+</body>
+</html>

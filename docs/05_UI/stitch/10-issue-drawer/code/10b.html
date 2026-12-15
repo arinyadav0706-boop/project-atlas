@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SCREEN 10b — Issue drawer comments</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #0B0D12;
+      background-color: #F8F9FA;
+      margin: 0;
+      padding: 0;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      display: inline-block;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom scrollbar for clean dashboard & drawer appearance */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D2D6DB;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body style="min-height: 1024px; position: relative; background: #F4F5F7; overflow-x: hidden;">
+
+  <!-- ============================================================ -->
+  <!-- BACKGROUND BOARD: Identical to SCREEN 07 (no drag state)   -->
+  <!-- ============================================================ -->
+  <div style="width: 1280px; min-height: 1024px; position: relative; display: flex; background: #F8F9FA;">
+
+    <!-- Left Nav Rail (64px) -->
+    <aside style="width: 64px; background: #FFFFFF; border-right: 1px solid #E8EAED; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 16px 0; min-height: 1024px; box-sizing: border-box;">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%;">
+        <!-- Brand Eagle Icon Tile (Solid #2F7EDA) -->
+        <div style="width: 36px; height: 36px; border-radius: 10px; background: #2F7EDA; display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 2px 6px rgba(47, 126, 218, 0.25);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+
+        <nav style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%;">
+          <button style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent;">
+            <span class="material-symbols-outlined" style="font-size: 22px;">home</span>
+          </button>
+          <!-- Active Projects / Board Nav -->
+          <button style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #2F7EDA; background: #EAF3FD; border: none;">
+            <span class="material-symbols-outlined fill" style="font-size: 22px;">grid_view</span>
+          </button>
+          <button style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent;">
+            <span class="material-symbols-outlined" style="font-size: 22px;">mail</span>
+          </button>
+          <button style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent;">
+            <span class="material-symbols-outlined" style="font-size: 22px;">check_circle</span>
+          </button>
+          <button style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent;">
+            <span class="material-symbols-outlined" style="font-size: 22px;">schedule</span>
+          </button>
+          <button style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent;">
+            <span class="material-symbols-outlined" style="font-size: 22px;">trending_up</span>
+          </button>
+        </nav>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <button style="width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5F6672; border: none; background: transparent;">
+          <span class="material-symbols-outlined" style="font-size: 20px;">settings</span>
+        </button>
+        <div style="width: 32px; height: 32px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center;">
+          AY
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main style="flex: 1; display: flex; flex-direction: column; min-height: 1024px; box-sizing: border-box; background: #F8F9FA;">
+
+      <!-- Top Header Bar (56px) -->
+      <header style="height: 56px; background: #FFFFFF; border-bottom: 1px solid #E8EAED; display: flex; align-items: center; justify-content: space-between; padding: 0 24px;">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5F6672;">
+          <span style="color: #5F6672; font-weight: 500;">Projects</span>
+          <span style="color: #8C919A;">/</span>
+          <span style="color: #0B0D12; font-weight: 600;">Platform</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 16px;">
+          <!-- Search ⌘K -->
+          <div style="width: 260px; height: 36px; background: #F1F3F5; border-radius: 9999px; display: flex; align-items: center; padding: 0 12px; gap: 8px; color: #8C919A;">
+            <span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">search</span>
+            <span style="font-size: 13px; color: #5F6672; flex: 1;">Search</span>
+            <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; background: #E8EAED; padding: 2px 6px; border-radius: 4px; color: #5F6672;">⌘K</span>
+          </div>
+
+          <!-- Create Button -->
+          <button style="height: 36px; padding: 0 14px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 13px; font-weight: 600; border: none; display: flex; align-items: center; gap: 6px;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">add</span>
+            Create
+          </button>
+
+          <!-- Notification Bell -->
+          <button style="width: 36px; height: 36px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #5F6672; position: relative;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">notifications</span>
+            <span style="position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; background: #E64980; border-radius: 9999px;"></span>
+          </button>
+
+          <!-- User Avatar -->
+          <div style="width: 32px; height: 32px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center;">
+            AY
+          </div>
+        </div>
+      </header>
+
+      <!-- Project Sub-Header -->
+      <div style="background: #FFFFFF; border-bottom: 1px solid #E8EAED; padding: 16px 24px 0 24px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 36px; height: 36px; border-radius: 8px; background: #EAF3FD; color: #276ECA; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center;">
+              PL
+            </div>
+            <div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <h1 style="margin: 0; font-size: 18px; font-weight: 700; color: #0B0D12;">Platform</h1>
+                <span class="material-symbols-outlined" style="font-size: 18px; color: #FAB005; cursor: pointer;">star</span>
+              </div>
+              <p style="margin: 2px 0 0 0; font-size: 12px; color: #5F6672;">Core enterprise microservices · Lead: Arin Yadav</p>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <!-- Team Avatars Facepile -->
+            <div style="display: flex; align-items: center; margin-right: 4px;">
+              <div style="width: 26px; height: 26px; border-radius: 9999px; background: #276ECA; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-right: -6px;">AY</div>
+              <div style="width: 26px; height: 26px; border-radius: 9999px; background: #7950F2; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-right: -6px;">PS</div>
+              <div style="width: 26px; height: 26px; border-radius: 9999px; background: #40C057; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-right: -6px;">RM</div>
+              <div style="width: 26px; height: 26px; border-radius: 9999px; background: #F76707; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-right: -6px;">SC</div>
+              <div style="width: 26px; height: 26px; border-radius: 9999px; background: #15AABF; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF; margin-right: -6px;">AK</div>
+              <div style="width: 26px; height: 26px; border-radius: 9999px; background: #EDEFF3; color: #5F6672; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">+4</div>
+            </div>
+
+            <button style="height: 32px; padding: 0 12px; border-radius: 8px; background: #276ECA; color: #FFFFFF; font-size: 12px; font-weight: 600; border: none; display: flex; align-items: center; gap: 4px;">
+              <span class="material-symbols-outlined" style="font-size: 16px;">add</span>
+              Create issue
+            </button>
+          </div>
+        </div>
+
+        <!-- Project Tabs -->
+        <nav style="display: flex; align-items: center; gap: 24px;">
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Issues</a>
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 600; color: #276ECA; text-decoration: none; border-bottom: 2px solid #276ECA;">Board</a>
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Backlog</a>
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Timeline</a>
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Calendar</a>
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Reports</a>
+          <a href="#" style="padding: 10px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Settings</a>
+        </nav>
+      </div>
+
+      <!-- Board Controls / Filter Toolbar -->
+      <div style="padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #ECEEF1; background: #FFFFFF;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <div style="height: 32px; width: 180px; background: #F8F9FA; border: 1px solid #E8EAED; border-radius: 9999px; display: flex; align-items: center; padding: 0 10px; gap: 6px;">
+            <span class="material-symbols-outlined" style="font-size: 16px; color: #8C919A;">search</span>
+            <span style="font-size: 12px; color: #8C919A;">Search issues</span>
+          </div>
+
+          <button style="height: 32px; padding: 0 10px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 4px;">
+            Type <span class="material-symbols-outlined" style="font-size: 14px;">expand_more</span>
+          </button>
+          <button style="height: 32px; padding: 0 10px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 4px;">
+            Status <span class="material-symbols-outlined" style="font-size: 14px;">expand_more</span>
+          </button>
+          <button style="height: 32px; padding: 0 10px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 4px;">
+            Assignee <span class="material-symbols-outlined" style="font-size: 14px;">expand_more</span>
+          </button>
+          <button style="height: 32px; padding: 0 10px; border-radius: 9999px; border: 1px solid #E8EAED; background: #FFFFFF; font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 4px;">
+            Priority <span class="material-symbols-outlined" style="font-size: 14px;">expand_more</span>
+          </button>
+          <div style="height: 32px; padding: 0 10px; border-radius: 9999px; background: #EAF3FD; font-size: 12px; color: #276ECA; font-weight: 500; display: flex; align-items: center; gap: 6px;">
+            Sprint 24 <span class="material-symbols-outlined" style="font-size: 14px; cursor: pointer;">close</span>
+          </div>
+          <button style="height: 32px; padding: 0 10px; border-radius: 9999px; border: 1px dashed #CBD5E1; background: #FFFFFF; font-size: 12px; color: #5F6672; display: flex; align-items: center; gap: 4px;">
+            <span class="material-symbols-outlined" style="font-size: 14px;">add</span> Filter
+          </button>
+          <span style="font-size: 12px; color: #5F6672; cursor: pointer; margin-left: 4px;">Clear</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 12px; font-size: 12px; color: #5F6672;">
+          <span>Group: <strong style="color: #0B0D12;">None ▾</strong></span>
+          <span>Sort: <strong style="color: #0B0D12;">Rank ▾</strong></span>
+        </div>
+      </div>
+
+      <!-- Board Columns Container (4 Columns) -->
+      <div style="padding: 20px 24px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1; align-items: start;">
+
+        <!-- 1. Column: TO DO -->
+        <div style="background: #F1F3F5; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #2E3440;">To Do</span>
+              <span style="font-size: 12px; color: #8C919A; font-weight: 500;">1,248</span>
+            </div>
+            <span class="material-symbols-outlined" style="font-size: 18px; color: #8C919A; cursor: pointer;">more_horiz</span>
+          </div>
+
+          <!-- PL-142 Card -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="material-symbols-outlined" style="font-size: 16px; color: #E64980;">bug_report</span>
+                <span class="font-mono-code" style="font-size: 11px; color: #5F6672; font-weight: 600;">PL-142</span>
+              </div>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #0B0D12; line-height: 1.4;">
+              SSO redirect loops on Safari
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span style="background: #FDEDEC; color: #C2413F; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; display: flex; align-items: center; gap: 3px;">
+                <span class="material-symbols-outlined" style="font-size: 11px;">link_off</span> Blocked by 1
+              </span>
+              <span style="background: #F1F3F5; color: #5F6672; font-size: 10px; padding: 2px 6px; border-radius: 4px;">auth</span>
+              <span style="background: #EEF0FB; color: #4B5FBF; font-size: 10px; padding: 2px 6px; border-radius: 4px;">SSO revamp</span>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding-top: 6px; border-top: 1px solid #F1F3F5;">
+              <div style="display: flex; align-items: center; gap: 4px; color: #C2413F; font-size: 11px; font-weight: 500;">
+                <span class="material-symbols-outlined" style="font-size: 13px;">keyboard_double_arrow_up</span>
+                <span>Nov 12</span>
+              </div>
+              <div style="width: 22px; height: 22px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                AY
+              </div>
+            </div>
+          </div>
+
+          <!-- PL-150 Card -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: #40C057;">bookmark</span>
+              <span class="font-mono-code" style="font-size: 11px; color: #5F6672; font-weight: 600;">PL-150</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #0B0D12;">
+              Audit log export to CSV
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+              <span style="color: #5F6672; font-size: 11px;">Nov 22</span>
+              <div style="width: 22px; height: 22px; border-radius: 9999px; background: #F76707; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                SC
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Column: IN PROGRESS -->
+        <div style="background: #F1F3F5; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #2E3440;">In Progress</span>
+              <span style="font-size: 12px; color: #8C919A; font-weight: 500;">86</span>
+            </div>
+            <span class="material-symbols-outlined" style="font-size: 18px; color: #8C919A; cursor: pointer;">more_horiz</span>
+          </div>
+
+          <!-- PL-120 Card -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: #7950F2;">bolt</span>
+              <span class="font-mono-code" style="font-size: 11px; color: #5F6672; font-weight: 600;">PL-120</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #0B0D12;">
+              Migrate sessions to Redis cluster
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+              <span style="color: #5F6672; font-size: 11px;">Nov 20 · 4/7</span>
+              <div style="width: 22px; height: 22px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                AY
+              </div>
+            </div>
+          </div>
+
+          <!-- PL-145 Card (Normal in-progress state, no drag) -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: #2F7EDA;">check_box</span>
+              <span class="font-mono-code" style="font-size: 11px; color: #5F6672; font-weight: 600;">PL-145</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #0B0D12;">
+              Rate-limit public API tokens
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+              <span style="color: #5F6672; font-size: 11px;">Nov 18</span>
+              <div style="width: 22px; height: 22px; border-radius: 9999px; background: #7950F2; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                PS
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Column: IN REVIEW -->
+        <div style="background: #F1F3F5; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #2E3440;">In Review</span>
+              <span style="font-size: 12px; color: #8C919A; font-weight: 500;">23</span>
+            </div>
+            <span class="material-symbols-outlined" style="font-size: 18px; color: #8C919A; cursor: pointer;">more_horiz</span>
+          </div>
+
+          <!-- PL-122 Card -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: #2F7EDA;">check_box</span>
+              <span class="font-mono-code" style="font-size: 11px; color: #5F6672; font-weight: 600;">PL-122</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #0B0D12;">
+              Zero-downtime database migration script
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+              <span style="color: #5F6672; font-size: 11px;">Nov 18</span>
+              <div style="width: 22px; height: 22px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                AY
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Column: DONE -->
+        <div style="background: #F1F3F5; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #2E3440;">Done</span>
+              <span style="font-size: 12px; color: #8C919A; font-weight: 500;">3,410</span>
+            </div>
+            <span class="material-symbols-outlined" style="font-size: 18px; color: #8C919A; cursor: pointer;">more_horiz</span>
+          </div>
+
+          <!-- PL-112 Card -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="material-symbols-outlined" style="font-size: 16px; color: #40C057;">check_circle</span>
+                <span class="font-mono-code" style="font-size: 11px; color: #5F6672; font-weight: 600;">PL-112</span>
+              </div>
+              <span class="material-symbols-outlined" style="font-size: 16px; color: #40C057;">done</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #0B0D12;">
+              Rotate root TLS wildcard certificates
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+              <span style="color: #5F6672; font-size: 11px;">Nov 10</span>
+              <div style="width: 22px; height: 22px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                AY
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- 24% SCRIM OVERLAY (dimmed board background)                 -->
+  <!-- ============================================================ -->
+  <div style="position: absolute; inset: 0; background: rgba(11, 13, 18, 0.24); z-index: 40; pointer-events: auto;"></div>
+
+  <!-- ============================================================ -->
+  <!-- ISSUE DRAWER: 640px, top:0, right:0, left radius 16, shadow  -->
+  <!-- ============================================================ -->
+  <div style="position: absolute; top: 0; right: 0; width: 640px; min-height: 1024px; background: #FFFFFF; border-top-left-radius: 16px; border-bottom-left-radius: 16px; box-shadow: -8px 0 32px rgba(16, 24, 40, 0.12); z-index: 50; display: flex; flex-direction: column; box-sizing: border-box; border-left: 1px solid #E8EAED;">
+
+    <!-- 1. Drawer Header -->
+    <div style="padding: 24px 24px 16px 24px; border-bottom: 1px solid #ECEEF1; display: flex; flex-direction: column; gap: 14px;">
+
+      <!-- Top Row: Breadcrumb + Action Icons -->
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5F6672;">
+          <span style="color: #5F6672; font-weight: 500;">Platform</span>
+          <span style="color: #CBD5E1;">/</span>
+          <span style="color: #5F6672; font-weight: 500;">SSO revamp</span>
+          <span style="color: #CBD5E1;">/</span>
+          <span class="font-mono-code" style="color: #276ECA; font-weight: 600; font-size: 12px; background: #EAF3FD; padding: 2px 6px; border-radius: 4px;">PL-142</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 6px; color: #5F6672;">
+          <button title="Share link" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #5F6672;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">link</span>
+          </button>
+          <button title="Watch issue" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #5F6672;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">visibility</span>
+          </button>
+          <button title="More actions" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #5F6672;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">more_horiz</span>
+          </button>
+          <button title="Close drawer" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #E8EAED; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #2E3440; margin-left: 4px;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Title with Bug Icon -->
+      <div style="display: flex; align-items: flex-start; gap: 10px;">
+        <div style="margin-top: 2px; width: 24px; height: 24px; border-radius: 6px; background: #FFF0F6; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <span class="material-symbols-outlined" style="font-size: 18px; color: #E64980;">bug_report</span>
+        </div>
+        <h2 style="margin: 0; font-size: 20px; font-weight: 700; color: #0B0D12; line-height: 1.35; letter-spacing: -0.015em;">
+          SSO redirect loops on Safari
+        </h2>
+      </div>
+
+      <!-- Control Pills Strip -->
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+
+        <!-- Status: In Progress -->
+        <div style="height: 28px; padding: 0 10px; border-radius: 9999px; background: #EAF3FD; border: 1px solid #C8E1FC; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #276ECA; cursor: pointer;">
+          <span style="width: 7px; height: 7px; border-radius: 9999px; background: #276ECA;"></span>
+          <span>In Progress</span>
+          <span class="material-symbols-outlined" style="font-size: 14px; color: #276ECA;">expand_more</span>
+        </div>
+
+        <!-- Assignee: Arin Yadav -->
+        <div style="height: 28px; padding: 0 10px 0 4px; border-radius: 9999px; background: #F8F9FA; border: 1px solid #E8EAED; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #2E3440; cursor: pointer;">
+          <div style="width: 20px; height: 20px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+            AY
+          </div>
+          <span>Arin Yadav</span>
+          <span class="material-symbols-outlined" style="font-size: 14px; color: #8C919A;">expand_more</span>
+        </div>
+
+        <!-- Priority: Highest -->
+        <div style="height: 28px; padding: 0 10px; border-radius: 9999px; background: #FFF5F5; border: 1px solid #FFD8D8; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #E03131; cursor: pointer;">
+          <span class="material-symbols-outlined" style="font-size: 15px; color: #E03131;">keyboard_double_arrow_up</span>
+          <span>Highest</span>
+          <span class="material-symbols-outlined" style="font-size: 14px; color: #E03131;">expand_more</span>
+        </div>
+
+        <!-- Sprint: Sprint 24 -->
+        <div style="height: 28px; padding: 0 10px; border-radius: 9999px; background: #F8F9FA; border: 1px solid #E8EAED; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: #2E3440; cursor: pointer;">
+          <span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672;">sprint</span>
+          <span>Sprint 24</span>
+        </div>
+
+        <!-- Due: Nov 12 (Red, overdue) -->
+        <div style="height: 28px; padding: 0 10px; border-radius: 9999px; background: #FDEDEC; border: 1px solid #F8D7DA; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #C2413F; cursor: pointer;">
+          <span class="material-symbols-outlined" style="font-size: 14px; color: #C2413F;">calendar_today</span>
+          <span>Nov 12</span>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- 2. Tabs Row -->
+    <div style="padding: 0 24px; border-bottom: 1px solid #ECEEF1; display: flex; align-items: center; gap: 24px; background: #FFFFFF;">
+      <a href="#" style="padding: 12px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Details</a>
+      <a href="#" style="padding: 12px 0; font-size: 13px; font-weight: 600; color: #2F7EDA; text-decoration: none; border-bottom: 2px solid #2F7EDA; display: flex; align-items: center; gap: 6px;">
+        <span>Comments</span>
+        <span style="background: #EAF3FD; color: #276ECA; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 9999px;">6</span>
+      </a>
+      <a href="#" style="padding: 12px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Activity</a>
+      <a href="#" style="padding: 12px 0; font-size: 13px; font-weight: 500; color: #5F6672; text-decoration: none;">Time</a>
+    </div>
+
+    <!-- 3. Drawer Body: Comments Tab -->
+    <div style="padding: 24px; display: flex; flex-direction: column; gap: 24px; flex: 1; overflow-y: auto;">
+
+      <!-- COMPOSER SECTION -->
+      <div style="display: flex; gap: 12px; position: relative;">
+        <!-- Avatar AY -->
+        <div style="width: 32px; height: 32px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 1px 3px rgba(39, 110, 202, 0.2);">
+          AY
+        </div>
+
+        <!-- Composer Container with 1px #2F7EDA Focus Ring -->
+        <div style="flex: 1; border: 1px solid #2F7EDA; border-radius: 10px; background: #FFFFFF; box-shadow: 0 0 0 3px rgba(47, 126, 218, 0.12); display: flex; flex-direction: column; overflow: visible; position: relative;">
+
+          <!-- Text Input Area -->
+          <div style="padding: 12px 14px; min-height: 72px; font-size: 14px; color: #0B0D12; line-height: 1.5; outline: none; position: relative;">
+            <span>Looping only happens when ITP is on — </span>
+            <span style="color: #276ECA; font-weight: 600; background: #EAF3FD; padding: 1px 4px; border-radius: 4px;">@ri</span>
+            <!-- Blinking cursor bar representation -->
+            <span style="display: inline-block; width: 1.5px; height: 16px; background: #2F7EDA; margin-left: 1px; vertical-align: text-bottom; animation: blink 1s infinite;"></span>
+          </div>
+
+          <!-- Autocomplete Popover (below cursor) -->
+          <div style="position: absolute; top: 48px; left: 180px; width: 260px; background: #FFFFFF; border-radius: 10px; border: 1px solid #E8EAED; box-shadow: 0 8px 24px rgba(16, 24, 40, 0.14); z-index: 60; overflow: hidden; padding: 4px;">
+            <div style="padding: 6px 10px 4px 10px; font-size: 10px; font-weight: 600; color: #8C919A; text-transform: uppercase; letter-spacing: 0.05em;">
+              Matching members
+            </div>
+
+            <!-- Row 1: Rahul Mehta (Highlighted) -->
+            <div style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: #EAF3FD; cursor: pointer;">
+              <div style="width: 24px; height: 24px; border-radius: 9999px; background: #40C057; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                RM
+              </div>
+              <div style="display: flex; flex-direction: column; overflow: hidden; flex: 1;">
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <span style="font-size: 12px; font-weight: 600; color: #0B0D12;">Rahul Mehta</span>
+                  <span style="font-size: 11px; color: #276ECA; font-family: 'JetBrains Mono', monospace;">· rahul@</span>
+                </div>
+              </div>
+              <span class="material-symbols-outlined" style="font-size: 14px; color: #276ECA;">keyboard_return</span>
+            </div>
+
+            <!-- Row 2: Rohit Mehra -->
+            <div style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: transparent; cursor: pointer;">
+              <div style="width: 24px; height: 24px; border-radius: 9999px; background: #15AABF; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                RM
+              </div>
+              <div style="display: flex; flex-direction: column;">
+                <span style="font-size: 12px; font-weight: 500; color: #2E3440;">Rohit Mehra</span>
+                <span style="font-size: 10px; color: #8C919A; font-family: 'JetBrains Mono', monospace;">rohit@enterprise.io</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Composer Toolbar & Action Buttons -->
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid #F1F3F5; background: #FDFEFE; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px;">
+            <!-- Left formatting tools -->
+            <div style="display: flex; align-items: center; gap: 4px; color: #5F6672;">
+              <button title="Bold" style="width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #5F6672; cursor: pointer;">
+                <span class="material-symbols-outlined" style="font-size: 17px;">format_bold</span>
+              </button>
+              <button title="Italic" style="width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #5F6672; cursor: pointer;">
+                <span class="material-symbols-outlined" style="font-size: 17px;">format_italic</span>
+              </button>
+              <button title="Code" style="width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #5F6672; cursor: pointer;">
+                <span class="material-symbols-outlined" style="font-size: 17px;">code</span>
+              </button>
+              <button title="Insert Link" style="width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #5F6672; cursor: pointer;">
+                <span class="material-symbols-outlined" style="font-size: 17px;">link</span>
+              </button>
+              <button title="Attach File" style="width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; color: #5F6672; cursor: pointer;">
+                <span class="material-symbols-outlined" style="font-size: 17px;">attach_file</span>
+              </button>
+            </div>
+
+            <!-- Right Buttons: Cancel + Comment -->
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button style="height: 30px; padding: 0 10px; border-radius: 6px; border: none; background: transparent; font-size: 12px; font-weight: 500; color: #5F6672; cursor: pointer;">
+                Cancel
+              </button>
+              <button style="height: 30px; padding: 0 14px; border-radius: 9999px; border: none; background: #2F7EDA; color: #FFFFFF; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 3px rgba(47, 126, 218, 0.25);">
+                Comment
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- DIVIDER -->
+      <div style="height: 1px; background: #ECEEF1; width: 100%;"></div>
+
+      <!-- COMMENTS THREAD LIST (Newest First, Paged) -->
+      <div style="display: flex; flex-direction: column; gap: 24px;">
+
+        <!-- 1) Priya Sharma · 2h ago -->
+        <div style="display: flex; gap: 12px;">
+          <div style="width: 32px; height: 32px; border-radius: 9999px; background: #7950F2; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            PS
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: baseline; gap: 8px;">
+                <span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Priya Sharma</span>
+                <span style="font-size: 12px; color: #5F6672;">2h ago</span>
+              </div>
+            </div>
+
+            <div style="font-size: 14px; color: #2E3440; line-height: 1.5;">
+              Repro on Safari 17.4 with the staging IdP. HAR attached.
+            </div>
+
+            <!-- Inline File Chip: "har.log" -->
+            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #F8F9FA; border: 1px solid #E8EAED; border-radius: 8px; width: fit-content; margin-top: 2px; cursor: pointer;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: #276ECA;">description</span>
+              <span class="font-mono-code" style="font-size: 12px; font-weight: 500; color: #0B0D12;">har.log</span>
+              <span style="font-size: 11px; color: #8C919A;">(1.8 MB)</span>
+              <span class="material-symbols-outlined" style="font-size: 14px; color: #5F6672; margin-left: 2px;">download</span>
+            </div>
+
+            <!-- Actions -->
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6672; margin-top: 2px;">
+              <span style="cursor: pointer; font-weight: 500;">Reply</span>
+              <span>·</span>
+              <span style="cursor: pointer; font-weight: 500;">Edit</span>
+              <span>·</span>
+              <span style="cursor: pointer; font-weight: 500;">Delete</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2) Arin Yadav · 1h ago + Indented Replies -->
+        <div style="display: flex; gap: 12px;">
+          <div style="width: 32px; height: 32px; border-radius: 9999px; background: #276ECA; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            AY
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: baseline; gap: 8px;">
+                <span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Arin Yadav</span>
+                <span style="font-size: 12px; color: #5F6672;">1h ago</span>
+                <span style="font-size: 12px; color: #5F6672; font-style: italic;">(edited)</span>
+              </div>
+            </div>
+
+            <div style="font-size: 14px; color: #2E3440; line-height: 1.5;">
+              Cookie <code class="font-mono-code" style="background: #F1F3F5; padding: 2px 5px; border-radius: 4px; font-size: 12px; color: #C2413F;">SameSite=None</code> is missing on the callback.
+            </div>
+
+            <!-- Actions -->
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6672; margin-top: 2px;">
+              <span style="cursor: pointer; font-weight: 500;">Reply</span>
+              <span>·</span>
+              <span style="cursor: pointer; font-weight: 500;">Edit</span>
+              <span>·</span>
+              <span style="cursor: pointer; font-weight: 500;">Delete</span>
+            </div>
+
+            <!-- INDENTED REPLIES (left 1px #E8EAED guide line, not a colored bar) -->
+            <div style="margin-left: 8px; padding-left: 20px; border-left: 1px solid #E8EAED; display: flex; flex-direction: column; gap: 16px; margin-top: 8px;">
+
+              <!-- Reply 1: Sarah Chen -->
+              <div style="display: flex; gap: 10px;">
+                <div style="width: 26px; height: 26px; border-radius: 9999px; background: #F76707; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                  SC
+                </div>
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                  <div style="display: flex; align-items: baseline; gap: 6px;">
+                    <span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Sarah Chen</span>
+                    <span style="font-size: 11px; color: #5F6672;">52m ago</span>
+                  </div>
+                  <div style="font-size: 14px; color: #2E3440; line-height: 1.4;">
+                    Confirmed on my side.
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6672; margin-top: 2px;">
+                    <span style="cursor: pointer; font-weight: 500;">Reply</span>
+                    <span>·</span>
+                    <span style="cursor: pointer; font-weight: 500;">Edit</span>
+                    <span>·</span>
+                    <span style="cursor: pointer; font-weight: 500;">Delete</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Reply 2: Priya Sharma -->
+              <div style="display: flex; gap: 10px;">
+                <div style="width: 26px; height: 26px; border-radius: 9999px; background: #7950F2; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                  PS
+                </div>
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                  <div style="display: flex; align-items: baseline; gap: 6px;">
+                    <span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Priya Sharma</span>
+                    <span style="font-size: 11px; color: #5F6672;">48m ago</span>
+                  </div>
+                  <div style="font-size: 14px; color: #2E3440; line-height: 1.4;">
+                    Fix in <span class="font-mono-code" style="color: #276ECA; font-weight: 600; background: #EAF3FD; padding: 1px 5px; border-radius: 4px; font-size: 12px;">!482</span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6672; margin-top: 2px;">
+                    <span style="cursor: pointer; font-weight: 500;">Reply</span>
+                    <span>·</span>
+                    <span style="cursor: pointer; font-weight: 500;">Edit</span>
+                    <span>·</span>
+                    <span style="cursor: pointer; font-weight: 500;">Delete</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 3) Anil Kumar · 45m ago -->
+        <div style="display: flex; gap: 12px;">
+          <div style="width: 32px; height: 32px; border-radius: 9999px; background: #15AABF; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            AK
+          </div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; align-items: baseline; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 600; color: #0B0D12;">Anil Kumar</span>
+              <span style="font-size: 12px; color: #5F6672;">45m ago</span>
+            </div>
+
+            <div style="font-size: 14px; color: #2E3440; line-height: 1.5;">
+              Can we add a regression test?
+            </div>
+
+            <!-- Actions -->
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5F6672; margin-top: 2px;">
+              <span style="cursor: pointer; font-weight: 500;">Reply</span>
+              <span>·</span>
+              <span style="cursor: pointer; font-weight: 500;">Edit</span>
+              <span>·</span>
+              <span style="cursor: pointer; font-weight: 500;">Delete</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- FOOTER OF THREAD -->
+      <div style="margin-top: 8px; padding-top: 16px; border-top: 1px solid #ECEEF1; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: #5F6672;">
+        <span>Showing 3 of 6 threads</span>
+        <span>·</span>
+        <a href="#" style="color: #1F63B8; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 4px;">
+          Show older comments
+          <span class="material-symbols-outlined" style="font-size: 16px;">expand_more</span>
+        </a>
+      </div>
+
+    </div>
+
+  </div>
+
+</body>
+</html>

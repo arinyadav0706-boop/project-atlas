@@ -178,6 +178,7 @@ several components (Jira parity, ADR-0018).
 | storageKey | String | opaque key passed to `StorageAdapter`; never a raw public URL stored (signed URLs generated on read) |
 | mimeType | String | validated server-side against an allow-list (Security Architecture §4) |
 | sizeBytes | Int | validated server-side against a max size (Coding Standards / module doc) |
+| commentId | String? (FK → Comment) | set when the file is on a comment (ADR-0062, 08_comments BR-10); indexed. The file is still the issue's |
 | + audit fields | | |
 
 ### 2.12 Notification
@@ -209,6 +210,7 @@ table **is** the audit trail; append-only, per Security Architecture §5.
 | entityId | String | |
 | beforeData | Json? | |
 | afterData | Json? | |
+| issueId | String? | the issue the event is about, so one issue's history is one indexed read (ADR-0061). Set by `AuditLogService` from `entityId` for `Issue` rows and from `afterData.issueId` otherwise; backfilled the same way. No FK, like `entityId`. Index `(issueId, createdAt)` |
 | createdAt | DateTime | |
 
 **Dual purpose:** in addition to the security/compliance events in
