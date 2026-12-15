@@ -187,7 +187,7 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 1. ✅ **Backend** (2026-12-15: 1,474 unit and 460 integration tests pass). One migration (`audit_logs.issueId` with backfill, `attachments.commentId`); record the edits not recorded so far; the activity, neighbours, code-links summary and paged list endpoints; sprint and start date in the detail; pipeline status on merge requests and commits; code links no longer mark the issue viewed.
 2. ✅ **Issue page (11)**, ported from Stitch, with sections shared with the drawer (2026-12-15: 1,499 unit and 460 integration tests pass; all 89 browser tests pass in two full runs, the one flaky create-issue test since fixed, and the issue-page specs pass after the review fixes). Edits on the page queue behind one another so each sends the latest version. Departures from Stitch are UI-54; the phone top bar is UI-55.
 3. ✅ **Drawer (10, 10b, 10c, 10d)**, opened from Board, Backlog and the Issues pages (2026-12-15: 1,502 unit and 464 integration tests pass; the full browser suite passed 90/90 and then 89/90, the one failure a search check that also matched Next's route announcer, since fixed; the affected specs pass after the last changes). One read by key (`GET …/issues/drawer?key=`); the sections are the page's own, set smaller. Board and Backlog reread their cards after an edit in the drawer. Departures are UI-54 (g) to (k); the demo-rank collision it exposed is SEED-13.
-4. **View all development (11b).**
+4. ✅ **View all development (11b).** Checked 2026-12-15 against Stitch with sample merge requests, branches and commits; the one gap is UI-54 (l).
 
 ### Group B: the issue core
 
