@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`, not pushed, ready for Arin to look at. Next: module 2, when Arin says go.
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`. Module 2 built 2026-12-14 on `feat/ui-module-02-projects`. On 2026-12-15 Arin asked for the screens to match Stitch's code exactly; the shell, modules 1 and 2 and the toasts were re-ported from it on that branch, not pushed. Next: Group B, module 3, without waiting for a go per module (report at the end of each group).
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -137,7 +137,7 @@ Numbers in brackets are the Stitch screen numbers.
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
 | 1 ✅ | **Sign in** (01) + **Profile** (27) | M | None | Privacy, Terms and Status links have no pages, so leave them out. Timesheet bars on Sign in need the fix noted in the status board |
-| 2 | **Projects** (05) | M | Lead, member count, issue counts, active sprint and starred on the project list, in grouped queries; sort by starred and activity | No e2e test today, so add one |
+| 2 ✅ | **Projects** (05) | M | Lead, member count, issue counts, active sprint and starred on the project list, in grouped queries; sort by starred and activity | No e2e test today, so add one |
 
 **Module 1, built 2026-12-14.** No database or API change. What differs from the plan or the images:
 
@@ -148,6 +148,15 @@ Numbers in brackets are the Stitch screen numbers.
 - Left for later: UI-45 (Privacy, Terms, Status links), UI-46 (older forms' buttons while saving), and GL-14 (capital letters in an email), which must be fixed before real users.
 
 Checked: 1,357 unit tests, 427 integration tests and all 78 browser tests pass, and the browser suite passes twice in a row with no retries. Photographed at 1280, 1440 and 1920 px and phone width, light and dark; nothing overflows sideways.
+
+**Module 2, built 2026-12-14, re-ported 2026-12-15.** `GET /projects` reads a page at a time with each project's figures (03_projects.md v1.2). From 2026-12-15 every screen is built from its Stitch HTML, stored in `docs/05_UI/stitch/<screen>/code/`, and checked by photographing the Stitch HTML and our page side by side at the same width. What differs from the images:
+
+- One top bar for every page (UI-49); "+ Create" arrives with module 4.
+- 05c draws the empty page's header in other greys; 05's header is kept so the page doesn't change when the first project arrives.
+- Stitch's colours that fail contrast are kept and listed in UI-48 for a decision before go-live.
+- A freeze found and fixed: each address write made the page reload, which wrote the address again.
+
+Checked: 1,388 unit tests pass; the Projects, Profile, Home, Issues, Sign in and shell browser tests pass. The full suite twice in a row is still to run.
 
 ### Group B: the issue core
 
@@ -295,4 +304,4 @@ Smaller choices use the recommendation in the module tables, and can be changed 
 
 For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
 
-**Next, after Arin's go:** module 2, Projects.
+**Next:** Group B, module 3 (Project issues, 06).
