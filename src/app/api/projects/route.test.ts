@@ -12,16 +12,21 @@ vi.mock("@/features/authentication/services/actor.service", async () => {
   return { getActor, requireActor, requireMutationActor: requireActor };
 });
 vi.mock("@/features/projects/services/project.service", () => ({
-  ProjectService: { list: vi.fn(), create: vi.fn() },
+  ProjectService: { create: vi.fn() },
+}));
+vi.mock("@/features/projects/services/project-directory.service", () => ({
+  ProjectDirectoryService: { list: vi.fn() },
 }));
 
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
+import { ProjectDirectoryService } from "@/features/projects/services/project-directory.service";
 import { GET, POST } from "./route";
 import { ConflictError } from "@/shared/lib/errors";
 
 const actorMock = vi.mocked(getActor);
 const svc = vi.mocked(ProjectService);
+const directory = vi.mocked(ProjectDirectoryService);
 const actor = { userId: "u1", orgRole: "MEMBER" as const, organizationId: "org-1" };
 const URL_BASE = "http://localhost/api/projects";
 
@@ -38,13 +43,39 @@ beforeEach(() => vi.resetAllMocks());
 describe("GET /projects", () => {
   it("401 when unauthenticated", async () => {
     actorMock.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401);
+    expect((await GET(new NextRequest(URL_BASE))).status).toBe(401);
   });
-  it("200 on success", async () => {
+  it("asks for the first 25 active projects when nothing is specified", async () => {
     actorMock.mockResolvedValue(actor);
-    svc.list.mockResolvedValue([] as never);
-    expect((await GET()).status).toBe(200);
+    directory.list.mockResolvedValue({ items: [] } as never);
+    expect((await GET(new NextRequest(URL_BASE))).status).toBe(200);
+    expect(directory.list).toHaveBeenCalledWith(actor, {
+      status: "ACTIVE",
+      q: "",
+      starred: false,
+      take: 25,
+    });
   });
+  it("passes the filters on", async () => {
+    actorMock.mockResolvedValue(actor);
+    directory.list.mockResolvedValue({ items: [] } as never);
+    await GET(new NextRequest(`${URL_BASE}?status=ARCHIVED&q=%20api%20&starred=true&take=4&cursor=x`));
+    expect(directory.list).toHaveBeenCalledWith(actor, {
+      status: "ARCHIVED",
+      q: "api",
+      starred: true,
+      take: 4,
+      cursor: "x",
+    });
+  });
+  it.each(["status=GONE", "take=0", "take=101", "take=many", "starred=yes"])(
+    "422 on ?%s",
+    async (query) => {
+      actorMock.mockResolvedValue(actor);
+      expect((await GET(new NextRequest(`${URL_BASE}?${query}`))).status).toBe(422);
+      expect(directory.list).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("POST /projects", () => {

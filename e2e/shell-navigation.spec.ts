@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openDemoProject } from "./support/project";
 import { DEMO_USERS, signInAs } from "./support/session";
 
 // Gap 2 and 4 from the Phase 0 rescope (05_Dependency_Review.md §4).
@@ -136,19 +137,13 @@ test("a missing page and a missing project both say Not found, inside the app", 
 
 test("a project Viewer is told why there is nothing to change", async ({ page }) => {
   await signIn(page, DEMO_USERS.viewer);
-  await openFirstProject(page);
+  await openDemoProject(page);
   const badge = page.getByRole("button", { name: "View only" });
   await badge.focus();
   await expect(page.getByRole("tooltip")).toContainText("Ask a project lead");
 
   await signIn(page, DEMO_USERS.member);
-  await openFirstProject(page);
+  await openDemoProject(page);
   await expect(page.getByRole("link", { name: "Board", exact: true })).toBeVisible();
   await expect(badge).toHaveCount(0);
 });
-
-async function openFirstProject(page: Page) {
-  await page.goto("/projects");
-  await page.getByRole("main").locator('a[href^="/projects/"]').first().click();
-  await page.waitForURL(/\/projects\/[^/]+/);
-}

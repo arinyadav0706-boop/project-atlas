@@ -129,21 +129,33 @@ export const ProjectService = {
     );
   },
 
-  // BR-1: creator becomes LEAD. BR-2: key immutable, unique per org.
+  // BR-1: creator becomes LEAD. BR-2, BR-10: key immutable, unique per org for good.
   async create(actor: Actor, input: CreateProjectInput): Promise<ProjectDto> {
     const organizationId = actor.organizationId;
     const existing = await ProjectRepository.findByKey(organizationId, input.key);
     if (existing) {
-      throw new ConflictError(`A project with key ${input.key} already exists.`);
+      throw new ConflictError(
+        existing.deletedAt
+          ? `${input.key} belonged to a project that was deleted. Choose another key.`
+          : `${input.key} is already used by another project.`,
+      );
     }
-    const project = await ProjectRepository.createWithLead({
-      organizationId,
-      key: input.key,
-      name: input.name,
-      description: input.description ?? null,
-      creatorId: actor.userId,
-    });
-    return toDto(project, "LEAD");
+    try {
+      const project = await ProjectRepository.createWithLead({
+        organizationId,
+        key: input.key,
+        name: input.name,
+        description: input.description || null,
+        creatorId: actor.userId,
+      });
+      return toDto(project, "LEAD");
+    } catch (error) {
+      // Two people chose the same key at the same moment.
+      if ((error as { code?: string }).code === "P2002") {
+        throw new ConflictError(`${input.key} is already used by another project.`);
+      }
+      throw error;
+    }
   },
 
   async get(actor: Actor, projectId: string): Promise<ProjectDto> {

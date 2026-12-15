@@ -5,12 +5,19 @@ import {
   requireMutationActor,
 } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
-import { createProjectSchema } from "@/features/projects/validation/project.schemas";
+import { ProjectDirectoryService } from "@/features/projects/services/project-directory.service";
+import {
+  createProjectSchema,
+  projectDirectoryQuerySchema,
+} from "@/features/projects/validation/project.schemas";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   return handleRoute(async () => {
     const actor = await requireActor();
-    return NextResponse.json(await ProjectService.list(actor));
+    const query = projectDirectoryQuerySchema.parse(
+      Object.fromEntries(request.nextUrl.searchParams),
+    );
+    return NextResponse.json(await ProjectDirectoryService.list(actor, query));
   });
 }
 

@@ -149,15 +149,14 @@ test("looking at the Projects page does not count as opening them", async ({ pag
     page.on("request", (r) => {
       if (r.url().endsWith("/visit")) visits.push(r.url());
     });
-    // Next.js loads parts of a project as soon as its link is in view. Wait for
+    // Next.js loads parts of a project when its link is pointed at. Wait for
     // that to finish: it is the moment a visit used to be recorded by mistake.
     const loadedEarly = page.waitForResponse(
       (r) => r.url().includes(`/projects/${id}`) && r.url().includes("_rsc="),
     );
     await page.goto("/projects");
-    // Searched for, because only the first twelve projects are shown (UI-34).
-    await page.getByRole("textbox", { name: /search projects/i }).fill(name);
-    await expect(page.getByRole("main").getByRole("link", { name: new RegExp(name) })).toBeVisible();
+    await page.getByRole("textbox", { name: "Filter projects" }).fill(name);
+    await page.getByRole("main").getByRole("link", { name }).hover();
     await loadedEarly;
     // Next.js drops the rest of an early response, so it never reports as
     // finished. Give the server time to have done whatever it was going to do.

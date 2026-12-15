@@ -9,7 +9,7 @@ export const createProjectSchema = z.object({
     .string()
     .regex(
       /^[A-Z][A-Z0-9]{1,9}$/,
-      "2–10 characters, uppercase letters/digits, starting with a letter (e.g. ENG)",
+      "Use 2–10 capital letters or digits, starting with a letter",
     ),
   name: z.string().trim().min(1, "Name is required").max(100),
   description: z.string().trim().max(2000).optional(),
@@ -30,6 +30,23 @@ export const updateProjectMemberSchema = z.object({
   role: z.enum(["LEAD", "MEMBER", "VIEWER"]),
 });
 
+export const PROJECT_PAGE_SIZE = 25;
+/** How many starred projects get a card above the list. */
+export const STARRED_CARDS = 4;
+
+/** The query string of GET /projects. */
+export const projectDirectoryQuerySchema = z.object({
+  status: z.enum(["ACTIVE", "ARCHIVED"]).default("ACTIVE"),
+  q: z.string().trim().max(100).default(""),
+  starred: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  cursor: z.string().max(200).optional(),
+  take: z.coerce.number().int().min(1).max(100).default(PROJECT_PAGE_SIZE),
+});
+
+export type ProjectDirectoryQuery = z.infer<typeof projectDirectoryQuerySchema>;
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 export type AddProjectMemberInput = z.infer<typeof addProjectMemberSchema>;

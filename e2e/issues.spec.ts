@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openDemoProject } from "./support/project";
 import { signInAs } from "./support/session";
 
 // End-to-end flows against a real browser + app + DB. Uses the seeded demo
@@ -14,15 +15,9 @@ async function signIn(page: Page, email: string) {
   await signInAs(page, email);
 }
 
-async function openDemoIssues(page: Page) {
-  await page.goto("/projects");
-  await page.getByRole("link", { name: /EAGLES Demo/i }).click();
-  await page.waitForURL(/\/projects\/.+\/issues/);
-}
-
 test("LEAD can sign in and create an issue end-to-end", async ({ page }) => {
   await signIn(page, "kavya.iyer@consint.ai");
-  await openDemoIssues(page);
+  await openDemoProject(page);
 
   await page.getByRole("button", { name: /new issue/i }).first().click();
   const title = `E2E smoke ${Date.now()}`;
@@ -37,10 +32,10 @@ test("LEAD can sign in and create an issue end-to-end", async ({ page }) => {
 
 test("VIEWER sees the issues list but no create control", async ({ page }) => {
   await signIn(page, "diya.nair@consint.ai");
-  await openDemoIssues(page);
+  await openDemoProject(page);
 
   // The list/tabs render…
-  await expect(page.getByRole("tab", { name: /Issues/i }).or(page.getByText(/EAGLES Demo/i))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "EAGLES Demo", level: 1 })).toBeVisible();
   // …but a VIEWER gets no "New issue" button.
   await expect(page.getByRole("button", { name: /new issue/i })).toHaveCount(0);
 });

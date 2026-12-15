@@ -78,6 +78,8 @@ export interface DataTableProps<T> {
   empty?: React.ReactNode;
   loading?: boolean;
   density?: "compact" | "comfortable";
+  /** What the table is a list of, for screen readers. */
+  label?: string;
   className?: string;
 }
 
@@ -103,6 +105,7 @@ export function DataTable<T>({
   empty,
   loading = false,
   density = "compact",
+  label,
   className,
 }: DataTableProps<T>) {
   const rowHeight = density === "compact" ? "h-row-compact" : "h-row-comfy";
@@ -125,7 +128,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn("flex min-h-0 flex-col", className)}>
+    <div role="table" aria-label={label} className={cn("flex min-h-0 flex-col", className)}>
       {/* Sticky, not scrolled away: a dense table whose headers vanish is a
           grid of unlabelled strings. */}
       <div
@@ -195,7 +198,15 @@ export function DataTable<T>({
               <div
                 key={id}
                 role="row"
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onClick={
+                  onRowClick
+                    ? (event) => {
+                        // A link in the row opens by itself, perhaps in a new tab.
+                        if ((event.target as Element).closest("a")) return;
+                        onRowClick(row);
+                      }
+                    : undefined
+                }
                 className={cn(
                   "grid items-center gap-2 px-5 text-control transition-colors",
                   rowHeight,

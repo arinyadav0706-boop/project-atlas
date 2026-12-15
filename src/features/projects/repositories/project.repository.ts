@@ -28,9 +28,10 @@ export const ProjectRepository = {
     return prisma.project.findFirst({ where: { id, deletedAt: null } });
   },
 
+  // Deleted projects too: their keys stay taken (03_projects.md BR-10).
   findByKey(organizationId: string, key: string) {
-    return prisma.project.findFirst({
-      where: { organizationId, key, deletedAt: null },
+    return prisma.project.findUnique({
+      where: { organizationId_key: { organizationId, key } },
     });
   },
 

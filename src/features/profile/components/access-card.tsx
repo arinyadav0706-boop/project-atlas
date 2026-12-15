@@ -4,18 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { Shield } from "lucide-react";
 import { ProfileCard } from "@/features/profile/components/profile-card";
-import type { ProfileDto, ProjectRoleDto } from "@/features/profile/types/profile.types";
-import { Badge, type BadgeProps } from "@/shared/components/ui/badge";
+import type { ProfileDto } from "@/features/profile/types/profile.types";
+import { ProjectRoleBadge } from "@/features/projects/components/project-role-badge";
+import { Badge } from "@/shared/components/ui/badge";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
 
 const PAGE_SIZE = 25;
-
-const ROLES: Record<ProjectRoleDto, { label: string; variant: BadgeProps["variant"] }> = {
-  LEAD: { label: "Lead", variant: "purple" },
-  MEMBER: { label: "Member", variant: "accent" },
-  VIEWER: { label: "Viewer", variant: "default" },
-};
 
 /** What you can reach, and as what. Read-only: an administrator decides (BR-3). */
 export function AccessCard({ profile }: { profile: ProfileDto }) {
@@ -56,9 +51,7 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
               </tr>
             </thead>
             <tbody>
-              {shown.map((membership) => {
-                const role = ROLES[membership.role];
-                return (
+              {shown.map((membership) => (
                   <tr
                     key={membership.projectId}
                     className="border-t border-border-subtle transition-colors hover:bg-surface-sunken"
@@ -75,13 +68,10 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
                       </Link>
                     </td>
                     <td className="h-row-comfy px-4">
-                      <Badge variant={role.variant} shape="round" className="align-middle">
-                        {role.label}
-                      </Badge>
+                      <ProjectRoleBadge role={membership.role} />
                     </td>
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
           {memberships.length > PAGE_SIZE && (
