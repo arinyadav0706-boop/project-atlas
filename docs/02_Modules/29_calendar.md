@@ -1,7 +1,7 @@
 # 29 — Calendar
 
-- **Status:** v1.0 — V2 module
-- **ADR:** `docs/11_ADR/0048-calendar.md`
+- **Status:** v2.0 — V2 module (Stitch 15, 2026-12-16)
+- **ADR:** `docs/11_ADR/0048-calendar.md`, amended by `0071-calendar-stitch-15.md`
 - **Depends on:** 28_timeline (the dates and the write path), 04_issues,
   22_saved_views (the shared filter)
 
@@ -24,7 +24,7 @@ recurring issues.
 | BR-4 | Within a week row, overlapping bars take **distinct lanes**, assigned earliest-start-first then longest-first, so a long bar does not get stranded under short ones. Lanes are stable for a given set of events — the grid must not reshuffle on an unrelated re-render. |
 | BR-5 | A day cell shows up to **12 bars** in month view (**30** in week view), and each week row **sizes itself to what it actually holds** — the grid grows and the page scrolls rather than the month staying one screen tall and hiding work to manage it. Beyond the cap the rest collapse into **"+N more"**, which opens that day and lists it **in full**. The cap exists only because a cell must be bounded somewhere; it is a door, not a wall. See ADR-0048 §12. |
 | BR-6 | Dragging a bar to another day **moves the whole span**, preserving duration (ADR-0048 §5). Resizing is not offered here. |
-| BR-7 | Dropping an issue from the unscheduled panel onto a day sets **`dueDate` = that day**, leaving `startDate` null — a one-day event. The person said when it is due, not how long it takes. |
+| BR-7 | Dropping an issue from the unscheduled panel onto a day sets **`dueDate` = that day** and leaves `startDate` as it was — null for most issues, so a one-day event. The person said when it is due, not how long it takes. (A start already set is kept, BR-18.) |
 | BR-8 | Every write goes through `PATCH /api/issues/{id}/schedule` (ADR-0048 §7), so version checks (ADR-0011), RBAC, the archived-project refusal and BR-4 of 28_timeline all apply unchanged. |
 | BR-9 | Reading needs only same-organization; a project in another org is a **404**, never a 403 (F-1). Writing needs MEMBER or LEAD on the project, or org ADMIN (ADR-0024), enforced **server-side**. |
 | BR-10 | Weeks start **Monday**, consistently with the Timeline's week ticks. |
@@ -34,6 +34,8 @@ recurring issues.
 | BR-14 | Clicking a bar opens the issue; **dragging one never does** (28_timeline BR-15, same rule, same reason). |
 | BR-15 | A bar is a **tinted pill with a 3px leading accent and foreground text**, with a gutter each side so the cell borders stay visible — never a saturated block with white text, which turns a dense month into unreadable stripes. Only HIGHEST and HIGH priority carry a dot. See ADR-0048 §11. |
 | BR-16 | The calendar opens on the **whole project's open work** (`openOnly`), never on a narrowed scope. It briefly defaulted to assigned-to-me to thin out a crowded month; that reads as an app losing data and was reverted. Density is solved in the layout (BR-5), not by quietly changing what the page is about. `openOnly` stays because a month of finished work is the archive, and it is written on the filter bar, one click from off. See ADR-0048 §12. |
+| BR-17 | **The Unscheduled total is true and capped** (ADR-0071 §1). The response says how many matching issues have no due date (`unscheduledTotal`), capped at 10,000, so the panel can say "Unscheduled 12" while holding the first 50. |
+| BR-18 | **An issue with a start but no due date waits in the panel** (ADR-0071 §2). Picking a due date, or dropping it on a day, sets only the due date and keeps the start; a day before the start is refused, naming the start. |
 
 ## 3. Database
 
@@ -53,21 +55,29 @@ every other view.
 
 ## 5. UI
 
-Route `/projects/{id}/calendar`, a tab beside Timeline.
+Route `/projects/{id}/calendar`, a tab beside Timeline. Built to Stitch 15,
+15b, 15c v2 and 15d v2 (ADR-0071; departures UI-63).
 
-- **Header** — month/week title, `‹` `›` navigation, a **Today** button, and a
-  Month / Week switcher.
-- **Month grid** — seven columns from Monday; six week rows; days outside the
-  month dimmed; weekends tinted; today's date in a filled accent pill.
-- **Bars** — rounded, status-coloured, with a priority dot, the issue key and
-  title; continuation arrows when a bar is cut by a week boundary; struck
-  through when Done.
-- **Overflow** — "+N more" opens a popover listing that day in full.
+- **Header** — one line: the month ("November 2026", or "Nov 16 – 22, 2026"
+  in week view) as the page heading, round `‹` `›` buttons and **Today**; the
+  Issues filter row without Project and Sort (search, Type, Assignee, "+ More
+  filters", the "Open only" chip, BR-16); Month · Week on the right.
+- **Month grid** — a weekday header row; seven columns from Monday; six week
+  rows; days outside the month dimmed; weekends tinted; today a filled violet
+  circle. **Week view** — the header carries the dates ("TUE 17") and today's
+  column is tinted.
+- **Bars** — a pale status tint with a 3px status accent and dark text
+  (BR-15), the key in mono then the title; a dot for HIGHEST and HIGH only;
+  ← and → when a week boundary cuts the bar; struck through when Done.
+- **Overflow** — "+N more" opens a popover beside the day: "Wed, Nov 25 · 15
+  issues", each with type, key, title and status, each opening the issue.
 - **Unscheduled panel** — a **sidebar beside the grid**, not below it: a
   six-week month is taller than a laptop viewport, and a drop target you have to
-  scroll to mid-drag is not a drop target. Undated issues, draggable onto any
-  day, each with a keyboard-operable date input beside the grip — a drag-only
-  control is unusable without a mouse.
+  scroll to mid-drag is not a drop target. "Unscheduled N" with the true total
+  (BR-17), "Drag onto a day, or pick a due date.", four rows each with a grip,
+  type, key, title and a due-date field that schedules on pick — a drag-only
+  control is unusable without a mouse. A start already set is kept (BR-18).
+  "Showing 4 of N · View all N →".
 - **Drop feedback** — the target cell highlights while a drag is over it.
 - **Truncation notice** — when the cap bites, say so and point at the filter.
 
@@ -100,6 +110,11 @@ Route `/projects/{id}/calendar`, a tab beside Timeline.
 14. Every issue the API returns for the window is either drawn on the grid or
     counted in a "+N more" — and opening that day lists it in full. Nothing is
     unreachable.
+15. The panel's count is the true number of undated issues under the filter,
+    even when it holds only the first 50 (BR-17).
+16. An issue with a start and no due date is in the panel; picking a due date
+    on or after its start draws it with the start kept, and a day before the
+    start is refused with the start named (BR-18).
 
 ## 7. Validation
 

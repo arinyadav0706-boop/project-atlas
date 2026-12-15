@@ -4392,7 +4392,7 @@ components:
 
     Calendar:
       type: object
-      required: [from, to, events, unscheduled, truncated, canEdit]
+      required: [from, to, events, unscheduled, unscheduledTotal, truncated, canEdit]
       properties:
         from:
           type: string
@@ -4409,7 +4409,12 @@ components:
         unscheduled:
           type: array
           items: { $ref: "#/components/schemas/CalendarEvent" }
-          description: Undated issues, to drag onto a day. Capped at 50.
+          description: >
+            Issues with no due date, to drag onto a day — including those with
+            a start (29_calendar BR-18). Capped at 50.
+        unscheduledTotal:
+          type: integer
+          description: "Issues with no due date matching the filter, capped at 10,000 (29_calendar BR-17)."
         truncated:
           type: boolean
           description: More than 500 events fall in the window; the view says so.
