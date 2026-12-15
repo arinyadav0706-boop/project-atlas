@@ -28,7 +28,12 @@ async function seed(tag: string, projectKey = "VWP") {
   });
   const mk = (n: string, role: "ADMIN" | "MEMBER" = "MEMBER") =>
     prisma.user.create({
-      data: { organizationId: org.id, email: `${n}-${tag}@x.com`, name: n, orgRole: role },
+      data: {
+        organizationId: org.id,
+        email: `${n}-${tag}@x.com`,
+        name: n,
+        orgRole: role,
+      },
     });
   const admin = await mk("admin", "ADMIN");
   const lead = await mk("lead");
@@ -39,7 +44,10 @@ async function seed(tag: string, projectKey = "VWP") {
     organizationId: org.id,
   });
   const leadActor = actor(lead);
-  const project = await ProjectService.create(leadActor, { key: projectKey, name: "Project" });
+  const project = await ProjectService.create(leadActor, {
+    key: projectKey,
+    name: "Project",
+  });
   const statuses = await WorkflowService.listStatuses(leadActor, project.id);
   const byCategory = Object.fromEntries(statuses.map((s) => [s.category, s]));
 
@@ -56,7 +64,11 @@ async function seed(tag: string, projectKey = "VWP") {
 type Seeded = Awaited<ReturnType<typeof seed>>;
 
 const newIssue = (s: Seeded, title = "Login is broken") =>
-  IssueService.create(s.leadActor, s.project.id, { type: "BUG", title, priority: "MEDIUM" });
+  IssueService.create(s.leadActor, s.project.id, {
+    type: "BUG",
+    title,
+    priority: "MEDIUM",
+  });
 
 /** Post a delivery exactly as the endpoint would. */
 const deliver = (s: Seeded, body: unknown, token?: string) =>
@@ -305,7 +317,10 @@ describe("the transition on merge (AC-6, AC-7)", () => {
     });
     const issue = await newIssue(s);
 
-    const outcome = await deliver(s, mrBody({ title: `${issue.key} x`, state: "merged" }));
+    const outcome = await deliver(
+      s,
+      mrBody({ title: `${issue.key} x`, state: "merged" }),
+    );
     // The webhook still succeeds — a refused transition is a legitimate answer,
     // not a delivery failure.
     expect(outcome.ok).toBe(true);
@@ -345,6 +360,134 @@ describe("pipelines", () => {
   });
 });
 
+describe("pipelines on merge requests and commits (BR-17)", () => {
+  it("reaches the MR by iid and the commit by sha, and only in the same repository", async () => {
+    const s = await seed("cr");
+    const issue = await newIssue(s);
+    await deliver(
+      s,
+      pushBody("feature/VWP-1", [{ id: "abc123", message: "VWP-1 add form" }]),
+    );
+    await deliver(s, mrBody());
+
+    await deliver(s, {
+      object_kind: "pipeline",
+      project: { path_with_namespace: "team/service", web_url: "https://g/x" },
+      merge_request: { iid: 42 },
+      object_attributes: { id: 9, ref: "feature/VWP-1", sha: "abc123", status: "failed" },
+    });
+    // The same ref, sha and MR number in another repository is another
+    // pipeline: it must not touch this repository's links.
+    await deliver(s, {
+      object_kind: "pipeline",
+      project: { path_with_namespace: "team/other", web_url: "https://g/y" },
+      merge_request: { iid: 42 },
+      object_attributes: { id: 10, ref: "feature/VWP-1", sha: "abc123", status: "success" },
+    });
+
+    const links = await linksOf(issue.id);
+    const status = (kind: string) => links.find((l) => l.kind === kind)?.pipelineStatus;
+    expect(status("MERGE_REQUEST")).toBe("failed");
+    expect(status("COMMIT")).toBe("failed");
+    expect(status("BRANCH")).toBe("failed");
+  });
+
+  it("reaches a GitHub PR by number and the commit by head sha", async () => {
+    const s = await seedGitHub("cs");
+    const issue = await newIssue(s);
+    await deliverGitHub(
+      s,
+      "push",
+      ghPush("feature/VWP-1", [{ id: "aaaa1111", message: "VWP-1 x" }]),
+    );
+    await deliverGitHub(s, "pull_request", ghPull());
+
+    await deliverGitHub(s, "check_suite", {
+      repository: ghRepository,
+      check_suite: {
+        head_branch: "feature/VWP-1",
+        head_sha: "aaaa1111",
+        status: "completed",
+        conclusion: "success",
+        pull_requests: [{ number: 42 }],
+      },
+    });
+
+    const links = await linksOf(issue.id);
+    expect(links.map((l) => [l.kind, l.pipelineStatus])).toEqual(
+      expect.arrayContaining([
+        ["BRANCH", "success"],
+        ["COMMIT", "success"],
+        ["MERGE_REQUEST", "success"],
+      ]),
+    );
+  });
+});
+
+describe("reading code links (BR-16, BR-18)", () => {
+  /** Five commits from one push all share one occurredAt — the tiebreak case. */
+  async function seeded(tag: string) {
+    const s = await seed(tag);
+    const issue = await newIssue(s);
+    await deliver(
+      s,
+      pushBody(
+        "feature/VWP-1",
+        ["c1", "c2", "c3", "c4", "c5"].map((id) => ({ id, message: `VWP-1 step ${id}` })),
+      ),
+    );
+    await deliver(s, mrBody());
+    return { s, issue };
+  }
+
+  it("pages through rows sharing one occurredAt without skipping or repeating", async () => {
+    const { s, issue } = await seeded("ct");
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await CodeIntegrationService.pageForIssue(s.leadActor, issue.id, {
+        kind: "COMMIT",
+        limit: 2,
+        cursor,
+      });
+      seen.push(...page.items.map((l) => l.externalId));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect([...seen].sort()).toEqual(["c1", "c2", "c3", "c4", "c5"]);
+    expect(new Set(seen).size).toBe(5);
+  });
+
+  it("filters by q on title or external id, and by repository", async () => {
+    const { s, issue } = await seeded("cu");
+    const bySha = await CodeIntegrationService.pageForIssue(s.leadActor, issue.id, {
+      q: "C3",
+      limit: 10,
+    });
+    expect(bySha.items.map((l) => l.externalId)).toEqual(["c3"]);
+    expect(bySha.repositories).toEqual(["team/service"]);
+
+    const elsewhere = await CodeIntegrationService.pageForIssue(s.leadActor, issue.id, {
+      repository: "team/other",
+      limit: 10,
+    });
+    expect(elsewhere.items).toHaveLength(0);
+  });
+
+  it("summarises counts and the newest few, and records no view", async () => {
+    const { s, issue } = await seeded("cv");
+    const before = await prisma.recentItem.count();
+
+    const summary = await CodeIntegrationService.summaryForIssue(s.leadActor, issue.id);
+    await CodeIntegrationService.linksForIssue(s.leadActor, issue.id);
+
+    expect(summary.counts).toEqual({ MERGE_REQUEST: 1, BRANCH: 1, COMMIT: 5 });
+    expect(summary.mergeRequests).toHaveLength(1);
+    expect(summary.branches).toHaveLength(1);
+    expect(summary.commits).toHaveLength(3);
+    expect(await prisma.recentItem.count()).toBe(before);
+  });
+});
+
 describe("tenant scope (AC-9)", () => {
   it("a key belonging to ANOTHER organisation links nothing", async () => {
     const mine = await seed("cq", "VWP");
@@ -352,7 +495,10 @@ describe("tenant scope (AC-9)", () => {
     const theirIssue = await newIssue(theirs);
 
     // My GitLab, naming a key that exists in both orgs.
-    await deliver(mine, pushBody("main", [{ id: "a1", message: `${theirIssue.key} sneaky` }]));
+    await deliver(
+      mine,
+      pushBody("main", [{ id: "a1", message: `${theirIssue.key} sneaky` }]),
+    );
 
     expect(await linksOf(theirIssue.id)).toHaveLength(0);
   });
@@ -386,7 +532,10 @@ describe("administration (AC-10)", () => {
 
   it("hands back a copy-pasteable webhook URL and the events to tick", async () => {
     const s = await seed("cv");
-    const listed = await CodeIntegrationService.list(s.adminActor, "https://eagles.example.com");
+    const listed = await CodeIntegrationService.list(
+      s.adminActor,
+      "https://eagles.example.com",
+    );
     expect(listed[0]!.webhookUrl).toBe(
       `https://eagles.example.com/api/integrations/code/${s.connection.id}`,
     );
@@ -500,7 +649,11 @@ describe("GitHub deliveries", () => {
 
     const links = await linksOf(issue.id);
     expect(links).toHaveLength(1);
-    expect(links[0]).toMatchObject({ kind: "BRANCH", provider: "GITHUB", externalId: "feature/VWP-1" });
+    expect(links[0]).toMatchObject({
+      kind: "BRANCH",
+      provider: "GITHUB",
+      externalId: "feature/VWP-1",
+    });
   });
 
   it.each([
@@ -545,7 +698,10 @@ describe("GitHub deliveries", () => {
     const s = await seedGitHub("ge");
     const outcome = await CodeIntegrationService.ingest({
       connectionId: s.connection.id,
-      headers: new Headers({ "x-github-event": "push", "x-gitlab-token": s.connection.secret }),
+      headers: new Headers({
+        "x-github-event": "push",
+        "x-gitlab-token": s.connection.secret,
+      }),
       rawBody: JSON.stringify(ghPush("feature/VWP-1")),
     });
     expect(outcome).toMatchObject({ ok: false, status: 401 });
@@ -635,7 +791,9 @@ describe("GitHub deliveries", () => {
   it("replays a delivery without duplicating anything (AC-14)", async () => {
     const s = await seedGitHub("gk");
     const issue = await newIssue(s);
-    const body = ghPush("feature/VWP-1", [{ id: "aaaa1111", message: "VWP-1 add the form" }]);
+    const body = ghPush("feature/VWP-1", [
+      { id: "aaaa1111", message: "VWP-1 add the form" },
+    ]);
 
     await deliverGitHub(s, "push", body);
     await deliverGitHub(s, "push", body);
@@ -663,7 +821,9 @@ describe("GitHub deliveries", () => {
     const json = JSON.stringify(ghPush("feature/VWP-1"));
     // GitHub signs whatever bytes it sends, so this verifies either way — which
     // is exactly why leaving the default would fail in total silence.
-    await deliverGitHub(s, "push", null, { rawBody: `payload=${encodeURIComponent(json)}` });
+    await deliverGitHub(s, "push", null, {
+      rawBody: `payload=${encodeURIComponent(json)}`,
+    });
 
     expect(await linksOf(issue.id)).toHaveLength(1);
   });
@@ -695,7 +855,7 @@ describe("GitHub deliveries", () => {
     });
     await deliverGitHub(s, "pull_request", ghPull());
 
-    const links = await CodeIntegrationService.linksForIssue(issue.id);
+    const links = await CodeIntegrationService.linksForIssue(s.leadActor, issue.id);
     expect(links).toHaveLength(2);
     expect(new Set((await linksOf(issue.id)).map((l) => l.provider))).toEqual(
       new Set(["GITLAB", "GITHUB"]),

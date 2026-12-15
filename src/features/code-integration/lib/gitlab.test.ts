@@ -21,13 +21,19 @@ const parse = (body: unknown, init: Record<string, string> = {}) =>
 
 describe("finding issue keys", () => {
   it("finds one in a branch name, a commit message and a title", () => {
-    expect(findIssueKeys("feature/VWP-1-login", KEYS).map((m) => m.key)).toEqual(["VWP-1"]);
-    expect(findIssueKeys("VWP-42: fix the thing", KEYS).map((m) => m.key)).toEqual(["VWP-42"]);
+    expect(findIssueKeys("feature/VWP-1-login", KEYS).map((m) => m.key)).toEqual([
+      "VWP-1",
+    ]);
+    expect(findIssueKeys("VWP-42: fix the thing", KEYS).map((m) => m.key)).toEqual([
+      "VWP-42",
+    ]);
     expect(findIssueKeys("Closes VWP-7.", KEYS).map((m) => m.key)).toEqual(["VWP-7"]);
   });
 
   it("is case-insensitive, because git users are", () => {
-    expect(findIssueKeys("feature/vwp-1-login", KEYS).map((m) => m.key)).toEqual(["VWP-1"]);
+    expect(findIssueKeys("feature/vwp-1-login", KEYS).map((m) => m.key)).toEqual([
+      "VWP-1",
+    ]);
     expect(findIssueKeys("Vwp-1", KEYS).map((m) => m.key)).toEqual(["VWP-1"]);
   });
 
@@ -81,9 +87,10 @@ describe("finding issue keys", () => {
 
   it("searches several texts at once, de-duplicated across them", () => {
     expect(
-      findIssueKeysIn(["feature/VWP-1", "VWP-1: the title", "also OPS-3", null], KEYS).map(
-        (m) => m.key,
-      ),
+      findIssueKeysIn(
+        ["feature/VWP-1", "VWP-1: the title", "also OPS-3", null],
+        KEYS,
+      ).map((m) => m.key),
     ).toEqual(["VWP-1", "OPS-3"]);
   });
 
@@ -121,9 +128,9 @@ describe("GitLab verification", () => {
   });
 
   it("rejects a missing header", () => {
-    expect(GitLabAdapter.verify({ headers: headers(), rawBody: "{}", secret: "s3cret" })).toBe(
-      false,
-    );
+    expect(
+      GitLabAdapter.verify({ headers: headers(), rawBody: "{}", secret: "s3cret" }),
+    ).toBe(false);
   });
 
   it("does NOT accept an HMAC of the body — that is GitHub's scheme", () => {
@@ -246,10 +253,9 @@ describe("GitLab merge request hooks", () => {
   it("searches the branch, the title AND the description", () => {
     // A key mentioned only in the description is the common "also closes"
     // case, and missing it is the most-reported gap in tools that do not.
-    expect(findIssueKeysIn(searchableText(parse(mr())!), KEYS).map((m) => m.key)).toEqual([
-      "VWP-1",
-      "OPS-3",
-    ]);
+    expect(findIssueKeysIn(searchableText(parse(mr())!), KEYS).map((m) => m.key)).toEqual(
+      ["VWP-1", "OPS-3"],
+    );
   });
 
   it("ignores a merge request with no iid", () => {
@@ -271,6 +277,36 @@ describe("GitLab pipeline hooks", () => {
 
   it("ignores one with no ref or status", () => {
     expect(parse({ object_kind: "pipeline", object_attributes: { id: 9 } })).toBeNull();
+  });
+
+  it("names the commit it ran for and the merge request it ran for (BR-17)", () => {
+    const event = parse({
+      object_kind: "pipeline",
+      project: { path_with_namespace: "team/service", web_url: "https://g/x" },
+      merge_request: { id: 9001, iid: 42, title: "VWP-1 Add login" },
+      object_attributes: {
+        id: 9,
+        ref: "refs/merge-requests/42/head",
+        sha: "abc123def456",
+        status: "failed",
+      },
+    })!;
+    if (event.kind !== "PIPELINE") throw new Error("wrong kind");
+    expect(event.sha).toBe("abc123def456");
+    // The iid, which is what a merge-request link stores — not the global id.
+    expect(event.mergeRequestIds).toEqual(["42"]);
+    expect(event.repository.name).toBe("team/service");
+  });
+
+  it("names no merge request when the pipeline didn't run for one", () => {
+    const event = parse({
+      object_kind: "pipeline",
+      merge_request: null,
+      object_attributes: { id: 9, ref: "main", sha: "abc", status: "success" },
+    })!;
+    if (event.kind !== "PIPELINE") throw new Error("wrong kind");
+    expect(event.mergeRequestIds).toEqual([]);
+    expect(event.sha).toBe("abc");
   });
 });
 

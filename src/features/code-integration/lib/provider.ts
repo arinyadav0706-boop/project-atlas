@@ -61,6 +61,14 @@ export type CodeEvent =
       repository: CodeRepository;
       /** The ref this pipeline ran on, so links for it can be updated. */
       ref: string;
+      /** The commit it ran for, when the provider says (BR-17). */
+      sha?: string;
+      /**
+       * The merge requests the provider itself ties this run to (BR-17). Only
+       * what the event names: a merge request inferred from a shared branch
+       * name would be a guess, and a wrong chip is worse than none.
+       */
+      mergeRequestIds: string[];
       status: string;
       url: string;
       at: Date;

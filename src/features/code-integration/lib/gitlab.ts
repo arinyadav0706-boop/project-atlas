@@ -48,7 +48,10 @@ interface GitLabPayload {
     ref?: string;
     status?: string;
     id?: number;
+    sha?: string;
   };
+  /** Present on a pipeline hook only when the pipeline ran for a merge request. */
+  merge_request?: { iid?: number } | null;
 }
 
 const str = (value: unknown): string | undefined =>
@@ -110,7 +113,8 @@ export const GitLabAdapter: CodeProviderAdapter = {
 
     // `object_kind` in the body is authoritative; the header is a friendlier
     // label ("Push Hook") and is not always present behind proxies.
-    const kind = str(payload.object_kind) ?? str(headers.get("x-gitlab-event") ?? undefined);
+    const kind =
+      str(payload.object_kind) ?? str(headers.get("x-gitlab-event") ?? undefined);
     const repository = repositoryOf(payload, baseUrl);
 
     if (kind === "push" || kind === "Push Hook") {
@@ -166,10 +170,13 @@ export const GitLabAdapter: CodeProviderAdapter = {
       const ref = str(pipeline.ref);
       const status = str(pipeline.status);
       if (!ref || !status) return null;
+      const iid = payload.merge_request?.iid;
       return {
         kind: "PIPELINE",
         repository,
         ref,
+        sha: str(pipeline.sha),
+        mergeRequestIds: typeof iid === "number" ? [String(iid)] : [],
         status,
         url: `${repository.url}/-/pipelines/${pipeline.id ?? ""}`,
         at: date(pipeline.updated_at ?? pipeline.created_at),

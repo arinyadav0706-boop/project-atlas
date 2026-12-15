@@ -27,5 +27,34 @@ export const updateConnectionSchema = z
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
 
+export const CODE_LINK_PAGE_SIZE = 10;
+
+/** The query string of the paged `GET /issues/{issueId}/code-links` (BR-16). */
+export const codeLinkPageQuerySchema = z.object({
+  kind: z.enum(["MERGE_REQUEST", "BRANCH", "COMMIT"]).optional(),
+  // Trimmed to nothing means "no search", not "match the empty string".
+  q: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  repository: z
+    .string()
+    .trim()
+    .max(255)
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(CODE_LINK_PAGE_SIZE),
+});
+
+/**
+ * Any of these on the query string switches the response to a page. Without
+ * them the route keeps its original bare-array shape for existing callers.
+ */
+export const CODE_LINK_PAGE_PARAMS = codeLinkPageQuerySchema.keyof().options;
+
+export type CodeLinkPageQuery = z.infer<typeof codeLinkPageQuerySchema>;
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 export type UpdateConnectionInput = z.infer<typeof updateConnectionSchema>;

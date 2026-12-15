@@ -78,7 +78,8 @@ describe("GitHub verification", () => {
   ])("rejects %s", (_label, value) => {
     expect(
       GitHubAdapter.verify({
-        headers: value === undefined ? headers() : headers({ "x-hub-signature-256": value }),
+        headers:
+          value === undefined ? headers() : headers({ "x-hub-signature-256": value }),
         rawBody: body,
         secret: SECRET,
       }),
@@ -159,7 +160,9 @@ describe("GitHub push events", () => {
     if (event.kind !== "PUSH") throw new Error("wrong kind");
     // GitLab's is `/-/tree/`, and it tolerates a percent-encoded slash.
     // GitHub's is `/tree/` and does not — `feature%2FVWP-1` 404s.
-    expect(event.branchUrl).toBe("https://github.com/team/service/tree/feature/VWP-1-login");
+    expect(event.branchUrl).toBe(
+      "https://github.com/team/service/tree/feature/VWP-1-login",
+    );
   });
 
   it("offers the branch and every commit message for key matching", () => {
@@ -181,7 +184,12 @@ describe("GitHub push events", () => {
 
   it("falls back to the pusher when a commit has no author name", () => {
     const event = parse(
-      { ...push, commits: [{ id: "deadbeef", message: "VWP-2 fix", timestamp: "2026-08-27T10:00:00Z" }] },
+      {
+        ...push,
+        commits: [
+          { id: "deadbeef", message: "VWP-2 fix", timestamp: "2026-08-27T10:00:00Z" },
+        ],
+      },
       "push",
     )!;
     if (event.kind !== "PUSH") throw new Error("wrong kind");
@@ -198,7 +206,10 @@ describe("GitHub push events", () => {
   });
 
   it("drops commits with no id or message rather than linking junk", () => {
-    const event = parse({ ...push, commits: [{ id: "x" }, { message: "y" }, {}] }, "push")!;
+    const event = parse(
+      { ...push, commits: [{ id: "x" }, { message: "y" }, {}] },
+      "push",
+    )!;
     if (event.kind !== "PUSH") throw new Error("wrong kind");
     expect(event.commits).toEqual([]);
   });
@@ -251,7 +262,10 @@ describe("GitHub pull_request events", () => {
   });
 
   it("treats a missing `merged` flag as not merged rather than guessing", () => {
-    const withoutMergedFlag: Record<string, unknown> = { ...pr().pull_request, state: "closed" };
+    const withoutMergedFlag: Record<string, unknown> = {
+      ...pr().pull_request,
+      state: "closed",
+    };
     delete withoutMergedFlag.merged;
     const event = parse({ repository, pull_request: withoutMergedFlag }, "pull_request")!;
     if (event.kind !== "MERGE_REQUEST") throw new Error("wrong kind");
@@ -260,7 +274,9 @@ describe("GitHub pull_request events", () => {
 
   it("searches the branch, the title AND the body", () => {
     expect(
-      findIssueKeysIn(searchableText(parse(pr(), "pull_request")!), KEYS).map((m) => m.key),
+      findIssueKeysIn(searchableText(parse(pr(), "pull_request")!), KEYS).map(
+        (m) => m.key,
+      ),
     ).toEqual(["VWP-1", "OPS-3"]);
   });
 
@@ -321,6 +337,30 @@ describe("GitHub check_suite events", () => {
     expect(event.url).toBe("https://github.com/team/service/commits/aabbcc112233/checks");
   });
 
+  it("names its head sha and every pull request it ran for (BR-17)", () => {
+    const event = parse(
+      suite({ pull_requests: [{ number: 42, head: { ref: "x" } }, { number: 7 }] }),
+      "check_suite",
+    )!;
+    if (event.kind !== "PIPELINE") throw new Error("wrong kind");
+    expect(event.sha).toBe("aabbcc112233");
+    expect(event.mergeRequestIds).toEqual(["42", "7"]);
+    expect(event.repository.name).toBe("team/service");
+  });
+
+  it("names no pull request when GitHub sends none, or sends junk", () => {
+    const none = parse(suite(), "check_suite")!;
+    if (none.kind !== "PIPELINE") throw new Error("wrong kind");
+    expect(none.mergeRequestIds).toEqual([]);
+
+    const junk = parse(
+      suite({ pull_requests: [{}, null, { number: "3" }] }),
+      "check_suite",
+    )!;
+    if (junk.kind !== "PIPELINE") throw new Error("wrong kind");
+    expect(junk.mergeRequestIds).toEqual([]);
+  });
+
   it("ignores a suite with no head branch", () => {
     // Happens for a suite on a detached ref; there is nothing to attach it to.
     expect(parse(suite({ head_branch: null }), "check_suite")).toBeNull();
@@ -329,7 +369,11 @@ describe("GitHub check_suite events", () => {
 
 describe("everything else", () => {
   it.each([
-    ["a ping on hook creation", "ping", { zen: "Anything added dilutes everything else." }],
+    [
+      "a ping on hook creation",
+      "ping",
+      { zen: "Anything added dilutes everything else." },
+    ],
     ["an issues event", "issues", { issue: { number: 1 } }],
     ["a release", "release", {}],
     ["a workflow_job", "workflow_job", {}],
@@ -390,7 +434,10 @@ describe("the two providers normalise to the same thing", () => {
     rawBody: JSON.stringify({
       object_kind: "push",
       ref: "refs/heads/feature/VWP-1-login",
-      project: { path_with_namespace: "team/service", web_url: "https://gl/team/service" },
+      project: {
+        path_with_namespace: "team/service",
+        web_url: "https://gl/team/service",
+      },
       commits: [
         {
           id: "aabbcc112233",
@@ -424,10 +471,13 @@ describe("the two providers normalise to the same thing", () => {
 
   it("agrees on the branch, the commits and the searchable text", () => {
     expect(githubPush.kind).toBe(gitlabPush.kind);
-    if (gitlabPush.kind !== "PUSH" || githubPush.kind !== "PUSH") throw new Error("wrong kind");
+    if (gitlabPush.kind !== "PUSH" || githubPush.kind !== "PUSH")
+      throw new Error("wrong kind");
     expect(githubPush.branch).toBe(gitlabPush.branch);
     expect(githubPush.repository.name).toBe(gitlabPush.repository.name);
-    expect(githubPush.commits.map((c) => c.sha)).toEqual(gitlabPush.commits.map((c) => c.sha));
+    expect(githubPush.commits.map((c) => c.sha)).toEqual(
+      gitlabPush.commits.map((c) => c.sha),
+    );
     expect(searchableText(githubPush)).toEqual(searchableText(gitlabPush));
   });
 
@@ -436,7 +486,10 @@ describe("the two providers normalise to the same thing", () => {
       headers: headers(),
       rawBody: JSON.stringify({
         object_kind: "merge_request",
-        project: { path_with_namespace: "team/service", web_url: "https://gl/team/service" },
+        project: {
+          path_with_namespace: "team/service",
+          web_url: "https://gl/team/service",
+        },
         object_attributes: { iid: 42, title: "VWP-1", state: "merged" },
       }),
       baseUrl: "https://gl",
@@ -452,6 +505,8 @@ describe("the two providers normalise to the same thing", () => {
       throw new Error("wrong kind");
     }
     expect(githubMerged.mergeRequest.state).toBe(gitlabMerged.mergeRequest.state);
-    expect(githubMerged.mergeRequest.externalId).toBe(gitlabMerged.mergeRequest.externalId);
+    expect(githubMerged.mergeRequest.externalId).toBe(
+      gitlabMerged.mergeRequest.externalId,
+    );
   });
 });

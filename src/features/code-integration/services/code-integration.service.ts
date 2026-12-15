@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { z } from "zod";
 import {
   CodeIntegrationRepository,
   type CodeConnectionRow,
@@ -7,6 +8,7 @@ import {
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { logSwallowed } from "@/shared/lib/swallowed";
 import { automationActor, type Actor } from "@/shared/types/actor";
+import { IssueService } from "@/features/issues/services/issue.service";
 import { adapterFor } from "@/features/code-integration/lib/registry";
 import { providerSetup } from "@/features/code-integration/lib/provider-catalog";
 import { findIssueKeysIn } from "@/features/code-integration/lib/issue-keys";
@@ -18,8 +20,12 @@ import {
 import type {
   CodeConnectionDto,
   CodeLinkDto,
+  CodeLinkKindDto,
+  CodeLinkPageDto,
+  CodeLinkSummaryDto,
   IngestOutcome,
 } from "@/features/code-integration/types/code-integration.types";
+import type { CodeLinkPageQuery } from "@/features/code-integration/validation/code-integration.schemas";
 
 // Code connections, and turning an inbound webhook into links (ADR-0053).
 
@@ -58,6 +64,27 @@ function toLinkDto(row: CodeLinkRow): CodeLinkDto {
   };
 }
 
+// Opaque to the client, but carries BOTH halves of the keyset: an id alone
+// can't be resumed from without a second read, and occurredAt alone isn't
+// unique (BR-16).
+const cursorSchema = z.tuple([z.string().datetime(), z.string().min(1)]);
+
+export function encodeLinkCursor(row: { occurredAt: Date; id: string }): string {
+  return Buffer.from(JSON.stringify([row.occurredAt.toISOString(), row.id])).toString(
+    "base64url",
+  );
+}
+
+export function decodeLinkCursor(cursor: string): { occurredAt: Date; id: string } {
+  try {
+    const raw: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    const [at, id] = cursorSchema.parse(raw);
+    return { occurredAt: new Date(at), id };
+  } catch {
+    throw new ValidationError("That page cursor is not valid.");
+  }
+}
+
 /** Connections hold a secret and span the org, so org ADMIN only (BR-10). */
 function requireAdmin(actor: Actor): void {
   if (actor.orgRole !== "ADMIN") {
@@ -76,9 +103,8 @@ export const CodeIntegrationService = {
         // Whose account the app is installed on. Read from the summary query,
         // which selects the label and NOT the tokens — a connection list is the
         // last place a credential should be one spread away from a response.
-        const { BackfillRepository } = await import(
-          "@/features/code-integration/repositories/backfill.repository"
-        );
+        const { BackfillRepository } =
+          await import("@/features/code-integration/repositories/backfill.repository");
         const summary = await BackfillRepository.credentialSummary(row.id);
         return { ...dto, connectedAccount: summary?.externalAccount ?? null };
       }),
@@ -116,7 +142,12 @@ export const CodeIntegrationService = {
   async update(
     actor: Actor,
     id: string,
-    input: { name?: string; active?: boolean; onMergeStatusId?: string | null; baseUrl?: string },
+    input: {
+      name?: string;
+      active?: boolean;
+      onMergeStatusId?: string | null;
+      baseUrl?: string;
+    },
     appUrl?: string,
   ): Promise<CodeConnectionDto> {
     await this.require(actor, id);
@@ -129,7 +160,9 @@ export const CodeIntegrationService = {
         ...(input.onMergeStatusId !== undefined
           ? { onMergeStatusId: input.onMergeStatusId }
           : {}),
-        ...(input.baseUrl !== undefined ? { baseUrl: input.baseUrl.replace(/\/+$/, "") } : {}),
+        ...(input.baseUrl !== undefined
+          ? { baseUrl: input.baseUrl.replace(/\/+$/, "") }
+          : {}),
       },
       actor.userId,
     );
@@ -164,10 +197,71 @@ export const CodeIntegrationService = {
     }
   },
 
-  /** The Development panel's data. Visible to anyone who can see the issue (BR-13). */
-  async linksForIssue(issueId: string): Promise<CodeLinkDto[]> {
+  /**
+   * Every link on an issue, newest first — the original bare-array read, kept
+   * for existing callers. Visible to anyone who can see the issue (BR-13).
+   *
+   * `assertVisible`, not `IssueService.get`: reading code links is not viewing
+   * the issue, so it must not land in "recently viewed" (BR-18).
+   */
+  async linksForIssue(actor: Actor, issueId: string): Promise<CodeLinkDto[]> {
+    await IssueService.assertVisible(actor, issueId);
     const rows = await CodeIntegrationRepository.listForIssue(issueId);
     return rows.map(toLinkDto);
+  },
+
+  /** One page of "View all development" (BR-16). */
+  async pageForIssue(
+    actor: Actor,
+    issueId: string,
+    query: CodeLinkPageQuery,
+  ): Promise<CodeLinkPageDto> {
+    // Decoded before any read, so a tampered cursor is a 422 rather than a
+    // wasted visibility check.
+    const after = query.cursor ? decodeLinkCursor(query.cursor) : undefined;
+    await IssueService.assertVisible(actor, issueId);
+    const [rows, repositories] = await Promise.all([
+      CodeIntegrationRepository.pageForIssue(
+        issueId,
+        { kind: query.kind, q: query.q, repository: query.repository, after },
+        // One extra row answers "is there a next page" without a count.
+        query.limit + 1,
+      ),
+      CodeIntegrationRepository.repositoriesForIssue(issueId, query.kind),
+    ]);
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(toLinkDto),
+      nextCursor: rows.length > query.limit && last ? encodeLinkCursor(last) : null,
+      repositories,
+    };
+  },
+
+  /**
+   * The Development panel's bounded read (BR-16): a fixed number of rows
+   * whatever the issue has, so 400 commits cost what 3 do.
+   */
+  async summaryForIssue(actor: Actor, issueId: string): Promise<CodeLinkSummaryDto> {
+    await IssueService.assertVisible(actor, issueId);
+    const [counts, mergeRequests, branches, commits] = await Promise.all([
+      CodeIntegrationRepository.countByKindForIssue(issueId),
+      CodeIntegrationRepository.newestForIssue(issueId, "MERGE_REQUEST", 2),
+      CodeIntegrationRepository.newestForIssue(issueId, "BRANCH", 1),
+      CodeIntegrationRepository.newestForIssue(issueId, "COMMIT", 3),
+    ]);
+    const countOf = (kind: CodeLinkKindDto) =>
+      counts.find((row) => row.kind === kind)?._count._all ?? 0;
+    return {
+      counts: {
+        MERGE_REQUEST: countOf("MERGE_REQUEST"),
+        BRANCH: countOf("BRANCH"),
+        COMMIT: countOf("COMMIT"),
+      },
+      mergeRequests: mergeRequests.map(toLinkDto),
+      branches: branches.map(toLinkDto),
+      commits: commits.map(toLinkDto),
+    };
   },
 
   // ── Ingest ────────────────────────────────────────────────────────────────
@@ -192,10 +286,17 @@ export const CodeIntegrationService = {
     // The one thing that IS the sender's fault, and the one thing that gets a
     // non-200: a wrong secret must be loud, or a misconfigured hook silently
     // posts into the void forever.
-    if (!adapter.verify({ headers: input.headers, rawBody: input.rawBody, secret: connection.secret })) {
+    if (
+      !adapter.verify({
+        headers: input.headers,
+        rawBody: input.rawBody,
+        secret: connection.secret,
+      })
+    ) {
       return { ok: false, status: 401, reason: "Signature or token did not verify." };
     }
-    if (!connection.active) return { ok: true, reason: "Connection is disabled.", linked: 0 };
+    if (!connection.active)
+      return { ok: true, reason: "Connection is disabled.", linked: 0 };
 
     void CodeIntegrationRepository.touch(connection.id).catch((error) =>
       logSwallowed("codeIntegration.touch", error),
@@ -210,16 +311,20 @@ export const CodeIntegrationService = {
     if (!event) return { ok: true, reason: "Nothing in this event to link.", linked: 0 };
 
     if (event.kind === "PIPELINE") {
+      // Matched on the same repository name ingest stores on the link.
       const updated = await CodeIntegrationRepository.setPipelineStatus(
         connection.id,
-        event.ref,
+        event.repository.name,
+        { ref: event.ref, sha: event.sha, mergeRequestIds: event.mergeRequestIds },
         event.status,
       );
       return { ok: true, reason: `Pipeline ${event.status}.`, linked: updated.count };
     }
 
     // BR-3: candidates filtered against the keys this org actually has.
-    const projectKeys = await CodeIntegrationRepository.projectKeys(connection.organizationId);
+    const projectKeys = await CodeIntegrationRepository.projectKeys(
+      connection.organizationId,
+    );
     const matches = findIssueKeysIn(searchableText(event), projectKeys);
     if (matches.length === 0) {
       return { ok: true, reason: "No issue keys found.", linked: 0 };
@@ -347,12 +452,16 @@ export const CodeIntegrationService = {
    * from GitLab.
    */
   async transitionOnMerge(
-    connection: { id: string; name: string; organizationId: string; onMergeStatusId: string | null },
+    connection: {
+      id: string;
+      name: string;
+      organizationId: string;
+      onMergeStatusId: string | null;
+    },
     issue: { id: string; version: number },
   ): Promise<void> {
     if (!connection.onMergeStatusId) return;
     try {
-      const { IssueService } = await import("@/features/issues/services/issue.service");
       await IssueService.transition(
         // Attributed to the connection rather than to whoever pushed: the
         // person who merged may not even have an EAGLES account, and claiming

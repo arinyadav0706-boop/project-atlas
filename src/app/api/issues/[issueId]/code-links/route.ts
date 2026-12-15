@@ -1,23 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleRoute } from "@/shared/lib/api";
 import { requireActor } from "@/features/authentication/services/actor.service";
-import { IssueService } from "@/features/issues/services/issue.service";
 import { CodeIntegrationService } from "@/features/code-integration/services/code-integration.service";
+import {
+  CODE_LINK_PAGE_PARAMS,
+  codeLinkPageQuerySchema,
+} from "@/features/code-integration/validation/code-integration.schemas";
 
-// The Development panel's data. Any member who can see the issue can see it
-// (BR-13) — code links are metadata about work, not a second permission system.
-//
-// The visibility check is `IssueService.get`, which already enforces the tenant
-// scope and the project's own rules; doing it a second way here would be a
-// second way to get it wrong.
+// An issue's code links (34_code_integration BR-13, BR-16). The visibility
+// check lives in the service (BR-18), so neither shape can skip it.
 
 type Params = { params: Promise<{ issueId: string }> };
 
-export async function GET(_request: NextRequest, props: Params) {
+export async function GET(request: NextRequest, props: Params) {
   const params = await props.params;
   return handleRoute(async () => {
     const actor = await requireActor();
-    await IssueService.get(actor, params.issueId);
-    return NextResponse.json(await CodeIntegrationService.linksForIssue(params.issueId));
+    const search = request.nextUrl.searchParams;
+    // No paging parameter keeps the original bare array, which the
+    // Development panel still reads.
+    if (!CODE_LINK_PAGE_PARAMS.some((name) => search.has(name))) {
+      return NextResponse.json(
+        await CodeIntegrationService.linksForIssue(actor, params.issueId),
+      );
+    }
+    const query = codeLinkPageQuerySchema.parse(Object.fromEntries(search));
+    return NextResponse.json(
+      await CodeIntegrationService.pageForIssue(actor, params.issueId, query),
+    );
   });
 }

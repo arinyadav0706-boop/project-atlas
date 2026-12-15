@@ -36,6 +36,12 @@ const linkSelect = {
   occurredAt: true,
 } as const;
 
+// id breaks ties, so the order is total and a keyset cursor is stable.
+const newestFirst: Prisma.CodeLinkOrderByWithRelationInput[] = [
+  { occurredAt: "desc" },
+  { id: "desc" },
+];
+
 export const CodeIntegrationRepository = {
   list(organizationId: string) {
     return prisma.codeConnection.findMany({
@@ -86,7 +92,12 @@ export const CodeIntegrationRepository = {
 
   update(
     id: string,
-    data: { name?: string; active?: boolean; onMergeStatusId?: string | null; baseUrl?: string },
+    data: {
+      name?: string;
+      active?: boolean;
+      onMergeStatusId?: string | null;
+      baseUrl?: string;
+    },
     actorId: string,
   ) {
     return prisma.codeConnection.update({
@@ -182,16 +193,30 @@ export const CodeIntegrationRepository = {
     });
   },
 
-  /** Attach a pipeline result to whatever is already linked for that ref. */
-  setPipelineStatus(connectionId: string, ref: string, status: string) {
+  /**
+   * Attach a pipeline result to every link the event is about (BR-17): the
+   * branch it ran on, the merge requests the provider named, the commit it ran
+   * for.
+   *
+   * Scoped to one connection AND one repository: `main` and a short sha prefix
+   * are not unique across repositories, and a green build in one service must
+   * not paint a chip on another's.
+   */
+  setPipelineStatus(
+    connectionId: string,
+    repository: string,
+    target: { ref: string; sha?: string; mergeRequestIds: string[] },
+    status: string,
+  ) {
+    const about: Prisma.CodeLinkWhereInput[] = [
+      { kind: "BRANCH", externalId: target.ref },
+    ];
+    if (target.mergeRequestIds.length > 0) {
+      about.push({ kind: "MERGE_REQUEST", externalId: { in: target.mergeRequestIds } });
+    }
+    if (target.sha) about.push({ kind: "COMMIT", externalId: target.sha });
     return prisma.codeLink.updateMany({
-      where: {
-        connectionId,
-        // A pipeline runs on a ref, which is a branch here; merge-request links
-        // are matched through the branch link that shares the name.
-        kind: "BRANCH",
-        externalId: ref,
-      },
+      where: { connectionId, repository, OR: about },
       data: { pipelineStatus: status },
     });
   },
@@ -200,7 +225,76 @@ export const CodeIntegrationRepository = {
     return prisma.codeLink.findMany({
       where: { issueId },
       select: linkSelect,
-      orderBy: [{ occurredAt: "desc" }],
+      orderBy: newestFirst,
+    });
+  },
+
+  /**
+   * One page, keyset on (occurredAt, id) — both, because a push stamps every
+   * branch and commit it carries with timestamps that can collide, and a cursor
+   * on occurredAt alone would skip or repeat rows that share one (BR-16).
+   */
+  pageForIssue(
+    issueId: string,
+    filter: {
+      kind?: CodeLinkKind;
+      q?: string;
+      repository?: string;
+      after?: { occurredAt: Date; id: string };
+    },
+    take: number,
+  ) {
+    const and: Prisma.CodeLinkWhereInput[] = [{ issueId }];
+    if (filter.kind) and.push({ kind: filter.kind });
+    if (filter.repository) and.push({ repository: filter.repository });
+    if (filter.q) {
+      and.push({
+        OR: [
+          { title: { contains: filter.q, mode: "insensitive" } },
+          { externalId: { contains: filter.q, mode: "insensitive" } },
+        ],
+      });
+    }
+    if (filter.after) {
+      and.push({
+        OR: [
+          { occurredAt: { lt: filter.after.occurredAt } },
+          { occurredAt: filter.after.occurredAt, id: { lt: filter.after.id } },
+        ],
+      });
+    }
+    return prisma.codeLink.findMany({
+      where: { AND: and },
+      select: linkSelect,
+      orderBy: newestFirst,
+      take,
+    });
+  },
+
+  /** The repository filter's options; not narrowed by q, so the list doesn't shrink as you type. */
+  async repositoriesForIssue(issueId: string, kind?: CodeLinkKind): Promise<string[]> {
+    const rows = await prisma.codeLink.groupBy({
+      by: ["repository"],
+      where: { issueId, ...(kind ? { kind } : {}) },
+      orderBy: { repository: "asc" },
+    });
+    return rows.map((row) => row.repository);
+  },
+
+  countByKindForIssue(issueId: string) {
+    return prisma.codeLink.groupBy({
+      by: ["kind"],
+      where: { issueId },
+      _count: { _all: true },
+    });
+  },
+
+  newestForIssue(issueId: string, kind: CodeLinkKind, take: number) {
+    return prisma.codeLink.findMany({
+      where: { issueId, kind },
+      select: linkSelect,
+      orderBy: newestFirst,
+      take,
     });
   },
 

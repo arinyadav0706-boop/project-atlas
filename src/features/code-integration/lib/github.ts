@@ -56,6 +56,7 @@ interface GitHubPayload {
     conclusion?: string | null;
     updated_at?: string;
     created_at?: string;
+    pull_requests?: { number?: number }[];
   };
 }
 
@@ -203,7 +204,12 @@ export const GitHubAdapter: CodeProviderAdapter = {
           // `merged: true`. Reading `state` alone would show every merged pull
           // request as Closed and would never fire the on-merge transition —
           // wrong only in the one case anybody cares about.
-          state: pr.merged === true ? "MERGED" : str(pr.state) === "closed" ? "CLOSED" : "OPEN",
+          state:
+            pr.merged === true
+              ? "MERGED"
+              : str(pr.state) === "closed"
+                ? "CLOSED"
+                : "OPEN",
           authorName: str(pr.user?.login),
           at: date(pr.updated_at ?? pr.created_at),
         },
@@ -223,10 +229,18 @@ export const GitHubAdapter: CodeProviderAdapter = {
       // nothing about whether the build passed.
       const status = str(suite.conclusion ?? undefined) ?? str(suite.status);
       if (!status) return null;
+      // Read defensively: GitHub leaves this empty for a fork's pull request,
+      // and an older Enterprise Server may omit it altogether.
+      const pullRequests = Array.isArray(suite.pull_requests) ? suite.pull_requests : [];
       return {
         kind: "PIPELINE",
         repository,
         ref,
+        sha: str(suite.head_sha),
+        mergeRequestIds: pullRequests
+          .map((pr) => pr?.number)
+          .filter((n): n is number => typeof n === "number")
+          .map(String),
         status,
         // A check suite has no page of its own; the commit's checks tab is
         // where a human actually wants to land.

@@ -46,12 +46,7 @@ export interface CodeRepositoryDto {
  * against the database's own enum values so the pair cannot drift.
  */
 export type BackfillStatusDto =
-  | "QUEUED"
-  | "RUNNING"
-  | "PAUSED"
-  | "SUCCEEDED"
-  | "FAILED"
-  | "CANCELLED";
+  "QUEUED" | "RUNNING" | "PAUSED" | "SUCCEEDED" | "FAILED" | "CANCELLED";
 export type BackfillPhaseDto = "MERGE_REQUESTS" | "BRANCHES" | "COMMITS" | "DONE";
 
 export interface BackfillRunDto {
@@ -79,6 +74,26 @@ export interface CodeLinkDto {
   repository: string;
   pipelineStatus: string | null;
   occurredAt: string;
+}
+
+/** One page of "View all development" (BR-16). */
+export interface CodeLinkPageDto {
+  items: CodeLinkDto[];
+  /** Opaque; null on the last page. */
+  nextCursor: string | null;
+  /** Every repository this issue has links in (for the kind, if one is given). */
+  repositories: string[];
+}
+
+/** The Development panel's bounded read (BR-16). */
+export interface CodeLinkSummaryDto {
+  counts: Record<CodeLinkKindDto, number>;
+  /** At most 2, newest first. */
+  mergeRequests: CodeLinkDto[];
+  /** At most 1. */
+  branches: CodeLinkDto[];
+  /** At most 3, newest first. */
+  commits: CodeLinkDto[];
 }
 
 /**
