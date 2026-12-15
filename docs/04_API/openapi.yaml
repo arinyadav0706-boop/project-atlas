@@ -4028,8 +4028,54 @@ components:
     CreateIssueInput:
       type: object
       required: [type, title]
+      description: >
+        04_issues BR-12. Every id is checked before anything is written; the
+        issue, its key, sprint, labels and components are then written in one
+        transaction, so a bad id creates nothing and uses up no key. A new
+        issue starts in the project's default status.
       properties:
-        type: { $ref: "#/components/schemas/IssueType" }
+        type:
+          $ref: "#/components/schemas/IssueType"
+          description: EPIC, STORY, TASK or BUG. Subtasks are created from their parent.
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 20000 }
+        priority: { $ref: "#/components/schemas/IssuePriority" }
+        assigneeId: { type: string, nullable: true }
+        sprintId:
+          type: string
+          nullable: true
+          description: An ACTIVE or PLANNED sprint of this project; null or absent is the Backlog.
+        epicId: { type: string, nullable: true }
+        storyPoints:
+          type: integer
+          nullable: true
+          description: Accepted, though the app sets points on the issue page only.
+        dueDate: { type: string, format: date-time, nullable: true }
+        estimateMinutes:
+          type: integer
+          nullable: true
+          description: 403 unless the caller leads the project (ADR-0030 BR-5).
+        labelIds:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: Live labels of the organization; 404 if any is not.
+        componentIds:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: >
+            Live components of this project; 404 if any is not. With no
+            assignee, the first one with an owner assigns the issue to them
+            (18_components BR-3).
+        customFields:
+          type: object
+          additionalProperties: true
+          description: Values keyed by field id (ADR-0042); required fields are enforced here.
+
+    UpdateIssueInput:
+      type: object
+      properties:
         title: { type: string }
         description: { type: string }
         priority: { $ref: "#/components/schemas/IssuePriority" }
@@ -4046,21 +4092,6 @@ components:
             TASK. Absent leaves the hierarchy alone. The type is derived from
             this, never taken raw, so the pair can never be written in the
             state the CHECK constraint rejects.
-        storyPoints:
-          type: integer
-          description: 422 on a SUBTASK (ADR-0045 §7).
-        dueDate: { type: string, format: date-time }
-        labelIds: { type: array, items: { type: string } }
-
-    UpdateIssueInput:
-      type: object
-      properties:
-        title: { type: string }
-        description: { type: string }
-        priority: { $ref: "#/components/schemas/IssuePriority" }
-        assigneeId: { type: string, nullable: true }
-        sprintId: { type: string, nullable: true }
-        epicId: { type: string, nullable: true }
         storyPoints: { type: integer }
         dueDate: { type: string, format: date-time }
         labelIds: { type: array, items: { type: string } }

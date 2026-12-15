@@ -23,7 +23,10 @@ existing assignee.
   issue in that project (VIEWER cannot).
 - **BR-3 (default assignee)**: adding a component that has a `ownerId` to an
   issue whose `assigneeId` is null sets the assignee to that owner. An existing
-  assignee is never overwritten. Removing a component never unassigns.
+  assignee is never overwritten. Removing a component never unassigns. The
+  same holds when components are chosen in the Create dialog: with no assignee
+  picked, the first chosen component with an owner assigns the new issue
+  (04_issues BR-12).
 - **BR-4 (uniqueness)**: component names are unique per project,
   case-insensitive, over live rows.
 - **BR-5 (validation)**: `name` 1–50 chars after trim; `description` ≤ 500;

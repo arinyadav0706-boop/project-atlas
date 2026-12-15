@@ -1,6 +1,6 @@
 # Module: Issues
 
-**Status:** Draft v1.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+**Status:** Draft v1.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
 
 ## Overview
 
@@ -89,6 +89,27 @@ and Sprint are all views over `Issue`.
   through the normal transition (BR-5, 30_workflow), so the move is audited
   and cycle time stays honest. If the workflow does not allow that move, the
   issue stays in the default status and the person is told so.
+- BR-12 (more fields at creation, Stitch 12): besides the fields above, a new
+  issue may carry a **sprint**, **labels** and **components**, so nobody has to
+  create an issue and then open it again to finish it.
+  - Sprint: `null` (the Backlog) or an `ACTIVE`/`PLANNED` sprint of the same
+    project (07_sprint BR-5, BR-6). Setting one needs `MEMBER`/`LEAD`, which
+    creating already needs (07_sprint BR-4).
+  - Labels: live labels of the organization (17_labels BR-1). A label typed in
+    the dialog that doesn't exist yet is created first through
+    `POST /labels`, as anywhere else.
+  - Components: live components of the project. As when they are added later
+    (18_components BR-3), if no assignee is given, the first chosen component
+    with an owner makes that owner the assignee.
+  - Every id is checked before anything is written. The issue, its key, its
+    sprint, labels and components are then written in **one transaction**:
+    saved together or not at all, so a bad id never leaves a half-made issue
+    or a used-up key. Custom field values are still written just after
+    (ADR-0042), as before.
+  - Status is not chosen at creation: a new issue starts in the project's
+    default status, and BR-11 moves it when it is created inside a group.
+  - Story points are not set at creation in the app (founder decision
+    2026-12-14, 08_Implementation_Plan §8). The API still accepts them.
 
 ## Database
 
@@ -97,7 +118,8 @@ and Sprint are all views over `Issue`.
 ## API
 
 `GET/POST /projects/{projectId}/issues` (the GET takes the full issue filter,
-`statusId`, `sort` and returns per-status totals — BR-10),
+`statusId`, `sort` and returns per-status totals — BR-10; the POST takes
+`sprintId`, `labelIds` and `componentIds` — BR-12),
 `GET/PATCH/DELETE /issues/{issueId}`, `POST /issues/bulk/delete`
 (23_bulk_edit BR-15),
 `POST /issues/{issueId}/transition`, `PATCH /issues/{issueId}/rank` —
@@ -131,6 +153,22 @@ overdue). Selecting rows raises the floating bulk bar (06b). When filters match
 nothing the card shows "No issues match these filters" with Clear filters
 (06c); a project with no issues at all offers Create issue instead.
 
+**Create issue dialog (v1.2, Stitch 12, 12b, 12c):** a 680px dialog opened from
+the project header, a group's "Create issue" row, the top bar's "+ Create" and
+the `C` key. Project (prefilled from the page; any project where the person is
+a member or lead), Type as four segments (Epic, Story, Task, Bug; subtasks are
+made from their parent), Title with a 200 counter, Description with a small
+Markdown toolbar (bold, italic, code, link, list), Priority, Assignee with
+"Assign to me" (members only), Epic (hidden for an epic), Due date and the
+Hours/Minutes estimate (leads; others see it locked with the reason). "More
+fields" folds Sprint, Components and Labels (BR-12) and counts what is set.
+The project's custom fields follow under "Project fields", required ones
+starred. A failed check lists every problem at the top and marks each field
+(12b). The footer has "Create another", "Creates in {default status}" and ⌘↵.
+After creating, a toast "KEY created · View issue" (12c); with Create another
+on, the dialog stays open, keeps everything but Title and Description, and
+focuses Title.
+
 ## Acceptance Criteria
 
 - Given a project with `issueKeyCounter = 5`, when a new issue is created,
@@ -150,6 +188,14 @@ nothing the card shows "No issues match these filters" with Clear filters
   are added under the first 25 and the footer reads "Showing 1–50 of 60".
 - Given filters that match nothing, then the card reads "No issues match these
   filters", and Clear filters restores the full list.
+- Given a create with a sprint, two labels and a component, then the issue is
+  returned with all of them; given one label id that no longer exists, then
+  the request fails with 404, no issue is created and the key counter is
+  unchanged.
+- Given a component with an owner and no assignee chosen, when an issue is
+  created with that component, then the owner is its assignee.
+- Given a completed sprint, when an issue is created in it, then the request
+  fails and nothing is written.
 
 ## Validation
 
@@ -157,7 +203,8 @@ nothing the card shows "No issues match these filters" with Clear filters
 required), `description` (optional, sanitized on render, not on write —
 raw Markdown source stored per `docs/03_Database/01_Database_Design.md §6`
 open item), `priority` (enum, defaults `MEDIUM`), `storyPoints` (optional,
-0–100 int). `UpdateIssueInput` mirrors the same field constraints,
+0–100 int), `sprintId` (optional, nullable), `labelIds` and `componentIds`
+(optional, at most 50 each, duplicates ignored — BR-12). `UpdateIssueInput` mirrors the same field constraints,
 all optional.
 
 ## Future Scope

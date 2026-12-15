@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SCREEN 12 — Create issue dialog v3</title>
+<!-- Google Fonts: Inter & JetBrains Mono -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 with Forms & Container Plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#2F7EDA',
+              tint: '#EAF3FD',
+              link: '#1F63B8',
+            },
+            neutral: {
+              primary: '#0B0D12',
+              secondary: '#2E3440',
+              muted: '#5F6672',
+              border: '#E8EAED',
+            }
+          }
+        }
+      }
+    }
+  </script>
+<!-- Custom Styles for Precision & Fonts -->
+<style data-purpose="typography-and-resets">
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #0B0D12;
+      background-color: #F8F9FA;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D2D6DB;
+      border-radius: 9999px;
+    }
+  </style>
+<style data-purpose="interactive-details">
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    .cursor-caret {
+      display: inline-block;
+      width: 1.5px;
+      height: 14px;
+      background-color: #2F7EDA;
+      vertical-align: middle;
+      animation: blink 1s infinite;
+      margin-left: 1px;
+    }
+  </style>
+</head>
+<body class="bg-[#F4F5F7] flex justify-center items-start">
+<!-- BEGIN: CanvasRoot (Strictly 1280x1400 desktop container) -->
+<div class="relative w-[1280px] min-w-[1280px] max-w-[1280px] h-[1600px] min-h-[1600px] max-h-[1600px] overflow-hidden bg-white text-[#0B0D12] select-none shadow-2xl">
+<!-- BEGIN: InPageBackgroundLayout -->
+<div class="flex w-full h-[1600px]">
+<!-- BEGIN: LeftSidebarRail (64px wide) -->
+<aside class="w-[64px] min-w-[64px] h-full bg-white border-r border-[#E8EAED] flex flex-col items-center py-4 justify-between z-0">
+<!-- Top Nav & Brand Logo -->
+<div class="flex flex-col items-center gap-6 w-full">
+<!-- Logo tile: 40x40, #2F7EDA, radius 12px with stylized eagle head -->
+<div class="w-10 h-10 rounded-[12px] bg-[#2F7EDA] flex items-center justify-center text-white shadow-sm" title="Workspace Logo">
+<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24">
+<path d="M12 2L3 7v6c0 5.25 3.75 10.15 9 11.35 5.25-1.2 9-6.1 9-11.35V7l-9-5z" fill="rgba(255,255,255,0.15)" stroke="white"></path>
+<path d="M12 6c-2 2-3 4-2 6 1 2 3 3 5 3s4-1 4-3c0-3-4-5-7-6z" fill="white" stroke="none"></path>
+<circle cx="10" cy="9" fill="#2F7EDA" r="1"></circle>
+</svg>
+</div>
+<!-- Nav Icons Stack -->
+<nav class="flex flex-col items-center gap-4 w-full">
+<!-- Home -->
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<path d="M3 9.75l9-7.5 9 7.5v10.5a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 20.25V9.75z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- View Kanban (Active Blue) -->
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center bg-[#EAF3FD] text-[#2F7EDA]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<rect height="16" rx="1.5" width="4.5" x="4" y="4"></rect>
+<rect height="11" rx="1.5" width="4.5" x="11" y="4"></rect>
+<rect height="14" rx="1.5" width="4.5" x="18" y="4"></rect>
+</svg>
+</button>
+<!-- Mail -->
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<rect height="16" rx="2" width="20" x="2" y="4"></rect>
+<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+</svg>
+</button>
+<!-- Check Circle -->
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="10"></circle>
+<path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<!-- Schedule -->
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="10"></circle>
+<polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+</button>
+<!-- Trending Up -->
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+<polyline points="17 6 23 6 23 12"></polyline>
+</svg>
+</button>
+</nav>
+</div>
+<!-- Bottom Rail: Settings + User Avatar -->
+<div class="flex flex-col items-center gap-4 w-full mb-1">
+<button class="w-10 h-10 rounded-[10px] flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12]" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="12" cy="12" r="3"></circle>
+</svg>
+</button>
+<!-- Avatar AY: 32x32, #2F7EDA -->
+<div class="w-8 h-8 rounded-full bg-[#2F7EDA] text-white flex items-center justify-center text-xs font-semibold">
+            AY
+          </div>
+</div>
+</aside>
+<!-- END: LeftSidebarRail -->
+<!-- BEGIN: MainContentArea (Underneath background) -->
+<main class="flex-1 flex flex-col bg-[#FDFDFE]">
+<!-- Top Global Bar -->
+<header class="h-[56px] border-b border-[#E8EAED] px-8 flex items-center justify-between">
+<div class="flex items-center gap-2 text-[13px] text-[#5F6672]">
+<span>Projects</span>
+<span>/</span>
+<span class="font-medium text-[#0B0D12]">Platform</span>
+</div>
+<div class="flex items-center gap-4">
+<!-- Search Global -->
+<div class="h-[36px] w-[280px] bg-[#F1F3F5] rounded-[8px] flex items-center px-3 justify-between text-[#5F6672]">
+<div class="flex items-center gap-2 text-[13px]">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
+</svg>
+<span>Search issues...</span>
+</div>
+<span class="text-[11px] font-mono bg-white px-1.5 py-0.5 rounded border border-[#E8EAED]">⌘K</span>
+</div>
+<!-- Create Button -->
+<button class="h-[34px] px-3.5 bg-[#2F7EDA] text-white rounded-[8px] text-[13px] font-medium flex items-center gap-1.5" type="button">
+<span>+</span>
+<span>Create</span>
+</button>
+<div class="w-7 h-7 rounded-full bg-[#2F7EDA] text-white text-[11px] font-semibold flex items-center justify-center">AY</div>
+</div>
+</header>
+<!-- Project Title & Navigation Tabs -->
+<div class="px-8 pt-5 pb-0 border-b border-[#E8EAED]">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-[8px] bg-[#2F7EDA] text-white text-xs font-bold flex items-center justify-center">
+              PL
+            </div>
+<div class="flex items-center gap-2">
+<h1 class="text-xl font-bold text-[#0B0D12]">Platform</h1>
+<svg class="w-4 h-4 text-amber-400 fill-amber-400" viewbox="0 0 24 24">
+<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+</svg>
+</div>
+<span class="text-xs text-[#5F6672] ml-2">Core enterprise microservices</span>
+</div>
+<!-- Tabs -->
+<div class="flex gap-6 mt-5 text-[14px]">
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12]" href="#">Issues</a>
+<a class="pb-3 text-[#2F7EDA] font-semibold border-b-2 border-[#2F7EDA]" href="#">Board</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12]" href="#">Backlog</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12]" href="#">Timeline</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12]" href="#">Calendar</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12]" href="#">Reports</a>
+<a class="pb-3 text-[#5F6672] hover:text-[#0B0D12]" href="#">Settings</a>
+</div>
+</div>
+<!-- Filter Bar -->
+<div class="px-8 py-3.5 flex items-center justify-between border-b border-[#E8EAED] bg-white">
+<div class="flex items-center gap-2.5">
+<div class="h-8 px-3 rounded-[8px] border border-[#E8EAED] flex items-center gap-2 text-xs text-[#5F6672]">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg>
+<span>Search issues</span>
+</div>
+<div class="h-8 px-2.5 rounded-[8px] border border-[#E8EAED] flex items-center gap-1 text-xs text-[#2E3440]">
+<span>Type</span>
+<span class="text-[10px] text-[#5F6672]">▾</span>
+</div>
+<div class="h-8 px-2.5 rounded-[8px] border border-[#E8EAED] flex items-center gap-1 text-xs text-[#2E3440]">
+<span>Status</span>
+<span class="text-[10px] text-[#5F6672]">▾</span>
+</div>
+<div class="flex -space-x-1 items-center ml-1">
+<div class="w-6 h-6 rounded-full bg-slate-300 border-2 border-white text-[10px] flex items-center justify-center font-medium">JD</div>
+<div class="w-6 h-6 rounded-full bg-emerald-500 border-2 border-white text-[10px] text-white flex items-center justify-center font-medium">EM</div>
+<div class="w-6 h-6 rounded-full bg-[#2F7EDA] border-2 border-white text-[10px] text-white flex items-center justify-center font-medium">AY</div>
+</div>
+<div class="h-8 px-2.5 rounded-[8px] border border-[#E8EAED] flex items-center gap-1 text-xs text-[#2E3440]">
+<span>Priority</span>
+<span class="text-[10px] text-[#5F6672]">▾</span>
+</div>
+<span class="px-2 py-0.5 bg-[#EAF3FD] text-[#1F63B8] rounded-full text-[11px] font-medium">Sprint 24</span>
+</div>
+<div class="flex items-center gap-3 text-xs text-[#5F6672]">
+<span>Group: <strong class="font-medium text-[#0B0D12]">None ▾</strong></span>
+<span>Sort: <strong class="font-medium text-[#0B0D12]">Rank ▾</strong></span>
+</div>
+</div>
+<!-- Board View (Columns & Sample Cards) -->
+<div class="flex-1 p-8 bg-[#F8F9FA] flex gap-6 overflow-hidden">
+<!-- Column 1: To Do -->
+<div class="w-[310px] flex flex-col gap-3">
+<div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#5F6672] px-1">
+<span>To Do <span class="font-normal text-[#5F6672] lowercase font-sans ml-1 text-xs font-medium">1,248</span></span>
+<span>···</span>
+</div>
+<!-- Card 1 (Bug) -->
+<div class="bg-white p-3.5 rounded-[12px] border border-[#E8EAED] shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-3.5 h-3.5 rounded-sm bg-[#FFF0F6] text-[#E64980] flex items-center justify-center text-[10px] font-bold">●</span>
+<span class="text-xs font-medium text-[#5F6672]">PL-142</span>
+</div>
+<span class="text-[10px] font-semibold text-[#C92A2A] bg-red-50 px-1.5 py-0.5 rounded">Highest</span>
+</div>
+<p class="text-[13px] font-medium text-[#0B0D12]">SSO redirect loops on Safari</p>
+<div class="flex items-center justify-between pt-2 border-t border-[#F1F3F5] text-[11px] text-[#5F6672]">
+<span class="text-red-500 font-medium">📅 Nov 12</span>
+<div class="w-5 h-5 rounded-full bg-slate-200 text-[10px] flex items-center justify-center font-bold">JD</div>
+</div>
+</div>
+<!-- Card 2 (Story) -->
+<div class="bg-white p-3.5 rounded-[12px] border border-[#E8EAED] shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-3.5 h-3.5 rounded-sm bg-[#EBFBEE] text-[#40C057] flex items-center justify-center text-[10px] font-bold">■</span>
+<span class="text-xs font-medium text-[#5F6672]">PL-150</span>
+</div>
+</div>
+<p class="text-[13px] font-medium text-[#0B0D12]">Audit log export to CSV</p>
+<div class="flex items-center justify-between pt-2 border-t border-[#F1F3F5] text-[11px] text-[#5F6672]">
+<span>Nov 22</span>
+<div class="w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">EM</div>
+</div>
+</div>
+<!-- Card 3 (Task) -->
+<div class="bg-white p-3.5 rounded-[12px] border border-[#E8EAED] shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-3.5 h-3.5 rounded-sm bg-[#EAF3FD] text-[#2F7EDA] flex items-center justify-center text-[10px] font-bold">✓</span>
+<span class="text-xs font-medium text-[#5F6672]">PL-156</span>
+</div>
+</div>
+<p class="text-[13px] font-medium text-[#0B0D12]">Configure Prometheus latency alerts</p>
+<div class="flex items-center justify-between pt-2 border-t border-[#F1F3F5] text-[11px] text-[#5F6672]">
+<span>Nov 24</span>
+<div class="w-5 h-5 rounded-full bg-[#2F7EDA] text-white text-[10px] flex items-center justify-center font-bold">AY</div>
+</div>
+</div>
+</div>
+<!-- Column 2: In Progress -->
+<div class="w-[310px] flex flex-col gap-3">
+<div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#5F6672] px-1">
+<span>In Progress <span class="font-normal text-[#5F6672] lowercase font-sans ml-1 text-xs font-medium">86</span></span>
+<span>···</span>
+</div>
+<div class="h-32 rounded-[12px] border-2 border-dashed border-[#D2D6DB] flex items-center justify-center text-xs text-[#5F6672]">
+              Drag cards here
+            </div>
+</div>
+</div>
+</main>
+<!-- END: MainContentArea -->
+</div>
+<!-- END: InPageBackgroundLayout -->
+<!-- BEGIN: ScrimOverlay -->
+<div class="absolute inset-0 bg-[#0B0D12]/25 backdrop-blur-[2px] z-10 transition-opacity" data-purpose="scrim-overlay"></div>
+<!-- END: ScrimOverlay -->
+<!-- BEGIN: DialogModal (680px Wide Modal Centered) -->
+<div class="absolute left-1/2 -translate-x-1/2 top-[46px] w-[680px] bg-white rounded-[16px] shadow-[0_20px_48px_rgba(11,13,18,0.18)] border border-[#E8EAED] z-20 flex flex-col overflow-hidden" data-purpose="dialog-modal" id="create-issue-dialog"><header class="p-6 pb-5 border-b border-[#E8EAED] flex justify-between items-start bg-white">
+<div>
+<h2 class="text-[18px] font-semibold text-[#0B0D12] tracking-tight leading-snug">Create issue</h2>
+<p class="text-[13px] text-[#5F6672] mt-0.5">Add a unit of work to a project.</p>
+</div>
+<button aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-[#5F6672] hover:bg-slate-100 hover:text-[#0B0D12] transition-colors" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<line x1="18" x2="6" y1="6" y2="18"></line>
+<line x1="6" x2="18" y1="6" y2="18"></line>
+</svg>
+</button>
+</header>
+<div class="p-6 flex flex-col gap-[18px] bg-white">
+<div class="grid grid-cols-2 gap-4">
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">
+Project <span class="text-[#E64980]">*</span>
+</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<div class="flex items-center gap-2">
+<div class="w-5 h-5 rounded-[4px] bg-[#2F7EDA] text-white flex items-center justify-center text-[10px] font-bold">
+PL
+</div>
+<span class="text-[14px] font-medium text-[#0B0D12]">Platform</span>
+</div>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">
+Type <span class="text-[#E64980]">*</span>
+</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-[#F8F9FA] p-1 flex items-center gap-1">
+<button class="flex-1 h-full rounded-[7px] flex items-center justify-center gap-1 text-[12px] font-medium text-[#5F6672] hover:bg-white/60" type="button">
+<svg class="w-3.5 h-3.5 text-[#7950F2]" fill="currentColor" viewbox="0 0 24 24">
+<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+</svg>
+<span>Epic</span>
+</button>
+<button class="flex-1 h-full rounded-[7px] flex items-center justify-center gap-1 text-[12px] font-medium text-[#5F6672] hover:bg-white/60" type="button">
+<svg class="w-3.5 h-3.5 text-[#40C057]" fill="currentColor" viewbox="0 0 24 24">
+<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+</svg>
+<span>Story</span>
+</button>
+<button class="flex-1 h-full rounded-[7px] flex items-center justify-center gap-1 text-[12px] font-medium text-[#5F6672] hover:bg-white/60" type="button">
+<svg class="w-3.5 h-3.5 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<rect height="18" rx="2" width="18" x="3" y="3"></rect>
+<path d="m9 12 2 2 4-4"></path>
+</svg>
+<span>Task</span>
+</button>
+<button class="flex-1 h-full rounded-[7px] bg-[#FFF0F6] border-[1.5px] border-[#E64980] flex items-center justify-center gap-1 text-[12px] font-semibold text-[#E64980] shadow-sm" type="button">
+<svg class="w-3.5 h-3.5 text-[#E64980]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M12 4v4m-4 0a4 4 0 0 0 8 0M8 8H6a2 2 0 0 0-2 2v2m16-4h-2a2 2 0 0 0-2 2v2M4 14l2-1m14 1-2-1m-10 5 1-2m8 2-1-2M9 12h6m-6 3h6m-4 5h2a4 4 0 0 0 4-4v-3a4 4 0 0 0-4-4h-2a4 4 0 0 0-4 4v3a4 4 0 0 0 4 4z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Bug</span>
+</button>
+</div>
+<p class="text-[12px] text-[#5F6672] -mt-0.5">Subtasks are created from their parent issue.</p>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<label class="text-[13px] font-medium text-[#0B0D12]" for="issue-title">
+Title <span class="text-[#E64980]">*</span>
+</label>
+<span class="text-[12px] text-[#5F6672] font-mono">35/200</span>
+</div>
+<input class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 text-[14px] text-[#0B0D12] outline-none placeholder-[#5F6672]" id="issue-title" placeholder="What needs to be done?" type="text" value="Safari logout clears session cookie"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">Description</label>
+<div class="rounded-[10px] border border-[#E8EAED] overflow-hidden bg-white">
+<div class="px-3 py-2 border-b border-[#E8EAED] bg-[#F8F9FA] flex items-center gap-3 text-[#5F6672]">
+<button class="w-6 h-6 rounded flex items-center justify-center hover:bg-slate-200/60 font-bold text-[13px]" type="button">B</button>
+<button class="w-6 h-6 rounded flex items-center justify-center hover:bg-slate-200/60 italic font-serif text-[14px]" type="button">I</button>
+<button class="w-6 h-6 rounded flex items-center justify-center hover:bg-slate-200/60 font-mono text-[12px]" type="button">&lt;/&gt;</button>
+<button class="w-6 h-6 rounded flex items-center justify-center hover:bg-slate-200/60" type="button">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<button class="w-6 h-6 rounded flex items-center justify-center hover:bg-slate-200/60" type="button">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<line x1="8" x2="21" y1="6" y2="6"></line>
+<line x1="8" x2="21" y1="12" y2="12"></line>
+<line x1="8" x2="21" y1="18" y2="18"></line>
+<line x1="3" x2="3.01" y1="6" y2="6"></line>
+<line x1="3" x2="3.01" y1="12" y2="12"></line>
+<line x1="3" x2="3.01" y1="18" y2="18"></line>
+</svg>
+</button>
+</div>
+<div class="w-full p-3 min-h-[90px] text-[14px] text-[#2E3440] leading-relaxed bg-white outline-none">After signing out on Safari 17, the next sign-in skips MFA because the session cookie is not cleared.</div>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4">
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">Priority</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<div class="flex items-center gap-2">
+<svg class="w-4 h-4 text-[#C92A2A]" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<polyline points="7 11 12 6 17 11"></polyline>
+<polyline points="7 17 12 12 17 17"></polyline>
+</svg>
+<span class="text-[14px] text-[#0B0D12] font-medium">Highest</span>
+</div>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<label class="text-[13px] font-medium text-[#0B0D12]">Assignee</label>
+<button class="text-[12px] text-[#1F63B8] hover:underline font-medium" type="button">Assign to me</button>
+</div>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<div class="flex items-center gap-2">
+<div class="w-5 h-5 rounded-full bg-[#2F7EDA] text-white flex items-center justify-center text-[10px] font-semibold">
+AY
+</div>
+<span class="text-[14px] text-[#0B0D12] font-medium">Arin Yadav</span>
+</div>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">Epic</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#FFF0F6] text-[#7950F2] text-[12px] font-semibold" style="background-color: #F3F0FF; color: #6741D9;">
+<svg class="w-3.5 h-3.5" fill="currentColor" viewbox="0 0 24 24">
+<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+</svg>
+<span>SSO revamp</span>
+</div>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">Due date</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center gap-2 cursor-pointer hover:border-slate-300">
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<rect height="18" rx="2" ry="2" width="18" x="3" y="4"></rect>
+<line x1="16" x2="16" y1="2" y2="6"></line>
+<line x1="8" x2="8" y1="2" y2="6"></line>
+<line x1="3" x2="21" y1="10" y2="10"></line>
+</svg>
+<span class="text-[14px] text-[#0B0D12] font-medium">Nov 28, 2026</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">
+Estimate
+</label>
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center">
+<span class="text-[11px] font-medium text-[#5F6672] mb-0.5">Hours</span>
+<input class="h-[36px] w-[88px] rounded-[8px] border border-[#E8EAED] bg-white px-2 text-center text-[14px] font-medium text-[#0B0D12] outline-none" placeholder="0" type="text" value="4"/>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-[11px] font-medium text-[#5F6672] mb-0.5">Minutes</span>
+<input class="h-[36px] w-[88px] rounded-[8px] border border-[#E8EAED] bg-white px-2 text-center text-[14px] font-medium text-[#0B0D12] outline-none" placeholder="0" type="text" value="30"/>
+</div>
+<div class="text-[12px] text-[#5F6672] self-end pb-2">
+Minutes 0–59 · Only project leads can set an estimate
+</div>
+</div>
+</div>
+<div class="border border-[#E8EAED] rounded-[12px] bg-white overflow-visible flex flex-col">
+<div class="p-3 px-4 flex items-center justify-between cursor-pointer hover:bg-slate-50 border-b border-[#E8EAED]">
+<div class="flex items-center gap-2">
+<span class="text-[14px] font-semibold text-[#0B0D12]">More fields</span>
+<span class="px-2 py-0.5 rounded-full bg-[#EAF3FD] text-[#1F63B8] text-[11px] font-semibold">3 set</span>
+</div>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m18 15-6-6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+<div class="p-4 flex flex-col gap-4 bg-white">
+<div class="grid grid-cols-2 gap-4">
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">Sprint</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<div class="flex items-center gap-2">
+<span class="text-[14px] text-[#0B0D12] font-medium">Sprint 24</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold" style="background-color: #E7F5EE; color: #16794B;">Active</span>
+</div>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+<span class="text-[11px] text-[#5F6672]">Leave empty to add it to the Backlog</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-[13px] font-medium text-[#0B0D12]">Components</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-2.5 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] text-[12px] font-medium flex items-center gap-1">
+Identity <span class="text-[#5F6672] text-[11px]">×</span>
+</span>
+</div>
+<button class="text-[12px] text-[#1F63B8] font-medium hover:underline" type="button">+ Add</button>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 relative">
+<label class="text-[13px] font-medium text-[#0B0D12]">Labels</label>
+<div class="min-h-[40px] rounded-[10px] border border-[#2F7EDA] bg-white px-2.5 py-1 flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] text-[12px] font-medium flex items-center gap-1">
+auth <span class="text-[#5F6672] text-[11px]">×</span>
+</span>
+<span class="px-2 py-0.5 rounded-[6px] bg-[#F1F3F5] text-[#2E3440] text-[12px] font-medium flex items-center gap-1">
+safari <span class="text-[#5F6672] text-[11px]">×</span>
+</span>
+<div class="flex items-center text-[13px] text-[#0B0D12]">
+<span>regre</span>
+<span class="cursor-caret"></span>
+</div>
+</div>
+<div class="absolute left-0 top-[66px] w-full bg-white rounded-[10px] border border-[#E8EAED] shadow-[0_20px_48px_rgba(11,13,18,0.18)] py-1 z-30 flex flex-col">
+<div class="px-3 py-2 flex items-center justify-between hover:bg-[#F8F9FA] cursor-pointer text-[13px] text-[#0B0D12]">
+<div class="flex items-center gap-2">
+<svg class="w-3.5 h-3.5 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+<line x1="7" x2="7.01" y1="7" y2="7"></line>
+</svg>
+<span class="font-medium">regression</span>
+</div>
+<svg class="w-4 h-4 text-[#2F7EDA]" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<polyline points="20 6 9 17 4 12"></polyline>
+</svg>
+</div>
+<div class="px-3 py-2 flex items-center gap-2 hover:bg-[#F8F9FA] cursor-pointer text-[13px] text-[#1F63B8] font-medium border-t border-[#F1F3F5]">
+<span>+ Create label "regre"</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-2 pt-1">
+<div class="text-[11px] uppercase font-semibold text-[#5F6672] tracking-wider">PROJECT FIELDS</div>
+<div class="flex flex-col gap-1.5" id="project-env">
+<label class="text-[13px] font-medium text-[#0B0D12]">
+Environment <span class="text-[#E64980]">*</span>
+</label>
+<div class="h-[40px] rounded-[10px] border border-[#E8EAED] bg-white px-3 flex items-center justify-between cursor-pointer hover:border-slate-300">
+<span class="text-[14px] text-[#0B0D12] font-medium">Staging</span>
+<svg class="w-4 h-4 text-[#5F6672]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</div>
+</div>
+</div>
+<footer class="p-4 px-6 border-t border-[#E8EAED] bg-[#F8F9FA] rounded-b-[16px] flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-5 bg-[#D2D6DB] rounded-full p-0.5 flex items-center cursor-pointer transition-colors">
+<div class="w-4 h-4 bg-white rounded-full shadow-sm"></div>
+</div>
+<span class="text-[13px] font-medium text-[#2E3440]">Create another</span>
+<span class="text-[12px] text-[#5F6672] ml-1">Creates PL-157 in To Do</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="bg-[#F1F3F5] text-[#5F6672] border border-[#E3E5E9] rounded-[6px] px-2 py-1 text-[12px] font-mono tracking-tight">
+⌘ ↵
+</span>
+<button class="px-3 py-2 text-[14px] font-medium text-[#2E3440] hover:bg-slate-200/60 rounded-[8px] transition-colors" type="button">
+Cancel
+</button>
+<button class="px-4 py-2 text-white text-[14px] font-medium rounded-[10px] shadow-sm select-none cursor-pointer hover:opacity-95" style="background: linear-gradient(135deg, #3B8BEB, #2569C9);" type="button">
+Create issue
+</button>
+</div>
+</footer></div>
+<!-- END: DialogModal -->
+</div>
+<!-- END: CanvasRoot -->
+</body></html>

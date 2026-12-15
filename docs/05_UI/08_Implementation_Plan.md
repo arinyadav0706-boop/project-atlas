@@ -1,6 +1,6 @@
 # 08 — Implementation plan: building the 28 approved screens
 
-- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`. Module 2 built 2026-12-14 on `feat/ui-module-02-projects`. On 2026-12-15 Arin asked for the screens to match Stitch's code exactly; the shell, modules 1 and 2 and the toasts were re-ported from it on that branch, not pushed. Module 3 (Project issues) built 2026-12-15 on the same branch. Next: Group B, module 4, without waiting for a go per module (report at the end of each group).
+- **Status:** Decisions made 2026-12-14 (section 8). Step 0 done 2026-12-14 on the local branch `fix/step-0-data-bugs`, not pushed. Step 1 done 2026-12-14 on the local branch `feat/ui-step-1-base`, not pushed. Module 1 built 2026-12-14 on the local branch `feat/ui-module-01-signin-profile`. Module 2 built 2026-12-14 on `feat/ui-module-02-projects`. On 2026-12-15 Arin asked for the screens to match Stitch's code exactly; the shell, modules 1 and 2 and the toasts were re-ported from it on that branch, not pushed. Modules 3 (Project issues) and 4 (Create issue) built 2026-12-15 on the same branch. Next: Group B, module 5, without waiting for a go per module (report at the end of each group).
 - **Date:** 2026-12-14
 - **Designs:** [stitch/README.md](stitch/README.md) (28 screens, all approved) and each screen's `brief.md`
 - **Replaces:** the page order in [07_Migration_Plan.md](07_Migration_Plan.md). Its finished pages (Issues, Board, Home) are redone here against the new designs.
@@ -64,7 +64,7 @@ Fixed first so the new screens start from correct data. The work is on the local
 | 1 | Reports looked for the status code (`DONE`) in history, but since custom statuses shipped (`3da89a1`) history stores the name and keeps the code in `category`. Burndown stayed flat; cycle time missed newly finished issues | Every reader uses `statusCategoryOf`, which understands both row formats. Home's "Completed (30 days)" had the reverse bug (it read only the new format) and is fixed too | Fixed `1b19dc5` |
 | 2 | The cycle-time query didn't filter by `entityType`, so it couldn't use the history index | Filter added. On a 500,000-row test table: about 1.8 s to 0.3 s. No difference at today's size | Fixed `1b19dc5` |
 | 3 | Comments loaded oldest first, and "Load earlier comments" loaded newer ones | The issue page opens at the newest comments and loads earlier ones above. The public API still defaults to oldest first | Fixed `1ed003c` |
-| 4 | The Create dialog doesn't show custom fields, but the server rejects an issue if a required one is missing | Nothing yet | **Open: module 4.** Until then, a project with a required custom field can't create issues from this dialog |
+| 4 | The Create dialog doesn't show custom fields, but the server rejects an issue if a required one is missing | The dialog shows the project's fields under "Project fields", stars the required ones and won't submit without them (12b) | Fixed in module 4 |
 | 5 | "Open" on a dashboard widget that uses a saved view went to the unfiltered issues list | The link uses the filter the widget counted with | Fixed `bf0d66d` |
 | 6 | Bulk edit accepted a completed sprint | Refused, in both directions. Bulk edit also now refuses moving a subtask on its own and takes subtasks along with their parent | Fixed `669adfb` |
 | 7 | Bulk moves and sprint completion weren't recorded in history | `ISSUE_SPRINT_CHANGED` is recorded for both, and for deleting a sprint | Fixed `669adfb` |
@@ -171,12 +171,23 @@ Checked: 1,388 unit tests pass; the Projects, Profile, Home, Issues, Sign in and
 Checked: 1,399 unit tests and 442 integration tests pass. In the full browser run 85 of 87 passed. One failure was the labels test, which counted the header's "Lead:" line and is now fixed. The other was a rate limit (429) in `sprint-drag`, logged as E2E-2. Both specs pass on rerun. Photographed at 390, 1024, 1280 and 1920 px, light and dark; nothing overflows sideways. Every write path was exercised on VWP: create, create in a group, bulk priority and bulk delete.
 
 
+**Module 4, built 2026-12-15** on `feat/ui-module-02-projects`, not pushed. The Create dialog from Stitch 12, 12b and 12c (04_issues v1.2 BR-12). `POST /projects/{id}/issues` now takes `sprintId`, `labelIds` and `componentIds`; every id is checked first and the issue, key, sprint, labels and components are written in one transaction. The dialog loads its options for whichever project is chosen, so it works from the new top bar "+ Create" (UI-37) as well as from a project. What differs from the images:
+
+- Status isn't chosen in Create, though this table listed it: BR-11 already moves an issue created inside a group, so the move is audited. The footer says "Creates in" the default status, or the group's status.
+- The footer doesn't promise the next key ("Creates PL-157"), because another person can take it first.
+- The toast is the app's Stitch 27d toast with a "View issue" action, not 12c's dark pill, so every toast looks the same.
+- The required star and the Bug segment's text use the darker pink (#C2255C), and Create uses the 27d gradient, to pass contrast. The Active sprint chip got its own tokens (#16794B on #E7F5EE); the error banner's border is a new `danger-line` token.
+- The `/api/v1` create keeps its old fields; adding sprint, labels and components there is API-8.
+- Radix's dialog, popover, menu, select and tooltip were upgraded together: the dialog and popover were on different releases of Radix's layer code, so a popover inside a dialog couldn't be clicked. `npm audit` was 21 findings before and after the upgrade; they are new advisories since August (SEC-6, go-live).
+
+Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tests pass twice in a row with no retries. Two harness fixes were needed: each test now starts with an empty write budget (E2E-2), and one date-chip check matches only the visible copy. Pressing `c` on Projects opens only Create project, because the issue dialog now steps aside when another shortcut has handled the key. Photographed filled, with errors, in dark mode and at phone width (390 px, nothing overflows sideways); the top bar "+ Create" shows on every page.
+
 ### Group B: the issue core
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
 | 3 ✅ | **Project issues** (06) | L | Full filter set and sort on the route; bulk delete (soft delete, same permission as single delete) | Projects have their own statuses, so groups come from the workflow, not a fixed four |
-| 4 | **Create issue** (12) | M | Status, sprint, labels and components at creation, saved together or not at all | Custom fields and due date are already accepted by the API. Say "Creates in To Do", since the next key can't be promised. Hide "Assign to me" for non-members. `story-points` e2e changes |
+| 4 ✅ | **Create issue** (12) | M | Status, sprint, labels and components at creation, saved together or not at all | Custom fields and due date are already accepted by the API. Say "Creates in To Do", since the next key can't be promised. Hide "Assign to me" for non-members. `story-points` e2e changes |
 | 5 | **Issue page + side drawer** (10, 11) | L | `GET /issues/{id}/activity` for project members; sprint and start date in the detail; next and previous issue; code-links summary and paged list; pipeline status on merge requests and commits; work-log total; a read that doesn't count as "viewed" | One set of section components serves both the page and the drawer. Title, priority and date edits aren't recorded today: start recording them, and older edits won't appear. New page: "View all development". Includes **files on comments** (migration). Story points are edited here |
 | 5b | **Watch an issue** | M | Migration: watchers table. Watch and unwatch, watcher count, notifications to watchers | Own step after the issue page, because it changes who gets notified. Needs its own ADR and an update to 10_notifications. A watcher who loses project access stops getting notifications |
 | 6 | **Board** (07) | M | Group and sort options | "Can't drop here" shows only when the project enforces its workflow. Drag and drop and its keyboard path must not change |
@@ -317,4 +328,4 @@ Smaller choices use the recommendation in the module tables, and can be changed 
 
 For each module: update docs, add the API with tests, download the Stitch HTML, build the screen, build its states, check it against the image, fix, show Arin, commit locally, update the status board. Then the next module.
 
-**Next:** Group B, module 4 (Create issue, 12).
+**Next:** Group B, module 5 (Issue page and side drawer, 10 and 11).
