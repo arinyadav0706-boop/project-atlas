@@ -1,7 +1,7 @@
 # Module: Board
 
-**Status:** v2.0 — Implemented (V1: assignee/type/priority filters active) · **Owner:** Founding CTO
-· **Last Updated:** 2026-07-20 · **Decisions:** ADR-0009 (ordering), ADR-0008 (scope/filters)
+**Status:** v2.1 — Implemented; v2.1 adds sort, swimlanes and drop hints (module 6) · **Owner:** Founding CTO
+· **Last Updated:** 2026-12-15 · **Decisions:** ADR-0009 (ordering), ADR-0008 (scope/filters), ADR-0064 (swimlanes and sort)
 
 > **Implementation (2026-07-20):** `src/features/board/` (repository → service → DTO)
 > + `IssueService.reorder` (the shared `PATCH /issues/{id}/rank` write, also used by
@@ -48,6 +48,35 @@ visualization**; any scoping (Sprint, Epic, Assignee, Labels, …) is an optiona
   card relative to its **visible** neighbours; a hidden card between them keeps
   its own rank (ADR-0008, accepted trade-off).
 
+- **BR-10 (sort, ADR-0064):** The board reads every column in one order:
+  **Rank** (default), **Highest priority first**, **Due soonest**, **Newest
+  first** or **Recently updated** (the Issues page's sort names). Under Rank,
+  drag reorders within a column and moves across columns (BR-3, BR-4). Under
+  any other sort a card may still move to another column (a status change
+  that keeps its rank, through the transition write), but not within one,
+  and the board says so while dragging. After such a move the target column
+  is read again, so the card lands where the sort puts it.
+- **BR-11 (swimlanes, ADR-0064):** Group by **Assignee**, **Epic** or
+  **Priority** draws one horizontal lane per value that has issues under the
+  filter, each holding the project's columns.
+  - Empty-value lanes: "Unassigned" and "No epic", last. Priority has none.
+  - Order: people by name; epics oldest first; priorities Highest → Lowest.
+  - A subtask sits in its parent's epic lane (26_subtasks BR-3).
+  - Each lane shows its total and per-column counts (server counts), can be
+    collapsed, and pages each of its columns on its own, 20 at a time.
+  - A card moves only within its lane: dropping it in another lane is
+    refused on the client and changes nothing.
+  - At most 50 lanes; the first 3 arrive with their cards and the rest load
+    when opened. Past 50, the board names the total and asks to narrow the
+    filter (BOARD-1).
+- **BR-12 (drop hints):** While a card is dragged, a column it can't move to
+  under the project's workflow is dimmed with "Can't move {from} → {to}".
+  Only a project that enforces its transitions (30_workflow BR-10) shows
+  this; without enforcement every column accepts the card.
+- **BR-13 (state in the URL):** Filters, group and sort live in the board's
+  URL (as on the Issues page, 04_issues BR-10), so a board can be shared and
+  Back restores it. The Status filter narrows the board to that one column.
+
 ## Database
 
 Reads `Issue` filtered by `projectId` + the `BoardFilter`, grouped by `status`,
@@ -58,7 +87,9 @@ tables.** `rank` is a string fractional key (ADR-0009); index
 ## API
 
 - **`GET /api/projects/{projectId}/board`** — query params are the `BoardFilter`
-  fields. Returns:
+  fields plus `sort` (`RANK` default, `PRIORITY_DESC`, `DUE_DATE_ASC`,
+  `CREATED_DESC`, `UPDATED_DESC`) and `group` (`NONE` default, `ASSIGNEE`,
+  `EPIC`, `PRIORITY`). Returns:
   ```
   BoardDto {
     columns: {
@@ -69,6 +100,22 @@ tables.** `rank` is a string fractional key (ADR-0009); index
     }[]
     counts: IssueStatusCounts       // per category + ALL
     appliedFilter: BoardFilter      // echoed
+    sort, group                     // echoed
+    canWrite: boolean
+    // null when the project doesn't enforce transitions (BR-12)
+    allowedMoves: Record<fromStatusId, toStatusId[]> | null
+    // only when grouped (BR-11); columns' items are then empty and their
+    // counts are the board-wide column totals
+    lanes: BoardLaneDto[] | null
+    lanesTotal: number              // lanes before the cap of 50
+  }
+  BoardLaneDto {
+    key: string                     // user id, epic id, priority, or "none"
+    label: string                   // "Unassigned", "No epic", a name, "VWP-12 Title"
+    avatarUrl: string | null        // assignee lanes
+    count: number
+    counts: Record<statusId, number>
+    columns: BoardColumnDto[] | null   // the first 3 lanes; null = load on open
   }
   ```
   **BR-9 — each column is PAGED, not capped.** 50 cards per page, keyset by
@@ -82,11 +129,17 @@ tables.** `rank` is a string fractional key (ADR-0009); index
   It used to be a hard cap of 100 with **no way to reach card 101**, while the
   header cheerfully counted 137 — a number the reader had no way to reconcile
   with the list under it (UX-5). Reuses the existing `IssueListItemDto`.
-- **`GET /api/projects/{projectId}/board/columns/{statusId}?cursor=&<BoardFilter>`**
+- **`GET /api/projects/{projectId}/board/columns/{statusId}?cursor=&sort=&group=&lane=&<BoardFilter>`**
   — the next page of ONE column. Separate from the board read so growing one
   column does not re-read the other eleven or discard their paging. The filter
   is parsed with the same parser, because a page-two request under a different
   filter would append cards that do not belong in the column.
+- **`GET /api/projects/{projectId}/board/lanes/{lane}?group=&sort=&<BoardFilter>`**
+  — one lane's columns, first page each (20), for a lane opened after the
+  board loaded (BR-11). `lane` is the lane's `key`. Returns
+  `{ columns: BoardColumnDto[] }`.
+- The column page read also takes `sort`, `group` and `lane`, so page two of
+  a lane's column continues that lane, in that order.
 - **`PATCH /api/issues/{issueId}/rank`** — body:
   ```
   { status?: IssueStatusDto; beforeId?: string | null; afterId?: string | null }
@@ -125,8 +178,23 @@ animates back — no full-page refresh. Card click opens the issue detail.
 - Given a card dropped between two cards, when persisted, then its `rank`
   is strictly between the neighbours and survives reload.
 
+- Given Sort = Due soonest, when the board loads, then each column lists
+  its cards by due date with undated cards last, and a card can be moved to
+  another column but not reordered inside one.
+- Given Group = Assignee, when the board loads, then there is one lane per
+  assignee with issues under the filter, named and ordered by name, an
+  "Unassigned" lane last, and each lane's counts match its cards.
+- Given a lane, when a card is dropped into another lane, then nothing
+  changes.
+- Given a project that enforces transitions, when a card is dragged, then
+  columns it can't move to are dimmed with "Can't move {from} → {to}"; in a
+  project that doesn't, no column is dimmed.
+
 ## Validation
 
+`sort` and `group` accept only the values above; anything else falls back
+to the default, so an old link still opens. `lane` must be a key the group
+can produce (`none`, a priority, or an id up to 64 characters).
 `PATCH /issues/{id}/rank`: `beforeId`/`afterId` must reference non-deleted issues
 in the **same project** and the **destination status** (or be null for column
 ends) — validated server-side. `status` must be a legal transition from the
@@ -137,5 +205,8 @@ card's current status.
 - **Sprint filter** (Phase 5), **Epic filter**, **Label filter**, **Saved
   Filters** (stored named `BoardFilter`) — all reuse the `BoardFilter` contract
   and the same board component (ADR-0008).
-- Swimlanes (by assignee/epic), WIP limits, configurable columns.
+- WIP limits, configurable columns.
+- Drag a card between swimlanes to reassign it or change its epic or
+  priority (ADR-0064 keeps lanes read-only for now).
+- Page the lanes themselves past 50 (BOARD-1).
 

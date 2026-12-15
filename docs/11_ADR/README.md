@@ -70,3 +70,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0061](0061-issue-activity-from-audit-log.md) | An issue's Activity tab reads the audit log by issue id | Accepted |
 | [0062](0062-files-on-comments.md) | Files on comments are issue attachments linked to the comment | Accepted |
 | [0063](0063-watch-an-issue.md) | Watching an issue: participants watch by default and can unwatch | Accepted |
+| [0064](0064-board-swimlanes-and-sort.md) | Board swimlanes and sort | Accepted |

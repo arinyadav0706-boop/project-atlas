@@ -1,0 +1,281 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<title>SCREEN 07 — Board v1</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #0B0D12;
+      background-color: #FFFFFF;
+      min-height: 1024px;
+      margin: 0;
+      padding: 0;
+    }
+    .font-mono-key {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+    }
+    .material-symbols-outlined.fill-icon {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-white text-[#0B0D12] antialiased">
+<div class="flex w-[1280px] min-h-[1024px] mx-auto bg-white">
+<!-- 64px Left Icon Rail -->
+<aside class="w-16 shrink-0 border-r border-[#E8EAED] bg-white flex flex-col items-center py-4 justify-between min-h-[1024px]">
+<div class="flex flex-col items-center gap-6 w-full">
+<!-- Eagle Logo Mark -->
+<a class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white shadow-sm hover:opacity-95 transition-opacity" href="#">
+<svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+<path d="M12 2L4 6v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V6l-8-4zm0 2.18l6 3v4.82c0 4.35-2.88 8.44-6 9.68-3.12-1.24-6-5.33-6-9.68V7.18l6-3zM8.5 11l2 2 5-5-1.41-1.41L10.5 10.17 9.91 9.59 8.5 11z"></path>
+</svg>
+</a>
+<!-- Navigation Icons -->
+<nav class="flex flex-col items-center gap-3 w-full">
+<!-- Home -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Home">
+<span class="material-symbols-outlined">home</span>
+</button>
+<!-- Projects (ACTIVE) -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center bg-[#EAF3FD] text-[#2F7EDA] font-semibold transition-colors" title="Projects">
+<span class="material-symbols-outlined fill-icon">grid_view</span>
+</button>
+<!-- Issues / My Work -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Inbox / Notifications">
+<span class="material-symbols-outlined">inbox</span>
+</button>
+<!-- Checklists -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="My Tasks">
+<span class="material-symbols-outlined">check_circle</span>
+</button>
+<!-- Timesheets -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Timesheets">
+<span class="material-symbols-outlined">schedule</span>
+</button>
+<!-- Insights / Analytics -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Reports">
+<span class="material-symbols-outlined">analytics</span>
+</button>
+</nav>
+</div>
+<!-- Rail Footer (Settings + User) -->
+<div class="flex flex-col items-center gap-4 w-full">
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Settings">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-xs font-semibold select-none cursor-pointer hover:ring-2 hover:ring-[#2F7EDA]/40">
+          AY
+        </div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 min-w-0 bg-white flex flex-col">
+<!-- Top Navigation Bar (Breadcrumb, Search ⌘K, + Create, Bell, Avatar) -->
+<header class="h-16 border-b border-[#E8EAED] px-8 flex items-center justify-between bg-white shrink-0">
+<!-- Left Breadcrumbs -->
+<div class="flex items-center gap-2 text-sm">
+<span class="text-[#5F6672] hover:text-[#0B0D12] cursor-pointer font-medium">Projects</span>
+<span class="text-[#8C93A0]">/</span>
+<span class="text-[#0B0D12] font-semibold">Platform</span>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-4">
+<!-- Search ⌘K -->
+<div class="relative w-72">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#5F6672] text-[18px]">search</span>
+<input class="w-full h-9 pl-9 pr-9 bg-[#F8F9FA] border border-[#E8EAED] rounded-full text-xs text-[#0B0D12] placeholder-[#5F6672] focus:outline-none focus:border-[#2F7EDA] focus:bg-white transition-all" placeholder="Search" readonly="" type="text">
+<span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-medium text-[#5F6672] bg-white border border-[#E8EAED] px-1.5 py-0.5 rounded shadow-2xs font-mono">⌘K</span>
+</div>
+<!-- + Create Button -->
+<button class="h-9 px-4 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#2566B8] transition-colors shadow-2xs">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create</span>
+</button>
+<!-- Notification Bell -->
+<button class="w-9 h-9 rounded-full border border-[#E8EAED] flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors relative" title="Notifications">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 ring-2 ring-white"></span>
+</button>
+<!-- Topbar Avatar -->
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-xs font-semibold cursor-pointer">
+            AY
+          </div>
+</div>
+</header>
+<!-- Page Container with 24px Gutter -->
+<div class="p-8 flex flex-col gap-6">
+<!-- Project Header: PL Chip, Platform, Star, Subtitle, Avatar Stack, + Create Issue -->
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-3.5">
+<!-- Project Monogram Chip -->
+<div class="w-11 h-11 rounded-xl bg-[#EAF3FD] text-[#1F63B8] flex items-center justify-center font-bold text-base shadow-2xs">
+              PL
+            </div>
+<div>
+<div class="flex items-center gap-2">
+<h1 class="text-2xl font-bold tracking-tight text-[#0B0D12]">Platform</h1>
+<button class="text-[#FAB005] hover:opacity-80 transition-opacity" title="Star project">
+<span class="material-symbols-outlined fill-icon text-[20px]">star</span>
+</button>
+</div>
+<p class="text-xs text-[#5F6672] mt-0.5">Core enterprise microservices · Lead: Arin Yadav</p>
+</div>
+</div>
+<!-- Right Action: Avatar Stack & + Create Issue -->
+<div class="flex items-center gap-4">
+<!-- Avatar Stack: AY, PS, RM, SC, AK +4 -->
+<div class="flex items-center -space-x-1.5 overflow-hidden">
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold ring-2 ring-white" title="Arin Yadav (AY)">AY</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#7950F2] text-white text-[10px] font-semibold ring-2 ring-white" title="Priya Sharma (PS)">PS</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2F9E44] text-white text-[10px] font-semibold ring-2 ring-white" title="Rahul Mehta (RM)">RM</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#F76707] text-white text-[10px] font-semibold ring-2 ring-white" title="Sarah Chen (SC)">SC</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#0CA678] text-white text-[10px] font-semibold ring-2 ring-white" title="Anil Kumar (AK)">AK</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#F1F3F5] text-[#5F6672] text-[10px] font-semibold ring-2 ring-white" title="4 more members">+4</span>
+</div>
+<button class="h-9 px-4 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#2566B8] transition-colors shadow-2xs">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+</div>
+</div>
+<!-- Underline Tabs with BOARD Active -->
+<div class="border-b border-[#E8EAED] flex items-center gap-8 -mt-1">
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Issues</button>
+<button class="pb-3 text-sm font-semibold text-[#0B0D12] border-b-2 border-[#2F7EDA] relative flex items-center gap-1.5">
+<span>Board</span>
+</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Backlog</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Timeline</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Calendar</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Reports</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Settings</button>
+</div>
+<!-- One-line Filter Row -->
+<div class="flex items-center justify-between gap-3 text-xs flex-wrap">
+<div class="flex items-center gap-2 flex-wrap">
+<!-- Search issues 200px -->
+<div class="relative w-[200px]">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5F6672] text-[16px]">search</span>
+<input class="w-full h-8 pl-8 pr-3 bg-white border border-[#E8EAED] rounded-full text-xs text-[#0B0D12] placeholder-[#5F6672] focus:outline-none focus:border-[#2F7EDA] whitespace-nowrap" placeholder="Search issues" type="text">
+</div>
+<!-- Type -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span>Type</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Status -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span>Status</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Assignee Facepile -->
+<div class="h-8 px-3 rounded-full bg-[#EAF3FD] text-[#1F63B8] border border-[#D0E2FB] flex items-center gap-1.5 whitespace-nowrap font-medium text-xs"><span>Assignee: Rohit M.</span><button class="hover:bg-[#D0E2FB] rounded-full w-4 h-4 flex items-center justify-center text-[12px] font-bold">×</button></div>
+<!-- Priority -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span>Priority</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Sprint 24 × Active Chip -->
+<div class="h-8 px-3 rounded-full bg-[#EAF3FD] text-[#1F63B8] border border-[#D0E2FB] flex items-center gap-1.5 whitespace-nowrap font-medium">
+<span>Sprint 24</span>
+<button class="hover:bg-[#D0E2FB] rounded-full w-4 h-4 flex items-center justify-center text-[12px] font-bold">×</button>
+</div>
+<!-- + Filter -->
+<button class="h-8 px-3 rounded-full border border-dashed border-[#C6D1D7] text-[#5F6672] hover:border-[#2F7EDA] hover:text-[#2F7EDA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span class="material-symbols-outlined text-[14px]">add</span>
+<span>Filter</span>
+</button>
+<!-- Clear -->
+<button class="h-8 px-2 text-[#5F6672] hover:text-[#0B0D12] whitespace-nowrap font-medium transition-colors">
+              Clear
+            </button>
+</div>
+<!-- Right side: Group: None, Sort: Rank -->
+<div class="flex items-center gap-3 ml-auto">
+<div class="flex items-center gap-1 text-xs text-[#5F6672]">
+<span>Group:</span>
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white text-[#0B0D12] font-medium flex items-center gap-1 whitespace-nowrap hover:bg-[#F8F9FA]">
+<span>None</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+</div>
+<div class="flex items-center gap-1 text-xs text-[#5F6672]">
+<span>Sort:</span>
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white text-[#0B0D12] font-medium flex items-center gap-1 whitespace-nowrap hover:bg-[#F8F9FA]">
+<span>Rank</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 4-Column Agile Board -->
+<div class="grid grid-cols-4 gap-4 items-start w-full relative min-h-[480px]">
+<!-- COLUMN 1: TO DO -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 min-h-[480px]">
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#F1F3F5] text-[#2E3440]">To Do</span>
+<span class="text-xs font-medium text-[#5F6672]">0</span>
+</div>
+</div>
+<div class="flex-1"></div>
+</div>
+<!-- COLUMN 2: IN PROGRESS -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 min-h-[480px]">
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#EAF3FD] text-[#1F63B8]">In Progress</span>
+<span class="text-xs font-medium text-[#5F6672]">0</span>
+</div>
+</div>
+<div class="flex-1"></div>
+</div>
+<!-- COLUMN 3: IN REVIEW -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 min-h-[480px]">
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#F3F0FF] text-[#6741D9]">In Review</span>
+<span class="text-xs font-medium text-[#5F6672]">0</span>
+</div>
+</div>
+<div class="flex-1"></div>
+</div>
+<!-- COLUMN 4: DONE -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 min-h-[480px]">
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#EBFBEE] text-[#2B8A3E]">Done</span>
+<span class="text-xs font-medium text-[#5F6672]">0</span>
+</div>
+</div>
+<div class="flex-1"></div>
+</div>
+<!-- Centered Empty State Message Block -->
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-auto z-10 p-6">
+<div class="w-24 h-24 rounded-2xl bg-[#EAF3FD] flex items-center justify-center mx-auto mb-4">
+<span class="material-symbols-outlined text-[40px] text-[#1F63B8]">view_kanban</span>
+</div>
+<h3 class="text-lg font-semibold text-[#0B0D12] mb-1.5">No issues on this board</h3>
+<p class="text-sm text-[#5F6672] mb-6">Try clearing filters or create the first issue.</p>
+<div class="flex items-center gap-3">
+<button class="border border-[#C6D1D7] bg-white hover:bg-[#F8F9FA] text-[#2E3440] px-4 py-2 rounded-full text-sm font-medium transition-colors shadow-2xs">Clear filters</button>
+<button style="background: rgb(47, 126, 218); color: rgb(255, 255, 255); height: 36px; padding: 0px 16px; border-radius: 9999px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; cursor: pointer;" class="shadow-sm hover:bg-[#2566B8] transition-colors"><span class="material-symbols-outlined text-[16px] text-white">add</span><span class="text-white">Create issue</span></button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+
+
+
+
+</body></html>

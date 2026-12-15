@@ -1962,19 +1962,92 @@ paths:
   /projects/{projectId}/board:
     parameters:
       - $ref: "#/components/parameters/ProjectIdParam"
-      - name: sprintId
-        in: query
-        schema: { type: string }
-        description: Defaults to the project's current ACTIVE sprint if omitted
+      - $ref: "#/components/parameters/BoardSortParam"
+      - $ref: "#/components/parameters/BoardGroupParam"
     get:
       tags: [board]
-      summary: Get board issues grouped by status column
+      summary: The project's board, one column per workflow status (05_board BR-1 to BR-13)
+      description: >
+        Also takes the shared issue filter's query fields (assigneeId,
+        unassigned, type, priority, sprintId, epicId, labelIds, componentIds,
+        search and the rest). Each column carries its first page of cards (50)
+        and its live total. When `group` is set, the columns' cards are empty
+        and the cards come in `lanes` instead (ADR-0064): at most 50 lanes,
+        the first 3 with their cards.
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/BoardResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /projects/{projectId}/board/lanes/{lane}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdParam"
+      - name: lane
+        in: path
+        required: true
+        schema: { type: string, maxLength: 64 }
+        description: The lane's key (a user id, an epic id, a priority, or "none")
+      - $ref: "#/components/parameters/BoardSortParam"
+      - $ref: "#/components/parameters/BoardGroupParam"
+    get:
+      tags: [board]
+      summary: One swimlane's columns, first page each (05_board BR-11)
+      description: Takes the issue filter's query fields, like the board read. `group` is required.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [columns]
+                properties:
+                  columns:
+                    type: array
+                    items: { $ref: "#/components/schemas/BoardColumn" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /projects/{projectId}/board/columns/{statusId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdParam"
+      - name: statusId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: cursor
+        in: query
+        schema: { type: string }
+      - name: take
+        in: query
+        schema: { type: integer, default: 50, maximum: 100 }
+      - $ref: "#/components/parameters/BoardSortParam"
+      - $ref: "#/components/parameters/BoardGroupParam"
+      - name: lane
+        in: query
+        schema: { type: string, maxLength: 64 }
+        description: With `group`, continues that lane's column
+    get:
+      tags: [board]
+      summary: The next page of one board column (05_board BR-9)
+      description: Takes the issue filter's query fields, parsed as the board read parses them.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/IssueCard" }
+                  nextCursor: { type: string, nullable: true }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /notifications:
     get:
@@ -3077,6 +3150,16 @@ components:
         (none currently are).
 
   parameters:
+    BoardSortParam:
+      name: sort
+      in: query
+      schema: { type: string, enum: [RANK, PRIORITY_DESC, DUE_DATE_ASC, CREATED_DESC, UPDATED_DESC], default: RANK }
+      description: Unknown values fall back to RANK (05_board BR-10)
+    BoardGroupParam:
+      name: group
+      in: query
+      schema: { type: string, enum: [NONE, ASSIGNEE, EPIC, PRIORITY], default: NONE }
+      description: Swimlanes (05_board BR-11)
     ProjectIdParam:
       name: projectId
       in: path
@@ -4612,19 +4695,73 @@ components:
               id: { type: string }
               name: { type: string }
 
-    BoardResponse:
+    BoardStatus:
       type: object
+      required: [id, name, category, color, position, isDefault]
       properties:
-        sprintId: { type: string, nullable: true }
+        id: { type: string }
+        name: { type: string }
+        category: { $ref: "#/components/schemas/IssueStatus" }
+        color: { type: string }
+        position: { type: integer }
+        isDefault: { type: boolean }
+
+    BoardColumn:
+      type: object
+      required: [status, items, count, nextCursor]
+      properties:
+        status: { $ref: "#/components/schemas/BoardStatus" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/IssueCard" }
+        count: { type: integer, description: Live total in this column (or lane column) under the filter }
+        nextCursor: { type: string, nullable: true }
+
+    BoardLane:
+      type: object
+      required: [key, label, avatarUrl, count, counts, columns]
+      properties:
+        key: { type: string, description: 'A user id, an epic id, a priority, or "none"' }
+        label: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        count: { type: integer }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+          description: Cards per status id in this lane
         columns:
           type: array
-          items:
-            type: object
-            properties:
-              status: { $ref: "#/components/schemas/IssueStatus" }
-              issues:
-                type: array
-                items: { $ref: "#/components/schemas/IssueCard" }
+          nullable: true
+          items: { $ref: "#/components/schemas/BoardColumn" }
+          description: The first 3 lanes only; null means load it with the lane read
+
+    BoardResponse:
+      type: object
+      required: [columns, counts, appliedFilter, sort, group, canWrite, allowedMoves, lanes, lanesTotal]
+      properties:
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/BoardColumn" }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+          description: Per status category, plus ALL
+        appliedFilter: { type: object, additionalProperties: true }
+        sort: { type: string, enum: [RANK, PRIORITY_DESC, DUE_DATE_ASC, CREATED_DESC, UPDATED_DESC] }
+        group: { type: string, enum: [NONE, ASSIGNEE, EPIC, PRIORITY] }
+        canWrite: { type: boolean }
+        allowedMoves:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: array
+            items: { type: string }
+          description: From status id to the status ids it may move to; null when the project doesn't enforce transitions
+        lanes:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/BoardLane" }
+        lanesTotal: { type: integer, description: Lanes before the cap of 50 }
 
     BacklogResponse:
       type: object

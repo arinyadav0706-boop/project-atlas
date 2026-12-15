@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 07 — Board v1</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+      color: #0B0D12;
+      background-color: #FFFFFF;
+      min-height: 1024px;
+      margin: 0;
+      padding: 0;
+    }
+    .font-mono-key {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+    }
+    .material-symbols-outlined.fill-icon {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-white text-[#0B0D12] antialiased">
+<div class="flex w-[1280px] min-h-[1024px] mx-auto bg-white">
+<!-- 64px Left Icon Rail -->
+<aside class="w-16 shrink-0 border-r border-[#E8EAED] bg-white flex flex-col items-center py-4 justify-between min-h-[1024px]">
+<div class="flex flex-col items-center gap-6 w-full">
+<!-- Eagle Logo Mark -->
+<a class="w-10 h-10 rounded-xl bg-[#2F7EDA] flex items-center justify-center text-white shadow-sm hover:opacity-95 transition-opacity" href="#">
+<svg class="w-6 h-6 fill-current" viewbox="0 0 24 24">
+<path d="M12 2L4 6v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V6l-8-4zm0 2.18l6 3v4.82c0 4.35-2.88 8.44-6 9.68-3.12-1.24-6-5.33-6-9.68V7.18l6-3zM8.5 11l2 2 5-5-1.41-1.41L10.5 10.17 9.91 9.59 8.5 11z"></path>
+</svg>
+</a>
+<!-- Navigation Icons -->
+<nav class="flex flex-col items-center gap-3 w-full">
+<!-- Home -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Home">
+<span class="material-symbols-outlined">home</span>
+</button>
+<!-- Projects (ACTIVE) -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center bg-[#EAF3FD] text-[#2F7EDA] font-semibold transition-colors" title="Projects">
+<span class="material-symbols-outlined fill-icon">grid_view</span>
+</button>
+<!-- Issues / My Work -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Inbox / Notifications">
+<span class="material-symbols-outlined">inbox</span>
+</button>
+<!-- Checklists -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="My Tasks">
+<span class="material-symbols-outlined">check_circle</span>
+</button>
+<!-- Timesheets -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Timesheets">
+<span class="material-symbols-outlined">schedule</span>
+</button>
+<!-- Insights / Analytics -->
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Reports">
+<span class="material-symbols-outlined">analytics</span>
+</button>
+</nav>
+</div>
+<!-- Rail Footer (Settings + User) -->
+<div class="flex flex-col items-center gap-4 w-full">
+<button class="w-10 h-10 rounded-lg flex items-center justify-center text-[#5F6672] hover:bg-[#F1F3F5] hover:text-[#0B0D12] transition-colors" title="Settings">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-xs font-semibold select-none cursor-pointer hover:ring-2 hover:ring-[#2F7EDA]/40">
+          AY
+        </div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 min-w-0 bg-white flex flex-col">
+<!-- Top Navigation Bar (Breadcrumb, Search ⌘K, + Create, Bell, Avatar) -->
+<header class="h-16 border-b border-[#E8EAED] px-8 flex items-center justify-between bg-white shrink-0">
+<!-- Left Breadcrumbs -->
+<div class="flex items-center gap-2 text-sm">
+<span class="text-[#5F6672] hover:text-[#0B0D12] cursor-pointer font-medium">Projects</span>
+<span class="text-[#8C93A0]">/</span>
+<span class="text-[#0B0D12] font-semibold">Platform</span>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-4">
+<!-- Search ⌘K -->
+<div class="relative w-72">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#5F6672] text-[18px]">search</span>
+<input class="w-full h-9 pl-9 pr-9 bg-[#F8F9FA] border border-[#E8EAED] rounded-full text-xs text-[#0B0D12] placeholder-[#5F6672] focus:outline-none focus:border-[#2F7EDA] focus:bg-white transition-all" placeholder="Search" readonly="" type="text"/>
+<span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-medium text-[#5F6672] bg-white border border-[#E8EAED] px-1.5 py-0.5 rounded shadow-2xs font-mono">⌘K</span>
+</div>
+<!-- + Create Button -->
+<button class="h-9 px-4 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#2566B8] transition-colors shadow-2xs">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create</span>
+</button>
+<!-- Notification Bell -->
+<button class="w-9 h-9 rounded-full border border-[#E8EAED] flex items-center justify-center text-[#5F6672] hover:bg-[#F8F9FA] hover:text-[#0B0D12] transition-colors relative" title="Notifications">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 ring-2 ring-white"></span>
+</button>
+<!-- Topbar Avatar -->
+<div class="w-8 h-8 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-xs font-semibold cursor-pointer">
+            AY
+          </div>
+</div>
+</header>
+<!-- Page Container with 24px Gutter -->
+<div class="p-8 flex flex-col gap-6">
+<!-- Project Header: PL Chip, Platform, Star, Subtitle, Avatar Stack, + Create Issue -->
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-3.5">
+<!-- Project Monogram Chip -->
+<div class="w-11 h-11 rounded-xl bg-[#EAF3FD] text-[#1F63B8] flex items-center justify-center font-bold text-base shadow-2xs">
+              PL
+            </div>
+<div>
+<div class="flex items-center gap-2">
+<h1 class="text-2xl font-bold tracking-tight text-[#0B0D12]">Platform</h1>
+<button class="text-[#FAB005] hover:opacity-80 transition-opacity" title="Star project">
+<span class="material-symbols-outlined fill-icon text-[20px]">star</span>
+</button>
+</div>
+<p class="text-xs text-[#5F6672] mt-0.5">Core enterprise microservices · Lead: Arin Yadav</p>
+</div>
+</div>
+<!-- Right Action: Avatar Stack & + Create Issue -->
+<div class="flex items-center gap-4">
+<!-- Avatar Stack: AY, PS, RM, SC, AK +4 -->
+<div class="flex items-center -space-x-1.5 overflow-hidden">
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#1F63B8] text-white text-[10px] font-semibold ring-2 ring-white" title="Arin Yadav (AY)">AY</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#7950F2] text-white text-[10px] font-semibold ring-2 ring-white" title="Priya Sharma (PS)">PS</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2F9E44] text-white text-[10px] font-semibold ring-2 ring-white" title="Rahul Mehta (RM)">RM</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#F76707] text-white text-[10px] font-semibold ring-2 ring-white" title="Sarah Chen (SC)">SC</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#0CA678] text-white text-[10px] font-semibold ring-2 ring-white" title="Anil Kumar (AK)">AK</span>
+<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#F1F3F5] text-[#5F6672] text-[10px] font-semibold ring-2 ring-white" title="4 more members">+4</span>
+</div>
+<button class="h-9 px-4 rounded-full bg-[#2F7EDA] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#2566B8] transition-colors shadow-2xs">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+</div>
+</div>
+<!-- Underline Tabs with BOARD Active -->
+<div class="border-b border-[#E8EAED] flex items-center gap-8 -mt-1">
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Issues</button>
+<button class="pb-3 text-sm font-semibold text-[#0B0D12] border-b-2 border-[#2F7EDA] relative flex items-center gap-1.5">
+<span>Board</span>
+</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Backlog</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Timeline</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Calendar</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Reports</button>
+<button class="pb-3 text-sm font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors">Settings</button>
+</div>
+<!-- One-line Filter Row -->
+<div class="flex items-center justify-between gap-3 text-xs flex-wrap">
+<div class="flex items-center gap-2 flex-wrap">
+<!-- Search issues 200px -->
+<div class="relative w-[200px]">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5F6672] text-[16px]">search</span>
+<input class="w-full h-8 pl-8 pr-3 bg-white border border-[#E8EAED] rounded-full text-xs text-[#0B0D12] placeholder-[#5F6672] focus:outline-none focus:border-[#2F7EDA] whitespace-nowrap" placeholder="Search issues" type="text"/>
+</div>
+<!-- Type -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span>Type</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Status -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span>Status</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Assignee Facepile -->
+<button class="h-8 pl-3 pr-2.5 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1.5 whitespace-nowrap font-medium transition-colors">
+<span>Assignee</span>
+<div class="flex items-center -space-x-1">
+<span class="w-4 h-4 rounded-full bg-[#1F63B8] text-white text-[8px] flex items-center justify-center font-bold">AY</span>
+<span class="w-4 h-4 rounded-full bg-[#7950F2] text-white text-[8px] flex items-center justify-center font-bold">PS</span>
+<span class="w-4 h-4 rounded-full bg-[#2F9E44] text-white text-[8px] flex items-center justify-center font-bold">RM</span>
+<span class="w-4 h-4 rounded-full bg-[#F76707] text-white text-[8px] flex items-center justify-center font-bold">SC</span>
+</div>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Priority -->
+<button class="h-8 px-3 rounded-full border border-[#E8EAED] bg-white text-[#2E3440] hover:bg-[#F8F9FA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span>Priority</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+<!-- Sprint 24 × Active Chip -->
+<div class="h-8 px-3 rounded-full bg-[#EAF3FD] text-[#1F63B8] border border-[#D0E2FB] flex items-center gap-1.5 whitespace-nowrap font-medium">
+<span>Sprint 24</span>
+<button class="hover:bg-[#D0E2FB] rounded-full w-4 h-4 flex items-center justify-center text-[12px] font-bold">×</button>
+</div>
+<!-- + Filter -->
+<button class="h-8 px-3 rounded-full border border-dashed border-[#C6D1D7] text-[#5F6672] hover:border-[#2F7EDA] hover:text-[#2F7EDA] flex items-center gap-1 whitespace-nowrap font-medium transition-colors">
+<span class="material-symbols-outlined text-[14px]">add</span>
+<span>Filter</span>
+</button>
+<!-- Clear -->
+<button class="h-8 px-2 text-[#5F6672] hover:text-[#0B0D12] whitespace-nowrap font-medium transition-colors">
+              Clear
+            </button>
+</div>
+<!-- Right side: Group: None, Sort: Rank -->
+<div class="flex items-center gap-3 ml-auto">
+<div class="flex items-center gap-1 text-xs text-[#5F6672]">
+<span>Group:</span>
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white text-[#0B0D12] font-medium flex items-center gap-1 whitespace-nowrap hover:bg-[#F8F9FA]">
+<span>None</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+</div>
+<div class="flex items-center gap-1 text-xs text-[#5F6672]">
+<span>Sort:</span>
+<button class="h-8 px-2.5 rounded-full border border-[#E8EAED] bg-white text-[#0B0D12] font-medium flex items-center gap-1 whitespace-nowrap hover:bg-[#F8F9FA]">
+<span>Rank</span>
+<span class="material-symbols-outlined text-[14px] text-[#5F6672]">expand_more</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 4-Column Agile Board -->
+<div class="grid grid-cols-4 gap-4 items-start w-full relative">
+<!-- COLUMN 1: TO DO -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2">
+<!-- Header: 40px, status pill + count in #5F6672, NO buttons -->
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#F1F3F5] text-[#2E3440]">
+                  To Do
+                </span>
+<span class="text-xs font-medium text-[#5F6672]">1,248</span>
+</div>
+</div>
+<!-- Cards Container -->
+<div class="flex flex-col gap-2">
+<!-- Card 1: PL-142 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<!-- Row 1: Type icon 16px + Key PL-142 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<!-- Bug #E64980 bug -->
+<span class="material-symbols-outlined text-[16px] text-[#E64980]">bug_report</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-142</span>
+</div>
+</div>
+<!-- Row 2: Title max 2 lines -->
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  SSO redirect loops on Safari
+                </h4>
+<!-- Row 3: Chips + Blocked badge -->
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF0F0] text-[#C92A2A]">
+<span class="material-symbols-outlined text-[12px]">link_off</span>
+<span>Blocked by 1</span>
+</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    auth
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    SSO revamp
+                  </span>
+</div>
+<!-- Row 4: Priority, Due, Subtasks, Assignee -->
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<!-- Highest #C92A2A -->
+<span class="material-symbols-outlined text-[16px] text-[#C92A2A]" title="Highest priority">keyboard_double_arrow_up</span>
+<span class="text-[11px] font-medium text-[#C92A2A]">Nov 12</span>
+<div class="flex items-center gap-0.5 text-[11px]">
+<span class="material-symbols-outlined text-[13px]">check_box</span>
+<span>2/5</span>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-[10px] font-semibold" title="Arin Yadav">
+                    AY
+                  </div>
+</div>
+</div>
+<!-- Card 2: PL-150 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<!-- Story #40C057 bookmark -->
+<span class="material-symbols-outlined text-[16px] text-[#40C057]">bookmark</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-150</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Audit log export to CSV
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    backend
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Audit Trail
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<!-- Medium #2F7EDA -->
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]" title="Medium priority">equal</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 22</span>
+<div class="flex items-center gap-0.5 text-[11px]">
+<span class="material-symbols-outlined text-[13px]">check_box</span>
+<span>0/3</span>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#F76707] text-white flex items-center justify-center text-[10px] font-semibold" title="Sarah Chen">
+                    SC
+                  </div>
+</div>
+</div>
+<!-- Card 3: PL-156 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<!-- Task #2F7EDA check-square -->
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-156</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Configure Prometheus latency alerts
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    infra
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Core Infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<!-- Low #5F6672 -->
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]" title="Low priority">keyboard_arrow_down</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 24</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#0CA678] text-white flex items-center justify-center text-[10px] font-semibold" title="Anil Kumar">
+                    AK
+                  </div>
+</div>
+</div>
+<!-- Card 4: PL-162 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<!-- Subtask #15AABF arrow -->
+<span class="material-symbols-outlined text-[16px] text-[#15AABF]">subdirectory_arrow_right</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-162</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  GraphQL schema deprecation tags
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    api
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<!-- Low #5F6672 -->
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]" title="Low priority">keyboard_arrow_down</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 25</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-[10px] font-semibold" title="Arin Yadav">
+                    AY
+                  </div>
+</div>
+</div>
+</div>
+<!-- Bottom of Column: + Create issue & Footer line -->
+<button class="h-8 w-full rounded-[8px] flex items-center gap-1.5 px-2 text-xs font-medium text-[#5F6672] hover:bg-white hover:text-[#0B0D12] transition-colors mt-1">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+<div class="px-2 py-1 text-[11px] text-[#5F6672] border-t border-[#E8EAED]/60 flex items-center justify-between">
+<span>Showing 4 of 1,248</span>
+<a class="text-[#1F63B8] font-medium hover:underline" href="#">Load 20 more</a>
+</div>
+</div>
+<!-- COLUMN 2: IN PROGRESS (Receives the Drag & Drop State) -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 relative">
+<!-- Header -->
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#EAF3FD] text-[#1F63B8]">
+                  In Progress
+                </span>
+<span class="text-xs font-medium text-[#5F6672]">86</span>
+</div>
+</div>
+<!-- Cards Container -->
+<div class="flex flex-col gap-2 relative">
+<!-- Card 1: PL-120 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<!-- Epic #7950F2 bolt -->
+<span class="material-symbols-outlined text-[16px] text-[#7950F2]">bolt</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-120</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Migrate sessions to Redis cluster
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    infra
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Redis v7
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#C92A2A]" title="Highest priority">keyboard_double_arrow_up</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 20</span>
+<div class="flex items-center gap-0.5 text-[11px]">
+<span class="material-symbols-outlined text-[13px]">check_box</span>
+<span>4/7</span>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-[10px] font-semibold" title="Arin Yadav">
+                    AY
+                  </div>
+</div>
+</div>
+<!-- 2px dashed #2F7EDA drop slot (radius 10, #EAF3FD fill) between 1st and 2nd cards -->
+<div class="h-[108px] w-full rounded-[10px] border-2 border-dashed border-[#2F7EDA] bg-[#EAF3FD] flex flex-col items-center justify-center gap-1 text-[#1F63B8] transition-all">
+<span class="material-symbols-outlined text-[20px] text-[#2F7EDA]">arrow_downward</span>
+<span class="text-[11px] font-semibold tracking-wide">Drop issue here</span>
+</div>
+<!-- Card 2: PL-131 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#E64980]">bug_report</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-131</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Fix connection pool starvation on DB failover
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF0F0] text-[#C92A2A]">
+<span class="material-symbols-outlined text-[12px]">link_off</span>
+<span>Blocked by 1</span>
+</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    backend
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Core Infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<!-- High #F76707 -->
+<span class="material-symbols-outlined text-[16px] text-[#F76707]" title="High priority">keyboard_arrow_up</span>
+<span class="text-[11px] font-medium text-[#C92A2A]">Nov 15</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#7950F2] text-white flex items-center justify-center text-[10px] font-semibold" title="Priya Sharma">
+                    PS
+                  </div>
+</div>
+</div>
+<!-- Card 3: PL-138 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-138</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  WebSocket reconnect backoff jitter
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    backend
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    api
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]" title="Medium priority">equal</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 21</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#2F9E44] text-white flex items-center justify-center text-[10px] font-semibold" title="Rahul Mehta">
+                    RM
+                  </div>
+</div>
+</div>
+<!-- Card 4: PL-149 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#40C057]">bookmark</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-149</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Kafka consumer group lag metric
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    infra
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Core Infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]" title="Medium priority">equal</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 23</span>
+<div class="flex items-center gap-0.5 text-[11px]">
+<span class="material-symbols-outlined text-[13px]">check_box</span>
+<span>1/2</span>
+</div>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#0CA678] text-white flex items-center justify-center text-[10px] font-semibold" title="Anil Kumar">
+                    AK
+                  </div>
+</div>
+</div>
+</div>
+<!-- Bottom of Column -->
+<button class="h-8 w-full rounded-[8px] flex items-center gap-1.5 px-2 text-xs font-medium text-[#5F6672] hover:bg-white hover:text-[#0B0D12] transition-colors mt-1">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+<div class="px-2 py-1 text-[11px] text-[#5F6672] border-t border-[#E8EAED]/60 flex items-center justify-between">
+<span>Showing 4 of 86</span>
+<a class="text-[#1F63B8] font-medium hover:underline" href="#">Load 20 more</a>
+</div>
+</div>
+<!-- COLUMN 3: IN REVIEW (3 Cards) -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 relative overflow-hidden">
+<!-- Header -->
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#F3F0FF] text-[#6741D9]">
+                  In Review
+                </span>
+<span class="text-xs font-medium text-[#5F6672]">23</span>
+</div>
+</div>
+<!-- Cards Container -->
+<div class="flex flex-col gap-2">
+<!-- Card 1: PL-122 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-122</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Zero-downtime database migration script
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    infra
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Core Infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#F76707]" title="High priority">keyboard_arrow_up</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 18</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-[10px] font-semibold" title="Arin Yadav">
+                    AY
+                  </div>
+</div>
+</div>
+<!-- Card 2: PL-128 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-128</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  Docker image multi-arch build CI pipeline
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]" title="Medium priority">equal</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 19</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#0CA678] text-white flex items-center justify-center text-[10px] font-semibold" title="Anil Kumar">
+                    AK
+                  </div>
+</div>
+</div>
+<!-- Card 3: PL-134 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs hover:border-[#D2D6DB] transition-all cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-134</span>
+</div>
+</div>
+<h4 class="text-sm font-medium text-[#0B0D12] leading-snug line-clamp-2">
+                  GRPC keepalive ping timeouts
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    backend
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    api
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#5F6672]" title="Low priority">keyboard_arrow_down</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 20</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#7950F2] text-white flex items-center justify-center text-[10px] font-semibold" title="Priya Sharma">
+                    PS
+                  </div>
+</div>
+</div>
+</div>
+<!-- Bottom of Column -->
+<button class="h-8 w-full rounded-[8px] flex items-center gap-1.5 px-2 text-xs font-medium text-[#5F6672] hover:bg-white hover:text-[#0B0D12] transition-colors mt-1">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+<div class="px-2 py-1 text-[11px] text-[#5F6672] border-t border-[#E8EAED]/60 flex items-center justify-between">
+<span>Showing 3 of 23</span>
+<a class="text-[#1F63B8] font-medium hover:underline" href="#">Load 20 more</a>
+</div>
+<div class="absolute inset-0 bg-white/70 backdrop-blur-[1px] flex flex-col items-center justify-center p-6 text-center z-10 select-none"><div class="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-[#5F6672] mb-2"><span class="material-symbols-outlined text-[20px]">lock</span></div><p class="text-sm font-semibold text-[#0B0D12]">Can't move To Do → In Review</p><p class="text-xs text-[#5F6672] mt-1">Move to In Progress first</p></div></div>
+<!-- COLUMN 4: DONE (3 Cards, Translucent Restrict Overlay) -->
+<div class="bg-[#F8F9FA] border border-[#E8EAED] rounded-[12px] p-2 flex flex-col gap-2 relative overflow-hidden">
+<!-- Header -->
+<div class="h-10 px-2 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold bg-[#EBFBEE] text-[#2B8A3E]">
+                  Done
+                </span>
+<span class="text-xs font-medium text-[#5F6672]">3,410</span>
+</div>
+</div>
+<!-- Cards Container (3 Done Cards) -->
+<div class="flex flex-col gap-2">
+<!-- Card 1: PL-112 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-112</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#2B8A3E]">check_circle</span>
+</div>
+<!-- Done cards titles in #5F6672 with a small green check -->
+<h4 class="text-sm font-medium text-[#5F6672] leading-snug line-clamp-2 line-through decoration-[#8C93A0]/60">
+                  Rotate root TLS wildcard certificates
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    security
+                  </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                    Core Infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#C92A2A]">keyboard_double_arrow_up</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 10</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#1F63B8] text-white flex items-center justify-center text-[10px] font-semibold" title="Arin Yadav">
+                    AY
+                  </div>
+</div>
+</div>
+<!-- Card 2: PL-108 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#40C057]">bookmark</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-108</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#2B8A3E]">check_circle</span>
+</div>
+<h4 class="text-sm font-medium text-[#5F6672] leading-snug line-clamp-2 line-through decoration-[#8C93A0]/60">
+                  Provision staging VPC peering link
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    infra
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#F76707]">keyboard_arrow_up</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 08</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#F76707] text-white flex items-center justify-center text-[10px] font-semibold" title="Sarah Chen">
+                    SC
+                  </div>
+</div>
+</div>
+<!-- Card 3: PL-101 -->
+<div class="bg-white border border-[#E8EAED] rounded-[10px] p-3 flex flex-col gap-2 shadow-2xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#5F6672]">PL-101</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#2B8A3E]">check_circle</span>
+</div>
+<h4 class="text-sm font-medium text-[#5F6672] leading-snug line-clamp-2 line-through decoration-[#8C93A0]/60">
+                  Audit secret access logs in Vault
+                </h4>
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                    security
+                  </span>
+</div>
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">equal</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 05</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#2F9E44] text-white flex items-center justify-center text-[10px] font-semibold" title="Rahul Mehta">
+                    RM
+                  </div>
+</div>
+</div>
+</div>
+<!-- Bottom of Column -->
+<button class="h-8 w-full rounded-[8px] flex items-center gap-1.5 px-2 text-xs font-medium text-[#5F6672] hover:bg-white hover:text-[#0B0D12] transition-colors mt-1">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Create issue</span>
+</button>
+<div class="px-2 py-1 text-[11px] text-[#5F6672] border-t border-[#E8EAED]/60 flex items-center justify-between">
+<span>Showing 3 of 3,410</span>
+<a class="text-[#1F63B8] font-medium hover:underline" href="#">Load 20 more</a>
+</div>
+<!-- Translucent Restriction Overlay: (white 70%) with centred text "Can't move To Do → Done" and a lock icon in #5F6672 -->
+<div class="absolute inset-0 bg-white/70 backdrop-blur-[1px] flex flex-col items-center justify-center p-6 text-center z-10 select-none"><div class="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-[#5F6672] mb-2"><span class="material-symbols-outlined text-[20px]">lock</span></div><p class="text-sm font-semibold text-[#0B0D12]">Can't move To Do → Done</p><p class="text-xs text-[#5F6672] mt-1">Move to In Progress first</p></div>
+</div>
+<!-- DRAG STATE: Card PL-145 "Rate-limit public API tokens" lifted over In Progress column -->
+<!-- Absolute positioning over the In Progress column area, rotate 2deg, shadow 0 12px 32px rgba(16,24,40,.18) -->
+<div class="absolute bg-white border border-[#2F7EDA] rounded-[10px] p-3 flex flex-col gap-2 z-30 cursor-grabbing pointer-events-none" style="top: 178px; left: calc(25% + 14px); width: calc(25% - 28px); transform: rotate(1.5deg); box-shadow: 0 12px 32px rgba(16,24,40,0.18);">
+<!-- Row 1: Type icon 16px + Key PL-145 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<!-- Task #2F7EDA check-square -->
+<span class="material-symbols-outlined text-[16px] text-[#2F7EDA]">check_box</span>
+<span class="font-mono-key text-xs font-semibold text-[#2F7EDA]">PL-145</span>
+</div>
+</div>
+<!-- Row 2: Title -->
+<h4 class="text-sm font-semibold text-[#0B0D12] leading-snug line-clamp-2">
+              Rate-limit public API tokens
+            </h4>
+<!-- Row 3: Chips -->
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                security
+              </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F1F3F5] text-[#5F6672]">
+                api
+              </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F0FF] text-[#6741D9]">
+                Core Infra
+              </span>
+</div>
+<!-- Row 4: Footer -->
+<div class="flex items-center justify-between pt-1 border-t border-[#F1F3F5] text-xs text-[#5F6672]">
+<div class="flex items-center gap-2.5">
+<!-- High #F76707 -->
+<span class="material-symbols-outlined text-[16px] text-[#F76707]" title="High priority">keyboard_arrow_up</span>
+<span class="text-[11px] font-medium text-[#5F6672]">Nov 18</span>
+</div>
+<div class="w-6 h-6 rounded-full bg-[#7950F2] text-white flex items-center justify-center text-[10px] font-semibold ring-2 ring-white" title="Priya Sharma">
+                PS
+              </div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>
