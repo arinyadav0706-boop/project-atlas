@@ -49,6 +49,9 @@ import {
   assertValidSubtaskParent,
 } from "@/features/issues/services/hierarchy";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
+import { LabelRepository } from "@/features/labels/repositories/label.repository";
+import { ComponentRepository } from "@/features/components/repositories/component.repository";
+import { SprintRepository } from "@/features/sprints/repositories/sprint.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { DependencyService } from "@/features/dependencies/services/dependency.service";
@@ -243,6 +246,48 @@ async function validateAssignee(
   if (!role) {
     throw new ValidationError("Assignee must be a member of this project.");
   }
+}
+
+// 04_issues BR-12: a new issue may start in a sprint, but only a live one of
+// its own project that is still open (07_sprint BR-5, BR-6).
+async function validateCreateSprint(
+  projectId: string,
+  sprintId: string | null | undefined,
+): Promise<void> {
+  if (!sprintId) return;
+  const sprint = await SprintRepository.findById(sprintId);
+  if (!sprint || sprint.projectId !== projectId) {
+    throw new NotFoundError("That sprint no longer exists in this project.");
+  }
+  if (sprint.status === "COMPLETED") {
+    throw new ConflictError("A completed sprint can't take new issues.");
+  }
+}
+
+// 04_issues BR-12: every label must be live in the org, every component live
+// in the project — all checked before the issue is written, so a stale id
+// fails the whole create instead of leaving half of it behind.
+async function validateCreateLinks(
+  organizationId: string,
+  projectId: string,
+  labelIds: string[],
+  componentIds: string[],
+): Promise<{ componentLeadId: string | null }> {
+  if (labelIds.length > 0) {
+    const found = await LabelRepository.listByIds(organizationId, labelIds);
+    if (found.length !== labelIds.length) {
+      throw new NotFoundError("One or more labels no longer exist.");
+    }
+  }
+  if (componentIds.length === 0) return { componentLeadId: null };
+  const found = await ComponentRepository.listByIds(projectId, componentIds);
+  if (found.length !== componentIds.length) {
+    throw new NotFoundError("One or more components no longer exist in this project.");
+  }
+  // 18_components BR-3, in the order the person chose them.
+  const byId = new Map(found.map((c) => [c.id, c.leadId]));
+  const lead = componentIds.map((id) => byId.get(id)).find((leadId) => leadId);
+  return { componentLeadId: lead ?? null };
 }
 
 // Hierarchy guards (BR-4, ADR-0026) live in one shared helper, reused by the
@@ -472,6 +517,17 @@ export const IssueService = {
     }
     await validateAssignee(projectId, input.assigneeId);
     await validateEpic(projectId, input.epicId, { type: input.type });
+    // A subtask's sprint is its parent's (BR-4), already checked by the caller.
+    if (input.type !== "SUBTASK") await validateCreateSprint(projectId, input.sprintId);
+    const labelIds = [...new Set(input.labelIds ?? [])];
+    const componentIds = [...new Set(input.componentIds ?? [])];
+    const { componentLeadId } = await validateCreateLinks(
+      context.organizationId,
+      projectId,
+      labelIds,
+      componentIds,
+    );
+    const assigneeId = input.assigneeId || componentLeadId;
 
     // Required custom fields are enforced HERE and nowhere else (ADR-0042 §4):
     // blocking edits instead would make every pre-existing issue unsavable the
@@ -492,7 +548,7 @@ export const IssueService = {
       title: input.title,
       description: input.description ?? null,
       priority: input.priority,
-      assigneeId: input.assigneeId ?? null,
+      assigneeId: assigneeId ?? null,
       reporterId: actor.userId,
       epicId: input.epicId ?? null,
       parentId: input.parentId ?? null,
@@ -501,6 +557,8 @@ export const IssueService = {
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
       estimateMinutes: input.estimateMinutes ?? null,
       creatorId: actor.userId,
+      labelIds,
+      componentIds,
     });
     // After the issue exists, because a value row needs an issueId. A bad
     // value throws and leaves the issue created — acceptable, and far better
@@ -512,6 +570,28 @@ export const IssueService = {
         { id: row.id, projectId },
         { values: input.customFields },
       );
+    }
+    // The same audit rows as setting them later (17_labels, 18_components), so
+    // the log reads the same however the labels got there.
+    if (labelIds.length > 0) {
+      await AuditLogService.record({
+        organizationId: context.organizationId,
+        actorId: actor.userId,
+        action: "ISSUE_LABELS_SET",
+        entityType: "Issue",
+        entityId: row.id,
+        afterData: { labelIds },
+      });
+    }
+    if (componentIds.length > 0) {
+      await AuditLogService.record({
+        organizationId: context.organizationId,
+        actorId: actor.userId,
+        action: "ISSUE_COMPONENTS_SET",
+        entityType: "Issue",
+        entityId: row.id,
+        afterData: { componentIds },
+      });
     }
     await RecentItemService.record(actor, "ISSUE", row.id, "EDITED");
     // Notify the assignee if the issue was created already assigned (ADR-0019).

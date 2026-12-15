@@ -33,6 +33,12 @@ export const createIssueSchema = z.object({
   // carries them through to CustomFieldService, which validates against the
   // definitions. Required fields are enforced at creation only (BR-11).
   customFields: z.record(z.string().trim().min(1), z.unknown()).optional(),
+  // More fields at creation (04_issues BR-12). Checked against the project and
+  // the org before anything is written, then saved with the issue in one
+  // transaction. Duplicates are dropped rather than refused.
+  sprintId: z.string().trim().min(1).nullable().optional(),
+  labelIds: z.array(z.string().trim().min(1)).max(50).optional(),
+  componentIds: z.array(z.string().trim().min(1)).max(50).optional(),
 });
 
 // Optimistic concurrency (ADR-0011): the card version the client is editing

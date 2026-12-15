@@ -157,3 +157,78 @@ describe("Components integration", () => {
     ).rejects.toBeInstanceOf(Error); // ValidationError
   });
 });
+
+describe("Create with sprint, labels and components (04_issues BR-12)", () => {
+  it("saves them with the issue, and the owner of a component becomes the assignee", async () => {
+    const { project, member, asLead, asMember } = await seed("c1");
+    const label = await LabelService.create(asMember, { name: "safari", color: "#2563EB" });
+    const component = await ComponentService.create(asLead, project.id, {
+      name: "Identity",
+      ownerId: member.id,
+    });
+    const sprint = await prisma.sprint.create({
+      data: { projectId: project.id, name: "S1", status: "PLANNED", createdBy: member.id },
+    });
+
+    const created = await IssueService.create(asMember, project.id, {
+      type: "BUG",
+      title: "Logout keeps the cookie",
+      priority: "HIGH",
+      sprintId: sprint.id,
+      labelIds: [label.id],
+      componentIds: [component.id],
+    });
+
+    const row = await prisma.issue.findUniqueOrThrow({
+      where: { id: created.id },
+      select: {
+        sprintId: true,
+        assigneeId: true,
+        labels: { select: { labelId: true } },
+        components: { select: { componentId: true } },
+      },
+    });
+    expect(row.sprintId).toBe(sprint.id);
+    expect(row.assigneeId).toBe(member.id);
+    expect(row.labels.map((l) => l.labelId)).toEqual([label.id]);
+    expect(row.components.map((c) => c.componentId)).toEqual([component.id]);
+  });
+
+  it("a stale label or a completed sprint creates nothing and uses up no key", async () => {
+    const { project, asMember } = await seed("c2");
+    const label = await LabelService.create(asMember, { name: "old", color: "#2563EB" });
+    await prisma.label.update({ where: { id: label.id }, data: { deletedAt: new Date() } });
+    const done = await prisma.sprint.create({
+      data: { projectId: project.id, name: "Done", status: "COMPLETED", createdBy: asMember.userId },
+    });
+    const before = await prisma.project.findUniqueOrThrow({
+      where: { id: project.id },
+      select: { issueKeyCounter: true },
+    });
+    const count = await prisma.issue.count({ where: { projectId: project.id } });
+
+    await expect(
+      IssueService.create(asMember, project.id, {
+        type: "TASK",
+        title: "x",
+        priority: "MEDIUM",
+        labelIds: [label.id],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      IssueService.create(asMember, project.id, {
+        type: "TASK",
+        title: "x",
+        priority: "MEDIUM",
+        sprintId: done.id,
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+
+    const after = await prisma.project.findUniqueOrThrow({
+      where: { id: project.id },
+      select: { issueKeyCounter: true },
+    });
+    expect(after.issueKeyCounter).toBe(before.issueKeyCounter);
+    expect(await prisma.issue.count({ where: { projectId: project.id } })).toBe(count);
+  });
+});

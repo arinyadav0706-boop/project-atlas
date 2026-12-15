@@ -76,12 +76,30 @@ vi.mock("@/features/notifications/services/notification.service", () => ({
   NotificationService: { issueAssigned: vi.fn(), issueStatusChanged: vi.fn(), issueCommented: vi.fn() },
 }));
 
+vi.mock("@/features/labels/repositories/label.repository", () => ({
+  LabelRepository: { listByIds: vi.fn() },
+}));
+vi.mock("@/features/components/repositories/component.repository", () => ({
+  ComponentRepository: { listByIds: vi.fn() },
+}));
+vi.mock("@/features/sprints/repositories/sprint.repository", () => ({
+  SprintRepository: { findById: vi.fn() },
+}));
+
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
+import { LabelRepository } from "@/features/labels/repositories/label.repository";
+import { ComponentRepository } from "@/features/components/repositories/component.repository";
+import { SprintRepository } from "@/features/sprints/repositories/sprint.repository";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { IssueService } from "./issue.service";
-import { ConflictError, ForbiddenError, ValidationError } from "@/shared/lib/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "@/shared/lib/errors";
 
 const repo = vi.mocked(IssueRepository);
 const workflow = vi.mocked(WorkflowService);
@@ -404,6 +422,134 @@ describe("create", () => {
     await expect(
       IssueService.create(actor, "proj-1", { type: "TASK", title: "x", priority: "MEDIUM" }),
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
+describe("create with more fields (BR-12)", () => {
+  const labels = vi.mocked(LabelRepository);
+  const components = vi.mocked(ComponentRepository);
+  const sprints = vi.mocked(SprintRepository);
+  const sprint = (overrides: Record<string, unknown> = {}) =>
+    ({
+      id: "sp-1",
+      projectId: "proj-1",
+      name: "Sprint 1",
+      goal: null,
+      status: "ACTIVE",
+      startDate: null,
+      endDate: null,
+      ...overrides,
+    }) as never;
+
+  beforeEach(() => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    repo.createWithKey.mockResolvedValue(issueRow({ key: "ENG-3" }) as never);
+  });
+
+  it("passes the sprint, de-duplicated labels and components to the one write", async () => {
+    sprints.findById.mockResolvedValue(sprint());
+    labels.listByIds.mockResolvedValue([{ id: "l-1" }, { id: "l-2" }] as never);
+    components.listByIds.mockResolvedValue([{ id: "c-1", leadId: null }] as never);
+
+    await IssueService.create(actor, "proj-1", {
+      type: "TASK",
+      title: "x",
+      priority: "MEDIUM",
+      sprintId: "sp-1",
+      labelIds: ["l-1", "l-2", "l-1"],
+      componentIds: ["c-1"],
+    });
+
+    expect(labels.listByIds).toHaveBeenCalledWith("org-1", ["l-1", "l-2"]);
+    expect(repo.createWithKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sprintId: "sp-1",
+        labelIds: ["l-1", "l-2"],
+        componentIds: ["c-1"],
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "ISSUE_LABELS_SET", entityId: "issue-1" }),
+    );
+  });
+
+  it("writes nothing when a label is gone", async () => {
+    labels.listByIds.mockResolvedValue([{ id: "l-1" }] as never);
+    await expect(
+      IssueService.create(actor, "proj-1", {
+        type: "TASK",
+        title: "x",
+        priority: "MEDIUM",
+        labelIds: ["l-1", "l-gone"],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.createWithKey).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when a component belongs elsewhere", async () => {
+    components.listByIds.mockResolvedValue([] as never);
+    await expect(
+      IssueService.create(actor, "proj-1", {
+        type: "TASK",
+        title: "x",
+        priority: "MEDIUM",
+        componentIds: ["c-other"],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.createWithKey).not.toHaveBeenCalled();
+  });
+
+  it("refuses a completed sprint or one from another project", async () => {
+    sprints.findById.mockResolvedValue(sprint({ status: "COMPLETED" }));
+    await expect(
+      IssueService.create(actor, "proj-1", {
+        type: "TASK",
+        title: "x",
+        priority: "MEDIUM",
+        sprintId: "sp-1",
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+
+    sprints.findById.mockResolvedValue(sprint({ projectId: "proj-2" }));
+    await expect(
+      IssueService.create(actor, "proj-1", {
+        type: "TASK",
+        title: "x",
+        priority: "MEDIUM",
+        sprintId: "sp-1",
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.createWithKey).not.toHaveBeenCalled();
+  });
+
+  it("assigns the first chosen component's owner when no assignee is given", async () => {
+    components.listByIds.mockResolvedValue([
+      { id: "c-2", leadId: "owner-2" },
+      { id: "c-1", leadId: null },
+    ] as never);
+    await IssueService.create(actor, "proj-1", {
+      type: "TASK",
+      title: "x",
+      priority: "MEDIUM",
+      componentIds: ["c-1", "c-2"],
+    });
+    expect(repo.createWithKey).toHaveBeenCalledWith(
+      expect.objectContaining({ assigneeId: "owner-2" }),
+    );
+  });
+
+  it("keeps a chosen assignee over a component owner", async () => {
+    components.listByIds.mockResolvedValue([{ id: "c-2", leadId: "owner-2" }] as never);
+    await IssueService.create(actor, "proj-1", {
+      type: "TASK",
+      title: "x",
+      priority: "MEDIUM",
+      assigneeId: "user-1",
+      componentIds: ["c-2"],
+    });
+    expect(repo.createWithKey).toHaveBeenCalledWith(
+      expect.objectContaining({ assigneeId: "user-1" }),
+    );
   });
 });
 

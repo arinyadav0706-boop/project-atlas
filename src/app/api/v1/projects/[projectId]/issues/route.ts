@@ -39,10 +39,19 @@ export async function GET(request: NextRequest, props: Params) {
   });
 }
 
+// /api/v1 is a published contract (ADR-0052). Sprint, labels and components at
+// creation were added for the app's dialog (04_issues BR-12) and aren't part
+// of it until 33_public_api says so; Zod drops them here as it always has.
+const publicCreateIssueSchema = createIssueSchema.omit({
+  sprintId: true,
+  labelIds: true,
+  componentIds: true,
+});
+
 export async function POST(request: NextRequest, props: Params) {
   const params = await props.params;
   return v1Route(request, "issues:write", async ({ actor }) => {
-    const input = createIssueSchema.parse(await request.json());
+    const input = publicCreateIssueSchema.parse(await request.json());
     const issue = await IssueService.create(actor, params.projectId, input);
     return created(toPublicIssue(issue));
   });

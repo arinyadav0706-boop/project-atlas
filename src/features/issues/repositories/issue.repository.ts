@@ -337,6 +337,9 @@ export const IssueRepository = {
     dueDate: Date | null;
     estimateMinutes: number | null;
     creatorId: string;
+    /** Written in the same transaction as the issue (04_issues BR-12). */
+    labelIds?: string[];
+    componentIds?: string[];
   }) {
     return prisma.$transaction(async (tx) => {
       const project = await tx.project.update({
@@ -362,7 +365,7 @@ export const IssueRepository = {
         orderBy: { rank: "desc" },
         select: { rank: true },
       });
-      return tx.issue.create({
+      const created = await tx.issue.create({
         data: {
           projectId: input.projectId,
           key,
@@ -396,6 +399,27 @@ export const IssueRepository = {
           parent: { select: { id: true, key: true, title: true, type: true, status: true } },
         },
       });
+      if (input.labelIds?.length) {
+        await tx.issueLabel.createMany({
+          data: input.labelIds.map((labelId) => ({
+            issueId: created.id,
+            labelId,
+            createdBy: input.creatorId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      if (input.componentIds?.length) {
+        await tx.issueComponent.createMany({
+          data: input.componentIds.map((componentId) => ({
+            issueId: created.id,
+            componentId,
+            createdBy: input.creatorId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      return created;
     });
   },
 
