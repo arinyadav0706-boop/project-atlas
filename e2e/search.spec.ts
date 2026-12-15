@@ -38,7 +38,10 @@ test("the palette finds an issue and navigates to it", async ({ page }) => {
 
   // Landed on the issue detail.
   await page.waitForURL(/\/projects\/.+\/issues\/.+/);
-  await expect(page.getByText(new RegExp(`Investigate ${token}`, "i"))).toBeVisible();
+  // The heading: Next's route announcer repeats the title as text.
+  await expect(
+    page.getByRole("heading", { level: 1, name: new RegExp(`Investigate ${token}`, "i") }),
+  ).toBeVisible();
 });
 
 test("⌘K opens the palette and Escape closes it", async ({ page }) => {
