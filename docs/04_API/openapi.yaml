@@ -3615,7 +3615,7 @@ components:
           properties:
             id: { type: string }
             name: { type: string }
-            state: { type: string, enum: [PLANNED, ACTIVE, COMPLETED] }
+            status: { type: string, enum: [PLANNED, ACTIVE, COMPLETED] }
         epicId: { type: string, nullable: true }
         # Hierarchy (ADR-0026), present on the issue detail: the parent Epic
         # summary (for a child) and the child issues (for an Epic).

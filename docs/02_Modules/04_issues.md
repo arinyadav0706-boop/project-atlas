@@ -142,13 +142,15 @@ and Sprint are all views over `Issue`.
   status's rows in workflow order, then the next status), built from the
   same filter and order code as the list, so the two can't disagree. Opened
   any other way, they walk the project's Issues page with no filters. The
-  count is exact; the arrows are disabled at either end. An issue that no
+  count is exact up to 10,000 rows before the issue; past that the arrows
+  still work and the count is hidden (PERF-15). The arrows are disabled at
+  either end. An issue that no
   longer matches the list (edited since it was opened) shows no arrows or
   count rather than wrong ones.
 - BR-15 (the issue page and side drawer, Stitch 10 and 11): both show the same
   sections from the same components: description, subtasks, linked issues,
   development, attachments, then Comments, Activity and Time.
-  - The detail now includes the sprint (name and state) and the start date.
+  - The detail now includes the sprint (name and status) and the start date.
   - Every section that can grow shows a bounded part and a "View all" link:
     at most 5 subtasks and 5 linked issues, 4 files, and for development 2
     merge requests, 1 branch and 3 commits with the count per kind

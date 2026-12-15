@@ -4,7 +4,7 @@
 **Date:** 2026-12-15
 **Deciders:** Founders
 **Related:** ADR-0016 §4 (attachments gain a nullable `commentId`), ADR-0017
-(attachment storage), 08_comments BR-11, 09_attachments BR-7, Stitch 10b and 11
+(attachment storage), 08_comments BR-10, 09_attachments BR-7, Stitch 10b and 11
 
 ## Context
 

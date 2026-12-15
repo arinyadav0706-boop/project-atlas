@@ -136,7 +136,7 @@ and a chip is built from an id-shaped capture, so nothing reaches
 ## Validation
 
 `createCommentSchema`: `body` trimmed 1–10 000; `parentCommentId` optional string;
-`attachmentIds` optional, at most 10 distinct ids (BR-10).
+`attachmentIds` optional, at most 10 ids, repeats ignored (BR-10).
 `updateCommentSchema`: `body` trimmed 1–10 000; `expectedVersion` required (OCC).
 
 ## Future Scope (all additive — ADR-0016)
