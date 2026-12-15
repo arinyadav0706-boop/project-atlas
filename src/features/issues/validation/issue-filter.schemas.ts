@@ -38,6 +38,7 @@ export const issueFilterSchema = z.object({
   openOnly: z.boolean().optional(),
   hasEstimate: z.boolean().optional(),
   sprintId: z.string().trim().min(1).optional(),
+  teamId: z.string().trim().min(1).max(64).optional(),
   epicId: z.string().trim().min(1).optional(),
   noEpic: z.literal(true).optional(),
   assigneeId: z.string().trim().min(1).optional(),
@@ -104,6 +105,7 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
       hasEstimate:
         hasEstimate === "true" ? true : hasEstimate === "false" ? false : undefined,
       sprintId: set("sprintId"),
+      teamId: set("teamId"),
       epicId: set("epicId"),
       noEpic: q.get("noEpic") === "true" ? true : undefined,
       assigneeId: set("assigneeId"),
@@ -164,7 +166,7 @@ export function parseIssueFilterLeniently(q: URLSearchParams): {
 
 /** Query keys the filter reads; `customFields` arrives as `cf`. */
 const FILTER_PARAMS = [
-  "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
+  "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "teamId", "epicId",
   "noEpic", "assigneeId", "unassigned", "due", "dueFrom", "dueTo", "parentId", "type",
   "subtask", "priority", "labelIds", "componentIds", "search", "cf",
 ] as const;

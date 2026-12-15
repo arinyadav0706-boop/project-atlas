@@ -54,6 +54,7 @@ export function filterPhrases(filter: IssueFilter, currentUserId: string): strin
   if (filter.blocked !== undefined) out.push(filter.blocked ? "blocked" : "not blocked");
   if (filter.hasEstimate !== undefined) out.push(filter.hasEstimate ? "estimated" : "no estimate");
   if (filter.sprintId) out.push("one sprint");
+  if (filter.teamId) out.push("one team");
   if (filter.epicId) out.push("one epic");
   else if (filter.noEpic) out.push("no epic");
   if (filter.parentId) out.push("subtasks of one issue");

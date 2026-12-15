@@ -72,6 +72,10 @@ export function issueFilterWhere(
       : filter.unassigned
         ? { assigneeId: null }
         : {}),
+    // Through the relation, so it ANDs with `assigneeId` rather than replacing
+    // it. The caller's project scope is already in the where, so this only
+    // narrows (BR-14a).
+    ...(filter.teamId ? { assignee: { teamMemberships: { some: { teamId: filter.teamId } } } } : {}),
     // An explicit `type` wins: asking for BUG already answers the subtask
     // question, and applying both would let `type=BUG&subtask=only` return
     // nothing for a reason no reader could see (a subtask's type IS SUBTASK).

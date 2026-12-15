@@ -60,6 +60,12 @@ describe("what it does keep", () => {
     expect(isIssueFilterActive(filter)).toBe(true);
   });
 
+  // The Workload banner's link (BR-14a, ADR-0073).
+  it("round-trips a team with the unestimated filter", () => {
+    const filter: IssueFilter = { teamId: "team-1", hasEstimate: false, openOnly: true };
+    expect(parseIssueFilter(issueFilterToQuery(filter))).toEqual(filter);
+  });
+
   it("writes only the side that wins", () => {
     const q = issueFilterToQuery({ due: "NONE", dueTo: "2026-12-31", unassigned: true, assigneeId: "u1" });
     expect(q.toString()).toBe("assigneeId=u1&due=NONE");

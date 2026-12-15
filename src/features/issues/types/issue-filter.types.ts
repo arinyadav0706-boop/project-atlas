@@ -54,6 +54,12 @@ export interface IssueFilter {
    */
   noEpic?: true;
   assigneeId?: string;
+  /**
+   * Assigned to a direct member of this team (22_saved_views BR-14a) — the
+   * membership Workload reads, so its "View unestimated" link lists the
+   * team the banner counted. Narrows; another org's team matches nobody.
+   */
+  teamId?: string;
   /** Nobody is assigned. A named `assigneeId` wins over it. */
   unassigned?: true;
   /**

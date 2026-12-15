@@ -139,6 +139,7 @@ export function filterChips(
   }
   // These arrive only by link or a saved view: no cross-project list names them.
   if (filter.sprintId) chips.push({ id: "sprint", label: "One sprint", clear: (f) => without(f, "sprintId") });
+  if (filter.teamId) chips.push({ id: "team", label: "One team", clear: (f) => without(f, "teamId") });
   if (filter.epicId) chips.push({ id: "epic", label: "One epic", clear: (f) => without(f, "epicId") });
   if (filter.noEpic) chips.push({ id: "noEpic", label: "No epic", clear: (f) => without(f, "noEpic") });
   if (filter.parentId) chips.push({ id: "parent", label: "Subtasks of one issue", clear: (f) => without(f, "parentId") });
