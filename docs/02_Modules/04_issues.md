@@ -154,7 +154,9 @@ and Sprint are all views over `Issue`.
   - Every section that can grow shows a bounded part and a "View all" link:
     at most 5 subtasks and 5 linked issues, 4 files, and for development 2
     merge requests, 1 branch and 3 commits with the count per kind
-    (34_code_integration BR-16).
+    (34_code_integration BR-16). Subtasks and an epic's child issues go to
+    the Issues page filtered to them; linked issues and files, which have no
+    page of their own, expand in place.
   - The drawer opens over Board, Backlog and the Issues pages, keeps its own
     URL (`?issue=KEY`) so back closes it and a reload reopens it, and "Open
     full page" goes to the page. Esc closes it.
@@ -175,6 +177,8 @@ and Sprint are all views over `Issue`.
 `sprintId`, `labelIds` and `componentIds` — BR-12),
 `GET/PATCH/DELETE /issues/{issueId}`, `GET /issues/{issueId}/activity`
 (BR-13), `GET /projects/{projectId}/issues/neighbours` (BR-14),
+`GET /projects/{projectId}/issues/drawer?key=` (BR-15: the drawer's one read,
+by key, from the same services as the page),
 `POST /issues/bulk/delete`
 (23_bulk_edit BR-15),
 `POST /issues/{issueId}/transition`, `PATCH /issues/{issueId}/rank` —

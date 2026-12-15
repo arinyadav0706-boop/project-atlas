@@ -575,6 +575,68 @@ paths:
                   nextId: { type: string, nullable: true }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /projects/{projectId}/issues/drawer:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [issues]
+      summary: Everything the issue drawer shows, in one read (04_issues BR-15)
+      description: >
+        The drawer opens from Board, Backlog and the Issues pages with
+        `?issue=KEY` in their URL, so it is looked up by key. Returns what the
+        issue page loads, from the same services and permission checks: the
+        issue, the newest page of comments, files, labels and components with
+        their catalogs, the time-tracking page, custom fields, the code-links
+        summary, project members and open sprints. Reads only: every edit goes
+        through the issue's own endpoints. A key from another project, or one
+        the caller may not see, is a 404.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string, example: PL-142 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  [issue, comments, attachments, labels, labelCatalog, components,
+                   componentCatalog, timeTracking, customFields, development, members, sprints]
+                properties:
+                  issue: { $ref: "#/components/schemas/Issue" }
+                  comments: { type: object, description: "As GET /issues/{issueId}/comments?order=newest" }
+                  attachments: { type: object, description: "As GET /issues/{issueId}/attachments" }
+                  labels: { type: array, items: { type: object } }
+                  labelCatalog: { type: object, description: "As GET /labels" }
+                  components: { type: array, items: { type: object } }
+                  componentCatalog: { type: object, description: "As GET /projects/{projectId}/components" }
+                  timeTracking: { type: object, description: "As GET /issues/{issueId}/worklogs" }
+                  customFields: { type: array, items: { type: object } }
+                  development: { type: object, description: "As GET /issues/{issueId}/code-links/summary" }
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        userId: { type: string }
+                        name: { type: string }
+                        avatarUrl: { type: string, nullable: true }
+                  sprints:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        status: { type: string, enum: [PLANNED, ACTIVE, COMPLETED] }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /issues/{issueId}:
     parameters:
       - $ref: "#/components/parameters/IssueIdParam"

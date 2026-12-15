@@ -57,8 +57,10 @@ report reads this data. Inspired by Jira (Tempo) + ClickUp. Self-contained
   deletedAt }`; indexes `(issueId, deletedAt)`, `(userId, workDate)`.
 
 ## API
-- `GET  /api/issues/{issueId}/worklogs` → `{ items[], nextCursor, summary,
-  canLog, canSetEstimate }` (keyset, oldest-first).
+- `GET  /api/issues/{issueId}/worklogs` → `{ items[], nextCursor, totalCount,
+  summary, canLog, canSetEstimate }` (keyset, newest first). `totalCount` and
+  the logged total come from one query, so "Showing 1–5 of 9" and "Total
+  logged" can't disagree (Stitch 10c, 2026-12-15).
 - `POST /api/issues/{issueId}/worklogs` → create a log (BR-1/2).
 - `PUT  /api/issues/{issueId}/estimate` → set/clear the estimate (BR-5) → summary.
 - `PATCH  /api/worklogs/{id}` → edit own log (BR-3, OCC).
