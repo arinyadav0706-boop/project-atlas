@@ -114,9 +114,10 @@ Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
   definition is the thing that makes dashboards untrustworthy, and on a
   shared dashboard two people legitimately see different numbers.
 - **Edit mode** — one switch, ClickUp's model. Off, the page is just the
-  numbers; on, each card gets a dashed outline, a drag grip and a pencil, a
-  dashed "+ Add widget" tile ends the grid, and the header says "7 of 12
-  widgets". Reordering saves immediately and refetches nothing — widget ids
+  numbers; on, each card gets a dashed outline, a drag grip and a pencil,
+  "+ Add card" joins the header, and a dashed bar above the grid explains
+  dragging, counts "7 of 12 cards" and holds Rename or share and Delete
+  dashboard. Reordering saves immediately and refetches nothing — widget ids
   survive a save, so the data already on screen stays correct.
 - **Add / edit card** — one dialog: Number · Breakdown · List, Title, Small ·
   Medium · Large ("Medium = 2 of 3 columns"), Break down by for a breakdown,
@@ -124,8 +125,8 @@ Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
   Build a filter, or Use a saved view ("Stays in sync when the view
   changes"). "7 of 12 cards on this dashboard". Remove card lives here.
 - **Empty dashboard** — an empty state with the add action, not a blank grid.
-- **Read-only** — a shared dashboard someone else owns shows no Edit and no
-  Add; `canEdit` comes from the server, and the service re-checks it anyway.
+- **Read-only** — a shared dashboard someone else owns shows "Owned by Name"
+  with their avatar and a "View only" mark in place of Edit, and no Add; `canEdit` comes from the server, and the service re-checks it anyway.
   A card whose saved view the viewer cannot see says "Unavailable" (BR-5).
 
 ## 6. Acceptance Criteria

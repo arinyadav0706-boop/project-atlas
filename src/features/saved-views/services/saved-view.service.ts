@@ -82,6 +82,7 @@ function toIssueDto(
     storyPoints: number | null;
     dueDate: Date | null;
     updatedAt: Date;
+    createdAt: Date;
     version: number;
     projectId: string;
     project: { key: string; name: string };
@@ -105,6 +106,7 @@ function toIssueDto(
     // Done work is never overdue — it is finished, whatever the date said.
     dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
     updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
     // Carried so a row can drive an optimistic edit later without a refetch.
     version: row.version,
     projectId: row.projectId,

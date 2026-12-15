@@ -118,6 +118,7 @@ describe("pagination", () => {
     storyPoints: null,
     dueDate: null,
     updatedAt: new Date("2026-01-01"),
+    createdAt: new Date("2025-12-01"),
     version: 0,
     projectId: "p1",
     project: { key: "P1", name: "One" },

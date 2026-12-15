@@ -272,3 +272,64 @@ describe("saving widgets", () => {
     expect(repo.setWidgets.mock.calls[0]![1][0]).toMatchObject({ filter: { type: "BUG" } });
   });
 });
+
+// BR-13 — a list card's order.
+describe("list sort", () => {
+  it("keeps a sort only on a list with its own filter", async () => {
+    repo.setWidgets.mockResolvedValue([] as never);
+    await DashboardService.setWidgets(member, "d1", {
+      widgets: [
+        { title: "Oldest", type: "LIST", width: "SMALL", filter: {}, sort: "CREATED_ASC" },
+        { title: "On a view", type: "LIST", width: "SMALL", filter: {}, savedViewId: "v1", sort: "CREATED_ASC" },
+        { title: "A number", type: "STAT", width: "SMALL", filter: {}, sort: "CREATED_ASC" },
+      ],
+    });
+    const saved = repo.setWidgets.mock.calls[0]![1];
+    expect(saved.map((w) => w.sort)).toEqual(["CREATED_ASC", null, null]);
+  });
+
+  it("lists in the card's own order, recently updated when it has none", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [
+          widget({ id: "a", type: "LIST", sort: "CREATED_ASC" }),
+          widget({ id: "b", type: "LIST", sort: null }),
+        ],
+      }) as never,
+    );
+    await DashboardService.data(member, "d1");
+    expect(repo.listIssues.mock.calls.map((c) => c[4])).toEqual(["CREATED_ASC", "UPDATED_DESC"]);
+  });
+
+  it("follows the saved view's sort, read live", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({ widgets: [widget({ type: "LIST", savedViewId: "v1" })] }) as never,
+    );
+    views.listViews.mockResolvedValue([
+      { id: "v1", name: "Due", filter: {}, sort: "DUE_DATE_ASC", visibility: "PRIVATE", ownerId: "u1", owner: { id: "u1", name: "Me" } },
+    ] as never);
+    await DashboardService.data(member, "d1");
+    expect(repo.listIssues.mock.calls[0]![4]).toBe("DUE_DATE_ASC");
+  });
+});
+
+describe("assignee slices", () => {
+  it("carry the person's avatar beside their name", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({ widgets: [widget({ type: "BREAKDOWN", breakdownBy: "ASSIGNEE" })] }) as never,
+    );
+    repo.groupIssues.mockResolvedValue([
+      { assigneeId: "u9", _count: { _all: 4 } },
+      { assigneeId: null, _count: { _all: 2 } },
+    ] as never);
+    repo.usersByIds.mockResolvedValue([{ id: "u9", name: "Priya", avatarUrl: "/a/u9.png" }] as never);
+
+    const [data] = await DashboardService.data(member, "d1");
+    expect(data).toMatchObject({
+      slices: [
+        { label: "Priya", count: 4, avatarUrl: "/a/u9.png" },
+        { label: "Unassigned", count: 2, avatarUrl: null },
+      ],
+    });
+  });
+});

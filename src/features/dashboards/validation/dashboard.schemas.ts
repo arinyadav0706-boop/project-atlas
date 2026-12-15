@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { issueFilterSchema } from "@/features/issues/validation/issue-filter.schemas";
+import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/25_dashboards.md §7.
@@ -40,6 +41,10 @@ export const widgetSchema = z
     filter: issueFilterSchema.default({}),
     savedViewId: z.string().trim().min(1).nullable().optional(),
     breakdownBy: breakdownBy.nullable().optional(),
+    // Accepted on any card and kept only where it means something — a LIST
+    // with its own filter (BR-13). The service drops it elsewhere, as it drops
+    // a filter beside a saved view.
+    sort: z.enum(ISSUE_SORTS).nullable().optional(),
   })
   // A BREAKDOWN with no dimension has nothing to group by; a STAT with one is
   // carrying a setting that does nothing. Both are rejected rather than

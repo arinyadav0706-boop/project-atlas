@@ -1775,6 +1775,9 @@ model DashboardWidget {
   savedView   SavedView?            @relation(fields: [savedViewId], references: [id])
   /// Required for BREAKDOWN, refused otherwise.
   breakdownBy DashboardBreakdownBy?
+  /// A LIST card's own order (BR-13). Null is "recently updated"; a card on a
+  /// saved view uses the view's sort instead, so this stays null there.
+  sort        SavedViewSort?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

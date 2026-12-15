@@ -32,6 +32,8 @@ export interface SavedViewDto {
 export interface CrossProjectIssueDto extends IssueListItemDto {
   projectKey: string;
   projectName: string;
+  /** For an issue's age — a dashboard list card shows it (ADR-0072 §2). */
+  createdAt: string;
 }
 
 /**

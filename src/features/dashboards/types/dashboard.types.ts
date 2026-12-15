@@ -1,4 +1,5 @@
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import type { CrossProjectIssueDto } from "@/features/saved-views/types/saved-view.types";
 
 // DTOs for dashboards (ADR-0044, docs/02_Modules/25_dashboards.md).
@@ -19,15 +20,24 @@ export interface DashboardWidgetDto {
   /** Resolved for display, so a widget can name its source without a lookup. */
   savedViewName: string | null;
   breakdownBy: BreakdownByDto | null;
+  /** A LIST card's own order (BR-13); null is "recently updated". Always null
+   *  on a saved-view card, which follows the view's sort. */
+  sort: IssueSortDto | null;
   /** The stored filter failed validation and was replaced (BR-12). */
   filterCorrupt: boolean;
+}
+
+export interface DashboardOwnerDto {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
 }
 
 export interface DashboardDto {
   id: string;
   name: string;
   visibility: DashboardVisibilityDto;
-  owner: { id: string; name: string };
+  owner: DashboardOwnerDto;
   canEdit: boolean;
   widgets: DashboardWidgetDto[];
 }
@@ -37,7 +47,7 @@ export interface DashboardSummaryDto {
   id: string;
   name: string;
   visibility: DashboardVisibilityDto;
-  owner: { id: string; name: string };
+  owner: DashboardOwnerDto;
   canEdit: boolean;
   widgetCount: number;
 }
@@ -46,6 +56,8 @@ export interface BreakdownSliceDto {
   key: string;
   label: string;
   count: number;
+  /** By assignee only: the person's photo, beside their bar (ADR-0072 §3). */
+  avatarUrl?: string | null;
 }
 
 /**

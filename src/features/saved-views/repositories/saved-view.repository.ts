@@ -43,6 +43,7 @@ const crossProjectSelect = {
   storyPoints: true,
   dueDate: true,
   updatedAt: true,
+  createdAt: true,
   version: true,
   projectId: true,
   project: { select: { key: true, name: true } },

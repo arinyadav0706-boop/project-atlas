@@ -24,7 +24,11 @@ import type {
   DashboardWidgetDto,
   WidgetDataDto,
 } from "@/features/dashboards/types/dashboard.types";
-import type { CrossProjectIssueDto } from "@/features/saved-views/types/saved-view.types";
+import {
+  DEFAULT_SORT,
+  type CrossProjectIssueDto,
+} from "@/features/saved-views/types/saved-view.types";
+import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 
 // Business rules: docs/02_Modules/25_dashboards.md (ADR-0044). No admin
 // capability gates any of this — dashboards are everyone's (§1). The security
@@ -64,6 +68,7 @@ function toWidgetDto(row: WidgetRow): DashboardWidgetDto {
     savedViewId: row.savedViewId,
     savedViewName: row.savedView?.name ?? null,
     breakdownBy: row.breakdownBy,
+    sort: row.sort,
     filterCorrupt: corrupt,
   };
 }
@@ -157,6 +162,10 @@ export const DashboardService = {
         filter: w.savedViewId ? {} : w.filter,
         savedViewId: w.savedViewId ?? null,
         breakdownBy: w.breakdownBy ?? null,
+        // Only a list with its own filter has an order of its own (BR-13); a
+        // saved-view list follows the view, so storing one would be a second
+        // answer to "which ten".
+        sort: w.type === "LIST" && !w.savedViewId ? (w.sort ?? null) : null,
       })),
     );
     return this.get(actor, id);
@@ -191,9 +200,10 @@ export const DashboardService = {
     actor: Actor,
     widget: DashboardWidgetDto,
     visibleProjects: string[],
-    viewById: Map<string, { filter: unknown }>,
+    viewById: Map<string, { filter: unknown; sort: IssueSortDto }>,
   ): Promise<WidgetDataDto> {
     let filter: IssueFilter = widget.filter;
+    let sort: IssueSortDto = widget.sort ?? DEFAULT_SORT;
 
     if (widget.savedViewId) {
       const view = viewById.get(widget.savedViewId);
@@ -208,6 +218,7 @@ export const DashboardService = {
       }
       // Read live, so editing the view updates the widget (BR-4).
       filter = parseStoredFilter(view.filter).filter;
+      sort = view.sort;
     }
 
     // The widget's own projectIds narrow the viewer's set; they never widen it.
@@ -232,7 +243,7 @@ export const DashboardService = {
 
     if (widget.type === "LIST") {
       const [rows, total] = await Promise.all([
-        DashboardRepository.listIssues(projectIds, filter, predicates, LIST_WIDGET_ROWS),
+        DashboardRepository.listIssues(projectIds, filter, predicates, LIST_WIDGET_ROWS, sort),
         DashboardRepository.countIssues(projectIds, filter, predicates),
       ]);
       const now = new Date();
@@ -275,24 +286,25 @@ export const DashboardService = {
       .map((g) => ({ key: (g[column] as string | null) ?? "", count: g._count._all }))
       .sort((a, b) => b.count - a.count);
 
-    let names = new Map<string, string>();
+    let people = new Map<string, { name: string; avatarUrl: string | null }>();
     if (by === "ASSIGNEE") {
       const ids = raw.map((r) => r.key).filter(Boolean);
       const users = ids.length ? await DashboardRepository.usersByIds(ids) : [];
-      names = new Map(users.map((u) => [u.id, u.name]));
+      people = new Map(users.map((u) => [u.id, u]));
     }
 
     const label = (key: string): string => {
       if (key === "") return by === "ASSIGNEE" ? "Unassigned" : "None";
       if (by === "STATUS") return STATUS_LABEL[key] ?? key;
-      if (by === "ASSIGNEE") return names.get(key) ?? "Unknown";
+      if (by === "ASSIGNEE") return people.get(key)?.name ?? "Unknown";
       return TITLE_CASE[key] ?? key;
     };
 
-    const shown = raw.slice(0, MAX_BREAKDOWN_SLICES).map((r) => ({
+    const shown: BreakdownSliceDto[] = raw.slice(0, MAX_BREAKDOWN_SLICES).map((r) => ({
       key: r.key || "__none__",
       label: label(r.key),
       count: r.count,
+      ...(by === "ASSIGNEE" ? { avatarUrl: people.get(r.key)?.avatarUrl ?? null } : {}),
     }));
     const rest = raw.slice(MAX_BREAKDOWN_SLICES);
     if (rest.length > 0) {
@@ -338,6 +350,7 @@ function toIssueDto(
     storyPoints: number | null;
     dueDate: Date | null;
     updatedAt: Date;
+    createdAt: Date;
     version: number;
     projectId: string;
     project: { key: string; name: string };
@@ -359,6 +372,7 @@ function toIssueDto(
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
     dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
     updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
     version: row.version,
     projectId: row.projectId,
     projectKey: row.project.key,

@@ -1,6 +1,10 @@
 import type { Prisma } from "@prisma/client";
+import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { prisma } from "@/shared/lib/db";
-import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
+import {
+  issueFilterWhere,
+  issueOrderBy,
+} from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import type { BreakdownByDto } from "@/features/dashboards/types/dashboard.types";
@@ -17,6 +21,7 @@ const widgetSelect = {
   filter: true,
   savedViewId: true,
   breakdownBy: true,
+  sort: true,
   savedView: { select: { id: true, name: true, visibility: true, ownerId: true, filter: true } },
 } as const;
 
@@ -25,7 +30,7 @@ const dashboardSelect = {
   name: true,
   visibility: true,
   ownerId: true,
-  owner: { select: { id: true, name: true } },
+  owner: { select: { id: true, name: true, avatarUrl: true } },
   widgets: { select: widgetSelect, orderBy: { position: "asc" } },
 } as const;
 
@@ -51,7 +56,7 @@ export const DashboardRepository = {
         name: true,
         visibility: true,
         ownerId: true,
-        owner: { select: { id: true, name: true } },
+        owner: { select: { id: true, name: true, avatarUrl: true } },
         _count: { select: { widgets: true } },
       },
       orderBy: { name: "asc" },
@@ -122,6 +127,7 @@ export const DashboardRepository = {
       filter: IssueFilter;
       savedViewId: string | null;
       breakdownBy: string | null;
+      sort: IssueSortDto | null;
     }[],
   ) {
     const existing = await prisma.dashboardWidget.findMany({
@@ -148,6 +154,7 @@ export const DashboardRepository = {
           filter: w.filter as Prisma.InputJsonValue,
           savedViewId: w.savedViewId,
           breakdownBy: w.breakdownBy as Prisma.DashboardWidgetCreateInput["breakdownBy"],
+          sort: w.sort,
         };
         return isUpdate(w.id)
           ? prisma.dashboardWidget.update({ where: { id: w.id }, data })
@@ -198,6 +205,7 @@ export const DashboardRepository = {
     filter: IssueFilter,
     predicates: ResolvedPredicate[],
     take: number,
+    sort: IssueSortDto,
   ) {
     return prisma.issue.findMany({
       where: issueFilterWhere({ projectIds }, filter, predicates),
@@ -211,6 +219,8 @@ export const DashboardRepository = {
         storyPoints: true,
         dueDate: true,
         updatedAt: true,
+        // For the age on each row (ADR-0072 §2).
+        createdAt: true,
         version: true,
         projectId: true,
         project: { select: { key: true, name: true } },
@@ -227,7 +237,9 @@ export const DashboardRepository = {
           },
         },
       },
-      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      // The same order builder the Issues page uses, so a card that says
+      // "oldest first" lists exactly what that sort shows there (BR-13).
+      orderBy: issueOrderBy(sort),
       take,
     });
   },
@@ -236,7 +248,7 @@ export const DashboardRepository = {
   usersByIds(ids: string[]) {
     return prisma.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, avatarUrl: true },
     });
   },
 };

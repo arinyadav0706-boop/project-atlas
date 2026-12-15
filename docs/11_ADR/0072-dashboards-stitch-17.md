@@ -29,7 +29,7 @@ before the restyle.
 ### 1. A LIST card can choose its sort
 
 `dashboard_widgets` gains a nullable `sort` column of the existing
-`SavedViewSort` enum, the same nine orders a saved view offers. It is used
+`SavedViewSort` enum, the same ten orders a saved view offers. It is used
 only by a LIST card with its own filter; null means "Recently updated", the
 order every list card has today, so existing cards do not change.
 
@@ -65,8 +65,9 @@ owners (rail and header) carry theirs.
 - List cards: type icon, key, title and an age pill.
 - Every footer says what it counts: "type = Bug · not Done · 3 projects", or
   "saved view: Platform squad work".
-- Edit mode (17b): dashed outlines, a grip and pencil on each card, a dashed
-  "+ Add widget" tile and "7 of 12 widgets".
+- Edit mode (17b): dashed outlines, a grip and pencil on each card, "+ Add
+  card" in the header, and a dashed bar with "7 of 12 cards", Rename or
+  share and Delete dashboard.
 - The dialog (17c): Number · Breakdown · List, Title, Small · Medium · Large
   with "Medium = 2 of 3 columns", Break down by, Source as two cards (Build a
   filter / Use a saved view), "7 of 12 cards", Remove card, Cancel, Save card.
