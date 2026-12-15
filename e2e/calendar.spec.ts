@@ -1,0 +1,128 @@
+import { test, expect, type Page } from "@playwright/test";
+import { signInAs, DEMO_USERS } from "./support/session";
+import { createProject } from "./support/project";
+
+// The Calendar (29_calendar.md). Written BEFORE the Stitch 15 restyle (plan
+// module 12), so the behaviours that must survive it are pinned first: a dated
+// issue is a bar on its day, an undated one waits in Unscheduled, a due date
+// picked there draws it, a bar opens its issue, and the header navigates.
+//
+// Each test makes its own project, so the rows are known exactly. Assertions
+// are on roles and names only; the layout is about to change.
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function makeIssue(
+  page: Page,
+  projectId: string,
+  title: string,
+  dueDate?: string,
+): Promise<{ id: string; key: string }> {
+  const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: {
+      type: "TASK",
+      title,
+      priority: "MEDIUM",
+      ...(dueDate ? { dueDate: `${dueDate}T00:00:00.000Z` } : {}),
+    },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  return (await res.json()) as { id: string; key: string };
+}
+
+async function calendarWith(page: Page, name: string) {
+  await signInAs(page, DEMO_USERS.lead);
+  const projectId = await createProject(page, name);
+  // Due today, so it is in the month the calendar opens on whatever the date.
+  const dated = await makeIssue(page, projectId, `${name} dated`, today());
+  const undated = await makeIssue(page, projectId, `${name} undated`);
+  await page.goto(`/projects/${projectId}/calendar`);
+  return { projectId, dated, undated };
+}
+
+function bar(page: Page, key: string) {
+  return page.getByRole("button", { name: new RegExp(`^${key} `) });
+}
+
+/** The panel's due-date input — behind a toggle before the restyle. */
+async function dueInput(page: Page, key: string) {
+  const toggle = page.getByRole("button", { name: `Schedule ${key}` });
+  if ((await toggle.count()) > 0) await toggle.click();
+  return page.getByLabel(`Due date for ${key}`);
+}
+
+test("a dated issue is a bar; an undated one waits in Unscheduled", async ({ page }) => {
+  const name = `CAL ${Date.now()}`;
+  const { dated, undated } = await calendarWith(page, name);
+
+  await expect(bar(page, dated.key)).toBeVisible({ timeout: 20000 });
+  await expect(bar(page, undated.key)).toHaveCount(0);
+  await expect(page.getByText(undated.key, { exact: true }).filter({ visible: true })).toBeVisible();
+});
+
+test("a due date picked in Unscheduled draws the issue", async ({ page }) => {
+  const name = `CAL pick ${Date.now()}`;
+  const { undated } = await calendarWith(page, name);
+  await expect(page.getByText(undated.key, { exact: true }).filter({ visible: true })).toBeVisible({
+    timeout: 20000,
+  });
+
+  const saved = page.waitForResponse(
+    (r) => r.url().includes(`/api/issues/${undated.id}/schedule`) && r.request().method() === "PATCH",
+  );
+  await (await dueInput(page, undated.key)).fill(today());
+  const schedule = page.getByRole("button", { name: "Schedule", exact: true });
+  if ((await schedule.count()) > 0) await schedule.first().click();
+  expect((await saved).status()).toBe(200);
+
+  await expect(bar(page, undated.key)).toBeVisible({ timeout: 20000 });
+});
+
+test("clicking a bar opens its issue", async ({ page }) => {
+  const name = `CAL open ${Date.now()}`;
+  const { projectId, dated } = await calendarWith(page, name);
+  await bar(page, dated.key).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues/${dated.id}`), {
+    timeout: 20000,
+  });
+});
+
+test("Next, Previous and Today move between months", async ({ page }) => {
+  const name = `CAL nav ${Date.now()}`;
+  const { dated } = await calendarWith(page, name);
+  await expect(bar(page, dated.key)).toBeVisible({ timeout: 20000 });
+
+  const thisMonth = new Date().toLocaleDateString("en", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const title = page.getByRole("heading", { name: thisMonth });
+  await expect(title).toBeVisible();
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(title).toHaveCount(0);
+  await expect(bar(page, dated.key)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(title).toBeVisible();
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Today" }).click();
+  await expect(title).toBeVisible();
+  await expect(bar(page, dated.key)).toBeVisible();
+});
+
+test("Week shows the issue due today, and Month comes back", async ({ page }) => {
+  const name = `CAL week ${Date.now()}`;
+  const { dated } = await calendarWith(page, name);
+  await expect(bar(page, dated.key)).toBeVisible({ timeout: 20000 });
+
+  for (const mode of ["Week", "Month"]) {
+    await page.getByRole("radio", { name: mode }).click();
+    await expect(page.getByRole("radio", { name: mode })).toHaveAttribute("aria-checked", "true");
+    await expect(bar(page, dated.key)).toBeVisible();
+  }
+});
