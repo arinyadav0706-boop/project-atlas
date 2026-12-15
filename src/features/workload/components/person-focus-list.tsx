@@ -1,28 +1,21 @@
-"use client";
-
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
-import { UserAvatar } from "@/shared/components/ui/avatar";
+import { initialsOf } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
-import { STATUS_META, weeksLabel } from "@/features/workload/components/status-meta";
+import { CARD, STATUS_META, weeksLabel } from "@/features/workload/components/status-meta";
 import type {
   WorkloadRowDto,
   WorkloadStatus,
 } from "@/features/workload/types/workload.types";
 
-// The two actionable lists — who is over, and who has room — side by side,
-// because rebalancing is a move *from* one *to* the other.
-//
-// Selecting a person opens the All-people route with that person expanded. It
-// used to scroll them into view further down this same page, which is what made
-// the chevron feel like a lie — you clicked a row and the page just moved.
 const PREVIEW_ROWS = 5;
 
+// One band as a short list — Overloaded and Has room, side by side under
+// Project balance (Stitch 18). The disc is initials on the band's tint rather
+// than a photo: at 26px a face says less than the colour, and the colour is
+// what this card is about.
 export function PersonFocusList({
   status,
   rows,
-  icon,
   emptyText,
   personHref,
   viewAllHref,
@@ -30,79 +23,69 @@ export function PersonFocusList({
   status: WorkloadStatus;
   /** Already filtered to this band, in the service's most-loaded-first order. */
   rows: WorkloadRowDto[];
-  icon: React.ReactNode;
   emptyText: string;
   personHref: (userId: string) => string;
   viewAllHref: string;
 }) {
   const meta = STATUS_META[status];
   const shown = rows.slice(0, PREVIEW_ROWS);
+  const headingId = `focus-${status.toLowerCase()}`;
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader
-        icon={icon}
-        title={meta.label}
-        action={
-          rows.length > 0 && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
-              {rows.length}
-            </span>
-          )
-        }
-      />
-      <CardContent className="flex flex-1 flex-col px-2 pb-2">
-        {rows.length === 0 ? (
-          // Compact on purpose. "Nobody is over two weeks queued" is good news
-          // and one line long; giving it the same 180px a five-person list gets
-          // spends the column's height on an absence.
-          <p className="px-3 pb-1 pt-0.5 text-[13px] text-muted-foreground">
-            {emptyText}
-          </p>
-        ) : (
-          <ul className="space-y-0.5">
-            {shown.map((row) => (
-              <li key={row.userId}>
-                <Link
-                  href={personHref(row.userId)}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <UserAvatar
-                    name={row.name}
-                    src={row.avatarUrl}
-                    className="size-6 shrink-0"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                    {row.name}
+    <section aria-labelledby={headingId} className={cn(CARD, "px-5 py-[18px]")}>
+      <h2 id={headingId} className="mb-2.5 text-[13px] font-semibold text-foreground">
+        {meta.label}
+      </h2>
+      {rows.length === 0 ? (
+        // Compact on purpose: "nobody is over two weeks" is good news and one
+        // line long, not worth a five-row card's height.
+        <p className="text-[13px] text-muted-foreground">{emptyText}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {shown.map((row) => (
+            <li key={row.userId}>
+              <Link
+                href={personHref(row.userId)}
+                className="-mx-1.5 flex items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex size-[26px] shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                      meta.avatar,
+                    )}
+                  >
+                    {initialsOf(row.name)}
                   </span>
+                  <span className="truncate text-[13px] font-medium text-foreground">{row.name}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
                   <span
                     className={cn(
-                      "shrink-0 rounded px-1.5 py-0.5 text-micro font-semibold tabular-nums",
+                      "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
                       meta.chip,
                     )}
                   >
                     {weeksLabel(row)}
                   </span>
-                  <ChevronRight
-                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
-                    aria-hidden
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {rows.length > shown.length && (
-          <Link
-            href={viewAllHref}
-            className="mt-auto inline-flex items-center gap-1.5 px-2.5 pt-2.5 text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            View all {rows.length}
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        )}
-      </CardContent>
-    </Card>
+                  <span aria-hidden className="text-[14px] text-muted-foreground">
+                    ›
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > shown.length && (
+        <Link
+          href={viewAllHref}
+          className="mt-2.5 inline-block text-[12px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          View all {rows.length} →
+        </Link>
+      )}
+    </section>
   );
 }

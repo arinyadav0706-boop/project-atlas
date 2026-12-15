@@ -1,184 +1,132 @@
-"use client";
-
 import Link from "next/link";
-import { ArrowRight, Scale, Search } from "lucide-react";
-import { useState, useMemo } from "react";
-import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
-import { EmptyState } from "@/shared/components/ui/empty-state";
-import { Input } from "@/shared/components/ui/input";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
-import { usePagination } from "@/shared/hooks/use-pagination";
+import { stableTinted } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
-import { hours, STATUS_META } from "@/features/workload/components/status-meta";
+import { CARD, hours, STATUS_META } from "@/features/workload/components/status-meta";
 import type { WorkloadProjectDto } from "@/features/workload/types/workload.types";
 
 const MAX_ROWS = 5;
+// A sliver under 2% is a hairline between two white gaps: noise, not a person.
 const MIN_SEGMENT_PERCENT = 2;
 
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+// Where the team's unfinished work sits, one bar per project (Stitch 18).
+// Bar length is the project's share of the heaviest one; each segment is a
+// person, coloured by that person's band — so a long bar that is all coral
+// says "this project rests on people who are already overloaded".
 export function ProjectBalanceCard({
   projects,
   viewAllHref,
 }: {
   projects: WorkloadProjectDto[];
-  viewAllHref?: string;
+  /** The full list, /workload/projects (ProjectBalanceTable). */
+  viewAllHref: string;
 }) {
-  const [query, setQuery] = useState("");
-
-  const filteredProjects = useMemo(() => {
-    if (!query.trim()) return projects;
-    const q = query.toLowerCase().trim();
-    return projects.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q)
-    );
-  }, [projects, query]);
-
-  // If viewAllHref is present, show top MAX_ROWS for the dashboard glance.
-  // Otherwise, use pagination for the dedicated /workload/projects page.
-  const {
-    paginatedItems,
-    paginationProps,
-  } = usePagination({
-    items: filteredProjects,
-    initialPageSize: 10,
-    itemLabel: "projects",
-    resetDeps: [query],
-  });
-
-  const displayList = viewAllHref ? projects.slice(0, MAX_ROWS) : paginatedItems;
-  const hidden = projects.length - displayList.length;
-  const heaviest = displayList.reduce((max, p) => Math.max(max, p.remainingMinutes), 0);
+  const shown = projects.slice(0, MAX_ROWS);
+  const heaviest = shown.reduce((max, p) => Math.max(max, p.remainingMinutes), 0);
 
   return (
-    <Card>
-      <CardHeader
-        icon={<Scale />}
-        title="Project balance"
-        action={
-          <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
-            {projects.length}
-          </span>
-        }
-      />
+    <section aria-labelledby="project-balance" className={cn(CARD, "px-[22px] py-[18px]")}>
+      <div className="mb-4 flex items-center gap-2">
+        <h2 id="project-balance" className="text-[15px] font-semibold text-foreground">
+          Project balance
+        </h2>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+          {plural(projects.length, "project", "projects")}
+        </span>
+      </div>
 
-      {/* Search Bar on Full Page */}
-      {!viewAllHref && projects.length > 5 && (
-        <div className="border-b border-border/60 p-4">
-          <div className="relative max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search projects by name or key…"
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
+      {projects.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">
+          Nobody on this team has an open issue in any project.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3.5">
+          {shown.map((project) => (
+            <ProjectRow key={project.projectId} project={project} heaviest={heaviest} />
+          ))}
+        </ul>
+      )}
+
+      {projects.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-muted pt-3 text-[12px]">
+          <span className="text-muted-foreground">
+            ~wk per person = even split among people already on it — a spread, not a forecast.
+          </span>
+          <Link
+            href={viewAllHref}
+            className="font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            {projects.length > MAX_ROWS
+              ? `View all ${projects.length} projects →`
+              : "View project detail →"}
+          </Link>
         </div>
       )}
-
-      <CardContent className="p-4">
-        {projects.length === 0 ? (
-          <EmptyState
-            compact
-            title="No open work"
-            description="Nobody on this team has an open issue in any project."
-          />
-        ) : displayList.length === 0 ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">
-            No projects match &ldquo;{query}&rdquo;.
-          </div>
-        ) : (
-          <>
-            <ul className="space-y-3.5">
-              {displayList.map((project) => (
-                <ProjectRow
-                  key={project.projectId}
-                  project={project}
-                  heaviest={heaviest}
-                />
-              ))}
-            </ul>
-
-            {viewAllHref && (
-              <Link
-                href={viewAllHref}
-                className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {hidden > 0
-                  ? `View all ${projects.length} projects`
-                  : "View project detail"}
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            )}
-          </>
-        )}
-      </CardContent>
-
-      {!viewAllHref && projects.length > 0 && (
-        <DataPagination {...paginationProps} pageSizeOptions={[5, 10, 20]} />
-      )}
-    </Card>
+    </section>
   );
 }
 
-function ProjectRow({
-  project,
-  heaviest,
-}: {
-  project: WorkloadProjectDto;
-  heaviest: number;
-}) {
-  const percentOfHeaviest = heaviest === 0 ? 0 : Math.round((project.remainingMinutes / heaviest) * 100);
+function ProjectRow({ project, heaviest }: { project: WorkloadProjectDto; heaviest: number }) {
+  const width = heaviest === 0 ? 0 : (project.remainingMinutes / heaviest) * 100;
+  const segments =
+    project.remainingMinutes === 0
+      ? []
+      : project.segments.filter(
+          (s) => (s.minutes / project.remainingMinutes) * 100 >= MIN_SEGMENT_PERCENT,
+        );
 
   return (
-    <li className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
-        <Link
-          href={`/projects/${project.projectId}/issues`}
-          className="font-medium text-foreground hover:text-primary hover:underline"
+    <li className="grid grid-cols-[150px_1fr] items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(150px,190px)_1fr_320px]">
+      <Link
+        href={`/projects/${project.projectId}/issues`}
+        className="group flex min-w-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <span
+          className={cn(
+            "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold",
+            stableTinted(project.key),
+          )}
         >
-          {project.name}
-          <span className="ml-1.5 font-mono text-micro text-muted-foreground">
-            ({project.key})
-          </span>
-        </Link>
-        <span className="font-mono text-micro font-semibold tabular-nums text-foreground">
-          {hours(project.remainingMinutes)}
+          {project.key}
         </span>
-      </div>
-
-      {/* Distribution Track */}
-      <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted/60">
-        <div
-          className="flex h-full rounded-full transition-all duration-300 overflow-hidden"
-          style={{ width: `${percentOfHeaviest}%` }}
-        >
-          {project.segments.map((segment) => {
-            const segPct =
-              project.remainingMinutes === 0
-                ? 0
-                : (segment.minutes / project.remainingMinutes) * 100;
-            if (segPct < MIN_SEGMENT_PERCENT) return null;
-            return (
-              <div
-                key={segment.userId}
-                className={cn("h-full transition-all", STATUS_META[segment.status].dot)}
-                style={{ width: `${segPct}%` }}
-                title={`${segment.name}: ${hours(segment.minutes)}`}
-              />
-            );
-          })}
+        <span className="truncate text-[13px] font-medium text-foreground group-hover:underline">
+          {project.name}
+        </span>
+      </Link>
+      <div
+        className={cn(
+          "h-4 overflow-hidden rounded-full",
+          segments.length === 0 ? "bg-muted" : "bg-surface-sunken",
+        )}
+      >
+        <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${width}%` }}>
+          {segments.map((segment, i) => (
+            <div
+              key={segment.userId}
+              className={cn(
+                "h-full",
+                STATUS_META[segment.status].fill,
+                // A white seam between two people, so two coral segments
+                // read as two people rather than one long bar.
+                i < segments.length - 1 && "border-r-2 border-surface",
+              )}
+              style={{ width: `${(segment.minutes / project.remainingMinutes) * 100}%` }}
+              title={`${segment.name}: ${hours(segment.minutes)}`}
+            />
+          ))}
         </div>
       </div>
-
-      <div className="flex items-center justify-between text-micro text-muted-foreground">
-        <span>
-          {project.people} {project.people === 1 ? "person" : "people"} · {project.openIssues} {project.openIssues === 1 ? "issue" : "issues"}
-        </span>
-        <span>
-          ~{project.weeksPerPerson} wk / person
-        </span>
-      </div>
+      <span className="col-span-2 whitespace-nowrap text-right text-[12px] text-muted-foreground md:col-span-1">
+        <strong className="font-semibold text-foreground">
+          {project.remainingMinutes === 0 ? "no estimate" : hours(project.remainingMinutes)}
+        </strong>
+        {" · "}
+        {plural(project.people, "person", "people")} · {plural(project.openIssues, "issue", "issues")}
+        {project.remainingMinutes > 0 && ` · ~${project.weeksPerPerson.toFixed(1)} wk per person`}
+      </span>
     </li>
   );
 }

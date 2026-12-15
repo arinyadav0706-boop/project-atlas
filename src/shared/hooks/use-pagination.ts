@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { NumberedPaginationProps } from "@/shared/components/ui/data-pagination";
 
 export interface UsePaginationOptions<T> {
@@ -35,9 +35,14 @@ export function usePagination<T>({
   const [currentPage, setCurrentPage] = useState<number>(initialPage);
   const [pageSize, setPageSize] = useState<number>(initialPageSize);
 
-  // When search/filter dependencies change, reset page to 1
+  // When search/filter dependencies change, reset page to 1. Only on a real
+  // change: an effect also runs on mount (twice in Strict Mode), and resetting
+  // there threw `initialPage` away — a deep link to page 3 landed on page 1.
+  const previousDeps = useRef(resetDeps);
   useEffect(() => {
-    setCurrentPage(1);
+    const changed = resetDeps.some((dep, i) => !Object.is(dep, previousDeps.current[i]));
+    previousDeps.current = resetDeps;
+    if (changed) setCurrentPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, resetDeps);
 

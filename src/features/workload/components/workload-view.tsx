@@ -1,25 +1,18 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Activity, BarChart3, Smile, Users } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Card } from "@/shared/components/ui/card";
-import { EmptyState } from "@/shared/components/ui/empty-state";
-import { PageHeader } from "@/shared/components/ui/page-header";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/components/ui/select";
+import { cn } from "@/shared/lib/utils";
 import { WorkloadGrid } from "@/features/workload/components/workload-grid";
 import { CapacityCard } from "@/features/workload/components/capacity-card";
 import { PeopleAtAGlanceCard } from "@/features/workload/components/people-glance-card";
 import { PersonFocusList } from "@/features/workload/components/person-focus-list";
 import { ProjectBalanceCard } from "@/features/workload/components/project-balance-card";
+import { CARD } from "@/features/workload/components/status-meta";
 import { TeamMixCard } from "@/features/workload/components/team-mix-card";
+import { TeamPicker } from "@/features/workload/components/team-picker";
 import {
   EstimateCoverageBanner,
   WorkloadSummary,
@@ -35,6 +28,18 @@ const MODES: { value: ViewMode; label: string }[] = [
   { value: "grid", label: "By week" },
 ];
 
+function Notice({ icon, title, body }: { icon: "group" | "speed"; title: string; body: string }) {
+  return (
+    <div className={cn(CARD, "flex flex-col items-center px-6 py-14 text-center")}>
+      <span className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
+        <MaterialSymbol name={icon} size={28} />
+      </span>
+      <p className="text-[15px] font-semibold text-foreground">{title}</p>
+      <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">{body}</p>
+    </div>
+  );
+}
+
 export function WorkloadView({ initial }: { initial: WorkloadDto }) {
   const [data, setData] = useState<WorkloadDto>(initial);
   const [loading, setLoading] = useState(false);
@@ -49,33 +54,50 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
     }
   }, []);
 
-  // The team is client state on this page but a route parameter on the detail
-  // routes, so every link out carries it. Without that, "View all people" on
-  // Mobile Squad would land on whichever team the server picks by default.
+  // The team is client state here but a route parameter on the detail routes,
+  // so every link out carries it — otherwise "View all people" on Mobile
+  // Squad would land on whichever team the server picks by default.
   const teamQuery = data.selectedTeamId ? `?teamId=${data.selectedTeamId}` : "";
   const peopleHref = `/workload/people${teamQuery}`;
   const personHref = (userId: string) =>
     `/workload/people${teamQuery}${teamQuery ? "&" : "?"}person=${userId}`;
 
+  const hasTeams = data.teams.length > 0;
+
   const header = (
-    <PageHeader
-      icon={<BarChart3 />}
-      title="Workload"
-      subtitle="Unfinished work queued against each person, across every project."
-    />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
+          <MaterialSymbol name="speed" size={22} />
+        </span>
+        <div>
+          <h1 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.01em] text-foreground">
+            Workload
+          </h1>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Unfinished work queued against each person, across every project.
+          </p>
+        </div>
+      </div>
+      {hasTeams && (
+        <div className="flex items-center gap-2.5">
+          {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
+          <TeamPicker teams={data.teams} value={data.selectedTeamId} onChange={selectTeam} />
+          <SegmentedControl label="View" value={mode} options={MODES} onChange={setMode} look="stitch" />
+        </div>
+      )}
+    </div>
   );
 
-  if (data.teams.length === 0) {
+  if (!hasTeams) {
     return (
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4">
         {header}
-        <Card className="mt-6">
-          <EmptyState
-            icon={<Users />}
-            title="You don't manage a team yet"
-            description="An admin can assign you as a team manager, and this page will show that team's load."
-          />
-        </Card>
+        <Notice
+          icon="speed"
+          title="You don't manage a team yet"
+          body="An admin can assign you as a team manager, and this page will show that team's load."
+        />
       </div>
     );
   }
@@ -85,94 +107,61 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
   const hasRoom = rows.filter((r) => r.status === "LIGHT");
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto flex max-w-7xl flex-col gap-4 tabular-nums">
       {header}
+      <WorkloadSummary totals={totals} />
+      <EstimateCoverageBanner totals={totals} teamId={data.selectedTeamId} />
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <div className="w-full sm:w-72">
-          <Select value={data.selectedTeamId ?? undefined} onValueChange={selectTeam}>
-            <SelectTrigger className="w-full" aria-label="Team">
-              <SelectValue placeholder="Choose a team" />
-            </SelectTrigger>
-            <SelectContent>
-              {data.teams.map((team) => (
-                <SelectItem key={team.id} value={team.id}>
-                  {team.name} · {team.memberCount}{" "}
-                  {team.memberCount === 1 ? "person" : "people"}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <SegmentedControl label="View" value={mode} options={MODES} onChange={setMode} />
-        {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
-      </div>
-
-      <div className="mt-5 space-y-5">
-        <WorkloadSummary totals={totals} />
-        <EstimateCoverageBanner totals={totals} />
-
-        {rows.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon={<Users />}
-              title="This team has no members yet"
-              description="Add people to the team in Admin → Teams and their load will appear here."
+      {rows.length === 0 ? (
+        <Notice
+          icon="group"
+          title="This team has no members yet"
+          body="Add people to the team in Admin → Teams and their load will appear here."
+        />
+      ) : mode === "grid" ? (
+        <WorkloadGrid grid={data.grid} workingWeek={data.workingWeek} />
+      ) : (
+        // Left: the shape of the team. Right: the visuals that need width —
+        // a per-person axis, and project bars whose per-person segments are
+        // unreadable at a third of it. `items-start` keeps each card at its
+        // own height.
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_2fr]">
+          <div className="flex flex-col gap-4">
+            <TeamMixCard rows={rows} />
+            <PeopleAtAGlanceCard rows={rows} viewAllHref={peopleHref} />
+          </div>
+          <div className="flex flex-col gap-4">
+            <CapacityCard rows={rows} personHref={personHref} />
+            <ProjectBalanceCard
+              projects={data.projects}
+              viewAllHref={`/workload/projects${teamQuery}`}
             />
-          </Card>
-        ) : mode === "grid" ? (
-          <WorkloadGrid grid={data.grid} workingWeek={data.workingWeek} />
-        ) : (
-          <>
-            {/* Left column is the shape of the team, right column its people.
-                `items-start` keeps every card at its content height instead of
-                stretching it to the tallest in the row. */}
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
-              {/* Narrow column: the four "who" cards, all of them short lists.
-                  Wide column: the two visuals that need horizontal room — the
-                  per-person axis, and project bars whose per-person segments
-                  are unreadable at a third of the width. */}
-              <div className="space-y-5">
-                <TeamMixCard rows={rows} />
-                <PeopleAtAGlanceCard rows={rows} viewAllHref={peopleHref} />
-                <PersonFocusList
-                  status="OVERLOADED"
-                  rows={overloaded}
-                  icon={<Activity />}
-                  emptyText="Nobody is over two weeks queued."
-                  personHref={personHref}
-                  viewAllHref={peopleHref}
-                />
-                <PersonFocusList
-                  status="LIGHT"
-                  rows={hasRoom}
-                  icon={<Smile />}
-                  emptyText="Nobody has spare capacity right now."
-                  personHref={personHref}
-                  viewAllHref={peopleHref}
-                />
-              </div>
-
-              <div className="space-y-5 lg:col-span-2">
-                <CapacityCard rows={rows} />
-                <ProjectBalanceCard
-                  projects={data.projects}
-                  viewAllHref={`/workload/projects${teamQuery}`}
-                />
-              </div>
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+              <PersonFocusList
+                status="OVERLOADED"
+                rows={overloaded}
+                emptyText="Nobody is over two weeks queued."
+                personHref={personHref}
+                viewAllHref={peopleHref}
+              />
+              <PersonFocusList
+                status="LIGHT"
+                rows={hasRoom}
+                emptyText="Nobody has spare capacity right now."
+                personHref={personHref}
+                viewAllHref={peopleHref}
+              />
             </div>
+          </div>
+        </div>
+      )}
 
-            {/* All people used to sit here — seventeen rows that made this page
-                3.1 screens tall and buried the charts. It is /workload/people
-                now. A dashboard should fit the question, not the whole answer. */}
-
-            <p className="text-xs text-muted-foreground">
-              Based on a {data.workingWeek.label}. Two of those weeks queued counts as
-              overloaded. An admin can change it in Admin → Organization.
-            </p>
-          </>
-        )}
-      </div>
+      {rows.length > 0 && (
+        <p className="mt-1 text-[12px] text-muted-foreground">
+          Based on a {data.workingWeek.label}. Two weeks queued counts as overloaded. An admin can
+          change it in Admin → Organization.
+        </p>
+      )}
     </div>
   );
 }

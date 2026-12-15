@@ -42,9 +42,35 @@ test("the overview shows the chosen team's people and switches to By week", asyn
   await expect(page.getByText(`${team.name} · 2 people`).first()).toBeVisible();
   await expect(page.getByText("People", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(String(api.totals.openIssues), { exact: true }).first()).toBeVisible();
+  // "View unestimated" must open this team's issues, not the whole org's (ADR-0073 §1).
+  if (api.totals.unestimated > 0) {
+    await expect(page.getByRole("link", { name: /View unestimated/ })).toHaveAttribute(
+      "href",
+      new RegExp(`teamId=${team.id}&hasEstimate=false&openOnly=true`),
+    );
+  }
 
   await page.getByRole("radio", { name: "By week" }).click();
+  await expect(page.getByRole("heading", { name: "Demand by week" })).toBeVisible();
   await expect(page.getByRole("table").first()).toBeVisible();
+});
+
+test("Project balance lists the team's projects as a table", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const team = await makeTeam(page);
+  const api = (await (await page.request.get(`/api/workload?teamId=${team.id}`)).json()) as {
+    projects: { key: string }[];
+  };
+
+  await page.goto(`/workload/projects?teamId=${team.id}`);
+  await expect(page.getByRole("heading", { name: "Project balance", level: 1 })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(`${team.name} · 2 people`).first()).toBeVisible();
+  if (api.projects.length > 0) {
+    const table = page.getByRole("table", { name: "Project balance" });
+    await expect(table.getByText(api.projects[0]!.key, { exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByText("Nobody on this team has an open issue in any project.")).toBeVisible();
+  }
 });
 
 test("All people lists every member and a person's link opens their row", async ({ page }) => {

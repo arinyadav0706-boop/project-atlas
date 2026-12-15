@@ -124,7 +124,8 @@ Built on the shared design-system primitives (`Card`, `StatTile`, `PageHeader`,
 Home rather than carrying its own look.
 
 **Layout.** Page header, then the summary tiles, then the estimate-coverage
-banner, then a 3-column dashboard grid at `lg` and above:
+banner, then a two-column grid at `lg` and above, the right column twice the
+width of the left:
 
 | | Left column (1 col) | Right column (2 cols) |
 |---|---|---|
@@ -144,7 +145,7 @@ the complete project ranking are their own routes:
 | Route | Holds |
 |---|---|
 | `/workload/people?teamId=&person=` | Every member, grouped by band, with the per-person drill-in (BR-11). `person` deep-links one row open and scrolls to it. |
-| `/workload/projects?teamId=` | Every project the team has open work in, unbounded. |
+| `/workload/projects?teamId=` | Every project the team has open work in, as a table (Stitch 19b): remaining, who carries it, people, issues, weeks per person; 25 a page. |
 
 This replaced an in-page **All people** section that the summary cards scrolled
 to. Seventeen members made the dashboard 3.1 viewport-heights tall — measured,
@@ -172,8 +173,8 @@ not be re-guessed by the detail route. The general rule is in
   page only the viewer's.
 - **Team mix** — a donut of how many people sit in each status band, the team
   size in the hole, and an HTML legend carrying label, count and percentage in
-  aligned columns. The legend is DOM rather than ECharts' own so the three
-  columns line up; the ring is the only part that needs a canvas.
+  aligned columns. The ring is SVG (Stitch 18, ADR-0073), not a chart
+  library: four arcs with round caps need no canvas.
 - **People at a glance** — the four bands as four small tiles, each stating its
   own threshold (`> 2 wk`, `0.5 – 2 wk`, `< 0.5 wk`, `0 issues`). The bands are
   the page's vocabulary, so they are written down rather than left to a legend.
@@ -235,26 +236,28 @@ A **By person / By week** toggle sits beside the team picker. "By person" (the
 list above) stays the default and answers *who is overloaded*; "By week" answers
 *when*. Both render from the same response.
 
-- **Columns** — `Overdue` · four week columns · `Later` · `Unscheduled`.
-  Overdue and Later appear only when they carry something, so the grid reflows
-  rather than showing a permanently empty red column.
+- **Columns** — `Overdue` · four week columns · `Later` · `Unscheduled` ·
+  `Total`, and a **Total** row beneath (Stitch 18b). Overdue and Later appear
+  only when they carry something, so the grid reflows rather than showing a
+  permanently empty column. Overdue cells use the same ramp as the weeks;
+  the header carries the meaning (ADR-0073 §4).
 - **Headers are real dates** — `Aug 3–7`, with "this week" marked. Never
   `+2 wk`: a manager should recognise the week from their own calendar instead
   of counting forward.
 - **Cells show hours *and* percentage.** The hours are the magnitude, the
   percentage of that person's weekly capacity is the pressure, and the
   background is a single-hue opacity ramp of that same percentage. Over 100%
-  additionally gets a ring and destructive-coloured text — never colour alone.
+  additionally gets a coral outline and red figures — never colour alone.
 - **`S` marker** — the cell's effort was placed from the issue's *sprint* dates
-  rather than its own due date (BR-15), with a legend beneath the grid.
+  rather than its own due date (BR-15), explained in the legend above the grid.
 - **Unscheduled shows a plain number, not a percentage** — there is no time
   period for it to be a percentage of.
 - **Sticky first column, horizontal scroll inside the grid's own container**,
   never the page.
 - Rendered as a semantic `<table>`, not an ECharts canvas — see ADR-0035 §7 for
   why this is a deliberate exception to ADR-0036.
-- **Basis footnote** — how the placement works, in one sentence, stating it is
-  demand by due date and not a plan.
+- **Footnote** — "Demand by due date, not a plan." The Unscheduled header
+  says what it holds on hover.
 
 ## 6. Acceptance Criteria
 

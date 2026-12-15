@@ -1,3 +1,5 @@
+import type { IssuePriorityDto, IssueStatusDto } from "@/features/issues/types/issue.types";
+
 // DTOs returned to the client — never the raw Prisma model.
 // Model and rules: docs/02_Modules/21_workload.md (ADR-0034).
 
@@ -140,8 +142,8 @@ export interface WorkloadIssueDto {
   key: string;
   title: string;
   type: string;
-  status: string;
-  priority: string;
+  status: IssueStatusDto;
+  priority: IssuePriorityDto;
   projectId: string;
   projectKey: string;
   projectName: string;

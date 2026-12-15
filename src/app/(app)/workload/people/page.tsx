@@ -5,11 +5,8 @@ import { redirect } from "next/navigation";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { WorkloadService } from "@/features/workload/services/workload.service";
-import { Card } from "@/shared/components/ui/card";
-import { EmptyState } from "@/shared/components/ui/empty-state";
-import { Users } from "lucide-react";
 import { PeopleSection } from "@/features/workload/components/people-section";
-import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
+import { teamLabel } from "@/features/workload/lib/team-label";
 
 // Everyone on the team, with the per-person drill-in (BR-11).
 //
@@ -34,23 +31,11 @@ export default async function WorkloadPeoplePage({
   const backHref = `/workload${data.selectedTeamId ? `?teamId=${data.selectedTeamId}` : ""}`;
 
   return (
-    <WorkloadDetailShell
-      title="All people"
-      subtitle="Everyone on this team, grouped by how much work is queued against them."
-      teamName={team ? `${team.name} · ${team.memberCount} people` : undefined}
+    <PeopleSection
+      rows={data.rows}
+      focusUserId={person}
+      teamName={team ? teamLabel(team) : undefined}
       backHref={backHref}
-    >
-      {data.rows.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<Users />}
-            title="This team has no members yet"
-            description="Add people to the team in Admin → Teams and their load will appear here."
-          />
-        </Card>
-      ) : (
-        <PeopleSection rows={data.rows} focusUserId={person} hideHeader />
-      )}
-    </WorkloadDetailShell>
+    />
   );
 }

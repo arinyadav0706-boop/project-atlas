@@ -1,90 +1,135 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { BarChart3 } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
-import {
-  Chart,
-  capacityBarsHeight,
-  capacityBarsOption,
-  capacityBarsSummary,
-  type CapacityBar,
-  type CapacityReference,
-  type ChartTheme,
-} from "@/shared/components/charts";
+import Link from "next/link";
+import { cn } from "@/shared/lib/utils";
 import { LIGHT_WEEKS, OVERLOADED_WEEKS } from "@/features/workload/lib/capacity";
-import { STATUS_META, rowCaption } from "@/features/workload/components/status-meta";
+import { CARD, STATUS_META, rowCaption } from "@/features/workload/components/status-meta";
 import type { WorkloadRowDto } from "@/features/workload/types/workload.types";
 
-// Every person on one comparable axis.
+// Weeks queued per person (21_workload §5, Stitch 18).
 //
-// The band edges from BR-6 are drawn on the chart, so the colours are explained
-// by the axis rather than only by a legend.
-const CAPACITY_REFERENCES: CapacityReference[] = [
-  { weeks: LIGHT_WEEKS, label: `${LIGHT_WEEKS} wk` },
-  { weeks: OVERLOADED_WEEKS, label: `${OVERLOADED_WEEKS} wk` },
-];
+// Drawn in HTML rather than on a canvas (ADR-0073 §2): each bar carries its own
+// "2.6 wk", and the reader can select a name. One shared zero-based axis, most
+// loaded on top, band colours, and dashed lines at the two band edges — so
+// "how full is this" and "fuller than whom" both have an answer.
+//
+// People with nothing queued are left out, with the count in the header: a
+// third of the rows as empty tracks squashed every real bar. They are still a
+// band in Team mix, a tile in People at a glance and a group on All people.
 
-// The y-axis carries names, not avatars, unlike the mockup. This is a canvas:
-// an avatar there means drawing image-or-initials fallbacks into ECharts rich
-// text, and no seeded user even has an avatar URL. The name is the information;
-// avatars appear in every DOM list on this page, where they are free.
-export function CapacityCard({ rows }: { rows: WorkloadRowDto[] }) {
-  // People with nothing queued are excluded from the plot.
-  //
-  // They were five of seventeen rows on the seeded team, each a name against an
-  // empty track reading "no open work" — a third of the chart's height spent
-  // saying nothing, and every real bar squashed to make room. The count is not
-  // lost: it is a band in Team mix, a tile in People at a glance, and a group in
-  // All people. A chart of queued weeks should plot the people who have some.
-  const queued = useMemo(() => rows.filter((row) => row.openIssues > 0), [rows]);
+/** Below this share of the track, the label sits outside the bar. */
+const INSIDE_MIN = 0.22;
+
+function axisFor(max: number): { top: number; step: number } {
+  const step = max <= 3 ? 0.5 : max <= 6 ? 1 : 2;
+  // Room past the overloaded line, so its dash never sits on the edge.
+  const top = Math.max(Math.ceil(max / step) * step, OVERLOADED_WEEKS + step);
+  return { top, step };
+}
+
+export function CapacityCard({
+  rows,
+  personHref,
+}: {
+  rows: WorkloadRowDto[];
+  personHref: (userId: string) => string;
+}) {
+  const queued = rows
+    .filter((row) => row.openIssues > 0)
+    .sort((a, b) => b.remainingMinutes - a.remainingMinutes || a.name.localeCompare(b.name));
   const idle = rows.length - queued.length;
-
-  // Already most-loaded-first from the service (BR-10); the chart keeps that
-  // order so it reads in the same sequence as All people.
-  const bars: CapacityBar[] = useMemo(
-    () =>
-      queued.map((row) => ({
-        key: row.userId,
-        label: row.name,
-        weeks: row.weeksOfWork,
-        tone: STATUS_META[row.status].tone,
-        caption: rowCaption(row),
-      })),
-    [queued],
-  );
-
-  const buildOption = useCallback(
-    (theme: ChartTheme) => capacityBarsOption(bars, CAPACITY_REFERENCES, theme),
-    [bars],
-  );
+  const { top, step } = axisFor(Math.max(0, ...queued.map((r) => r.weeksOfWork)));
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const at = (weeks: number) => `${(Math.min(weeks, top) / top) * 100}%`;
 
   return (
-    <Card>
-      <CardHeader
-        icon={<BarChart3 />}
-        title="Weeks queued per person"
-        action={
-          idle > 0 && (
-            <span className="text-[12px] text-muted-foreground">
-              {idle} with no open work not shown
-            </span>
-          )
-        }
-      />
-      <CardContent>
-        {bars.length === 0 ? (
-          <p className="py-10 text-center text-[13px] text-muted-foreground">
-            Nobody on this team has open work queued.
-          </p>
-        ) : (
-          <Chart
-            buildOption={buildOption}
-            height={capacityBarsHeight(bars.length)}
-            summary={capacityBarsSummary(bars)}
-          />
+    <section aria-labelledby="weeks-queued" className={cn(CARD, "px-[22px] py-[18px]")}>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 id="weeks-queued" className="text-[15px] font-semibold text-foreground">
+          Weeks queued per person
+        </h2>
+        {idle > 0 && (
+          <span className="text-[12px] text-muted-foreground">
+            {idle} with no open work not shown
+          </span>
         )}
-      </CardContent>
-    </Card>
+      </div>
+
+      {queued.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">Nobody on this team has open work.</p>
+      ) : (
+        <div className="relative flex flex-col gap-3.5">
+          {/* The band edges, over the bar column only. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute bottom-6 left-[122px] right-[142px] top-0 z-[1] max-sm:left-[92px] max-sm:right-0"
+          >
+            <span className="absolute inset-y-0 border-l border-dashed border-solid-green" style={{ left: at(LIGHT_WEEKS) }} />
+            <span className="absolute inset-y-0 border-l border-dashed border-[#E8706E]" style={{ left: at(OVERLOADED_WEEKS) }} />
+          </div>
+
+          <ul className="flex flex-col gap-3.5">
+            {queued.map((row) => {
+              const share = Math.min(row.weeksOfWork, top) / top;
+              const meta = STATUS_META[row.status];
+              const label = `${row.weeksOfWork} wk`;
+              return (
+                <li
+                  key={row.userId}
+                  className="grid grid-cols-[80px_1fr] items-center gap-3 sm:grid-cols-[110px_1fr_130px]"
+                >
+                  <Link
+                    href={personHref(row.userId)}
+                    className="truncate text-[13px] font-medium text-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    {row.name}
+                  </Link>
+                  <div className="relative flex h-[22px] items-center overflow-hidden rounded-full bg-surface-sunken">
+                    <div
+                      className={cn(
+                        "relative z-[2] flex h-full items-center justify-end rounded-full pr-2",
+                        meta.fill,
+                      )}
+                      style={{ width: `${Math.max(share * 100, 2)}%` }}
+                    >
+                      {share >= INSIDE_MIN && (
+                        <span className="text-[11px] font-semibold text-white">{label}</span>
+                      )}
+                    </div>
+                    {share < INSIDE_MIN && (
+                      <span className={cn("relative z-[2] ml-1.5 text-[11px] font-semibold", meta.ink)}>
+                        {label}
+                      </span>
+                    )}
+                    <span className="sr-only">{meta.label}</span>
+                  </div>
+                  <span className="hidden whitespace-nowrap text-right text-[12px] tabular-nums text-muted-foreground sm:block">
+                    {rowCaption(row)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div aria-hidden className="grid grid-cols-[80px_1fr] gap-3 sm:grid-cols-[110px_1fr_130px]">
+            <span />
+            <div className="relative h-4 border-t border-border">
+              {ticks.map((t, i) => (
+                <span
+                  key={t}
+                  className={cn(
+                    "absolute top-1.5 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground",
+                    i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2",
+                  )}
+                  style={{ left: `${(t / top) * 100}%` }}
+                >
+                  {i === ticks.length - 1 ? `${t} wk` : t}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

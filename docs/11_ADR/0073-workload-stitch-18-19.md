@@ -70,9 +70,23 @@ count, collapsible. Within a band, most remaining first, ties by name
 · PRIORITY · REMAINING — with a footer summing it by project ("PL 64h · BA
 40h · 2 unestimated"). 25 people a page; search narrows before paging.
 
-### 4. Project balance (19b), empty and edge states (18c–e, 19c–d)
+### 4. Project balance (19b), By week (18b), empty and edge states
 
-As designed, with the existing rules.
+- **Project balance route (19b)** is a table, not the overview card at full
+  length: PROJECT · REMAINING · WHO CARRIES IT · PEOPLE · ISSUES · WEEKS PER
+  PERSON, a band legend and the "spread, not a forecast" note in a footer,
+  25 a page. Each person's segment names them and their hours on hover and
+  on focus. Bars share one scale across pages.
+- **By week (18b)** sits in a "Demand by week" card with its legend at the
+  top right. Cells are one blue ramp of percent-of-week; over 100% adds a
+  coral outline and red figures. A **Total** column and a **Total** row are
+  added; they are sums of what the cells already show, so BR-14 still holds.
+  **Overdue cells take the same blue ramp as the weeks** — the column header
+  says Overdue, and over 100% still turns red. Before, overdue had its own
+  red tint (03_Data_Visualisation §6 "overdue → danger"); Stitch 18b drops
+  that, and the screen wins (backlog UI-65 d).
+- **Empty and edge states (18c–e, 19c–d)** as designed, with the existing
+  rules.
 
 ## Consequences
 
@@ -80,7 +94,9 @@ As designed, with the existing rules.
   query string, the where builder, the chip list and openapi.
 - A saved view can now hold a `teamId`. A deleted team's id simply matches
   nobody.
-- The canvas chart for weeks queued goes; the donut stays on ECharts.
+- No canvas is left on the page: weeks queued is HTML, and the Team mix
+  donut is an SVG ring (round caps, a gap between bands), so it can match
+  Stitch's stroke exactly.
 
 ## Alternatives considered
 

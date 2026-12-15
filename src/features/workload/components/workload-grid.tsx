@@ -1,105 +1,98 @@
-"use client";
-
-import { cn } from "@/shared/lib/utils";
-import { UserAvatar } from "@/shared/components/ui/avatar";
 import { formatDuration } from "@/features/time-tracking/lib/duration";
+import { initialsOf, stableTinted } from "@/shared/lib/stable-colour";
+import { cn } from "@/shared/lib/utils";
 import { formatCapacityPercent } from "@/features/workload/lib/capacity";
+import { CARD } from "@/features/workload/components/status-meta";
 import type {
   WorkingWeekDto,
   WorkloadGridCellDto,
   WorkloadGridDto,
+  WorkloadGridRowDto,
 } from "@/features/workload/types/workload.types";
 
-// The people × weeks grid (ADR-0035).
+// The people × weeks grid (ADR-0035), restyled to Stitch 18b.
 //
-// A DOM table rather than an ECharts canvas, deliberately: the values must not
-// live only in a tooltip, the first column must stick, and the whole thing has
-// to survive a screen reader — none of which a canvas gives us. ADR-0035 §7
-// records the exception to ADR-0036.
+// A DOM table rather than a canvas, deliberately: the values must not live
+// only in a tooltip, the first column must stick, and the whole thing has to
+// survive a screen reader. ADR-0035 §7 records the exception to ADR-0036.
 
-// Overdue is its own meaning, not just "more work": §6 of the visualisation
-// doc maps overdue to `destructive`, the same token as over-capacity. Tinting
-// it with the ordinary accent ramp would let a red column header sit above
-// cells that read as routine.
-type CellTone = "scheduled" | "overdue";
-
-// A single hue's opacity ramp, never a rainbow (03_Data_Visualisation.md §6):
-// a rainbow invents categories that do not exist in a continuous quantity.
-// Written as literal class strings so Tailwind's scanner keeps them.
-function cellTone(percent: number, minutes: number, tone: CellTone): string {
-  if (minutes === 0) return "";
-  if (tone === "overdue") {
-    const ring = "ring-1 ring-inset ring-destructive/40";
-    if (percent > 75) return `bg-destructive/30 ${ring}`;
-    if (percent > 50) return `bg-destructive/25 ${ring}`;
-    if (percent > 25) return `bg-destructive/20 ${ring}`;
-    return `bg-destructive/15 ${ring}`;
-  }
-  // Over capacity gets a full-strength ring as well as the tint, so the signal
-  // survives for a reader who cannot separate the two hues.
-  if (percent > 100) return "bg-destructive/15 ring-1 ring-inset ring-destructive";
-  if (percent > 75) return "bg-accent/50";
-  if (percent > 50) return "bg-accent/35";
-  if (percent > 25) return "bg-accent/20";
-  return "bg-accent/10";
+// One hue's opacity ramp, never a rainbow (03_Data_Visualisation.md §6): a
+// rainbow invents categories a continuous quantity doesn't have. Literal class
+// strings so Tailwind's scanner keeps them.
+function ramp(percent: number): string {
+  if (percent > 100) return "bg-cat-blue/[0.32]";
+  if (percent > 75) return "bg-cat-blue/[0.28]";
+  if (percent > 50) return "bg-cat-blue/[0.24]";
+  if (percent > 25) return "bg-cat-blue/[0.18]";
+  if (percent > 10) return "bg-cat-blue/[0.12]";
+  return "bg-cat-blue/[0.08]";
 }
 
-function Cell({
-  cell,
-  label,
-  tone = "scheduled",
-}: {
-  cell: WorkloadGridCellDto;
-  label: string;
-  tone?: CellTone;
-}) {
-  if (cell.minutes === 0) {
-    return (
-      <td className="px-2 py-2 text-center text-xs text-muted-foreground/50">
-        <span className="sr-only">{label}: nothing</span>
-        <span aria-hidden>—</span>
-      </td>
-    );
-  }
-
+function Dash({ label }: { label: string }) {
   return (
-    <td className="p-1">
+    <td className="text-center text-[13px] text-hint">
+      <span className="sr-only">{label}: nothing</span>
+      <span aria-hidden>—</span>
+    </td>
+  );
+}
+
+function SprintBadge({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-3.5 items-center justify-center rounded border border-border-strong bg-surface text-[9px] font-bold text-foreground-soft",
+        className,
+      )}
+    >
+      S
+    </span>
+  );
+}
+
+function Cell({ cell, label }: { cell: WorkloadGridCellDto; label: string }) {
+  if (cell.minutes === 0) return <Dash label={label} />;
+  const over = cell.percentOfCapacity > 100;
+  return (
+    <td className="p-1.5">
       <div
         className={cn(
-          "rounded px-2 py-1.5 text-center",
-          cellTone(cell.percentOfCapacity, cell.minutes, tone),
+          "relative flex h-11 flex-col items-center justify-center rounded-[10px]",
+          ramp(cell.percentOfCapacity),
+          // The outline carries "over capacity" for a reader who can't
+          // separate the hues; the red figures say it again in words.
+          over && "border-2 border-[#E8706E]",
         )}
       >
         <span className="sr-only">
           {label}: {formatDuration(cell.minutes)},{" "}
           {formatCapacityPercent(cell.minutes, cell.percentOfCapacity)} of a week
-          {cell.inferred ? ", inferred from the sprint" : ""}
-          {cell.percentOfCapacity > 100 ? ", over capacity" : ""}
+          {cell.inferred ? ", placed from sprint dates" : ""}
+          {over ? ", over capacity" : ""}
         </span>
-        <div aria-hidden className="text-sm font-medium leading-tight text-foreground">
-          {formatDuration(cell.minutes)}
-          {/* Provenance, straight from Jira: a number placed from sprint dates
-              rather than the issue's own is visibly a guess. */}
-          {cell.inferred && (
-            <span className="ml-0.5 align-super text-micro font-semibold text-muted-foreground">
-              S
-            </span>
-          )}
-        </div>
-        <div
+        {/* Provenance, straight from Jira: a number placed from sprint dates
+            rather than the issue's own is visibly a guess. */}
+        {cell.inferred && <SprintBadge className="absolute right-1 top-1" />}
+        <span
           aria-hidden
-          className={cn(
-            "text-micro leading-tight",
-            tone === "overdue" || cell.percentOfCapacity > 100
-              ? "font-medium text-destructive"
-              : "text-muted-foreground",
-          )}
+          className={cn("text-[13px] font-bold leading-[1.2]", over ? "text-danger-ink" : "text-foreground")}
+        >
+          {formatDuration(cell.minutes)}
+        </span>
+        <span
+          aria-hidden
+          className={cn("text-[11px]", over ? "font-semibold text-danger-ink" : "text-foreground-soft")}
         >
           {formatCapacityPercent(cell.minutes, cell.percentOfCapacity)}
-        </div>
+        </span>
       </div>
     </td>
   );
+}
+
+function hoursOrDash(minutes: number): string {
+  return minutes === 0 ? "—" : formatDuration(minutes);
 }
 
 export function WorkloadGrid({
@@ -109,79 +102,89 @@ export function WorkloadGrid({
   grid: WorkloadGridDto;
   workingWeek: WorkingWeekDto;
 }) {
-  if (grid.rows.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-        This team has no members yet.
-      </p>
-    );
-  }
-
-  const headCell = "px-2 py-2 text-center text-xs font-medium text-muted-foreground";
+  const sum = (pick: (row: WorkloadGridRowDto) => number) =>
+    grid.rows.reduce((total, row) => total + pick(row), 0);
+  const head = "px-1.5 text-center";
 
   return (
-    <div>
-      {/* Wide content scrolls inside its own container, never the page
-          (03_Data_Visualisation.md §4 rule 8). `relative` is load-bearing: the
-          screen-reader labels below are `sr-only`, which is `position:absolute`,
-          and without a positioned ancestor they anchor to the document and drag
-          ITS scroll width out to the table's full width — the page then scrolls
-          sideways on a phone even though this container is doing its job. */}
-      <div className="relative overflow-x-auto rounded-lg border border-border bg-background">
-        <table className="w-full min-w-[44rem] border-collapse">
+    <section aria-labelledby="demand-by-week" className={cn(CARD, "px-6 pb-5 pt-[22px]")}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="demand-by-week" className="text-[17px] font-semibold text-foreground">
+          Demand by week
+        </h2>
+        <div className="flex flex-wrap items-center gap-4 text-[12px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded border-2 border-[#E8706E] bg-[color-mix(in_srgb,#E8706E_8%,transparent)]" />
+            over 100% of a {formatDuration(workingWeek.weeklyMinutes)} week
+          </span>
+          {grid.hasInferred && (
+            <span className="flex items-center gap-1.5">
+              <SprintBadge className="size-[15px] text-[10px]" />
+              placed from sprint dates
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Wide content scrolls inside its own box, never the page (§4 rule 8).
+          `relative` is load-bearing: the sr-only labels are absolutely
+          positioned and would otherwise widen the document on a phone. */}
+      <div className="relative overflow-x-auto">
+        <table className="w-full min-w-[56rem] table-fixed border-collapse">
           <caption className="sr-only">
-            Remaining work per person by week, placed by due date. Based on a{" "}
-            {workingWeek.label}.
+            Remaining work per person by week, placed by due date. Based on a {workingWeek.label}.
           </caption>
           <thead>
-            <tr className="border-b border-border">
-              <th
-                scope="col"
-                className="sticky left-0 z-10 bg-background px-4 py-2 text-left text-xs font-medium text-muted-foreground"
-              >
+            <tr className="h-10 border-y border-border bg-surface-sunken text-[12px] font-semibold uppercase text-muted-foreground">
+              <th scope="col" className="sticky left-0 z-10 w-[180px] bg-surface-sunken px-3 text-left">
                 Person
               </th>
               {grid.hasOverdue && (
-                <th scope="col" className={cn(headCell, "text-destructive")}>
+                <th scope="col" className={head}>
                   Overdue
                 </th>
               )}
               {grid.weeks.map((w) => (
-                <th key={w.start} scope="col" className={headCell}>
-                  <span className={cn(w.isCurrent && "text-foreground")}>{w.label}</span>
+                <th key={w.start} scope="col" className={cn(head, "py-1")}>
+                  <div>{w.label}</div>
                   {w.isCurrent && (
-                    <span className="block text-micro font-normal text-muted-foreground">
+                    <div className="mt-0.5 inline-block rounded-full bg-accent-tint px-1.5 py-px text-[10px] font-semibold normal-case text-accent">
                       this week
-                    </span>
+                    </div>
                   )}
                 </th>
               ))}
               {grid.hasLater && (
-                <th scope="col" className={headCell}>
+                <th scope="col" className={head}>
                   Later
                 </th>
               )}
-              <th scope="col" className={headCell}>
+              <th scope="col" className={head} title="Open work with no due date and no sprint">
                 Unscheduled
+              </th>
+              <th scope="col" className="w-[84px] px-3 text-right">
+                Total
               </th>
             </tr>
           </thead>
           <tbody>
             {grid.rows.map((row) => (
-              <tr key={row.userId} className="border-b border-border last:border-0">
-                <th
-                  scope="row"
-                  className="sticky left-0 z-10 bg-background px-4 py-2 text-left font-normal"
-                >
-                  <span className="flex items-center gap-2">
-                    <UserAvatar name={row.name} src={row.avatarUrl} className="size-6" />
-                    <span className="truncate text-sm text-foreground">{row.name}</span>
+              <tr key={row.userId} className="h-16 border-b border-muted">
+                <th scope="row" className="sticky left-0 z-10 bg-surface px-3 text-left font-normal">
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold",
+                        stableTinted(row.name),
+                      )}
+                    >
+                      {initialsOf(row.name)}
+                    </span>
+                    <span className="truncate text-[13px] font-medium text-foreground">{row.name}</span>
                   </span>
                 </th>
-
-                {grid.hasOverdue && (
-                  <Cell cell={row.overdue} label={`${row.name}, overdue`} tone="overdue" />
-                )}
+                {grid.hasOverdue && <Cell cell={row.overdue} label={`${row.name}, overdue`} />}
                 {row.weeks.map((cell, i) => (
                   <Cell
                     key={grid.weeks[i]!.start}
@@ -190,41 +193,43 @@ export function WorkloadGrid({
                   />
                 ))}
                 {grid.hasLater && <Cell cell={row.later} label={`${row.name}, later`} />}
-
-                {/* Undated work has no time period to be a percentage of, so it
+                {/* Undated work has no period to be a percentage of, so it
                     stays a plain number rather than implying a rate. */}
-                <td className="px-2 py-2 text-center text-sm">
-                  {row.unscheduledMinutes === 0 ? (
-                    <span className="text-xs text-muted-foreground/50">—</span>
-                  ) : (
-                    <span className="text-muted-foreground">
+                {row.unscheduledMinutes === 0 ? (
+                  <Dash label={`${row.name}, unscheduled`} />
+                ) : (
+                  <td className="p-1.5">
+                    <div className="flex h-11 items-center justify-center rounded-[10px] bg-muted text-[13px] font-bold text-foreground">
                       {formatDuration(row.unscheduledMinutes)}
-                    </span>
-                  )}
+                    </div>
+                  </td>
+                )}
+                <td className="px-3 text-right text-[13px] font-bold text-foreground">
+                  {hoursOrDash(row.totalMinutes)}
                 </td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr className="h-14 bg-surface-sunken text-[13px] font-bold text-foreground">
+              <th scope="row" className="sticky left-0 z-10 bg-surface-sunken px-3 text-left">
+                Total
+              </th>
+              {grid.hasOverdue && <td className="text-center">{hoursOrDash(sum((r) => r.overdue.minutes))}</td>}
+              {grid.weeks.map((w, i) => (
+                <td key={w.start} className="text-center">
+                  {hoursOrDash(sum((r) => r.weeks[i]?.minutes ?? 0))}
+                </td>
+              ))}
+              {grid.hasLater && <td className="text-center">{hoursOrDash(sum((r) => r.later.minutes))}</td>}
+              <td className="text-center">{hoursOrDash(sum((r) => r.unscheduledMinutes))}</td>
+              <td className="px-3 text-right">{hoursOrDash(sum((r) => r.totalMinutes))}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
-      <div className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground">
-        <p>
-          Work is placed by <strong className="font-medium">due date</strong>, spread across the
-          working days up to it — this shows demand by deadline, not a plan of who does what when.
-          Percentages are of a {workingWeek.label}.
-        </p>
-        {grid.hasInferred && (
-          <p>
-            <span className="font-semibold">S</span> — no due date on the issue, so the dates come
-            from its sprint.
-          </p>
-        )}
-        <p>
-          <span className="font-medium text-foreground">Unscheduled</span> is work carrying no due
-          date and no sprint. It is real work with no place in the calendar yet.
-        </p>
-      </div>
-    </div>
+      <p className="mt-4 text-[13px] text-muted-foreground">Demand by due date, not a plan.</p>
+    </section>
   );
 }

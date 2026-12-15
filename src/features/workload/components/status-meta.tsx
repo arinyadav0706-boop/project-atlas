@@ -26,6 +26,14 @@ export const STATUS_META: Record<
     chip: string;
     /** Tinted icon chip on the People-at-a-glance tiles. */
     tile: string;
+    /** Stitch 18's band fill — chart bars, project segments, the donut. */
+    fill: string;
+    /** The same colour as an SVG stroke. */
+    stroke: string;
+    /** "2.6 wk" when it sits beside a short bar rather than inside it. */
+    ink: string;
+    /** The initials disc in the Overloaded / Has room lists. */
+    avatar: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
@@ -33,41 +41,60 @@ export const STATUS_META: Record<
     label: "Overloaded",
     band: `> ${OVERLOADED_WEEKS} wk`,
     tone: "danger",
-    dot: "bg-destructive",
-    chip: "bg-destructive/10 text-destructive",
+    dot: "bg-[#E8706E]",
+    chip: "bg-[color-mix(in_srgb,#E8706E_14%,transparent)] text-danger-ink",
     tile: "bg-destructive/10 text-destructive",
+    fill: "bg-[#E8706E]",
+    stroke: "stroke-[#E8706E]",
+    ink: "text-danger-ink",
+    avatar: "bg-[color-mix(in_srgb,#E8706E_16%,transparent)] text-danger-ink",
     icon: Activity,
   },
   BALANCED: {
     label: "Balanced",
     band: `${LIGHT_WEEKS} – ${OVERLOADED_WEEKS} wk`,
     tone: "accent",
-    dot: "bg-accent",
-    chip: "bg-accent/10 text-accent",
+    dot: "bg-solid-blue",
+    chip: "bg-cat-blue-tint text-cat-blue-ink",
     tile: "bg-accent/10 text-accent",
+    fill: "bg-solid-blue",
+    stroke: "stroke-solid-blue",
+    ink: "text-cat-blue-ink",
+    avatar: "bg-cat-blue-tint text-cat-blue-ink",
     icon: Scale,
   },
   LIGHT: {
     label: "Has room",
     band: `< ${LIGHT_WEEKS} wk`,
     tone: "success",
-    dot: "bg-success",
+    dot: "bg-solid-green",
     chip: "bg-success-tint text-success-ink",
     tile: "bg-success-tint text-success-ink",
+    fill: "bg-solid-green",
+    stroke: "stroke-solid-green",
+    ink: "text-success-ink",
+    avatar: "bg-success-tint text-success-ink",
     icon: Smile,
   },
   IDLE: {
     label: "No open work",
     band: "0 issues",
     tone: "neutral",
-    dot: "bg-muted-foreground/40",
+    dot: "bg-border-strong",
     chip: "bg-muted text-muted-foreground",
     tile: "bg-muted text-muted-foreground",
+    fill: "bg-border-strong",
+    stroke: "stroke-border-strong",
+    ink: "text-muted-foreground",
+    avatar: "bg-muted text-muted-foreground",
     icon: Coffee,
   },
 };
 
 // Most urgent first — the whole point of the page is spotting the top group.
+/** Stitch 18's card: white, 14px corners, a hairline and the faintest shadow. */
+export const CARD = "rounded-[14px] border border-border bg-surface shadow-card";
+
 export const SECTION_ORDER: WorkloadStatus[] = ["OVERLOADED", "BALANCED", "LIGHT", "IDLE"];
 
 /** Zero remaining effort is a dash, not "0m": there is nothing queued to read. */

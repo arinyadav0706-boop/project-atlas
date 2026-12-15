@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { WorkloadService } from "@/features/workload/services/workload.service";
-import { ProjectBalanceCard } from "@/features/workload/components/project-balance-card";
+import { ProjectBalanceTable } from "@/features/workload/components/project-balance-table";
+import { teamLabel } from "@/features/workload/lib/team-label";
 import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
 
 // Every project this team has open work in — the complete list the dashboard
@@ -30,14 +31,13 @@ export default async function WorkloadProjectsPage({
 
   return (
     <WorkloadDetailShell
+      icon="layers"
       title="Project balance"
-      subtitle="Where this team's unfinished work sits, heaviest project first."
-      teamName={team ? `${team.name} · ${team.memberCount} people` : undefined}
+      subtitle="Every project the team has open work in, most remaining first."
+      teamName={team ? teamLabel(team) : undefined}
       backHref={backHref}
     >
-      {/* No viewAllHref: this IS the full list, so the card renders every row
-          and drops the link rather than pointing at itself. */}
-      <ProjectBalanceCard projects={data.projects} />
+      <ProjectBalanceTable projects={data.projects} />
     </WorkloadDetailShell>
   );
 }

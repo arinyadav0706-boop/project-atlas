@@ -1,22 +1,26 @@
-"use client";
-
 import Link from "next/link";
-import { ArrowRight, Gauge } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
 import { cn } from "@/shared/lib/utils";
+import { LIGHT_WEEKS, OVERLOADED_WEEKS } from "@/features/workload/lib/capacity";
 import {
+  CARD,
   SECTION_ORDER,
   STATUS_META,
   countByStatus,
 } from "@/features/workload/components/status-meta";
-import type { WorkloadRowDto } from "@/features/workload/types/workload.types";
+import type { WorkloadRowDto, WorkloadStatus } from "@/features/workload/types/workload.types";
 
-// The four bands as four tiles, each stating its own threshold.
-//
-// The Team mix donut answers "what shape is this team"; this answers "where are
-// the lines". Writing `> 2 wk` on the tile is the difference between a colour a
-// reader has to decode and a rule they can check — and BR-6's bands are the
-// vocabulary the entire page uses.
+// The four bands as four tiles, each stating its own threshold (Stitch 18).
+// The bands are the page's vocabulary, so they are written down rather than
+// left to a legend — a number with its rule beside it is one a reader can
+// check. Each tile opens All people, where that band is a group.
+
+const THRESHOLD: Record<WorkloadStatus, string> = {
+  OVERLOADED: `> ${OVERLOADED_WEEKS} weeks`,
+  BALANCED: `${LIGHT_WEEKS}–${OVERLOADED_WEEKS} weeks`,
+  LIGHT: `< ${LIGHT_WEEKS} week`,
+  IDLE: "no open issues",
+};
+
 export function PeopleAtAGlanceCard({
   rows,
   viewAllHref,
@@ -25,55 +29,32 @@ export function PeopleAtAGlanceCard({
   viewAllHref: string;
 }) {
   return (
-    <Card>
-      <CardHeader icon={<Gauge />} title="People at a glance" />
-      <CardContent>
-        {/* One row of four, as the mockup has it. The labels used to wrap —
-            "No open work" broke onto three lines while "Balanced" stayed on
-            one, giving four tiles three different heights — so the type is
-            sized to the column instead: nowrap at 11px clears the ~84px a
-            quarter-column leaves after padding, with the longest label
-            ("No open work") the one that has to fit. */}
-        <div className="grid grid-cols-4 gap-2">
-          {SECTION_ORDER.map((status) => {
-            const meta = STATUS_META[status];
-            const Icon = meta.icon;
-            return (
-              <div
-                key={status}
-                className="rounded-lg border border-border/70 bg-surface-sunken/40 px-2.5 py-2"
+    <section aria-labelledby="people-glance" className={cn(CARD, "px-5 py-[18px]")}>
+      <h2 id="people-glance" className="mb-3.5 text-[15px] font-semibold text-foreground">
+        People at a glance
+      </h2>
+      <ul className="grid grid-cols-2 gap-2.5">
+        {SECTION_ORDER.map((status) => {
+          const meta = STATUS_META[status];
+          return (
+            <li key={status}>
+              <Link
+                href={viewAllHref}
+                className="block rounded-[10px] border border-border px-3 py-2.5 transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <span
-                  className={cn(
-                    "flex h-6 w-6 items-center justify-center rounded-md",
-                    meta.tile,
-                  )}
-                  aria-hidden
-                >
-                  <Icon className="h-3 w-3" />
+                <span className="mb-1 flex items-center gap-1.5">
+                  <span className={cn("size-2 rounded-full", meta.dot)} aria-hidden />
+                  <span className="text-[16px] font-bold tabular-nums text-foreground">
+                    {countByStatus(rows, status)}
+                  </span>
                 </span>
-                <p className="mt-1.5 text-lg font-semibold leading-none tracking-tight text-foreground">
-                  {countByStatus(rows, status)}
-                </p>
-                <p className="mt-1 whitespace-nowrap text-micro font-medium leading-tight tracking-tight text-foreground">
-                  {meta.label}
-                </p>
-                <p className="mt-0.5 whitespace-nowrap text-micro leading-tight text-muted-foreground">
-                  {meta.band}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-
-        <Link
-          href={viewAllHref}
-          className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          View all people
-          <ArrowRight className="h-3 w-3" />
-        </Link>
-      </CardContent>
-    </Card>
+                <span className="block text-[12px] font-semibold text-foreground-soft">{meta.label}</span>
+                <span className="block text-[11px] text-muted-foreground">{THRESHOLD[status]}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

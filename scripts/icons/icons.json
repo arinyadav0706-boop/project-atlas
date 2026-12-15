@@ -106,5 +106,8 @@
  "tag",
  "bar_chart",
  "format_list_bulleted",
- "grid_view:fill=1"
+ "grid_view:fill=1",
+ "expand_more",
+ "list_alt",
+ "layers"
 ]
