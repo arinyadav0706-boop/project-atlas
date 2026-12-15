@@ -5,6 +5,7 @@ import type {
   CycleTimeData,
   StatusBreakdownData,
   VelocityData,
+  WorkFlowData,
 } from "@/features/reports/types/report.types";
 
 vi.mock("@/features/projects/services/project.service", () => ({
@@ -18,6 +19,11 @@ vi.mock("@/features/reports/repositories/report.repository", () => ({
     burndownSprints: vi.fn(),
     sprintCohort: vi.fn(),
     statusHistory: vi.fn(),
+    nextPlannedSprint: vi.fn(),
+    sprintIssueCount: vi.fn(),
+    activeSprint: vi.fn(),
+    sprintInProject: vi.fn(),
+    workFlowRows: vi.fn(),
   },
 }));
 
@@ -50,6 +56,7 @@ it("lists the registered reports", async () => {
     "burndown",
     "status-breakdown",
     "cycle-time",
+    "work-flow",
   ]);
 });
 
@@ -128,11 +135,87 @@ function burndown(result: Awaited<ReturnType<typeof ReportService.runReport>>) {
 
 it("burndown: says so plainly when no sprint has ever run", async () => {
   repo.burndownSprints.mockResolvedValue([] as never);
+  repo.nextPlannedSprint.mockResolvedValue(null as never);
 
   const data = burndown(await ReportService.runReport(actor, "p-1", "burndown"));
   expect(data.series).toBeNull();
   expect(data.reason).toMatch(/no sprint has run/i);
+  expect(data.reasonCode).toBe("NO_SPRINT");
   expect(repo.sprintCohort).not.toHaveBeenCalled();
+});
+
+it("burndown: before any sprint has run, names the next planned one (16b)", async () => {
+  repo.burndownSprints.mockResolvedValue([] as never);
+  repo.nextPlannedSprint.mockResolvedValue(
+    sprint({ id: "s-9", name: "Sprint 1", status: "PLANNED", startDate: new Date("2026-12-07T00:00:00.000Z"), endDate: new Date("2026-12-18T00:00:00.000Z") }) as never,
+  );
+  repo.sprintIssueCount.mockResolvedValue(18 as never);
+
+  const data = burndown(await ReportService.runReport(actor, "p-1", "burndown"));
+  expect(data.series).toBeNull();
+  expect(data.reasonCode).toBe("NOT_STARTED");
+  expect(data.selectedSprintId).toBe("s-9");
+  expect(data.sprintStatus).toBe("PLANNED");
+  expect(data.startDate).toBe("2026-12-07");
+  expect(data.endDate).toBe("2026-12-18");
+  expect(data.issueCount).toBe(18);
+  expect(data.sprints.map((s) => s.id)).toEqual(["s-9"]);
+});
+
+it("burndown: a planned sprint without dates says NO_DATES", async () => {
+  repo.burndownSprints.mockResolvedValue([] as never);
+  repo.nextPlannedSprint.mockResolvedValue(
+    sprint({ id: "s-9", status: "PLANNED", startDate: null, endDate: null }) as never,
+  );
+  repo.sprintIssueCount.mockResolvedValue(0 as never);
+
+  const data = burndown(await ReportService.runReport(actor, "p-1", "burndown"));
+  expect(data.reasonCode).toBe("NO_DATES");
+  expect(data.startDate).toBeNull();
+});
+
+it("burndown: returns the sprint's dates with the series", async () => {
+  repo.burndownSprints.mockResolvedValue([sprint()] as never);
+  repo.sprintCohort.mockResolvedValue([] as never);
+  repo.statusHistory.mockResolvedValue([] as never);
+
+  const data = burndown(await ReportService.runReport(actor, "p-1", "burndown"));
+  expect(data.startDate).toBe("2026-08-03");
+  expect(data.endDate).toBe("2026-08-07");
+  expect(data.sprintStatus).toBe(sprint().status);
+});
+
+it("work-flow: scopes to a sprint in the project and offers the active one", async () => {
+  repo.activeSprint.mockResolvedValue({ id: "s-1", name: "Sprint 24" } as never);
+  repo.sprintInProject.mockResolvedValue({ id: "s-1", name: "Sprint 24" } as never);
+  repo.workFlowRows.mockResolvedValue([
+    { type: "BUG", stage: "IN_PROGRESS", sentBack: true, leftTodo: true, tracked: true, count: 2 },
+    { type: "STORY", stage: "TODO", sentBack: false, leftTodo: false, tracked: false, count: 3 },
+  ] as never);
+
+  const result = await ReportService.runReport(actor, "p-1", "work-flow", { sprintId: "s-1" });
+  expect(result.chartType).toBe("sankey");
+  const data = result.data as WorkFlowData;
+  expect(repo.workFlowRows).toHaveBeenCalledWith("p-1", "s-1");
+  expect(data.sprint).toEqual({ id: "s-1", name: "Sprint 24" });
+  expect(data.activeSprint).toEqual({ id: "s-1", name: "Sprint 24" });
+  expect(data.total).toBe(5);
+  expect(data.flows).toEqual([
+    { type: "STORY", path: "NOT_STARTED", stage: "TODO", count: 3 },
+    { type: "BUG", path: "SENT_BACK", stage: "IN_PROGRESS", count: 2 },
+  ]);
+});
+
+it("work-flow: a sprint outside the project falls back to every live issue", async () => {
+  repo.activeSprint.mockResolvedValue(null as never);
+  repo.sprintInProject.mockResolvedValue(null as never);
+  repo.workFlowRows.mockResolvedValue([] as never);
+
+  const data = (await ReportService.runReport(actor, "p-1", "work-flow", { sprintId: "x" }))
+    .data as WorkFlowData;
+  expect(repo.workFlowRows).toHaveBeenCalledWith("p-1", null);
+  expect(data.sprint).toBeNull();
+  expect(data.total).toBe(0);
 });
 
 it("burndown: defaults to the first sprint offered and to points", async () => {

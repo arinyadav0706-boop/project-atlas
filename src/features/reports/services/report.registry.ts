@@ -1,7 +1,9 @@
 import { ReportRepository } from "@/features/reports/repositories/report.repository";
-import { buildBurndown, type BurndownUnit } from "@/features/reports/lib/burndown";
+import { buildBurndown, drawnPoints, type BurndownUnit } from "@/features/reports/lib/burndown";
+import { buildWorkFlow } from "@/features/reports/lib/work-flow";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import type {
+  BurndownReasonCode,
   ReportCategory,
   ReportChartType,
   ReportMetaDto,
@@ -123,6 +125,18 @@ const cycleTime: ReportDefinition = {
 
 const BURNDOWN_UNITS: BurndownUnit[] = ["points", "issues", "hours"];
 
+function isoDate(date: Date | null | undefined): string | null {
+  return date ? date.toISOString().slice(0, 10) : null;
+}
+
+interface BurndownSprintRow {
+  id: string;
+  name: string;
+  status: string;
+  startDate: Date | null;
+  endDate: Date | null;
+}
+
 const burndown: ReportDefinition = {
   id: "burndown",
   name: "Sprint burndown",
@@ -136,32 +150,64 @@ const burndown: ReportDefinition = {
       ? (params.unit as BurndownUnit)
       : "points";
 
-    const sprints = await ReportRepository.burndownSprints(projectId);
-    const options = sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }));
+    const sprints: BurndownSprintRow[] = await ReportRepository.burndownSprints(projectId);
+    const optionsOf = (rows: BurndownSprintRow[]) =>
+      rows.map((s) => ({ id: s.id, name: s.name, status: s.status }));
 
-    const empty = (reason: string, selected: (typeof sprints)[number] | null = null) =>
+    const empty = (
+      reason: string,
+      reasonCode: BurndownReasonCode,
+      selected: BurndownSprintRow | null = null,
+      issueCount = 0,
+      options = optionsOf(sprints),
+    ) =>
       envelope(burndown, {
         unit,
         sprints: options,
         selectedSprintId: selected?.id ?? null,
         sprintName: selected?.name ?? null,
+        sprintStatus: selected?.status ?? null,
+        startDate: isoDate(selected?.startDate),
+        endDate: isoDate(selected?.endDate),
         series: null,
         reason,
-        issueCount: 0,
+        reasonCode,
+        issueCount,
         unsized: 0,
         untrackedDone: 0,
         flatReason: null,
       });
 
     if (sprints.length === 0) {
-      return empty("No sprint has run yet — a burndown needs a started sprint with dates.");
+      // Nothing has run: name the sprint that is about to (Stitch 16b).
+      const next = await ReportRepository.nextPlannedSprint(projectId);
+      if (!next) {
+        return empty("No sprint has run yet — a burndown needs a started sprint with dates.", "NO_SPRINT");
+      }
+      const count = await ReportRepository.sprintIssueCount(next.id);
+      if (!next.startDate || !next.endDate) {
+        return empty(
+          `${next.name} has no dates yet — the burndown begins once it has a start date.`,
+          "NO_DATES",
+          next,
+          count,
+          optionsOf([next]),
+        );
+      }
+      return empty(
+        `${next.name} hasn't started — the burndown begins on its start date.`,
+        "NOT_STARTED",
+        next,
+        count,
+        optionsOf([next]),
+      );
     }
 
     // An unknown or out-of-project id falls back rather than 404s: this is a
     // chart parameter, not a resource lookup.
     const sprint = sprints.find((s) => s.id === params.sprintId) ?? sprints[0]!;
     if (!sprint.startDate || !sprint.endDate) {
-      return empty("This sprint has no start and end date, so there is nothing to plot.", sprint);
+      return empty("This sprint has no start and end date, so there is nothing to plot.", "NO_DATES", sprint);
     }
 
     const cohort = await ReportRepository.sprintCohort(sprint.id);
@@ -180,17 +226,21 @@ const burndown: ReportDefinition = {
       new Date(),
     );
 
-    if (series.points.length === 0) {
-      return empty("This sprint hasn't started yet.", sprint);
+    if (drawnPoints(series.points).length === 0) {
+      return empty("This sprint hasn't started yet.", "NOT_STARTED", sprint, cohort.length);
     }
 
     return envelope(burndown, {
       unit,
-      sprints: options,
+      sprints: optionsOf(sprints),
       selectedSprintId: sprint.id,
       sprintName: sprint.name,
+      sprintStatus: sprint.status,
+      startDate: isoDate(sprint.startDate),
+      endDate: isoDate(sprint.endDate),
       series: { scope: series.scope, points: series.points },
       reason: null,
+      reasonCode: null,
       issueCount: series.issueCount,
       unsized: series.unsized,
       untrackedDone: series.untrackedDone,
@@ -199,8 +249,32 @@ const burndown: ReportDefinition = {
   },
 };
 
+const workFlow: ReportDefinition = {
+  id: "work-flow",
+  name: "Work flow",
+  description: "What kind of work comes in, whether it gets sent back, and where it is now.",
+  category: "flow",
+  chartType: "sankey",
+  async compute(projectId, params) {
+    // Like the burndown's, `sprintId` is a chart parameter: one outside the
+    // project falls back to every live issue rather than 404ing.
+    const [activeSprint, sprint] = await Promise.all([
+      ReportRepository.activeSprint(projectId),
+      params.sprintId ? ReportRepository.sprintInProject(projectId, params.sprintId) : null,
+    ]);
+    const rows = await ReportRepository.workFlowRows(projectId, sprint?.id ?? null);
+    return envelope(workFlow, { ...buildWorkFlow(rows), sprint, activeSprint });
+  },
+};
+
 // The registry. Order here is the display order in the UI.
-export const REPORTS: ReportDefinition[] = [velocity, burndown, statusBreakdown, cycleTime];
+export const REPORTS: ReportDefinition[] = [
+  velocity,
+  burndown,
+  statusBreakdown,
+  cycleTime,
+  workFlow,
+];
 
 export const REPORTS_BY_ID: Record<string, ReportDefinition> = Object.fromEntries(
   REPORTS.map((r) => [r.id, r]),

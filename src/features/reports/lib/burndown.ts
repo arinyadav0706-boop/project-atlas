@@ -27,7 +27,8 @@ export interface StatusTransition {
 export interface BurndownPoint {
   /** UTC date, YYYY-MM-DD. */
   day: string;
-  remaining: number;
+  /** Null after today: the line stops there while the ideal runs on (ADR-0066). */
+  remaining: number | null;
   /** Straight reference line, scope → 0 across the same days. */
   ideal: number;
 }
@@ -156,23 +157,22 @@ export function buildBurndown(
     (i) => i.status === DONE && !(byIssue.get(i.id) ?? []).some((t) => t.to === DONE),
   ).length;
 
-  // The ideal spans the sprint as planned, even when today truncates the drawn
-  // series — otherwise a sprint viewed on day 2 would show an ideal that hits
-  // zero on day 2.
+  // The points span the sprint as planned, so the ideal reaches zero on the
+  // last day even when today cuts the drawn line short (ADR-0066). A sprint
+  // viewed on day 2 must not show an ideal that hits zero on day 2.
   const plannedDays = burndownDays(sprint.startDate, sprint.endDate, sprint.endDate);
   const lastIdealIndex = Math.max(plannedDays.length - 1, 1);
+  const today = startOfUtcDay(now).getTime();
 
-  const points = burndownDays(sprint.startDate, sprint.endDate, now).map((day, index) => {
+  const points: BurndownPoint[] = plannedDays.map((day, index) => {
+    const ideal = Math.max(scope - (scope * index) / lastIdealIndex, 0);
+    if (day.getTime() > today) return { day: isoDay(day), remaining: null, ideal };
     const at = endOfUtcDay(day);
     const remaining = issues.reduce((sum, issue) => {
       const status = statusAt(issue.status, byIssue.get(issue.id) ?? [], at);
       return status === DONE ? sum : sum + sizeOf(issue, unit);
     }, 0);
-    return {
-      day: isoDay(day),
-      remaining,
-      ideal: Math.max(scope - (scope * index) / lastIdealIndex, 0),
-    };
+    return { day: isoDay(day), remaining, ideal };
   });
 
   return {
@@ -186,15 +186,21 @@ export function buildBurndown(
   };
 }
 
+/** The days already drawn: today and before. Empty until the sprint starts. */
+export function drawnPoints(points: BurndownPoint[]): (BurndownPoint & { remaining: number })[] {
+  return points.filter((p): p is BurndownPoint & { remaining: number } => p.remaining !== null);
+}
+
 function flatReason(
   points: BurndownPoint[],
   scope: number,
   issueCount: number,
 ): BurndownFlatReason | null {
-  if (points.length === 0 || issueCount === 0) return null;
-  const moved = points.some((p) => p.remaining !== points[0]!.remaining);
+  const drawn = drawnPoints(points);
+  if (drawn.length === 0 || issueCount === 0) return null;
+  const moved = drawn.some((p) => p.remaining !== drawn[0]!.remaining);
   if (moved) return null;
 
   if (scope === 0) return "NO_SIZE";
-  return points[0]!.remaining === 0 ? "ALL_DONE_BEFORE" : "NOTHING_COMPLETED";
+  return drawn[0]!.remaining === 0 ? "ALL_DONE_BEFORE" : "NOTHING_COMPLETED";
 }

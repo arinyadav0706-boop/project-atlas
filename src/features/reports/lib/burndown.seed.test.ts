@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateVerus } from "../../../../prisma/verus/generate";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
-import { buildBurndown, type BurndownIssue, type StatusTransition } from "./burndown";
+import { buildBurndown, drawnPoints, type BurndownIssue, type StatusTransition } from "./burndown";
 
 // The regression this file exists for.
 //
@@ -92,7 +92,8 @@ describe("the VERUS demo data must produce a real burndown", () => {
       const { cohort, series } = seriesFor(sprint);
       if (cohort.length === 0) continue;
       expect(series.points[0]!.remaining).toBeGreaterThan(0);
-      expect(series.points[series.points.length - 1]!.remaining).toBe(0);
+      const drawn = drawnPoints(series.points);
+      expect(drawn[drawn.length - 1]!.remaining).toBe(0);
     }
   });
 
@@ -103,7 +104,8 @@ describe("the VERUS demo data must produce a real burndown", () => {
     for (const sprint of active) {
       const { cohort, series } = seriesFor(sprint);
       if (cohort.length === 0) continue;
-      const last = series.points[series.points.length - 1]!.remaining;
+      const drawn = drawnPoints(series.points);
+      const last = drawn[drawn.length - 1]!.remaining;
       expect(last).toBeGreaterThan(0); // still work to do
       expect(last).toBeLessThan(series.scope); // but some of it is done
     }

@@ -1,5 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
+import type { IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Reports are READ-ONLY over existing tables — no aggregate/materialized tables
@@ -61,6 +63,91 @@ export const ReportRepository = {
       orderBy: [{ status: "asc" }, { endDate: "desc" }],
       take: limit,
     });
+  },
+
+  // Before any sprint has run, the burndown names the one about to (ADR-0066):
+  // the head of the planned queue, ordered as the Backlog orders it.
+  nextPlannedSprint(projectId: string) {
+    return prisma.sprint.findFirst({
+      where: { projectId, deletedAt: null, status: "PLANNED" },
+      select: { id: true, name: true, status: true, startDate: true, endDate: true },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    });
+  },
+
+  sprintIssueCount(sprintId: string) {
+    return prisma.issue.count({ where: { sprintId, deletedAt: null } });
+  },
+
+  activeSprint(projectId: string) {
+    return prisma.sprint.findFirst({
+      where: { projectId, deletedAt: null, status: "ACTIVE" },
+      select: { id: true, name: true },
+    });
+  },
+
+  sprintInProject(projectId: string, sprintId: string) {
+    return prisma.sprint.findFirst({
+      where: { id: sprintId, projectId, deletedAt: null },
+      select: { id: true, name: true },
+    });
+  },
+
+  // Work flow (BR-6, 12_Metrics §9): live issues grouped by type, stage now and
+  // what their status history says, in ONE statement — history is grouped per
+  // issue in Postgres, so a project of thousands returns a few dozen rows.
+  //
+  // A history value is read as `category`, else the old `status` shape, and
+  // only if it is one of the four categories — the same rule as
+  // statusCategoryOf. Anything else is NULL, and NULL never compares as an
+  // earlier stage.
+  workFlowRows(projectId: string, sprintId: string | null) {
+    const inSprint = sprintId ? Prisma.sql`AND i."sprintId" = ${sprintId}` : Prisma.empty;
+    return prisma.$queryRaw<
+      {
+        type: IssueTypeDto;
+        stage: IssueStatusDto;
+        sentBack: boolean;
+        leftTodo: boolean;
+        tracked: boolean;
+        count: number;
+      }[]
+    >`
+      WITH scoped AS (
+        SELECT i."id", i."type", i."status"
+        FROM "issues" i
+        WHERE i."projectId" = ${projectId} AND i."deletedAt" IS NULL ${inSprint}
+      ),
+      moves AS (
+        SELECT a."entityId" AS "id",
+          CASE COALESCE(a."beforeData"->>'category', a."beforeData"->>'status')
+            WHEN 'TODO' THEN 0 WHEN 'IN_PROGRESS' THEN 1 WHEN 'IN_REVIEW' THEN 2 WHEN 'DONE' THEN 3
+          END AS "fromRank",
+          CASE COALESCE(a."afterData"->>'category', a."afterData"->>'status')
+            WHEN 'TODO' THEN 0 WHEN 'IN_PROGRESS' THEN 1 WHEN 'IN_REVIEW' THEN 2 WHEN 'DONE' THEN 3
+          END AS "toRank"
+        FROM "audit_logs" a
+        -- entityType leads the (entityType, entityId, createdAt) index.
+        WHERE a."entityType" = 'Issue'
+          AND a."action" = 'ISSUE_STATUS_CHANGED'
+          AND a."entityId" IN (SELECT "id" FROM scoped)
+      ),
+      history AS (
+        SELECT "id",
+          COALESCE(BOOL_OR("toRank" < "fromRank"), false) AS "sentBack",
+          COALESCE(BOOL_OR("toRank" > 0 OR "fromRank" > 0), false) AS "leftTodo"
+        FROM moves
+        GROUP BY "id"
+      )
+      SELECT s."type"::text AS "type", s."status"::text AS "stage",
+        COALESCE(h."sentBack", false) AS "sentBack",
+        COALESCE(h."leftTodo", false) AS "leftTodo",
+        (h."id" IS NOT NULL) AS "tracked",
+        COUNT(*)::int AS "count"
+      FROM scoped s
+      LEFT JOIN history h ON h."id" = s."id"
+      GROUP BY 1, 2, 3, 4, 5
+    `;
   },
 
   // The cohort: issues in the sprint RIGHT NOW. Membership history does not

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildBurndown,
+  drawnPoints,
   burndownDays,
   sizeOf,
   statusAt,
@@ -129,11 +130,22 @@ describe("buildBurndown draws the real curve", () => {
     expect(on("2026-08-14").ideal).toBe(0);
   });
 
-  it("keeps the ideal spanning the whole sprint even when truncated at today", () => {
+  it("runs the ideal to the planned end and stops the line at today (ADR-0066)", () => {
     // Viewed on day 2, the ideal must not already be at zero.
     const partial = buildBurndown(issues, transitions, SPRINT, "points", utc("2026-08-04"));
-    expect(partial.points).toHaveLength(2);
+    expect(partial.points).toHaveLength(12);
     expect(partial.points[1]!.ideal).toBeCloseTo(10 - 10 / 11, 5);
+    expect(partial.points[1]!.remaining).toBe(10);
+    expect(partial.points[2]!.remaining).toBeNull();
+    expect(partial.points[11]!.ideal).toBe(0);
+    expect(drawnPoints(partial.points)).toHaveLength(2);
+  });
+
+  it("draws no line for a sprint that hasn't started", () => {
+    const early = buildBurndown(issues, transitions, SPRINT, "points", utc("2026-07-30"));
+    expect(drawnPoints(early.points)).toHaveLength(0);
+    expect(early.points.every((p) => p.remaining === null)).toBe(true);
+    expect(early.flatReason).toBeNull();
   });
 });
 

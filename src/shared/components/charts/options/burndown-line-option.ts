@@ -10,8 +10,14 @@ export type BurndownAxisUnit = "points" | "issues" | "hours";
 export interface BurndownDatum {
   /** UTC day, YYYY-MM-DD. */
   day: string;
-  remaining: number;
+  /** Null after today: the line stops, the ideal runs on (ADR-0066). */
+  remaining: number | null;
   ideal: number;
+}
+
+/** Days with a reading: today and before. */
+export function drawnDays(data: BurndownDatum[]): (BurndownDatum & { remaining: number })[] {
+  return data.filter((d): d is BurndownDatum & { remaining: number } => d.remaining !== null);
 }
 
 const SHORT_MONTHS = [
@@ -42,7 +48,8 @@ export function burndownUnitLabel(unit: BurndownAxisUnit): string {
   return "Remaining issues";
 }
 
-export function burndownSummary(data: BurndownDatum[], unit: BurndownAxisUnit): string {
+export function burndownSummary(all: BurndownDatum[], unit: BurndownAxisUnit): string {
+  const data = drawnDays(all);
   if (data.length === 0) return "No days to plot.";
   const first = data[0]!;
   const last = data[data.length - 1]!;
@@ -114,7 +121,7 @@ export function burndownLineOption(
         if (!d) return "";
         return (
           `${burndownDayLabel(d.day)}<br/>` +
-          `Remaining: ${formatBurndownValue(d.remaining, unit)}<br/>` +
+          (d.remaining === null ? "" : `Remaining: ${formatBurndownValue(d.remaining, unit)}<br/>`) +
           `Ideal: ${formatBurndownValue(d.ideal, unit)}`
         );
       },

@@ -1,8 +1,10 @@
+import type { IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
+
 // DTOs for the Reports module (ADR-0020). A report is described by metadata
 // (so the UI can list it) and returns a typed result whose `chartType` picks
 // the renderer. New reports add a variant here + a definition in the registry.
 
-export type ReportChartType = "bar" | "donut" | "kpi" | "line";
+export type ReportChartType = "bar" | "donut" | "kpi" | "line" | "sankey";
 export type ReportCategory = "delivery" | "flow" | "workload";
 
 export interface ReportMetaDto {
@@ -33,16 +35,24 @@ export interface CycleTimeData {
 
 // Sprint burndown (ADR-0037). `series` is null when the chart cannot honestly
 // be drawn — no runnable sprint, or one without dates — and `reason` says which.
+export type BurndownReasonCode = "NO_SPRINT" | "NO_DATES" | "NOT_STARTED";
+
 export interface BurndownData {
   unit: "points" | "issues" | "hours";
   sprints: { id: string; name: string; status: string }[];
   selectedSprintId: string | null;
   sprintName: string | null;
+  sprintStatus: string | null;
+  /** The selected sprint's dates, YYYY-MM-DD (UTC), for the header chip (ADR-0066). */
+  startDate: string | null;
+  endDate: string | null;
   series: {
     scope: number;
-    points: { day: string; remaining: number; ideal: number }[];
+    /** Start to planned end; `remaining` is null after today. */
+    points: { day: string; remaining: number | null; ideal: number }[];
   } | null;
   reason: string | null;
+  reasonCode: BurndownReasonCode | null;
   // Honesty counters that travel with every result (ADR-0037 §4).
   issueCount: number;
   unsized: number;
@@ -53,11 +63,28 @@ export interface BurndownData {
   flatReason: "NOTHING_COMPLETED" | "ALL_DONE_BEFORE" | "NO_SIZE" | null;
 }
 
+export const WORK_FLOW_PATHS = ["NOT_STARTED", "STRAIGHT", "SENT_BACK"] as const;
+export type WorkFlowPath = (typeof WORK_FLOW_PATHS)[number];
+
+// Work flow (11_reports BR-6, ADR-0066): issues → type → path → stage now.
+// One row per non-empty (type, path, stage); every column total is a sum.
+export interface WorkFlowData {
+  total: number;
+  /** Outside To do with no recorded status change: counted as STRAIGHT. */
+  untracked: number;
+  /** The sprint in scope; null for every live issue in the project. */
+  sprint: { id: string; name: string } | null;
+  /** The project's active sprint, the card's second scope. */
+  activeSprint: { id: string; name: string } | null;
+  flows: { type: IssueTypeDto; path: WorkFlowPath; stage: IssueStatusDto; count: number }[];
+}
+
 export type ReportData =
   | VelocityData
   | StatusBreakdownData
   | CycleTimeData
-  | BurndownData;
+  | BurndownData
+  | WorkFlowData;
 
 export interface ReportResultDto {
   id: string;
