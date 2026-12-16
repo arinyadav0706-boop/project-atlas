@@ -1,14 +1,10 @@
-import {
-  LoadingRegion,
-  PageHeaderSkeleton,
-  TableSkeleton,
-} from "@/shared/components/ui/skeleton";
+import { LoadingRegion, PageHeaderSkeleton, TableSkeleton } from "@/shared/components/ui/skeleton";
 
 export default function NotificationsLoading() {
   return (
-    <LoadingRegion label="Loading notifications" className="mx-auto max-w-2xl">
+    <LoadingRegion label="Loading the inbox" className="px-2">
       <PageHeaderSkeleton />
-      <TableSkeleton rows={12} />
+      <TableSkeleton rows={8} />
     </LoadingRegion>
   );
 }

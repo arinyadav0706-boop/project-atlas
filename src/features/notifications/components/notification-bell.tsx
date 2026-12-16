@@ -1,156 +1,169 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/shared/components/ui/dropdown-menu";
-import { Button } from "@/shared/components/ui/button";
-import type { NotificationListDto } from "@/features/notifications/types/notification.types";
-import { relativeTime } from "@/shared/lib/relative-time";
+import { cn } from "@/shared/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
+import type { NotificationDto, NotificationListDto } from "@/features/notifications/types/notification.types";
+import { setUnreadCount, useUnreadCount } from "@/features/notifications/hooks/use-unread-count";
+import { NotificationAvatar, NotificationSentence, timeLabel } from "@/features/notifications/components/notification-parts";
 
-// Top-bar bell (10_notifications.md, ADR-0019). Pull-based: it polls the unread
-// count and loads the recent list when opened. Clicking a notification marks it
-// read and navigates to its target.
-const POLL_MS = 60_000;
+// Top-bar bell (10_notifications.md, ADR-0019) as Stitch 04b draws it: a
+// 400px popover with All / Unread, the latest six, and a way into the Inbox.
+// Pull-based: the shared count polls; the list loads when opened.
+const LATEST = 6;
+// Stitch 04b's #2F7EDA links, at the nearest shade that reads at 4.5:1 (UI-48).
+const LINK = "text-[13px] font-medium text-[#2373CF] hover:underline dark:text-primary-ink";
 
 export function NotificationBell() {
   const router = useRouter();
-  const [unread, setUnread] = useState(0);
-  const [page, setPage] = useState<NotificationListDto | null>(null);
-  const [loading, setLoading] = useState(false);
+  const unread = useUnreadCount();
+  const [view, setView] = useState<"all" | "unread">("all");
+  const [items, setItems] = useState<NotificationDto[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const refreshCount = useCallback(async () => {
+  async function load(next: "all" | "unread") {
+    setView(next);
     try {
-      const { count } = await apiRequest<{ count: number }>(
-        "/api/notifications/unread-count",
-      );
-      setUnread(count);
+      const data = await apiRequest<NotificationListDto>(`/api/notifications?take=${LATEST}&view=${next}`);
+      setItems(data.items);
+      setUnreadCount(data.unreadCount);
+      setFailed(false);
     } catch {
-      // A transient count failure is non-critical; try again next poll.
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshCount();
-    const timer = setInterval(refreshCount, POLL_MS);
-    return () => clearInterval(timer);
-  }, [refreshCount]);
-
-  async function loadList() {
-    setLoading(true);
-    try {
-      const data = await apiRequest<NotificationListDto>("/api/notifications");
-      setPage(data);
-      setUnread(data.unreadCount);
-    } catch {
-      // Leave the previous list; the empty/error state is handled below.
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
   }
 
-  async function open(isOpen: boolean) {
-    if (isOpen) await loadList();
-  }
-
-  async function onItemClick(id: string, link: string | null) {
-    try {
-      await apiRequest(`/api/notifications/${id}/read`, { method: "POST" });
-    } catch {
-      // Navigation is the important part; the read flag will reconcile on reload.
+  async function onItemClick(n: NotificationDto) {
+    if (!n.isRead) {
+      // Navigation is the important part; the read flag reconciles on reload.
+      await apiRequest(`/api/notifications/${n.id}/read`, { method: "POST" }).catch(() => undefined);
+      setUnreadCount((c) => c - 1);
+      setItems((prev) => prev?.map((i) => (i.id === n.id ? { ...i, isRead: true } : i)) ?? prev);
     }
-    setUnread((n) => Math.max(0, n - 1));
-    setPage((p) =>
-      p ? { ...p, items: p.items.map((i) => (i.id === id ? { ...i, isRead: true } : i)) } : p,
-    );
-    if (link) router.push(link);
+    setOpen(false);
+    if (n.link) router.push(n.link);
   }
 
   async function markAllRead() {
     try {
       await apiRequest("/api/notifications/read-all", { method: "POST" });
-      setUnread(0);
-      setPage((p) =>
-        p ? { ...p, items: p.items.map((i) => ({ ...i, isRead: true })) } : p,
-      );
+      setUnreadCount(0);
+      setItems((prev) => (view === "unread" ? [] : (prev?.map((i) => ({ ...i, isRead: true })) ?? prev)));
     } catch {
-      // no-op; the badge reconciles on the next poll.
+      // The count reconciles on the next poll.
     }
   }
 
   return (
-    <DropdownMenu onOpenChange={open}>
-      <DropdownMenuTrigger asChild>
+    // A popover, not a menu: it holds tabs, rows and a link, and a menu would
+    // keep Tab from reaching them.
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) void load(view);
+      }}
+    >
+      <PopoverTrigger asChild>
         <button
           aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ""}`}
           className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <MaterialSymbol name="notifications" size={20} />
           {/* A dot, as Stitch draws it; the number is in the label. */}
-          {unread > 0 && (
-            <span className="absolute right-2 top-2 size-1.5 rounded-full bg-brand" />
-          )}
+          {unread > 0 && <span className="absolute right-2 top-2 size-1.5 rounded-full bg-brand" />}
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <span className="text-sm font-semibold">Notifications</span>
-          {(page?.items.some((i) => !i.isRead) ?? false) && (
-            <button
-              type="button"
-              onClick={markAllRead}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              Mark all read
-            </button>
-          )}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Notifications"
+        className="w-[400px] overflow-hidden rounded-[14px] border-[#E8EAED] p-0 shadow-[0_16px_40px_rgba(16,24,40,0.14)] dark:border-border"
+      >
+        <div className="px-4 pt-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[15px] font-semibold text-foreground">Notifications</span>
+            {unread > 0 && (
+              <button type="button" onClick={() => void markAllRead()} className={LINK}>
+                Mark all read
+              </button>
+            )}
+          </div>
+          <div role="tablist" aria-label="Show" className="mt-2.5 flex items-center gap-4">
+            {(["all", "unread"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => void load(v)}
+                className={cn(
+                  "relative flex items-center gap-1.5 pb-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  view === v ? "font-semibold text-[#1F63B8] dark:text-primary-ink" : "font-medium text-muted-foreground",
+                )}
+              >
+                {v === "all" ? "All" : "Unread"}
+                {v === "unread" && (
+                  <span className="rounded-full bg-[#FFF0F0] px-1.5 text-[11px] font-semibold text-[#C92A2A] dark:bg-danger-tint dark:text-danger-text">
+                    {unread}
+                  </span>
+                )}
+                {view === v && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#2F7EDA]" />}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="max-h-96 overflow-y-auto">
-          {loading && !page && (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading…</p>
+        <div className="border-b border-[#ECEEF1] dark:border-border" />
+        <div className="max-h-[336px] overflow-y-auto">
+          {items === null && !failed && (
+            <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">Loading…</p>
           )}
-          {page && page.items.length === 0 && (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              You&apos;re all caught up.
-            </p>
+          {failed && (
+            <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">Couldn&apos;t load notifications.</p>
           )}
-          {page?.items.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              onClick={() => onItemClick(n.id, n.link)}
-              className="flex w-full items-start gap-2 border-b border-border/60 px-3 py-2.5 text-left last:border-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:bg-muted/50"
-            >
-              <span
-                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                  n.isRead ? "bg-transparent" : "bg-brand"
-                }`}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm text-foreground">{n.message}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {relativeTime(n.createdAt)}
-                </span>
-              </span>
-            </button>
-          ))}
+          {items?.length === 0 && (
+            <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">You&apos;re all caught up.</p>
+          )}
+          <ul className="divide-y divide-[#F1F3F5] dark:divide-border">
+            {items?.map((n) => (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  onClick={() => void onItemClick(n)}
+                  className="flex h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#FAFBFC] focus-visible:bg-[#FAFBFC] focus-visible:outline-none dark:hover:bg-surface-sunken dark:focus-visible:bg-surface-sunken"
+                >
+                  <span className={cn("size-2 shrink-0 rounded-full", n.isRead ? "" : "bg-[#2F7EDA]")} aria-hidden />
+                  {!n.isRead && <span className="sr-only">Unread: </span>}
+                  <NotificationAvatar n={n} />
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate pr-2 text-[12.5px]",
+                      n.isRead
+                        ? "font-normal text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground"
+                        : "font-medium text-foreground",
+                    )}
+                  >
+                    <NotificationSentence n={n} small />
+                  </span>
+                  <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
+                    {/* Client only: the list loads when the popover opens. */}
+                    {timeLabel(n.createdAt, new Date(), true)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="border-t border-border p-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-center text-xs"
-            onClick={() => router.push("/notifications")}
-          >
-            View all
-          </Button>
+        <div className="flex h-11 items-center justify-center border-t border-[#ECEEF1] bg-[#F9FAFB] dark:border-border dark:bg-surface-sunken">
+          <Link href="/notifications" onClick={() => setOpen(false)} className={LINK}>
+            View all in Inbox →
+          </Link>
         </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverContent>
+    </Popover>
   );
 }

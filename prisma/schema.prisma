@@ -421,6 +421,7 @@ model Project {
   workLogs       WorkLog[]
   timesheetRows  TimesheetRow[]
   pinnedRows     PinnedTimesheetRow[]
+  notifications  Notification[]
 
   @@unique([organizationId, key])
   @@map("projects")
@@ -1124,6 +1125,7 @@ model Issue {
   timesheetRows     TimesheetRow[]
   pinnedRows        PinnedTimesheetRow[]
   customFieldValues CustomFieldValue[]
+  notifications     Notification[]
   /// Dependencies (ADR-0046). Two back-relations for ONE table: a link is
   /// stored once as source→target and read from both ends. The inverse is
   /// derived, never a second row — that is how a link table drifts into
@@ -1435,6 +1437,13 @@ model Notification {
   isRead     Boolean                @default(false)
   readAt     DateTime?
   createdBy  String?
+  // The issue it is about and that issue's project, written with the row so
+  // the Inbox can filter by project inside its keyset read (ADR-0076). Null for
+  // timesheets.
+  issueId    String?
+  issue      Issue?                 @relation(fields: [issueId], references: [id])
+  projectId  String?
+  project    Project?               @relation(fields: [projectId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1443,6 +1452,8 @@ model Notification {
   @@index([userId, isRead])
   // Serves the history page's sort, which the index above cannot (PERF-9).
   @@index([userId, createdAt, id])
+  // The Inbox's project filter (ADR-0076).
+  @@index([userId, projectId, createdAt, id])
   @@map("notifications")
 }
 

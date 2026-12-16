@@ -43,6 +43,25 @@ export interface NotificationDto {
   // page). Null when the target can't be located (e.g. deleted) — the row
   // still renders, just isn't clickable.
   link: string | null;
+  // For the Inbox's sentence (ADR-0076). Display only: `message` stays the
+  // source of truth (BR-4) and is what a row shows when these are null.
+  actor: { id: string; name: string; avatarUrl: string | null } | null;
+  // Null for timesheets and for an issue deleted since.
+  issue: { id: string; key: string; title: string } | null;
+  project: { id: string; key: string; name: string } | null;
+  // What the sentence needs beyond the issue: the comment's words (MENTIONED,
+  // COMMENT_ADDED), the new status (STATUS_CHANGED) or the blocker's key
+  // (UNBLOCKED). Null otherwise.
+  detail: string | null;
+}
+
+/** The Inbox's counts for one window (ADR-0076, BR-7). */
+export interface NotificationSummaryDto {
+  // Every unread notification, whatever the window.
+  unread: number;
+  views: { all: number; unread: number; mentions: number; assigned: number };
+  byType: { type: NotificationTypeDto; count: number }[];
+  byProject: { id: string; key: string; name: string; count: number }[];
 }
 
 export interface NotificationListDto {

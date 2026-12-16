@@ -4874,10 +4874,13 @@ components:
             id: { type: string }
             key: { type: string }
             name: { type: string }
-        excerpt:
+        detail:
           type: string
           nullable: true
-          description: The comment's words, for MENTIONED and COMMENT_ADDED; else null.
+          description: >-
+            What the sentence needs beyond the issue: the comment's words
+            (MENTIONED, COMMENT_ADDED), the new status (STATUS_CHANGED) or the
+            finished blocker's key (UNBLOCKED); else null.
 
     NotificationSummary:
       type: object

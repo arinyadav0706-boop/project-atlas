@@ -58,12 +58,35 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   const bell = aditi.getByRole("button", { name: /notifications \(\d+ unread\)/i });
   await expect(bell).toBeVisible({ timeout: 15000 });
 
-  // Open it and click the assignment notification → navigates to the issue.
+  // Open it: Stitch 04b's popover names who and which issue. Matched on the
+  // key, which is new each run; Aditi may still have notifications from earlier runs.
   await bell.click();
-  // Matched on the full title: Aditi may still have notifications from earlier runs.
-  const notification = aditi.getByText(new RegExp(`You were assigned .*${title}`, "i"));
-  await expect(notification).toBeVisible({ timeout: 15000 });
-  await notification.click();
+  const popover = aditi.getByRole("dialog", { name: "Notifications" });
+  const row = popover.getByRole("button", { name: new RegExp(`Kavya Iyer assigned ${key}-1 to you`, "i") });
+  await expect(row).toBeVisible({ timeout: 15000 });
+
+  // The Inbox (Stitch 04) shows the same row with the issue's title, and the
+  // project filter keeps only this project's notifications.
+  await popover.getByRole("link", { name: /View all in Inbox/ }).click();
+  await aditi.waitForURL(/\/notifications$/);
+  const main = aditi.locator("#main");
+  await expect(main.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+  await main.getByRole("checkbox", { name: new RegExp(`Notify ${stamp}`) }).check();
+  const rows = main.getByRole("region", { name: "Notifications" }).getByRole("listitem");
+  await expect(rows).toHaveCount(1, { timeout: 15000 });
+  const inboxRow = rows.filter({ hasText: title });
+  await expect(inboxRow).toHaveCount(1);
+
+  // Mark read takes the dot away and the unread pill down by one.
+  const pill = main.getByText(/^\d+ unread$/);
+  const before = Number((await pill.textContent())!.split(" ")[0]);
+  await inboxRow.hover();
+  await inboxRow.getByRole("button", { name: "Mark read" }).click();
+  await expect(pill).toHaveText(`${before - 1} unread`);
+  await expect(inboxRow.getByText("Unread:")).toHaveCount(0);
+
+  // Opening it goes to the issue.
+  await inboxRow.getByRole("button", { name: new RegExp(`${key}-1`) }).first().click();
   await aditi.waitForURL(/\/issues\/.+/, { timeout: 15000 });
 
   await kavyaCtx.close();

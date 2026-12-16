@@ -5,9 +5,11 @@ import type { Actor } from "@/shared/types/actor";
 import type {
   NotificationDto,
   NotificationListDto,
+  NotificationSummaryDto,
   NotificationTypeDto,
   NotificationEntityTypeDto,
 } from "@/features/notifications/types/notification.types";
+import type { NotificationListQuery } from "@/features/notifications/validation/notification.schemas";
 
 // Notification generation + reads (ADR-0019). Trigger services call the typed
 // helpers below right after their own successful write; this service owns all
@@ -24,6 +26,25 @@ const STATUS_LABELS: Record<string, string> = {
 function truncate(text: string, max = 60): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
+
+// The one fact a row's sentence needs beyond the issue, cut from the stored
+// message: the comment's words, the new status, or the finished blocker's key.
+// Each pattern is the inverse of a template in this file, not a parse of user
+// text; a message that doesn't match (an older wording) gets null and the row
+// shows its message instead.
+const DETAIL_PATTERN: Partial<Record<NotificationTypeDto, RegExp>> = {
+  MENTIONED: /^You were mentioned on \S+: ([\s\S]+)$/,
+  COMMENT_ADDED: /^New comment on \S+: ([\s\S]+)$/,
+  STATUS_CHANGED: /^\S+ moved to (.+)$/,
+  UNBLOCKED: /^(\S+) is done — /,
+};
+
+export function detailOf(type: NotificationTypeDto, message: string): string | null {
+  return DETAIL_PATTERN[type]?.exec(message)?.[1] ?? null;
+}
+
+// Stitch 04's "Last 14 days" (ADR-0076, BR-7).
+const INBOX_WINDOW_DAYS = 14;
 
 function encodeCursor(row: { createdAt: Date; id: string }): string {
   return `${row.createdAt.toISOString()}__${row.id}`;
@@ -59,6 +80,12 @@ async function notify(
     if (candidates.length === 0) return;
     const recipients = await NotificationRepository.enabledRecipients(candidates);
     if (recipients.length === 0) return;
+    // Every issue trigger names the issue as its entity, so the Inbox's issue
+    // and project come from it here, once per event (ADR-0076, BR-6).
+    const issueId = input.entityType === "ISSUE" ? input.entityId : null;
+    const projectId = issueId
+      ? ((await IssueRepository.findProjectIdsByIds([issueId]))[0]?.projectId ?? null)
+      : null;
     await NotificationRepository.createMany(
       recipients.map((userId) => ({
         userId,
@@ -67,6 +94,8 @@ async function notify(
         entityId: input.entityId,
         message: input.message,
         createdBy: actor.userId,
+        issueId: projectId ? issueId : null,
+        projectId,
       })),
     );
   } catch (error) {
@@ -283,50 +312,77 @@ export const NotificationService = {
 
   async list(
     actor: Actor,
-    options: { cursor?: string; take?: number } = {},
+    options: Partial<NotificationListQuery> = {},
   ): Promise<NotificationListDto> {
     const cursor = decodeCursor(options.cursor);
     const take = options.take ?? 20;
-    const rows = await NotificationRepository.listByUser(actor.userId, cursor, take);
+    const rows = await NotificationRepository.listByUser(actor.userId, cursor, take, {
+      view: options.view ?? "all",
+      projectIds: options.projectIds ?? [],
+      since: options.since ? new Date(options.since) : undefined,
+    });
 
     const hasMore = rows.length > take;
     const page = hasMore ? rows.slice(0, take) : rows;
     const nextCursor = hasMore ? encodeCursor(page[page.length - 1]!) : null;
 
-    // Resolve ISSUE links in one batch query rather than per-row.
-    const issueIds = page
-      .filter((r) => r.entityType === "ISSUE")
-      .map((r) => r.entityId);
-    const projectByIssue = new Map<string, string>();
-    if (issueIds.length > 0) {
-      const found = await IssueRepository.findProjectIdsByIds(issueIds);
-      for (const row of found) projectByIssue.set(row.id, row.projectId);
-    }
+    const actorIds = [...new Set(page.map((r) => r.createdBy).filter((id): id is string => Boolean(id)))];
+    const [unreadCount, actors] = await Promise.all([
+      NotificationRepository.unreadCount(actor.userId),
+      NotificationRepository.actorsByIds(actorIds),
+    ]);
+    const actorById = new Map(actors.map((a) => [a.id, a]));
 
-    const [unreadCount, items] = [
-      await NotificationRepository.unreadCount(actor.userId),
-      page.map((r): NotificationDto => {
-        const projectId =
-          r.entityType === "ISSUE" ? projectByIssue.get(r.entityId) : undefined;
-        return {
-          id: r.id,
-          type: r.type,
-          entityType: r.entityType,
-          entityId: r.entityId,
-          message: r.message,
-          isRead: r.isRead,
-          createdAt: r.createdAt.toISOString(),
-          link:
-            r.entityType === "TIMESHEET"
-              ? `/timesheets?timesheet=${r.entityId}`
-              : projectId
-                ? `/projects/${projectId}/issues/${r.entityId}`
-                : null,
-        };
-      }),
-    ];
+    const items = page.map((r): NotificationDto => {
+      // A deleted issue keeps its row but loses its link (BR-6).
+      const issue = r.issue && !r.issue.deletedAt ? r.issue : null;
+      return {
+        id: r.id,
+        type: r.type,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        message: r.message,
+        isRead: r.isRead,
+        createdAt: r.createdAt.toISOString(),
+        link:
+          r.entityType === "TIMESHEET"
+            ? `/timesheets?timesheet=${r.entityId}`
+            : issue
+              ? `/projects/${issue.projectId}/issues/${issue.id}`
+              : null,
+        actor: r.createdBy ? (actorById.get(r.createdBy) ?? null) : null,
+        issue: issue ? { id: issue.id, key: issue.key, title: issue.title } : null,
+        project: r.project,
+        detail: detailOf(r.type, r.message),
+      };
+    });
 
     return { items, nextCursor, unreadCount };
+  },
+
+  /** Start of the Inbox's opening window, the last 14 days (BR-7). */
+  inboxSince(now: Date = new Date()): string {
+    return new Date(now.getTime() - INBOX_WINDOW_DAYS * 86_400_000).toISOString();
+  },
+
+  async summary(actor: Actor, since?: string): Promise<NotificationSummaryDto> {
+    const [unread, counts] = await Promise.all([
+      NotificationRepository.unreadCount(actor.userId),
+      NotificationRepository.summary(actor.userId, since ? new Date(since) : undefined),
+    ]);
+    const of = (type: NotificationTypeDto) =>
+      counts.byType.find((r) => r.type === type)?.count ?? 0;
+    return {
+      unread,
+      views: {
+        all: counts.byType.reduce((sum, r) => sum + r.count, 0),
+        unread,
+        mentions: of("MENTIONED"),
+        assigned: of("ASSIGNED"),
+      },
+      byType: counts.byType,
+      byProject: counts.byProject.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    };
   },
 
   unreadCount(actor: Actor): Promise<number> {

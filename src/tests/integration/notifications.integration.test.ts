@@ -161,6 +161,74 @@ describe("Notifications integration", () => {
  * These two tests close both halves: the enum a developer reads must equal the
  * enum the database enforces, and every value must survive an actual write.
  */
+describe("the Inbox: issue, project, filters and counts (ADR-0076)", () => {
+  it("records the issue and project, and filters and counts by them", async () => {
+    const a = await seed("ia");
+    // A second project in the same org, where the member is also a member.
+    const other = await createProjectWithStatuses({
+      data: { organizationId: a.org.id, key: "IB", name: "P ib", createdBy: a.lead.id },
+    });
+    await prisma.projectMember.createMany({
+      data: [
+        { projectId: other.id, userId: a.lead.id, role: "LEAD", createdBy: a.lead.id },
+        { projectId: other.id, userId: a.member.id, role: "MEMBER", createdBy: a.lead.id },
+      ],
+    });
+    await IssueService.update(a.asLead, a.issue.id, {
+      assigneeId: a.member.id,
+      expectedVersion: a.issue.version,
+    });
+    await IssueService.create(a.asLead, other.id, {
+      type: "TASK",
+      title: "Elsewhere",
+      priority: "MEDIUM",
+      assigneeId: a.member.id,
+    });
+    await CommentService.create(a.asLead, a.issue.id, { body: "ping @x" });
+
+    const rows = await prisma.notification.findMany({
+      where: { userId: a.member.id },
+      select: { issueId: true, projectId: true },
+    });
+    expect(rows.every((r) => r.issueId && r.projectId)).toBe(true);
+
+    const all = await NotificationService.list(a.asMember, {});
+    expect(all.items[0]!.actor?.id).toBe(a.lead.id);
+    expect(all.items.every((i) => i.issue && i.project)).toBe(true);
+
+    const onlyOther = await NotificationService.list(a.asMember, { projectIds: [other.id] });
+    expect(onlyOther.items.map((i) => i.issue?.title)).toEqual(["Elsewhere"]);
+
+    const assigned = await NotificationService.list(a.asMember, { view: "assigned" });
+    expect(assigned.items.every((i) => i.type === "ASSIGNED")).toBe(true);
+    expect(assigned.items).toHaveLength(2);
+
+    const summary = await NotificationService.summary(a.asMember);
+    expect(summary.views.all).toBe(all.items.length);
+    expect(summary.views.assigned).toBe(2);
+    expect(summary.byProject.find((p) => p.id === other.id)?.count).toBe(1);
+    expect(summary.byProject.reduce((n, p) => n + p.count, 0)).toBe(all.items.length);
+  });
+
+  it("the window hides old rows but never an unread one", async () => {
+    const { issue, asLead, asMember, member } = await seed("iw");
+    await IssueService.update(asLead, issue.id, {
+      assigneeId: member.id,
+      expectedVersion: issue.version,
+    });
+    await prisma.notification.updateMany({
+      where: { userId: member.id },
+      data: { createdAt: new Date("2020-01-01T00:00:00Z") },
+    });
+    const since = "2026-01-01T00:00:00.000Z";
+    expect((await NotificationService.list(asMember, { since })).items).toHaveLength(0);
+    expect((await NotificationService.list(asMember, { since, view: "unread" })).items).toHaveLength(1);
+    const summary = await NotificationService.summary(asMember, since);
+    expect(summary.views.all).toBe(0);
+    expect(summary.unread).toBe(1);
+  });
+});
+
 describe("every notification type is real, not just declared", () => {
   it("the TypeScript union and the Postgres enum agree exactly", async () => {
     const rows = await prisma.$queryRaw<{ value: string }[]>`

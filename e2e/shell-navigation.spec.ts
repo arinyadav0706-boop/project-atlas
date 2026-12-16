@@ -24,7 +24,7 @@ const ROUTES = [
   { path: "/issues", heading: /issues/i },
   { path: "/dashboards", heading: /dashboards/i },
   { path: "/workload", heading: /workload/i },
-  { path: "/notifications", heading: /notifications/i },
+  { path: "/notifications", heading: /^inbox$/i },
   { path: "/profile", heading: /profile/i },
   { path: "/admin", heading: /admin/i },
 ] as const;

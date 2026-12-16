@@ -8,6 +8,7 @@ import { cn } from "@/shared/lib/utils";
 import { LogoMark } from "@/shared/components/brand/logo";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
+import { useUnreadCount } from "@/features/notifications/hooks/use-unread-count";
 import { ADMIN_ITEM, isActivePath, navItems, type NavItem } from "./nav-items";
 
 // The sidebar: a 64px strip of icons that opens over the page to show the
@@ -27,6 +28,7 @@ export function Sidebar({
   user: { name: string; email: string; image?: string | null };
 }) {
   const pathname = usePathname();
+  const unread = useUnreadCount();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const open = hovered || focused;
@@ -93,6 +95,7 @@ export function Sidebar({
                 item={item}
                 open={open}
                 active={isActivePath(pathname, item.href)}
+                badge={item.href === "/notifications" ? unread : 0}
               />
             </li>
           ))}
@@ -137,17 +140,20 @@ function RailLink({
   item,
   open,
   active,
+  badge = 0,
 }: {
   item: NavItem;
   open: boolean;
   active: boolean;
+  /** Stitch 04's count on the Inbox; hidden at 0. */
+  badge?: number;
 }) {
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-xl px-2.5 text-[13.5px] transition-colors",
+        "relative flex h-10 items-center gap-3 rounded-xl px-2.5 text-[13.5px] transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
         active
           ? "bg-accent-tint font-semibold text-accent"
@@ -156,6 +162,12 @@ function RailLink({
     >
       <MaterialSymbol name={active ? item.activeIcon : item.icon} size={20} />
       <Label open={open}>{item.label}</Label>
+      {badge > 0 && (
+        <span className="absolute left-[27px] top-[-3px] flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-surface bg-solid-pink px-1 text-[10px] font-bold leading-none text-white">
+          {badge > 99 ? "99+" : badge}
+          <span className="sr-only"> unread</span>
+        </span>
+      )}
     </Link>
   );
 }
