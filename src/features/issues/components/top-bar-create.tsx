@@ -1,19 +1,43 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { CreateIssueDialog } from "./create-issue-dialog";
+import {
+  OPEN_CREATE_ISSUE_EVENT,
+  type OpenCreateIssueDetail,
+} from "@/features/issues/lib/open-create-issue";
 
 // The top bar's "+ Create" (UI-37), the gradient pill of Stitch 05. It works from any page:
 // on a project page it starts in that project, anywhere else the person picks
-// one. It also owns the `C` shortcut, because it is on every page.
+// one. It also owns the `C` shortcut, because it is on every page, and opens
+// for the command palette's Create issue (openCreateIssue).
 export function TopBarCreate() {
   const pathname = usePathname();
   const router = useRouter();
   const projectId = /^\/projects\/([^/]+)/.exec(pathname)?.[1] ?? null;
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+
+  useEffect(() => {
+    function onOpen(event: Event) {
+      setTitle((event as CustomEvent<OpenCreateIssueDetail>).detail?.title ?? "");
+      setOpen(true);
+    }
+    window.addEventListener(OPEN_CREATE_ISSUE_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CREATE_ISSUE_EVENT, onOpen);
+  }, []);
+
   return (
     <CreateIssueDialog
       projectId={projectId}
+      initialTitle={title}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setTitle("");
+      }}
       withHotkey
       onCreated={() => router.refresh()}
       trigger={

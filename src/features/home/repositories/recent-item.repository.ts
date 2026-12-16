@@ -30,6 +30,17 @@ export const RecentItemRepository = {
     });
   },
 
+  // The newest entities of any type — the command palette's Recent (12_search
+  // BR-10). Same index as above.
+  listLatest(userId: string, take: number) {
+    return prisma.recentItem.findMany({
+      where: { userId },
+      orderBy: { lastInteractedAt: "desc" },
+      select: { entityType: true, entityId: true },
+      take,
+    });
+  },
+
   // Last-interaction timestamps for specific entities — powers "changed since I
   // last looked" in the attention source.
   forEntities(userId: string, entityType: RecentEntityType, entityIds: string[]) {

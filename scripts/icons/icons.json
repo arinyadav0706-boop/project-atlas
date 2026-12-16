@@ -196,5 +196,8 @@
  "push_pin",
  "error:fill=1",
  "star:fill=1",
- "star"
+ "star",
+ "view_kanban",
+ "manage_search",
+ "flag"
 ]

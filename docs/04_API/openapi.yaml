@@ -5512,6 +5512,7 @@ components:
         type: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] }
         statusName: { type: string }
         statusCategory: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+        statusColor: { type: string, description: "The status's colour token (30_workflow BR-1)" }
         priority: { type: string }
         storyPoints: { type: integer, nullable: true }
         dueDate: { type: string, format: date, nullable: true }

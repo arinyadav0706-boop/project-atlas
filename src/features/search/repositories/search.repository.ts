@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import type {
   SearchIssueRow,
+  SearchPersonRow,
   SearchProjectRow,
 } from "@/features/search/types/search.types";
 
@@ -37,6 +38,87 @@ function toKeyLike(raw: string): string {
 const ISSUE_TSV = Prisma.sql`to_tsvector('english', coalesce(i."title", '') || ' ' || coalesce(i."description", ''))`;
 const PROJECT_TSV = Prisma.sql`to_tsvector('english', coalesce(p."name", '') || ' ' || coalesce(p."key", ''))`;
 
+// What a palette row and its preview draw (12_search BR-8), so the preview
+// needs no second read: a second read through IssueService.get would record a
+// view in recent_items for every row the person arrowed past.
+const ISSUE_COLUMNS = Prisma.sql`
+  i."id", i."key", i."title", i."projectId", p."key" AS "projectKey", p."name" AS "projectName",
+  i."type"::text AS "type", ws."name" AS "statusName", ws."category"::text AS "statusCategory",
+  ws."color" AS "statusColor", i."priority"::text AS "priority", i."storyPoints", i."dueDate",
+  i."assigneeId", u."name" AS "assigneeName", u."avatarUrl" AS "assigneeAvatarUrl",
+  s."name" AS "sprintName", left(i."description", 600) AS "description"`;
+
+const ISSUE_JOINS = Prisma.sql`
+  FROM "issues" i
+  JOIN "projects" p ON p."id" = i."projectId"
+  JOIN "workflow_statuses" ws ON ws."id" = i."statusId"
+  LEFT JOIN "users" u ON u."id" = i."assigneeId"
+  LEFT JOIN "sprints" s ON s."id" = i."sprintId"`;
+
+function issueMatch(organizationId: string, rawQuery: string) {
+  const tsquery = toPrefixTsquery(rawQuery);
+  const keyLike = toKeyLike(rawQuery);
+  const match: Prisma.Sql[] = [Prisma.sql`i."key" ILIKE ${keyLike}`];
+  if (tsquery) {
+    match.push(Prisma.sql`${ISSUE_TSV} @@ to_tsquery('english', ${tsquery})`);
+  }
+  const where = Prisma.sql`p."organizationId" = ${organizationId}
+        AND i."deletedAt" IS NULL
+        AND p."deletedAt" IS NULL
+        AND (${Prisma.join(match, " OR ")})`;
+  const rank = tsquery
+    ? Prisma.sql`ts_rank(${ISSUE_TSV}, to_tsquery('english', ${tsquery}))`
+    : Prisma.sql`cast(0 as real)`;
+  return { where, rank, keyLike };
+}
+
+function projectMatch(organizationId: string, rawQuery: string) {
+  const tsquery = toPrefixTsquery(rawQuery);
+  const keyLike = toKeyLike(rawQuery);
+  const match: Prisma.Sql[] = [Prisma.sql`p."key" ILIKE ${keyLike}`];
+  if (tsquery) {
+    match.push(Prisma.sql`${PROJECT_TSV} @@ to_tsquery('english', ${tsquery})`);
+  }
+  const where = Prisma.sql`p."organizationId" = ${organizationId}
+        AND p."deletedAt" IS NULL
+        AND (${Prisma.join(match, " OR ")})`;
+  const rank = tsquery
+    ? Prisma.sql`ts_rank(${PROJECT_TSV}, to_tsquery('english', ${tsquery}))`
+    : Prisma.sql`cast(0 as real)`;
+  return { where, rank, keyLike };
+}
+
+// A project's star for the caller and its open issues (BR-8, Stitch 03).
+function projectColumns(userId: string) {
+  return Prisma.sql`p."id", p."key", p."name",
+    EXISTS (
+      SELECT 1 FROM "favorites" f
+      WHERE f."userId" = ${userId} AND f."entityType" = 'PROJECT' AND f."entityId" = p."id"
+    ) AS "starred",
+    (
+      SELECT count(*)::int FROM "issues" oi
+      WHERE oi."projectId" = p."id" AND oi."deletedAt" IS NULL AND oi."status" <> 'DONE'
+    ) AS "openIssues"`;
+}
+
+type PeopleScope = string[] | "ALL";
+
+function peopleWhere(organizationId: string, rawQuery: string, scope: PeopleScope): Prisma.UserWhereInput {
+  const q = rawQuery.trim();
+  return {
+    organizationId,
+    isActive: true,
+    deletedAt: null,
+    OR: [
+      { name: { contains: q, mode: "insensitive" } },
+      { email: { contains: q, mode: "insensitive" } },
+    ],
+    ...(scope === "ALL"
+      ? {}
+      : { projectMemberships: { some: { projectId: { in: scope }, deletedAt: null } } }),
+  };
+}
+
 export const SearchRepository = {
   // Issues in the caller's org (F-1), non-deleted, matching the body tsvector
   // or the key. Key matches sort first (BR-3), then ts_rank, then recency.
@@ -45,55 +127,100 @@ export const SearchRepository = {
     rawQuery: string,
     limit: number,
   ): Promise<SearchIssueRow[]> {
-    const tsquery = toPrefixTsquery(rawQuery);
-    const keyLike = toKeyLike(rawQuery);
-
-    const match: Prisma.Sql[] = [Prisma.sql`i."key" ILIKE ${keyLike}`];
-    if (tsquery) {
-      match.push(Prisma.sql`${ISSUE_TSV} @@ to_tsquery('english', ${tsquery})`);
-    }
-    const rank = tsquery
-      ? Prisma.sql`ts_rank(${ISSUE_TSV}, to_tsquery('english', ${tsquery}))`
-      : Prisma.sql`cast(0 as real)`;
-
+    const { where, rank, keyLike } = issueMatch(organizationId, rawQuery);
     return prisma.$queryRaw<SearchIssueRow[]>`
-      SELECT i."id", i."key", i."title", i."projectId", p."key" AS "projectKey"
-      FROM "issues" i
-      JOIN "projects" p ON p."id" = i."projectId"
+      SELECT ${ISSUE_COLUMNS}
+      ${ISSUE_JOINS}
+      WHERE ${where}
+      ORDER BY (i."key" ILIKE ${keyLike}) DESC, ${rank} DESC, i."updatedAt" DESC
+      LIMIT ${limit}
+    `;
+  },
+
+  // BR-7: how many match, counted no further than `cap`.
+  async countIssues(organizationId: string, rawQuery: string, cap: number): Promise<number> {
+    const { where } = issueMatch(organizationId, rawQuery);
+    const [row] = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS "n" FROM (
+        SELECT 1 FROM "issues" i JOIN "projects" p ON p."id" = i."projectId"
+        WHERE ${where}
+        LIMIT ${cap}
+      ) t
+    `;
+    return row?.n ?? 0;
+  },
+
+  // Issues by id for the recent list (BR-10), in the caller's org, not deleted.
+  issuesByIds(organizationId: string, ids: string[]): Promise<SearchIssueRow[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return prisma.$queryRaw<SearchIssueRow[]>`
+      SELECT ${ISSUE_COLUMNS}
+      ${ISSUE_JOINS}
       WHERE p."organizationId" = ${organizationId}
         AND i."deletedAt" IS NULL
         AND p."deletedAt" IS NULL
-        AND (${Prisma.join(match, " OR ")})
-      ORDER BY (i."key" ILIKE ${keyLike}) DESC, ${rank} DESC, i."updatedAt" DESC
-      LIMIT ${limit}
+        AND i."id" IN (${Prisma.join(ids)})
     `;
   },
 
   // Projects in the caller's org (F-1), non-deleted, matching name/key.
   async searchProjects(
     organizationId: string,
+    userId: string,
     rawQuery: string,
     limit: number,
   ): Promise<SearchProjectRow[]> {
-    const tsquery = toPrefixTsquery(rawQuery);
-    const keyLike = toKeyLike(rawQuery);
-
-    const match: Prisma.Sql[] = [Prisma.sql`p."key" ILIKE ${keyLike}`];
-    if (tsquery) {
-      match.push(Prisma.sql`${PROJECT_TSV} @@ to_tsquery('english', ${tsquery})`);
-    }
-    const rank = tsquery
-      ? Prisma.sql`ts_rank(${PROJECT_TSV}, to_tsquery('english', ${tsquery}))`
-      : Prisma.sql`cast(0 as real)`;
-
+    const { where, rank, keyLike } = projectMatch(organizationId, rawQuery);
     return prisma.$queryRaw<SearchProjectRow[]>`
-      SELECT p."id", p."key", p."name"
+      SELECT ${projectColumns(userId)}
       FROM "projects" p
-      WHERE p."organizationId" = ${organizationId}
-        AND p."deletedAt" IS NULL
-        AND (${Prisma.join(match, " OR ")})
+      WHERE ${where}
       ORDER BY (p."key" ILIKE ${keyLike}) DESC, ${rank} DESC, p."updatedAt" DESC
       LIMIT ${limit}
     `;
+  },
+
+  async countProjects(organizationId: string, rawQuery: string, cap: number): Promise<number> {
+    const { where } = projectMatch(organizationId, rawQuery);
+    const [row] = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS "n" FROM (
+        SELECT 1 FROM "projects" p WHERE ${where} LIMIT ${cap}
+      ) t
+    `;
+    return row?.n ?? 0;
+  },
+
+  projectsByIds(organizationId: string, userId: string, ids: string[]): Promise<SearchProjectRow[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return prisma.$queryRaw<SearchProjectRow[]>`
+      SELECT ${projectColumns(userId)}
+      FROM "projects" p
+      WHERE p."organizationId" = ${organizationId}
+        AND p."deletedAt" IS NULL
+        AND p."id" IN (${Prisma.join(ids)})
+    `;
+  },
+
+  /**
+   * People whose name or email contains the query (BR-9), within `scope`:
+   * members of those projects, or everyone in the org for "ALL". The service
+   * decides the scope; this only applies it.
+   */
+  searchPeople(
+    organizationId: string,
+    rawQuery: string,
+    scope: PeopleScope,
+    limit: number,
+  ): Promise<SearchPersonRow[]> {
+    return prisma.user.findMany({
+      where: peopleWhere(organizationId, rawQuery, scope),
+      select: { id: true, name: true, email: true, avatarUrl: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: limit,
+    });
+  },
+
+  countPeople(organizationId: string, rawQuery: string, scope: PeopleScope, cap: number): Promise<number> {
+    return prisma.user.count({ where: peopleWhere(organizationId, rawQuery, scope), take: cap });
   },
 };

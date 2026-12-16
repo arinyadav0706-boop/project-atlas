@@ -127,7 +127,7 @@ describe("Search integration (Postgres FTS)", () => {
   it("returns empty for a too-short query without error (BR-5)", async () => {
     const { actor } = await seed("short");
     const result = await SearchService.search(actor, "a");
-    expect(result).toEqual({ issues: [], projects: [] });
+    expect(result).toEqual({ issues: [], projects: [], people: [], counts: { issues: 0, projects: 0, people: 0 } });
   });
 
   it("does not throw on punctuation-only input", async () => {
@@ -135,5 +135,100 @@ describe("Search integration (Postgres FTS)", () => {
     const result = await SearchService.search(actor, "--");
     expect(result.issues).toEqual([]);
     expect(result.projects).toEqual([]);
+  });
+});
+
+describe("Stitch 03 palette data (ADR-0077)", () => {
+  it("carries the preview's fields, and searching records no recent item (BR-8)", async () => {
+    const { project, user, actor } = await seed("pv");
+    const sprint = await prisma.sprint.create({
+      data: { projectId: project.id, name: "Sprint 24", createdBy: user.id },
+    });
+    const issue = await makeIssue(project.id, user.id, {
+      key: "PV-1",
+      title: "Preview login flow",
+      description: "After **SSO** the user lands on home.",
+    });
+    await prisma.issue.update({
+      where: { id: issue.id },
+      data: { assigneeId: user.id, sprintId: sprint.id, storyPoints: 5, dueDate: new Date("2026-11-17T00:00:00Z") },
+    });
+
+    const result = await SearchService.search(actor, "preview");
+    expect(result.issues[0]).toMatchObject({
+      key: "PV-1",
+      type: "TASK",
+      statusCategory: "TODO",
+      priority: "MEDIUM",
+      storyPoints: 5,
+      dueDate: "2026-11-17",
+      sprintName: "Sprint 24",
+      projectName: "P pv",
+      assignee: { id: user.id, name: "U pv" },
+      descriptionExcerpt: "After SSO the user lands on home.",
+    });
+    expect(typeof result.issues[0]!.statusName).toBe("string");
+    expect(await prisma.recentItem.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it("counts every match up to the cap while listing five (BR-6, BR-7)", async () => {
+    const { project, user, actor } = await seed("cnt");
+    for (let n = 1; n <= 7; n++) {
+      await makeIssue(project.id, user.id, { key: `CNT-${n}`, title: `Countable widget ${n}` });
+    }
+    const result = await SearchService.search(actor, "countable");
+    expect(result.issues).toHaveLength(5);
+    expect(result.counts.issues).toBe(7);
+  });
+
+  it("stars and open counts on projects", async () => {
+    const { project, user, actor } = await seed("star");
+    await makeIssue(project.id, user.id, { key: "STAR-1", title: "one" });
+    await prisma.favorite.create({ data: { userId: user.id, entityType: "PROJECT", entityId: project.id } });
+    const result = await SearchService.search(actor, "P star");
+    expect(result.projects[0]).toMatchObject({ id: project.id, starred: true, openIssues: 1 });
+  });
+
+  it("shows people who share a project, and everyone to an admin (BR-9)", async () => {
+    const { org, project, user, actor } = await seed("ppl");
+    const mate = await prisma.user.create({
+      data: { organizationId: org.id, email: "mate@ppl.example.com", name: "Zelda Mate" },
+    });
+    const stranger = await prisma.user.create({
+      data: { organizationId: org.id, email: "far@ppl.example.com", name: "Zelda Far" },
+    });
+    await prisma.projectMember.createMany({
+      data: [
+        { projectId: project.id, userId: user.id, role: "MEMBER", createdBy: user.id },
+        { projectId: project.id, userId: mate.id, role: "MEMBER", createdBy: user.id },
+      ],
+    });
+
+    const asMember = await SearchService.search(actor, "zelda");
+    expect(asMember.people.map((p) => p.id)).toEqual([mate.id]);
+    expect(asMember.counts.people).toBe(1);
+
+    const asAdmin = await SearchService.search({ ...actor, orgRole: "ADMIN" }, "zelda");
+    expect(asAdmin.people.map((p) => p.id).sort()).toEqual([mate.id, stranger.id].sort());
+    expect(asAdmin.people[0]!.href).toMatch(/^\/issues\?assigneeId=/);
+  });
+
+  it("recent lists the newest first and skips deleted ones (BR-10)", async () => {
+    const { project, user, actor } = await seed("rec");
+    const a = await makeIssue(project.id, user.id, { key: "REC-1", title: "older" });
+    const b = await makeIssue(project.id, user.id, { key: "REC-2", title: "gone" });
+    const c = await makeIssue(project.id, user.id, { key: "REC-3", title: "newest" });
+    await prisma.issue.update({ where: { id: b.id }, data: { deletedAt: new Date() } });
+    const at = (m: number) => new Date(Date.UTC(2026, 11, 16, 10, m));
+    await prisma.recentItem.createMany({
+      data: [
+        { userId: user.id, entityType: "ISSUE", entityId: a.id, interactionType: "VIEWED", lastInteractedAt: at(1) },
+        { userId: user.id, entityType: "ISSUE", entityId: b.id, interactionType: "VIEWED", lastInteractedAt: at(2) },
+        { userId: user.id, entityType: "PROJECT", entityId: project.id, interactionType: "VIEWED", lastInteractedAt: at(3) },
+        { userId: user.id, entityType: "ISSUE", entityId: c.id, interactionType: "VIEWED", lastInteractedAt: at(4) },
+      ],
+    });
+    const { items } = await SearchService.recent(actor);
+    expect(items.map((i) => (i.kind === "issue" ? i.key : i.key))).toEqual(["REC-3", project.key, "REC-1"]);
   });
 });

@@ -28,11 +28,11 @@ test("the palette finds an issue and navigates to it", async ({ page }) => {
 
   // Open the palette from the top-bar trigger and search.
   await page.getByRole("button", { name: /^Search$/ }).click();
-  const input = page.getByRole("textbox", { name: /search issues and projects/i });
+  const input = page.getByRole("combobox", { name: /search issues, projects/i });
   await expect(input).toBeVisible();
   await input.fill(token);
 
-  const result = page.getByRole("button", { name: new RegExp(`Investigate ${token}`, "i") });
+  const result = page.getByRole("option", { name: new RegExp(`Investigate ${token}`, "i") });
   await expect(result).toBeVisible({ timeout: 15000 });
   await result.click();
 
@@ -49,7 +49,7 @@ test("⌘K opens the palette and Escape closes it", async ({ page }) => {
   await page.goto("/projects");
 
   await page.keyboard.press("ControlOrMeta+k");
-  const input = page.getByRole("textbox", { name: /search issues and projects/i });
+  const input = page.getByRole("combobox", { name: /search issues, projects/i });
   await expect(input).toBeVisible();
 
   await page.keyboard.press("Escape");

@@ -208,6 +208,15 @@ export const SavedViewService = {
     );
   },
 
+  /**
+   * The projects the caller's people lists are drawn from (BR-18): every
+   * project for an org admin, else the ones they belong to. Also the command
+   * palette's people scope (12_search BR-9), so the two can't disagree.
+   */
+  projectScope(actor: Actor): Promise<string[]> {
+    return resolveProjectScope(actor, {});
+  },
+
   /** People the Assignee picker offers (BR-18). */
   async assigneeOptions(actor: Actor): Promise<{ id: string; name: string; avatarUrl: string | null }[]> {
     if (actor.orgRole === "ADMIN") {

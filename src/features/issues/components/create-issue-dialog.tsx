@@ -187,6 +187,7 @@ export function CreateIssueDialog({
   lockProject = false,
   statusName,
   sprintId: initialSprintId = null,
+  initialTitle = "",
   withHotkey = false,
   onCreated,
   trigger,
@@ -201,6 +202,8 @@ export function CreateIssueDialog({
   statusName?: string;
   /** Starts in this sprint, for a create inside a Backlog sprint card. */
   sprintId?: string | null;
+  /** The title to start with, e.g. the command palette's query (12_search BR-11). */
+  initialTitle?: string;
   withHotkey?: boolean;
   onCreated?: (issue: IssueDetailDto) => void | Promise<void>;
   /** Replaces the default button. Null renders none, for a dialog opened only
@@ -238,7 +241,7 @@ export function CreateIssueDialog({
     setWasOpen(open);
     if (open) {
       setProjectId(initialProjectId);
-      setDraft(initialSprintId ? { ...EMPTY, sprintId: initialSprintId } : EMPTY);
+      setDraft({ ...EMPTY, title: initialTitle, ...(initialSprintId ? { sprintId: initialSprintId } : {}) });
       // The chosen sprint lives under "More", so it is opened to show it.
       setMoreOpen(Boolean(initialSprintId));
       setKeptFrom(null);
