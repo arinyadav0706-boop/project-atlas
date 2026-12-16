@@ -147,6 +147,9 @@ count chip, the 06 table: Type, Key, Title, Status, Priority, Assignee, Due;
 "+ Create issue"; the paging footer), then a closed **Completed sprints (n)**
 card that opens the history. 08b adds row checkboxes and the bulk bar; 08c
 splits the Backlog card into epic groups, each with its own count and footer.
+The Backlog card's ⋯ (Stitch 08, right of the count chip) holds **Create
+issue** into the backlog, for people who can write; a viewer gets no ⋯
+rather than an empty one (2026-12-16, Arin: every ⋯ gets one real action).
 
 ## Acceptance Criteria
 

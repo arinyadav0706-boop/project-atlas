@@ -143,6 +143,12 @@ Recharts candidate noted here originally was superseded.
 - **Cycle time:** the number in an orange ring, "Average In Progress → Done",
   "based on N issues done in the last 30 days"; "Trailing 30 days · from
   status history". Empty: a grey ring and "Not enough data".
+- **⋯ on each of the four cards** (Stitch 16; 2026-12-16, Arin: every ⋯
+  gets one real action) opens the project Issues list with the card's
+  question as its filter: Sprint burndown → **Open sprint in Issues** (the
+  chosen sprint); Status breakdown → **Open in Issues** (every issue, by
+  status); Velocity and Cycle time → **Open done issues** (`status=DONE`).
+  No new filter or API: these are the list's existing URL parameters.
 
 ## Acceptance Criteria
 

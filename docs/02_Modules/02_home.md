@@ -413,6 +413,13 @@ of each. Titles take whatever width the screen gives them. Projects is the
 exception: at most 4 cards that share the row (BR-5).
 `/dashboard` redirects to `/home`.
 
+**Panel ⋯ menus (2026-12-16, Arin: every ⋯ Stitch draws gets one real
+action).** Sprint burn-up, Needs your attention, Workload by status, Upcoming
+and Timesheet approvals carry Stitch 02's ⋯, holding **Hide panel**: it hides
+that panel through My Home layout (BR-26, `PUT /api/home/layout`, the same
+call Customize makes), and Customize brings it back. No other panel has a ⋯,
+as in Stitch.
+
 ## Acceptance Criteria
 
 - Given I opened six projects in the last 30 days and one 40 days ago, when I
