@@ -1,6 +1,6 @@
 # Module: Admin (Platform Control Plane)
 
-**Status:** Accepted v2.0 · **Owner:** Founding CTO · **Last Updated:** 2026-07-23
+**Status:** Accepted v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-16 (Stitch 24, ADR-0080)
 
 ## Overview
 
@@ -63,13 +63,29 @@ All require the matching `AdminCapability`; non-holders get `403`.
 
 ## UI
 
-`/admin` — a tabbed **console** whose tabs come from the admin-section registry
-(only sections the actor's capabilities allow are shown). MVP sections:
+`/admin` redirects to the first section the actor's capabilities allow. Each
+section has its own URL (`/admin/organization`, `/admin/users`, `/admin/teams`,
+`/admin/custom-fields`, `/admin/code`, `/admin/feature-flags`,
+`/admin/audit-log`). Non-admins get a 404, not a "denied" page.
 
-- **Organization** — name/domain form.
-- **Feature Flags** — one toggle row per registered flag (description, owner,
-  effective state, override indicator, reset).
-- **Audit Log** — paginated, filterable table (shadcn/ui `table`), newest first.
+**Frame (Stitch 24, ADR-0080):** the header "Admin" with the lavender
+verified_user tile and "Organization control plane — settings, feature flags,
+and audit trail." To the left is a 240px pill nav built from the section
+registry, in registry order: Organization · Users · Teams · Custom fields ·
+Code · Feature flags · Audit log. Each entry has a Material Symbol; the open
+one is a blue pill with its icon filled.
+
+- **Organization (24)** — two setting cards:
+  - **Identity:** name, and the one email domain with the helper "Metadata
+    only. Sign-in restriction is controlled by the deployment's
+    ALLOWED_EMAIL_DOMAINS environment variable."
+  - **Working week:** Hours per day × Days per week = a live "40h week".
+  - Save changes sits under the cards, right-aligned, disabled until
+    something changes.
+- **Users (24b–24d)** — see `14_user_management.md` UI.
+- **Teams (24e–24g)** — see `20_teams.md` UI.
+- **Custom fields, Code, Feature flags, Audit log** — unchanged content in the
+  new frame. Module 22 (Stitch 25) restyles them.
 
 Screen #14 in `docs/05_UI/02_Screens_and_Information_Architecture.md`.
 

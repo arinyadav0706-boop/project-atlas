@@ -186,6 +186,131 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >
+            Your own row (14_user_management BR-9, ADR-0080: an admin can't
+            change their own role or status), or the last active admin (BR-5).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /admin/teams:
+    get:
+      tags: [admin]
+      summary: Teams with manager and direct member count, by name (MANAGE_TEAMS; 20_teams)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TeamListItem" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [admin]
+      summary: Create a team (MANAGE_TEAMS)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TeamWrite" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /admin/teams/{teamId}:
+    parameters:
+      - name: teamId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [admin]
+      summary: One team with its members, by name (MANAGE_TEAMS)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeamDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [admin]
+      summary: Rename, set the manager or the parent (a cycle is refused, BR-4)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TeamWrite" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [admin]
+      summary: Soft-delete; sub-teams move to its parent and members are detached (BR-6)
+      responses:
+        "200":
+          description: Deleted
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/teams/{teamId}/members:
+    parameters:
+      - name: teamId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [admin]
+      summary: Add a person; someone already in a team moves (BR-3)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string }
+      responses:
+        "201":
+          description: Added
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /admin/teams/{teamId}/members/{userId}:
+    parameters:
+      - name: teamId
+        in: path
+        required: true
+        schema: { type: string }
+      - $ref: "#/components/parameters/UserIdParam"
+    delete:
+      tags: [admin]
+      summary: Remove a person from the team
+      responses:
+        "200":
+          description: Removed
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /admin/organization:
     get:
@@ -3795,6 +3920,54 @@ components:
       properties:
         orgRole: { $ref: "#/components/schemas/OrgRole" }
         isActive: { type: boolean }
+
+    TeamListItem:
+      type: object
+      required: [id, name, manager, parentTeamId, parentTeamName, memberCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        manager:
+          type: object
+          nullable: true
+          required: [id, name, avatarUrl]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            avatarUrl:
+              type: string
+              nullable: true
+              description: For the list's 24px avatar (Stitch 24e, ADR-0080).
+        parentTeamId: { type: string, nullable: true }
+        parentTeamName: { type: string, nullable: true }
+        memberCount: { type: integer, description: Direct members only. }
+
+    TeamDetail:
+      type: object
+      required: [id, name, managerId, parentTeamId, members]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        managerId: { type: string, nullable: true }
+        parentTeamId: { type: string, nullable: true }
+        members:
+          type: array
+          description: Ordered by name (ADR-0080).
+          items:
+            type: object
+            required: [userId, name, email, avatarUrl]
+            properties:
+              userId: { type: string }
+              name: { type: string }
+              email: { type: string }
+              avatarUrl: { type: string, nullable: true }
+
+    TeamWrite:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        managerId: { type: string, nullable: true }
+        parentTeamId: { type: string, nullable: true }
 
     UpdateOrganizationInput:
       type: object

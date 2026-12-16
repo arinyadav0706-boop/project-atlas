@@ -86,3 +86,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0077](0077-command-palette-stitch-03.md) | The Stitch 03 command palette: richer results, people search, recent, counts (amends 12_search) | Accepted |
 | [0078](0078-project-settings-stitch-22.md) | The Stitch 22 Project settings: one URL per section, old link kept (amends 03_projects, 17, 18, 24, 30) | Accepted |
 | [0079](0079-automations-recurring-stitch-23.md) | The Stitch 23 Automations and Recurring work: issueId on runs, a deactivated assignee fails the occurrence (amends 31_automations, 32_recurring) | Accepted |
+| [0080](0080-admin-org-users-teams-stitch-24.md) | The Stitch 24 Admin: section nav, user tile totals, avatars and current team in the pickers, your own row locked on the server (amends 13_admin, 14_user_management BR-9, 20_teams) | Accepted |

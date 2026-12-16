@@ -1,6 +1,6 @@
 # Module: User Management
 
-**Status:** Accepted v2.0 · **Owner:** Founding CTO · **Last Updated:** 2026-07-23
+**Status:** Accepted v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-16 (Stitch 24, ADR-0080)
 
 ## Overview
 
@@ -59,23 +59,51 @@ email instead of duplicating (BR-2).
 - BR-7: Every lifecycle action is audited (`USER_INVITED`, `USER_ROLE_CHANGED`,
   `USER_STATUS_CHANGED`, before/after) via the shared audit taxonomy.
 - BR-8: Tenant scope (F-1): admins only ever see/modify users in their own org.
-- BR-9: An admin cannot deactivate or demote **themselves** in a way that
-  violates BR-5 (self-lockout guard is a special case of the last-admin rule).
+- BR-9: An admin cannot change **their own** `orgRole` or `isActive` at all
+  (ADR-0080; before it, only a change that broke BR-5 was refused). The service
+  answers `409` "You can't change your own role or deactivate yourself.";
+  another admin makes the change. BR-5 still guards the last active admin.
 
 ## API (`docs/04_API/openapi.yaml`)
 
 - `GET /admin/users` — paginated list (`page`/`pageSize`, `q`, `role`, `status`).
 - `POST /admin/users` — invite (`email`, `name`, `orgRole`).
-- `PATCH /admin/users/{userId}` — change `orgRole` and/or `isActive`.
+- `PATCH /admin/users/{userId}` — change `orgRole` and/or `isActive`. `409`
+  for your own row (BR-9) or the last active admin (BR-5).
 
 All require `MANAGE_USERS`; non-holders get `403`; cross-org ids get `404`.
 
 ## UI
 
-**Users** tab in the Admin console: a table (name/email/avatar, role badge,
-Active/Deactivated, last login) with search + role/status filters; an **Invite
-user** dialog; row actions (change role, deactivate/reactivate). Guarded actions
-are hidden for the last admin per BR-5.
+**Users** (`/admin/users`, Stitch 24b–24d, ADR-0080):
+
+- **Four KPI tiles that act as filters:** All, Active, Deactivated, Admins.
+  - Each number is the total of the list query with that one filter
+    (`UserManagementService.totals`), ignoring the search and filters in
+    force.
+  - A click sets exactly that filter (All clears both); the tile in force has
+    a 2px blue border.
+- **The filter row:** a search pill ("Search name or email…", on Enter),
+  "Role: All / Admin / Member" and "Status: All / Active / Deactivated" pills,
+  and **Invite user** on the right. All of it lives in the URL (`q`, `role`,
+  `status`, `page`, `pageSize`).
+- **The table:** USER (avatar, name, email, a "You" chip) · ROLE (an Admin
+  pill; Member as words) · STATUS (Active or Deactivated, plus Invited when
+  they've never signed in) · LAST LOGIN ("Today", "Thu Nov 12", or "Never") ·
+  ⋯.
+  - Rows are newest account first, and a deactivated row is dimmed.
+  - ⋯ holds Make admin / Make member and Deactivate / Reactivate.
+  - A refused change (409) shows a toast and shakes the row once.
+- **The pager:** "Showing 1–25 of 512", round page buttons, 10/25/50/100 per
+  page.
+- **Your own row (24d):** a lock on the role pill, no ⋯, and the tooltip
+  "You can't change your own role or deactivate yourself. The organization
+  always keeps at least one active admin." (BR-9).
+- **Invite user (24c):** Name, Email and Org role (default Member), with the
+  helper "Admins can manage the whole organization and act as lead on every
+  project."
+  - An out-of-domain email (BR-3) or one already in use is shown under Email.
+  - Send invite stays disabled until the email changes.
 
 ## Acceptance Criteria
 
@@ -86,6 +114,9 @@ are hidden for the last admin per BR-5.
 - Deactivating a user blocks their next sign-in; their issues/comments remain
   attributed; reactivating restores access with memberships intact.
 - Attempting to deactivate or demote the **last active ADMIN** returns `409`.
+- An admin changing their own role or status gets `409` (BR-9), even when
+  another admin exists.
+- The four tiles show org-wide totals whatever the table's filters are.
 - A non-admin calling any `/admin/users` endpoint gets `403`; the Users tab 404s.
 - Every invite/role/status change appears in the Audit Log with before/after.
 

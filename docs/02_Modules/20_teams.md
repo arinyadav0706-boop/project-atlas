@@ -1,7 +1,7 @@
 # Module 20 — Teams & Hierarchy
 
-**Status:** v1.1 (V2 Epic 2; Stitch 20, module 15, 2026-12-16) · **ADRs:** 0031 (org/team model), 0032 (manager
-visibility), 0074 (My team, Stitch 20) · **Enables:** Workload (Epic 3), team reports (Epic 4).
+**Status:** v1.2 (V2 Epic 2; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21) · **ADRs:** 0031 (org/team model), 0032 (manager
+visibility), 0074 (My team, Stitch 20), 0080 (Admin Teams, Stitch 24) · **Enables:** Workload (Epic 3), team reports (Epic 4).
 
 ## Overview
 The **people axis** — teams, managers, and reporting lines — orthogonal to
@@ -37,7 +37,8 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 - `TeamMembership { id, teamId, userId, +audit }` — `unique(userId)`.
 
 ## API
-- `GET  /api/admin/teams` — teams with manager + member counts (MANAGE_TEAMS).
+- `GET  /api/admin/teams` — teams with manager (id, name, `avatarUrl`) and
+  member counts (MANAGE_TEAMS).
 - `POST /api/admin/teams` — create.
 - `GET/PATCH/DELETE /api/admin/teams/{teamId}` — detail / rename+manager+parent /
   soft-delete.
@@ -46,8 +47,35 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 - `GET /api/teams/my` — the caller's reports (managed users), for "My Team".
 
 ## UI
-- **Admin console → Teams**: list teams (name, manager, #members, parent);
-  create/edit (name, manager select, parent select); manage members (add/remove).
+- **Admin console → Teams** (`/admin/teams`, Stitch 24e–24g, ADR-0080):
+  - **The toolbar:** a "Search teams…" pill (name or manager), an "8 teams"
+    count pill, and **+ New team**.
+  - **The list:** a tree drawn from `parentTeamId`, sub-teams indented under
+    their parent with a connector, siblings by name. A parent row's chevron
+    collapses its sub-teams. A search shows the matches flat.
+    - Columns: TEAM (an initials tile on the team's stable tint, the name) ·
+      MANAGER (24px avatar and name, or "No manager") · PARENT TEAM (or "—")
+      · MEMBERS (direct members) · ⋯ (Edit team, Delete team).
+    - Under it: "Showing 1–8 of 8", round page buttons, 10/25/50 per page,
+      and "A person belongs to at most one team. Adding them to another team
+      moves them."
+  - **The side panel (24f), for both Edit team and + New team:**
+    - Name.
+    - Manager: a picker with avatars; the chosen person shows with a ×.
+    - Parent team: hides the team itself and everything under it — "Platform
+      and the teams under it can't be picked."
+    - Members (edit only):
+      - a count pill;
+      - an "Add member..." search whose results show the person's current
+        team ("Currently in Product & Design — adding moves them");
+      - the first 10 members by name, each with a ×, then "View all 24".
+      - Adding and removing a member happen at once; name, manager and
+        parent wait for Save changes.
+    - Delete team in coral at the foot.
+  - **Delete team (24g):** "Delete Engineering?" and what happens: "Billing
+    API, Mobile App and Platform move to the top level" (or "move under
+    {parent}"), and "Its 6 members leave the team but stay in the
+    organization." Cancel and a coral Delete team.
 - **My team** (`/my-team`, sidebar, shown when the caller manages ≥1 team;
   Stitch 20): read-only. Header: network tile, "My team", "People who report
   to you, across every team you manage." A search pill ("Search reports by
