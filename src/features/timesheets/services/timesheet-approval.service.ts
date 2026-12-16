@@ -2,7 +2,7 @@ import {
   TimesheetRepository,
   type TimesheetRecord,
 } from "@/features/timesheets/repositories/timesheet.repository";
-import { buildWeek, isLocked, periodFor } from "@/features/timesheets/services/timesheet-week";
+import { buildWeek, isAgeLocked, isLocked, periodFor } from "@/features/timesheets/services/timesheet-week";
 import { ensureOrgDefaults } from "@/features/timesheets/services/timesheet.service";
 import { actionableSlots as actionableFor, coveredProjectIds } from "@/features/timesheets/lib/approvers";
 import { toIsoDate, todayIn } from "@/features/timesheets/lib/period";
@@ -357,10 +357,12 @@ export const TimesheetApprovalService = {
     const sheet = await loadSheet(actor, timesheetId);
     if (sheet.userId === actor.userId) throw new ForbiddenError("You can't unlock your own week.");
     const { policy } = await context(sheet);
-    if (!isLocked(sheet, policy, todayIn(policy.timezone))) throw new ConflictError("This week is not locked.");
-    if (!sheet.lockedAt) {
+    const today = todayIn(policy.timezone);
+    if (!isLocked(sheet, policy, today)) throw new ConflictError("This week is not locked.");
+    if (!sheet.lockedAt || isAgeLocked(sheet, policy, today)) {
       // Locked by an age rule (lockAfterDays), which an unlock cannot undo
-      // without a policy change — say so rather than pretend.
+      // without a policy change — say so rather than pretend. A week that a
+      // person locked AND the rule now covers stays locked either way (TS-17).
       throw new ConflictError("This week is locked by your organization's lock-after rule, not by a person.");
     }
     const ok = await TimesheetRepository.updateSheetIfVersion(sheet.id, sheet.version, {

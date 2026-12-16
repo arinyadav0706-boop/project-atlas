@@ -69,9 +69,13 @@ export function periodFor(policies: PolicyRecord[], date: IsoDate): Period | nul
 
 export type EditMode = "EDIT" | "REOPENED" | "RETURNED_ONLY" | "READONLY";
 
-export function isLocked(sheet: TimesheetRecord, policy: PolicyRecord, today: IsoDate): boolean {
-  if (sheet.lockedAt) return true;
+/** Locked by the policy's lock-after rule, which no unlock can undo (TS-17). */
+export function isAgeLocked(sheet: TimesheetRecord, policy: PolicyRecord, today: IsoDate): boolean {
   return policy.lockAfterDays !== null && today > addDays(toIsoDate(sheet.periodEnd), policy.lockAfterDays);
+}
+
+export function isLocked(sheet: TimesheetRecord, policy: PolicyRecord, today: IsoDate): boolean {
+  return Boolean(sheet.lockedAt) || isAgeLocked(sheet, policy, today);
 }
 
 // What the owner may do to a week right now (ADR-0059 §4, §6.5).
@@ -343,7 +347,9 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
       canEdit: canEditWeek,
       canSubmit: isOwner && (mode === "EDIT" || mode === "RETURNED_ONLY" || mode === "REOPENED") && sheet?.status !== "SUBMITTED",
       canOverrideBillable: canEditWeek && policy.employeesMayOverrideBillable,
-      canUnlock: Boolean(sheet) && locked && input.isAdmin && !isOwner,
+      // Only a person's lock can be lifted; the age rule would lock it again (TS-17).
+      canUnlock:
+        sheet !== null && Boolean(sheet.lockedAt) && !isAgeLocked(sheet, policy, today) && input.isAdmin && !isOwner,
       canDecide: false,
     },
   };
@@ -361,7 +367,13 @@ async function virtualPinnedRows(ownerId: string, days: IsoDate[], policy: Polic
       ? { id: p.issueId, key: p.issue.key, title: p.issue.title, projectName: p.issue.project.name }
       : null,
     activity: p.activity && p.activityId
-      ? { id: p.activityId, name: p.activity.name, categoryName: "", requiresProject: false, requiresClient: false }
+      ? {
+          id: p.activityId,
+          name: p.activity.name,
+          categoryName: p.activity.category.name,
+          requiresProject: p.activity.requiresProject,
+          requiresClient: p.activity.requiresClient,
+        }
       : null,
     project: p.project && p.projectId ? { id: p.projectId, name: p.project.name } : null,
     client: p.client && p.clientId ? { id: p.clientId, name: p.client.name } : null,

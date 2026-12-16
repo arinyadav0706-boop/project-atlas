@@ -462,7 +462,7 @@ export const TimesheetRepository = {
         projectId: true,
         clientId: true,
         issue: { select: { key: true, title: true, project: { select: { name: true } } } },
-        activity: { select: { name: true } },
+        activity: { select: { name: true, requiresProject: true, requiresClient: true, category: { select: { name: true } } } },
         project: { select: { name: true } },
         client: { select: { name: true } },
       },

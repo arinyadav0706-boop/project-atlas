@@ -396,6 +396,24 @@ describe("unlock week (BR-34, Q13)", () => {
     await TimesheetApprovalService.approve(s.a.mgr, sub.id!);
     await expect(TimesheetApprovalService.unlock(s.a.admin, sub.id!, "mine")).rejects.toBeInstanceOf(ForbiddenError);
   });
+
+  it("offers Unlock only on a person's lock, never once the lock-after rule covers the week (TS-17)", async () => {
+    const s = await seed("tt");
+    // Last week, so a zero-day rule covers it as soon as it is switched on.
+    const last = addDays(s.period, -7);
+    const row = await TimesheetService.addRow(s.a.ana, last, { issueId: s.i1.id });
+    await TimesheetService.saveCell(s.a.ana, last, row.id!, last, { duration: 60 });
+    const sub = await TimesheetService.submit(s.a.ana, last, 0);
+    await TimesheetApprovalService.approve(s.a.mgr, sub.id!);
+    expect((await TimesheetApprovalService.viewWeek(s.a.admin, sub.id!)).week.permissions.canUnlock).toBe(true);
+
+    // The rule now covers this week too: lifting the person's lock would change nothing.
+    await prisma.timesheetPolicy.updateMany({ where: { organizationId: s.org.id }, data: { lockAfterDays: 0 } });
+    const { week } = await TimesheetApprovalService.viewWeek(s.a.admin, sub.id!);
+    expect(week.locked).toBe(true);
+    expect(week.permissions.canUnlock).toBe(false);
+    await expect(TimesheetApprovalService.unlock(s.a.admin, sub.id!, "fix")).rejects.toBeInstanceOf(ConflictError);
+  });
 });
 
 describe("submit blocked (BR-24)", () => {
@@ -457,6 +475,23 @@ describe("rows: copy, pin, duplicate, move (BR-17–BR-20)", () => {
     expect(after.rows).toHaveLength(1);
     expect(after.rows[0]!.pinned).toBe(false);
     expect(await TimesheetService.listPinned(s.a.ana)).toEqual([]);
+  });
+
+  it("brings a pinned activity into a new week with its category (module 16)", async () => {
+    const s = await seed("tu");
+    const hr = await hrActivity(s.org.id);
+    const category = await prisma.activityCategory.findUniqueOrThrow({ where: { id: hr.categoryId } });
+    const row = await TimesheetService.addRow(s.a.ana, addDays(s.period, -7), { activityId: hr.id });
+    await TimesheetService.pinRow(s.a.ana, row.id!);
+
+    const fresh = await TimesheetService.getWeek(s.a.ana, s.period);
+    expect(fresh.rows[0]!.id).toMatch(/^pinned:/);
+    expect(fresh.rows[0]!.activity).toMatchObject({
+      name: hr.name,
+      categoryName: category.name,
+      requiresProject: hr.requiresProject,
+      requiresClient: hr.requiresClient,
+    });
   });
 
   it("duplicates without hours and keeps the order across moves", async () => {
