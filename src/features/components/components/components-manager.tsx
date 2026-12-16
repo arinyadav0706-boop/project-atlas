@@ -2,44 +2,97 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/shared/lib/toast";
-import { Trash2, Pencil, Check, X, Search } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/components/ui/select";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
+import { initialsOf, stableTint } from "@/shared/lib/stable-colour";
+import { cn } from "@/shared/lib/utils";
+import {
+  CardHeader,
+  ICON_BUTTON,
+  INK,
+  MUTED,
+  PillSelect,
+  PRIMARY_BUTTON,
+  SettingsCard,
+  TABLE_HEAD,
+} from "@/shared/components/settings/settings-parts";
 import type {
   ComponentDto,
   ComponentListDto,
 } from "@/features/components/types/component.types";
 
+// Project → Settings → Components, drawn as Stitch 22e.
+
 const NO_OWNER = "__none__";
+const PAGE = 10;
 
 type Member = { userId: string; name: string };
+
+const FIELD =
+  "rounded-full border border-[#E8EAED] bg-surface text-[13px] focus-visible:border-[#2F7EDA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border";
+
+function OwnerSelect({
+  value,
+  onChange,
+  members,
+  className,
+  height,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  members: Member[];
+  className?: string;
+  height: string;
+}) {
+  return (
+    <PillSelect
+      aria-label="Owner"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn("w-[180px] shrink-0", className)}
+      selectClassName={cn(
+        FIELD,
+        height,
+        "pl-3.5 pr-[34px]",
+        value === NO_OWNER
+          ? "text-[#5F6672] dark:text-muted-foreground"
+          : "text-[#2E3440] dark:text-foreground-soft",
+      )}
+      iconSize={18}
+      iconClassName={cn("right-3", MUTED)}
+    >
+      <option value={NO_OWNER}>No owner</option>
+      {members.map((m) => (
+        <option key={m.userId} value={m.userId}>
+          {m.name}
+        </option>
+      ))}
+    </PillSelect>
+  );
+}
 
 export function ComponentsManager({
   projectId,
   members,
+  initial,
 }: {
   projectId: string;
   members: Member[];
+  /** Server-loaded, so the table draws with the page instead of after it. */
+  initial?: ComponentListDto;
 }) {
-  const [items, setItems] = useState<ComponentDto[]>([]);
-  const [canManage, setCanManage] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<ComponentDto[]>(initial?.items ?? []);
+  const [canManage, setCanManage] = useState(initial?.canManage ?? false);
+  const [loading, setLoading] = useState(!initial);
   const [name, setName] = useState("");
   const [ownerId, setOwnerId] = useState<string>(NO_OWNER);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
+    if (initial) return;
     apiRequest<ComponentListDto>(`/api/projects/${projectId}/components`)
       .then((data) => {
         setItems(data.items);
@@ -47,7 +100,7 @@ export function ComponentsManager({
       })
       .catch(() => toast.error("Couldn't load components."))
       .finally(() => setLoading(false));
-  }, [projectId]);
+  }, [projectId, initial]);
 
   async function create() {
     const trimmed = name.trim();
@@ -95,81 +148,113 @@ export function ComponentsManager({
     );
   }, [items, search]);
 
-  const { paginatedItems, paginationProps } = usePagination({
-    items: filtered,
-    initialPageSize: 10,
-    itemLabel: "components",
-    resetDeps: [search],
-  });
-
-  if (loading) return <p className="text-sm text-muted-foreground">Loading components…</p>;
+  const { paginatedItems, currentPage, totalPages, pageSize, startIndex, endIndex, setPage, setPageSize } =
+    usePagination({ items: filtered, initialPageSize: PAGE, itemLabel: "components", resetDeps: [search] });
 
   return (
-    <div className="space-y-4">
-      {canManage && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-surface/50 p-3">
-          <Input
-            aria-label="New component name"
-            placeholder="New component name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="h-8 max-w-xs text-xs"
-          />
-          <Select value={ownerId} onValueChange={setOwnerId}>
-            <SelectTrigger className="h-8 w-auto min-w-40 text-xs" aria-label="Owner">
-              <SelectValue placeholder="Owner" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_OWNER}>No owner</SelectItem>
-              {members.map((m) => (
-                <SelectItem key={m.userId} value={m.userId}>
-                  {m.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button size="sm" onClick={create} loading={busy} disabled={!name.trim()} className="h-8 text-xs">
-            Add component
-          </Button>
-        </div>
-      )}
+    <SettingsCard>
+      <CardHeader
+        icon="widgets"
+        tile="bg-[#FFF4E5] text-[#E67700] dark:bg-cat-orange-tint dark:text-cat-orange-ink"
+        title="Components"
+        description="The owner is the default assignee for unassigned issues in that component."
+      />
 
-      {items.length > 5 && (
-        <div className="relative max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Filter components..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      )}
+      {loading ? (
+        <p className={cn("text-[13px]", MUTED)}>Loading components…</p>
+      ) : (
+        <>
+          {canManage && (
+            <div className="mb-5 flex items-center gap-2.5">
+              <input
+                aria-label="New component name"
+                placeholder="New component name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && create()}
+                className={cn(
+                  FIELD,
+                  "h-[38px] min-w-0 flex-1 px-3.5 text-[#0B0D12] placeholder:text-[#5F6672] dark:text-foreground dark:placeholder:text-muted-foreground",
+                )}
+              />
+              <OwnerSelect value={ownerId} onChange={setOwnerId} members={members} height="h-[38px]" />
+              <button
+                type="button"
+                onClick={create}
+                disabled={!name.trim() || busy}
+                className={cn(PRIMARY_BUTTON, "h-[38px]")}
+              >
+                {busy ? "Adding…" : "Add component"}
+              </button>
+            </div>
+          )}
 
-      <div className="flex flex-col gap-1.5">
-        {filtered.length === 0 && (
-          <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-            {items.length === 0 ? "No components yet." : "No matching components found."}
-          </p>
-        )}
-        {paginatedItems.map((component) => (
-          <ComponentRow
-            key={component.id}
-            component={component}
-            members={members}
-            canManage={canManage}
-            onSaved={onSaved}
-            onRemove={() => remove(component.id)}
-          />
-        ))}
-      </div>
+          {items.length > 5 && (
+            <div className="relative mb-4 flex w-[280px] max-w-full items-center">
+              <MaterialSymbol name="search" size={16} className={cn("pointer-events-none absolute left-3", MUTED)} />
+              <input
+                type="search"
+                aria-label="Filter components"
+                placeholder="Filter components…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className={cn(
+                  FIELD,
+                  "h-[34px] w-full pl-[34px] pr-3.5 text-[#0B0D12] placeholder:text-[#5F6672] dark:text-foreground dark:placeholder:text-muted-foreground",
+                )}
+              />
+            </div>
+          )}
 
-      {filtered.length > 10 && (
-        <div className="pt-2 border-t border-border/60">
-          <DataPagination {...paginationProps} />
-        </div>
+          {filtered.length === 0 ? (
+            <p className={cn("rounded-xl border border-dashed border-[#E8EAED] px-4 py-8 text-center text-xs dark:border-border", MUTED)}>
+              {items.length === 0 ? "No components yet." : "No matching components found."}
+            </p>
+          ) : (
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="border-b border-[#E8EAED] dark:border-border">
+                  <th className={cn(TABLE_HEAD, "pb-2.5 text-left")}>Component</th>
+                  <th className={cn(TABLE_HEAD, "pb-2.5 text-left")}>Owner (default assignee)</th>
+                  <th className="w-20 pb-2.5">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedItems.map((component) => (
+                  <ComponentRow
+                    key={component.id}
+                    component={component}
+                    members={members}
+                    canManage={canManage}
+                    onSaved={onSaved}
+                    onRemove={() => remove(component.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {filtered.length > PAGE && (
+            <PillPagination
+              label="Components pages"
+              noun="Components"
+              page={currentPage}
+              pages={totalPages}
+              from={startIndex + 1}
+              to={endIndex}
+              total={filtered.length}
+              pageSize={pageSize}
+              onPage={setPage}
+              onPageSize={setPageSize}
+              sizes={[10, 25, 50]}
+              className="mt-4 min-h-0 px-0 py-0 text-xs"
+            />
+          )}
+        </>
       )}
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -210,59 +295,97 @@ function ComponentRow({
 
   if (editing) {
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-background px-3 py-2">
-        <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 max-w-xs text-xs" />
-        <Select value={ownerId} onValueChange={setOwnerId}>
-          <SelectTrigger className="h-7 w-auto min-w-40 text-xs" aria-label="Owner">
-            <SelectValue placeholder="Owner" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_OWNER}>No owner</SelectItem>
-            {members.map((m) => (
-              <SelectItem key={m.userId} value={m.userId}>
-                {m.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button size="sm" variant="ghost" onClick={save} loading={busy} aria-label="Save" className="h-7 px-2">
-          <Check className="h-3.5 w-3.5 text-primary" />
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)} aria-label="Cancel" className="h-7 px-2">
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      <tr className="h-[52px] border-b border-[#E8EAED] bg-[#F8F9FA] dark:border-border dark:bg-surface-sunken">
+        <td className="pr-3">
+          <input
+            aria-label="Component name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void save();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            autoFocus
+            className="h-8 w-full max-w-[240px] rounded-full border border-[#2F7EDA] bg-surface px-3 text-[13px] text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 dark:text-foreground"
+          />
+        </td>
+        <td className="pr-3">
+          <OwnerSelect value={ownerId} onChange={setOwnerId} members={members} height="h-8" />
+        </td>
+        <td className="text-right">
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={save}
+              disabled={busy || !name.trim()}
+              aria-label="Save"
+              title="Save"
+              className="inline-flex size-7 items-center justify-center rounded-full bg-[#2373CF] text-white hover:bg-[#1F63B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
+            >
+              <MaterialSymbol name="check" size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              aria-label="Cancel"
+              title="Cancel"
+              className="inline-flex size-7 items-center justify-center rounded-full border border-[#E8EAED] bg-surface text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-muted-foreground dark:hover:bg-muted"
+            >
+              <MaterialSymbol name="close" size={16} />
+            </button>
+          </div>
+        </td>
+      </tr>
     );
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-background px-3 py-2 text-xs transition-colors hover:border-border hover:bg-muted/30">
-      <span className="flex-1 font-medium text-foreground">{component.name}</span>
-      {component.owner && (
-        <span className="rounded bg-muted px-2 py-0.5 text-micro text-muted-foreground">
-          {component.owner.name}
-        </span>
-      )}
-      {canManage && (
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            aria-label={`Edit ${component.name}`}
-            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Delete ${component.name}`}
-            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-    </div>
+    <tr className="h-[52px] border-b border-[#E8EAED] dark:border-border">
+      <td className={cn("pr-3 text-[13px] font-medium", INK)}>{component.name}</td>
+      <td className="pr-3">
+        {component.owner ? (
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className={cn(
+                "inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                stableTint(component.owner.name),
+              )}
+            >
+              {initialsOf(component.owner.name)}
+            </span>
+            <span className="text-[13px] text-[#2E3440] dark:text-foreground-soft">
+              {component.owner.name}
+            </span>
+          </div>
+        ) : (
+          <span className={cn("text-[13px]", MUTED)}>No owner</span>
+        )}
+      </td>
+      <td className="text-right">
+        {canManage && (
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label={`Edit ${component.name}`}
+              title="Edit component"
+              className={cn(ICON_BUTTON, "size-[30px]")}
+            >
+              <MaterialSymbol name="edit" size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`Delete ${component.name}`}
+              title="Delete component"
+              className={cn(ICON_BUTTON, "size-[30px] hover:bg-danger-tint hover:text-[#C2413F] dark:hover:text-danger-text")}
+            >
+              <MaterialSymbol name="delete" size={18} />
+            </button>
+          </div>
+        )}
+      </td>
+    </tr>
   );
 }

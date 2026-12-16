@@ -121,8 +121,12 @@ a third write per value for no gain at this size.
 
 - **Admin → Custom Fields** — the library: name, type, options, required, usage
   count. Type is shown as read-only once created (BR-2), with the reason.
-- **Project → Settings → Custom fields** — a two-column enable/disable list with
-  ordering for the enabled side.
+- **Project → Settings → Custom fields** (`/projects/{id}/settings/fields`,
+  Stitch 22f, ADR-0078) — "N of 30" beside the title; two columns, "Shown on
+  issues (N)" with ↑ ↓ − and "Available (N)" with +. Each row: a type tile, the
+  name, the type word (with the option count for selects) and "Required on new
+  issues" where it is. A non-lead sees one line: "This project shows N custom
+  fields. Only a project lead can change them."
 - **Issue detail** — enabled fields render in the metadata rail beneath the
   built-in ones, each with the control its type implies, saved on blur/change.
   A missing required value is marked (BR-11) rather than blocking the save.

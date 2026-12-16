@@ -2,27 +2,52 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/shared/lib/toast";
-import { Trash2, Pencil, Check, X, Search } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
+import { cn } from "@/shared/lib/utils";
+import {
+  CardHeader,
+  ICON_BUTTON,
+  INK,
+  MUTED,
+  PRIMARY_BUTTON,
+  SettingsCard,
+  TABLE_HEAD,
+} from "@/shared/components/settings/settings-parts";
 import type { LabelDto, LabelListDto } from "@/features/labels/types/label.types";
 
-const DEFAULT_COLOR = "#2563EB";
+// Project → Settings → Labels, drawn as Stitch 22d. Labels are org-wide
+// (17_labels.md), so a rename here renames them everywhere — the subtitle says so.
 
-export function LabelsManager() {
-  const [items, setItems] = useState<LabelDto[]>([]);
-  const [canCreate, setCanCreate] = useState(false);
-  const [canManage, setCanManage] = useState(false);
-  const [loading, setLoading] = useState(true);
+const DEFAULT_COLOR = "#2F7EDA";
+
+// Stitch 22d's six swatches. A label may hold any #RRGGBB, so the native picker
+// stays beside them for the rest.
+const SWATCHES: { name: string; hex: string }[] = [
+  { name: "Blue", hex: "#2F7EDA" },
+  { name: "Violet", hex: "#7950F2" },
+  { name: "Pink", hex: "#E64980" },
+  { name: "Orange", hex: "#F76707" },
+  { name: "Cyan", hex: "#15AABF" },
+  { name: "Green", hex: "#40C057" },
+];
+
+const PAGE = 10;
+
+export function LabelsManager({ initial }: { initial?: LabelListDto }) {
+  const [items, setItems] = useState<LabelDto[]>(initial?.items ?? []);
+  const [canCreate, setCanCreate] = useState(initial?.canCreate ?? false);
+  const [canManage, setCanManage] = useState(initial?.canManage ?? false);
+  const [loading, setLoading] = useState(!initial);
   const [name, setName] = useState("");
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
+    if (initial) return;
     apiRequest<LabelListDto>("/api/labels")
       .then((data) => {
         setItems(data.items);
@@ -31,7 +56,7 @@ export function LabelsManager() {
       })
       .catch(() => toast.error("Couldn't load labels."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [initial]);
 
   async function create() {
     const trimmed = name.trim();
@@ -73,75 +98,117 @@ export function LabelsManager() {
     return items.filter((l) => l.name.toLowerCase().includes(q));
   }, [items, search]);
 
-  const { paginatedItems, paginationProps } = usePagination({
-    items: filtered,
-    initialPageSize: 10,
-    itemLabel: "labels",
-    resetDeps: [search],
-  });
-
-  if (loading) return <p className="text-sm text-muted-foreground">Loading labels…</p>;
+  const { paginatedItems, currentPage, totalPages, pageSize, startIndex, endIndex, setPage, setPageSize } =
+    usePagination({ items: filtered, initialPageSize: PAGE, itemLabel: "labels", resetDeps: [search] });
 
   return (
-    <div className="space-y-4">
-      {canCreate && (
-        <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-surface/50 p-3">
-          <input
-            type="color"
-            aria-label="Label color"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            className="h-8 w-10 cursor-pointer rounded-lg border border-border/70 bg-background"
-          />
-          <Input
-            aria-label="New label name"
-            placeholder="New label name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-            className="h-8 max-w-xs text-xs"
-          />
-          <Button size="sm" onClick={create} loading={busy} disabled={!name.trim()} className="h-8 text-xs">
-            Add label
-          </Button>
-        </div>
-      )}
+    <SettingsCard>
+      <CardHeader
+        icon="label"
+        tile="bg-[rgba(230,73,128,0.12)] text-[#E64980] dark:bg-cat-pink-tint dark:text-cat-pink-ink"
+        title="Labels"
+        description="Shared across the organization. Renaming or recolouring changes them in every project."
+      />
 
-      {items.length > 5 && (
-        <div className="relative max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Filter labels..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      )}
+      {loading ? (
+        <p className={cn("text-[13px]", MUTED)}>Loading labels…</p>
+      ) : (
+        <>
+          {canCreate && (
+            <div className="mb-4 flex items-center gap-2.5">
+              <label
+                title="Choose colour"
+                className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E8EAED] bg-surface has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus dark:border-border"
+              >
+                <input
+                  type="color"
+                  aria-label="Label color"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+                <span className="block size-4 rounded-full" style={{ backgroundColor: color }} />
+              </label>
+              <input
+                aria-label="New label name"
+                placeholder="New label name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && create()}
+                className="h-9 min-w-0 flex-1 rounded-full border border-[#E8EAED] bg-surface px-3.5 text-[13px] text-[#0B0D12] placeholder:text-[#5F6672] focus-visible:border-[#2F7EDA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground"
+              />
+              <button
+                type="button"
+                onClick={create}
+                disabled={!name.trim() || busy}
+                className={PRIMARY_BUTTON}
+              >
+                {busy ? "Adding…" : "Add label"}
+              </button>
+            </div>
+          )}
 
-      <div className="flex flex-col gap-1.5">
-        {filtered.length === 0 && (
-          <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-            {items.length === 0 ? "No labels yet." : "No matching labels found."}
-          </p>
-        )}
-        {paginatedItems.map((label) => (
-          <LabelRow
-            key={label.id}
-            label={label}
-            canManage={canManage}
-            onSaved={onSaved}
-            onRemove={() => remove(label.id)}
-          />
-        ))}
-      </div>
+          {items.length > 5 && (
+            <div className="relative mb-4 flex w-[280px] max-w-full items-center">
+              <MaterialSymbol name="search" size={16} className={cn("pointer-events-none absolute left-3", MUTED)} />
+              <input
+                type="search"
+                aria-label="Filter labels"
+                placeholder="Filter labels…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-[34px] w-full rounded-full border border-[#E8EAED] bg-surface pl-[34px] pr-3.5 text-[13px] text-[#0B0D12] placeholder:text-[#5F6672] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40 dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground"
+              />
+            </div>
+          )}
 
-      {filtered.length > 10 && (
-        <div className="pt-2 border-t border-border/60">
-          <DataPagination {...paginationProps} />
-        </div>
+          {filtered.length === 0 ? (
+            <p className={cn("rounded-xl border border-dashed border-[#E8EAED] px-4 py-8 text-center text-xs dark:border-border", MUTED)}>
+              {items.length === 0 ? "No labels yet." : "No matching labels found."}
+            </p>
+          ) : (
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="border-b border-[#E8EAED] dark:border-border">
+                  <th className={cn(TABLE_HEAD, "px-1 py-2 text-left")}>Label</th>
+                  <th className="px-1 py-2 text-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedItems.map((label) => (
+                  <LabelRow
+                    key={label.id}
+                    label={label}
+                    canManage={canManage}
+                    onSaved={onSaved}
+                    onRemove={() => remove(label.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {filtered.length > PAGE && (
+            <PillPagination
+              label="Labels pages"
+              noun="Labels"
+              page={currentPage}
+              pages={totalPages}
+              from={startIndex + 1}
+              to={endIndex}
+              total={filtered.length}
+              pageSize={pageSize}
+              onPage={setPage}
+              onPageSize={setPageSize}
+              sizes={[10, 25, 50]}
+              className="mt-4 min-h-0 px-0 py-0 text-xs"
+            />
+          )}
+        </>
       )}
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -179,50 +246,122 @@ function LabelRow({
   }
 
   if (editing) {
+    const custom = !SWATCHES.some((s) => s.hex.toLowerCase() === color.toLowerCase());
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-primary/40 bg-background px-3 py-2">
-        <input
-          type="color"
-          aria-label="Label color"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          className="h-7 w-9 cursor-pointer rounded border border-border"
-        />
-        <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 max-w-xs text-xs" />
-        <Button size="sm" variant="ghost" onClick={save} loading={busy} aria-label="Save" className="h-7 px-2">
-          <Check className="h-3.5 w-3.5 text-primary" />
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)} aria-label="Cancel" className="h-7 px-2">
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      <tr className="h-12 border-b border-[#E8EAED] bg-[#F8F9FA] dark:border-border dark:bg-surface-sunken">
+        <td className="px-1">
+          <div className="flex items-center gap-3">
+            <input
+              aria-label="Label name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void save();
+                if (e.key === "Escape") setEditing(false);
+              }}
+              autoFocus
+              className="h-8 w-[200px] rounded-full border border-[#2F7EDA] bg-surface px-3 text-[13px] text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 dark:text-foreground"
+            />
+            <div className="flex items-center gap-2" role="radiogroup" aria-label="Label colour">
+              {SWATCHES.map((s) => {
+                const on = s.hex.toLowerCase() === color.toLowerCase();
+                return (
+                  <button
+                    key={s.hex}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={s.name}
+                    title={s.name}
+                    onClick={() => setColor(s.hex)}
+                    className="size-4 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                    style={{
+                      backgroundColor: s.hex,
+                      boxShadow: on ? `0 0 0 2px hsl(var(--surface)), 0 0 0 4px ${s.hex}` : undefined,
+                    }}
+                  />
+                );
+              })}
+              <label
+                title="Custom colour"
+                className="relative size-4 cursor-pointer rounded-full bg-[conic-gradient(#E64980,#F76707,#40C057,#15AABF,#2F7EDA,#7950F2,#E64980)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2"
+                style={custom ? { boxShadow: `0 0 0 2px hsl(var(--surface)), 0 0 0 4px ${color}` } : undefined}
+              >
+                <input
+                  type="color"
+                  aria-label="Custom colour"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
+            </div>
+          </div>
+        </td>
+        <td className="px-1 text-right">
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={save}
+              disabled={busy || !name.trim()}
+              aria-label="Save"
+              title="Save"
+              className="inline-flex size-7 items-center justify-center rounded-full bg-[#2373CF] text-white hover:bg-[#1F63B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
+            >
+              <MaterialSymbol name="check" size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              aria-label="Cancel"
+              title="Cancel"
+              className="inline-flex size-7 items-center justify-center rounded-full border border-[#E8EAED] bg-surface text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-muted-foreground dark:hover:bg-muted"
+            >
+              <MaterialSymbol name="close" size={16} />
+            </button>
+          </div>
+        </td>
+      </tr>
     );
   }
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-background px-3 py-2 text-xs transition-colors hover:border-border hover:bg-muted/30">
-      <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-border/50" style={{ backgroundColor: label.color }} />
-      <span className="flex-1 font-medium text-foreground">{label.name}</span>
-      {canManage && (
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            aria-label={`Edit ${label.name}`}
-            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Delete ${label.name}`}
-            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-    </div>
+    <tr className="h-12 border-b border-[#E8EAED] dark:border-border">
+      <td className="px-1">
+        {/* The label's own colour at 12% (0x1F), the words in ink: any colour
+            someone picks stays readable. */}
+        <span
+          className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium", INK)}
+          style={{ backgroundColor: `${label.color}1F` }}
+        >
+          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: label.color }} />
+          <span>{label.name}</span>
+        </span>
+      </td>
+      <td className="px-1 text-right">
+        {canManage && (
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label={`Edit ${label.name}`}
+              title="Edit"
+              className={cn(ICON_BUTTON, "size-7")}
+            >
+              <MaterialSymbol name="edit" size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`Delete ${label.name}`}
+              title="Delete"
+              className={cn(ICON_BUTTON, "size-7 hover:bg-danger-tint hover:text-[#C2413F] dark:hover:text-danger-text")}
+            >
+              <MaterialSymbol name="delete" size={16} />
+            </button>
+          </div>
+        )}
+      </td>
+    </tr>
   );
 }

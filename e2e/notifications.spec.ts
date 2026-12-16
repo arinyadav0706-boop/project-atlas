@@ -26,8 +26,8 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   const projectId = await createProject(kavya, `Notify ${stamp}`, key);
 
   // Add Aditi as a project member (she's a seeded user).
-  await kavya.goto(`/projects/${projectId}/settings`);
-  await kavya.getByRole("button", { name: /add member/i }).click();
+  await kavya.goto(`/projects/${projectId}/settings/members`);
+  await kavya.locator("#main").getByRole("button", { name: /add member/i }).click();
   await kavya.locator("#member-email").fill("aditi.sharma@consint.ai");
   await kavya.getByRole("dialog").getByRole("button", { name: /add member/i }).click();
   await expect(kavya.getByText(/member added/i)).toBeVisible({ timeout: 15000 });

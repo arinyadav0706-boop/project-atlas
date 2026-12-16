@@ -115,11 +115,28 @@ creating, the new project opens.
 
 ### Project settings
 
-Screen #4 in `docs/05_UI/02_Screens_and_Information_Architecture.md`. Settings
-screen has tabs: General (name/description/status), Members (role table + invite
-existing org user), Danger Zone (archive/delete, behind a confirmation —
-still using the toast+Undo pattern for delete where feasible, per Design
-Principles §5).
+Screen #4 in `docs/05_UI/02_Screens_and_Information_Architecture.md`, drawn as
+Stitch 22–22i (ADR-0078). A 240px section list on the left — links, each with
+a grey count where it has one — and one section on the right, each at its own
+URL under `/projects/{id}/settings/`:
+
+| Section | URL | What it holds |
+|---|---|---|
+| General | `/settings` or `/settings/general` | Name, the locked key ("Issue keys are built from it, so it can't change."), description, Save changes; then the Danger zone for a lead: Archive/Restore (toast + Undo, Design Principles §5) and Delete, behind Stitch 22i's "Delete {KEY}?" confirmation. |
+| Members | `/settings/members` | Name / Email / Role table, pages of 25 (25/50/100), search above 5 members; a lead changes roles in place, removes a member (confirmed) and adds one with Stitch 22h's dialog (email + Member/Lead/Viewer cards). |
+| Statuses & workflow | `/settings/statuses` | 30_workflow §5. |
+| Labels | `/settings/labels` | 17_labels UI. |
+| Components | `/settings/components` | 18_components UI. |
+| Custom fields | `/settings/fields` | 24_custom_fields §5. |
+| Automations → | `/settings/automations` | The rule list, unchanged until module 20. |
+| Recurring work → | `/settings/recurring` | The schedule list, unchanged until module 20. |
+
+`/settings` keeps working and shows General, so old links still land. An
+unknown section is a 404. Everyone who can see the project sees Settings
+(BR-7); anyone who isn't a lead sees Stitch 22g: a lock banner ("You're
+viewing this project's settings as a member. Only a project lead can make
+changes here."), role pills instead of selectors, no Add member or remove, no
+Save or Danger zone — except on Labels, which are the org's (17_labels BR-1).
 
 
 ### Project header (every page under `/projects/{id}`)

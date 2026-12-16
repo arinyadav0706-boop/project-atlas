@@ -17,22 +17,21 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await signIn(page, "kavya.iyer@consint.ai");
   const projectId = await createProject(page, `Classify ${Date.now()}`);
 
-  // --- Settings: create a component with Kavya as lead, and a label. ---
-  // Cards above Components load their own data and push it down the page, which
-  // can leave a menu opened too early outside the window.
-  await page.goto(`/projects/${projectId}/settings`, { waitUntil: "networkidle" });
+  // --- Settings: create a component with Kavya as lead, and a label. Each
+  // section has its own URL (ADR-0078). ---
+  await page.goto(`/projects/${projectId}/settings/components`);
+  const main = page.locator("#main");
+  await main.getByLabel("New component name").fill("Payments");
+  // Stitch 22e's owner picker is a native select.
+  await main.getByRole("combobox", { name: /owner/i }).selectOption({ label: "Kavya Iyer" });
+  await main.getByRole("button", { name: /add component/i }).click();
+  await expect(main.getByRole("cell", { name: "Payments", exact: true })).toBeVisible({ timeout: 15000 });
 
-  const componentsCard = page.locator("section").filter({ hasText: "Components" });
-  await componentsCard.getByLabel("New component name").fill("Payments");
-  await componentsCard.getByRole("combobox", { name: /owner/i }).click();
-  await page.getByRole("option", { name: /Kavya Iyer/i }).click();
-  await componentsCard.getByRole("button", { name: /add component/i }).click();
-  await expect(componentsCard.getByText("Payments")).toBeVisible({ timeout: 15000 });
-
-  const labelsCard = page.locator("section").filter({ hasText: "Labels" });
-  await labelsCard.getByLabel("New label name").fill("frontend");
-  await labelsCard.getByRole("button", { name: /add label/i }).click();
-  await expect(labelsCard.getByText("frontend")).toBeVisible({ timeout: 15000 });
+  await main.getByRole("link", { name: /^Labels/ }).click();
+  await expect(page).toHaveURL(/\/settings\/labels$/);
+  await main.getByLabel("New label name").fill("frontend");
+  await main.getByRole("button", { name: /add label/i }).click();
+  await expect(main.getByText("frontend")).toBeVisible({ timeout: 15000 });
 
   // --- Create an unassigned issue and open it. ---
   await page.goto(`/projects/${projectId}/issues`);

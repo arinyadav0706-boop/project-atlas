@@ -59,7 +59,11 @@ live rows. New
 - **Component picker** on the issue detail (removable chips + add combobox).
 - **Chips** on issue detail, list rows, board cards, backlog rows.
 - **Filter** control in Board/Backlog (adds `BoardFilter.componentIds`).
-- **Management** in Project Settings → Components (BR-1), with an owner selector.
+- **Management** in Project Settings → Components
+  (`/projects/{id}/settings/components`, Stitch 22e, ADR-0078; BR-1): "New
+  component name", an owner selector ("No owner" or a project member) and Add
+  component; a Component / Owner (default assignee) table with edit (inline)
+  and delete. Read-only for anyone who isn't a lead.
 
 ## Acceptance Criteria
 

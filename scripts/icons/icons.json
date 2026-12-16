@@ -199,5 +199,14 @@
  "star",
  "view_kanban",
  "manage_search",
- "flag"
+ "flag",
+ "label",
+ "widgets",
+ "autorenew",
+ "arrow_upward",
+ "arrow_downward",
+ "remove",
+ "notes",
+ "checklist",
+ "numbers"
 ]

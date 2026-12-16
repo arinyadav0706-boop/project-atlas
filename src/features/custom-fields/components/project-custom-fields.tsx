@@ -1,22 +1,47 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import { cn } from "@/shared/lib/utils";
+import {
+  CardHeader,
+  CountPill,
+  INK,
+  MUTED,
+  SettingsCard,
+} from "@/shared/components/settings/settings-parts";
 import { hasOptions } from "@/features/custom-fields/types/custom-field.types";
 import type {
   CustomFieldDefinitionDto,
+  CustomFieldTypeDto,
   ProjectCustomFieldsDto,
 } from "@/features/custom-fields/types/custom-field.types";
+import { MAX_FIELDS_PER_PROJECT } from "@/features/custom-fields/validation/custom-field.schemas";
 
-// Project → Settings → Custom fields (24_custom_fields.md §5).
-//
-// Enabled on the left with up/down ordering, available on the right. Arrows
-// rather than drag-and-drop: the list is short and capped at 30, and arrows are
-// keyboard-operable for free, where the board's dnd-kit setup would need a
-// keyboard sensor configured to match.
+// Project → Settings → Custom fields (24_custom_fields.md §5), drawn as
+// Stitch 22f: shown on the left with up/down ordering, available on the right.
+// Arrows rather than drag-and-drop: the list is short and capped at 30, and
+// arrows are keyboard-operable for free, where the board's dnd-kit setup would
+// need a keyboard sensor configured to match.
+
+// Stitch draws Select, Text, URL and User; the other four take the nearest of
+// its tile colours.
+const TYPE: Record<CustomFieldTypeDto, { word: string; icon: MaterialSymbolName; tile: string }> = {
+  SELECT: { word: "Select", icon: "list", tile: "bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink" },
+  MULTI_SELECT: { word: "Multi-select", icon: "checklist", tile: "bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink" },
+  TEXT: { word: "Text", icon: "notes", tile: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-cat-violet-tint dark:text-cat-violet-ink" },
+  NUMBER: { word: "Number", icon: "numbers", tile: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-cat-violet-tint dark:text-cat-violet-ink" },
+  URL: { word: "URL", icon: "link", tile: "bg-[#ECFDF5] text-[#047857] dark:bg-cat-green-tint dark:text-cat-green-ink" },
+  CHECKBOX: { word: "Checkbox", icon: "check_box", tile: "bg-[#ECFDF5] text-[#047857] dark:bg-cat-green-tint dark:text-cat-green-ink" },
+  USER: { word: "User", icon: "person", tile: "bg-[#FFF1F2] text-[#BE123C] dark:bg-cat-pink-tint dark:text-cat-pink-ink" },
+  DATE: { word: "Date", icon: "calendar_today", tile: "bg-[#FFF1F2] text-[#BE123C] dark:bg-cat-pink-tint dark:text-cat-pink-ink" },
+};
+
+const STEP =
+  "flex size-[26px] items-center justify-center rounded-lg border border-[#E8EAED] bg-surface text-[#5F6672] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-[#F8F9FA] disabled:text-[#C4C9D2] dark:border-border dark:text-muted-foreground dark:hover:bg-muted dark:disabled:bg-surface-sunken dark:disabled:text-muted-foreground/40";
+
 export function ProjectCustomFields({
   projectId,
   initial,
@@ -47,14 +72,6 @@ export function ProjectCustomFields({
     }
   }
 
-  function enable(field: CustomFieldDefinitionDto) {
-    void commit([...state.enabled, field]);
-  }
-
-  function disable(field: CustomFieldDefinitionDto) {
-    void commit(state.enabled.filter((f) => f.id !== field.id));
-  }
-
   function move(index: number, delta: number) {
     const next = [...state.enabled];
     const target = index + delta;
@@ -63,76 +80,91 @@ export function ProjectCustomFields({
     void commit(next);
   }
 
-  if (!state.canManage) {
-    return (
-      <p className="text-[13px] text-muted-foreground">
-        {state.enabled.length === 0
-          ? "No custom fields are shown on this project."
-          : `This project shows ${state.enabled.length} custom ${state.enabled.length === 1 ? "field" : "fields"}. Only a project lead can change them.`}
-      </p>
-    );
-  }
+  const count = state.enabled.length;
 
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
-      <Column
-        title="Shown on issues"
-        empty="Nothing yet — add a field from the right."
-        count={state.enabled.length}
-      >
-        {state.enabled.map((field, i) => (
-          <Row key={field.id} field={field}>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={saving || i === 0}
-              aria-label={`Move ${field.name} up`}
-              onClick={() => move(i, -1)}
-            >
-              <ArrowUp className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={saving || i === state.enabled.length - 1}
-              aria-label={`Move ${field.name} down`}
-              onClick={() => move(i, 1)}
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={saving}
-              aria-label={`Remove ${field.name} from this project`}
-              onClick={() => disable(field)}
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </Button>
-          </Row>
-        ))}
-      </Column>
+    <SettingsCard>
+      <CardHeader
+        icon="tune"
+        tile="bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink"
+        title="Custom fields"
+        titleExtra={
+          <CountPill>
+            {count} of {MAX_FIELDS_PER_PROJECT}
+          </CountPill>
+        }
+        description="Choose which fields appear on this project's issues. Fields are defined in Admin → Custom fields."
+        className={state.canManage ? undefined : "mb-0"}
+      />
 
-      <Column
-        title="Available"
-        empty="Every field in the library is already on this project."
-        count={state.available.length}
-      >
-        {state.available.map((field) => (
-          <Row key={field.id} field={field}>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={saving}
-              aria-label={`Add ${field.name} to this project`}
-              onClick={() => enable(field)}
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-          </Row>
-        ))}
-      </Column>
-    </div>
+      {!state.canManage ? (
+        <p className={cn("mt-4 text-[13px]", MUTED)}>
+          {count === 0
+            ? "No custom fields are shown on this project."
+            : `This project shows ${count} custom ${count === 1 ? "field" : "fields"}. Only a project lead can change them.`}
+        </p>
+      ) : (
+        <div className="grid items-start gap-5 sm:grid-cols-2">
+          <Column title="Shown on issues" empty="Nothing yet — add a field from the right." count={count}>
+            {state.enabled.map((field, i) => (
+              <Row key={field.id} field={field}>
+                <button
+                  type="button"
+                  className={STEP}
+                  disabled={saving || i === 0}
+                  aria-label={`Move ${field.name} up`}
+                  title="Move up"
+                  onClick={() => move(i, -1)}
+                >
+                  <MaterialSymbol name="arrow_upward" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className={STEP}
+                  disabled={saving || i === count - 1}
+                  aria-label={`Move ${field.name} down`}
+                  title="Move down"
+                  onClick={() => move(i, 1)}
+                >
+                  <MaterialSymbol name="arrow_downward" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className={STEP}
+                  disabled={saving}
+                  aria-label={`Remove ${field.name} from this project`}
+                  title="Remove"
+                  onClick={() => void commit(state.enabled.filter((f) => f.id !== field.id))}
+                >
+                  <MaterialSymbol name="remove" size={15} />
+                </button>
+              </Row>
+            ))}
+          </Column>
+
+          <Column
+            title="Available"
+            empty="Every field in the library is already on this project."
+            count={state.available.length}
+          >
+            {state.available.map((field) => (
+              <Row key={field.id} field={field}>
+                <button
+                  type="button"
+                  disabled={saving}
+                  aria-label={`Add ${field.name} to this project`}
+                  title="Add field"
+                  onClick={() => void commit([...state.enabled, field])}
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#276ECA] text-white transition-colors hover:bg-[#1F63B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
+                >
+                  <MaterialSymbol name="add" size={16} />
+                </button>
+              </Row>
+            ))}
+          </Column>
+        </div>
+      )}
+    </SettingsCard>
   );
 }
 
@@ -148,43 +180,50 @@ function Column({
   children: React.ReactNode;
 }) {
   return (
-    <div>
-      <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <SlidersHorizontal className="h-3.5 w-3.5" />
-        {title}
-        <span className="font-normal normal-case">({count})</span>
+    <div className="rounded-[14px] border border-[#E3E5E9] bg-surface p-4 dark:border-border">
+      <h3 className={cn("mb-3 text-xs font-semibold", MUTED)}>
+        {title} ({count})
       </h3>
       {count === 0 ? (
-        <p className="rounded-xl bg-muted/50 px-3 py-6 text-center text-[13px] text-muted-foreground">
+        <p className={cn("rounded-xl bg-[#F8F9FA] px-3 py-6 text-center text-[13px] dark:bg-surface-sunken", MUTED)}>
           {empty}
         </p>
       ) : (
-        <ul className="space-y-1.5">{children}</ul>
+        <ul className="flex flex-col gap-2.5">{children}</ul>
       )}
     </div>
   );
 }
 
-function Row({
-  field,
-  children,
-}: {
-  field: CustomFieldDefinitionDto;
-  children: React.ReactNode;
-}) {
+function Row({ field, children }: { field: CustomFieldDefinitionDto; children: React.ReactNode }) {
+  const type = TYPE[field.type];
+  const detail = hasOptions(field.type)
+    ? `${type.word} · ${field.options.length} ${field.options.length === 1 ? "option" : "options"}`
+    : type.word;
   return (
-    <li className="flex items-center gap-1 rounded-xl border border-border bg-background px-3 py-2">
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium text-foreground">
-          {field.name}
-        </span>
-        <span className="block text-micro text-muted-foreground">
-          {field.type.replace("_", "-").toLowerCase()}
-          {hasOptions(field.type) ? ` · ${field.options.length} options` : ""}
-          {field.required ? " · required on new issues" : ""}
-        </span>
-      </span>
-      {children}
+    <li className="flex items-center justify-between gap-3 rounded-xl border border-[#E8EAED] bg-surface px-3 py-2.5 dark:border-border">
+      <div className={cn("flex min-w-0 gap-2.5", field.required ? "items-start" : "items-center")}>
+        <div
+          aria-hidden
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-lg",
+            field.required && "mt-0.5",
+            type.tile,
+          )}
+        >
+          <MaterialSymbol name={type.icon} size={16} />
+        </div>
+        <div className="min-w-0">
+          <div className={cn("truncate text-[13px] font-semibold", INK)}>{field.name}</div>
+          <div className={cn("mt-px text-xs", MUTED)}>{detail}</div>
+          {field.required && (
+            <span className="mt-1.5 inline-block rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#B45309] dark:bg-warning-tint dark:text-warning-ink">
+              Required on new issues
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">{children}</div>
     </li>
   );
 }

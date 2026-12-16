@@ -60,8 +60,12 @@ index over live rows.
 - **Chips** on issue detail, issue-list rows, board cards, backlog rows.
 - **Filter** control (multi-select) in the Board and Backlog filter bars — the
   query side is already plumbed (`BoardFilter.labelIds`).
-- **Management** (rename/recolor/delete) in Project Settings → Labels, gated by
-  BR-2. (Moves to Admin when that module lands.)
+- **Management** in Project Settings → Labels (`/projects/{id}/settings/labels`,
+  Stitch 22d, ADR-0078): a colour button, "New label name" and Add label for
+  anyone (BR-1); "Filter labels…" above 5; a table of chips (the colour at 12%,
+  its dot, the name) with edit/delete gated by BR-2. Editing is inline: the name
+  plus six swatches and a custom-colour picker, ✓ / ✕. (Moves to Admin when that
+  module lands.)
 
 ## Acceptance Criteria
 

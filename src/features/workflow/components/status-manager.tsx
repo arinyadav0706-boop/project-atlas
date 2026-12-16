@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { GripVertical, Loader2, Plus, Star, Trash2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { Switch } from "@/shared/components/ui/switch";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import { StatusSwatch, statusColorClass } from "@/features/workflow/components/status-swatch";
 import {
@@ -34,17 +35,43 @@ import {
   type WorkflowDto,
   type WorkflowStatusWithCountDto,
 } from "@/features/workflow/types/workflow.types";
+import {
+  CardHeader,
+  ICON_BUTTON,
+  INK,
+  MUTED,
+  PillSelect,
+  PRIMARY_BUTTON,
+  SettingsCard,
+  TABLE_HEAD,
+} from "@/shared/components/settings/settings-parts";
 
-// The status editor (30_workflow.md §5).
+// The status editor (30_workflow.md §5), drawn as Stitch 22c: the Statuses
+// table, then "Restrict status changes" as a card of its own.
 //
 // Reorder is drag-and-drop with a keyboard path beside it, for the reason the
 // Calendar's panel has one: a drag-only control is unusable without a mouse,
 // and "shipped a gesture, forgot the keyboard" is how a feature becomes an
 // accessibility bug.
 
-export function StatusManager({ projectId }: { projectId: string }) {
+const DIALOG =
+  "max-w-[480px] rounded-[28px] border-0 bg-surface p-6 shadow-[0_24px_48px_rgba(16,24,40,0.16)]";
+
+// Stitch's star is #F59F00 (2.1:1); #CD8500 is the nearest a state icon can be
+// seen at (3:1). Likewise #9AA0A6 → #90959B for the outline one, a button.
+const STAR_ON = "text-[#CD8500] dark:text-warning";
+const STAR_OFF = "text-[#90959B] dark:text-muted-foreground";
+
+export function StatusManager({
+  projectId,
+  initial,
+}: {
+  projectId: string;
+  /** Server-loaded, so the table draws with the page instead of after it. */
+  initial?: WorkflowDto;
+}) {
   const router = useRouter();
-  const [data, setData] = useState<WorkflowDto | null>(null);
+  const [data, setData] = useState<WorkflowDto | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<WorkflowStatusWithCountDto | null>(null);
@@ -59,8 +86,8 @@ export function StatusManager({ projectId }: { projectId: string }) {
   }, [projectId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!initial) void load();
+  }, [load, initial]);
 
   const mutate = useCallback(
     async (fn: () => Promise<unknown>, success: string) => {
@@ -82,24 +109,71 @@ export function StatusManager({ projectId }: { projectId: string }) {
   );
 
   if (!data) {
-    return <p className="text-[13px] text-muted-foreground">Loading statuses…</p>;
+    return (
+      <SettingsCard>
+        <p className={cn("text-[13px]", MUTED)}>Loading statuses…</p>
+      </SettingsCard>
+    );
   }
+
+  const header = (
+    <CardHeader
+      icon="account_tree"
+      tile="bg-[#E6F5F4] text-[#1A9C95] dark:bg-cat-cyan-tint dark:text-cat-cyan-ink"
+      title="Statuses"
+      titleClassName="font-bold"
+      description="The columns on the board, in order."
+      action={
+        data.canManage ? (
+          <button type="button" className={PRIMARY_BUTTON} onClick={() => setAdding(true)} disabled={busy}>
+            <MaterialSymbol name="add" size={18} />
+            Add status
+          </button>
+        ) : undefined
+      }
+    />
+  );
+
   if (!data.canManage) {
     return (
-      <div className="space-y-2">
-        {data.statuses.map((s) => (
-          <div key={s.id} className="flex items-center gap-2 text-[13px]">
-            <StatusSwatch color={s.color} />
-            <span>{s.name}</span>
-            <span className="text-muted-foreground">
-              {CATEGORY_LABEL[s.category]} · {s.issueCount}
-            </span>
-          </div>
-        ))}
-        <p className="pt-2 text-[12px] text-muted-foreground">
-          Only a project lead can change these.
-        </p>
-      </div>
+      <SettingsCard>
+        {header}
+        <table className="w-full border-collapse text-[13px]">
+          <thead>
+            <tr className={cn("border-b border-[#E8EAED] dark:border-border", TABLE_HEAD)}>
+              <th className="pb-2.5 pr-3 text-left">Name</th>
+              <th className="w-[180px] px-3 pb-2.5 text-left">Category</th>
+              <th className="w-20 px-3 pb-2.5 text-right">Issues</th>
+              <th className="w-20 px-3 pb-2.5 text-center">Default</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.statuses.map((s) => (
+              <tr key={s.id} className="h-[52px] border-b border-[#F1F3F5] dark:border-border/60">
+                <td className="pr-3">
+                  <span className="flex items-center gap-2.5">
+                    <StatusSwatch color={s.color} className="size-3.5" />
+                    <span className={cn("font-medium", INK)}>{s.name}</span>
+                  </span>
+                </td>
+                <td className={cn("px-3 text-xs font-medium", "text-[#2E3440] dark:text-foreground-soft")}>
+                  {CATEGORY_LABEL[s.category]}
+                </td>
+                <td className={cn("px-3 text-right tabular-nums", MUTED)}>{s.issueCount}</td>
+                <td className="px-3 text-center">
+                  {s.isDefault && (
+                    <span className="inline-flex" title="New issues start here">
+                      <MaterialSymbol name="star:fill=1" size={18} className={STAR_ON} />
+                      <span className="sr-only">Default</span>
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className={cn("mt-3.5 text-xs", MUTED)}>Only a project lead can change these.</p>
+      </SettingsCard>
     );
   }
 
@@ -125,155 +199,175 @@ export function StatusManager({ projectId }: { projectId: string }) {
     if (target) reorder(data.statuses[index]!.id, target.id);
   };
 
+  // A category's last status can't go (BR-6), so its bin is off rather than a
+  // dialog that only explains why not.
+  const lastOfCategory = (status: WorkflowStatusWithCountDto) =>
+    !data.statuses.some((s) => s.id !== status.id && s.category === status.category);
+
+  const arrow =
+    "flex size-[22px] items-center justify-center rounded-md text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:text-[#9AA0A6] disabled:hover:bg-transparent dark:text-muted-foreground dark:hover:bg-muted dark:disabled:text-muted-foreground/40";
+
   return (
-    <div className="space-y-4">
-      <ul className="space-y-1.5">
-        {data.statuses.map((status, i) => (
-          <li
-            key={status.id}
-            draggable
-            onDragStart={() => setDragId(status.id)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => {
-              if (dragId) reorder(dragId, status.id);
-              setDragId(null);
-            }}
-            className={cn(
-              "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background px-2.5 py-2",
-              dragId === status.id && "opacity-50",
-            )}
-            data-status-row={status.name}
-          >
-            <GripVertical
-              className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground/60"
-              aria-hidden
-            />
-
-            {/* Keyboard equivalent of the drag, always present. */}
-            <div className="flex shrink-0 flex-col">
-              <button
-                type="button"
-                onClick={() => move(i, -1)}
-                disabled={i === 0 || busy}
-                aria-label={`Move ${status.name} up`}
-                className="px-1 text-micro leading-none text-muted-foreground hover:text-foreground disabled:opacity-30"
-              >
-                ▲
-              </button>
-              <button
-                type="button"
-                onClick={() => move(i, 1)}
-                disabled={i === data.statuses.length - 1 || busy}
-                aria-label={`Move ${status.name} down`}
-                className="px-1 text-micro leading-none text-muted-foreground hover:text-foreground disabled:opacity-30"
-              >
-                ▼
-              </button>
-            </div>
-
-            <ColorPicker
-              value={status.color}
-              disabled={busy}
-              onChange={(color) =>
-                void mutate(
-                  () =>
-                    apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
-                      method: "PATCH",
-                      body: { color },
-                    }),
-                  "Colour saved",
-                )
-              }
-            />
-
-            <InlineName
-              value={status.name}
-              disabled={busy}
-              onSave={(name) =>
-                mutate(
-                  () =>
-                    apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
-                      method: "PATCH",
-                      body: { name },
-                    }),
-                  "Renamed",
-                )
-              }
-            />
-
-            <CategorySelect
-              value={status.category}
-              disabled={busy}
-              onChange={(category) =>
-                void mutate(
-                  () =>
-                    apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
-                      method: "PATCH",
-                      body: { category },
-                    }),
-                  "Category saved",
-                )
-              }
-            />
-
-            <span className="shrink-0 text-micro tabular-nums text-muted-foreground">
-              {status.issueCount} {status.issueCount === 1 ? "issue" : "issues"}
-            </span>
-
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy || status.isDefault}
-                title={
-                  status.isDefault
-                    ? "New issues start here"
-                    : "Make this where new issues start"
-                }
-                aria-label={`Make ${status.name} the default`}
-                onClick={() =>
-                  void mutate(
-                    () =>
-                      apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
-                        method: "PATCH",
-                        body: { isDefault: true },
-                      }),
-                    `New issues now start in ${status.name}`,
-                  )
-                }
-              >
-                <Star
+    <div className="flex flex-col gap-5">
+      <SettingsCard>
+        {header}
+        <table className="w-full border-collapse text-[13px]">
+          <thead>
+            <tr className={cn("border-b border-[#E8EAED] dark:border-border", TABLE_HEAD)}>
+              <th className="w-[84px] pb-2.5 pr-2 text-left">
+                <span className="sr-only">Order</span>
+              </th>
+              <th className="pb-2.5 pl-2 pr-3 text-left">Name</th>
+              <th className="w-[180px] px-3 pb-2.5 text-left">Category</th>
+              <th className="w-20 px-3 pb-2.5 text-right">Issues</th>
+              <th className="w-20 px-3 pb-2.5 text-center">Default</th>
+              <th className="w-12 pb-2.5 pl-2 text-right">
+                <span className="sr-only">Delete</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.statuses.map((status, i) => {
+              const last = lastOfCategory(status);
+              return (
+                <tr
+                  key={status.id}
+                  draggable
+                  onDragStart={() => setDragId(status.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragId) reorder(dragId, status.id);
+                    setDragId(null);
+                  }}
                   className={cn(
-                    "h-3.5 w-3.5",
-                    status.isDefault && "fill-warning text-warning",
+                    "h-[52px] border-b border-[#F1F3F5] dark:border-border/60",
+                    dragId === status.id && "opacity-50",
                   )}
-                />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                aria-label={`Delete ${status.name}`}
-                onClick={() => setDeleting(status)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
+                  data-status-row={status.name}
+                >
+                  <td className="pr-2">
+                    <div className="flex items-center gap-1 text-[#9AA0A6]">
+                      <MaterialSymbol name="drag_indicator" size={18} className="cursor-grab" />
+                      {/* Keyboard equivalent of the drag, always present. */}
+                      <button
+                        type="button"
+                        onClick={() => move(i, -1)}
+                        disabled={i === 0 || busy}
+                        aria-label={`Move ${status.name} up`}
+                        className={arrow}
+                      >
+                        <MaterialSymbol name="arrow_upward" size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => move(i, 1)}
+                        disabled={i === data.statuses.length - 1 || busy}
+                        aria-label={`Move ${status.name} down`}
+                        className={arrow}
+                      >
+                        <MaterialSymbol name="arrow_downward" size={16} />
+                      </button>
+                    </div>
+                  </td>
+                  <td className="pl-2 pr-3">
+                    <div className="flex items-center gap-1.5">
+                      <ColorPicker
+                        value={status.color}
+                        disabled={busy}
+                        onChange={(color) =>
+                          void mutate(
+                            () =>
+                              apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
+                                method: "PATCH",
+                                body: { color },
+                              }),
+                            "Colour saved",
+                          )
+                        }
+                      />
+                      <InlineName
+                        value={status.name}
+                        disabled={busy}
+                        onSave={(name) =>
+                          mutate(
+                            () =>
+                              apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
+                                method: "PATCH",
+                                body: { name },
+                              }),
+                            "Renamed",
+                          )
+                        }
+                      />
+                    </div>
+                  </td>
+                  <td className="px-3">
+                    <CategorySelect
+                      value={status.category}
+                      disabled={busy}
+                      onChange={(category) =>
+                        void mutate(
+                          () =>
+                            apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
+                              method: "PATCH",
+                              body: { category },
+                            }),
+                          "Category saved",
+                        )
+                      }
+                    />
+                  </td>
+                  <td className={cn("px-3 text-right tabular-nums", MUTED)}>
+                    {status.issueCount}
+                    <span className="sr-only"> {status.issueCount === 1 ? "issue" : "issues"}</span>
+                  </td>
+                  <td className="px-3 text-center">
+                    <button
+                      type="button"
+                      disabled={busy || status.isDefault}
+                      title={status.isDefault ? "New issues start here" : "Make this where new issues start"}
+                      aria-label={`Make ${status.name} the default`}
+                      aria-pressed={status.isDefault}
+                      onClick={() =>
+                        void mutate(
+                          () =>
+                            apiRequest(`/api/projects/${projectId}/statuses/${status.id}`, {
+                              method: "PATCH",
+                              body: { isDefault: true },
+                            }),
+                          `New issues now start in ${status.name}`,
+                        )
+                      }
+                      className="inline-flex items-center justify-center rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default"
+                    >
+                      <MaterialSymbol
+                        name={status.isDefault ? "star:fill=1" : "star"}
+                        size={18}
+                        className={status.isDefault ? STAR_ON : STAR_OFF}
+                      />
+                    </button>
+                  </td>
+                  <td className="pl-2 text-right">
+                    <button
+                      type="button"
+                      disabled={busy || last}
+                      aria-label={`Delete ${status.name}`}
+                      title={last ? "The last status in a category can't be deleted" : "Delete status"}
+                      onClick={() => setDeleting(status)}
+                      className={cn(ICON_BUTTON, "size-7 rounded-lg")}
+                    >
+                      <MaterialSymbol name="delete" size={18} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className={cn("mt-3.5 text-xs", MUTED)}>The last status in a category can&apos;t be deleted.</p>
+      </SettingsCard>
 
-      <Button variant="outline" size="sm" onClick={() => setAdding(true)} disabled={busy}>
-        <Plus className="h-3.5 w-3.5" />
-        Add status
-      </Button>
-
-      <TransitionSection
-        projectId={projectId}
-        data={data}
-        busy={busy}
-        onSaved={() => void load()}
-      />
+      <TransitionSection projectId={projectId} data={data} busy={busy} onSaved={() => void load()} />
 
       {adding && (
         <AddStatusDialog
@@ -304,6 +398,8 @@ export function StatusManager({ projectId }: { projectId: string }) {
   );
 }
 
+// Stitch draws the name as plain text; it stays editable in place, so it is an
+// input that only shows its edge on hover and focus.
 function InlineName({
   value,
   disabled,
@@ -317,7 +413,7 @@ function InlineName({
   useEffect(() => setDraft(value), [value]);
 
   return (
-    <Input
+    <input
       value={draft}
       disabled={disabled}
       aria-label={`Name of ${value}`}
@@ -334,7 +430,10 @@ function InlineName({
         if (e.key === "Enter") e.currentTarget.blur();
         if (e.key === "Escape") setDraft(value);
       }}
-      className="h-8 w-[160px] text-[13px]"
+      className={cn(
+        "h-8 w-full min-w-0 max-w-[220px] rounded-full border border-transparent bg-transparent px-2 text-[13px] font-medium hover:border-[#E8EAED] focus-visible:border-[#2F7EDA] focus-visible:bg-surface focus-visible:outline-none disabled:opacity-100 dark:hover:border-border",
+        INK,
+      )}
     />
   );
 }
@@ -356,12 +455,12 @@ function ColorPicker({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         aria-label={`Colour, currently ${value}`}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-muted"
+        className="flex size-6 items-center justify-center rounded-full hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:bg-muted"
       >
-        <StatusSwatch color={value} className="h-3 w-3" />
+        <StatusSwatch color={value} className="size-3.5" />
       </button>
       {open && (
-        <div className="absolute left-0 top-9 z-20 flex gap-1 rounded-lg border border-border bg-background p-1.5 shadow-pop">
+        <div className="absolute left-0 top-8 z-20 flex gap-1.5 rounded-full border border-[#E8EAED] bg-surface p-2 shadow-pop dark:border-border">
           {STATUS_COLORS.map((c) => (
             <button
               key={c}
@@ -372,9 +471,9 @@ function ColorPicker({
                 setOpen(false);
               }}
               className={cn(
-                "h-4 w-4 rounded-full ring-offset-1 transition-transform hover:scale-110",
+                "size-4 rounded-full ring-offset-2 ring-offset-surface transition-transform hover:scale-110",
                 statusColorClass(c),
-                c === value && "ring-2 ring-accent",
+                c === value && "ring-2 ring-[#2F7EDA]",
               )}
             />
           ))}
@@ -394,22 +493,21 @@ function CategorySelect({
   onChange: (category: StatusCategoryDto) => void;
 }) {
   return (
-    <Select
+    <PillSelect
       value={value}
       disabled={disabled}
-      onValueChange={(v) => onChange(v as StatusCategoryDto)}
+      aria-label="Category"
+      onChange={(e) => onChange(e.target.value as StatusCategoryDto)}
+      className="w-[120px]"
+      selectClassName="h-8 border border-[#E8EAED] bg-surface pl-3 pr-7 text-xs font-medium text-[#2E3440] dark:border-border dark:text-foreground-soft"
+      iconClassName={cn("right-2", MUTED)}
     >
-      <SelectTrigger className="h-8 w-[150px] text-[12px]" aria-label="Category">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {STATUS_CATEGORIES.map((c) => (
-          <SelectItem key={c} value={c}>
-            {CATEGORY_LABEL[c]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      {STATUS_CATEGORIES.map((c) => (
+        <option key={c} value={c}>
+          {CATEGORY_LABEL[c]}
+        </option>
+      ))}
+    </PillSelect>
   );
 }
 
@@ -429,7 +527,7 @@ function AddStatusDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className={DIALOG}>
         <DialogTitle>Add a status</DialogTitle>
         <DialogDescription>
           It becomes a column on the board, in the position you put it.
@@ -505,7 +603,7 @@ function DeleteStatusDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className={DIALOG}>
         <DialogTitle>Delete “{status.name}”</DialogTitle>
         <DialogDescription>
           {status.issueCount > 0
@@ -629,19 +727,17 @@ function TransitionSection({
   };
 
   return (
-    <div className="rounded-xl border border-border p-4">
-      <div className="flex items-start justify-between gap-4">
+    <SettingsCard label="Restrict status changes">
+      <div className="mb-5 flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-[13px] font-semibold">Restrict status changes</h3>
-          <p className="mt-0.5 max-w-lg text-[12px] text-muted-foreground">
-            Off by default, like ClickUp and Asana — anything can move anywhere. Turn it
-            on to allow only the moves you tick, enforced for everyone.
-          </p>
+          <h2 className={cn("mb-0.5 text-base font-semibold", INK)}>Restrict status changes</h2>
+          <p className={cn("text-[13px]", MUTED)}>Only ticked moves are allowed on the board.</p>
         </div>
         <Switch
           checked={enforce}
           disabled={busy || saving}
           aria-label="Restrict status changes"
+          className={enforce ? "bg-[#2F7EDA] dark:bg-brand" : undefined}
           onCheckedChange={(v) => {
             setEnforce(v);
             // Off always persists; on waits for the first ticked move.
@@ -650,52 +746,84 @@ function TransitionSection({
         />
       </div>
 
+      {!enforce && (
+        <p className={cn("text-[13px]", MUTED)}>
+          Off: anything can move anywhere, as in ClickUp and Asana. Turn it on to allow only the
+          moves you tick, enforced for everyone.
+        </p>
+      )}
+
       {enforce && allowed.size === 0 && (
-        <p className="mt-3 rounded-lg border border-warning/40 bg-warning-tint px-3 py-2 text-[12px] text-warning-ink">
-          Tick at least one move below to turn this on. Until then nothing is
-          restricted.
+        <p className="mb-4 rounded-xl border border-warning/40 bg-warning-tint px-3 py-2 text-[12px] text-warning-ink">
+          Tick at least one move below to turn this on. Until then nothing is restricted.
         </p>
       )}
 
       {enforce && (
-        <div className="mt-4 overflow-x-auto">
-          <table className="text-[12px]">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[13px]">
             <thead>
-              <tr>
-                <th className="p-1.5 text-left font-medium text-muted-foreground">
+              <tr className="border-b border-[#E8EAED] dark:border-border">
+                <th className={cn("pb-3 pr-3 pt-2.5 text-left text-xs font-medium", MUTED)}>
                   From ↓ / To →
                 </th>
                 {data.statuses.map((s) => (
-                  <th key={s.id} className="p-1.5 font-medium">
-                    {s.name}
+                  <th key={s.id} className={cn("px-3 pb-3 pt-2.5 text-center font-medium", INK)}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <StatusSwatch color={s.color} className="size-2.5" />
+                      <span>{s.name}</span>
+                    </span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {data.statuses.map((from) => (
-                <tr key={from.id}>
-                  <td className="whitespace-nowrap p-1.5 font-medium">{from.name}</td>
+                <tr key={from.id} className="h-12 border-b border-[#F1F3F5] dark:border-border/60">
+                  <td className="whitespace-nowrap pr-3">
+                    <span className={cn("flex items-center gap-2 font-medium", INK)}>
+                      <StatusSwatch color={from.color} className="size-3" />
+                      <span>{from.name}</span>
+                    </span>
+                  </td>
                   {data.statuses.map((to) => (
-                    <td key={to.id} className="p-1.5 text-center">
+                    <td key={to.id} className="text-center">
                       {from.id === to.id ? (
                         // Staying put is not a transition; a checkbox here would
                         // imply you could forbid an issue from being where it is.
-                        <span className="text-muted-foreground/40">—</span>
+                        <span className="text-[#9AA0A6] dark:text-muted-foreground/60">—</span>
                       ) : (
-                        <input
-                          type="checkbox"
-                          aria-label={`Allow ${from.name} to ${to.name}`}
-                          checked={allowed.has(key(from.id, to.id))}
-                          disabled={saving}
-                          onChange={(e) => {
-                            const next = new Set(allowed);
-                            if (e.target.checked) next.add(key(from.id, to.id));
-                            else next.delete(key(from.id, to.id));
-                            setAllowed(next);
-                            void save(enforce, next);
-                          }}
-                        />
+                        <label className="inline-flex cursor-pointer has-[:disabled]:cursor-not-allowed">
+                          <input
+                            type="checkbox"
+                            className="peer sr-only"
+                            aria-label={`Allow ${from.name} to ${to.name}`}
+                            checked={allowed.has(key(from.id, to.id))}
+                            disabled={saving}
+                            onChange={(e) => {
+                              const next = new Set(allowed);
+                              if (e.target.checked) next.add(key(from.id, to.id));
+                              else next.delete(key(from.id, to.id));
+                              setAllowed(next);
+                              void save(enforce, next);
+                            }}
+                          />
+                          {/* Stitch's empty box edge is #D2D6DB (1.5:1); #91959A
+                              is the nearest grey a control's edge shows at (3:1). */}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "flex size-5 items-center justify-center rounded-md peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2",
+                              allowed.has(key(from.id, to.id))
+                                ? "bg-[#276ECA] text-white dark:bg-brand"
+                                : "border-[1.5px] border-[#91959A] bg-surface dark:border-muted-foreground",
+                            )}
+                          >
+                            {allowed.has(key(from.id, to.id)) && (
+                              <MaterialSymbol name="check:wght=700,opsz=24" size={15} />
+                            )}
+                          </span>
+                        </label>
                       )}
                     </td>
                   ))}
@@ -705,6 +833,6 @@ function TransitionSection({
           </table>
         </div>
       )}
-    </div>
+    </SettingsCard>
   );
 }
