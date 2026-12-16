@@ -1,7 +1,7 @@
 # 33 — Public REST API and webhooks
 
-- **Status:** v1.0 — V2 module
-- **ADR:** `docs/11_ADR/0052-public-api-and-webhooks.md`
+- **Status:** v1.1 — V2 module (v1.1: Stitch 26 UI, ADR-0082)
+- **ADR:** `docs/11_ADR/0052-public-api-and-webhooks.md`, `0082-developer-stitch-26.md`
 - **Depends on:** every module it exposes (04_issues, 03_projects, 08_comments,
   14_user_management), 15_roles, ADR-0028 (rate limiting), ADR-0051 (the tick)
 
@@ -143,14 +143,34 @@ const expected = crypto
 
 ## 6. UI
 
-Settings → **Developer**.
+`/developer`, reached from the Profile header's **Developer** pill (tokens are
+personal, so it sits with a person's own settings, not the admin console).
+Stitch 26–26g, ADR-0082. One page, no tabs:
 
-- **Tokens** — name, scopes, last used, expiry. The secret appears once, on a
-  screen that says so plainly, with a copy button.
-- **Webhooks** — URL, events, active toggle, signing secret (shown once), and
-  the disabled reason when auto-disabled.
-- **Deliveries** — per webhook: event, status, attempts, response code, error.
-  The first thing anybody debugging an integration asks for.
+- **Header** — "‹ Profile", the title and the periwinkle `code` tile.
+- **KPI tiles** — Active tokens "n of 20" (unrevoked, what the cap counts);
+  for an org admin also Webhooks "n of 10" and Needs attention (webhooks
+  switched off automatically, BR-10). The numbers come from the lists below.
+- **Getting started** — the `curl … /api/v1/me` example on a dark block with
+  Copy, and the `X-RateLimit-Remaining` note.
+- **API tokens** — a table: name and hint, scope chips (reads blue, writes
+  orange, `webhooks:manage` violet), last used, expires, Revoke. Revoked
+  tokens stay, dimmed, with a Revoked pill. A filter appears past 3 tokens and
+  the list pages at 5. Empty: "No tokens yet."
+- **New token** — "What is it for?" (≤ 60), the five scopes as a checklist
+  with a line each, Expires (30 days / 90 days / a year / never). Create stays
+  off until there is a name and a scope.
+- **The secret, once** (BR-4) — "Your new token" on a dark field with Copy and
+  an amber "Copy this now — it will never be shown again…" note.
+- **Webhooks** (org ADMIN only, BR-12) — a table: URL, event chips, the active
+  switch, Deliveries and delete. An auto-disabled hook shows its reason in
+  amber under its row, wrapped, never truncated; its switch says "Turn on —
+  clears the reason and the failure count".
+- **Webhook created** — the signing secret, shown once, and the HMAC recipe.
+- **Deliveries** — per webhook, the latest 50 at 8 a page: status (Delivered /
+  Retrying / Failed), event, response code, attempts, error, when. A row opens
+  to the delivery id (matches `X-Eagles-Delivery`), "n of 6" attempts, the
+  next attempt and the created time. No bodies: they are not stored.
 
 ## 7. Acceptance Criteria
 
