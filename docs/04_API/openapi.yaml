@@ -391,11 +391,22 @@ paths:
         - name: from
           in: query
           required: false
-          schema: { type: string, format: date-time }
+          description: >
+            A day (`YYYY-MM-DD`, from the start of that day in `tz`) or a
+            date-time (inclusive). ADR-0081.
+          schema: { type: string }
         - name: to
           in: query
           required: false
-          schema: { type: string, format: date-time }
+          description: >
+            A day (`YYYY-MM-DD`, the whole day in `tz` is included) or a
+            date-time (inclusive). ADR-0081.
+          schema: { type: string }
+        - name: tz
+          in: query
+          required: false
+          description: IANA time zone the days are read in. Default UTC.
+          schema: { type: string, example: Asia/Kolkata }
       responses:
         "200":
           description: OK
@@ -407,6 +418,93 @@ paths:
                   data: { type: array, items: { $ref: "#/components/schemas/AuditLogEntry" } }
                   pagination: { $ref: "#/components/schemas/Pagination" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/code-connections/{connectionId}:
+    patch:
+      tags: [admin]
+      summary: Rename, activate, set the on-merge status or the backfill window (org ADMIN; 34, 35/BR-9)
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                baseUrl: { type: string, format: uri }
+                active: { type: boolean }
+                onMergeStatusId: { type: string, nullable: true }
+                backfillDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 1825
+                  description: How far back the next backfill reaches (ADR-0081).
+      responses:
+        "200": { description: The connection }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Not in the caller's organization }
+
+  /admin/code-connections/{connectionId}/backfill:
+    get:
+      tags: [admin]
+      summary: Repositories, and the newest run of each repository (35, ADR-0081)
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  repositories:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        path: { type: string }
+                        defaultBranch: { type: string, nullable: true }
+                        enabled: { type: boolean }
+                        lastBackfillAt: { type: string, format: date-time, nullable: true }
+                  runs:
+                    type: array
+                    description: At most one per repository, its newest.
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        repositoryId: { type: string }
+                        status: { type: string, enum: [QUEUED, RUNNING, PAUSED, SUCCEEDED, FAILED, CANCELLED] }
+                        phase: { type: string, enum: [MERGE_REQUESTS, BRANCHES, COMMITS, DONE] }
+                        scanned: { type: integer }
+                        linked: { type: integer }
+                        resumeAfter: { type: string, format: date-time, nullable: true }
+                        error: { type: string, nullable: true }
+                        since: { type: string, format: date-time }
+                        finishedAt: { type: string, format: date-time, nullable: true }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [admin]
+      summary: Queue a run per enabled repository and drain one slice now (35/BR-12)
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queued: { type: integer }
+                  repositories: { type: integer }
+        "422": { description: "Not connected, or no repository chosen" }
 
   /home:
     get:
@@ -3986,6 +4084,34 @@ components:
         beforeData: { type: object, nullable: true }
         afterData: { type: object, nullable: true }
         createdAt: { type: string, format: date-time }
+        actor:
+          description: Who wrote it, resolved (ADR-0081).
+          type: object
+          properties:
+            kind: { type: string, enum: [USER, AUTOMATION, CONNECTION, SYSTEM] }
+            id: { type: string, nullable: true }
+            name: { type: string, example: Priya Sharma }
+            avatarUrl: { type: string, nullable: true }
+        entity:
+          type: object
+          properties:
+            type: { type: string, example: ProjectMember }
+            label: { type: string, example: Project member }
+            name: { type: string, nullable: true, example: PL-163 }
+        summary:
+          description: The plain sentence, without the actor.
+          type: object
+          properties:
+            parts:
+              type: array
+              items:
+                type: object
+                properties:
+                  text: { type: string }
+                  mono: { type: boolean }
+            from: { type: string, nullable: true, example: To do }
+            to: { type: string, nullable: true, example: In progress }
+            toTone: { type: string, enum: [blue, violet, grey] }
 
     FeatureFlag:
       type: object

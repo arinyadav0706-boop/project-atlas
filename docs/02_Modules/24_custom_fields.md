@@ -119,8 +119,19 @@ a third write per value for no gain at this size.
 
 ## 5. UI
 
-- **Admin → Custom Fields** — the library: name, type, options, required, usage
-  count. Type is shown as read-only once created (BR-2), with the reason.
+- **Admin → Custom fields** (`/admin/custom-fields`, Stitch 25/25b, ADR-0081)
+  — three tiles (Fields, Required, Not enabled anywhere) and "+ New field" over
+  a table: NAME · TYPE (a coloured icon and the type word) · OPTIONS (the first
+  three as chips, then "+N") · REQUIRED · USED IN ("N projects", or "Not
+  enabled on any projects"), with a ⋯ menu (Edit, Delete). Paged
+  10/25/50/100. No search or filtering.
+- **Edit field (25b)** — Name; Type locked with "The type can't change: it
+  would reinterpret every stored value. Delete and recreate instead." (BR-2);
+  Required with "Checked when an issue is created; existing issues aren't
+  affected." (BR-11); Description; Options with grips (drag, or Alt+↑/↓),
+  rename in place (BR-3), × and "+ Add option". Delete field sits on the
+  left of the footer, and its confirmation says the stored values are kept
+  (BR-12).
 - **Project → Settings → Custom fields** (`/projects/{id}/settings/fields`,
   Stitch 22f, ADR-0078) — "N of 30" beside the title; two columns, "Shown on
   issues (N)" with ↑ ↓ − and "Available (N)" with +. Each row: a type tile, the

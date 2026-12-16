@@ -132,7 +132,8 @@ model CodeBackfillRun {
 | `GET` | `/api/admin/code-connections/{id}/repositories` | What the install can see, plus which are enabled. |
 | `PATCH` | `/api/admin/code-connections/{id}/repositories` | Enable/disable repositories to scan. |
 | `POST` | `/api/admin/code-connections/{id}/backfill` | Queue a run per enabled repository, and drain one slice now (BR-12). |
-| `GET` | `/api/admin/code-connections/{id}/backfill` | Run status and history. |
+| `GET` | `/api/admin/code-connections/{id}/backfill` | Repositories, and the newest run of each repository (ADR-0081). |
+| `PATCH` | `/api/admin/code-connections/{id}` | `backfillDays` sets the window for the next run (BR-9). |
 | `POST` | `/api/scheduler/tick` | Existing endpoint; now drains backfill too. |
 
 ## 5. What a run does
@@ -151,9 +152,12 @@ intact.
 
 ## 6. UI
 
-- **Admin → Code → a connection** — "Connect" when `WEBHOOK_ONLY`; when
-  connected, the account it is installed on, a repository list with checkboxes,
-  the window in days, and a "Backfill now" button.
+- **Admin → Code → a connection** (Stitch 25f/25h) — "Connect {provider}"
+  when `WEBHOOK_ONLY`; when connected, "Connected as …", Window [N] days
+  (saved on change, 1–1825), "Backfill now" (greyed "Backfill running…"
+  while a run is queued or running), and a REPOSITORY · LAST RUN table with a
+  checkbox per repository. Under it: "Last run: scanned N, linked M · when",
+  the total of each repository's latest finished run.
 - **Run status** — per repository: phase, counts scanned/linked, and for a
   paused run the plain sentence about when it resumes (BR-11).
 - No provider names in the components, same as the connection picker (34/BR-4).

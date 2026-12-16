@@ -113,7 +113,7 @@ model CodeLink {
 | `POST` | `/api/integrations/code/{connectionId}` | The inbound endpoint. Verified per provider; always answers 200 (BR-8). |
 | `GET` | `/api/admin/code-connections` | List connections (org ADMIN). |
 | `POST` | `/api/admin/code-connections` | Create one; the response carries the secret and webhook URL, once. |
-| `PATCH` | `/api/admin/code-connections/{id}` | Rename, activate, set the on-merge status. |
+| `PATCH` | `/api/admin/code-connections/{id}` | Rename, activate, set the on-merge status, set the backfill window (`backfillDays`, 1–1825; 35/BR-9, ADR-0081). |
 | `DELETE` | `/api/admin/code-connections/{id}` | Soft-delete. |
 | `GET` | `/api/issues/{issueId}/code-links` | Every link, newest first (kept for existing callers). With `kind`, `q`, `repository`, `cursor`, `limit` (≤ 50, default 10) it returns one page and `nextCursor` (BR-16). |
 | `GET` | `/api/issues/{issueId}/code-links/summary` | Counts per kind and the newest few of each (BR-16). |
@@ -164,8 +164,15 @@ ignored: accepting it would let a downgrade attack pick the weaker digest.
   table of title, repository, author, pipeline, state and updated, search and
   paging. Empty state explains the convention, because a
   feature nobody knows the trigger for is a feature nobody uses.
-- **Admin → Code** — connections, each showing its webhook URL, the events to
-  subscribe to, and the on-merge behaviour.
+- **Admin → Code** (`/admin/code`, Stitch 25f–25h, ADR-0081) — "+ Add
+  connection", then a card per connection: the provider's tile (from the
+  catalog), name, host in mono, a green "Last event 3 min ago" dot or an amber
+  "Nothing has arrived yet", and the active switch. Rows: Webhook URL (read-only
+  field + Copy), Events to tick (chips, in the provider's words), On merge
+  ("Do nothing (default)"; read-only, no status picker), then the provider's
+  must-do notes and the backfill section (35 §6). Creating a connection opens
+  "Connection created" (25g): the webhook URL and the secret on dark fields
+  with Copy, and "You won't see this secret again — copy it now." (BR-11).
 
 ## 7. Acceptance Criteria
 

@@ -58,6 +58,10 @@ land.
 - `GET /admin/feature-flags` — catalog + effective state per flag.
 - `PATCH /admin/feature-flags/{key}` — set/reset an override (audited).
 - `GET /admin/audit-log` — paginated, filterable (action/entityType/date), newest first.
+  Each entry carries the resolved `actor` (user, automation rule, code
+  connection or system), the `entity` (type, label, name) and a `summary`
+  sentence (ADR-0081). `from`/`to` take days (`YYYY-MM-DD`) read in `tz`, and
+  `to` covers its whole day.
 
 All require the matching `AdminCapability`; non-holders get `403`.
 
@@ -84,8 +88,21 @@ one is a blue pill with its icon filled.
     something changes.
 - **Users (24b–24d)** — see `14_user_management.md` UI.
 - **Teams (24e–24g)** — see `20_teams.md` UI.
-- **Custom fields, Code, Feature flags, Audit log** — unchanged content in the
-  new frame. Module 22 (Stitch 25) restyles them.
+- **Custom fields (25, 25b)** — see `24_custom_fields.md` UI.
+- **Code (25f–25h)** — see `34_code_integration.md` and `35_code_backfill.md` UI.
+- **Feature flags (25c)** — a search pill and "N overridden of M"; a table of
+  FLAG (key in mono over its description) · OWNER (chip) · STATE
+  ("Overridden" in blue with a Reset text button, or "Default (on/off)") and
+  the switch, which shows the effective state. Only the registry's flags
+  appear (BR-6). Under the table: "A flag applies to the whole organization.
+  Reset returns it to its default."
+- **Audit log (25d, 25e)** — Action, Entity and From–To filter pills (a pill
+  in force turns blue with a clear ×), "N entries" and "Read-only". Each row:
+  WHEN ("Today 10:24", "Mon 14:05", then a date) · WHO (avatar and name;
+  "Automation" over the rule's name; the connection's name; "System") · WHAT
+  HAPPENED (a sentence, with from → to chips where a value changed) · ENTITY
+  (a grey chip). A row opens to its before/after diff, one changed key per
+  line. Paged 10/25/50/100, newest first (ADR-0081).
 
 Screen #14 in `docs/05_UI/02_Screens_and_Information_Architecture.md`.
 
@@ -101,6 +118,12 @@ Screen #14 in `docs/05_UI/02_Screens_and_Information_Architecture.md`.
 - Given a flag key removed from the registry, any stale override row is inert
   (never returned by the catalog endpoint or evaluated).
 - Given 200 audit entries, the viewer paginates (never loads all at once).
+- Given an entry written by an automation rule, the log names the rule, not
+  the person who tripped it (ADR-0050 §4).
+- Given `to=2026-11-17`, an entry at 23:30 on the 17th in the viewer's zone
+  is included.
+- Given any action a service writes, the Action filter offers it (a unit test
+  checks the source).
 
 ## Validation
 
@@ -109,7 +132,8 @@ Screen #14 in `docs/05_UI/02_Screens_and_Information_Architecture.md`.
 - `SetFeatureFlagInput`: `enabled` (boolean) **or** `reset: true`; `key` must be
   a registered flag (unknown keys → `422`/`404`).
 - `AuditLogQuery`: `page`/`pageSize` (bounded), optional `action`,
-  `entityType`, `from`/`to` dates.
+  `entityType`, `from`/`to` (a day `YYYY-MM-DD` or a date-time) and `tz` (an
+  IANA zone; default UTC). A day `to` includes that whole day in `tz`.
 
 ## Future Scope
 
