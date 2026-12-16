@@ -230,7 +230,7 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
 | 17 ✅ | **Inbox** (04) (2026-12-16: ADR-0076, 10_notifications v2.2. `issueId`/`projectId` on notifications (migration, backfilled); list filters by tab, project and 14-day window; a summary endpoint for the counts; the 04 page, 04b bell popover, 04c empty state and the rail count. Departures in UI-69.) | M | Unread, type and project filters with counts; who did it, issue key and title | Digest and weekend mute are future scope, so leave them out |
-| 18 | **Command palette** (03) | M | Type and status on results; counts; recent items | Preview uses the read from module 5, so browsing results doesn't fill "recent". People search needs a doc change |
+| 18 ✅ | **Command palette** (03) (2026-12-16: ADR-0077, 12_search v3.0. Scope chips with capped counts; issue rows with type and status; the preview from the search row itself, so browsing records nothing; people in the Assignee picker's scope; `GET /search/recent`; actions; 03b and 03c. Departures in UI-70.) | M | Type and status on results; counts; recent items | Preview uses the read from module 5, so browsing results doesn't fill "recent". People search needs a doc change |
 
 ### Group G: settings and admin
 
