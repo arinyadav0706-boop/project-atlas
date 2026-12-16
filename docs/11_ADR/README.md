@@ -83,3 +83,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0074](0074-my-team-stitch-20.md) | The Stitch 20 My team: one table, active people only (amends 20_teams) | Accepted |
 | [0075](0075-timesheets-stitch-21.md) | The Stitch 21 Timesheets: a restyle, plus pinned-row category and age-locked Unlock fixes (amends 37_timesheets) | Accepted |
 | [0076](0076-inbox-stitch-04.md) | The Stitch 04 Inbox: issueId/projectId on notifications (migration), filters and summary (amends 10_notifications) | Accepted |
+| [0077](0077-command-palette-stitch-03.md) | The Stitch 03 command palette: richer results, people search, recent, counts (amends 12_search) | Accepted |

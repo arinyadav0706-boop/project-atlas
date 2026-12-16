@@ -223,13 +223,13 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 |---|---|---|---|---|
 | 14 ✅ | **Workload + people** (18, 19) (2026-12-16: ADR-0073, 21_workload v3.0. `teamId` on the issue filter behind "View unestimated"; overview with HTML weeks-queued chart, SVG Team mix ring, Overloaded and Has room side by side; By week as "Demand by week" with Total column and row; All people grouped by band with the drill-in table; Project balance route as a table (19b). Departures in UI-65.) | M | Team filter behind "View unestimated" | A link to a person must open the page that person is on |
 | 15 ✅ | **My team** (20) (2026-12-16: ADR-0074, 20_teams v1.1. Deactivated and deleted people are hidden (BR-8); one NAME · EMAIL · TEAM table with the round pager, now shared as `PillPagination`; first e2e spec for the page. Departures in UI-66.) | S | Hide deactivated people | No e2e test today |
-| 16 | **Timesheets** (21) | M | Category on pinned rows in a new week; don't offer Unlock on weeks locked by age (TS-17) | Recently shipped and live, so this is a restyle only. "Note required" can't appear until TS-5 |
+| 16 ✅ | **Timesheets** (21) (2026-12-16: ADR-0075, 37_timesheets. KPI strip, Approvers | Deadline row, pill week control, the grid card and states 21b–21i from Stitch's markup; pinned rows carry their category; Unlock only on a week a person locked (TS-17). Departures in UI-68.) | M | Category on pinned rows in a new week; don't offer Unlock on weeks locked by age (TS-17) | Recently shipped and live, so this is a restyle only. "Note required" can't appear until TS-5 |
 
 ### Group F: finding things
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
-| 17 | **Inbox** (04) | M | Unread, type and project filters with counts; who did it, issue key and title | Digest and weekend mute are future scope, so leave them out |
+| 17 ✅ | **Inbox** (04) (2026-12-16: ADR-0076, 10_notifications v2.2. `issueId`/`projectId` on notifications (migration, backfilled); list filters by tab, project and 14-day window; a summary endpoint for the counts; the 04 page, 04b bell popover, 04c empty state and the rail count. Departures in UI-69.) | M | Unread, type and project filters with counts; who did it, issue key and title | Digest and weekend mute are future scope, so leave them out |
 | 18 | **Command palette** (03) | M | Type and status on results; counts; recent items | Preview uses the read from module 5, so browsing results doesn't fill "recent". People search needs a doc change |
 
 ### Group G: settings and admin

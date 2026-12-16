@@ -2305,6 +2305,17 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SearchResponse" }
 
+  /search/recent:
+    get:
+      tags: [search]
+      summary: The caller's recent issues and projects for the palette's empty query (ADR-0077)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchRecentResponse" }
+
   /projects/{projectId}/reports/velocity:
     parameters:
       - $ref: "#/components/parameters/ProjectIdParam"
@@ -5459,8 +5470,8 @@ components:
     SearchResponse:
       type: object
       description: >
-        Lean, palette-oriented results (12_search.md, ADR-0021). Each item
-        carries only what the command palette renders — not the full entity.
+        Palette-oriented results (12_search.md, ADR-0021, ADR-0077). At most
+        five per group; `counts` are all matches, capped at 100.
       properties:
         issues:
           type: array
@@ -5468,6 +5479,26 @@ components:
         projects:
           type: array
           items: { $ref: "#/components/schemas/SearchProjectResult" }
+        people:
+          type: array
+          items: { $ref: "#/components/schemas/SearchPersonResult" }
+        counts:
+          type: object
+          properties:
+            issues: { type: integer, maximum: 100 }
+            projects: { type: integer, maximum: 100 }
+            people: { type: integer, maximum: 100 }
+
+    SearchRecentResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          description: Newest first, at most five.
+          items:
+            oneOf:
+              - allOf: [{ $ref: "#/components/schemas/SearchIssueResult" }, { type: object, properties: { kind: { type: string, enum: [issue] } } }]
+              - allOf: [{ $ref: "#/components/schemas/SearchProjectResult" }, { type: object, properties: { kind: { type: string, enum: [project] } } }]
 
     SearchIssueResult:
       type: object
@@ -5476,7 +5507,26 @@ components:
         key: { type: string }
         title: { type: string }
         projectKey: { type: string }
+        projectName: { type: string }
         href: { type: string }
+        type: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] }
+        statusName: { type: string }
+        statusCategory: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+        priority: { type: string }
+        storyPoints: { type: integer, nullable: true }
+        dueDate: { type: string, format: date, nullable: true }
+        sprintName: { type: string, nullable: true }
+        assignee:
+          nullable: true
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        descriptionExcerpt:
+          type: string
+          nullable: true
+          description: The description's first 240 characters as plain text.
 
     SearchProjectResult:
       type: object
@@ -5485,6 +5535,17 @@ components:
         key: { type: string }
         name: { type: string }
         href: { type: string }
+        starred: { type: boolean }
+        openIssues: { type: integer }
+
+    SearchPersonResult:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        href: { type: string, description: "The Issues workspace filtered to them: /issues?assigneeId=" }
 
     VelocityReport:
       type: object
