@@ -86,7 +86,7 @@ API-complete here; the approver's screen comes later).
 | BR-31 | Only the owner writes their timesheet. Approvers read the timesheet they are asked to approve; PROJECT approvers see and act on their project's lines only. |
 | BR-32 | Out-of-scope or cross-org timesheet → `NotFoundError` (404), never 403 (F-1). |
 | BR-33 | Everything is audited: `TIMESHEET_REOPENED` (an unlocked approved week edited back to DRAFT), `TIMESHEET_ROWS_COPIED`, `TIMESHEET_APPROVAL_DECIDED`, `TIMESHEET_CREATED`, `TIMESHEET_ROW_ADDED/UPDATED/MOVED/REMOVED`, `WORKLOG_*` (existing), `TIMESHEET_SUBMITTED`, `TIMESHEET_APPROVED`, `TIMESHEET_ROW_RETURNED`, `TIMESHEET_RETURNED`, `TIMESHEET_LOCKED`, `TIMESHEET_AUTO_APPROVED`, `TIMESHEET_UNLOCKED`, `TIMESHEET_POLICY_CREATED`, `PINNED_ROW_*`. |
-| BR-34 | **Unlock week** — an org admin may unlock someone else's locked week. A reason (1–500 chars) is required; the action is audited (`TIMESHEET_UNLOCKED`, with the reason and the previous lock time) and the owner is notified. Status is kept; any edit to an unlocked APPROVED week returns it to DRAFT for re-approval. Nobody unlocks their own week. A week locked by the policy's age rule (`lockAfterDays`) is not a person's lock and cannot be unlocked this way (TS-17). |
+| BR-34 | **Unlock week** — an org admin may unlock someone else's locked week. A reason (1–500 chars) is required; the action is audited (`TIMESHEET_UNLOCKED`, with the reason and the previous lock time) and the owner is notified. Status is kept; any edit to an unlocked APPROVED week returns it to DRAFT for re-approval. Nobody unlocks their own week. A week locked by the policy's age rule (`lockAfterDays`) is not a person's lock and cannot be unlocked this way (TS-17): Unlock is not offered, and the API answers 409, whenever the rule covers the week, even if a person also locked it (ADR-0075). |
 | BR-35 | **In-app notifications:** approvers on submit; the owner on return, approval, auto-approval and unlock; a log's author when a project LEAD removes it from a DRAFT week (module 19 BR-4). Email and reminders later (TS-8). |
 
 ## 3. Database
@@ -148,6 +148,8 @@ return **409** when the week is submitted, approved or locked.
 policy (TS-5, TS-6); the approvals inbox (TS-9).
 
 ## 5. UI
+
+**Stitch 21 (ADR-0075, 2026-12-16).** The screen is ported from Stitch 21 and its states 21b–21i (`docs/05_UI/stitch/21-timesheets/`): KPI strip (Logged / expected with progress, Billable, Non-billable), Approvers | Deadline row, pill week control, the grid card, the submit-blocked panel, returned / approved and locked / submitted / empty states, the add-activity dialog, the approver view and the unlock dialog. Where the text below and Stitch 21 differ in look, Stitch wins; behaviour is unchanged.
 
 Route **`/timesheets`** (current week), `/timesheets?date=YYYY-MM-DD` (the week
 containing that date, under any week-start policy) and
