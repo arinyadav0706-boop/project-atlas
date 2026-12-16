@@ -129,12 +129,15 @@ export function PillSelect({
   selectClassName,
   iconClassName,
   iconSize = 16,
+  icon = "expand_more",
   children,
   ...props
 }: React.SelectHTMLAttributes<HTMLSelectElement> & {
   selectClassName?: string;
   iconClassName?: string;
   iconSize?: number;
+  /** Stitch 24's filter pills draw arrow_drop_down. */
+  icon?: MaterialSymbolName;
 }) {
   return (
     <span className={cn("relative inline-flex items-center", className)}>
@@ -148,7 +151,7 @@ export function PillSelect({
         {children}
       </select>
       <MaterialSymbol
-        name="expand_more"
+        name={icon}
         size={iconSize}
         className={cn("pointer-events-none absolute", iconClassName)}
       />

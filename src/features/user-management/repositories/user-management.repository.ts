@@ -25,23 +25,30 @@ const userSelect = {
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
+export type UserCountFilters = Omit<UserListFilters, "skip" | "take">;
+
+// One `where` for the list and for the tile counts (ADR-0080), so a tile's
+// number is always the total its filter would list.
+function whereFor(filters: UserCountFilters): Prisma.UserWhereInput {
+  return {
+    organizationId: filters.organizationId,
+    deletedAt: null,
+    ...(filters.role ? { orgRole: filters.role } : {}),
+    ...(filters.status ? { isActive: filters.status === "active" } : {}),
+    ...(filters.q
+      ? {
+          OR: [
+            { name: { contains: filters.q, mode: "insensitive" } },
+            { email: { contains: filters.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+}
+
 export const UserManagementRepository = {
   async list(filters: UserListFilters) {
-    const where: Prisma.UserWhereInput = {
-      organizationId: filters.organizationId,
-      deletedAt: null,
-      ...(filters.role ? { orgRole: filters.role } : {}),
-      ...(filters.status ? { isActive: filters.status === "active" } : {}),
-      ...(filters.q
-        ? {
-            OR: [
-              { name: { contains: filters.q, mode: "insensitive" } },
-              { email: { contains: filters.q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
-
+    const where = whereFor(filters);
     const [rows, total] = await Promise.all([
       prisma.user.findMany({
         where,
@@ -53,6 +60,10 @@ export const UserManagementRepository = {
       prisma.user.count({ where }),
     ]);
     return { rows, total };
+  },
+
+  count(filters: UserCountFilters) {
+    return prisma.user.count({ where: whereFor(filters) });
   },
 
   findByEmail(email: string) {

@@ -90,5 +90,8 @@ test("All people lists every member and a person's link opens their row", async 
 test("someone who manages no team is told so", async ({ page }) => {
   await signInAs(page, DEMO_USERS.member);
   await page.goto("/workload");
-  await expect(page.getByText("You don't manage a team yet")).toBeVisible({ timeout: 15000 });
+  // Scoped to #main: during streaming a second copy can briefly sit outside it.
+  await expect(page.locator("#main").getByText("You don't manage a team yet")).toBeVisible({
+    timeout: 15000,
+  });
 });

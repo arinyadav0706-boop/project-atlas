@@ -8,6 +8,7 @@ import { UserManagementRepository } from "@/features/user-management/repositorie
 import type {
   ManagedUserDto,
   ManagedUserPageDto,
+  UserTotalsDto,
 } from "@/features/user-management/types/user-management.types";
 import type {
   InviteUserInput,
@@ -56,6 +57,20 @@ export const UserManagementService = {
       data: rows.map(toDto),
       pagination: { page: query.page, pageSize: query.pageSize, total },
     };
+  },
+
+  // The Users tiles (Stitch 24b, ADR-0080): each is the list total for one
+  // filter, org-wide, whatever the table is filtered to.
+  async totals(actor: Actor): Promise<UserTotalsDto> {
+    requireCapability(actor, AdminCapability.MANAGE_USERS);
+    const organizationId = actor.organizationId;
+    const [all, active, deactivated, admins] = await Promise.all([
+      UserManagementRepository.count({ organizationId }),
+      UserManagementRepository.count({ organizationId, status: "active" }),
+      UserManagementRepository.count({ organizationId, status: "inactive" }),
+      UserManagementRepository.count({ organizationId, role: "ADMIN" }),
+    ]);
+    return { all, active, deactivated, admins };
   },
 
   async invite(actor: Actor, input: InviteUserInput): Promise<ManagedUserDto> {
@@ -109,6 +124,16 @@ export const UserManagementService = {
     // F-1: only users in the actor's own org (never reveal another tenant's).
     const target = await UserManagementRepository.findInOrg(actor.organizationId, userId);
     if (!target) throw new NotFoundError("User not found.");
+
+    // BR-9 (ADR-0080): your own role and status are another admin's to
+    // change. Demoting yourself drops you out of the console mid-action.
+    const changesSelf =
+      target.id === actor.userId &&
+      ((input.orgRole !== undefined && input.orgRole !== target.orgRole) ||
+        (input.isActive !== undefined && input.isActive !== target.isActive));
+    if (changesSelf) {
+      throw new ConflictError("You can't change your own role or deactivate yourself.");
+    }
 
     const nextRole = input.orgRole ?? target.orgRole;
     const nextActive = input.isActive ?? target.isActive;

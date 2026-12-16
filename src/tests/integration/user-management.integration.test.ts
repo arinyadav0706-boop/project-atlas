@@ -82,15 +82,46 @@ describe("User Management integration", () => {
       UserManagementService.update(a.actor, a.admin.id, { isActive: false }),
     ).rejects.toBeInstanceOf(ConflictError);
 
-    // With a second admin, demoting the first is allowed.
+    // With a second admin, that admin may demote the first (BR-9: nobody
+    // changes their own row, ADR-0080).
     const second = await UserManagementService.invite(a.actor, {
       email: "admin2@x.com",
       name: "Admin Two",
       orgRole: "ADMIN",
     });
-    const demoted = await UserManagementService.update(a.actor, a.admin.id, { orgRole: "MEMBER" });
+    const secondActor: Actor = { userId: second.id, orgRole: "ADMIN", organizationId: a.org.id };
+    const demoted = await UserManagementService.update(secondActor, a.admin.id, { orgRole: "MEMBER" });
     expect(demoted.orgRole).toBe("MEMBER");
     expect(second.orgRole).toBe("ADMIN");
+  });
+
+  it("locks your own row even when other admins exist (BR-9, ADR-0080)", async () => {
+    const a = await seed("self");
+    await UserManagementService.invite(a.actor, { email: "admin2@x.com", name: "Two", orgRole: "ADMIN" });
+    await expect(
+      UserManagementService.update(a.actor, a.admin.id, { orgRole: "MEMBER" }),
+    ).rejects.toThrow("You can't change your own role or deactivate yourself.");
+    await expect(
+      UserManagementService.update(a.actor, a.admin.id, { isActive: false }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    const row = await prisma.user.findUnique({ where: { id: a.admin.id } });
+    expect(row).toMatchObject({ orgRole: "ADMIN", isActive: true });
+    const audits = await prisma.auditLog.count({ where: { entityId: a.admin.id } });
+    expect(audits).toBe(0);
+  });
+
+  it("tile totals are org-wide list totals, whatever the filters (ADR-0080)", async () => {
+    const a = await seed("tot");
+    const m = await UserManagementService.invite(a.actor, { email: "m@x.com", name: "M", orgRole: "MEMBER" });
+    await UserManagementService.invite(a.actor, { email: "b@x.com", name: "B", orgRole: "ADMIN" });
+    await UserManagementService.invite(a.actor, { email: "c@x.com", name: "C", orgRole: "MEMBER" });
+    await UserManagementService.update(a.actor, m.id, { isActive: false });
+    await seed("other"); // another org's people never count (F-1)
+
+    const totals = await UserManagementService.totals(a.actor);
+    expect(totals).toEqual({ all: 4, active: 3, deactivated: 1, admins: 2 });
+    const active = await UserManagementService.list(a.actor, { page: 1, pageSize: 1, status: "active" });
+    expect(active.pagination.total).toBe(totals.active);
   });
 
   it("records audit entries for invite / role / status changes (BR-7)", async () => {

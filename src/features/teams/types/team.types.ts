@@ -3,6 +3,17 @@
 export interface TeamManagerDto {
   id: string;
   name: string;
+  avatarUrl: string | null;
+}
+
+// A person in the admin manager and member pickers (Stitch 24f, ADR-0080):
+// `team` is the one they're in now, so adding them can say it moves them.
+export interface AssignableUserDto {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  team: { id: string; name: string } | null;
 }
 
 export interface TeamMemberDto {

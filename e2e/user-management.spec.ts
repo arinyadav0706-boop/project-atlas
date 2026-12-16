@@ -20,18 +20,20 @@ test("an ADMIN can invite a user and deactivate them", async ({ page }) => {
   // Invite a uniquely-named user.
   const stamp = Date.now().toString(36);
   const email = `invitee.${stamp}@consint.ai`;
-  await page.getByRole("button", { name: /invite user/i }).click();
-  await page.getByLabel("Name").fill(`Invitee ${stamp}`);
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: /send invite/i }).click();
+  await page.locator("#main").getByRole("button", { name: /invite user/i }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill(`Invitee ${stamp}`);
+  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByRole("button", { name: /send invite/i }).click();
 
   // The new user appears with an "Invited" badge.
-  const row = page.getByRole("row", { name: new RegExp(email, "i") });
+  const row = page.locator("#main").getByRole("row", { name: new RegExp(email, "i") });
   await expect(row).toBeVisible({ timeout: 15000 });
   await expect(row.getByText("Invited")).toBeVisible();
 
-  // Deactivate them; the row flips to Deactivated.
-  await row.getByRole("button", { name: /deactivate/i }).click();
+  // Deactivate them from the row's ⋯ (Stitch 24b); the row flips to Deactivated.
+  await row.getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(row.getByText("Deactivated")).toBeVisible({ timeout: 15000 });
 });
 

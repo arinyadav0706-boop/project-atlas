@@ -210,5 +210,17 @@
  "checklist",
  "numbers",
  "event_repeat",
- "event_repeat:fill=1"
+ "event_repeat:fill=1",
+ "corporate_fare",
+ "corporate_fare:fill=1",
+ "groups:fill=1",
+ "tune:fill=1",
+ "code:fill=1",
+ "history:fill=1",
+ "verified_user:fill=1",
+ "apartment",
+ "date_range",
+ "admin_panel_settings:fill=1",
+ "person_off:fill=1",
+ "keyboard_arrow_right"
 ]

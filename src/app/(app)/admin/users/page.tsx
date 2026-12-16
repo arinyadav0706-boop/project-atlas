@@ -17,11 +17,15 @@ export default async function AdminUsersPage(props: {
 
   const parsed = userListQuerySchema.safeParse(searchParams);
   const query = parsed.success ? parsed.data : userListQuerySchema.parse({});
-  const page = await UserManagementService.list(actor, query);
+  const [page, totals] = await Promise.all([
+    UserManagementService.list(actor, query),
+    UserManagementService.totals(actor),
+  ]);
 
   return (
     <UsersView
       page={page}
+      totals={totals}
       currentUserId={actor.userId}
       filters={{ q: query.q ?? "", role: query.role ?? "", status: query.status ?? "" }}
     />

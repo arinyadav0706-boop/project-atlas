@@ -1,16 +1,7 @@
-import {
-  Building2,
-  GitBranch,
-  Flag,
-  ScrollText,
-  SlidersHorizontal,
-  Users,
-  Network,
-  type LucideIcon,
-} from "lucide-react";
 import { AdminCapability } from "@/features/admin/authz/capabilities";
+import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 
-// The admin console's tabs are registry entries, not hardcoded markup
+// The admin console's sections are registry entries, not hardcoded markup
 // (ADR-0022 §3). A new admin area (Users, Roles, Policy, Billing) is one entry
 // here + its page — the console renders whatever the actor's capabilities allow,
 // so nothing else changes. This is the "compatible with future modules without
@@ -20,7 +11,9 @@ export interface AdminSection {
   label: string;
   href: string;
   capability: AdminCapability;
-  icon: LucideIcon;
+  /** Stitch 24's outline icon; the open section shows the filled one. */
+  icon: MaterialSymbolName;
+  iconFilled: MaterialSymbolName;
   order: number;
 }
 
@@ -30,7 +23,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Organization",
     href: "/admin/organization",
     capability: AdminCapability.MANAGE_ORGANIZATION,
-    icon: Building2,
+    icon: "corporate_fare",
+    iconFilled: "corporate_fare:fill=1",
     order: 10,
   },
   {
@@ -38,7 +32,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Users",
     href: "/admin/users",
     capability: AdminCapability.MANAGE_USERS,
-    icon: Users,
+    icon: "group",
+    iconFilled: "group:fill=1",
     order: 15,
   },
   {
@@ -46,15 +41,17 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Teams",
     href: "/admin/teams",
     capability: AdminCapability.MANAGE_TEAMS,
-    icon: Network,
+    icon: "groups",
+    iconFilled: "groups:fill=1",
     order: 18,
   },
   {
     id: "custom-fields",
-    label: "Custom Fields",
+    label: "Custom fields",
     href: "/admin/custom-fields",
     capability: AdminCapability.MANAGE_CUSTOM_FIELDS,
-    icon: SlidersHorizontal,
+    icon: "tune",
+    iconFilled: "tune:fill=1",
     order: 19,
   },
   {
@@ -62,23 +59,26 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Code",
     href: "/admin/code",
     capability: AdminCapability.MANAGE_CODE_CONNECTIONS,
-    icon: GitBranch,
+    icon: "code",
+    iconFilled: "code:fill=1",
     order: 20,
   },
   {
     id: "feature-flags",
-    label: "Feature Flags",
+    label: "Feature flags",
     href: "/admin/feature-flags",
     capability: AdminCapability.MANAGE_FEATURE_FLAGS,
-    icon: Flag,
+    icon: "flag",
+    iconFilled: "flag:fill=1",
     order: 20,
   },
   {
     id: "audit-log",
-    label: "Audit Log",
+    label: "Audit log",
     href: "/admin/audit-log",
     capability: AdminCapability.VIEW_AUDIT_LOG,
-    icon: ScrollText,
+    icon: "history",
+    iconFilled: "history:fill=1",
     order: 30,
   },
 ];

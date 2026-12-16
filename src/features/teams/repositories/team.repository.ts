@@ -15,7 +15,7 @@ export const TeamRepository = {
         id: true,
         name: true,
         parentTeamId: true,
-        manager: { select: { id: true, name: true } },
+        manager: { select: { id: true, name: true, avatarUrl: true } },
         parentTeam: { select: { name: true } },
         _count: { select: { memberships: true } },
       },
@@ -46,7 +46,8 @@ export const TeamRepository = {
         name: true,
         managerId: true,
         parentTeamId: true,
-        memberships: { select: { user: memberUserSelect }, orderBy: { createdAt: "asc" } },
+        // By name: the panel shows the first 10 (Stitch 24f).
+        memberships: { select: { user: memberUserSelect }, orderBy: { user: { name: "asc" } } },
       },
     });
   },
@@ -139,11 +140,19 @@ export const TeamRepository = {
     return count > 0;
   },
 
-  // Active org users for the manager/member pickers.
+  // Active org users for the manager/member pickers, with the team each is in
+  // now so adding them can say it moves them (Stitch 24f). A deleted team's
+  // memberships are removed with it (BR-6), so the team is always live.
   orgUsers(organizationId: string) {
     return prisma.user.findMany({
       where: { organizationId, isActive: true, deletedAt: null },
-      select: { id: true, name: true, email: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatarUrl: true,
+        teamMemberships: { select: { team: { select: { id: true, name: true } } }, take: 1 },
+      },
       orderBy: { name: "asc" },
     });
   },

@@ -26,3 +26,11 @@ export interface ManagedUserPageDto {
   data: ManagedUserDto[];
   pagination: PaginationDto;
 }
+
+// The four Users tiles (Stitch 24b, ADR-0080): org-wide list totals.
+export interface UserTotalsDto {
+  all: number;
+  active: number;
+  deactivated: number;
+  admins: number;
+}

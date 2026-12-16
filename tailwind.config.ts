@@ -169,10 +169,16 @@ const config: Config = {
         },
         // `translate`, not `transform`, so a tilted card keeps its tilt.
         float: { "50%": { translate: "0 var(--float)" } },
+        // A refused change shakes its row 4px once (Stitch 24 motion spec).
+        shake: {
+          "25%": { translate: "-4px 0" },
+          "75%": { translate: "4px 0" },
+        },
       },
       animation: {
         sheen: "sheen 1.2s linear infinite",
         float: "float 8s ease-in-out infinite",
+        shake: "shake 0.3s ease-in-out 1",
       },
       fontFamily: {
         gsans: [

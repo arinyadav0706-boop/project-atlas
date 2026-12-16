@@ -5,6 +5,7 @@ import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { TeamRepository } from "@/features/teams/repositories/team.repository";
 import type {
+  AssignableUserDto,
   MyTeamDto,
   TeamDetailDto,
   TeamListItemDto,
@@ -75,7 +76,9 @@ export const TeamService = {
     return rows.map((t) => ({
       id: t.id,
       name: t.name,
-      manager: t.manager ? { id: t.manager.id, name: t.manager.name } : null,
+      manager: t.manager
+        ? { id: t.manager.id, name: t.manager.name, avatarUrl: t.manager.avatarUrl }
+        : null,
       parentTeamId: t.parentTeamId,
       parentTeamName: t.parentTeam?.name ?? null,
       memberCount: t._count.memberships,
@@ -87,11 +90,16 @@ export const TeamService = {
     return TeamRepository.managesAnyTeam(actor.userId, actor.organizationId);
   },
 
-  async listAssignableUsers(
-    actor: Actor,
-  ): Promise<{ id: string; name: string; email: string }[]> {
+  async listAssignableUsers(actor: Actor): Promise<AssignableUserDto[]> {
     requireCapability(actor, AdminCapability.MANAGE_TEAMS);
-    return TeamRepository.orgUsers(actor.organizationId);
+    const rows = await TeamRepository.orgUsers(actor.organizationId);
+    return rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      avatarUrl: u.avatarUrl,
+      team: u.teamMemberships[0]?.team ?? null,
+    }));
   },
 
   async getDetail(actor: Actor, teamId: string): Promise<TeamDetailDto> {

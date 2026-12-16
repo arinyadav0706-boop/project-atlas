@@ -10,6 +10,7 @@ vi.mock("@/features/user-management/repositories/user-management.repository", ()
     invite: vi.fn(),
     update: vi.fn(),
     countOtherActiveAdmins: vi.fn(),
+    count: vi.fn(),
   },
 }));
 vi.mock("@/features/admin/services/audit-log.service", () => ({
@@ -138,4 +139,42 @@ it("list scopes to the org and maps pagination", async () => {
   expect(repo.list).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "org-1", skip: 0, take: 25 }));
   expect(page.data[0]?.email).toBe("dev@x.com");
   expect(page.pagination.total).toBe(1);
+});
+
+it("refuses any change to your own role or status, even with other admins (BR-9, ADR-0080)", async () => {
+  repo.findInOrg.mockResolvedValue(userRow({ id: "admin-1", orgRole: "ADMIN", isActive: true }) as never);
+  repo.countOtherActiveAdmins.mockResolvedValue(3);
+  for (const input of [{ orgRole: "MEMBER" as const }, { isActive: false }]) {
+    await expect(UserManagementService.update(admin, "admin-1", input)).rejects.toThrow(
+      "You can't change your own role or deactivate yourself.",
+    );
+  }
+  expect(repo.update).not.toHaveBeenCalled();
+  expect(audit.record).not.toHaveBeenCalled();
+});
+
+it("lets a no-op update of your own row through (nothing changes)", async () => {
+  repo.findInOrg.mockResolvedValue(userRow({ id: "admin-1", orgRole: "ADMIN", isActive: true }) as never);
+  repo.update.mockResolvedValue(userRow({ id: "admin-1", orgRole: "ADMIN", isActive: true }) as never);
+  const dto = await UserManagementService.update(admin, "admin-1", { orgRole: "ADMIN", isActive: true });
+  expect(dto.orgRole).toBe("ADMIN");
+  expect(audit.record).not.toHaveBeenCalled();
+});
+
+it("totals count the org once per tile filter, and need MANAGE_USERS (ADR-0080)", async () => {
+  repo.count.mockImplementation(
+    (f) =>
+      Promise.resolve(
+        f.status === "active" ? 497 : f.status === "inactive" ? 15 : f.role === "ADMIN" ? 3 : 512,
+      ) as never,
+  );
+  await expect(UserManagementService.totals(admin)).resolves.toEqual({
+    all: 512,
+    active: 497,
+    deactivated: 15,
+    admins: 3,
+  });
+  expect(repo.count).toHaveBeenCalledWith({ organizationId: "org-1" });
+  expect(repo.count).toHaveBeenCalledWith({ organizationId: "org-1", role: "ADMIN" });
+  await expect(UserManagementService.totals(member)).rejects.toBeInstanceOf(ForbiddenError);
 });
