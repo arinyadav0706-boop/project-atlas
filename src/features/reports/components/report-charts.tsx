@@ -31,7 +31,7 @@ import type {
   VelocityData,
 } from "@/features/reports/types/report.types";
 import { averageVelocity, sprintProgress, sprintRange, weekdayDate } from "@/features/reports/lib/report-kpis";
-import { ReportEmpty, ReportPanel } from "./report-parts";
+import { CardMenu, ReportEmpty, ReportPanel } from "./report-parts";
 
 // The Stitch 16 chart cards. Each draws through the shared ECharts wrapper
 // (ADR-0036); only the burndown fetches, because its sprint and unit are the
@@ -191,6 +191,13 @@ export function BurndownCard({
             </DropdownMenu>
           )}
           <UnitSwitch value={data.unit} onChange={(unit) => reload({ unit })} />
+          {data.selectedSprintId && (
+            <CardMenu
+              card="Sprint burndown"
+              label="Open sprint in Issues"
+              href={`/projects/${projectId}/issues?sprintId=${encodeURIComponent(data.selectedSprintId)}`}
+            />
+          )}
         </>
       }
       footer={
@@ -257,7 +264,15 @@ const STATUS_ROWS: { status: string; label: string; tone: ChartTone; dot: string
   { status: "DONE", label: "Done", tone: "success", dot: "bg-cat-green" },
 ];
 
-export function StatusCard({ data, className }: { data: StatusBreakdownData; className?: string }) {
+export function StatusCard({
+  data,
+  projectId,
+  className,
+}: {
+  data: StatusBreakdownData;
+  projectId: string;
+  className?: string;
+}) {
   const rows = useMemo(
     () =>
       STATUS_ROWS.map((r) => ({
@@ -280,6 +295,7 @@ export function StatusCard({ data, className }: { data: StatusBreakdownData; cla
       id="report-status"
       title="Status breakdown"
       className={className}
+      actions={<CardMenu card="Status breakdown" label="Open in Issues" href={`/projects/${projectId}/issues`} />}
       footer={<p className="mt-2 text-[11px] text-muted-foreground">All live issues, Done included</p>}
     >
       {data.total === 0 ? (
@@ -325,7 +341,15 @@ export function StatusCard({ data, className }: { data: StatusBreakdownData; cla
   );
 }
 
-export function VelocityCard({ data, className }: { data: VelocityData; className?: string }) {
+export function VelocityCard({
+  data,
+  projectId,
+  className,
+}: {
+  data: VelocityData;
+  projectId: string;
+  className?: string;
+}) {
   // Memoised so the canvas is not torn down and rebuilt on every parent render.
   const compact = useIsPhone();
   const buildOption = useCallback(
@@ -340,6 +364,7 @@ export function VelocityCard({ data, className }: { data: VelocityData; classNam
       id="report-velocity"
       title="Velocity"
       className={className}
+      actions={<CardMenu card="Velocity" label="Open done issues" href={`/projects/${projectId}/issues?status=DONE`} />}
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
           Completed points · {n} completed {n === 1 ? "sprint" : "sprints"}

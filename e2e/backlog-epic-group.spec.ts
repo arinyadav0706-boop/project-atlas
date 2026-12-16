@@ -51,6 +51,13 @@ test("group the backlog by epic: child under its parent, orphan under No epic, c
   await page.waitForURL(/\/projects\/.+\/backlog/);
   await expect(page.getByRole("link", { name: childTitle })).toBeVisible({ timeout: 15000 });
 
+  // The Backlog card's ⋯ (Stitch 08) opens Create issue into the backlog.
+  await page.getByRole("button", { name: "Backlog actions" }).click();
+  await page.getByRole("menuitem", { name: "Create issue" }).click();
+  await expect(page.getByRole("dialog", { name: "Create issue" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Create issue" })).toHaveCount(0);
+
   // The group headers are the collapsible buttons that carry aria-expanded AND
   // the group's title text (the epic row and the group-by Select also carry
   // aria-expanded / the title, so both filters are needed to disambiguate).

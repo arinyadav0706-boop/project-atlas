@@ -48,6 +48,7 @@ export async function StatusMixSection({
   return (
     <HomePanel
       id="home-status-mix"
+      hide="statusMix"
       title="Workload by status"
       className={cn("h-full", className)}
       footer={

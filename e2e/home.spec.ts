@@ -232,3 +232,28 @@ test("Customize moves a row and hides a panel, keeps it, and resets", async ({ p
     await page.request.delete("/api/home/layout");
   }
 });
+
+test("a panel's ⋯ hides it, and Customize brings it back", async ({ page }) => {
+  // Stitch 02's "⋯" (02_home UI): one action, through the same saved layout.
+  await signInAs(page, DEMO_USERS.member);
+  await openHome(page);
+  try {
+    await expect(panel(page, "Upcoming · 14 days")).toBeVisible({ timeout: 20000 });
+    await page.getByRole("button", { name: "Upcoming · 14 days options" }).first().click();
+    await page.getByRole("menuitem", { name: "Hide panel" }).click();
+    await expect(panel(page, "Upcoming · 14 days")).toHaveCount(0, { timeout: 15000 });
+
+    await page.reload();
+    await expect(panel(page, "My work")).toBeVisible({ timeout: 20000 });
+    await expect(panel(page, "Upcoming · 14 days")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Customize" }).click();
+    const dialog = page.getByRole("dialog", { name: "Customize Home" });
+    await expect(dialog.getByRole("checkbox", { name: "Upcoming · 14 days" })).not.toBeChecked();
+    await dialog.getByRole("checkbox", { name: "Upcoming · 14 days" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(panel(page, "Upcoming · 14 days")).toBeVisible({ timeout: 20000 });
+  } finally {
+    await page.request.delete("/api/home/layout");
+  }
+});

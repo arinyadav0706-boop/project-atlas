@@ -59,6 +59,20 @@ test("a new project's Reports: KPI strip, Work flow and the 16b empty states", a
   await expect(task.getByRole("cell")).toHaveText(["1", "1", "0", "0", "1", "0", "0", "0"]);
   await flow.getByRole("button", { name: "View as chart" }).click();
 
+  // Each card's ⋯ opens the Issues list on the card's question (11_reports UI).
+  await page.getByRole("button", { name: "Sprint burndown options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open sprint in Issues" })).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/issues?sprintId=${sprintId}`,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Cycle time options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open done issues" })).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/issues?status=DONE`,
+  );
+  await page.keyboard.press("Escape");
+
   // A stage node opens the issue list filtered to that stage.
   await flow.getByRole("link", { name: /^To do: 1 issues/ }).click();
   await page.waitForURL(/\/issues\?status=TODO/);

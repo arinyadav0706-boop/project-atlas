@@ -13,7 +13,7 @@ export async function BurnUpSection({ actor, sprint }: { actor: Actor; sprint: H
   const data = await HomeService.burnUp(actor, sprint);
   if (!data) {
     return (
-      <HomePanel id="home-burn-up" title="Sprint burn-up" wide className="h-full">
+      <HomePanel id="home-burn-up" title="Sprint burn-up" wide className="h-full" hide="burnUp">
         <HomeEmpty icon="show_chart:opsz=24" title="No active sprint">
           When you have issues in an active sprint with start and end dates, its burn-up shows here.
         </HomeEmpty>
@@ -54,6 +54,7 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
   return (
     <HomePanel
       id="home-burn-up"
+      hide="burnUp"
       title={`${data.name} burn-up`}
       note="· Active sprint"
       wide

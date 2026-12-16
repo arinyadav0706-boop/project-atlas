@@ -51,6 +51,7 @@ export function ApprovalsCard({ queue }: { queue: TimesheetApprovalQueueDto }) {
   return (
     <HomePanel
       id="home-approvals"
+      hide="approvals"
       title="Timesheet approvals"
       count={<CountPill tone="accent">{queue.total} pending</CountPill>}
       className="h-full"

@@ -64,7 +64,7 @@ import {
   type ListId,
 } from "./planning/list-ids";
 import { DragRow, PlanningList, markDragEnd } from "./planning/planning-list";
-import { SprintCard } from "./planning/sprint-card";
+import { MoreButton, SprintCard } from "./planning/sprint-card";
 import { BacklogCard, CompletedSprints, EpicGroupHeader } from "./planning/backlog-card";
 import {
   CompleteSprintDialog,
@@ -667,7 +667,17 @@ export function SprintPlanningView({
             );
           })}
 
-          <BacklogCard total={backlog.total} filtered={narrowed}>
+          <BacklogCard
+            total={backlog.total}
+            filtered={narrowed}
+            menu={
+              canWrite ? (
+                <MoreButton label="Backlog actions">
+                  <DropdownMenuItem onSelect={() => setCreateIn(BACKLOG_LIST)}>Create issue</DropdownMenuItem>
+                </MoreButton>
+              ) : undefined
+            }
+          >
             {groups ? (
               groups.length === 0 ? (
                 <p className="px-4 py-8 text-center text-xs text-muted-foreground">

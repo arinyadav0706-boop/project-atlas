@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
+import type { HomePanelId } from "@/features/home/lib/home-layout";
+import { HidePanelMenu } from "./hide-panel-menu";
 
 // Stitch 02's card grammar, shared by every Home panel: a 15px title with an
 // optional quiet note or count, an optional link on the right, the body, and
@@ -21,6 +23,7 @@ export function HomePanel({
   children,
   className,
   wide = false,
+  hide,
 }: {
   id: string;
   title: ReactNode;
@@ -36,6 +39,8 @@ export function HomePanel({
   className?: string;
   /** The span-2 panels pad 24px at the sides, as in Stitch. */
   wide?: boolean;
+  /** The panels Stitch 02 gives a "⋯": it hides this one (BR-26). */
+  hide?: HomePanelId;
 }) {
   return (
     <section
@@ -50,16 +55,19 @@ export function HomePanel({
           {count}
           {note && <span className="truncate text-[12.5px] text-muted-foreground">{note}</span>}
         </div>
-        {link ? (
-          <Link
-            href={link.href}
-            className="shrink-0 rounded-sm text-[13px] font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            {link.label}
-          </Link>
-        ) : (
-          aside
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {link ? (
+            <Link
+              href={link.href}
+              className="shrink-0 rounded-sm text-[13px] font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              {link.label}
+            </Link>
+          ) : (
+            aside
+          )}
+          {hide && <HidePanelMenu panel={hide} />}
+        </div>
       </div>
       {tabs}
       {children}

@@ -14,10 +14,13 @@ const NUMBERS = new Intl.NumberFormat("en-US");
 export function BacklogCard({
   total,
   filtered,
+  menu,
   children,
 }: {
   total: number;
   filtered: boolean;
+  /** Stitch 08's "⋯" at the right of the header. */
+  menu?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -27,6 +30,7 @@ export function BacklogCard({
         <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
           {NUMBERS.format(total)} {filtered ? "matching" : total === 1 ? "issue" : "issues"}
         </span>
+        {menu && <div className="ml-auto">{menu}</div>}
       </div>
       {children}
     </section>

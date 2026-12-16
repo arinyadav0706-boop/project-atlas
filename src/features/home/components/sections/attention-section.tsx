@@ -24,6 +24,7 @@ export async function AttentionSection({ actor, projectIds }: { actor: Actor; pr
   return (
     <HomePanel
       id="home-attention"
+      hide="attention"
       title="Needs your attention"
       count={items.length > 0 ? <CountPill tone="danger">{`${items.length}${truncated ? "+" : ""}`}</CountPill> : undefined}
       className="h-full"

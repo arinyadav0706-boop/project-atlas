@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
 import type {
   BurndownData,
   CycleTimeData,
@@ -52,6 +59,29 @@ export function ReportPanel({
       {children}
       {footer}
     </section>
+  );
+}
+
+/**
+ * Stitch 16's "⋯" on a report card. Its one action opens the project's Issues
+ * list on the card's own question (11_reports UI), through the list's existing
+ * URL filters.
+ */
+export function CardMenu({ card, label, href }: { card: string; label: string; href: string }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${card} options`}
+        className="flex size-7 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <MaterialSymbol name="more_horiz:opsz=24" size={18} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href={href}>{label}</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -199,13 +229,22 @@ export function KpiStrip({
 const RING = 2 * Math.PI * 68;
 
 /** A single number is not a chart (ADR-0036): an SVG ring around a stat. */
-export function CycleTimeCard({ data, className }: { data: CycleTimeData; className?: string }) {
+export function CycleTimeCard({
+  data,
+  projectId,
+  className,
+}: {
+  data: CycleTimeData;
+  projectId: string;
+  className?: string;
+}) {
   const empty = data.averageDays === null;
   return (
     <ReportPanel
       id="report-cycle-time"
       title="Cycle time"
       className={className}
+      actions={<CardMenu card="Cycle time" label="Open done issues" href={`/projects/${projectId}/issues?status=DONE`} />}
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
           Trailing {data.windowDays} days · from status history

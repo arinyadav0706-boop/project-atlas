@@ -66,11 +66,11 @@ export default async function ProjectReportsPage(props: {
       <WorkFlowCard initial={workFlow} projectId={projectId} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <BurndownCard initial={burndown} projectId={projectId} className="lg:col-span-8 lg:min-h-[440px]" />
-        <StatusCard data={status} className="lg:col-span-4 lg:min-h-[440px]" />
+        <StatusCard data={status} projectId={projectId} className="lg:col-span-4 lg:min-h-[440px]" />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <VelocityCard data={velocity} className="lg:col-span-8 lg:min-h-[380px]" />
-        <CycleTimeCard data={cycleTime} className="lg:col-span-4 lg:min-h-[380px]" />
+        <VelocityCard data={velocity} projectId={projectId} className="lg:col-span-8 lg:min-h-[380px]" />
+        <CycleTimeCard data={cycleTime} projectId={projectId} className="lg:col-span-4 lg:min-h-[380px]" />
       </div>
     </Bleed>
   );

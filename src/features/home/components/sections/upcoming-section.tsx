@@ -16,7 +16,7 @@ const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
 export async function UpcomingSection({ actor, projectIds }: { actor: Actor; projectIds: string[] }) {
   const items = await HomeService.upcoming(actor, projectIds);
   return (
-    <HomePanel id="home-upcoming" title="Upcoming · 14 days" className="h-full">
+    <HomePanel id="home-upcoming" title="Upcoming · 14 days" className="h-full" hide="upcoming">
       {items.length === 0 ? (
         <HomeEmpty icon="calendar_today" tone="blue" title="Nothing in the next two weeks">
           Your due dates and sprint starts and ends show up here.
