@@ -1,38 +1,47 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileWarning, Layers, MessageSquareText } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
-import { Textarea } from "@/shared/components/ui/textarea";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { parseDuration } from "@/features/time-tracking/lib/duration";
-import { minutesInput, minutesLabel } from "@/features/timesheets/lib/format";
-import { GLASS } from "@/features/timesheets/components/timesheet-parts";
+import { minutesLabel } from "@/features/timesheets/lib/format";
+import { POPOVER, PRIMARY, DIALOG_BUTTON } from "@/features/timesheets/components/timesheet-parts";
 import { cn } from "@/shared/lib/utils";
 import type { TimesheetCellDto } from "@/features/timesheets/types/timesheet.types";
 
-// One day of one row (37_timesheets BR-5–BR-9). Click or type to edit; Enter
-// or leaving the cell saves; Escape cancels. The duration is checked with the
-// same parser the server uses, so a typo is caught before the round trip.
+// One day of one row (37_timesheets BR-5–BR-9), drawn as Stitch 21's 30px
+// pill. Click or type to edit; Enter or leaving the cell saves; Escape
+// cancels. The duration is checked with the same parser the server uses, so a
+// typo is caught before the round trip.
 
 export function cellDomId(rowId: string, date: string): string {
   return `ts-cell-${rowId.replace(/[^a-zA-Z0-9_-]/g, "_")}-${date}`;
 }
 
-const BOX = "flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-body tabular-nums";
+// Stitch shows every duration as h:mm ("4:00", "0:30").
+function clock(minutes: number): string {
+  if (minutes === 0) return "";
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+// Placeholder and empty-day dash: Stitch's #9CA3AF / #9AA0A6, darkened to pass (UI-48).
+export const DASH = "text-[#6D7278] dark:text-muted-foreground";
+const PILL =
+  "inline-flex h-[30px] items-center justify-center rounded-full border border-line bg-background text-center text-[13px] tabular-nums text-foreground";
 
 export function TimesheetCell({
   rowId,
   cell,
   label,
   editable,
-  overtime,
+  compact = false,
   onSave,
 }: {
   rowId: string;
   cell: TimesheetCellDto;
   label: string;
   editable: boolean;
-  overtime: boolean;
+  compact?: boolean;
   onSave: (duration: string, note?: string | null) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
@@ -46,17 +55,14 @@ export function TimesheetCell({
     if (editing) inputRef.current?.select();
   }, [editing]);
 
+  const id = cellDomId(rowId, cell.date);
+  const width = compact ? "w-[50px]" : "w-[60px]";
   const multiple = cell.logCount > 1;
   const missingNote = cell.noteRequired && cell.minutes > 0 && !cell.note;
-  const valueTone = cell.minutes
-    ? overtime
-      ? "font-semibold text-danger-ink"
-      : "font-medium text-foreground"
-    : "text-muted-foreground";
 
   async function commit() {
     const raw = draft.trim();
-    if (raw === minutesInput(cell.minutes)) {
+    if (raw === clock(cell.minutes)) {
       setEditing(false);
       return;
     }
@@ -71,16 +77,18 @@ export function TimesheetCell({
 
   if (editing) {
     return (
-      <div className="relative">
+      <div className="relative inline-flex">
         <input
           ref={inputRef}
-          id={cellDomId(rowId, cell.date)}
+          id={id}
           aria-label={`${label}, hours`}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${cellDomId(rowId, cell.date)}-error` : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={cn(
-            "h-10 w-full rounded-lg border bg-background px-2 text-center text-body font-medium tabular-nums text-foreground outline-none ring-2 transition-shadow",
-            error ? "border-destructive ring-destructive/25" : "border-primary ring-primary/20",
+            PILL,
+            width,
+            "outline-none ring-2 transition-shadow duration-150 placeholder:text-[#707782]",
+            error ? "border-danger-text ring-danger-text/20" : "border-brand ring-brand/20",
           )}
           value={draft}
           inputMode="decimal"
@@ -102,9 +110,12 @@ export function TimesheetCell({
         />
         {error && (
           <p
-            id={`${cellDomId(rowId, cell.date)}-error`}
+            id={`${id}-error`}
             role="alert"
-            className={cn("absolute left-1/2 top-full z-20 mt-1.5 w-48 -translate-x-1/2 rounded-lg px-2.5 py-1.5 text-micro text-danger-ink", GLASS)}
+            className={cn(
+              "absolute left-1/2 top-full z-20 mt-1.5 w-48 -translate-x-1/2 px-2.5 py-1.5 text-[12px] text-danger-text",
+              POPOVER,
+            )}
           >
             {error}
           </p>
@@ -119,16 +130,19 @@ export function TimesheetCell({
       <Popover>
         <PopoverTrigger asChild>
           <button
-            id={cellDomId(rowId, cell.date)}
+            id={id}
             type="button"
             aria-label={`${label}: ${minutesLabel(cell.minutes)} across ${cell.logCount} entries`}
-            className={cn(BOX, valueTone, "hover:bg-background hover:ring-1 hover:ring-line")}
+            className={cn(
+              "gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+              editable ? cn(PILL, width) : "inline-flex h-[30px] items-center text-[13px] tabular-nums text-foreground",
+            )}
           >
-            {minutesLabel(cell.minutes)}
-            <Layers className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            {clock(cell.minutes)}
+            <MaterialSymbol name="layers" size={14} className="text-muted-foreground" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className={cn("w-64 rounded-xl p-4 text-meta", GLASS)}>
+        <PopoverContent className={cn("w-64 p-4 text-[13px]", POPOVER)}>
           <p className="font-semibold text-foreground">
             {cell.logCount} entries · {minutesLabel(cell.minutes)}
           </p>
@@ -142,14 +156,16 @@ export function TimesheetCell({
   }
 
   return (
-    <div className="group/cell relative">
+    // Read-only, the note marker sits in the table cell's corner as in 21d, so
+    // the wrapper is not the positioning box.
+    <div className={cn("group/cell inline-flex", editable && "relative")}>
       <button
-        id={cellDomId(rowId, cell.date)}
+        id={id}
         type="button"
         disabled={!editable}
         aria-label={`${label}: ${cell.minutes ? minutesLabel(cell.minutes) : "empty"}${missingNote ? ", note required" : ""}`}
         onClick={() => {
-          setDraft(minutesInput(cell.minutes));
+          setDraft(clock(cell.minutes));
           setEditing(true);
         }}
         onKeyDown={(e) => {
@@ -160,16 +176,20 @@ export function TimesheetCell({
           }
         }}
         className={cn(
-          BOX,
-          valueTone,
-          "transition-[background-color,box-shadow] duration-150",
-          editable && "cursor-text hover:bg-background hover:ring-1 hover:ring-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-          missingNote && "bg-background ring-1 ring-destructive hover:ring-destructive",
-          !editable && "cursor-default",
+          editable
+            ? cn(
+                PILL,
+                width,
+                "relative cursor-text transition-[border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                missingNote && "border-[1.5px] border-danger pr-3.5 hover:border-danger",
+              )
+            : cn("inline-flex h-[30px] cursor-default items-center px-1 text-[13px] tabular-nums", cell.minutes ? "text-foreground" : DASH),
         )}
       >
-        {missingNote && <FileWarning className="h-4 w-4 shrink-0 text-danger-ink" aria-hidden />}
-        {minutesLabel(cell.minutes)}
+        {cell.minutes ? clock(cell.minutes) : editable ? <span className="text-[#707782] dark:text-muted-foreground">0:00</span> : "—"}
+        {missingNote && editable && (
+          <MaterialSymbol name="error:fill=1" size={14} className="pointer-events-none absolute right-[5px] text-danger" />
+        )}
       </button>
 
       {cell.minutes > 0 && (editable || cell.note) && (
@@ -181,32 +201,38 @@ export function TimesheetCell({
           }}
         >
           <PopoverTrigger asChild>
-            {/* A corner marker when a note exists (it never covers the
-                duration); the note button itself appears on hover/focus. */}
+            {/* Stitch's blue corner marks a note (21d); the add-note button
+                itself shows on hover or focus. */}
             <button
               type="button"
               aria-label={cell.note ? `${label}: note — ${cell.note}` : `${label}: add a note`}
-              className="absolute right-0.5 top-0.5 flex h-4 w-4 items-start justify-end rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className={cn(
+                "absolute flex size-4 items-start justify-end rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                editable ? "-right-1.5 -top-1.5" : "right-0 top-0",
+              )}
             >
               {cell.note && (
-                <span aria-hidden className="mr-0.5 mt-0.5 h-0 w-0 border-l-[7px] border-t-[7px] border-l-transparent border-t-primary group-hover/cell:hidden" />
+                <span
+                  aria-hidden
+                  className="size-0 border-solid [border-color:transparent_#2F7EDA_transparent_transparent] [border-width:0_8px_8px_0] group-hover/cell:hidden"
+                />
               )}
-              <MessageSquareText
-                aria-hidden
+              <MaterialSymbol
+                name="chat_bubble"
+                size={12}
                 className={cn(
-                  "h-3.5 w-3.5",
-                  cell.note ? "hidden text-primary-ink group-hover/cell:block" : "text-muted-foreground opacity-0 group-hover/cell:opacity-100",
+                  cell.note ? "hidden text-brand group-hover/cell:block" : "text-muted-foreground opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100",
                 )}
               />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" sideOffset={6} className={cn("w-80 rounded-xl p-4", GLASS)}>
-            <label className="text-label font-semibold text-foreground" htmlFor={`${cellDomId(rowId, cell.date)}-note`}>
+          <PopoverContent align="end" sideOffset={6} className={cn("w-80 p-4", POPOVER)}>
+            <label className="text-[12px] font-semibold text-foreground-soft" htmlFor={`${id}-note`}>
               Note{cell.noteRequired ? " · required" : ""}
             </label>
-            <Textarea
-              id={`${cellDomId(rowId, cell.date)}-note`}
-              className="mt-2 min-h-24 rounded-lg border-line bg-background text-meta"
+            <textarea
+              id={`${id}-note`}
+              className="mt-2 min-h-24 w-full resize-none rounded-[14px] border border-border-strong bg-background p-3 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand"
               maxLength={1000}
               placeholder="What was this time spent on?"
               value={noteDraft}
@@ -215,14 +241,14 @@ export function TimesheetCell({
             />
             {editable && (
               <div className="mt-3 flex justify-end gap-2">
-                <button type="button" className="h-8 rounded-lg px-3 text-meta font-medium text-foreground hover:bg-muted" onClick={() => setNoteOpen(false)}>
+                <button type="button" className={cn(DIALOG_BUTTON, "h-9")} onClick={() => setNoteOpen(false)}>
                   Cancel
                 </button>
                 <button
                   type="button"
-                  className="h-8 rounded-lg bg-action px-3 text-meta font-semibold text-white hover:brightness-95"
+                  className={cn(PRIMARY, "h-9")}
                   onClick={async () => {
-                    const ok = await onSave(minutesInput(cell.minutes), noteDraft.trim() || null);
+                    const ok = await onSave(clock(cell.minutes), noteDraft.trim() || null);
                     if (ok) setNoteOpen(false);
                   }}
                 >

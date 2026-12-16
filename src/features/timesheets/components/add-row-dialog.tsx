@@ -1,25 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Briefcase, Search, SquareCheckBig, Star } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/shared/lib/toast";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
-import { Input } from "@/shared/components/ui/input";
-import { Button } from "@/shared/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { timesheetApi } from "@/features/timesheets/api/timesheet-api";
 import { cn } from "@/shared/lib/utils";
-import { GLASS } from "@/features/timesheets/components/timesheet-parts";
+import { DIALOG, DIALOG_TITLE, type ProjectOption } from "@/features/timesheets/components/timesheet-parts";
 import type {
   ActivityOptionDto,
   ActivityPickerDto,
   TimesheetIssueOptionDto,
 } from "@/features/timesheets/types/timesheet.types";
 
-// Add row (37_timesheets BR-21, BR-22): an issue — suggested from what is
-// assigned to me or already worked this week, or searched — or an activity,
-// grouped by category with favourites and recents.
+// Add row (37_timesheets BR-21, BR-22), ported from Stitch 21g and 21g2: an
+// issue — suggested from what is assigned to me or already worked this week,
+// or searched — or an activity, grouped by category with favourites and
+// recents, then an optional project tag.
 
 export type AddRowKind = "ISSUE" | "ACTIVITY";
+
+const CLOSE =
+  "flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+const ROW =
+  "group/row flex min-h-11 items-center justify-between gap-2 rounded-xl px-2.5 transition-colors hover:bg-surface-sunken focus-within:bg-surface-sunken";
+const TILE = "flex size-7 shrink-0 items-center justify-center rounded-lg";
 
 export function AddRowDialog({
   open,
@@ -32,11 +37,12 @@ export function AddRowDialog({
   open: boolean;
   kind: AddRowKind;
   periodStart: string;
-  projects: { id: string; name: string }[];
+  projects: ProjectOption[];
   onOpenChange: (open: boolean) => void;
   onAdd: (input: { issueId?: string; activityId?: string; projectId?: string | null }) => Promise<boolean>;
 }) {
   const [q, setQ] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [issues, setIssues] = useState<{ suggested: TimesheetIssueOptionDto[]; results: TimesheetIssueOptionDto[] }>({ suggested: [], results: [] });
   const [activities, setActivities] = useState<ActivityPickerDto | null>(null);
   const [chosen, setChosen] = useState<ActivityOptionDto | null>(null);
@@ -73,118 +79,193 @@ export function AddRowDialog({
   }
 
   const issueList = q.trim() ? issues.results : issues.suggested;
+  const categoryOf = new Map((activities?.categories ?? []).map((c) => [c.id, c.name]));
+  const title = kind === "ISSUE" ? "Add an issue" : "Add an activity";
+  const project = projects.find((p) => p.id === projectId);
+
+  if (chosen) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent
+          closeButton={false}
+          overlayClassName="bg-[rgba(22,24,29,0.24)]"
+          className={cn(DIALOG, "w-[480px] gap-5 shadow-[0_20px_50px_rgba(16,24,40,0.16)]")}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <button type="button" aria-label="Back" onClick={() => setChosen(null)} className={cn(CLOSE, "text-foreground-soft")}>
+                <MaterialSymbol name="arrow_back" size={20} />
+              </button>
+              <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
+            </div>
+            <DialogClose aria-label="Close" className={CLOSE}>
+              <MaterialSymbol name="close" size={20} />
+            </DialogClose>
+          </div>
+          <DialogDescription className="mt-0 text-[13px] leading-normal text-muted-foreground">
+            <strong className="font-semibold text-foreground">{chosen.name}</strong>
+            {chosen.requiresProject ? " needs a project." : " — tag a project if it was for one (optional)."}
+          </DialogDescription>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="ts-add-project" className="text-[12px] font-semibold text-foreground-soft">
+              Project
+            </label>
+            <div className="relative flex h-10 items-center justify-between rounded-full border border-line bg-background pl-2 pr-3 focus-within:ring-2 focus-within:ring-brand">
+              <div className="flex min-w-0 items-center gap-2">
+                {project ? (
+                  <>
+                    <span className="rounded-full bg-accent-tint px-2 py-[3px] font-mono text-[11px] font-semibold text-[#266DC9] dark:text-primary-ink">
+                      {project.key}
+                    </span>
+                    <span className="truncate text-[13px] font-medium text-foreground">{project.name}</span>
+                  </>
+                ) : (
+                  <span className="pl-2 text-[13px] text-muted-foreground">No project</span>
+                )}
+              </div>
+              {/* A native select under the pill keeps the keyboard and screen
+                  reader behaviour of a real control. */}
+              <select
+                id="ts-add-project"
+                className="absolute inset-0 cursor-pointer rounded-full opacity-0"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+              >
+                <option value="">No project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {project ? (
+                <button
+                  type="button"
+                  aria-label="Clear project"
+                  onClick={() => setProjectId("")}
+                  className="relative z-10 flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <MaterialSymbol name="close" size={16} />
+                </button>
+              ) : (
+                <MaterialSymbol name="expand_more" size={18} className="pointer-events-none text-muted-foreground" />
+              )}
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setChosen(null)}
+              className="h-[38px] rounded-full border border-line bg-background px-4 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              disabled={busy || (chosen.requiresProject && !projectId)}
+              onClick={() => void add({ activityId: chosen.id, projectId: projectId || null })}
+              className="h-[38px] rounded-full bg-eagle px-[18px] text-[13px] font-semibold text-white transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Add row
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-w-lg rounded-2xl p-6", GLASS)}>
-        <DialogTitle>{kind === "ISSUE" ? "Add an issue" : "Add an activity"}</DialogTitle>
-        <DialogDescription>
+      <DialogContent
+        closeButton={false}
+        overlayClassName="bg-[rgba(16,24,40,0.24)]"
+        className={cn(DIALOG, "w-[520px]")}
+        // Radix would focus the × first; the search is what people type into.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          searchRef.current?.focus();
+        }}
+      >
+        <div className="flex items-center justify-between">
+          <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
+          <DialogClose aria-label="Close" className={cn(CLOSE, "text-[20px] leading-none")}>
+            ×
+          </DialogClose>
+        </div>
+        <DialogDescription className="sr-only">
           {kind === "ISSUE"
             ? "Issues assigned to you, or that you worked on this week, come first."
             : "Meetings, client calls, HR and other work that isn't an issue."}
         </DialogDescription>
-
-        {chosen ? (
-          <div className="mt-4 space-y-3">
-            <p className="text-meta text-foreground">
-              <span className="font-medium">{chosen.name}</span>
-              {chosen.requiresProject ? " needs a project." : " — tag a project if it was for one (optional)."}
-            </p>
-            <label className="block text-label text-foreground" htmlFor="ts-add-project">
-              Project{chosen.requiresProject ? "" : " (optional)"}
-            </label>
-            <select
-              id="ts-add-project"
-              className="h-9 w-full rounded-md border border-border bg-background px-2 text-meta text-foreground"
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-            >
-              <option value="">No project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
+        <div className="relative flex w-full items-center">
+          <MaterialSymbol name="search" size={18} className="pointer-events-none absolute left-3.5 text-muted-foreground" />
+          <input
+            ref={searchRef}
+            aria-label={kind === "ISSUE" ? "Search issues by key or title" : "Search activities"}
+            placeholder={kind === "ISSUE" ? "Search by key or title…" : "Search activities…"}
+            className="h-10 w-full rounded-full border border-line bg-surface-sunken pl-10 pr-4 text-[13px] text-foreground outline-none placeholder:text-[#707782] focus-visible:ring-2 focus-visible:ring-brand dark:placeholder:text-muted-foreground"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <div className="-mx-1 max-h-[min(560px,calc(100vh-300px))] overflow-y-auto px-1">
+          {kind === "ISSUE" ? (
+            issueList.length === 0 ? (
+              <p className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+                {q.trim() ? "No issues match." : "Nothing assigned to you yet — search for an issue."}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-0.5">
+                {issueList.map((i) => (
+                  <li key={i.id} className={ROW}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void add({ issueId: i.id })}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left focus-visible:outline-none"
+                    >
+                      <span aria-hidden className={cn(TILE, "bg-accent-tint text-brand")}>
+                        <MaterialSymbol name="check_box:fill=1" size={16} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-foreground">
+                          <span className="shrink-0 font-mono text-[12px] font-normal text-muted-foreground">{i.key}</span>
+                          <span className="truncate">{i.title}</span>
+                        </span>
+                        <span className="block truncate text-[12px] text-muted-foreground">
+                          {i.projectName}
+                          {i.reason === "ASSIGNED" ? " · assigned to you" : i.reason === "WORKED_THIS_PERIOD" ? " · worked this week" : ""}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : !activities ? (
+            <p className="px-2 py-6 text-center text-[13px] text-muted-foreground">Loading…</p>
+          ) : (
+            <div className="flex flex-col gap-3.5">
+              {!q.trim() && activities.favourites.length > 0 && (
+                <ActivityGroup title="Favourites" items={activities.favourites} categoryOf={categoryOf} onPick={setChosen} onStar={toggleFavourite} />
+              )}
+              {!q.trim() && activities.recents.length > 0 && (
+                <ActivityGroup title="Recent" items={activities.recents} categoryOf={categoryOf} onPick={setChosen} onStar={toggleFavourite} />
+              )}
+              {activities.categories.map((c) => (
+                <ActivityGroup key={c.id} title={c.name} items={c.activities} categoryOf={categoryOf} onPick={setChosen} onStar={toggleFavourite} />
               ))}
-            </select>
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="ghost" onClick={() => setChosen(null)}>
-                Back
-              </Button>
-              <Button
-                loading={busy}
-                disabled={chosen.requiresProject && !projectId}
-                onClick={() => void add({ activityId: chosen.id, projectId: projectId || null })}
-              >
-                Add row
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="relative mt-4">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input
-                autoFocus
-                aria-label={kind === "ISSUE" ? "Search issues by key or title" : "Search activities"}
-                placeholder={kind === "ISSUE" ? "Search by key or title" : "Search activities"}
-                className="pl-8"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </div>
-            <div className="mt-3 max-h-80 overflow-y-auto scroll-fade">
-              {kind === "ISSUE" ? (
-                issueList.length === 0 ? (
-                  <p className="px-1 py-6 text-center text-meta text-muted-foreground">
-                    {q.trim() ? "No issues match." : "Nothing assigned to you yet — search for an issue."}
-                  </p>
-                ) : (
-                  <ul className="space-y-0.5">
-                    {issueList.map((i) => (
-                      <li key={i.id}>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void add({ issueId: i.id })}
-                          className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        >
-                          <SquareCheckBig className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                          <span className="min-w-0">
-                            <span className="block truncate text-meta text-foreground">
-                              <span className="mr-1.5 text-micro font-medium text-muted-foreground">{i.key}</span>
-                              {i.title}
-                            </span>
-                            <span className="block text-micro text-muted-foreground">
-                              {i.projectName}
-                              {i.reason === "ASSIGNED" ? " · assigned to you" : i.reason === "WORKED_THIS_PERIOD" ? " · worked this week" : ""}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : !activities ? (
-                <p className="px-1 py-6 text-center text-meta text-muted-foreground">Loading…</p>
-              ) : (
-                <div className="space-y-3">
-                  {!q.trim() && activities.favourites.length > 0 && (
-                    <ActivityGroup title="Favourites" items={activities.favourites} onPick={setChosen} onStar={toggleFavourite} />
-                  )}
-                  {!q.trim() && activities.recents.length > 0 && (
-                    <ActivityGroup title="Recent" items={activities.recents} onPick={setChosen} onStar={toggleFavourite} />
-                  )}
-                  {activities.categories.map((c) => (
-                    <ActivityGroup key={c.id} title={c.name} items={c.activities} onPick={setChosen} onStar={toggleFavourite} />
-                  ))}
-                  {activities.categories.length === 0 && (
-                    <p className="px-1 py-6 text-center text-meta text-muted-foreground">No activities match.</p>
-                  )}
-                </div>
+              {activities.categories.length === 0 && (
+                <p className="px-2 py-6 text-center text-[13px] text-muted-foreground">No activities match.</p>
               )}
             </div>
-          </>
-        )}
+          )}
+        </div>
+        <div className="flex justify-end pt-1">
+          <DialogClose className="h-9 rounded-full border border-line bg-transparent px-4 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            Cancel
+          </DialogClose>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -193,44 +274,55 @@ export function AddRowDialog({
 function ActivityGroup({
   title,
   items,
+  categoryOf,
   onPick,
   onStar,
 }: {
   title: string;
   items: ActivityOptionDto[];
+  categoryOf: Map<string, string>;
   onPick: (a: ActivityOptionDto) => void;
   onStar: (a: ActivityOptionDto) => void;
 }) {
   return (
-    <section>
-      <h3 className="px-2 pb-1 text-micro font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
-      <ul className="space-y-0.5">
-        {items.map((a) => (
-          <li key={`${title}-${a.id}`} className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onPick(a)}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <Briefcase className="h-4 w-4 shrink-0 text-warning" aria-hidden />
-              <span className="truncate text-meta text-foreground">{a.name}</span>
-              {(a.requiresProject || a.notesRequired) && (
-                <span className="ml-auto shrink-0 text-micro text-muted-foreground">
-                  {[a.requiresProject && "project", a.notesRequired && "note"].filter(Boolean).join(" · ")} required
+    <section className="flex flex-col gap-0.5">
+      <h3 className="px-2 pb-0.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">{title}</h3>
+      <ul className="flex flex-col gap-0.5">
+        {items.map((a) => {
+          const required = [a.requiresProject && "project", a.notesRequired && "note"].filter(Boolean).join(" · ");
+          return (
+            <li key={`${title}-${a.id}`} className={ROW}>
+              <button
+                type="button"
+                onClick={() => onPick(a)}
+                className="flex h-11 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none"
+              >
+                <span aria-hidden className={cn(TILE, "bg-warning-tint text-[#EF6200] dark:text-[#FF9F5A]")}>
+                  <MaterialSymbol name={categoryOf.get(a.categoryId) === "Internal" ? "work_outline:fill=1" : "group:fill=1"} size={16} />
                 </span>
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label={a.favourite ? `Remove ${a.name} from favourites` : `Add ${a.name} to favourites`}
-              aria-pressed={a.favourite}
-              onClick={() => onStar(a)}
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Star className={cn("h-3.5 w-3.5", a.favourite && "fill-warning text-warning")} />
-            </button>
-          </li>
-        ))}
+                <span className="truncate text-[13px] font-medium text-foreground">{a.name}</span>
+                {required && (
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {required} required
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label={a.favourite ? `Remove ${a.name} from favourites` : `Add ${a.name} to favourites`}
+                aria-pressed={a.favourite}
+                onClick={() => onStar(a)}
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                  // Stitch's #F59E0B and #9AA0A6 stars, darkened to pass 3:1 (UI-48).
+                  a.favourite ? "text-[#C98000] dark:text-[#F5B400]" : "text-[#8C9197] dark:text-muted-foreground",
+                )}
+              >
+                <MaterialSymbol name={a.favourite ? "star:fill=1" : "star"} size={18} />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

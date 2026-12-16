@@ -1,39 +1,21 @@
 "use client";
 
 import {
-  ArrowDown,
-  ArrowUp,
-  BookOpen,
-  Briefcase,
-  CalendarDays,
-  Copy,
-  FileText,
-  HeartHandshake,
-  MessageSquareText,
-  MoreVertical,
-  Pencil,
-  Pin,
-  PinOff,
-  Square,
-  Trash2,
-  TriangleAlert,
-  Users,
-} from "lucide-react";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { TimesheetCell } from "@/features/timesheets/components/timesheet-cell";
-import { GLASS } from "@/features/timesheets/components/timesheet-parts";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { DASH, TimesheetCell } from "@/features/timesheets/components/timesheet-cell";
+import { MENU_ITEM, POPOVER } from "@/features/timesheets/components/timesheet-parts";
 import { dayHeading, dayLong, minutesLabel } from "@/features/timesheets/lib/format";
 import { cn } from "@/shared/lib/utils";
 import type { TimesheetDayDto, TimesheetRowDto } from "@/features/timesheets/types/timesheet.types";
 
-// The week grid (37_timesheets §5.3), drawn to the approved mockup. Plain
-// table semantics so a screen reader can move by row and column; day states
-// are words in the header ("Leave", "Holiday", "10h"), tint is only support.
+// The week grid (37_timesheets §5.3), ported from Stitch 21's table. Plain
+// table semantics so a screen reader can move by row and column; overtime is
+// a number in the header, the coral tint only supports it.
 
 export type RowAction = "edit" | "pin" | "unpin" | "duplicate" | "up" | "down" | "remove";
 
@@ -41,42 +23,28 @@ export function rowDomId(rowId: string): string {
   return `ts-row-${rowId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 }
 
-// Full-column tint per day state; the overtime day is the one the eye should
-// find first, so it wins over leave/holiday.
-function dayTint(day: TimesheetDayDto | undefined): string {
+// Column tints: the overtime day (Stitch #FFF8F8), then weekends (#F8F9FA).
+function columnTint(day: TimesheetDayDto | undefined): string {
   if (!day) return "";
-  if (day.overtime) return "bg-destructive/[0.07]";
-  if (day.kind === "LEAVE") return "bg-success/[0.08]";
-  if (day.kind === "HOLIDAY") return "bg-holiday/[0.08]";
+  if (day.overtime) return "bg-[#FFF8F8] dark:bg-[color-mix(in_srgb,#E8706E_7%,transparent)]";
+  if (day.kind === "WEEKEND") return "bg-surface-sunken";
   return "";
 }
-
-function dayInk(day: TimesheetDayDto): string {
-  if (day.overtime) return "text-danger-ink";
-  if (day.kind === "LEAVE") return "text-leave-ink";
-  if (day.kind === "HOLIDAY") return "text-holiday-ink";
-  return "";
-}
-
-const CATEGORY_ICON: Record<string, typeof Briefcase> = {
-  Meetings: CalendarDays,
-  "Client work": Users,
-  Internal: FileText,
-  "People & HR": HeartHandshake,
-};
 
 function RowIcon({ row }: { row: TimesheetRowDto }) {
+  const tile = "flex size-7 shrink-0 items-center justify-center rounded-lg";
   if (row.kind === "ISSUE") {
     return (
-      <span aria-label="Issue" role="img" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary">
-        <Square className="h-2.5 w-2.5 fill-white text-white" aria-hidden />
+      <span aria-label="Issue" role="img" className={cn(tile, "bg-accent-tint text-brand")}>
+        <MaterialSymbol name="check_box:fill=1" size={16} />
       </span>
     );
   }
-  const Icon = CATEGORY_ICON[row.activity?.categoryName ?? ""] ?? (row.activity?.categoryName ? BookOpen : Briefcase);
+  // Stitch draws Internal with a briefcase and every other category with people.
+  const internal = row.activity?.categoryName === "Internal";
   return (
-    <span aria-label="Activity" role="img" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-warning/[0.14]">
-      <Icon className="h-3.5 w-3.5 text-warning-ink" aria-hidden />
+    <span aria-label="Activity" role="img" className={cn(tile, "bg-warning-tint text-[#EF6200] dark:text-[#FF9F5A]")}>
+      <MaterialSymbol name={internal ? "work_outline:fill=1" : "group:fill=1"} size={16} />
     </span>
   );
 }
@@ -89,226 +57,293 @@ function rowText(row: TimesheetRowDto): { key: string | null; title: string; sub
   return { key: null, title: row.activity?.name ?? "Activity", sub: ["Activity", ...tags].join(" · ") };
 }
 
-const TH = "border-b border-line px-3 py-3 text-left text-label font-semibold text-foreground";
-
 export function TimesheetGrid({
   rows,
   days,
   canEdit,
   canOverrideBillable,
   highlightRowId,
+  compact = false,
+  emptyState,
   onSaveCell,
   onToggleBillable,
   onRowAction,
   selectable,
   selected,
   onToggleSelected,
+  onToggleAll,
 }: {
   rows: TimesheetRowDto[];
   days: TimesheetDayDto[];
   canEdit: boolean;
   canOverrideBillable: boolean;
   highlightRowId: string | null;
+  // 21b: the narrower grid beside the submit panel.
+  compact?: boolean;
+  // 21f: drawn under the header row when there are no rows.
+  emptyState?: React.ReactNode;
   onSaveCell?: (row: TimesheetRowDto, date: string, duration: string, note?: string | null) => Promise<boolean>;
   onToggleBillable?: (row: TimesheetRowDto) => void;
   onRowAction?: (row: TimesheetRowDto, action: RowAction) => void;
-  // Approver mode: pick lines to return.
+  // Approver mode (21h): pick lines to return.
   selectable?: boolean;
   selected?: ReadonlySet<string>;
   onToggleSelected?: (rowId: string) => void;
+  onToggleAll?: () => void;
 }) {
   const weekTotal = rows.reduce((s, r) => s + r.totalMinutes, 0);
+  const anyOvertime = days.some((d) => d.overtime);
+  const actions = Boolean(onRowAction);
+  const selectableIds = rows.filter((r) => r.id).map((r) => r.id!);
+  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected?.has(id));
+
+  const pad = compact ? "px-2.5" : "px-3";
+  const totalPad = actions ? (compact ? "px-2.5" : "px-3") : "pl-2 pr-4";
 
   return (
-    // Fixed layout with explicit widths: when the submit panel takes space the
-    // grid scrolls sideways instead of squeezing durations onto two lines.
-    <table className="w-full min-w-[1120px] table-fixed border-separate border-spacing-0 whitespace-nowrap">
+    <table
+      className={cn(
+        "w-full table-fixed border-collapse tabular-nums",
+        compact ? "min-w-[840px]" : "min-w-[960px]",
+      )}
+    >
       <colgroup>
-        <col className="w-12" />
-        <col />
-        <col className="w-[120px]" />
+        {selectable && <col className="w-10" />}
+        <col className={selectable ? "w-[38px]" : compact ? "w-8" : "w-[42px]"} />
+        <col className={compact ? "w-[262px]" : undefined} />
+        <col className={compact ? "w-8" : "w-11"} />
         {days.map((d) => (
-          <col key={d.date} className="w-[84px]" />
+          <col key={d.date} className={compact ? "w-[55px]" : "w-[78px]"} />
         ))}
-        <col className="w-[92px]" />
-        <col className="w-11" />
+        <col className={actions ? (compact ? "w-[84px]" : "w-20") : "w-[84px]"} />
+        {actions && <col className={compact ? "w-10" : "w-11"} />}
       </colgroup>
       <thead>
-        <tr>
-          <th scope="col" className={cn(TH, "pl-5")}>
-            {selectable ? <span className="sr-only">Select</span> : "#"}
+        <tr
+          className={cn(
+            "border-b border-line bg-surface-sunken text-[12px] font-semibold uppercase text-muted-foreground",
+            anyOvertime ? "h-[68px]" : "h-14",
+          )}
+        >
+          {selectable && (
+            <th scope="col" className="px-1 text-center">
+              <Checkbox label="Select all lines" checked={allSelected} onChange={() => onToggleAll?.()} />
+            </th>
+          )}
+          <th scope="col" className={cn("text-center", selectable || compact ? "px-1" : "px-2")}>
+            #
           </th>
-          <th scope="col" className={TH}>
+          <th scope="col" className={cn("text-left", pad)}>
             Work item
           </th>
-          <th scope="col" className={TH}>
+          <th scope="col" className="px-1 text-center">
+            <span aria-hidden>$</span>
             <span className="sr-only">Billable</span>
           </th>
           {days.map((day) => {
             const h = dayHeading(day.date);
-            const note = day.overtime
-              ? `(${minutesLabel(day.totalMinutes)})`
-              : day.kind === "LEAVE"
-                ? `(${day.label ?? "Leave"})`
-                : day.kind === "HOLIDAY"
-                  ? `(${day.label ?? "Holiday"})`
-                  : null;
+            const note =
+              day.kind === "LEAVE" ? (day.label ?? "Leave") : day.kind === "HOLIDAY" ? (day.label ?? "Holiday") : null;
             return (
               <th
                 key={day.date}
                 scope="col"
-                className={cn("border-b border-l border-line px-1 py-2.5 text-center align-middle", dayTint(day))}
+                className={cn("text-center leading-tight", compact ? "px-0.5" : "px-1", columnTint(day))}
                 title={day.overtime ? "Overtime" : (day.label ?? undefined)}
               >
-                <span className={cn("block text-label font-semibold", dayInk(day) || "text-foreground")}>{h.weekday}</span>
-                <span className={cn("block text-micro", dayInk(day) || "text-muted-foreground")}>{h.day}</span>
-                {note && (
-                  <span className={cn("block max-w-full truncate text-micro font-medium", dayInk(day))}>
-                    {note}
-                    {day.overtime && <span className="sr-only"> overtime</span>}
-                  </span>
+                <div>{h.weekday}</div>
+                <div className="text-[11px] font-medium">{h.day}</div>
+                {day.overtime && (
+                  <div className="mt-0.5">
+                    <span className="inline-block whitespace-nowrap rounded-full bg-[#FDECEB] px-1.5 py-px text-[10px] font-semibold normal-case text-[#BA4648] dark:bg-[#3D1D1D] dark:text-[#F4A3A1]">
+                      {minutesLabel(day.totalMinutes)}
+                      <span className="sr-only"> overtime</span>
+                    </span>
+                  </div>
                 )}
+                {note && <div className="truncate text-[10px] font-medium normal-case">{note}</div>}
               </th>
             );
           })}
-          <th scope="col" className={cn(TH, "border-l text-right")}>
+          <th scope="col" className={cn("whitespace-nowrap text-right", totalPad)}>
             Total
           </th>
-          <th scope="col" className="border-b border-line">
-            <span className="sr-only">Actions</span>
-          </th>
+          {actions && (
+            <th scope="col" className="px-1">
+              <span className="sr-only">Actions</span>
+            </th>
+          )}
         </tr>
       </thead>
-      <tbody>
-        {rows.map((row, index) => {
-          const t = rowText(row);
-          const label = t.key ? `${t.key} ${t.title}` : t.title;
-          const rowKey = row.id ?? `row-${index}`;
-          const hasNote = row.cells.some((c) => c.note);
-          return (
-            <tr
-              key={rowKey}
-              id={row.id ? rowDomId(row.id) : undefined}
-              className={cn(
-                "transition-colors duration-150",
-                row.returnedReason ? "bg-warning/[0.06]" : "hover:bg-muted/40",
-                highlightRowId !== null && highlightRowId === row.id && "bg-primary/[0.06]",
-              )}
-            >
-              <td className="border-b border-line py-3 pl-5 pr-2 align-middle text-meta tabular-nums text-muted-foreground">
-                {selectable && row.id ? (
-                  <input
-                    type="checkbox"
-                    aria-label={`Return ${label}`}
-                    checked={selected?.has(row.id) ?? false}
-                    onChange={() => onToggleSelected?.(row.id!)}
-                    className="h-4 w-4 rounded accent-primary"
-                  />
-                ) : (
-                  index + 1
-                )}
-              </td>
-              <td className="border-b border-line px-3 py-3 align-middle">
-                <div className="flex min-w-0 items-center gap-3">
-                  <RowIcon row={row} />
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {t.key && <span className="shrink-0 text-meta font-semibold text-foreground">{t.key}</span>}
-                      <span className={cn("truncate text-meta text-foreground", t.key ? "font-medium" : "font-semibold")} title={t.title}>
-                        {t.title}
-                      </span>
-                      {hasNote && <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Has notes" />}
-                      {row.pinned && <Pin className="h-3.5 w-3.5 shrink-0 -rotate-45 text-muted-foreground" aria-label="Recurring" />}
-                    </div>
-                    <div className="mt-0.5 truncate text-micro text-muted-foreground">{t.sub}</div>
-                    {row.returnedReason && (
-                      <div className="mt-1 flex min-w-0 items-center gap-1.5 text-micro text-foreground">
-                        <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-warning-ink" aria-hidden />
-                        <span className="truncate" title={row.returnedReason}>
-                          <span className="font-semibold text-warning-ink">Returned:</span> {row.returnedReason}
-                        </span>
-                      </div>
-                    )}
-                    {row.activity?.requiresProject && !row.project && (
-                      <div className="mt-0.5 text-micro font-medium text-danger-ink">Project required</div>
-                    )}
-                  </div>
-                </div>
-              </td>
-              <td className="border-b border-line px-2 py-3 align-middle">
-                <button
-                  type="button"
-                  disabled={!row.editable || !canOverrideBillable || !row.id || row.id.startsWith("pinned:")}
-                  onClick={() => onToggleBillable?.(row)}
-                  aria-label={`${label}: ${row.billable ? "billable" : "non-billable"}${row.editable && canOverrideBillable ? ", click to change" : ""}`}
+      {rows.length === 0 && emptyState ? (
+        <tbody>
+          <tr>
+            <td colSpan={days.length + (selectable ? 5 : 4) + (actions ? 1 : 0)}>{emptyState}</td>
+          </tr>
+        </tbody>
+      ) : (
+        <>
+          <tbody>
+            {rows.map((row, index) => {
+              const t = rowText(row);
+              const label = t.key ? `${t.key} ${t.title}` : t.title;
+              const rowKey = row.id ?? `row-${index}`;
+              const isSelected = Boolean(row.id && selected?.has(row.id));
+              const billableToggle = row.editable && canOverrideBillable && Boolean(row.id) && !row.id!.startsWith("pinned:");
+              return (
+                <tr
+                  key={rowKey}
+                  id={row.id ? rowDomId(row.id) : undefined}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-micro font-medium text-muted-foreground transition-colors",
-                    row.editable && canOverrideBillable && "hover:bg-muted hover:text-foreground",
+                    "border-b border-line transition-colors duration-[2500ms]",
+                    row.returnedReason
+                      ? "h-[72px] bg-[#FFF8EB] dark:bg-[color-mix(in_srgb,#F59E0B_8%,transparent)]"
+                      : "h-[60px]",
+                    isSelected && "bg-[#F4F8FE] dark:bg-[color-mix(in_srgb,#2F7EDA_10%,transparent)]",
+                    highlightRowId !== null && highlightRowId === row.id && "bg-accent-tint duration-150",
                   )}
                 >
-                  <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", row.billable ? "bg-success" : "bg-muted-foreground/40")} />
-                  {row.billable ? "Billable" : "Non-billable"}
-                </button>
-              </td>
-              {row.cells.map((cell) => {
-                const day = days.find((d) => d.date === cell.date);
-                return (
-                  <td key={cell.date} className={cn("border-b border-l border-line px-1.5 py-1.5 align-middle", dayTint(day))}>
-                    <TimesheetCell
-                      rowId={row.id ?? rowKey}
-                      cell={cell}
-                      label={`${label}, ${dayLong(cell.date)}`}
-                      overtime={Boolean(day?.overtime)}
-                      editable={Boolean(canEdit && row.editable && day?.editable && row.id)}
-                      onSave={(duration, note) => onSaveCell?.(row, cell.date, duration, note) ?? Promise.resolve(false)}
-                    />
+                  {selectable && (
+                    <td className="text-center">
+                      {row.id && (
+                        <Checkbox label={`Return ${label}`} checked={isSelected} onChange={() => onToggleSelected?.(row.id!)} />
+                      )}
+                    </td>
+                  )}
+                  <td className="text-center text-[13px] text-muted-foreground">{index + 1}</td>
+                  <td className={cn(pad, row.returnedReason && "py-2")}>
+                    <div className="flex items-center gap-2.5">
+                      <RowIcon row={row} />
+                      <div className="flex min-w-0 flex-col">
+                        <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-foreground">
+                          {t.key && <span className="shrink-0 font-mono text-[12px] font-normal text-muted-foreground">{t.key}</span>}
+                          <span
+                            className={cn("truncate", compact && t.key && "text-[12px] font-normal text-muted-foreground")}
+                            title={t.title}
+                          >
+                            {t.title}
+                          </span>
+                          {row.pinned && (
+                            <span role="img" aria-label="Recurring" className="shrink-0 text-muted-foreground">
+                              <MaterialSymbol name="push_pin" size={14} />
+                            </span>
+                          )}
+                        </div>
+                        <span className="truncate text-[12px] text-muted-foreground">{t.sub}</span>
+                        {row.returnedReason && (
+                          <span className="mt-0.5 truncate text-[11px] font-medium text-[#B45309] dark:text-[#F5C26B]" title={row.returnedReason}>
+                            Returned: {row.returnedReason}
+                          </span>
+                        )}
+                        {row.activity?.requiresProject && !row.project && (
+                          <span className="mt-0.5 text-[11px] font-medium text-danger-text dark:text-[#F4A3A1]">Project required</span>
+                        )}
+                      </div>
+                    </div>
                   </td>
-                );
-              })}
-              <td className="border-b border-l border-line px-3 py-3 text-right align-middle text-body font-semibold tabular-nums text-foreground">
-                {minutesLabel(row.totalMinutes)}
+                  <td className="text-center">
+                    <button
+                      type="button"
+                      disabled={!billableToggle}
+                      onClick={() => onToggleBillable?.(row)}
+                      aria-label={`${label}: ${row.billable ? "billable" : "non-billable"}${billableToggle ? ", click to change" : ""}`}
+                      className={cn(
+                        "inline-flex size-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                        billableToggle && "hover:bg-muted",
+                      )}
+                    >
+                      {row.billable ? (
+                        <span className="inline-flex size-5 items-center justify-center rounded-full bg-success-tint text-[12px] font-semibold text-[#18A53D] dark:text-[#69DB7C]">
+                          $
+                        </span>
+                      ) : (
+                        <span className={cn("text-[12px]", DASH)}>—</span>
+                      )}
+                    </button>
+                  </td>
+                  {row.cells.map((cell) => {
+                    const day = days.find((d) => d.date === cell.date);
+                    return (
+                      <td key={cell.date} className={cn("relative text-center", columnTint(day))}>
+                        <TimesheetCell
+                          rowId={row.id ?? rowKey}
+                          cell={cell}
+                          label={`${label}, ${dayLong(cell.date)}`}
+                          compact={compact}
+                          editable={Boolean(canEdit && row.editable && day?.editable && row.id)}
+                          onSave={(duration, note) => onSaveCell?.(row, cell.date, duration, note) ?? Promise.resolve(false)}
+                        />
+                      </td>
+                    );
+                  })}
+                  <td className={cn("whitespace-nowrap text-right text-[13px] font-semibold text-foreground", totalPad)}>
+                    {minutesLabel(row.totalMinutes)}
+                  </td>
+                  {actions && (
+                    <td className="text-center">
+                      {onRowAction && row.id && !row.id.startsWith("pinned:") && (
+                        <RowMenu
+                          row={row}
+                          label={label}
+                          canEdit={canEdit}
+                          first={index === 0}
+                          last={index === rows.length - 1}
+                          onAction={onRowAction}
+                        />
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="h-12 bg-surface-sunken text-[13px]">
+              <td colSpan={selectable ? 4 : 3} className="pl-4 pr-3 font-semibold text-foreground-soft">
+                Total ({rows.length} {rows.length === 1 ? "item" : "items"})
               </td>
-              <td className="border-b border-line pr-2 text-center align-middle">
-                {onRowAction && row.id && !row.id.startsWith("pinned:") && (
-                  <RowMenu row={row} label={label} canEdit={canEdit} first={index === 0} last={index === rows.length - 1} onAction={onRowAction} />
-                )}
-              </td>
+              {days.map((day) => (
+                <td
+                  key={day.date}
+                  className={cn(
+                    "text-center",
+                    day.overtime && "bg-[#FFF8F8] dark:bg-[color-mix(in_srgb,#E8706E_7%,transparent)]",
+                    day.totalMinutes === 0
+                      ? DASH
+                      : day.overtime
+                        ? "font-semibold text-[#BA4648] dark:text-[#F4A3A1]"
+                        : "font-semibold text-foreground",
+                  )}
+                >
+                  {minutesLabel(day.totalMinutes)}
+                </td>
+              ))}
+              <td className={cn("whitespace-nowrap text-right font-bold text-foreground", totalPad)}>{minutesLabel(weekTotal)}</td>
+              {actions && <td />}
             </tr>
-          );
-        })}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td className="py-3.5 pl-5" />
-          <td className="px-3 py-3.5 text-meta font-medium text-foreground" colSpan={2}>
-            Total ({rows.length} {rows.length === 1 ? "item" : "items"})
-          </td>
-          {days.map((day) => (
-            <td
-              key={day.date}
-              className={cn(
-                "border-l border-line px-1 py-3.5 text-center text-body font-semibold tabular-nums",
-                dayTint(day),
-                day.overtime ? "text-danger-ink" : day.totalMinutes ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {minutesLabel(day.totalMinutes)}
-            </td>
-          ))}
-          <td className="border-l border-line px-3 py-3.5 text-right text-body font-semibold tabular-nums text-foreground">
-            {minutesLabel(weekTotal)}
-          </td>
-          <td />
-        </tr>
-      </tfoot>
+          </tfoot>
+        </>
+      )}
     </table>
   );
 }
 
-// The shared menu item has no gap or disabled style; these keep the row menu
-// readable and make an unavailable move visibly unavailable.
-const ITEM =
-  "h-9 gap-2.5 rounded-lg px-2.5 text-meta font-medium text-foreground data-[highlighted]:bg-primary/[0.08] data-[highlighted]:text-primary-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
+// Stitch's 16px checkbox: its #C4C9D0 outline darkened to pass 3:1 (UI-48),
+// a brand square with a white tick when on.
+function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+  return (
+    <span className="relative inline-flex size-4 align-middle">
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={onChange}
+        className="peer absolute inset-0 m-0 size-4 cursor-pointer appearance-none rounded border-[1.5px] border-[#8C9197] bg-background checked:border-brand checked:bg-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 dark:border-muted-foreground"
+      />
+      <MaterialSymbol name="check" size={13} className="pointer-events-none absolute inset-0 m-auto hidden text-white peer-checked:block" />
+    </span>
+  );
+}
 
 function RowMenu({
   row,
@@ -334,38 +369,40 @@ function RowMenu({
         <button
           type="button"
           aria-label={`Actions for ${label}`}
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:bg-muted data-[state=open]:text-foreground"
+          className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-accent-tint data-[state=open]:text-brand"
         >
-          <MoreVertical className="h-4 w-4" />
+          <MaterialSymbol name="more_horiz" size={18} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6} className={cn("w-52 rounded-xl p-1.5", GLASS)}>
-        <DropdownMenuItem className={ITEM} onSelect={() => onAction(row, row.pinned ? "unpin" : "pin")}>
-          {row.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+      <DropdownMenuContent side="left" align="start" sideOffset={8} className={cn("flex w-[184px] min-w-0 flex-col gap-0.5", POPOVER)}>
+        <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction(row, row.pinned ? "unpin" : "pin")}>
           {row.pinned ? "Unpin (recurring)" : "Pin as recurring"}
         </DropdownMenuItem>
         {row.editable && canEdit && (
-          <DropdownMenuItem className={ITEM} onSelect={() => onAction(row, "edit")}>
-            <Pencil className="h-4 w-4" /> Edit
+          <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction(row, "edit")}>
+            Edit
           </DropdownMenuItem>
         )}
         {wholeWeek && (
           <>
-            <DropdownMenuItem className={ITEM} onSelect={() => onAction(row, "duplicate")}>
-              <Copy className="h-4 w-4" /> Duplicate
+            <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction(row, "duplicate")}>
+              Duplicate
             </DropdownMenuItem>
-            <DropdownMenuItem className={ITEM} disabled={first} onSelect={() => onAction(row, "up")}>
-              <ArrowUp className="h-4 w-4" /> Move up
+            <DropdownMenuItem className={MENU_ITEM} disabled={first} onSelect={() => onAction(row, "up")}>
+              Move up
             </DropdownMenuItem>
-            <DropdownMenuItem className={ITEM} disabled={last} onSelect={() => onAction(row, "down")}>
-              <ArrowDown className="h-4 w-4" /> Move down
+            <DropdownMenuItem className={MENU_ITEM} disabled={last} onSelect={() => onAction(row, "down")}>
+              Move down
             </DropdownMenuItem>
-            <div role="separator" className="mx-1 my-1 h-px bg-line" />
+            <div role="separator" className="mx-1.5 my-0.5 h-px bg-line" />
             <DropdownMenuItem
-              className={cn(ITEM, "text-danger-ink data-[highlighted]:bg-destructive/[0.08] data-[highlighted]:text-danger-ink")}
+              className={cn(
+                MENU_ITEM,
+                "text-danger-text data-[highlighted]:bg-danger-tint data-[highlighted]:text-[#C1413F] dark:text-[#F4A3A1] dark:data-[highlighted]:text-[#F4A3A1]",
+              )}
               onSelect={() => onAction(row, "remove")}
             >
-              <Trash2 className="h-4 w-4" /> Remove
+              Remove
             </DropdownMenuItem>
           </>
         )}

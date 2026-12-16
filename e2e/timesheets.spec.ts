@@ -32,7 +32,7 @@ async function openFreshWeek(page: Page): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const monday = randomPastMonday();
     await page.goto(`/timesheets?date=${monday}`);
-    await expect(page.getByRole("heading", { name: "My Timesheet" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My timesheet" })).toBeVisible();
     if (await page.getByRole("main").getByText("Nothing logged this week yet").isVisible()) return monday;
   }
   throw new Error("Could not find an empty week to test with");
@@ -66,7 +66,7 @@ test("submit is blocked on an empty week, then submit → approve → locked", a
   const monday = await openFreshWeek(member);
 
   // BR-24: an empty week cannot be submitted; the panel says why.
-  await member.getByRole("button", { name: "Submit Timesheet" }).click();
+  await member.getByRole("button", { name: "Submit timesheet" }).click();
   const panel = member.getByRole("complementary", { name: "Can't submit timesheet" });
   await expect(panel.getByText("Nothing logged")).toBeVisible();
   await panel.getByRole("button", { name: "Close" }).click();
@@ -75,7 +75,7 @@ test("submit is blocked on an empty week, then submit → approve → locked", a
   await logActivityHour(member);
   await expect(member.getByText("1h 30m").first()).toBeVisible();
 
-  await member.getByRole("button", { name: "Submit Timesheet" }).click();
+  await member.getByRole("button", { name: "Submit timesheet" }).click();
   await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
   // No team manager, so an org admin stands in (Q5) — any admin may act.
   await expect(member.getByRole("main").getByText("Chosen when you submit")).toHaveCount(0);
@@ -104,7 +104,7 @@ test("a returned line is the only one editable, and resubmitting reopens approva
   await signInAs(member, DEMO_USERS.member);
   const monday = await openFreshWeek(member);
   await logActivityHour(member);
-  await member.getByRole("button", { name: "Submit Timesheet" }).click();
+  await member.getByRole("button", { name: "Submit timesheet" }).click();
   await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
 
   const admin = await browser.newPage();

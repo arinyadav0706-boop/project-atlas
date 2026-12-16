@@ -2,49 +2,39 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  Briefcase,
-  CalendarPlus,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  Copy,
-  FileWarning,
-  FolderKanban,
-  History,
-  Loader2,
-  Pencil,
-  Plus,
-  Repeat,
-  SquareCheckBig,
-  TriangleAlert,
-  Users,
-  X,
-} from "lucide-react";
 import { toast } from "@/shared/lib/toast";
-import { AppFrame } from "@/shared/components/layout/app-frame";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TimesheetGrid, rowDomId, type RowAction } from "@/features/timesheets/components/timesheet-grid";
 import { cellDomId } from "@/features/timesheets/components/timesheet-cell";
 import { AddRowDialog, type AddRowKind } from "@/features/timesheets/components/add-row-dialog";
 import { ApprovalHistoryDialog, EditRowDialog, ManageRecurringDialog } from "@/features/timesheets/components/timesheet-dialogs";
-import { ApproversAndDeadline, GLASS, HrHint, OUTLINE, PageTitle, PRIMARY, StatusChips, SummaryStrip } from "@/features/timesheets/components/timesheet-parts";
+import {
+  ApproversAndDeadline,
+  HoverTip,
+  HrHint,
+  MENU_ITEM,
+  OUTLINE,
+  PageHeader,
+  POPOVER,
+  PRIMARY,
+  PRIMARY_OFF,
+  SummaryTiles,
+  type ProjectOption,
+} from "@/features/timesheets/components/timesheet-parts";
 import { TimesheetApiError, timesheetApi } from "@/features/timesheets/api/timesheet-api";
-import { periodLabel } from "@/features/timesheets/lib/format";
+import { dayHeading, periodLabel } from "@/features/timesheets/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { addDays } from "@/features/timesheets/lib/period";
 import type { TimesheetProblemDto, TimesheetRowDto, TimesheetWeekDto } from "@/features/timesheets/types/timesheet.types";
 
-// Screen 1, "My Timesheet" (docs/02_Modules/37_timesheets.md §5). Every
-// function is wired to the API; the visual match to the mockups is Step 4.
+// Screen 1, "My timesheet" (docs/02_Modules/37_timesheets.md §5), ported
+// from Stitch 21 and its states (ADR-0075). Every function is wired to the API.
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: Date } | { kind: "error"; message: string };
 
@@ -55,7 +45,7 @@ export function MyTimesheet({
 }: {
   initialWeek: TimesheetWeekDto;
   currentPeriodStart: string;
-  projects: { id: string; name: string }[];
+  projects: ProjectOption[];
 }) {
   const router = useRouter();
   const [week, setWeek] = useState(initialWeek);
@@ -161,216 +151,232 @@ export function MyTimesheet({
   const returnedOnly = week.status === "RETURNED";
   const isCurrent = p === currentPeriodStart;
   const panelOpen = problems !== null;
+  const returnedBy = week.approvals.find((a) => a.status === "RETURNED")?.approver.name;
+
+  const emptyState = (
+    <div className="flex h-[260px] flex-col items-center justify-center p-6 text-center">
+      <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
+        <MaterialSymbol name="schedule" size={28} />
+      </div>
+      <p className="mb-1.5 text-[15px] font-semibold text-foreground">Nothing logged this week yet</p>
+      <p className="mb-5 max-w-[420px] text-[13px] text-muted-foreground">
+        Add the issues and activities you worked on, or start from last week&apos;s rows.
+      </p>
+      {editable && (
+        <div className="flex items-center gap-2.5">
+          <button type="button" className={cn(PRIMARY, "h-9 px-4")} onClick={() => setAddKind("ISSUE")}>
+            + Add issue
+          </button>
+          <button type="button" className={cn(OUTLINE, "px-4")} onClick={() => setAddKind("ACTIVITY")}>
+            + Add activity
+          </button>
+          <button
+            type="button"
+            className={cn(OUTLINE, "px-4")}
+            onClick={() => void run(() => timesheetApi.copyPrevious(p))}
+          >
+            Copy last week
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <AppFrame>
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex flex-col gap-5 px-8 pb-6 pt-6">
-            <PageTitle title="My Timesheet" trail="My Timesheet" />
+    <div className="-my-1 flex items-start gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <PageHeader title="My timesheet" week={week}>
+          <button type="button" aria-label="Previous week" onClick={() => go(addDays(p, -1))} className={cn(OUTLINE, "w-9 px-0 text-foreground-soft")}>
+            <MaterialSymbol name="chevron_left" size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next week"
+            onClick={() => go(addDays(week.periodEnd, 1))}
+            className={cn(OUTLINE, "w-9 px-0 text-foreground-soft")}
+          >
+            <MaterialSymbol name="chevron_right" size={18} />
+          </button>
+          <label className={cn(OUTLINE, "relative cursor-pointer text-foreground focus-within:ring-2 focus-within:ring-brand tabular-nums")}>
+            <span>{periodLabel(p, week.periodEnd)}</span>
+            <span aria-hidden className="text-[11px] text-muted-foreground">
+              ▾
+            </span>
+            <input
+              type="date"
+              aria-label="Pick a week"
+              className="absolute inset-0 cursor-pointer opacity-0"
+              value={p}
+              onChange={(e) => e.target.value && go(e.target.value)}
+            />
+          </label>
+          <button type="button" disabled={isCurrent} onClick={() => router.push("/timesheets")} className={cn(OUTLINE, "text-foreground")}>
+            This week
+          </button>
+        </PageHeader>
 
-            {/* Week controls and status */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex h-9 items-stretch overflow-hidden rounded-lg border border-line bg-background">
-                <button type="button" aria-label="Previous week" onClick={() => go(addDays(p, -1))} className={SEG}>
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button type="button" aria-label="Next week" onClick={() => go(addDays(week.periodEnd, 1))} className={cn(SEG, "border-l border-line")}>
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-                <label className="relative flex cursor-pointer items-center gap-3 border-l border-line pl-4 pr-3 text-meta font-semibold text-foreground transition-colors hover:bg-muted/50 focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary">
-                  {periodLabel(p, week.periodEnd)}
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
-                  <input
-                    type="date"
-                    aria-label="Pick a week"
-                    className="absolute inset-0 cursor-pointer opacity-0"
-                    value={p}
-                    onChange={(e) => e.target.value && go(e.target.value)}
-                  />
-                </label>
-              </div>
-              <button
-                type="button"
-                disabled={isCurrent}
-                onClick={() => router.push("/timesheets")}
-                className="h-9 rounded-lg border border-line bg-background px-3.5 text-meta font-semibold text-primary-ink transition-colors hover:bg-primary/[0.06] disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-background"
-              >
-                This Week
-              </button>
-              <div className="ml-auto">
-                <StatusChips week={week} />
-              </div>
-            </div>
+        <HrHint week={week} />
 
-            <ApproversAndDeadline week={week} />
-            <HrHint week={week} />
-
-            {returnedOnly && (
-              <div role="alert" className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/[0.08] px-4 py-3 text-meta text-foreground">
-                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-ink" aria-hidden />
-                <div className="space-y-0.5">
-                  <p className="font-semibold">Returned for changes</p>
-                  {week.returnComment && <p>“{week.returnComment}”</p>}
-                  <p className="text-muted-foreground">Only the highlighted lines can be changed. Resubmit when they’re fixed.</p>
-                </div>
-              </div>
-            )}
-
-            {week.unlockedBy && !week.locked && week.status !== "SUBMITTED" && (
-              <div className="rounded-lg border border-line bg-muted/40 px-4 py-3 text-meta text-foreground">
-                Unlocked by <span className="font-semibold">{week.unlockedBy.name}</span> — “{week.unlockedBy.reason}”. Changes send it back for approval.
-              </div>
-            )}
-
-            <SummaryStrip week={week} />
-
-            <div className="overflow-x-auto rounded-xl border border-line bg-background">
-              {week.rows.length === 0 ? (
-                <div className="px-6 py-16 text-center">
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-primary/[0.08]">
-                    <CalendarPlus className="h-5 w-5 text-primary-ink" aria-hidden />
-                  </div>
-                  <p className="mt-4 text-section font-semibold text-foreground">Nothing logged this week yet</p>
-                  <p className="mx-auto mt-1 max-w-sm text-meta text-muted-foreground">
-                    Add the issues and activities you worked on, or start from last week’s rows.
-                  </p>
-                  {editable && (
-                    <div className="mt-5 flex justify-center gap-2">
-                      <button type="button" className={PRIMARY} onClick={() => setAddKind("ISSUE")}>
-                        <Plus className="h-4 w-4" /> Add issue
-                      </button>
-                      <button type="button" className={OUTLINE} onClick={() => setAddKind("ACTIVITY")}>
-                        <Plus className="h-4 w-4" /> Add activity
-                      </button>
-                      <button type="button" className={OUTLINE} onClick={() => void run(() => timesheetApi.copyPrevious(p))}>
-                        <Copy className="h-4 w-4" /> Copy last week
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <TimesheetGrid
-                  rows={week.rows}
-                  days={week.days}
-                  canEdit={editable}
-                  canOverrideBillable={week.permissions.canOverrideBillable}
-                  highlightRowId={highlight}
-                  onSaveCell={onSaveCell}
-                  onToggleBillable={(row) =>
-                    void run(() => timesheetApi.updateRow(row.id!, { billableOverride: !row.billable, expectedVersion: row.version }))
-                  }
-                  onRowAction={onRowAction}
-                />
-              )}
+        {returnedOnly && (
+          <div
+            role="alert"
+            className="flex items-center gap-2.5 rounded-xl border border-[#F5C2C0] bg-danger-tint px-4 py-2.5 text-[13px] text-foreground-soft dark:border-[#5A2A2A]"
+          >
+            <MaterialSymbol name="error:fill=1" size={18} className="text-danger-text dark:text-[#F4A3A1]" />
+            <div>
+              <span className="font-semibold text-[#C1413F] dark:text-[#F4A3A1]">Returned for changes</span>{" "}
+              <span className="ml-1.5">
+                {week.returnComment
+                  ? `${returnedBy ? `${returnedBy}: ` : ""}${week.returnComment}`
+                  : "Only the highlighted lines can be changed. Resubmit when they’re fixed."}
+              </span>
             </div>
           </div>
+        )}
 
-          {/* Footer (§5.4), pinned to the bottom of the scroll area */}
-          <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2.5 border-t border-line bg-background/90 px-8 py-4 backdrop-blur-md">
+        {/* Not drawn in Stitch: who unlocked the week and why (BR-34). */}
+        {week.unlockedBy && !week.locked && week.status !== "SUBMITTED" && (
+          <div className="flex items-center gap-2 rounded-xl bg-surface-sunken px-4 py-2.5 text-[13px] text-foreground-soft">
+            <MaterialSymbol name="info" size={18} className="text-muted-foreground" />
+            <span>
+              Unlocked by <span className="font-semibold">{week.unlockedBy.name}</span> — “{week.unlockedBy.reason}”. Changes send
+              it back for approval.
+            </span>
+          </div>
+        )}
+
+        <ApproversAndDeadline week={week} />
+        <SummaryTiles week={week} compact={panelOpen} />
+
+        <div className="overflow-x-auto rounded-[14px] border border-line bg-background shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <TimesheetGrid
+            rows={week.rows}
+            days={week.days}
+            canEdit={editable}
+            canOverrideBillable={week.permissions.canOverrideBillable}
+            highlightRowId={highlight}
+            compact={panelOpen}
+            emptyState={emptyState}
+            onSaveCell={onSaveCell}
+            onToggleBillable={(row) =>
+              void run(() => timesheetApi.updateRow(row.id!, { billableOverride: !row.billable, expectedVersion: row.version }))
+            }
+            onRowAction={onRowAction}
+          />
+        </div>
+
+        {/* Action bar (§5.4) */}
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Hidden on an empty week, whose own call-to-action already offers them. */}
             {editable && !returnedOnly && week.rows.length > 0 && (
               <>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className={OUTLINE}>
-                      <Plus className="h-4 w-4" /> Add row <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                      + Add row <span aria-hidden>▾</span>
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" side="top" sideOffset={8} className={cn("w-48 rounded-xl p-1.5", GLASS)}>
+                  <DropdownMenuContent align="start" side="top" sideOffset={8} className={cn("flex w-44 min-w-0 flex-col gap-0.5", POPOVER)}>
                     <DropdownMenuItem className={MENU_ITEM} onSelect={() => setAddKind("ISSUE")}>
-                      <SquareCheckBig className="h-4 w-4" /> Issue
+                      Issue
                     </DropdownMenuItem>
                     <DropdownMenuItem className={MENU_ITEM} onSelect={() => setAddKind("ACTIVITY")}>
-                      <Briefcase className="h-4 w-4" /> Activity
+                      Activity
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <button type="button" className={OUTLINE} onClick={() => void run(() => timesheetApi.copyPrevious(p), "Copied last week’s rows")}>
-                  <Copy className="h-4 w-4" /> Copy last week
+                <button
+                  type="button"
+                  className={OUTLINE}
+                  onClick={() => void run(() => timesheetApi.copyPrevious(p), "Copied last week’s rows")}
+                >
+                  Copy last week
                 </button>
               </>
             )}
-            <button type="button" className={OUTLINE} onClick={() => setRecurringOpen(true)}>
-              <Repeat className="h-4 w-4" /> Manage recurring
-            </button>
             {week.id && week.status !== "DRAFT" && (
               <button type="button" className={OUTLINE} onClick={() => setHistoryFor(week.id)}>
-                <History className="h-4 w-4" /> View approval history
+                View approval history
               </button>
             )}
+            <button type="button" className={OUTLINE} onClick={() => setRecurringOpen(true)}>
+              Manage recurring
+            </button>
+          </div>
 
-            <div className="ml-auto flex items-center gap-4">
-              <SaveStatus state={save} />
-              {panelOpen ? null : week.permissions.canSubmit ? (
-                <button type="button" className={PRIMARY} disabled={submitting} onClick={() => void submit()}>
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                  {week.status === "RETURNED" ? "Resubmit" : "Submit Timesheet"}
+          <div className="ml-auto flex items-center gap-4">
+            <SaveStatus state={save} />
+            {panelOpen && week.problems.length > 0 ? (
+              <button type="button" disabled className={PRIMARY_OFF}>
+                Fix issues to submit
+              </button>
+            ) : week.permissions.canSubmit ? (
+              <button type="button" className={PRIMARY} disabled={submitting} onClick={() => void submit()}>
+                {week.status === "RETURNED" ? "Resubmit" : "Submit timesheet"}
+              </button>
+            ) : (
+              <HoverTip id="ts-edit-tip" text={week.locked ? "This week is locked — an admin can unlock it" : "Waiting for approval"}>
+                <button type="button" disabled aria-describedby="ts-edit-tip" className={PRIMARY_OFF}>
+                  Edit timesheet
                 </button>
-              ) : (
-                <button type="button" className={OUTLINE} disabled title={week.locked ? "This week is locked — an admin can unlock it" : "Waiting for approval"}>
-                  <Pencil className="h-4 w-4" /> Edit timesheet
-                </button>
-              )}
-            </div>
+              </HoverTip>
+            )}
           </div>
         </div>
+      </div>
 
-        {/* Submit blocked (§5.5) — a floating layer, so it gets the glass */}
-        {panelOpen && (
-          <aside aria-label="Can't submit timesheet" className={cn("m-3 flex w-[340px] shrink-0 flex-col rounded-xl", GLASS)}>
-            <div className="flex items-start gap-3 px-5 pb-3 pt-5">
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger-ink" aria-hidden />
-              <div className="flex-1">
-                <h2 className="text-body font-semibold text-foreground">Can’t submit timesheet</h2>
-                <p className="mt-0.5 text-micro text-muted-foreground">Please resolve the following before submitting.</p>
-              </div>
-              <button type="button" aria-label="Close" onClick={() => setProblems(null)} className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <ul className="flex-1 space-y-3 overflow-y-auto px-5 pb-4">
-              {/* The server's current list, so a fixed problem disappears at
-                  once; the panel never shows a stale item beside "all fixed". */}
-              {week.problems.map((problem, i) => {
-                const Icon = PROBLEM_ICON[problem.code];
-                return (
-                  <li key={`${problem.code}-${problem.rowId}-${problem.date}-${i}`} className="flex gap-3 rounded-xl border border-line bg-background p-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-destructive/[0.08]">
-                      <Icon className="h-4 w-4 text-danger-ink" aria-hidden />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-meta font-semibold text-foreground">{PROBLEM_TITLE[problem.code]}</p>
-                      <p className="mt-0.5 text-micro text-muted-foreground">{problem.message}</p>
-                      {problem.rowId && (
-                        <button type="button" onClick={() => goToProblem(problem)} className="mt-2 text-meta font-semibold text-primary-ink hover:underline">
-                          {problem.date ? "Go to cell" : "Go to row"}
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-              {week.problems.length === 0 && (
-                <li className="flex items-center gap-3 rounded-xl border border-success/40 bg-success/[0.06] p-4 text-meta text-foreground">
-                  <Check className="h-4 w-4 shrink-0 text-success-ink" aria-hidden /> All fixed — you can submit now.
-                </li>
-              )}
-            </ul>
-            <div className="px-5 pb-5">
+      {/* Submit blocked (§5.5, Stitch 21b) */}
+      {panelOpen && (
+        <aside
+          aria-label="Can't submit timesheet"
+          className="flex w-[320px] shrink-0 flex-col gap-4 rounded-2xl border border-line bg-background p-5 shadow-[0_4px_16px_rgba(16,24,40,0.06)] motion-safe:animate-in motion-safe:slide-in-from-right-4 motion-safe:fade-in-0"
+        >
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-semibold text-foreground">Can&apos;t submit timesheet</h2>
               <button
                 type="button"
-                className={cn(PRIMARY, "w-full")}
-                disabled={week.problems.length > 0 || submitting}
-                onClick={() => void submit()}
+                aria-label="Close"
+                onClick={() => setProblems(null)}
+                className="flex size-7 items-center justify-center rounded-full text-[18px] leading-none text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
-                {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                {week.problems.length > 0 ? "Fix issues to submit" : week.status === "RETURNED" ? "Resubmit" : "Submit Timesheet"}
+                ×
               </button>
             </div>
-          </aside>
-        )}
-      </div>
+            <p className="text-[13px] leading-[1.4] text-muted-foreground">Please resolve the following before submitting.</p>
+          </div>
+          {/* The server's current list, so a fixed problem disappears at
+              once; the panel never shows a stale item beside "all fixed". */}
+          {week.problems.map((problem, i) => (
+            <div
+              key={`${problem.code}-${problem.rowId}-${problem.date}-${i}`}
+              className="flex items-start gap-2.5 rounded-xl border border-l-[3px] border-line border-l-danger bg-background px-3.5 py-3"
+            >
+              <MaterialSymbol name="error:fill=1" size={18} className="mt-px text-danger" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="text-[13px] font-semibold text-foreground">{PROBLEM_TITLE[problem.code]}</div>
+                <div className="text-[12px] text-muted-foreground">{problemWhere(problem, week.rows)}</div>
+                {problem.rowId && (
+                  <button
+                    type="button"
+                    onClick={() => goToProblem(problem)}
+                    className="mt-0.5 self-start text-[12px] font-semibold text-eagle hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-primary-ink"
+                  >
+                    {problem.date ? "Go to cell" : "Go to row"}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+          {week.problems.length === 0 && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-l-[3px] border-line border-l-success bg-background px-3.5 py-3 text-[13px] text-foreground">
+              <MaterialSymbol name="check_circle:fill=1" size={18} className="text-[#18A53D] dark:text-[#69DB7C]" />
+              All fixed — you can submit now.
+            </div>
+          )}
+        </aside>
+      )}
 
       <AddRowDialog
         key={`add-${addKind ?? "closed"}`}
@@ -391,20 +397,19 @@ export function MyTimesheet({
       />
       <ManageRecurringDialog key={`recurring-${recurringOpen}`} open={recurringOpen} onOpenChange={setRecurringOpen} />
       <ApprovalHistoryDialog key={`history-${historyFor ?? "none"}`} timesheetId={historyFor} onOpenChange={(open) => !open && setHistoryFor(null)} />
-    </AppFrame>
+    </div>
   );
 }
 
-const SEG = "flex w-9 items-center justify-center text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
-const MENU_ITEM = "h-9 gap-2.5 rounded-lg px-2.5 text-meta font-medium text-foreground data-[highlighted]:bg-primary/[0.08] data-[highlighted]:text-primary-ink";
-
-const PROBLEM_ICON: Record<TimesheetProblemDto["code"], typeof AlertCircle> = {
-  NOTE_REQUIRED: FileWarning,
-  PROJECT_REQUIRED: FolderKanban,
-  CLIENT_REQUIRED: Users,
-  DAY_OVER_24H: Clock3,
-  EMPTY_WEEK: CalendarPlus,
-};
+// Stitch names the line and the day ("Hiring & interviews, Tue 17 Nov");
+// the server's sentence is kept for problems without a cell.
+function problemWhere(problem: TimesheetProblemDto, rows: TimesheetRowDto[]): string {
+  const row = problem.rowId ? rows.find((r) => r.id === problem.rowId) : undefined;
+  const name = row?.issue ? `${row.issue.key} ${row.issue.title}` : row?.activity?.name;
+  if (!name || !problem.date) return problem.message;
+  const d = dayHeading(problem.date);
+  return `${name}, ${d.weekday} ${d.day}`;
+}
 
 const PROBLEM_TITLE: Record<TimesheetProblemDto["code"], string> = {
   NOTE_REQUIRED: "Missing required note",
@@ -415,26 +420,13 @@ const PROBLEM_TITLE: Record<TimesheetProblemDto["code"], string> = {
 };
 
 function SaveStatus({ state }: { state: SaveState }) {
-  if (state.kind === "saving") {
-    return (
-      <span className="flex items-center gap-1 text-micro text-muted-foreground" aria-live="polite">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Saving…
-      </span>
-    );
-  }
-  if (state.kind === "saved") {
-    return (
-      <span className="flex items-center gap-1 text-micro text-muted-foreground" aria-live="polite">
-        Autosaved just now <Check className="h-4 w-4 text-success-ink" aria-hidden />
-      </span>
-    );
-  }
-  if (state.kind === "error") {
-    return (
-      <span className="flex items-center gap-1 text-micro text-destructive" aria-live="polite">
-        <AlertCircle className="h-3.5 w-3.5" aria-hidden /> Couldn’t save
-      </span>
-    );
-  }
-  return null;
+  if (state.kind === "idle") return null;
+  return (
+    <span
+      aria-live="polite"
+      className={cn("text-[12px]", state.kind === "error" ? "text-danger-text dark:text-[#F4A3A1]" : "text-muted-foreground")}
+    >
+      {state.kind === "saving" ? "Saving…" : state.kind === "saved" ? "Autosaved just now ✓" : "Couldn’t save"}
+    </span>
+  );
 }

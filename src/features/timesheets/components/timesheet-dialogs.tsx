@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, CheckCircle2, CircleDashed, CornerUpLeft, MinusCircle, Trash2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
-import { Button } from "@/shared/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
-import { GLASS } from "@/features/timesheets/components/timesheet-parts";
+import {
+  DIALOG,
+  DIALOG_BUTTON,
+  DIALOG_TITLE,
+  PRIMARY,
+  type ProjectOption,
+} from "@/features/timesheets/components/timesheet-parts";
 import { timesheetApi } from "@/features/timesheets/api/timesheet-api";
 import { dateTimeLabel } from "@/features/timesheets/lib/format";
 import type {
@@ -15,7 +20,27 @@ import type {
   TimesheetRowDto,
 } from "@/features/timesheets/types/timesheet.types";
 
-const SELECT = "h-9 w-full rounded-md border border-border bg-background px-2 text-meta text-foreground";
+// Not drawn in Stitch: these dialogs take 21g/21i's card, pills and type so
+// the screen reads as one family.
+const SELECT =
+  "h-10 w-full rounded-full border border-line bg-background px-3 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand";
+const LABEL = "block text-[12px] font-semibold text-foreground-soft";
+const OVERLAY = "bg-[rgba(16,24,40,0.24)]";
+const ICON_BUTTON =
+  "flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-none disabled:opacity-40";
+
+function Header({ title }: { title: string }) {
+  return (
+    <div className="flex items-center justify-between">
+      <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
+      <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "text-[20px] leading-none")}>
+        ×
+      </DialogClose>
+    </div>
+  );
+}
+
+const DESCRIPTION = "mt-0 text-[13px] leading-normal text-muted-foreground";
 
 // Edit a row (BR-18): an activity's project tag, and the billable override
 // when the organization allows it (BR-11). Changing which issue a row is for
@@ -28,7 +53,7 @@ export function EditRowDialog({
   onSave,
 }: {
   row: TimesheetRowDto | null;
-  projects: { id: string; name: string }[];
+  projects: ProjectOption[];
   canOverrideBillable: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (row: TimesheetRowDto, input: { projectId?: string | null; billableOverride?: boolean | null }) => Promise<boolean>;
@@ -45,16 +70,16 @@ export function EditRowDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className={cn("rounded-2xl p-6", GLASS)}>
-        <DialogTitle>Edit line</DialogTitle>
-        <DialogDescription>{label}</DialogDescription>
-        <div className="mt-4 space-y-4">
+      <DialogContent closeButton={false} overlayClassName={OVERLAY} className={cn(DIALOG, "w-[480px]")}>
+        <Header title="Edit line" />
+        <DialogDescription className={DESCRIPTION}>{label}</DialogDescription>
+        <div className="flex flex-col gap-4">
           {row.kind === "ACTIVITY" && (
             <div>
-              <label htmlFor="ts-edit-project" className="block text-label text-foreground">
+              <label htmlFor="ts-edit-project" className={LABEL}>
                 Project{row.activity?.requiresProject ? "" : " (optional)"}
               </label>
-              <select id="ts-edit-project" className={`${SELECT} mt-1.5`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <select id="ts-edit-project" className={`${SELECT} mt-2`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
                 <option value="">No project</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -66,12 +91,12 @@ export function EditRowDialog({
           )}
           {canOverrideBillable && (
             <div>
-              <label htmlFor="ts-edit-billable" className="block text-label text-foreground">
+              <label htmlFor="ts-edit-billable" className={LABEL}>
                 Billable
               </label>
               <select
                 id="ts-edit-billable"
-                className={`${SELECT} mt-1.5`}
+                className={`${SELECT} mt-2`}
                 value={billable}
                 onChange={(e) => setBillable(e.target.value as "default" | "yes" | "no")}
               >
@@ -82,13 +107,14 @@ export function EditRowDialog({
             </div>
           )}
         </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className={DIALOG_BUTTON} onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
-          <Button
-            loading={busy}
-            disabled={row.kind === "ACTIVITY" && Boolean(row.activity?.requiresProject) && !projectId}
+          </button>
+          <button
+            type="button"
+            className={PRIMARY}
+            disabled={busy || (row.kind === "ACTIVITY" && Boolean(row.activity?.requiresProject) && !projectId)}
             onClick={async () => {
               setBusy(true);
               const ok = await onSave(row, {
@@ -100,7 +126,7 @@ export function EditRowDialog({
             }}
           >
             Save
-          </Button>
+          </button>
         </div>
       </DialogContent>
     </Dialog>
@@ -128,39 +154,39 @@ export function ManageRecurringDialog({ open, onOpenChange }: { open: boolean; o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-w-lg rounded-2xl p-6", GLASS)}>
-        <DialogTitle>Recurring rows</DialogTitle>
-        <DialogDescription>
+      <DialogContent closeButton={false} overlayClassName={OVERLAY} className={cn(DIALOG, "w-[520px]")}>
+        <Header title="Recurring rows" />
+        <DialogDescription className={DESCRIPTION}>
           These appear in every new week. Removing one keeps it in weeks that already have it.
         </DialogDescription>
-        <div className="mt-4">
+        <div>
           {pins === null ? (
-            <p className="py-6 text-center text-meta text-muted-foreground">Loading…</p>
+            <p className="py-6 text-center text-[13px] text-muted-foreground">Loading…</p>
           ) : pins.length === 0 ? (
-            <p className="py-6 text-center text-meta text-muted-foreground">
+            <p className="py-6 text-center text-[13px] text-muted-foreground">
               No recurring rows yet. Use “Pin as recurring” in a row’s menu.
             </p>
           ) : (
-            <ul className="divide-y divide-border rounded-md border border-border">
+            <ul className="flex flex-col gap-0.5">
               {pins.map((p, index) => (
-                <li key={p.id} className="flex items-center gap-2 px-3 py-2">
+                <li key={p.id} className="flex min-h-11 items-center gap-2 rounded-xl px-2.5 hover:bg-surface-sunken">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-meta text-foreground">{p.label}</div>
-                    <div className="truncate text-micro text-muted-foreground">
+                    <div className="truncate text-[13px] font-medium text-foreground">{p.label}</div>
+                    <div className="truncate text-[12px] text-muted-foreground">
                       {p.kind === "ISSUE" ? "Issue" : "Activity"}
                       {p.projectName ? ` · ${p.projectName}` : ""}
                       {p.clientName ? ` · ${p.clientName}` : ""}
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Move ${p.label} up`} disabled={index === 0} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index - 1))}>
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Move ${p.label} down`} disabled={index === pins.length - 1} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index + 1))}>
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Stop ${p.label} recurring`} onClick={() => void run(() => timesheetApi.removePinned(p.id))}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <button type="button" className={ICON_BUTTON} aria-label={`Move ${p.label} up`} disabled={index === 0} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index - 1))}>
+                    <MaterialSymbol name="keyboard_arrow_up" size={18} />
+                  </button>
+                  <button type="button" className={ICON_BUTTON} aria-label={`Move ${p.label} down`} disabled={index === pins.length - 1} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index + 1))}>
+                    <MaterialSymbol name="keyboard_arrow_down" size={18} />
+                  </button>
+                  <button type="button" className={ICON_BUTTON} aria-label={`Stop ${p.label} recurring`} onClick={() => void run(() => timesheetApi.removePinned(p.id))}>
+                    <MaterialSymbol name="delete" size={18} />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -171,11 +197,12 @@ export function ManageRecurringDialog({ open, onOpenChange }: { open: boolean; o
   );
 }
 
+// Stitch's decision colours (21c, 21d), at their passing shades (UI-48).
 const STATUS_ICON = {
-  APPROVED: <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />,
-  RETURNED: <CornerUpLeft className="h-4 w-4 text-warning" aria-hidden />,
-  PENDING: <CircleDashed className="h-4 w-4 text-muted-foreground" aria-hidden />,
-  SKIPPED: <MinusCircle className="h-4 w-4 text-muted-foreground" aria-hidden />,
+  APPROVED: <MaterialSymbol name="check_circle:fill=1" size={18} className="mt-px text-[#18A53D] dark:text-[#69DB7C]" />,
+  RETURNED: <MaterialSymbol name="error:fill=1" size={18} className="mt-px text-danger-text dark:text-[#F4A3A1]" />,
+  PENDING: <MaterialSymbol name="hourglass_empty" size={18} className="mt-px text-muted-foreground" />,
+  SKIPPED: <MaterialSymbol name="block" size={18} className="mt-px text-muted-foreground" />,
 } as const;
 
 const STATUS_TEXT = { APPROVED: "Approved", RETURNED: "Returned", PENDING: "Waiting", SKIPPED: "Not needed" } as const;
@@ -200,35 +227,35 @@ export function ApprovalHistoryDialog({
   const rounds = [...new Set((items ?? []).map((i) => i.round))];
   return (
     <Dialog open={timesheetId !== null} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-w-lg rounded-2xl p-6", GLASS)}>
-        <DialogTitle>Approval history</DialogTitle>
-        <DialogDescription>Every submission and each approver’s decision.</DialogDescription>
-        <div className="mt-4 max-h-96 space-y-4 overflow-y-auto scroll-fade">
+      <DialogContent closeButton={false} overlayClassName={OVERLAY} className={cn(DIALOG, "w-[520px]")}>
+        <Header title="Approval history" />
+        <DialogDescription className={DESCRIPTION}>Every submission and each approver’s decision.</DialogDescription>
+        <div className="max-h-96 space-y-4 overflow-y-auto">
           {items === null ? (
-            <p className="py-6 text-center text-meta text-muted-foreground">Loading…</p>
+            <p className="py-6 text-center text-[13px] text-muted-foreground">Loading…</p>
           ) : items.length === 0 ? (
-            <p className="py-6 text-center text-meta text-muted-foreground">Not submitted yet.</p>
+            <p className="py-6 text-center text-[13px] text-muted-foreground">Not submitted yet.</p>
           ) : (
             rounds.map((round) => (
               <section key={round}>
-                <h3 className="text-label text-foreground">Submission {round}</h3>
-                <ul className="mt-1.5 space-y-2">
+                <h3 className="px-0.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Submission {round}</h3>
+                <ul className="mt-2 space-y-2.5">
                   {items
                     .filter((i) => i.round === round)
                     .map((i, index) => (
-                      <li key={`${round}-${index}`} className="flex items-start gap-2">
+                      <li key={`${round}-${index}`} className="flex items-start gap-2.5">
                         {STATUS_ICON[i.status]}
-                        <div className="min-w-0 text-meta">
+                        <div className="min-w-0 text-[13px]">
                           <div className="text-foreground">
                             <span className="font-medium">{i.approver.name}</span> · {STATUS_TEXT[i.status]}
                             {i.decidedAt ? ` · ${dateTimeLabel(i.decidedAt)}` : ""}
                           </div>
-                          <div className="text-micro text-muted-foreground">
+                          <div className="text-[12px] text-muted-foreground">
                             {RELATION_TEXT[i.relation]}
                             {i.project ? ` · ${i.project.name}` : ""}
                             {i.fallbackFrom ? " · standing in" : ""}
                           </div>
-                          {i.comment && <p className="mt-0.5 text-micro text-foreground">“{i.comment}”</p>}
+                          {i.comment && <p className="mt-0.5 text-[12px] text-foreground-soft">“{i.comment}”</p>}
                         </div>
                       </li>
                     ))}

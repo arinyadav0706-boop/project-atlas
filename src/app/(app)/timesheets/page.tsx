@@ -56,7 +56,7 @@ export default async function TimesheetsPage({
       key={periodStart}
       initialWeek={week}
       currentPeriodStart={current}
-      projects={projects.filter((p) => p.status !== "ARCHIVED").map((p) => ({ id: p.id, name: p.name }))}
+      projects={projects.filter((p) => p.status !== "ARCHIVED").map((p) => ({ id: p.id, key: p.key, name: p.name }))}
     />
   );
 }

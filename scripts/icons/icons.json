@@ -190,5 +190,11 @@
  "expand_more:wght=450",
  "search:wght=450",
  "visibility_off",
- "open_in_new"
+ "open_in_new",
+ "attach_money:fill=1",
+ "work_outline:fill=1",
+ "push_pin",
+ "error:fill=1",
+ "star:fill=1",
+ "star"
 ]
