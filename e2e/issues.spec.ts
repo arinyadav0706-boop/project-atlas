@@ -61,7 +61,7 @@ test("groups by workflow status, filters through the URL, and clears", async ({ 
   const projectId = await createProject(page, `Issues list ${Date.now()}`);
 
   // A brand-new project says so, and offers the first issue.
-  await expect(page.getByText("No issues yet")).toBeVisible();
+  await expect(page.locator("#main").getByText("No issues yet")).toBeVisible();
 
   const tag = `grp${Date.now()}`;
   await seedIssues(page, projectId, [`${tag} one`, `${tag} two`]);

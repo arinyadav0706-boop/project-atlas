@@ -14,6 +14,18 @@ async function userId(page: Page, email: string): Promise<string> {
   return found!.id;
 }
 
+// Timesheets expects the member to have no team manager (the org admin
+// approves), so the team this spec builds must not outlive it.
+const madeTeams: string[] = [];
+test.afterEach(async ({ page }) => {
+  if (madeTeams.length === 0) return;
+  await signInAs(page, DEMO_USERS.admin);
+  for (const id of madeTeams.splice(0)) {
+    const res = await page.request.delete(`/api/admin/teams/${id}`);
+    expect(res.ok(), `delete team: ${res.status()}`).toBe(true);
+  }
+});
+
 /** A team managed by the lead, holding the member and the viewer. */
 async function makeManagedTeam(page: Page): Promise<string> {
   const name = `Crew ${Date.now()}`;
@@ -21,6 +33,7 @@ async function makeManagedTeam(page: Page): Promise<string> {
   const res = await page.request.post("/api/admin/teams", { data: { name, managerId } });
   expect(res.ok(), `create team: ${res.status()}`).toBe(true);
   const team = (await res.json()) as { id: string };
+  madeTeams.push(team.id);
   for (const email of [DEMO_USERS.member, DEMO_USERS.viewer]) {
     const add = await page.request.post(`/api/admin/teams/${team.id}/members`, {
       data: { userId: await userId(page, email) },
@@ -45,11 +58,11 @@ test("a manager sees their reports with email and team, and can search them", as
   // The manager is not their own report.
   await expect(main.getByText(DEMO_USERS.lead)).toHaveCount(0);
 
-  await page.getByPlaceholder("Search reports by name or email…").fill("ananya");
+  await main.getByPlaceholder("Search reports by name or email…").fill("ananya");
   await expect(main.getByText(DEMO_USERS.member).first()).toBeVisible();
   await expect(main.getByText(DEMO_USERS.viewer)).toHaveCount(0);
 
-  await page.getByPlaceholder("Search reports by name or email…").fill("zzzz-nobody");
+  await main.getByPlaceholder("Search reports by name or email…").fill("zzzz-nobody");
   await expect(main.getByText(/No team members match/)).toBeVisible();
 });
 
