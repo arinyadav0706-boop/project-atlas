@@ -1,6 +1,6 @@
 # Module: Notifications
 
-**Status:** v2.1 (watching, ADR-0063) · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+**Status:** v2.2 (Inbox, ADR-0076) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
 
 ## Overview
 
@@ -41,23 +41,46 @@ email digest, per-type preferences, explicit watch/follow.
   display text) so the notification list never needs to re-join source
   entities that may have since changed or been deleted.
 
+- BR-6 (ADR-0076): a notification about an issue records that issue and
+  its project when it is written (`issueId`, `projectId`), so the Inbox can
+  filter by project. The stored `message` stays the fallback: when the issue
+  is later deleted, the row shows its message and does not link.
+- BR-7 (ADR-0076): Inbox counts (per tab, type and project) cover the
+  window shown, the last 14 days; the unread count and the Unread tab are
+  never windowed.
+
 ## Database
 
-`Notification` — `docs/03_Database/01_Database_Design.md §2.12`.
+`Notification` — `docs/03_Database/01_Database_Design.md §2.12`, with
+`issueId` and `projectId` (ADR-0076).
 
 ## API
 
-`GET /notifications`, `POST /notifications/{notificationId}/read`,
+`GET /notifications` (filters `view`, `projectId`, `since` — ADR-0076),
+`GET /notifications/summary`, `POST /notifications/{notificationId}/read`,
 `POST /notifications/read-all`, and for watching
 `GET /issues/{issueId}/watchers`, `PUT` and `DELETE /issues/{issueId}/watch`
 (ADR-0063) — `docs/04_API/openapi.yaml`.
 
 ## UI
 
-Top-bar bell icon with unread-count badge, dropdown list (screen #11 in
-`docs/05_UI/02_Screens_and_Information_Architecture.md`), plus a full
-`/notifications` page for history. Clicking a notification marks it read
-and navigates to the source issue/comment.
+Stitch 04, 04b, 04c (ADR-0076). The rail's **Inbox** (`/notifications`):
+"N unread" pill, Mark all as read, a ⋯ that opens notification preferences
+(Profile). Tabs All / Unread / Mentions / Assigned with counts. The
+Notifications card (Last 14 days, a ⋯ that refreshes) groups rows by Today,
+Yesterday and Earlier; each row has an unread dot, the actor's avatar with a
+type badge (assigned blue, mention violet, status orange, comment cyan,
+unblocked green), a sentence naming the actor and the issue key, the issue
+title (and the comment's words for mentions and comments), and the time.
+Hovering a row swaps the time for Mark read and Open. "Load older
+notifications" pages past the window. The right column filters by project
+(checkboxes with counts, Clear filters), counts by type, and holds the
+In-app notifications switch with a link to Profile. An empty tab says
+"You're all caught up" (04c).
+
+The top-bar bell keeps its dot and opens a 400px popover (04b): All /
+Unread tabs, the latest six, Mark all read, and "View all in Inbox →".
+Clicking a notification marks it read and opens the issue.
 
 ## Acceptance Criteria
 
@@ -79,14 +102,27 @@ and navigates to the source issue/comment.
   notification row is written for them.
 - Given a user marks all notifications read, when they reload the bell
   dropdown, then the unread badge is cleared.
+- Given notifications about two projects, when the user ticks one project
+  in the Inbox, then only that project's notifications are listed and the
+  tab counts still show the window's totals.
+- Given an Inbox row is unread, when the user clicks its Mark read, then
+  the dot goes, the unread pill drops by one, and the row stays in All.
+- Given no unread notifications, when the user opens the Unread tab, then
+  it says "You're all caught up" and offers View all notifications.
 
 ## Validation
 
 No user-authored input beyond the read/unread toggle endpoints (no request
 body — action is implied by the route).
+The list and summary query strings are parsed by one Zod schema
+(`notification.schemas.ts`): `view` one of the four tabs, `take` 1–50, at
+most 50 `projectId` values, `since` an ISO date-time. Anything else is 400.
 
 ## Future Scope
 
 - Email digest and/or push notifications.
 - Per-notification-type preferences (today: one global on/off toggle,
   `16_profile.md`).
+- Mute weekends and an email digest (drawn in Stitch 04's settings card,
+  left out under ADR-0076).
+- Grouping other than by date ("Group by" in Stitch 04, UI-69).

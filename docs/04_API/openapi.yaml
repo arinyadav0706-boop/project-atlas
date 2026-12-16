@@ -2137,13 +2137,29 @@ paths:
     get:
       tags: [notifications]
       summary: List the current user's notifications, newest first, keyset-paginated
+      description: >-
+        Filters for the Inbox (ADR-0076). `view` narrows by read state or
+        type; `projectId` (repeatable) keeps notifications about issues in
+        those projects; `since` keeps rows created at or after it. `unread`
+        ignores `since`: an unread notification is still to do.
       parameters:
         - name: cursor
           in: query
           schema: { type: string }
         - name: take
           in: query
-          schema: { type: integer, default: 20 }
+          schema: { type: integer, default: 20, minimum: 1, maximum: 50 }
+        - name: view
+          in: query
+          schema: { type: string, enum: [all, unread, mentions, assigned], default: all }
+        - name: projectId
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 50, items: { type: string } }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
       responses:
         "200":
           description: OK
@@ -2158,6 +2174,21 @@ paths:
                     items: { $ref: "#/components/schemas/Notification" }
                   nextCursor: { type: string, nullable: true }
                   unreadCount: { type: integer }
+
+  /notifications/summary:
+    get:
+      tags: [notifications]
+      summary: Inbox counts for a window — per tab, per type and per project (ADR-0076)
+      parameters:
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationSummary" }
 
   /notifications/unread-count:
     get:
@@ -3678,7 +3709,10 @@ components:
       enum: [ACTIVE, ARCHIVED]
     NotificationType:
       type: string
-      enum: [ASSIGNED, MENTIONED, STATUS_CHANGED, COMMENT_ADDED]
+      enum:
+        [ASSIGNED, MENTIONED, STATUS_CHANGED, COMMENT_ADDED, UNBLOCKED, AUTOMATION,
+         TIMESHEET_SUBMITTED, TIMESHEET_RETURNED, TIMESHEET_APPROVED, TIMESHEET_UNLOCKED,
+         WORKLOG_REMOVED]
 
     Organization:
       type: object
@@ -4817,6 +4851,62 @@ components:
           type: string
           nullable: true
           description: Resolved target URL (e.g. the issue detail page); null if unresolvable.
+        actor:
+          description: Who caused it (`createdBy`); null for system rows or a removed user.
+          nullable: true
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        issue:
+          description: The issue it is about (ADR-0076); null for timesheets or a deleted issue.
+          nullable: true
+          type: object
+          properties:
+            id: { type: string }
+            key: { type: string }
+            title: { type: string }
+        project:
+          nullable: true
+          type: object
+          properties:
+            id: { type: string }
+            key: { type: string }
+            name: { type: string }
+        excerpt:
+          type: string
+          nullable: true
+          description: The comment's words, for MENTIONED and COMMENT_ADDED; else null.
+
+    NotificationSummary:
+      type: object
+      required: [unread, views, byType, byProject]
+      properties:
+        unread: { type: integer, description: All unread, whatever the window }
+        views:
+          type: object
+          properties:
+            all: { type: integer }
+            unread: { type: integer }
+            mentions: { type: integer }
+            assigned: { type: integer }
+        byType:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { $ref: "#/components/schemas/NotificationType" }
+              count: { type: integer }
+        byProject:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              key: { type: string }
+              name: { type: string }
+              count: { type: integer }
 
     ReportMeta:
       type: object

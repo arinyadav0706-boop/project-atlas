@@ -193,6 +193,8 @@ several components (Jira parity, ADR-0018).
 | isRead | Boolean | default `false` |
 | readAt | DateTime? | |
 | createdBy | String? (FK → User) | the actor whose action triggered this notification (may be null for system-generated notifications) |
+| issueId | String? (FK → Issue) | the issue it is about, filled at creation (ADR-0076); null for timesheets. Backfilled from `entityId` for `ISSUE` rows |
+| projectId | String? (FK → Project) | that issue's project, filled at creation (ADR-0076); serves the Inbox project filter. Index `[userId, projectId, createdAt, id]` |
 | createdAt | DateTime | (no `updatedBy`/`deletedAt` — a notification's only mutation is `isRead`, handled via `updatedAt`) |
 | updatedAt | DateTime | |
 

@@ -82,3 +82,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0073](0073-workload-stitch-18-19.md) | The Stitch 18–19 Workload: a team filter for "View unestimated", All people by band (amends 0034, 0040) | Accepted |
 | [0074](0074-my-team-stitch-20.md) | The Stitch 20 My team: one table, active people only (amends 20_teams) | Accepted |
 | [0075](0075-timesheets-stitch-21.md) | The Stitch 21 Timesheets: a restyle, plus pinned-row category and age-locked Unlock fixes (amends 37_timesheets) | Accepted |
+| [0076](0076-inbox-stitch-04.md) | The Stitch 04 Inbox: issueId/projectId on notifications (migration), filters and summary (amends 10_notifications) | Accepted |

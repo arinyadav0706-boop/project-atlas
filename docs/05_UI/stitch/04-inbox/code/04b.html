@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SCREEN 04b — Bell popover</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-tertiary-container": "#eff3ff",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed-variant": "#004787",
+            "surface-container-high": "#dfe9f9",
+            "outline": "#727783",
+            "surface-bright": "#f8f9ff",
+            "on-primary-fixed": "#001b3e",
+            "surface-dim": "#d1dbeb",
+            "inverse-surface": "#27313d",
+            "secondary-container": "#589ffd",
+            "on-surface-variant": "#424752",
+            "on-surface": "#121c28",
+            "tertiary-fixed-dim": "#acc8f6",
+            "primary": "#0055aa",
+            "tertiary": "#3b587f",
+            "primary-container": "#276eca",
+            "background": "#f8f9ff",
+            "on-secondary": "#ffffff",
+            "secondary-fixed-dim": "#a7c8ff",
+            "tertiary-fixed": "#d4e3ff",
+            "surface-container-low": "#eef4ff",
+            "surface-container": "#e5efff",
+            "inverse-primary": "#aac7ff",
+            "on-primary-fixed-variant": "#00468d",
+            "on-tertiary-fixed": "#001c3a",
+            "surface-tint": "#005db8",
+            "secondary": "#005eb1",
+            "surface-container-highest": "#d9e3f3",
+            "error-container": "#ffdad6",
+            "surface-container-lowest": "#ffffff",
+            "error": "#ba1a1a",
+            "secondary-fixed": "#d5e3ff",
+            "on-error": "#ffffff",
+            "surface": "#f8f9ff",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed-variant": "#2b486f",
+            "primary-fixed-dim": "#aac7ff",
+            "surface-variant": "#d9e3f3",
+            "on-primary-container": "#f0f3ff",
+            "on-secondary-container": "#003568",
+            "inverse-on-surface": "#e9f1ff",
+            "outline-variant": "#c2c6d4",
+            "on-secondary-fixed": "#001c3b",
+            "tertiary-container": "#547099",
+            "primary-fixed": "#d6e3ff",
+            "on-background": "#121c28"
+          },
+          fontFamily: {
+            sans: ['"Google Sans Flex"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            'title-md': ['Roboto Flex'],
+            'body-lg': ['Roboto Flex'],
+            'label-sm': ['Roboto Flex'],
+            'headline-lg': ['Roboto Flex'],
+            'headline-lg-mobile': ['Roboto Flex'],
+            'title-lg': ['Roboto Flex'],
+            'body-md': ['Roboto Flex'],
+            'headline-md': ['Roboto Flex'],
+            'display-lg': ['Roboto Flex'],
+            'label-md': ['Roboto Flex']
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Google Sans Flex', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0B0D12;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      line-height: 1;
+    }
+    .material-symbols-fill {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Hide scrollbar for clean dashboard view */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FAFBFC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D9DCE1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-full bg-white text-[#0B0D12]">
+<!-- FIXED LEFT ICON RAIL (Expands on hover) -->
+<aside class="fixed top-0 left-0 bottom-0 z-50 bg-white border-r transition-all duration-200 group flex flex-col justify-between py-3.5 px-3.5" onmouseenter="this.style.width='232px'" onmouseleave="this.style.width='64px'" style="width: 64px; border-color: #E8EAED;">
+<!-- Top Section with Brand Tile & Navigation Links -->
+<div class="flex flex-col gap-5 overflow-hidden">
+<!-- Brand Logo Tile -->
+<div class="flex items-center gap-3.5 pl-0.5">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; background-color: #2F7EDA; border-radius: 10px;">
+<svg aria-label="EAGLES Agile Logo" height="22" viewbox="0 0 64 64" width="22">
+<path d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z" fill="#FFFFFF"></path>
+</svg>
+</div>
+<div class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap overflow-hidden">
+<span style="font-weight: 700; font-size: 15px; letter-spacing: -0.02em; color: #0B0D12;">EAGLES Agile</span>
+</div>
+</div>
+<!-- Navigation Icons -->
+<nav aria-label="Primary Workspace Navigation" class="flex flex-col gap-1.5 pt-1">
+<!-- Home (Active) -->
+<a class="flex items-center gap-3.5 py-1 px-0.5" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; background-color: #EAF3FD; border-radius: 10px; color: #2F7EDA;">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 20px;">home</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 600; color: #2F7EDA;">Home</span>
+</a>
+<!-- Boards / Platform -->
+<a class="flex items-center gap-3.5 py-1 px-0.5 group/item" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0 transition-colors" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">view_kanban</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Boards</span>
+</a>
+<!-- Backlog / Solutions -->
+<a class="flex items-center gap-3.5 py-1 px-0.5 group/item" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0 transition-colors" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">format_list_bulleted</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Backlog</span>
+</a>
+<!-- Goals & Sprints / Enterprise -->
+<a class="flex items-center gap-3.5 py-1 px-0.5 group/item" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0 transition-colors" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">flag</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Goals &amp; Sprints</span>
+</a>
+<!-- Timesheets -->
+<a class="flex items-center gap-3.5 py-1 px-0.5 group/item" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0 transition-colors" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">schedule</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Timesheets</span>
+</a>
+<!-- Analytics & Reports -->
+<a class="flex items-center gap-3.5 py-1 px-0.5 group/item" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0 transition-colors" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">insights</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Analytics</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Section of Rail: Settings, Help, Workspace switcher -->
+<div class="flex flex-col gap-2 pt-2 border-t overflow-hidden" style="border-color: #EEF0F3;">
+<a class="flex items-center gap-3.5 py-1 px-0.5" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">settings</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Settings</span>
+</a>
+<a class="flex items-center gap-3.5 py-1 px-0.5" href="#" style="text-decoration: none;">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; color: #5F6672;">
+<span class="material-symbols-outlined" style="font-size: 20px;">help_outline</span>
+</div>
+<span class="opacity-0 group-hover:opacity-100 transition-opacity duration-150 whitespace-nowrap" style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Help &amp; Docs</span>
+</a>
+</div>
+</aside>
+<!-- MAIN CANVAS (Offset by 64px rail) -->
+<div class="min-h-screen bg-white flex flex-col" style="margin-left: 64px;">
+<!-- TOP BAR -->
+<header class="w-full bg-white flex items-center justify-between px-8 relative" style="height: 56px; border-bottom: 1px solid #EEF0F3;">
+<!-- Breadcrumb / Section Label -->
+<div class="flex items-center gap-2">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12; letter-spacing: -0.01em;">Home</span>
+<span style="color: #C1C7D0; font-size: 14px;">/</span>
+<span style="font-size: 13.5px; font-weight: 500; color: #5F6672;">Workspace Overview</span>
+</div>
+<!-- Right Action Cluster -->
+<div class="flex items-center gap-3.5">
+<!-- Search Pill -->
+<div class="flex items-center gap-2.5 px-3.5" style="width: 260px; height: 36px; border-radius: 9999px; background-color: #F5F6F8;">
+<span class="material-symbols-outlined" style="font-size: 17px; color: #5F6672;">search</span>
+<input class="bg-transparent border-0 p-0 text-[13px] w-full focus:ring-0 focus:outline-none" placeholder="Search  ⌘K" style="color: #0B0D12; font-family: inherit;" type="text"/>
+</div>
+<!-- + Create Gradient Pill -->
+<button class="flex items-center gap-1.5 px-4 text-white text-[13.5px] font-semibold active:scale-[0.98] transition-transform" style="height: 36px; border-radius: 9999px; background: linear-gradient(135deg, #3B8BEB, #2569C9); border: none; box-shadow: 0 1px 2px rgba(37,105,201,0.2);">
+<span class="material-symbols-outlined" style="font-size: 18px;">add</span>
+<span>Create</span>
+</button>
+<!-- Notification Bell -->
+<button class="relative flex items-center justify-center text-[#0B0D12] transition-colors" style="width: 36px; height: 36px; border-radius: 9999px; background-color: #EAF3FD; border: none;"><span class="material-symbols-outlined" style="font-size: 19px; color: #2F7EDA;">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style="background-color: #2F7EDA; border: 1.5px solid #FFFFFF;"></span></button>
+<!-- User Avatar -->
+<div class="flex items-center justify-center font-semibold text-white cursor-pointer select-none" style="width: 32px; height: 32px; border-radius: 9999px; background-color: #2F7EDA; font-size: 12px; letter-spacing: 0.02em;">
+          AY
+        </div>
+</div>
+<div class="absolute z-50 bg-white flex flex-col" style="top: 52px; right: 56px; width: 400px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 16px 40px rgba(16, 24, 40, 0.14); overflow: hidden;"><div class="px-4 pt-3.5 pb-0"><div class="flex items-center justify-between"><span style="font-size: 15px; font-weight: 600; color: #16181D;">Notifications</span><button class="text-[13px] font-medium text-[#2F7EDA] hover:underline" style="border: none; background: transparent; cursor: pointer;">Mark all read</button></div><div class="flex items-center gap-4 mt-2.5"><button class="pb-2 text-[13px] font-semibold relative text-[#2F7EDA]" style="border: none; background: transparent;">All<span class="absolute bottom-0 left-0 right-0 h-[2px]" style="background-color: #2F7EDA;"></span></button><button class="pb-2 text-[13px] font-medium text-[#5F6672] flex items-center gap-1.5" style="border: none; background: transparent;">Unread <span class="px-1.5 py-0.2 rounded-full text-[11px] font-semibold" style="background-color: #FFF0F0; color: #C92A2A;">4</span></button></div></div><div class="w-full border-b" style="border-color: #ECEEF1;"></div><div class="flex flex-col divide-y" style="border-color: #F1F3F5;"><div class="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAFBFC] transition-colors cursor-pointer" style="height: 56px;"><span class="w-2 h-2 rounded-full shrink-0" style="background-color: #2F7EDA;"></span><div class="relative shrink-0"><div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-[#C92A2A]" style="background-color: #FFF0F0;">PS</div><span class="material-symbols-outlined absolute -bottom-1 -right-1 text-[13px] rounded-full text-white p-0.5" style="background-color: #C92A2A; font-size: 11px;">alternate_email</span></div><div class="flex-1 min-w-0 pr-2"><p class="text-[12.5px] text-[#0B0D12] truncate font-medium"><span class="font-semibold">Priya Sharma</span> mentioned you in <span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1398</span></p></div><span class="text-[11px] font-medium text-[#5F6672] shrink-0 tabular-nums">12m</span></div><div class="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAFBFC] transition-colors cursor-pointer" style="height: 56px;"><span class="w-2 h-2 rounded-full shrink-0" style="background-color: #2F7EDA;"></span><div class="relative shrink-0"><div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-[#F76707]" style="background-color: #FFF4E6;">RM</div><span class="material-symbols-outlined absolute -bottom-1 -right-1 text-[13px] rounded-full text-white p-0.5" style="background-color: #F76707; font-size: 11px;">swap_horiz</span></div><div class="flex-1 min-w-0 pr-2"><p class="text-[12.5px] text-[#0B0D12] truncate font-medium"><span class="font-semibold">Rahul Mehta</span> moved <span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1389</span> to In Review</p></div><span class="text-[11px] font-medium text-[#5F6672] shrink-0 tabular-nums">2h</span></div><div class="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAFBFC] transition-colors cursor-pointer" style="height: 56px;"><span class="w-2 h-2 rounded-full shrink-0" style="background-color: #2F7EDA;"></span><div class="relative shrink-0"><div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-[#15AABF]" style="background-color: #E3FAFC;">SC</div><span class="material-symbols-outlined absolute -bottom-1 -right-1 text-[13px] rounded-full text-white p-0.5" style="background-color: #15AABF; font-size: 11px;">person</span></div><div class="flex-1 min-w-0 pr-2"><p class="text-[12.5px] text-[#0B0D12] truncate font-medium"><span class="font-semibold">Sarah Chen</span> assigned <span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1376</span> to you</p></div><span class="text-[11px] font-medium text-[#5F6672] shrink-0 tabular-nums">2h</span></div><div class="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAFBFC] transition-colors cursor-pointer" style="height: 56px;"><span class="w-2 h-2 rounded-full shrink-0" style="background-color: #2F7EDA;"></span><div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background-color: #EBFBEE; color: #2B8A3E;"><span class="material-symbols-outlined" style="font-size: 18px;">check_circle</span></div><div class="flex-1 min-w-0 pr-2"><p class="text-[12.5px] text-[#0B0D12] truncate font-medium"><span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1290</span> is done — <span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1356</span> is unblocked</p></div><span class="text-[11px] font-medium text-[#5F6672] shrink-0 tabular-nums">3h</span></div><div class="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAFBFC] transition-colors cursor-pointer" style="height: 56px;"><span class="w-2 h-2 rounded-full shrink-0 opacity-0"></span><div class="relative shrink-0"><div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-[#2F7EDA]" style="background-color: #EAF3FD;">AK</div><span class="material-symbols-outlined absolute -bottom-1 -right-1 text-[13px] rounded-full text-white p-0.5" style="background-color: #2F7EDA; font-size: 11px;">chat_bubble</span></div><div class="flex-1 min-w-0 pr-2"><p class="text-[12.5px] text-[#5F6672] truncate font-normal"><span class="font-medium text-[#0B0D12]">Anil Kumar</span> commented on <span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1423</span></p></div><span class="text-[11px] font-medium text-[#5F6672] shrink-0">Yesterday</span></div><div class="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAFBFC] transition-colors cursor-pointer" style="height: 56px;"><span class="w-2 h-2 rounded-full shrink-0 opacity-0"></span><div class="relative shrink-0"><div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-[#FAB005]" style="background-color: #FFF9DB;">RM</div><span class="material-symbols-outlined absolute -bottom-1 -right-1 text-[13px] rounded-full text-white p-0.5" style="background-color: #40C057; font-size: 11px;">check</span></div><div class="flex-1 min-w-0 pr-2"><p class="text-[12.5px] text-[#5F6672] truncate font-normal"><span class="font-medium text-[#0B0D12]">Rohit Mehra</span> moved <span class="font-mono text-[11.5px] font-semibold text-[#1F63B8]">EAG-1402</span> to Done</p></div><span class="text-[11px] font-medium text-[#5F6672] shrink-0">Yesterday</span></div></div><div class="flex items-center justify-center border-t" style="height: 44px; border-color: #ECEEF1; background-color: #F9FAFB;"><a class="text-[13px] font-medium text-[#2F7EDA] hover:underline cursor-pointer" href="#">View all in Inbox →</a></div></div></header>
+<!-- CONTENT WRAPPER (Padding 24px 32px, strict 100% white canvas) -->
+<main class="w-full flex-1 flex flex-col gap-4" style="padding: 24px 32px 48px 32px; max-width: 1440px;">
+<!-- HEADER ROW (100% width) -->
+<section class="w-full flex items-center justify-between" style="min-height: 44px;">
+<div class="flex flex-col gap-0.5">
+<h1 style="font-size: 24px; font-weight: 600; color: #0B0D12; letter-spacing: -0.02em; line-height: 1.2;">
+            Good evening, Arin
+          </h1>
+<p style="font-size: 13.5px; font-weight: 400; color: #5F6672; line-height: 1.2;">
+            Friday, 13 Nov · Sprint 24, day 7 of 10
+          </p>
+</div>
+<!-- Controls: Segmented Control + Customize Button -->
+<div class="flex items-center gap-3">
+<!-- Segmented Filter -->
+<div class="flex items-center p-1" style="background-color: #F5F6F8; border-radius: 9999px; height: 36px;">
+<button class="px-3.5 py-1 text-[12.5px] font-semibold text-[#0B0D12]" style="background-color: #FFFFFF; border-radius: 9999px; box-shadow: 0 1px 2px rgba(16,24,40,0.06); border: none;">
+              This week
+            </button>
+<button class="px-3.5 py-1 text-[12.5px] font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors" style="background: transparent; border: none;">
+              Sprint
+            </button>
+<button class="px-3.5 py-1 text-[12.5px] font-medium text-[#5F6672] hover:text-[#0B0D12] transition-colors" style="background: transparent; border: none;">
+              30 days
+            </button>
+</div>
+<!-- Customize Button -->
+<button class="flex items-center gap-1.5 px-3.5 text-[13px] font-medium text-[#2E3440] bg-white transition-colors" style="height: 36px; border-radius: 9999px; border: 1px solid #E8EAED;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">tune</span>
+<span>Customize</span>
+</button>
+</div>
+</section>
+<!-- KPI ROW (Separate grid of 5 equal columns, height 112px, padding 18px) -->
+<section class="w-full" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px;">
+<!-- KPI 1: Open issues -->
+<div class="bg-white flex flex-col justify-between" style="height: 112px; padding: 18px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden;">
+<div class="flex items-center justify-between">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Open issues</span>
+<div style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, #EEF5FE, #D7E8FB);"><svg height="24" viewbox="0 0 24 24" width="24"><rect fill="#B5D4F8" height="13" rx="4" width="17" x="3.5" y="7"></rect><rect fill="#2F7EDA" height="7" rx="2.5" width="11" x="6.5" y="3.5"></rect><path d="M3.5 13.5h4.4c.4 0 .7.2.9.5l.6 1c.2.3.5.5.9.5h3.4c.4 0 .7-.2.9-.5l.6-1c.2-.3.5-.5.9-.5h4.4" fill="none" stroke="#2F7EDA" stroke-linecap="round" stroke-width="1.9"></path></svg></div>
+</div>
+<div class="flex items-end justify-between">
+<div>
+<div class="tabular-nums" style="font-size: 30px; font-weight: 600; color: #0B0D12; line-height: 1;">151</div>
+<div class="tabular-nums" style="font-size: 11.5px; font-weight: 500; color: #2B8A3E; margin-top: 4px;">−4 this week</div>
+</div>
+<!-- Sparkline (Blue) -->
+<svg fill="none" height="18" viewbox="0 0 36 18" width="36">
+<path d="M2 14 L10 11 L18 13 L26 7 L34 4" stroke="#2F7EDA" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<!-- KPI 2: Due this week -->
+<div class="bg-white flex flex-col justify-between" style="height: 112px; padding: 18px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden;">
+<div class="flex items-center justify-between">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Due this week</span>
+<div style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, #FFF3EA, #FFE0CC);"><svg height="24" viewbox="0 0 24 24" width="24"><rect fill="#FFCFAE" height="15.5" rx="4" width="17" x="3.5" y="5"></rect><path d="M3.5 9a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v1.2h-17z" fill="#F76707"></path><rect fill="#F76707" height="4.4" rx="1.1" width="2.2" x="7.3" y="2.8"></rect><rect fill="#F76707" height="4.4" rx="1.1" width="2.2" x="14.5" y="2.8"></rect><circle cx="12" cy="15.2" fill="#F76707" r="2.6"></circle></svg></div>
+</div>
+<div class="flex items-end justify-between">
+<div>
+<div class="tabular-nums" style="font-size: 30px; font-weight: 600; color: #0B0D12; line-height: 1;">45</div>
+<div class="tabular-nums" style="font-size: 11.5px; font-weight: 500; color: #C92A2A; margin-top: 4px;">3 overdue</div>
+</div>
+<!-- Sparkline (Orange) -->
+<svg fill="none" height="18" viewbox="0 0 36 18" width="36">
+<path d="M2 5 L10 9 L18 6 L26 13 L34 11" stroke="#F76707" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<!-- KPI 3: In progress -->
+<div class="bg-white flex flex-col justify-between" style="height: 112px; padding: 18px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden;">
+<div class="flex items-center justify-between">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">In progress</span>
+<div style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, #F4F0FF, #E5DBFF);"><svg height="24" viewbox="0 0 24 24" width="24"><circle cx="12" cy="12" fill="#D0BFFF" r="9"></circle><path d="M12 3a9 9 0 0 1 7.8 13.5L12 12z" fill="#7950F2"></path><circle cx="12" cy="12" fill="#fff" r="3.2"></circle><circle cx="12" cy="12" fill="#7950F2" r="1.4"></circle></svg></div>
+</div>
+<div class="flex items-end justify-between">
+<div>
+<div class="tabular-nums" style="font-size: 30px; font-weight: 600; color: #0B0D12; line-height: 1;">39</div>
+<div class="tabular-nums" style="font-size: 11.5px; font-weight: 500; color: #5F6672; margin-top: 4px;">+37 in review</div>
+</div>
+<!-- Sparkline (Violet) -->
+<svg fill="none" height="18" viewbox="0 0 36 18" width="36">
+<path d="M2 13 L10 8 L18 11 L26 4 L34 7" stroke="#7950F2" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<!-- KPI 4: Blocked -->
+<div class="bg-white flex flex-col justify-between" style="height: 112px; padding: 18px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden;">
+<div class="flex items-center justify-between">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Blocked</span>
+<div style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, #FFF0F6, #FFDEEB);"><svg height="24" viewbox="0 0 24 24" width="24"><path d="M9 2.8h6c.6 0 1.1.2 1.5.6l4.1 4.1c.4.4.6.9.6 1.5v6c0 .6-.2 1.1-.6 1.5l-4.1 4.1c-.4.4-.9.6-1.5.6H9c-.6 0-1.1-.2-1.5-.6l-4.1-4.1c-.4-.4-.6-.9-.6-1.5V9c0-.6.2-1.1.6-1.5l4.1-4.1c.4-.4.9-.6 1.5-.6z" fill="#FCC2D7"></path><path d="M9.6 5h4.8c.5 0 .9.2 1.2.5l3.3 3.3c.3.3.5.7.5 1.2v4.8c0 .5-.2.9-.5 1.2l-3.3 3.3c-.3.3-.7.5-1.2.5H9.6c-.5 0-.9-.2-1.2-.5l-3.3-3.3c-.3-.3-.5-.7-.5-1.2V10c0-.5.2-.9.5-1.2l3.3-3.3c.3-.3.7-.5 1.2-.5z" fill="#E64980"></path><rect fill="#fff" height="2.6" rx="1.3" width="8" x="8" y="10.8"></rect></svg></div>
+</div>
+<div class="flex items-end justify-between">
+<div>
+<div class="tabular-nums" style="font-size: 30px; font-weight: 600; color: #0B0D12; line-height: 1;">2</div>
+<div style="font-size: 11.5px; font-weight: 500; color: #5F6672; margin-top: 4px;">waiting on others</div>
+</div>
+<!-- Sparkline (Pink) -->
+<svg fill="none" height="18" viewbox="0 0 36 18" width="36">
+<path d="M2 4 L10 4 L18 12 L26 12 L34 15" stroke="#E64980" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<!-- KPI 5: Completed -->
+<div class="bg-white flex flex-col justify-between" style="height: 112px; padding: 18px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden;">
+<div class="flex items-center justify-between">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Completed</span>
+<div style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: linear-gradient(135deg, #EBFBEE, #D3F9D8);"><svg height="24" viewbox="0 0 24 24" width="24"><circle cx="11" cy="13" fill="#B2F2BB" r="8.5"></circle><circle cx="11" cy="13" fill="#40C057" r="6"></circle><path d="M8.2 13.1l2 2 3.8-4" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"></path><path d="M19.2 2.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z" fill="#FAB005"></path></svg></div>
+</div>
+<div class="flex items-end justify-between">
+<div>
+<div class="tabular-nums" style="font-size: 30px; font-weight: 600; color: #0B0D12; line-height: 1;">18</div>
+<div class="tabular-nums" style="font-size: 11.5px; font-weight: 500; color: #2B8A3E; margin-top: 4px;">+6 vs last week</div>
+</div>
+<!-- Sparkline (Green) -->
+<svg fill="none" height="18" viewbox="0 0 36 18" width="36">
+<path d="M2 14 L10 12 L18 7 L26 9 L34 3" stroke="#40C057" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+</section>
+<!-- 3-COLUMN MAIN WIDGET GRID (Rows A–E, strictly filled, no empty holes) -->
+<section class="w-full" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+<!-- ================= ROW A (Height: 340px) ================= -->
+<!-- ROW A, WIDGET 1 (span 2): Sprint 24 burn-up -->
+<div class="bg-white flex flex-col justify-between" style="grid-column: span 2; height: 340px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px 24px;">
+<!-- Top Bar -->
+<div class="flex items-center justify-between" style="height: 28px;">
+<div class="flex items-center gap-2">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Sprint 24 burn-up</span>
+<span style="font-size: 12.5px; color: #5F6672;">· Active Sprint</span>
+</div>
+<!-- Legends -->
+<div class="flex items-center gap-4 text-[12px] font-medium" style="color: #5F6672;">
+<div class="flex items-center gap-1.5">
+<span class="inline-block" style="width: 12px; height: 3px; background-color: #2F7EDA; border-radius: 2px;"></span>
+<span>Actual</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="inline-block" style="width: 12px; height: 2px; border-top: 2px dashed #F76707;"></span>
+<span>Sprint 23</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="inline-block" style="width: 12px; height: 2px; border-top: 2px dotted #ADB5BD;"></span>
+<span>Ideal</span>
+</div>
+<button class="text-[#5F6672] hover:text-[#0B0D12] text-sm ml-1" style="background: none; border: none;">⋯</button>
+</div>
+</div>
+<!-- Middle Chart Section -->
+<div class="flex items-stretch gap-6 flex-1 my-3">
+<!-- Left Stat Block (200px) -->
+<div class="flex flex-col justify-center shrink-0 pr-4" style="width: 200px; border-right: 1px solid #EEF0F3;">
+<div class="tabular-nums" style="font-size: 32px; font-weight: 600; color: #0B0D12; letter-spacing: -0.02em; line-height: 1;">
+                42 <span style="font-size: 18px; font-weight: 500; color: #5F6672;">/ 62 pts</span>
+</div>
+<div class="mt-2.5" style="font-size: 13px; font-weight: 500; color: #5F6672;">
+                68% complete · 3 days left
+              </div>
+<div class="mt-4 flex items-center">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold" style="background-color: #EBFBEE; color: #2B8A3E; border-radius: 9999px;">
+                  ▲ 12 vs Sprint 23
+                </span>
+</div>
+</div>
+<!-- Right Area: SVG Burn-up Chart D1–D10 -->
+<div class="flex-1 flex flex-col justify-between py-1 relative">
+<svg class="w-full h-full" preserveaspectratio="none" viewbox="0 0 540 160">
+<defs>
+<lineargradient id="actualAreaGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#2F7EDA" stop-opacity="0.18"></stop>
+<stop offset="100%" stop-color="#2F7EDA" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<!-- Y-Gridlines #EEF0F3 -->
+<line stroke="#EEF0F3" stroke-width="1" x1="20" x2="520" y1="140" y2="140"></line>
+<line stroke="#EEF0F3" stroke-width="1" x1="20" x2="520" y1="100" y2="100"></line>
+<line stroke="#EEF0F3" stroke-width="1" x1="20" x2="520" y1="60" y2="60"></line>
+<line stroke="#EEF0F3" stroke-width="1" x1="20" x2="520" y1="20" y2="20"></line>
+<!-- Ideal Burn-up Line (Dotted #ADB5BD) -->
+<line stroke="#ADB5BD" stroke-dasharray="3,3" stroke-width="2" x1="30" x2="510" y1="140" y2="25"></line>
+<!-- Sprint 23 Line (Dashed #F76707) -->
+<path d="M30 140 Q 90 135 150 115 T 270 90 T 390 65 T 510 50" fill="none" stroke="#F76707" stroke-dasharray="5,4" stroke-width="2"></path>
+<!-- Actual Burn-up Area Fill -->
+<path d="M30 140 L 80 132 L 140 120 L 200 95 L 260 85 L 320 62 L 380 48 L 380 140 Z" fill="url(#actualAreaGrad)"></path>
+<!-- Actual Burn-up Line 3px #2F7EDA -->
+<path d="M30 140 L 80 132 L 140 120 L 200 95 L 260 85 L 320 62 L 380 48" fill="none" stroke="#2F7EDA" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></path>
+<!-- Current Point Pulsing Dot -->
+<circle cx="380" cy="48" fill="#2F7EDA" r="4.5" stroke="#FFFFFF" stroke-width="2"></circle>
+</svg>
+<!-- X-Axis Labels D1 - D10 -->
+<div class="flex justify-between px-2 text-[11px] font-medium text-[#5F6672] tabular-nums pt-1">
+<span>D1</span><span>D2</span><span>D3</span><span>D4</span><span>D5</span>
+<span style="color: #2F7EDA; font-weight: 600;">D7 (Today)</span>
+<span>D8</span><span>D9</span><span>D10</span>
+</div>
+</div>
+</div>
+<!-- Bottom Stacked Strip -->
+<div class="pt-3 border-t flex flex-col gap-2" style="border-color: #EEF0F3;">
+<div class="w-full flex" style="height: 10px; border-radius: 9999px; overflow: hidden; background-color: #F1F3F5;">
+<div style="width: 57%; background-color: #2F7EDA;" title="Stories (24 pts)"></div>
+<div style="width: 29%; background-color: #7950F2;" title="Tasks (12 pts)"></div>
+<div style="width: 14%; background-color: #E64980;" title="Bugs (6 pts)"></div>
+</div>
+<div class="flex items-center justify-between text-[12px] font-medium" style="color: #5F6672;">
+<div class="flex items-center gap-4">
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: #2F7EDA;"></span> Stories <b class="text-[#0B0D12] tabular-nums">24</b></span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: #7950F2;"></span> Tasks <b class="text-[#0B0D12] tabular-nums">12</b></span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: #E64980;"></span> Bugs <b class="text-[#0B0D12] tabular-nums">6</b></span>
+</div>
+<span class="text-[11.5px] text-[#5F6672]">Total Scope: 42 of 62 points resolved</span>
+</div>
+</div>
+</div>
+<!-- ROW A, WIDGET 2 (1 col): My week (timesheet) -->
+<div class="bg-white flex flex-col justify-between" style="height: 340px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<!-- Top Title & Badge -->
+<div>
+<div class="flex items-center justify-between">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">My week</span>
+<span class="px-2 py-0.5 text-[11px] font-semibold" style="border-radius: 6px; background-color: #FFF4E6; color: #B35C00; height: 22px; display: inline-flex; items-center;">
+                Draft · due Fri
+              </span>
+</div>
+<!-- Total Value -->
+<div class="mt-2 flex items-baseline gap-1.5">
+<span class="tabular-nums" style="font-size: 26px; font-weight: 600; color: #0B0D12; line-height: 1;">34h 30m</span>
+<span style="font-size: 13.5px; font-weight: 500; color: #5F6672;">/ 40h target</span>
+</div>
+</div>
+<!-- Vertical Bar Chart Mon–Sun -->
+<div class="flex items-end justify-between px-1.5 pt-4 pb-2" style="height: 160px;">
+<!-- Mon -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="text-[11px] font-semibold text-[#5F6672] tabular-nums">7.5h</span>
+<div style="width: 26px; height: 75px; background-color: #CFE2F8; border-top-left-radius: 8px; border-top-right-radius: 8px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672]">M</span>
+</div>
+<!-- Tue -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="text-[11px] font-semibold text-[#5F6672] tabular-nums">8h</span>
+<div style="width: 26px; height: 80px; background-color: #CFE2F8; border-top-left-radius: 8px; border-top-right-radius: 8px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672]">T</span>
+</div>
+<!-- Wed -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="text-[11px] font-semibold text-[#5F6672] tabular-nums">6.5h</span>
+<div style="width: 26px; height: 65px; background-color: #CFE2F8; border-top-left-radius: 8px; border-top-right-radius: 8px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672]">W</span>
+</div>
+<!-- Thu -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="text-[11px] font-semibold text-[#5F6672] tabular-nums">9h</span>
+<div style="width: 26px; height: 90px; background-color: #CFE2F8; border-top-left-radius: 8px; border-top-right-radius: 8px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672]">T</span>
+</div>
+<!-- Fri (Active Day) -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="px-1.5 py-0.5 text-[10.5px] font-semibold text-white tabular-nums" style="background-color: #2F7EDA; border-radius: 9999px;">3h 30m</span>
+<div style="width: 26px; height: 42px; background-color: #2F7EDA; border-top-left-radius: 8px; border-top-right-radius: 8px;"></div>
+<span class="text-[11.5px] font-semibold text-[#2F7EDA]">F</span>
+</div>
+<!-- Sat -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="text-[11px] text-[#C1C7D0]">-</span>
+<div style="width: 26px; height: 4px; background-color: #EEF0F3; border-top-left-radius: 2px; border-top-right-radius: 2px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672]">S</span>
+</div>
+<!-- Sun -->
+<div class="flex flex-col items-center gap-1.5">
+<span class="text-[11px] text-[#C1C7D0]">-</span>
+<div style="width: 26px; height: 4px; background-color: #EEF0F3; border-top-left-radius: 2px; border-top-right-radius: 2px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672]">S</span>
+</div>
+</div>
+<!-- Footer Area -->
+<div class="pt-3 border-t flex items-center justify-between" style="border-color: #EEF0F3;">
+<div style="font-size: 11.5px; font-weight: 500; color: #5F6672;">
+              Billable <b class="text-[#0B0D12] tabular-nums">26h</b> · Non-billable <b class="text-[#0B0D12] tabular-nums">8h 30m</b>
+</div>
+<button class="px-3 text-white text-[12px] font-semibold active:scale-[0.98]" style="height: 28px; border-radius: 9999px; background: linear-gradient(135deg, #3B8BEB, #2569C9); border: none;">
+              Submit
+            </button>
+</div>
+</div>
+<!-- ================= ROW B (Height: 400px) ================= -->
+<!-- ROW B, WIDGET 1 (span 2): My work -->
+<div class="bg-white flex flex-col justify-between" style="grid-column: span 2; height: 400px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 18px 24px;">
+<!-- Header and Tabs -->
+<div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">My work</span>
+<span style="font-size: 12.5px; color: #5F6672;">12 open · 3 due this week</span>
+</div>
+<a class="text-[13px] font-medium hover:underline" href="#" style="color: #2F7EDA;">View all</a>
+</div>
+<!-- Tabs below Title -->
+<div class="flex items-center gap-5 mt-2.5 border-b" style="border-color: #EEF0F3;">
+<button class="pb-2 text-[13px] font-semibold relative" style="color: #2F7EDA; border: none; background: transparent;">
+                Assigned to me <span class="tabular-nums ml-1 px-1.5 py-0.2 rounded-full text-[11px]" style="background-color: #EAF3FD; color: #2F7EDA;">12</span>
+<span class="absolute bottom-0 left-0 right-0 h-[2px]" style="background-color: #2F7EDA;"></span>
+</button>
+<button class="pb-2 text-[13px] font-medium text-[#5F6672] hover:text-[#0B0D12]" style="border: none; background: transparent;">
+                Reported by me
+              </button>
+<button class="pb-2 text-[13px] font-medium text-[#5F6672] hover:text-[#0B0D12]" style="border: none; background: transparent;">
+                Mentioned
+              </button>
+</div>
+</div>
+<!-- Table Container (7 rows exactly at 44px) -->
+<div class="overflow-x-auto w-full my-1">
+<table class="w-full text-left border-collapse" style="font-size: 13px;">
+<thead>
+<tr style="height: 32px; background-color: #FAFBFC; color: #5F6672; font-size: 11.5px; font-weight: 600; letter-spacing: 0.03em;">
+<th class="px-3" style="font-weight: 500;">ISSUE</th>
+<th class="px-3" style="font-weight: 500;">PROJECT</th>
+<th class="px-3" style="font-weight: 500;">STATUS</th>
+<th class="px-3" style="font-weight: 500;">PRIORITY</th>
+<th class="px-3 text-right" style="font-weight: 500;">DUE</th>
+</tr>
+</thead>
+<tbody class="divide-y" style="border-color: #EEF0F3;">
+<!-- Row 1: OPS-944 (Due in red) -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">OPS-944</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Import dashboard filter</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Operations</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #F1F3F5; color: #2E3440;">To Do</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #F76707;">flag</span>
+                      Medium
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] font-semibold" style="color: #C92A2A;">Jul 9</td>
+</tr>
+<!-- Row 2: VWP-3357 -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VWP-3357</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Harden session validation under load</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Web Platform</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #F1F3F5; color: #2E3440;">To Do</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #F76707;">flag</span>
+                      Medium
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] text-[#5F6672]">Jul 11</td>
+</tr>
+<!-- Row 3: VDP-1227 -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VDP-1227</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Update API endpoint from board</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Data Platform</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #F1F3F5; color: #2E3440;">To Do</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #15AABF;">flag</span>
+                      Low
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] text-[#5F6672]">Jul 13</td>
+</tr>
+<!-- Row 4: VWP-781 -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VWP-781</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Create the retention policy</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Web Platform</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #F3F0FF; color: #6741D9;">In Review</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #C92A2A;">flag</span>
+                      High
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] text-[#5F6672]">Jul 14</td>
+</tr>
+<!-- Row 5: VWP-1630 -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VWP-1630</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Sync the avatar</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Web Platform</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #EAF3FD; color: #1F63B8;">In Progress</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #F76707;">flag</span>
+                      Medium
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] text-[#5F6672]">Jul 15</td>
+</tr>
+<!-- Row 6: VWP-960 -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VWP-960</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Swimlane blank state in sprint report</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Web Platform</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #FFF0F0; color: #C92A2A;">Blocked</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #C92A2A;">flag</span>
+                      High
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] text-[#5F6672]">Jul 16</td>
+</tr>
+<!-- Row 7: VDP-889 -->
+<tr class="hover:bg-[#FAFBFC] transition-colors" style="height: 44px;">
+<td class="px-3 flex items-center gap-2" style="height: 44px;">
+<span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VDP-889</span>
+<span class="truncate max-w-[210px] font-medium text-[#0B0D12]">Restore the swimlane</span>
+</td>
+<td class="px-3 text-[12.5px] text-[#5F6672]">VERUS Data Platform</td>
+<td class="px-3">
+<span class="inline-flex items-center px-2 text-[11px] font-semibold whitespace-nowrap" style="height: 22px; border-radius: 6px; background-color: #F3F0FF; color: #6741D9;">In Review</span>
+</td>
+<td class="px-3">
+<span class="inline-flex items-center gap-1 text-[12px] text-[#2E3440] font-medium">
+<span class="material-symbols-outlined material-symbols-fill" style="font-size: 14px; color: #C92A2A;">flag</span>
+                      High
+                    </span>
+</td>
+<td class="px-3 text-right tabular-nums text-[12px] text-[#5F6672]">Jul 17</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- ROW B, WIDGET 2 (1 col): Needs your attention -->
+<div class="bg-white flex flex-col justify-between" style="height: 400px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<!-- Title & Count -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Needs your attention</span>
+<span class="tabular-nums font-semibold text-[11px] px-2 py-0.5" style="border-radius: 9999px; background-color: #FFF0F0; color: #C92A2A;">6</span>
+</div>
+<button class="text-[#5F6672] hover:text-[#0B0D12] text-sm" style="background: none; border: none;">⋯</button>
+</div>
+<!-- 5 Rows of Attention Items -->
+<div class="flex flex-col gap-2.5 my-auto">
+<!-- Item 1: Blocked (Pink) -->
+<div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-[#FAFBFC] transition-colors">
+<div class="flex items-center gap-3 overflow-hidden">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; background-color: #FFF0F0; color: #E64980;">
+<span class="material-symbols-outlined" style="font-size: 18px;">warning</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="truncate text-[13.5px] font-semibold text-[#0B0D12]">VWP-960 blocked by DevOps</span>
+<span class="text-[12px] text-[#5F6672]">Requires cluster provision grant</span>
+</div>
+</div>
+<span class="text-[11.5px] font-medium text-[#5F6672] shrink-0 ml-2">12m</span>
+</div>
+<!-- Item 2: Review (Violet) -->
+<div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-[#FAFBFC] transition-colors">
+<div class="flex items-center gap-3 overflow-hidden">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; background-color: #F3F0FF; color: #7950F2;">
+<span class="material-symbols-outlined" style="font-size: 18px;">rate_review</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="truncate text-[13.5px] font-semibold text-[#0B0D12]">PR #441 requested your review</span>
+<span class="text-[12px] text-[#5F6672]">Devon assigned you on VDP-889</span>
+</div>
+</div>
+<span class="text-[11.5px] font-medium text-[#5F6672] shrink-0 ml-2">45m</span>
+</div>
+<!-- Item 3: Overdue (Orange) -->
+<div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-[#FAFBFC] transition-colors">
+<div class="flex items-center gap-3 overflow-hidden">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; background-color: #FFF4E6; color: #F76707;">
+<span class="material-symbols-outlined" style="font-size: 18px;">alarm</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="truncate text-[13.5px] font-semibold text-[#0B0D12]">OPS-944 passed target date</span>
+<span class="text-[12px] text-[#5F6672]">Due date was yesterday 5:00 PM</span>
+</div>
+</div>
+<span class="text-[11.5px] font-medium text-[#C92A2A] font-semibold shrink-0 ml-2">1d</span>
+</div>
+<!-- Item 4: Changed (Blue) -->
+<div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-[#FAFBFC] transition-colors">
+<div class="flex items-center gap-3 overflow-hidden">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; background-color: #EAF3FD; color: #2F7EDA;">
+<span class="material-symbols-outlined" style="font-size: 18px;">swap_horiz</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="truncate text-[13.5px] font-semibold text-[#0B0D12]">Sprint scope re-estimated</span>
+<span class="text-[12px] text-[#5F6672]">Elena changed points 3 → 5</span>
+</div>
+</div>
+<span class="text-[11.5px] font-medium text-[#5F6672] shrink-0 ml-2">3h</span>
+</div>
+<!-- Item 5: Mention (Cyan) -->
+<div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-[#FAFBFC] transition-colors">
+<div class="flex items-center gap-3 overflow-hidden">
+<div class="flex items-center justify-center shrink-0" style="width: 36px; height: 36px; border-radius: 10px; background-color: #E3FAFC; color: #15AABF;">
+<span class="material-symbols-outlined" style="font-size: 18px;">alternate_email</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="truncate text-[13.5px] font-semibold text-[#0B0D12]">Mentioned in Architecture RFC</span>
+<span class="text-[12px] text-[#5F6672]">Rahul: "can @arin confirm auth flow?"</span>
+</div>
+</div>
+<span class="text-[11.5px] font-medium text-[#5F6672] shrink-0 ml-2">5h</span>
+</div>
+</div>
+<!-- Bottom Link -->
+<div class="pt-2 border-t flex justify-end" style="border-color: #EEF0F3;">
+<a class="text-[12.5px] font-semibold text-[#2F7EDA] hover:underline" href="#">Dismiss all</a>
+</div>
+</div>
+<!-- ================= ROW C (Height: 320px, 3 equal 1-col widgets) ================= -->
+<!-- ROW C, WIDGET 1 (1 col): Workload by status (Donut) -->
+<div class="bg-white flex flex-col justify-between" style="height: 320px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<div class="flex items-center justify-between">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Workload by status</span>
+<button class="text-[#5F6672] hover:text-[#0B0D12] text-sm" style="background: none; border: none;">⋯</button>
+</div>
+<div class="flex items-center justify-between gap-4 my-auto">
+<!-- Donut Chart 28px ring with center text -->
+<div class="relative shrink-0 flex items-center justify-center" style="width: 140px; height: 140px;">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 100 100">
+<!-- Total 147 approx circumference ~ 282.7 (radius 45) -->
+<!-- Done: 18 (12%) -> dash 34 -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#40C057" stroke-dasharray="34 238" stroke-dashoffset="0" stroke-width="14"></circle>
+<!-- Blocked: 2 (1.5%) -> dash 4 -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#E64980" stroke-dasharray="5 238" stroke-dashoffset="-34" stroke-width="14"></circle>
+<!-- In Review: 37 (25%) -> dash 59 -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#7950F2" stroke-dasharray="59 238" stroke-dashoffset="-39" stroke-width="14"></circle>
+<!-- In Progress: 39 (26%) -> dash 62 -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#2F7EDA" stroke-dasharray="62 238" stroke-dashoffset="-98" stroke-width="14"></circle>
+<!-- To Do: 38 (25%) -> dash 60 -->
+<circle cx="50" cy="50" fill="none" r="38" stroke="#15AABF" stroke-dasharray="60 238" stroke-dashoffset="-160" stroke-width="14"></circle>
+</svg>
+<!-- Center Text -->
+<div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+<span class="tabular-nums" style="font-size: 20px; font-weight: 600; color: #0B0D12; line-height: 1;">151</span>
+<span style="font-size: 11px; font-weight: 500; color: #5F6672; margin-top: 2px;">open</span>
+</div>
+</div>
+<!-- Legend with Values -->
+<div class="flex flex-col gap-1.5 flex-1 text-[12.5px]">
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 text-[#2E3440]"><span class="w-2.5 h-2.5 rounded-full" style="background-color: #15AABF;"></span> To Do</span>
+<span class="tabular-nums font-semibold text-[#0B0D12]">38</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 text-[#2E3440]"><span class="w-2.5 h-2.5 rounded-full" style="background-color: #2F7EDA;"></span> In Progress</span>
+<span class="tabular-nums font-semibold text-[#0B0D12]">39</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 text-[#2E3440]"><span class="w-2.5 h-2.5 rounded-full" style="background-color: #7950F2;"></span> In Review</span>
+<span class="tabular-nums font-semibold text-[#0B0D12]">37</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 text-[#2E3440]"><span class="w-2.5 h-2.5 rounded-full" style="background-color: #E64980;"></span> Blocked</span>
+<span class="tabular-nums font-semibold text-[#0B0D12]">2</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 text-[#2E3440]"><span class="w-2.5 h-2.5 rounded-full" style="background-color: #40C057;"></span> Done</span>
+<span class="tabular-nums font-semibold text-[#0B0D12]">18</span>
+</div>
+</div>
+</div>
+<div class="pt-2 border-t flex justify-between items-center text-[11.5px] text-[#5F6672]" style="border-color: #EEF0F3;">
+<span>Across 3 projects</span>
+<span class="font-semibold text-[#2F7EDA]">Filtered: active sprint</span>
+</div>
+</div>
+<!-- ROW C, WIDGET 2 (1 col): Completed by assignee -->
+<div class="bg-white flex flex-col justify-between" style="height: 320px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<div class="flex items-center justify-between">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Completed by assignee</span>
+<span style="font-size: 12px; color: #5F6672;">Sprint 24</span>
+</div>
+<!-- Bar Chart with 6 Bars in categorical order -->
+<div class="flex-1 flex flex-col justify-end pt-3 pb-1">
+<!-- Y-Grid Line subtle -->
+<div class="w-full border-b mb-1" style="border-color: #EEF0F3;"></div>
+<div class="flex items-end justify-between px-2" style="height: 150px;">
+<!-- Sarah: 14 (#2F7EDA) -->
+<div class="flex flex-col items-center gap-1">
+<span class="text-[11px] font-semibold text-[#0B0D12] tabular-nums">14</span>
+<div style="width: 28px; height: 95px; background-color: #2F7EDA; border-top-left-radius: 6px; border-top-right-radius: 6px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672] mt-1">Sarah</span>
+</div>
+<!-- Devon: 18 (#F76707) -->
+<div class="flex flex-col items-center gap-1">
+<span class="text-[11px] font-semibold text-[#0B0D12] tabular-nums">18</span>
+<div style="width: 28px; height: 122px; background-color: #F76707; border-top-left-radius: 6px; border-top-right-radius: 6px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672] mt-1">Devon</span>
+</div>
+<!-- Elena: 11 (#7950F2) -->
+<div class="flex flex-col items-center gap-1">
+<span class="text-[11px] font-semibold text-[#0B0D12] tabular-nums">11</span>
+<div style="width: 28px; height: 75px; background-color: #7950F2; border-top-left-radius: 6px; border-top-right-radius: 6px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672] mt-1">Elena</span>
+</div>
+<!-- Rahul: 17 (#40C057) -->
+<div class="flex flex-col items-center gap-1">
+<span class="text-[11px] font-semibold text-[#0B0D12] tabular-nums">17</span>
+<div style="width: 28px; height: 115px; background-color: #40C057; border-top-left-radius: 6px; border-top-right-radius: 6px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672] mt-1">Rahul</span>
+</div>
+<!-- Mei: 9 (#E64980) -->
+<div class="flex flex-col items-center gap-1">
+<span class="text-[11px] font-semibold text-[#0B0D12] tabular-nums">9</span>
+<div style="width: 28px; height: 60px; background-color: #E64980; border-top-left-radius: 6px; border-top-right-radius: 6px;"></div>
+<span class="text-[11.5px] font-medium text-[#5F6672] mt-1">Mei</span>
+</div>
+<!-- You: 13 (#15AABF) -->
+<div class="flex flex-col items-center gap-1">
+<span class="text-[11px] font-semibold text-[#0B0D12] tabular-nums">13</span>
+<div style="width: 28px; height: 88px; background-color: #15AABF; border-top-left-radius: 6px; border-top-right-radius: 6px;"></div>
+<span class="text-[11.5px] font-semibold text-[#2F7EDA] mt-1">You</span>
+</div>
+</div>
+</div>
+<div class="pt-2 border-t flex justify-between items-center text-[11.5px] text-[#5F6672]" style="border-color: #EEF0F3;">
+<span>Team velocity: 82 pts total</span>
+<span class="text-[#2B8A3E] font-medium">92% on-track</span>
+</div>
+</div>
+<!-- ROW C, WIDGET 3 (1 col): Team timesheets -->
+<div class="bg-white flex flex-col justify-between" style="height: 320px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<div class="flex items-center justify-between">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Team timesheets</span>
+<span style="font-size: 12px; color: #5F6672;">Week 46</span>
+</div>
+<!-- Table of 5 Members -->
+<div class="flex flex-col gap-2.5 my-auto">
+<!-- Member 1: Sarah 36h/40h -->
+<div>
+<div class="flex items-center justify-between text-[12.5px] mb-1">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #2F7EDA;">SC</div>
+<span class="font-medium text-[#0B0D12]">Sarah Chen</span>
+</div>
+<span class="tabular-nums font-semibold text-[#0B0D12]">36h <span class="font-normal text-[#5F6672]">/ 40h</span></span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1 rounded-full overflow-hidden">
+<div class="h-full bg-[#2F7EDA]" style="width: 90%;"></div>
+</div>
+</div>
+<!-- Member 2: Devon 44h/40h (Overtime: red #C92A2A) -->
+<div>
+<div class="flex items-center justify-between text-[12.5px] mb-1">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #F76707;">DV</div>
+<span class="font-medium text-[#0B0D12]">Devon Vance</span>
+</div>
+<span class="tabular-nums font-semibold" style="color: #C92A2A;">44h <span class="font-normal text-[#5F6672]">/ 40h</span></span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1 rounded-full overflow-hidden">
+<div class="h-full" style="width: 100%; background-color: #C92A2A;"></div>
+</div>
+</div>
+<!-- Member 3: Elena 28h/40h -->
+<div>
+<div class="flex items-center justify-between text-[12.5px] mb-1">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #7950F2;">ER</div>
+<span class="font-medium text-[#0B0D12]">Elena Rostova</span>
+</div>
+<span class="tabular-nums font-semibold text-[#0B0D12]">28h <span class="font-normal text-[#5F6672]">/ 40h</span></span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1 rounded-full overflow-hidden">
+<div class="h-full bg-[#2F7EDA]" style="width: 70%;"></div>
+</div>
+</div>
+<!-- Member 4: Rahul 40h/40h -->
+<div>
+<div class="flex items-center justify-between text-[12.5px] mb-1">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #40C057;">RP</div>
+<span class="font-medium text-[#0B0D12]">Rahul Patel</span>
+</div>
+<span class="tabular-nums font-semibold text-[#0B0D12]">40h <span class="font-normal text-[#5F6672]">/ 40h</span></span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1 rounded-full overflow-hidden">
+<div class="h-full bg-[#2F7EDA]" style="width: 100%;"></div>
+</div>
+</div>
+<!-- Member 5: Mei 22h/40h -->
+<div>
+<div class="flex items-center justify-between text-[12.5px] mb-1">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #E64980;">ML</div>
+<span class="font-medium text-[#0B0D12]">Mei Lin</span>
+</div>
+<span class="tabular-nums font-semibold text-[#0B0D12]">22h <span class="font-normal text-[#5F6672]">/ 40h</span></span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1 rounded-full overflow-hidden">
+<div class="h-full bg-[#2F7EDA]" style="width: 55%;"></div>
+</div>
+</div>
+</div>
+<div class="pt-2 border-t flex justify-between items-center text-[11.5px] text-[#5F6672]" style="border-color: #EEF0F3;">
+<span>Team total: 170h logged</span>
+<a class="text-[#2F7EDA] font-semibold hover:underline" href="#">Manage</a>
+</div>
+</div>
+<!-- ================= ROW D (Height: 300px) ================= -->
+<!-- ROW D, WIDGET 1 (span 2): Projects -->
+<div class="bg-white flex flex-col justify-between" style="grid-column: span 2; height: 300px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px 24px;">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Projects</span>
+<span style="font-size: 12.5px; color: #5F6672;">3 active workspaces</span>
+</div>
+<a class="text-[13px] font-medium text-[#2F7EDA] hover:underline" href="#">View all</a>
+</div>
+<!-- 3 Project Rows -->
+<div class="flex flex-col gap-3 my-auto">
+<!-- Project 1: VDP (Filled Star) -->
+<div class="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFBFC] transition-colors border" style="border-color: #EEF0F3;">
+<div class="flex items-center gap-3.5 flex-1 min-w-0 pr-4">
+<div class="flex items-center justify-center shrink-0 font-bold text-[13px]" style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD; color: #2F7EDA;">
+                  VDP
+                </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span style="font-size: 14px; font-weight: 600; color: #0B0D12;">VERUS Data Platform</span>
+<span class="text-[11.5px] px-1.5 py-0.2 rounded font-medium" style="background-color: #F1F3F5; color: #5F6672;">Core</span>
+</div>
+<span class="text-[12.5px] text-[#5F6672] truncate">High-throughput ingestion engine and data transformation pipelines.</span>
+</div>
+</div>
+<!-- Stats & Progress -->
+<div class="flex items-center gap-6 shrink-0">
+<div class="flex flex-col items-end gap-1" style="width: 140px;">
+<div class="flex justify-between w-full text-[11.5px] font-medium text-[#5F6672]">
+<span>48 issues</span>
+<span class="text-[#0B0D12] font-semibold tabular-nums">74%</span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1.5 rounded-full overflow-hidden">
+<div class="h-full bg-[#2F7EDA]" style="width: 74%;"></div>
+</div>
+</div>
+<!-- Golden Star (Filled) -->
+<button class="material-symbols-outlined material-symbols-fill" style="font-size: 20px; color: #F5B400; border: none; background: transparent;">star</button>
+</div>
+</div>
+<!-- Project 2: VOP (Filled Star) -->
+<div class="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFBFC] transition-colors border" style="border-color: #EEF0F3;">
+<div class="flex items-center gap-3.5 flex-1 min-w-0 pr-4">
+<div class="flex items-center justify-center shrink-0 font-bold text-[13px]" style="width: 40px; height: 40px; border-radius: 10px; background-color: #FFF4E6; color: #F76707;">
+                  VOP
+                </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span style="font-size: 14px; font-weight: 600; color: #0B0D12;">VERUS Operations</span>
+<span class="text-[11.5px] px-1.5 py-0.2 rounded font-medium" style="background-color: #F1F3F5; color: #5F6672;">Infra</span>
+</div>
+<span class="text-[12.5px] text-[#5F6672] truncate">Multi-region telemetry, reliability observability, and incident tracking.</span>
+</div>
+</div>
+<!-- Stats & Progress -->
+<div class="flex items-center gap-6 shrink-0">
+<div class="flex flex-col items-end gap-1" style="width: 140px;">
+<div class="flex justify-between w-full text-[11.5px] font-medium text-[#5F6672]">
+<span>32 issues</span>
+<span class="text-[#0B0D12] font-semibold tabular-nums">82%</span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1.5 rounded-full overflow-hidden">
+<div class="h-full bg-[#F76707]" style="width: 82%;"></div>
+</div>
+</div>
+<!-- Golden Star (Filled) -->
+<button class="material-symbols-outlined material-symbols-fill" style="font-size: 20px; color: #F5B400; border: none; background: transparent;">star</button>
+</div>
+</div>
+<!-- Project 3: VWP (Outline Star) -->
+<div class="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFBFC] transition-colors border" style="border-color: #EEF0F3;">
+<div class="flex items-center gap-3.5 flex-1 min-w-0 pr-4">
+<div class="flex items-center justify-center shrink-0 font-bold text-[13px]" style="width: 40px; height: 40px; border-radius: 10px; background-color: #F3F0FF; color: #7950F2;">
+                  VWP
+                </div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span style="font-size: 14px; font-weight: 600; color: #0B0D12;">VERUS Web Platform</span>
+<span class="text-[11.5px] px-1.5 py-0.2 rounded font-medium" style="background-color: #F1F3F5; color: #5F6672;">App</span>
+</div>
+<span class="text-[12.5px] text-[#5F6672] truncate">Next-generation workspace UI with unified search and reactive canvas.</span>
+</div>
+</div>
+<!-- Stats & Progress -->
+<div class="flex items-center gap-6 shrink-0">
+<div class="flex flex-col items-end gap-1" style="width: 140px;">
+<div class="flex justify-between w-full text-[11.5px] font-medium text-[#5F6672]">
+<span>71 issues</span>
+<span class="text-[#0B0D12] font-semibold tabular-nums">58%</span>
+</div>
+<div class="w-full bg-[#EEF0F3] h-1.5 rounded-full overflow-hidden">
+<div class="h-full bg-[#7950F2]" style="width: 58%;"></div>
+</div>
+</div>
+<!-- Outline Star -->
+<button class="material-symbols-outlined" style="font-size: 20px; color: #C1C7D0; border: none; background: transparent;">star</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ROW D, WIDGET 2 (1 col): Upcoming · 14 days -->
+<div class="bg-white flex flex-col justify-between" style="height: 300px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<div class="flex items-center justify-between">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Upcoming · 14 days</span>
+<button class="text-[#5F6672] hover:text-[#0B0D12] text-sm" style="background: none; border: none;">⋯</button>
+</div>
+<!-- 4 Date Rows with 40px #EAF3FD tiles -->
+<div class="flex flex-col gap-2.5 my-auto">
+<!-- Event 1 -->
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center justify-center shrink-0" style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD;">
+<span class="tabular-nums" style="font-size: 15px; font-weight: 600; color: #1F63B8; line-height: 1;">17</span>
+<span style="font-size: 10px; font-weight: 600; color: #1F63B8; text-transform: uppercase;">NOV</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="text-[13.5px] font-semibold text-[#0B0D12]">Sprint 24 ends</span>
+<span class="text-[12px] text-[#5F6672]">Sprint retrospective at 4:30 PM</span>
+</div>
+</div>
+<!-- Event 2 -->
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center justify-center shrink-0" style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD;">
+<span class="tabular-nums" style="font-size: 15px; font-weight: 600; color: #1F63B8; line-height: 1;">18</span>
+<span style="font-size: 10px; font-weight: 600; color: #1F63B8; text-transform: uppercase;">NOV</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="text-[13.5px] font-semibold text-[#0B0D12]">Auth GA milestone</span>
+<span class="text-[12px] text-[#5F6672]">Enterprise SSO roll-out</span>
+</div>
+</div>
+<!-- Event 3 -->
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center justify-center shrink-0" style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD;">
+<span class="tabular-nums" style="font-size: 15px; font-weight: 600; color: #1F63B8; line-height: 1;">19</span>
+<span style="font-size: 10px; font-weight: 600; color: #1F63B8; text-transform: uppercase;">NOV</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="text-[13.5px] font-semibold text-[#0B0D12]">Sprint 25 planning</span>
+<span class="text-[12px] text-[#5F6672]">Capacity locking &amp; poker session</span>
+</div>
+</div>
+<!-- Event 4 -->
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center justify-center shrink-0" style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD;">
+<span class="tabular-nums" style="font-size: 15px; font-weight: 600; color: #1F63B8; line-height: 1;">20</span>
+<span style="font-size: 10px; font-weight: 600; color: #1F63B8; text-transform: uppercase;">NOV</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="text-[13.5px] font-semibold text-[#0B0D12]">Timesheet deadline</span>
+<span class="text-[12px] text-[#5F6672]">Weekly sign-off before 6:00 PM</span>
+</div>
+</div>
+</div>
+<div class="pt-2 border-t flex justify-end" style="border-color: #EEF0F3;">
+<a class="text-[12.5px] font-semibold text-[#2F7EDA] hover:underline" href="#">Sync calendar</a>
+</div>
+</div>
+<!-- ================= ROW E (Height: 300px) ================= -->
+<!-- ROW E, WIDGET 1 (span 2): Recent activity -->
+<div class="bg-white flex flex-col justify-between" style="grid-column: span 2; height: 300px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 18px 24px;">
+<div>
+<div class="flex items-center justify-between">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Recent activity</span>
+<a class="text-[13px] font-medium text-[#2F7EDA] hover:underline" href="#">View audit log</a>
+</div>
+<!-- Tabs below Title -->
+<div class="flex items-center gap-4 mt-2 border-b" style="border-color: #EEF0F3;">
+<button class="pb-1.5 text-[12.5px] font-semibold relative" style="color: #2F7EDA; border: none; background: transparent;">
+                All
+                <span class="absolute bottom-0 left-0 right-0 h-[2px]" style="background-color: #2F7EDA;"></span>
+</button>
+<button class="pb-1.5 text-[12.5px] font-medium text-[#5F6672] hover:text-[#0B0D12]" style="border: none; background: transparent;">
+                Comments
+              </button>
+<button class="pb-1.5 text-[12.5px] font-medium text-[#5F6672] hover:text-[#0B0D12]" style="border: none; background: transparent;">
+                Status changes
+              </button>
+<button class="pb-1.5 text-[12.5px] font-medium text-[#5F6672] hover:text-[#0B0D12]" style="border: none; background: transparent;">
+                Assignments
+              </button>
+</div>
+</div>
+<!-- 4 Activity Rows with 28px avatars -->
+<div class="flex flex-col gap-2 my-auto">
+<!-- Row 1 -->
+<div class="flex items-center justify-between py-1">
+<div class="flex items-center gap-2.5 overflow-hidden">
+<div class="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #7950F2;">
+                  ER
+                </div>
+<div class="text-[13px] text-[#2E3440] truncate">
+<span class="font-semibold text-[#0B0D12]">Elena Rostova</span> moved <span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VWP-781</span> to <span class="font-medium" style="color: #6741D9;">In Review</span>
+</div>
+</div>
+<span class="text-[11.5px] text-[#5F6672] tabular-nums shrink-0 ml-2">8m ago</span>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between py-1">
+<div class="flex items-center gap-2.5 overflow-hidden">
+<div class="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #F76707;">
+                  DV
+                </div>
+<div class="text-[13px] text-[#2E3440] truncate">
+<span class="font-semibold text-[#0B0D12]">Devon Vance</span> marked <span class="font-mono text-[12px] font-semibold text-[#1F63B8]">OPS-944</span> as <span class="font-medium" style="color: #C92A2A;">Blocked</span>
+</div>
+</div>
+<span class="text-[11.5px] text-[#5F6672] tabular-nums shrink-0 ml-2">24m ago</span>
+</div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between py-1">
+<div class="flex items-center gap-2.5 overflow-hidden">
+<div class="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #40C057;">
+                  RP
+                </div>
+<div class="text-[13px] text-[#2E3440] truncate">
+<span class="font-semibold text-[#0B0D12]">Rahul Patel</span> completed <span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VDP-1227</span> to <span class="font-medium" style="color: #2B8A3E;">Done</span>
+</div>
+</div>
+<span class="text-[11.5px] text-[#5F6672] tabular-nums shrink-0 ml-2">1h ago</span>
+</div>
+<!-- Row 4 -->
+<div class="flex items-center justify-between py-1">
+<div class="flex items-center gap-2.5 overflow-hidden">
+<div class="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-semibold text-white" style="background-color: #2F7EDA;">
+                  SC
+                </div>
+<div class="text-[13px] text-[#2E3440] truncate">
+<span class="font-semibold text-[#0B0D12]">Sarah Chen</span> assigned <span class="font-mono text-[12px] font-semibold text-[#1F63B8]">VWP-1630</span> to <span class="font-semibold text-[#0B0D12]">You</span>
+</div>
+</div>
+<span class="text-[11.5px] text-[#5F6672] tabular-nums shrink-0 ml-2">2h ago</span>
+</div>
+</div>
+</div>
+<!-- ROW E, WIDGET 2 (1 col): Timesheet approvals -->
+<div class="bg-white flex flex-col justify-between" style="height: 300px; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden; padding: 20px;">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span style="font-size: 15px; font-weight: 600; color: #0B0D12;">Timesheet approvals</span>
+<span class="tabular-nums font-semibold text-[11px] px-2 py-0.5" style="border-radius: 9999px; background-color: #EAF3FD; color: #1F63B8;">3 pending</span>
+</div>
+<button class="text-[#5F6672] hover:text-[#0B0D12] text-sm" style="background: none; border: none;">⋯</button>
+</div>
+<!-- 3 Approval Rows -->
+<div class="flex flex-col gap-3 my-auto">
+<!-- Row 1: Sarah -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-white" style="background-color: #2F7EDA;">
+                  SC
+                </div>
+<div class="flex flex-col">
+<span class="text-[13px] font-semibold text-[#0B0D12]">Sarah Chen</span>
+<span class="text-[11.5px] text-[#5F6672]">Week 46 · <b class="text-[#0B0D12] tabular-nums font-medium">40h</b></span>
+</div>
+</div>
+<button class="px-3 text-[12px] font-semibold hover:bg-[#EAF3FD] transition-colors" style="height: 28px; border-radius: 9999px; border: 1px solid #2F7EDA; color: #2F7EDA; background: transparent;">
+                Approve
+              </button>
+</div>
+<!-- Row 2: Devon -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-white" style="background-color: #F76707;">
+                  DV
+                </div>
+<div class="flex flex-col">
+<span class="text-[13px] font-semibold text-[#0B0D12]">Devon Vance</span>
+<span class="text-[11.5px] text-[#5F6672]">Week 46 · <b class="text-[#0B0D12] tabular-nums font-medium">40h</b></span>
+</div>
+</div>
+<button class="px-3 text-[12px] font-semibold hover:bg-[#EAF3FD] transition-colors" style="height: 28px; border-radius: 9999px; border: 1px solid #2F7EDA; color: #2F7EDA; background: transparent;">
+                Approve
+              </button>
+</div>
+<!-- Row 3: Rahul -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold text-white" style="background-color: #40C057;">
+                  RP
+                </div>
+<div class="flex flex-col">
+<span class="text-[13px] font-semibold text-[#0B0D12]">Rahul Patel</span>
+<span class="text-[11.5px] text-[#5F6672]">Week 46 · <b class="text-[#0B0D12] tabular-nums font-medium">40h</b></span>
+</div>
+</div>
+<button class="px-3 text-[12px] font-semibold hover:bg-[#EAF3FD] transition-colors" style="height: 28px; border-radius: 9999px; border: 1px solid #2F7EDA; color: #2F7EDA; background: transparent;">
+                Approve
+              </button>
+</div>
+</div>
+<div class="pt-2 border-t flex justify-between items-center text-[11.5px]" style="border-color: #EEF0F3;">
+<a class="text-[#5F6672] hover:text-[#0B0D12]" href="#">Review details</a>
+<a class="text-[#2F7EDA] font-semibold hover:underline" href="#">Approve all (3)</a>
+</div>
+</div>
+</section>
+</main>
+</div>
+</body></html>

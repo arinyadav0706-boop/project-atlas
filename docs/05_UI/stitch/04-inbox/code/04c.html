@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+
+<html lang="en" style="height: 100%; min-height: 1024px;">
+<head>
+<meta charset="utf-8"/>
+<title>SCREEN 04c — Inbox empty</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #0B0D12;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      height: 100%;
+      min-height: 1024px;
+    }
+    .key-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 500;
+      color: #1F63B8;
+      background-color: #EEF4FC;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: inline-block;
+      letter-spacing: -0.01em;
+    }
+  </style>
+</head>
+<body style="min-height: 1024px; height: 100%; display: flex; background: #FFFFFF; overflow-x: hidden;">
+<!-- FIXED 64px ICON RAIL -->
+<aside style="width: 64px; min-width: 64px; height: 100vh; min-height: 1024px; background: #FFFFFF; border-right: 1px solid #E8EAED; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 0 20px 0; z-index: 10; position: sticky; top: 0;">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%;">
+<!-- EAGLES Logo Tile -->
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #2F7EDA; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(47,126,218,0.28); cursor: pointer;">
+<svg fill="none" height="22" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" viewbox="0 0 24 24" width="22">
+<path d="M3 13.5l8-8 10 4-5 5.5 5 5.5-18-7z"></path>
+<path d="M11 5.5l2 8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 0 14px;">
+<!-- Home Icon -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none; transition: background 0.15s, color 0.15s;" title="Home">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20">
+<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+<polyline points="9 22 9 12 15 12 15 22"></polyline>
+</svg>
+</a>
+<!-- Inbox Icon (ACTIVE) -->
+<a href="#" style="width: 36px; height: 36px; border-radius: 10px; background: #EAF3FD; display: flex; align-items: center; justify-content: center; color: #2F7EDA; text-decoration: none; position: relative;" title="Inbox">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20">
+<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+<path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+</svg>
+<!-- Badge 4 -->
+<span style="position: absolute; top: -3px; right: -3px; background: #E64980; color: #FFFFFF; font-size: 10px; font-weight: 700; height: 16px; min-width: 16px; padding: 0 4px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; border: 1.5px solid #FFFFFF;">4</span>
+</a>
+<!-- Boards / Issues -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Issues &amp; Boards">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20">
+<rect height="7" rx="1.5" width="7" x="3" y="3"></rect>
+<rect height="7" rx="1.5" width="7" x="14" y="3"></rect>
+<rect height="7" rx="1.5" width="7" x="14" y="14"></rect>
+<rect height="7" rx="1.5" width="7" x="3" y="14"></rect>
+</svg>
+</a>
+<!-- Timesheets -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Timesheets">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20">
+<circle cx="12" cy="12" r="10"></circle>
+<polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+</a>
+<!-- Analytics -->
+<a href="#" style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; text-decoration: none;" title="Reports">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20">
+<line x1="18" x2="18" y1="20" y2="10"></line>
+<line x1="12" x2="12" y1="20" y2="4"></line>
+<line x1="6" x2="6" y1="20" y2="14"></line>
+</svg>
+</a>
+</nav>
+</div>
+<!-- Bottom Actions -->
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%;">
+<button style="background: none; border: none; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #5F6672; cursor: pointer;">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20">
+<circle cx="12" cy="12" r="3"></circle>
+<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+</svg>
+</button>
+<!-- User Avatar AY -->
+<div style="width: 34px; height: 34px; border-radius: 50%; background: #2F7EDA; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+        AY
+      </div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT WRAPPER -->
+<div style="flex: 1; display: flex; flex-direction: column; min-height: 1024px; min-width: 0; background: #FFFFFF;">
+<!-- TOP BAR 56px -->
+<header style="height: 56px; min-height: 56px; border-bottom: 1px solid #E8EAED; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; background: #FFFFFF;">
+<!-- Breadcrumb Left -->
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 14px; font-weight: 500; color: #5F6672;">Workspace</span>
+<span style="font-size: 14px; color: #9FA0B5;">/</span>
+<span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Inbox</span>
+</div>
+<!-- Right Controls -->
+<div style="display: flex; align-items: center; gap: 14px;">
+<!-- Pill Search 260px (#F5F6F8) -->
+<div style="width: 260px; height: 36px; background: #F5F6F8; border-radius: 9999px; display: flex; align-items: center; padding: 0 12px; gap: 8px; border: 1px solid #ECEEF1;">
+<svg fill="none" height="15" stroke="#5F6672" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="15">
+<circle cx="11" cy="11" r="8"></circle>
+<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
+</svg>
+<input placeholder="Search notifications… ⌘K" style="border: none; background: transparent; outline: none; font-size: 13px; font-family: inherit; color: #0B0D12; width: 100%;" type="text"/>
+</div>
+<!-- "+ Create" Gradient Pill (#3B8BEB -> #2569C9) -->
+<button style="height: 36px; padding: 0 16px; border-radius: 9999px; background: linear-gradient(135deg, #3B8BEB, #2569C9); border: none; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(37,105,201,0.25);">
+<svg fill="none" height="14" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewbox="0 0 24 24" width="14">
+<line x1="12" x2="12" y1="5" y2="19"></line>
+<line x1="5" x2="19" y1="12" y2="12"></line>
+</svg>
+          Create
+        </button>
+<!-- Bell Notification Icon -->
+<button style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ECEEF1; background: #FFFFFF; display: flex; align-items: center; justify-content: center; color: #2E3440; cursor: pointer; position: relative;">
+<svg fill="none" height="17" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="17">
+<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+<path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+</svg>
+<span style="position: absolute; top: 7px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: #E64980;"></span>
+</button>
+<!-- Header User Avatar AY -->
+<div style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+<div style="width: 32px; height: 32px; border-radius: 50%; background: #2F7EDA; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;">
+            AY
+          </div>
+</div>
+</div>
+</header>
+<!-- MAIN BODY CONTENT (padding 24px 32px) -->
+<main style="padding: 24px 32px; flex: 1; background: #FFFFFF;">
+<!-- HEADER ROW -->
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+<div style="display: flex; align-items: center; gap: 12px;">
+<h1 style="font-size: 24px; font-weight: 600; color: #0B0D12; letter-spacing: -0.02em;">Inbox</h1>
+<span style="background: #EAF3FD; color: #1F63B8; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 9999px; letter-spacing: -0.01em;">0 unread</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px;">
+<!-- Outlined Pill: Mark all as read -->
+<button style="height: 34px; padding: 0 14px; border-radius: 9999px; border: 1px solid #D2D6DB; background: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: background 0.15s;">
+<svg fill="none" height="14" stroke="#2F7EDA" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="14">
+<polyline points="20 6 9 17 4 12"></polyline>
+</svg>
+            Mark all as read
+          </button>
+<!-- Icon button: ⋯ -->
+<button style="width: 34px; height: 34px; border-radius: 9999px; border: 1px solid #D2D6DB; background: #FFFFFF; color: #5F6672; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+            ⋯
+          </button>
+</div>
+</div>
+<!-- TABS ROW (bottom hairline #EEF0F3) -->
+<div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #EEF0F3; margin-bottom: 16px;">
+<!-- Underline Tabs -->
+<div style="display: flex; align-items: center; gap: 24px;"><button style="border: none; background: transparent; padding: 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; border-bottom: 2px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: inherit;">All <span style="font-size: 12px; color: #5F6672;">18</span></button><button style="border: none; background: transparent; padding: 10px 2px; font-size: 14px; font-weight: 600; color: #1F63B8; border-bottom: 2px solid #2F7EDA; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: inherit;">Unread <span style="background: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 9999px;">0</span></button><button style="border: none; background: transparent; padding: 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; border-bottom: 2px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: inherit;">Mentions <span style="font-size: 12px; color: #5F6672;">2</span></button><button style="border: none; background: transparent; padding: 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; border-bottom: 2px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: inherit;">Assigned <span style="font-size: 12px; color: #5F6672;">3</span></button></div>
+<!-- Right: Small "Group by: Date ⌄" -->
+<div style="display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: #F8F9FB; border: 1px solid #E8EAED; border-radius: 9999px; font-size: 12px; font-weight: 500; color: #2E3440; cursor: pointer;">
+<span>Group by:</span>
+<span style="font-weight: 600; color: #0B0D12;">Date</span>
+<svg fill="none" height="12" stroke="#5F6672" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="12">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</div>
+</div>
+<!-- 3-COLUMN GRID -->
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start;">
+<!-- LEFT CARD (span 2) -->
+<div style="grid-column: span 2; background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.04); overflow: hidden;"><div style="padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #EEF0F3;"><div style="display: flex; align-items: baseline; gap: 10px;"><h2 style="font-size: 15px; font-weight: 600; color: #0B0D12;">Notifications</h2><span style="font-size: 13px; font-weight: 400; color: #5F6672;">Last 14 days</span></div><button style="border: none; background: transparent; color: #5F6672; font-size: 16px; cursor: pointer; padding: 2px 6px;">⋯</button></div><div style="padding: 72px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;"><div style="width: 64px; height: 64px; border-radius: 50%; background: #EAF3FD; display: flex; align-items: center; justify-content: center; margin-bottom: 0;"><svg fill="none" height="32" stroke="#2F7EDA" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="32"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><polyline points="9 8 12 11 16 6" stroke="#2F7EDA" stroke-width="2.2"></polyline></svg></div><h3 style="font-size: 16px; font-weight: 600; color: #0B0D12; margin-top: 16px;">You’re all caught up</h3><p style="font-size: 13px; color: #5F6672; margin-top: 6px; max-width: 320px; line-height: 1.5;">New mentions, assignments and status changes will show up here.</p><button style="margin-top: 20px; padding: 8px 18px; border-radius: 9999px; border: 1px solid #D0D5DD; font-size: 13px; font-weight: 500; color: #344054; background: #FFFFFF; cursor: pointer; transition: background 0.15s;">View all notifications</button></div></div>
+<!-- RIGHT COLUMN (Stacked cards, gap 16px) -->
+<div style="display: flex; flex-direction: column; gap: 16px;">
+<!-- a) FILTER BY PROJECT CARD -->
+<div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 20px; box-shadow: 0 1px 2px rgba(16,24,40,0.04);">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+<h3 style="font-size: 14px; font-weight: 600; color: #0B0D12;">Filter by project</h3>
+<a href="#" style="font-size: 12px; font-weight: 500; color: #2F7EDA; text-decoration: none;">Clear filters</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<!-- Project 1: Platform (Checked) -->
+<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<input checked="" style="accent-color: #2F7EDA; width: 16px; height: 16px; border-radius: 4px; cursor: pointer;" type="checkbox"/>
+<div style="width: 24px; height: 24px; border-radius: 8px; background: #EAF3FD; color: #1F63B8; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                    PL
+                  </div>
+<span style="font-size: 14px; font-weight: 500; color: #0B0D12;">Platform</span>
+</div>
+<span style="font-size: 12px; font-weight: 500; color: #5F6672;">7</span>
+</label>
+<!-- Project 2: Design System (Checked) -->
+<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<input checked="" style="accent-color: #2F7EDA; width: 16px; height: 16px; border-radius: 4px; cursor: pointer;" type="checkbox"/>
+<div style="width: 24px; height: 24px; border-radius: 8px; background: #F3F0FF; color: #6741D9; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                    DS
+                  </div>
+<span style="font-size: 14px; font-weight: 500; color: #0B0D12;">Design System</span>
+</div>
+<span style="font-size: 12px; font-weight: 500; color: #5F6672;">4</span>
+</label>
+<!-- Project 3: Mobile App -->
+<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<input style="accent-color: #2F7EDA; width: 16px; height: 16px; border-radius: 4px; cursor: pointer;" type="checkbox"/>
+<div style="width: 24px; height: 24px; border-radius: 8px; background: #FFF4E6; color: #D9480F; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                    MA
+                  </div>
+<span style="font-size: 14px; font-weight: 400; color: #2E3440;">Mobile App</span>
+</div>
+<span style="font-size: 12px; font-weight: 500; color: #5F6672;">3</span>
+</label>
+<!-- Project 4: Analytics -->
+<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<input style="accent-color: #2F7EDA; width: 16px; height: 16px; border-radius: 4px; cursor: pointer;" type="checkbox"/>
+<div style="width: 24px; height: 24px; border-radius: 8px; background: #EBFBEE; color: #2B8A3E; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                    AN
+                  </div>
+<span style="font-size: 14px; font-weight: 400; color: #2E3440;">Analytics</span>
+</div>
+<span style="font-size: 12px; font-weight: 500; color: #5F6672;">2</span>
+</label>
+<!-- Project 5: Billing API -->
+<label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<input style="accent-color: #2F7EDA; width: 16px; height: 16px; border-radius: 4px; cursor: pointer;" type="checkbox"/>
+<div style="width: 24px; height: 24px; border-radius: 8px; background: #FFF0F6; color: #C2255C; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+                    BA
+                  </div>
+<span style="font-size: 14px; font-weight: 400; color: #2E3440;">Billing API</span>
+</div>
+<span style="font-size: 12px; font-weight: 500; color: #5F6672;">2</span>
+</label>
+</div>
+</div>
+<!-- b) BY TYPE CARD -->
+<div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 20px; box-shadow: 0 1px 2px rgba(16,24,40,0.04);">
+<div style="margin-bottom: 14px;">
+<h3 style="font-size: 14px; font-weight: 600; color: #0B0D12;">By type</h3>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px;">
+<!-- Assigned: 3 (#2F7EDA) -->
+<div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Assigned</span>
+<span style="font-size: 12px; font-weight: 600; color: #0B0D12;">3</span>
+</div>
+<div style="width: 100%; height: 6px; border-radius: 9999px; background: #F1F3F5; overflow: hidden;">
+<div style="width: 35%; height: 100%; background: #2F7EDA; border-radius: 9999px;"></div>
+</div>
+</div>
+<!-- Mentions: 2 (#7950F2) -->
+<div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Mentions</span>
+<span style="font-size: 12px; font-weight: 600; color: #0B0D12;">2</span>
+</div>
+<div style="width: 100%; height: 6px; border-radius: 9999px; background: #F1F3F5; overflow: hidden;">
+<div style="width: 24%; height: 100%; background: #7950F2; border-radius: 9999px;"></div>
+</div>
+</div>
+<!-- Status changes: 6 (#F76707) -->
+<div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Status changes</span>
+<span style="font-size: 12px; font-weight: 600; color: #0B0D12;">6</span>
+</div>
+<div style="width: 100%; height: 6px; border-radius: 9999px; background: #F1F3F5; overflow: hidden;">
+<div style="width: 70%; height: 100%; background: #F76707; border-radius: 9999px;"></div>
+</div>
+</div>
+<!-- Comments: 5 (#15AABF) -->
+<div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Comments</span>
+<span style="font-size: 12px; font-weight: 600; color: #0B0D12;">5</span>
+</div>
+<div style="width: 100%; height: 6px; border-radius: 9999px; background: #F1F3F5; overflow: hidden;">
+<div style="width: 58%; height: 100%; background: #15AABF; border-radius: 9999px;"></div>
+</div>
+</div>
+<!-- Unblocked: 2 (#40C057) -->
+<div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Unblocked</span>
+<span style="font-size: 12px; font-weight: 600; color: #0B0D12;">2</span>
+</div>
+<div style="width: 100%; height: 6px; border-radius: 9999px; background: #F1F3F5; overflow: hidden;">
+<div style="width: 24%; height: 100%; background: #40C057; border-radius: 9999px;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- c) NOTIFICATION SETTINGS CARD -->
+<div style="background: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 20px; box-shadow: 0 1px 2px rgba(16,24,40,0.04);">
+<div style="margin-bottom: 14px;">
+<h3 style="font-size: 14px; font-weight: 600; color: #0B0D12;">Notification settings</h3>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px;">
+<!-- Toggle 1: In-app notifications (ON) -->
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">In-app notifications</span>
+<!-- 36x20 pill toggle ON -->
+<div style="width: 36px; height: 20px; border-radius: 9999px; background: #2F7EDA; position: relative; cursor: pointer;">
+<div style="width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; position: absolute; top: 2px; right: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);"></div>
+</div>
+</div>
+<!-- Toggle 2: Email digest · daily 9:00 (ON) -->
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<div>
+<div style="font-size: 13px; font-weight: 500; color: #2E3440;">Email digest</div>
+<div style="font-size: 11px; color: #5F6672;">Daily at 9:00 AM</div>
+</div>
+<!-- 36x20 pill toggle ON -->
+<div style="width: 36px; height: 20px; border-radius: 9999px; background: #2F7EDA; position: relative; cursor: pointer;">
+<div style="width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; position: absolute; top: 2px; right: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);"></div>
+</div>
+</div>
+<!-- Toggle 3: Mute weekends (OFF) -->
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 13px; font-weight: 500; color: #2E3440;">Mute weekends</span>
+<!-- 36x20 pill toggle OFF -->
+<div style="width: 36px; height: 20px; border-radius: 9999px; background: #D2D6DB; position: relative; cursor: pointer;">
+<div style="width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; position: absolute; top: 2px; left: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);"></div>
+</div>
+</div>
+<!-- Link: Open preferences → -->
+<div style="margin-top: 4px; padding-top: 10px; border-top: 1px solid #EEF0F3;">
+<a href="#" style="font-size: 13px; font-weight: 500; color: #2F7EDA; text-decoration: none; display: flex; align-items: center; gap: 4px;">
+                  Open preferences →
+                </a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>
