@@ -233,7 +233,7 @@ function contrast(a: [number, number, number], b: [number, number, number]): num
 
 const CATEGORIES = ["blue", "orange", "violet", "green", "pink", "cyan"];
 const STATUSES = ["success", "warning", "danger"];
-const GROUNDS = ["background", "surface-raised", "surface-sunken"];
+const GROUNDS = ["background", "surface", "surface-sunken"];
 
 /** Every [words, ground] pair DESIGN.md allows. */
 const TEXT_PAIRS: [string, string][] = [
@@ -246,8 +246,6 @@ const TEXT_PAIRS: [string, string][] = [
       "destructive",
       ...CATEGORIES.map((c) => `cat-${c}-ink`),
       ...STATUSES.map((s) => `${s}-ink`),
-      "holiday-ink",
-      "leave-ink",
     ].map((words) => [words, ground]),
   ),
   ["foreground-soft", "muted"],

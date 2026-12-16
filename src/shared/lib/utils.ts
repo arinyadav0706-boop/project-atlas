@@ -10,12 +10,12 @@ const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       "font-size": [
-        { text: ["kpi", "page-title", "section", "body", "control", "label", "meta", "micro"] },
+        { text: ["page-title", "section", "body", "control", "label", "meta", "micro"] },
       ],
       // Same reason: without these, `cn("rounded-card", "rounded-none")` keeps both.
-      rounded: [{ rounded: ["badge", "chip", "control", "field", "menu", "card", "panel", "dialog"] }],
-      shadow: [{ shadow: ["card", "card-hover", "pop", "overlay"] }],
-      h: [{ h: ["topbar", "toolbar", "row-compact", "row-comfy", "col-head", "ctl-sm", "ctl-md", "ctl-lg", "ctl-xl"] }],
+      rounded: [{ rounded: ["badge", "chip", "control", "field", "menu", "card", "dialog"] }],
+      shadow: [{ shadow: ["card", "pop", "overlay"] }],
+      h: [{ h: ["toolbar", "row-comfy", "col-head", "ctl-md", "ctl-lg"] }],
       w: [{ w: ["rail", "rail-open"] }],
     },
   },

@@ -159,6 +159,52 @@ Server/Client split is correct. Watch items:
 | Route First Load JS | < 250 kB |
 | Largest Contentful Paint (app pages) | < 2.0 s |
 
+### Final pass results (2026-12-16)
+
+Measured after all 28 Stitch screens shipped (module 24), on a production
+build (`next build --webpack`, `next start`) against the local screenshot
+database (7,302 issues, 3,602 in VERUS Web Platform, 150 users), signed in as
+an org admin, Chromium at 1440×900. The database is on the same machine, so
+these are the app's own cost with no network between it and Postgres; on
+Vercel add the region round trips and cold starts (PERF-1, PERF-7).
+
+**LCP — within budget everywhere.** Median of three cold loads after one
+warm-up: Home 180 ms, Projects 172, Issues 52, Board 216, issue page 72,
+Inbox 164, Dashboards 48, admin Users 52, Developer 500. Single loads of the
+other screens were 44–372 ms.
+
+**First Load JS — over budget on every signed-in page (PERF-16).** Gzip bytes
+the browser downloads on a cold load, including the route chunks Next
+prefetches for links in view (a few kB):
+
+| Page | kB | Page | kB |
+|---|---|---|---|
+| Sign in | 195 | Issues (project) | 388 |
+| My team | 285 | Issue page | 373 |
+| Inbox | 285 | Calendar | 394 |
+| Workload | 287 | Timeline | 396 |
+| Admin sections | 284–308 | Settings, Automations | 398 |
+| Profile | 291 | Board | 402 |
+| Home | 292 | Backlog | 412 |
+| Timesheets | 296 | Reports (with ECharts, lazy) | 620 |
+| Developer | 297 | | |
+| Issues workspace | 312 | | |
+| Projects | 314 | | |
+| Dashboards | 322 | | |
+
+Sign in already needs 195 kB (react-dom and the Next client chunk are
+126 kB of it); the signed-in shell adds about 85 kB and the project tabs
+another 100 kB or so. No cheap change reaches 250 kB, so the budget and the
+options are in PERF-16.
+
+**List API P95 — within budget.** 30 sequential requests each after three
+warm-ups: project issues 24 ms, all issues 19, notifications 9, search
+(`q=login`) 97, admin users 4, audit log 7.
+
+**Bounded reads.** 130 repository `findMany` calls have no `take`. Most are
+bounded by an id list, a single issue or a capped setting; the ones that grow
+with the data are listed in PERF-17.
+
 ## Future-proofing flags (plan, don't build yet)
 
 - **Search** — no full-text index exists. The Search module needs Postgres

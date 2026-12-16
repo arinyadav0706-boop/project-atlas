@@ -22,11 +22,9 @@ const config: Config = {
         surface: token("surface"),
         canvas: token("canvas"),
         "surface-sunken": token("surface-sunken"),
-        "surface-raised": token("surface-raised"),
-        glass: token("glass"),
         foreground: { DEFAULT: token("foreground"), soft: token("foreground-soft") },
         muted: { DEFAULT: token("muted"), foreground: token("muted-foreground") },
-        popover: { DEFAULT: token("popover"), foreground: token("popover-foreground") },
+        popover: token("popover"),
         border: token("border"),
         "border-subtle": token("border-subtle"),
         "border-strong": token("border-strong"),
@@ -70,10 +68,6 @@ const config: Config = {
         "chip-ink": token("chip-ink"),
         "danger-text": token("danger-text"),
         "toast-success": token("toast-success"),
-        info: token("info"),
-        // Timesheets (37_timesheets §5.6).
-        holiday: { DEFAULT: token("holiday"), ink: token("holiday-ink") },
-        "leave-ink": token("leave-ink"),
         cat: {
           blue: trio("cat-blue"),
           orange: trio("cat-orange"),
@@ -116,14 +110,9 @@ const config: Config = {
         // Older names that pages already use. Tailwind's own md, lg, xl and 2xl
         // keep their standard sizes, because the Stitch code relies on them.
         chip: "6px",
-        panel: "14px",
       },
       // Nothing below 11px. `micro` is for table headers, pills and counts.
       fontSize: {
-        kpi: [
-          "28px",
-          { lineHeight: "34px", fontWeight: "600", letterSpacing: "-0.02em" },
-        ],
         "page-title": [
           "22px",
           { lineHeight: "28px", fontWeight: "600", letterSpacing: "-0.015em" },
@@ -139,15 +128,11 @@ const config: Config = {
         micro: ["11px", { lineHeight: "15px" }],
       },
       height: {
-        topbar: "56px",
         toolbar: "48px",
-        "row-compact": "36px",
         "row-comfy": "44px",
         "col-head": "40px",
-        "ctl-sm": "24px",
         "ctl-md": "28px",
         "ctl-lg": "32px",
-        "ctl-xl": "36px",
       },
       width: {
         rail: "64px",
@@ -158,7 +143,6 @@ const config: Config = {
       },
       boxShadow: {
         card: "0 1px 2px rgb(16 24 40 / 0.04)",
-        "card-hover": "0 4px 12px rgb(16 24 40 / 0.06)",
         pop: "0 8px 24px rgb(16 24 40 / 0.10)",
         overlay: "0 20px 48px rgb(11 13 18 / 0.18)",
       },

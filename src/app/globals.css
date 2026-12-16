@@ -12,9 +12,7 @@
   --background: 0 0% 100%; /* #FFFFFF */
   --surface: 0 0% 100%; /* #FFFFFF */
   --canvas: 0 0% 100%; /* #FFFFFF */
-  --surface-raised: 0 0% 100%; /* #FFFFFF */
   --popover: 0 0% 100%; /* #FFFFFF */
-  --glass: 0 0% 100%; /* #FFFFFF */
   --surface-sunken: 210 16.7% 97.6%; /* #F8F9FA */
   --muted: 210 16.7% 95.3%; /* #F1F3F5 */
 
@@ -22,7 +20,6 @@
   --foreground: 222.9 24.1% 5.7%; /* #0B0D12 */
   --foreground-soft: 220 16.4% 21.6%; /* #2E3440 */
   --muted-foreground: 217.9 9.1% 41%; /* #5F6672 */
-  --popover-foreground: 222.9 24.1% 5.7%; /* #0B0D12 */
 
   /* Lines. `line` and `input` are older names for `border`, kept for the pages
      that use them. */
@@ -42,7 +39,6 @@
   --primary-ink: 213.3 71.2% 42.2%; /* #1F63B8 */
   --brand: 212.3 69.8% 52%; /* #2F7EDA */
   --focus-ring: 212.3 69.8% 52%; /* #2F7EDA */
-  --info: 212.3 69.8% 52%; /* #2F7EDA */
   --action-from: 213.6 65.9% 49.4%; /* #2B74D1 */
   --action-to: 215 69.6% 42.5%; /* #2160B8 */
 
@@ -91,9 +87,6 @@
   --danger-line: 0.0 100.0% 89.4%; /* #FFC9C9 */
   --destructive: 0 65.4% 47.6%; /* #C92A2A */
   --destructive-foreground: 0 0% 100%; /* #FFFFFF */
-  --holiday: 255.2 86.2% 63.1%; /* #7950F2 */
-  --holiday-ink: 255 66.7% 55.3%; /* #6741D9 */
-  --leave-ink: 132.9 52.5% 31.4%; /* #267A38 */
 
   /* Categories: charts, issue types, icon tiles, project chips. */
   --cat-blue: 212.3 69.8% 52%; /* #2F7EDA */
@@ -150,9 +143,7 @@
   --background: 222.9 14.9% 9.2%; /* #14161B */
   --surface: 222.9 14.9% 9.2%; /* #14161B */
   --canvas: 220 16.7% 7.1%; /* #0F1115 */
-  --surface-raised: 222 15.2% 12.9%; /* #1C1F26 */
   --popover: 222 15.2% 12.9%; /* #1C1F26 */
-  --glass: 222.9 14.9% 9.2%; /* #14161B */
   --surface-sunken: 222.9 17.9% 7.6%; /* #101217 */
   --muted: 220 16.2% 14.5%; /* #1F232B */
 
@@ -160,7 +151,6 @@
   --foreground: 220 18.7% 93.7%; /* #ECEEF2 */
   --foreground-soft: 221.5 13.7% 81.4%; /* #C9CDD6 */
   --muted-foreground: 221.1 10.5% 64.5%; /* #9BA1AE */
-  --popover-foreground: 220 18.7% 93.7%; /* #ECEEF2 */
 
   /* Lines */
   --border: 221.5 14.3% 17.8%; /* #272B34 */
@@ -178,7 +168,6 @@
   --primary-ink: 213.3 81.8% 72%; /* #7DB1F2 */
   --brand: 213 75.1% 60.6%; /* #4F93E6 */
   --focus-ring: 213 75.1% 60.6%; /* #4F93E6 */
-  --info: 213 75.1% 60.6%; /* #4F93E6 */
   --action-from: 213.6 65.9% 49.4%; /* #2B74D1 */
   --action-to: 215 69.6% 42.5%; /* #2160B8 */
 
@@ -218,9 +207,6 @@
   --danger-line: 0.0 36.3% 26.5%; /* #5C2B2B */
   --destructive: 0 79.8% 74.7%; /* #F28B8B */
   --destructive-foreground: 220 16.7% 7.1%; /* #0F1115 */
-  --holiday: 255.3 93% 72%; /* #9775FA */
-  --holiday-ink: 255.7 86.8% 79.2%; /* #B49CF8 */
-  --leave-ink: 131.2 47.1% 60%; /* #69C97B */
 
   /* Categories */
   --cat-blue: 213 75.1% 60.6%; /* #4F93E6 */
