@@ -228,5 +228,7 @@
  "expand_less",
  "fork_right",
  "merge",
- "visibility_off:fill=1"
+ "visibility_off:fill=1",
+ "key",
+ "webhook"
 ]

@@ -34,6 +34,7 @@ export function PillPagination({
   pageSize: number;
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
+  /** Empty for a fixed page size: no per-page control (Stitch 26f). */
   sizes?: number[];
   /** 19/19b draw an SVG chevron on the per-page control, 20 a small "▾". */
   caret?: "chevron" | "glyph";
@@ -90,7 +91,8 @@ export function PillPagination({
           </button>
         </div>
         {/* A native select under Stitch's own pill, so the choice keeps the
-            platform's keyboard and screen-reader behaviour. */}
+            platform's keyboard and screen-reader behaviour. 26f draws none. */}
+        {sizes.length > 0 && (
         <span className="relative inline-flex items-center">
           <select
             aria-label={`${noun} per page`}
@@ -124,6 +126,7 @@ export function PillPagination({
             </span>
           )}
         </span>
+        )}
       </div>
     </nav>
   );

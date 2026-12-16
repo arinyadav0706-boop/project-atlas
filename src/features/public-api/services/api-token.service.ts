@@ -12,6 +12,7 @@ import {
 import {
   API_SCOPES,
   type ApiScope,
+  MAX_TOKENS_PER_USER,
   type ApiTokenDto,
   type CreatedApiTokenDto,
 } from "@/features/public-api/types/public-api.types";
@@ -19,8 +20,8 @@ import {
 // Personal access tokens: minting, listing, revoking, and the authentication
 // path itself (ADR-0052 §2-§3).
 
-/** Beyond this a person is not managing tokens, they are leaking them. */
-export const MAX_TOKENS_PER_USER = 20;
+// The caps live with the types so the Developer page can show them (ADR-0082).
+export { MAX_TOKENS_PER_USER };
 
 /**
  * How stale `lastUsedAt` may get.

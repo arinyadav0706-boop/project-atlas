@@ -16,6 +16,7 @@ import {
   nextAttemptAfter,
 } from "@/features/public-api/lib/backoff";
 import {
+  MAX_WEBHOOKS_PER_ORG,
   WEBHOOK_EVENTS,
   type WebhookDeliveryDto,
   type WebhookDto,
@@ -24,8 +25,8 @@ import {
 
 // Webhook administration and delivery (ADR-0052 §7-§9).
 
-/** Enough for real integrations, few enough that one event is not a fan-out. */
-export const MAX_WEBHOOKS_PER_ORG = 10;
+// The cap lives with the types so the Developer page can show it (ADR-0082).
+export { MAX_WEBHOOKS_PER_ORG };
 /** One tick will not attempt more than this, however far behind it is. */
 const MAX_PER_TICK = 100;
 /** A customer's slow endpoint must not hold our request open. */

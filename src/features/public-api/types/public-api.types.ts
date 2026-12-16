@@ -20,6 +20,12 @@ export const API_SCOPES = [
 
 export type ApiScope = (typeof API_SCOPES)[number];
 
+/** Beyond this a person is not managing tokens, they are leaking them. */
+export const MAX_TOKENS_PER_USER = 20;
+
+/** Enough for real integrations, few enough that one event is not a fan-out. */
+export const MAX_WEBHOOKS_PER_ORG = 10;
+
 export const SCOPE_DESCRIPTION: Record<ApiScope, string> = {
   "projects:read": "Read projects and their members",
   "issues:read": "Read issues and comments",
