@@ -85,3 +85,4 @@ place — supersede it with a new numbered ADR that links back.
 | [0076](0076-inbox-stitch-04.md) | The Stitch 04 Inbox: issueId/projectId on notifications (migration), filters and summary (amends 10_notifications) | Accepted |
 | [0077](0077-command-palette-stitch-03.md) | The Stitch 03 command palette: richer results, people search, recent, counts (amends 12_search) | Accepted |
 | [0078](0078-project-settings-stitch-22.md) | The Stitch 22 Project settings: one URL per section, old link kept (amends 03_projects, 17, 18, 24, 30) | Accepted |
+| [0079](0079-automations-recurring-stitch-23.md) | The Stitch 23 Automations and Recurring work: issueId on runs, a deactivated assignee fails the occurrence (amends 31_automations, 32_recurring) | Accepted |

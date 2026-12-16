@@ -4225,6 +4225,8 @@ components:
             Why the last firing failed (BR-13). The occurrence fails, the reason
             is recorded, and the schedule still advances — a stuck recurrence
             silently producing nothing is worse than a gap.
+            A deactivated assignee is one such reason ("{name} is deactivated
+            and can't be assigned.", ADR-0079); `lastRunAt` is when it failed.
         summary:
           type: string
           description: The schedule as a sentence ("Every Monday at 09:00"), resolved server-side.
@@ -4424,7 +4426,7 @@ components:
 
     AutomationRun:
       type: object
-      required: [id, ruleId, ruleName, issueKey, outcome, detail, durationMs, createdAt]
+      required: [id, ruleId, ruleName, issueKey, issueId, outcome, detail, durationMs, createdAt]
       description: One evaluation. Written for every rule the trigger matched (BR-5).
       properties:
         id: { type: string }
@@ -4433,6 +4435,13 @@ components:
         issueKey:
           type: string
           nullable: true
+        issueId:
+          type: string
+          nullable: true
+          description: >
+            The issue the run evaluated, for linking. Null when there was none
+            or it has since been deleted (the key is still given), so a log
+            row never links to a 404 (ADR-0079).
         outcome:
           type: string
           enum: [SUCCESS, SKIPPED, FAILED]

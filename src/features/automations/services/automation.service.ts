@@ -91,6 +91,7 @@ function toRunDto(row: {
   durationMs: number;
   createdAt: Date;
   issueKey: string | null;
+  issueId: string | null;
   rule: { name: string };
 }): AutomationRunDto {
   return {
@@ -98,6 +99,7 @@ function toRunDto(row: {
     ruleId: row.ruleId,
     ruleName: row.rule.name,
     issueKey: row.issueKey,
+    issueId: row.issueId,
     outcome: row.outcome as AutomationRunOutcomeDto,
     detail: row.detail,
     durationMs: row.durationMs,
@@ -131,6 +133,12 @@ export const AutomationService = {
       };
     });
     return { rules, canManage: canManageProject(role) };
+  },
+
+  /** How many rules the project has, for the settings nav (ADR-0079). */
+  async count(actor: Actor, projectId: string): Promise<number> {
+    await resolve(projectId, actor);
+    return AutomationRepository.countForProject(projectId);
   },
 
   async runLog(

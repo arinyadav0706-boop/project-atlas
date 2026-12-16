@@ -37,6 +37,9 @@ import { addDays } from "@/shared/lib/day";
 // (permission engine, ADR-0024). Business rules from
 // docs/02_Modules/32_recurring.md.
 
+/** The BR-13 reason for a deactivated assignee; the list prefixes "Couldn't create the issue — ". */
+export const deactivated = (name: string) => `${name} is deactivated and can't be assigned.`;
+
 /** One tick will not fire more than this, however far behind it is. */
 const MAX_PER_TICK = 200;
 
@@ -92,7 +95,7 @@ function toDto(
     description: row.description,
     type: row.type,
     priority: row.priority,
-    assignee: row.assignee,
+    assignee: row.assignee ? { id: row.assignee.id, name: row.assignee.name } : null,
     reporter: row.reporter,
     dueInDays: row.dueInDays,
     nextRunAt: row.nextRunAt ? row.nextRunAt.toISOString() : null,
@@ -126,6 +129,12 @@ export const RecurrenceService = {
       items: rows.map((row) => toDto(row, recent.get(row.id) ?? [])),
       canManage: canManageProject(role),
     };
+  },
+
+  /** How many schedules the project has, for the settings nav (ADR-0079). */
+  async count(actor: Actor, projectId: string): Promise<number> {
+    await resolve(projectId, actor);
+    return RecurrenceRepository.countForProject(projectId);
   },
 
   async create(
@@ -340,6 +349,10 @@ export const RecurrenceService = {
       if (!assignee) {
         throw new ValidationError("The assignee has to be a member of this project.");
       }
+      // Deactivating someone keeps their memberships, so membership alone
+      // would let a schedule keep handing work to an account nobody reads.
+      const inactive = await RecurrenceRepository.inactiveUserName(assigneeId);
+      if (inactive !== null) throw new ValidationError(deactivated(inactive));
     }
   },
 
@@ -430,6 +443,13 @@ export const RecurrenceService = {
         await RecurrenceRepository.recordRun(row.id, now, { counted: false });
         return { created: null, reason: "skipped, the last one is still open" };
       }
+    }
+
+    // BR-13 (ADR-0079): checked here, not only on save, because the person
+    // can be deactivated after the schedule was set up — and IssueService
+    // checks membership, which deactivation leaves in place.
+    if (row.assignee && !row.assignee.isActive) {
+      throw new Error(deactivated(row.assignee.name));
     }
 
     // BR-7: through the service, so required custom fields, assignee

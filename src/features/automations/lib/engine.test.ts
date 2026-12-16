@@ -5,6 +5,8 @@ import {
   describeRule,
   isConditionUsable,
   planRun,
+  ruleSentence,
+  ruleSentenceText,
   type AutomationEvent,
   type AutomationIssueFacts,
 } from "./engine";
@@ -317,5 +319,52 @@ describe("several rules on one event", () => {
       const plan = planRun(event({ trigger: t }), [rule({ trigger: t })]);
       expect(plan[0]!.decision).toBe("RUN");
     }
+  });
+});
+
+describe("ruleSentence (Stitch 23)", () => {
+  const names = { users: { u1: "Rahul Mehta", u2: "Priya Sharma" } };
+
+  it("writes Stitch's sentence with a pill on each clause", () => {
+    const parts = ruleSentence(
+      {
+        trigger: "PRIORITY_CHANGED",
+        conditions: [
+          { kind: "TYPE_IS", types: ["BUG"] },
+          { kind: "PRIORITY_IS", priorities: ["HIGHEST"] },
+        ],
+        actions: [
+          { kind: "ADD_COMMENT", body: "Look at this today." },
+          { kind: "NOTIFY", target: "USER", userId: "u1" },
+        ],
+      },
+      names,
+    );
+    expect(parts).toEqual([
+      { pill: "When", text: "priority changes," },
+      { pill: "If", text: "type is bug" },
+      { pill: null, text: "and priority is highest," },
+      { pill: "Then", text: "post a comment," },
+      { pill: null, text: "then notify Rahul Mehta." },
+    ]);
+    expect(ruleSentenceText(parts)).toBe(
+      "When priority changes, if type is bug and priority is highest, then post a comment, then notify Rahul Mehta.",
+    );
+  });
+
+  it("goes straight from When to Then with no conditions", () => {
+    const parts = ruleSentence(
+      { trigger: "ISSUE_CREATED", conditions: [], actions: [{ kind: "ASSIGN", userId: "u2" }] },
+      names,
+    );
+    expect(parts).toEqual([
+      { pill: "When", text: "an issue is created," },
+      { pill: "Then", text: "assign it to Priya Sharma." },
+    ]);
+  });
+
+  it("says when there are no actions yet", () => {
+    const parts = ruleSentence({ trigger: "STATUS_CHANGED", conditions: [], actions: [] });
+    expect(ruleSentenceText(parts)).toBe("When status changes, then (no actions yet).");
   });
 });

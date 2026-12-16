@@ -155,3 +155,79 @@ export function PillSelect({
     </span>
   );
 }
+
+// ── Stitch 23 (Automations, Recurring work; ADR-0079) ──────────────────────
+
+/** "Run log": a 34px white pill with a #E8EAED edge. */
+export const SECONDARY_BUTTON =
+  "inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8EAED] bg-surface px-3.5 text-[13px] font-medium text-[#2E3440] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:border-border dark:text-foreground dark:hover:bg-muted";
+
+/** A dialog's Cancel: borderless, #2E3440. */
+export const GHOST_BUTTON =
+  "inline-flex h-9 shrink-0 items-center justify-center rounded-full px-4 text-[13px] font-medium text-[#2E3440] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:text-foreground dark:hover:bg-muted";
+
+/** "+ Add condition": Stitch's #2F7EDA words at the passing #1C6EC9. */
+export const LINK_BUTTON =
+  "self-start rounded py-0.5 text-xs font-semibold text-[#1C6EC9] transition-colors hover:text-[#1F63B8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:text-[#5F6672] disabled:no-underline dark:text-primary-ink dark:disabled:text-muted-foreground";
+
+/** 23b/23e: the 880px dialog, radius 28, 28px in. */
+export const WIDE_DIALOG =
+  "max-h-[92vh] w-[min(880px,94vw)] max-w-none overflow-y-auto rounded-[28px] border-0 bg-surface p-7 shadow-[0_24px_64px_rgba(11,13,18,0.22),0_4px_16px_rgba(11,13,18,0.08)]";
+
+/** A small confirm dialog in the same shape. */
+export const SMALL_DIALOG =
+  "w-[min(440px,94vw)] rounded-[28px] border-0 bg-surface p-6 shadow-[0_24px_48px_rgba(16,24,40,0.16)]";
+
+/** A 34–36px field with a #E8EAED edge (23b/23e draw them square-ish, radius 8–10). */
+export const FIELD =
+  "h-[34px] rounded-lg border border-[#E8EAED] bg-surface px-2.5 text-[13px] text-[#0B0D12] placeholder:text-[#5F6672] focus-visible:border-[#2F7EDA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground";
+
+/**
+ * Enter motion: fade and rise 8px on Stitch's ease-out. Off under
+ * prefers-reduced-motion (`motion-safe`), so nothing staggers or slides.
+ */
+export const RISE =
+  "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-backwards motion-safe:duration-300 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]";
+
+/** The delay for the nth item of a staggered list (cards 60ms, rows 30ms). */
+export const stagger = (index: number, stepMs: number): React.CSSProperties => ({
+  animationDelay: `${Math.min(index, 12) * stepMs}ms`,
+});
+
+/** A row that dims to 60% when off, over 200ms. */
+export const DIMMABLE = "transition-opacity duration-200 motion-reduce:transition-none";
+
+export type PillTone = "green" | "grey" | "coral";
+
+const TONE: Record<PillTone, string> = {
+  green: "bg-[#E7F5EE] text-[#16794B] dark:bg-success-tint dark:text-success-ink",
+  grey: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground",
+  // #C2413F is 4.49:1 on #FDEDEC; #C1403E is the nearest that passes.
+  coral: "bg-[#FDEDEC] text-[#C1403E] dark:bg-danger-tint dark:text-danger-text",
+};
+
+/** Ran / Skipped / Failed / Paused / Last run failed: 11px/600 on a tint. */
+export function TonePill({
+  tone,
+  children,
+  className,
+}: {
+  tone: PillTone;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-block whitespace-nowrap rounded-full px-2.5 py-[3px] text-[11px] font-semibold",
+        TONE[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Stitch's 36×20 switch: #2F7EDA on (4.1:1 against the card), the 3:1 control-off track off. */
+export const SWITCH_ON = "bg-[#2F7EDA] dark:bg-brand";

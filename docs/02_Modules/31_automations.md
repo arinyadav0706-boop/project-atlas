@@ -91,6 +91,8 @@ model AutomationRun {
 | `DELETE` | `/api/projects/{id}/automations/{ruleId}` | Soft-delete. |
 | `GET` | `/api/projects/{id}/automations/runs` | The run log, newest first, optionally by rule. |
 
+A run carries `issueKey` and `issueId`. `issueId` is null when the issue has since been deleted, so the log never links to a 404 (ADR-0079).
+
 ## 5. Triggers, conditions and actions
 
 **Triggers** — `ISSUE_CREATED`, `STATUS_CHANGED`, `ASSIGNEE_CHANGED`,
@@ -120,15 +122,28 @@ scheduler and are future scope.
 
 ## 6. UI
 
-Project settings → **Automations**.
+Project settings → **Automations** (`/projects/{id}/settings/automations`), drawn as Stitch 23–23g (ADR-0079).
 
-- **Rule list** — name, a one-line plain-English summary ("When status changes →
-  if type is Bug → assign to Priya"), an enable switch, last run outcome and
-  when.
-- **Builder** — three stacked sections, **When / If / Then**, matching the shape
-  the other tools use. Conditions and actions add and remove inline.
-- **Run log** — newest first, colour-coded by outcome, each row one sentence.
-  Reachable by anyone who can see the project (BR-9).
+- **Rule list (23):**
+  - The header shows "N of 20 rules".
+  - Each row has an enable switch, the name, and the rule as a sentence with When / If / Then pills ("When status changes, If type is bug, Then assign it to Priya").
+  - Each row shows the last outcome pill (Ran / Skipped / Failed) and when it ran, with edit and delete.
+  - A turned-off rule is dimmed.
+  - A caption under the list says changes a rule makes never trigger another rule (BR-2).
+- **Builder (23b):**
+  - When, If and Then are stacked cards joined by a connector, in that order, matching the shape the other tools use.
+  - Counters show "N of 10 conditions" and "N of 5 actions".
+  - Condition values are removable chips with an add picker.
+  - An "In plain words" card shows the sentence live.
+  - The footer names what's missing ("Choose who to notify.") and keeps Save disabled until the rule is complete.
+- **Run log (23c):**
+  - It replaces the card, with a link back.
+  - It lists the latest 100 runs, newest first, in pages of 25, with a filter by rule.
+  - Each row shows the outcome, the rule, the issue key (a link while the issue exists), the sentence and when.
+  - A failed row expands to the full sentence and, for a lead, Edit rule.
+  - Anyone who can see the project can open it (BR-9).
+- **Read-only (23f):** a member or viewer sees the settings banner and disabled switches, with no New rule, edit or delete.
+- **Empty (23g):** "Let the project do its own admin" with an example sentence.
 
 ## 7. Acceptance Criteria
 

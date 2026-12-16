@@ -265,6 +265,63 @@ export function describeRule(
   return `${when}${ifs}${thens}`;
 }
 
+/** One run of text in a rule's sentence, led by a When / If / Then pill or not. */
+export interface SentencePart {
+  pill: "When" | "If" | "Then" | null;
+  text: string;
+}
+
+/**
+ * The rule as Stitch 23 writes it: "[When] priority changes, [If] type is bug
+ * and priority is highest, [Then] post a comment, then notify Rahul."
+ *
+ * Parts rather than a string so the pills can be drawn, and so each part stays
+ * unbroken when the sentence wraps. Same words as `describeRule`.
+ */
+export function ruleSentence(
+  rule: {
+    trigger: AutomationTriggerDto;
+    conditions: AutomationCondition[];
+    actions: AutomationAction[];
+  },
+  names: NameBook = {},
+): SentencePart[] {
+  const parts: SentencePart[] = [{ pill: "When", text: TRIGGER_TEXT[rule.trigger] }];
+  rule.conditions.forEach((c, i) =>
+    parts.push({
+      pill: i === 0 ? "If" : null,
+      text: `${i === 0 ? "" : "and "}${describeCondition(c, names)}`,
+    }),
+  );
+  if (rule.actions.length === 0) {
+    parts.push({ pill: "Then", text: "(no actions yet)" });
+  } else {
+    rule.actions.forEach((a, i) =>
+      parts.push({
+        pill: i === 0 ? "Then" : null,
+        text: `${i === 0 ? "" : "then "}${describeAction(a, names)}`,
+      }),
+    );
+  }
+  // A comma closes each clause and sits between actions ("post a comment,
+  // then notify"), but not between conditions ("type is bug and priority is
+  // highest"). The sentence ends with a full stop.
+  const firstAction = parts.length - Math.max(rule.actions.length, 1);
+  return parts.map((part, i) => {
+    const last = i === parts.length - 1;
+    const comma = !last && (parts[i + 1]!.pill !== null || i >= firstAction);
+    return { ...part, text: `${part.text}${last ? "." : comma ? "," : ""}` };
+  });
+}
+
+/** The same sentence flattened, for the "In plain words" card and labels. */
+export function ruleSentenceText(parts: SentencePart[]): string {
+  const text = parts
+    .map((p, i) => (p.pill === null || i === 0 ? p.text : `${p.pill.toLowerCase()} ${p.text}`))
+    .join(" ");
+  return `When ${text}`;
+}
+
 function list(values: string[], options: { lower?: boolean } = {}): string {
   const pretty =
     options.lower === false ? values : values.map((v) => v.toLowerCase().replace(/_/g, " "));

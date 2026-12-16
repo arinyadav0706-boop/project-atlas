@@ -597,3 +597,49 @@ describe("a stored document that no longer parses (BR-6)", () => {
     expect(after.priority).toBe("LOW");
   });
 });
+
+// ADR-0079: the run log links its issue, and never to one that's gone.
+describe("the run log's issue link (Stitch 23c)", () => {
+  const escalate = {
+    name: "Escalate",
+    trigger: "ISSUE_CREATED" as const,
+    enabled: true,
+    conditions: [],
+    actions: [{ kind: "SET_PRIORITY" as const, priority: "HIGHEST" as const }],
+  };
+
+  it("carries the issue id on each run and on the rule's last run", async () => {
+    const s = await seed("ay");
+    await AutomationService.create(s.leadActor, s.project.id, escalate);
+    const created = await newIssue(s);
+
+    const runs = await AutomationService.runLog(s.memberActor, s.project.id, { take: 100 });
+    expect(runs[0]!.issueId).toBe(created.id);
+    expect(runs[0]!.issueKey).toBe(created.key);
+
+    const list = await AutomationService.list(s.memberActor, s.project.id);
+    expect(list.rules[0]!.lastRun?.issueId).toBe(created.id);
+  });
+
+  it("keeps the key but drops the id once the issue is deleted", async () => {
+    const s = await seed("az");
+    await AutomationService.create(s.leadActor, s.project.id, escalate);
+    const created = await newIssue(s);
+    await IssueService.delete(s.leadActor, created.id);
+
+    const runs = await AutomationService.runLog(s.leadActor, s.project.id, { take: 100 });
+    expect(runs[0]!.issueKey).toBe(created.key);
+    expect(runs[0]!.issueId).toBeNull();
+
+    const list = await AutomationService.list(s.leadActor, s.project.id);
+    expect(list.rules[0]!.lastRun?.issueKey).toBe(created.key);
+    expect(list.rules[0]!.lastRun?.issueId).toBeNull();
+  });
+
+  it("counts the project's rules for the settings nav, for anyone who can see it", async () => {
+    const s = await seed("ba");
+    await AutomationService.create(s.leadActor, s.project.id, escalate);
+    await AutomationService.create(s.leadActor, s.project.id, { ...escalate, name: "Two" });
+    expect(await AutomationService.count(s.viewerActor, s.project.id)).toBe(2);
+  });
+});

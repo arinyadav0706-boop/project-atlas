@@ -34,7 +34,7 @@ const recurrenceSelect = {
   endsOn: true,
   maxOccurrences: true,
   lastError: true,
-  assignee: { select: { id: true, name: true } },
+  assignee: { select: { id: true, name: true, isActive: true } },
   reporter: { select: { id: true, name: true } },
 } as const;
 
@@ -224,6 +224,15 @@ export const RecurrenceRepository = {
       select: { id: true },
     });
     return user !== null;
+  },
+
+  /** The person's name if they exist but are deactivated, else null (ADR-0079). */
+  async inactiveUserName(userId: string): Promise<string | null> {
+    const user = await prisma.user.findFirst({
+      where: { id: userId, deletedAt: null, isActive: false },
+      select: { name: true },
+    });
+    return user?.name ?? null;
   },
 
   /** Tag a freshly created issue as this recurrence's work (§9). */

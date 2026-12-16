@@ -36,7 +36,7 @@ schedules, holiday pauses.
 | BR-10 | The **time zone lives on the recurrence** (IANA). "Every Monday at 9" has no meaning without one, and a global default would put half a 500-person org's standup on Sunday night. |
 | BR-11 | A recurrence ends on a date, after a count of occurrences, or never. On ending it is marked inactive rather than deleted — the issues it produced keep their back-pointer. |
 | BR-12 | Administered by **LEAD** on the project, or an org ADMIN (ADR-0024), server-side. Anyone who can see the project can see the recurrences and what they produced. |
-| BR-13 | A recurrence whose template no longer builds a legal issue (a deleted assignee, a required custom field added later) **fails that occurrence, records why, and still advances** — a permanently stuck schedule that silently produces nothing is worse than a gap. |
+| BR-13 | A recurrence whose template no longer builds a legal issue (a deleted or **deactivated** assignee, a required custom field added later) **fails that occurrence, records why, and still advances** — a permanently stuck schedule that silently produces nothing is worse than a gap. A deactivated assignee is recorded as "{name} is deactivated and can't be assigned.", and saving a schedule with one is refused (ADR-0079). |
 | BR-14 | Soft-deleting a recurrence stops it immediately. Issues it already created are untouched and keep pointing at it. |
 
 ## 3. Database
@@ -118,6 +118,8 @@ Plus `Issue.recurrenceId String?` with an index — the back-pointer that makes
 | `DELETE` | `/api/projects/{id}/recurrences/{recurrenceId}` | Soft-delete. |
 | `POST` | `/api/scheduler/tick` | Run everything due. Secret-guarded; idempotent (BR-5). |
 
+The list reads the created count from `occurrences`, a failure from `lastError` with `lastRunAt`, and the latest issues from `recentIssues` (at most 5 per schedule, one query). No other fields are needed (ADR-0079).
+
 ## 5. The scheduler
 
 One endpoint, called by whatever the host provides — Vercel Cron, a Kubernetes
@@ -130,14 +132,25 @@ query on `nextRunAt`).
 
 ## 6. UI
 
-Project settings → **Recurring work**, beside Automations.
+Project settings → **Recurring work** (`/projects/{id}/settings/recurring`), drawn as Stitch 23d–23g (ADR-0079).
 
-- **List** — name, a plain-English schedule ("Every Monday at 09:00 · Europe/London"),
-  next run, how many it has created, a pause switch.
-- **Builder** — flavour, frequency, the fields to stamp out, and an end
-  condition. Shows the next three dates it would fire, because a schedule you
-  cannot preview is a schedule you find out about on Monday.
-- **Repeat this…** on an issue — prefills a template from that issue (BR-2).
+- **List (23d):**
+  - The header shows "N of 25 schedules".
+  - Each row shows the name and the schedule as a sentence.
+  - **Next run** comes first, because a stale next run is the only symptom of a stopped scheduler (REC-4).
+  - The row shows "N issues" created and the latest three issue keys as links.
+  - It has a pause switch, edit and delete.
+  - A failed last run shows a coral "Last run failed" pill and "Couldn't create the issue — {reason}".
+  - A paused row is dimmed and shows "Paused" in place of the next run.
+  - A footer gives the time zone, and says missed runs are not created later (BR-4).
+- **Builder (23e):**
+  - **Schedule** covers the flavour, the frequency × interval, weekdays, day of month, start, time, time zone and the skip toggles.
+  - **The issue it creates** covers the title, description, type, priority, assignee and due-in days.
+  - **Stop after** has Never, On a date and After a number. A date and a count can both be set (BR-11).
+  - A summary card on the right shows the sentence and the next three runs, computed with the scheduler's own function.
+- **Read-only (23f):** a member or viewer sees the banner and disabled switches, with no New schedule, edit or delete.
+- **Empty (23g):** "Stop re-typing the same ticket".
+- **Repeat this…** on an issue prefills a template from that issue (BR-2), in the same dialog.
 
 ## 7. Acceptance Criteria
 

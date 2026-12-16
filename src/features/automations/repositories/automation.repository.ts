@@ -175,18 +175,28 @@ export const AutomationRepository = {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: options.take,
     });
-    const keys = await this.issueKeys(runs.map((r) => r.issueId));
-    return runs.map((r) => ({ ...r, issueKey: (r.issueId && keys.get(r.issueId)) ?? null }));
+    const issues = await this.issueKeys(runs.map((r) => r.issueId));
+    return runs.map((r) => {
+      const issue = r.issueId ? issues.get(r.issueId) : undefined;
+      return {
+        ...r,
+        issueKey: issue?.key ?? null,
+        // The key outlives a deleted issue; the link must not (ADR-0079).
+        issueId: issue && !issue.deleted ? r.issueId : null,
+      };
+    });
   },
 
-  async issueKeys(ids: (string | null)[]): Promise<Map<string, string>> {
+  async issueKeys(
+    ids: (string | null)[],
+  ): Promise<Map<string, { key: string; deleted: boolean }>> {
     const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
     if (wanted.length === 0) return new Map();
     const rows = await prisma.issue.findMany({
       where: { id: { in: wanted } },
-      select: { id: true, key: true },
+      select: { id: true, key: true, deletedAt: true },
     });
-    return new Map(rows.map((r) => [r.id, r.key]));
+    return new Map(rows.map((r) => [r.id, { key: r.key, deleted: r.deletedAt !== null }]));
   },
 
   /**
@@ -206,11 +216,13 @@ export const AutomationRepository = {
         durationMs: number;
         createdAt: Date;
         issueKey: string | null;
+        issueId: string | null;
       }[]
     >`
       SELECT DISTINCT ON (r."ruleId")
              r."id", r."ruleId", r."outcome", r."detail", r."durationMs", r."createdAt",
-             i."key" AS "issueKey"
+             i."key" AS "issueKey",
+             CASE WHEN i."deletedAt" IS NULL THEN i."id" END AS "issueId"
         FROM "automation_runs" r
         LEFT JOIN "issues" i ON i."id" = r."issueId"
        WHERE r."projectId" = ${projectId}

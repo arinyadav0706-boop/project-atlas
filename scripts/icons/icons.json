@@ -208,5 +208,7 @@
  "remove",
  "notes",
  "checklist",
- "numbers"
+ "numbers",
+ "event_repeat",
+ "event_repeat:fill=1"
 ]

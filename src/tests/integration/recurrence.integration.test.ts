@@ -543,3 +543,49 @@ function weeklyAs(s: Seeded, actor: Actor) {
     priority: "MEDIUM",
   }, CREATED_AT);
 }
+
+// ADR-0079: Stitch 23d's "Vikram Rao is deactivated and can't be assigned"
+// was not something the code could say. Deactivation keeps memberships, so
+// IssueService's membership check let the issue through to a dead account.
+describe("a deactivated assignee (BR-13, ADR-0079)", () => {
+  it("fails the occurrence with the person's name, and still advances", async () => {
+    const s = await seed("rd1");
+    const r = await weekly(s, { assigneeId: s.member.id });
+    await prisma.user.update({ where: { id: s.member.id }, data: { isActive: false } });
+
+    const tick = await RecurrenceService.runDue(new Date("2026-03-02T09:05:00Z"));
+    expect(tick.failed).toBe(1);
+    expect(await issuesOf(r.id)).toHaveLength(0);
+
+    const list = await RecurrenceService.list(s.leadActor, s.project.id);
+    const dto = list.items.find((i) => i.id === r.id)!;
+    expect(dto.lastError).toBe("member is deactivated and can't be assigned.");
+    expect(dto.lastRunAt).toBe("2026-03-02T09:05:00.000Z");
+    expect(dto.nextRunAt).toBe("2026-03-09T09:00:00.000Z");
+    expect(dto.occurrences).toBe(0);
+    // The DTO's assignee is the documented {id, name}; isActive stays server-side.
+    expect(dto.assignee).toEqual({ id: s.member.id, name: "member" });
+  });
+
+  it("refuses to save a schedule that assigns a deactivated person", async () => {
+    const s = await seed("rd2");
+    await prisma.user.update({ where: { id: s.member.id }, data: { isActive: false } });
+    await expect(weekly(s, { assigneeId: s.member.id })).rejects.toThrow(
+      "member is deactivated and can't be assigned.",
+    );
+  });
+
+  it("lists the created count and the latest issues, newest first", async () => {
+    const s = await seed("rd3");
+    const r = await weekly(s);
+    await RecurrenceService.runDue(new Date("2026-03-02T09:05:00Z"));
+    await RecurrenceService.runDue(new Date("2026-03-09T09:05:00Z"));
+
+    const dto = (await RecurrenceService.list(s.memberActor, s.project.id)).items[0]!;
+    expect(dto.id).toBe(r.id);
+    expect(dto.occurrences).toBe(2);
+    const made = await issuesOf(r.id);
+    expect(dto.recentIssues.map((i) => i.key)).toEqual(made.map((i) => i.key).reverse());
+    expect(await RecurrenceService.count(s.memberActor, s.project.id)).toBe(1);
+  });
+});

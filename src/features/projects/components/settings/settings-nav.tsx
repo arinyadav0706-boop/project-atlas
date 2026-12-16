@@ -18,11 +18,10 @@ const ITEMS: { section: SettingsSection; label: string; icon: MaterialSymbolName
   { section: "fields", label: "Custom fields", icon: "tune" },
 ];
 
-// After the divider: pages of their own that module 20 restyles, so they read
-// as a step away ("→") rather than one more card here.
+// After the divider: the two sections that act on their own (Stitch 23).
 const ONWARD: { section: SettingsSection; label: string; icon: MaterialSymbolName }[] = [
-  { section: "automations", label: "Automations →", icon: "bolt" },
-  { section: "recurring", label: "Recurring work →", icon: "autorenew" },
+  { section: "automations", label: "Automations", icon: "bolt" },
+  { section: "recurring", label: "Recurring work", icon: "event_repeat" },
 ];
 
 // Stitch 22's 240px section list. Links, so every section has its own URL

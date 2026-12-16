@@ -77,6 +77,8 @@ export interface AutomationRunDto {
   ruleId: string;
   ruleName: string;
   issueKey: string | null;
+  /** For linking; null once the issue is deleted, so the log never links to a 404. */
+  issueId: string | null;
   outcome: AutomationRunOutcomeDto;
   detail: string;
   durationMs: number;

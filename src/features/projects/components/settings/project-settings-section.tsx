@@ -12,6 +12,8 @@ import { ComponentsManager } from "@/features/components/components/components-m
 import { ProjectCustomFields } from "@/features/custom-fields/components/project-custom-fields";
 import { AutomationsManager } from "@/features/automations/components/automations-manager";
 import { RecurrenceManager } from "@/features/recurrence/components/recurrence-manager";
+import { AutomationService } from "@/features/automations/services/automation.service";
+import { RecurrenceService } from "@/features/recurrence/services/recurrence.service";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import type { SettingsSection } from "@/features/projects/types/settings.types";
 
@@ -67,15 +69,38 @@ export async function ProjectSettingsSection({
       const fields = await loadPageData(() => CustomFieldService.forProject(actor, projectId));
       return <ProjectCustomFields projectId={projectId} initial={fields} />;
     }
-    case "automations":
+    case "automations": {
+      const [members, rules, statuses, labels] = await loadPageData(() =>
+        Promise.all([
+          ProjectService.listMembers(actor, projectId),
+          AutomationService.list(actor, projectId),
+          WorkflowService.listStatuses(actor, projectId),
+          LabelService.list(actor),
+        ]),
+      );
+      return (
+        <AutomationsManager
+          projectId={projectId}
+          members={members.map((m) => ({ userId: m.userId, name: m.name }))}
+          initial={rules}
+          statuses={statuses}
+          labels={labels.items}
+        />
+      );
+    }
     case "recurring": {
-      const members = await loadPageData(() => ProjectService.listMembers(actor, projectId));
-      const people = members.map((m) => ({ userId: m.userId, name: m.name }));
-      // Moved here as they were; module 20 restyles both (ADR-0078).
-      return section === "automations" ? (
-        <AutomationsManager projectId={projectId} members={people} />
-      ) : (
-        <RecurrenceManager projectId={projectId} members={people} />
+      const [members, recurrences] = await loadPageData(() =>
+        Promise.all([
+          ProjectService.listMembers(actor, projectId),
+          RecurrenceService.list(actor, projectId),
+        ]),
+      );
+      return (
+        <RecurrenceManager
+          projectId={projectId}
+          members={members.map((m) => ({ userId: m.userId, name: m.name }))}
+          initial={recurrences}
+        />
       );
     }
   }

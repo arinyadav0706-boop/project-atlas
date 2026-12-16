@@ -133,6 +133,7 @@ export function IssueActionsMenu({
       {repeating && (
         <RecurrenceBuilder
           open
+          isNew
           // Prefilled from this issue, then owned by the template it creates.
           editing={blankRecurrence({
             name: issue.title,

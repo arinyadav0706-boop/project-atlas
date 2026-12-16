@@ -1,11 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Loader2, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
 import { Switch } from "@/shared/components/ui/switch";
 import {
   Dialog,
@@ -13,8 +11,28 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
+import {
+  CardHeader,
+  CountPill,
+  DIMMABLE,
+  GHOST_BUTTON,
+  ICON_BUTTON,
+  INK,
+  MUTED,
+  PRIMARY_BUTTON,
+  RISE,
+  SettingsCard,
+  SMALL_DIALOG,
+  SWITCH_ON,
+  TABLE_HEAD,
+  TonePill,
+  stagger,
+} from "@/shared/components/settings/settings-parts";
 import type { RecurrenceDto, RecurrencesDto } from "@/features/recurrence/types/recurrence.types";
+import { MAX_RECURRENCES_PER_PROJECT } from "@/features/recurrence/validation/recurrence.schemas";
+import { runDate } from "@/features/recurrence/lib/run-date";
 import {
   blankRecurrence,
   fromDto,
@@ -22,50 +40,39 @@ import {
   type RecurrenceFormValue,
 } from "@/features/recurrence/components/recurrence-builder";
 
-// Recurring work in project settings (32_recurring.md §6).
+// Recurring work in project settings (32_recurring.md §6), drawn as Stitch 23d.
 //
 // The list leads with the next run date, because the one failure mode this
 // module has that nothing else does is silence: if the scheduler stops, a
 // recurrence produces nothing and says nothing. A visibly stale "next run" is
 // the only symptom, so it is the most prominent thing on the row (REC-4).
 
-function whenText(iso: string | null, timeZone: string): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const GRID = "grid grid-cols-[minmax(0,1fr)_160px_180px_64px_72px] items-center gap-4";
+// 23d's teal; 23g draws a slightly different one, and one is used for both.
+const TILE = "bg-[#E6F7F5] text-[#0D9488] dark:bg-cat-cyan-tint dark:text-cat-cyan-ink";
+/** How many of a schedule's latest issues the row names. */
+const KEYS_SHOWN = 3;
 
 export function RecurrenceManager({
   projectId,
   members,
+  initial,
 }: {
   projectId: string;
   members: { userId: string; name: string }[];
+  initial: RecurrencesDto;
 }) {
-  const [data, setData] = useState<RecurrencesDto | null>(null);
+  const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string | null; value: RecurrenceFormValue } | null>(
     null,
   );
   const [deleting, setDeleting] = useState<RecurrenceDto | null>(null);
+  const [now] = useState(() => Date.now());
 
   const load = useCallback(async () => {
-    try {
-      setData(await apiRequest<RecurrencesDto>(`/api/projects/${projectId}/recurrences`));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't load recurring work.");
-    }
+    setData(await apiRequest<RecurrencesDto>(`/api/projects/${projectId}/recurrences`));
   }, [projectId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const mutate = useCallback(
     async (fn: () => Promise<unknown>, success: string) => {
@@ -85,151 +92,199 @@ export function RecurrenceManager({
     [load],
   );
 
-  if (!data) {
-    return (
-      <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" />
-        Loading recurring work…
-      </p>
-    );
-  }
+  // Optimistic for the switch and the dim; the reload brings the fresh next run.
+  const toggle = useCallback(
+    async (r: RecurrenceDto, active: boolean) => {
+      setData((d) => ({ ...d, items: d.items.map((x) => (x.id === r.id ? { ...x, active } : x)) }));
+      const ok = await mutate(
+        () =>
+          apiRequest(`/api/projects/${projectId}/recurrences/${r.id}`, {
+            method: "PATCH",
+            body: { active },
+          }),
+        active ? "Schedule resumed." : "Schedule paused.",
+      );
+      if (!ok) {
+        setData((d) => ({
+          ...d,
+          items: d.items.map((x) => (x.id === r.id ? { ...x, active: !active } : x)),
+        }));
+      }
+    },
+    [mutate, projectId],
+  );
 
   const { items, canManage } = data;
+  const zones = [...new Set(items.map((i) => i.timeZone))];
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <p className="text-[13px] text-muted-foreground">
-          {items.length === 0
-            ? "Nothing repeats yet."
-            : `${items.length} schedule${items.length === 1 ? "" : "s"}, ${items.filter((i) => i.active).length} active.`}
-        </p>
-        {canManage && (
-          <Button
-            size="sm"
-            className="ml-auto"
-            onClick={() => setEditing({ id: null, value: blankRecurrence() })}
-          >
-            <Plus className="mr-1 size-3.5" />
-            New schedule
-          </Button>
-        )}
-      </div>
+    <SettingsCard className={RISE}>
+      <CardHeader
+        icon="event_repeat:fill=1"
+        tile={TILE}
+        title="Recurring work"
+        titleExtra={
+          <CountPill>
+            {items.length} of {MAX_RECURRENCES_PER_PROJECT} schedules
+          </CountPill>
+        }
+        description="Creates a fresh issue on a schedule."
+        className="mb-4"
+        action={
+          canManage && (
+            <button
+              type="button"
+              className={cn(PRIMARY_BUTTON, "h-[34px]")}
+              disabled={items.length >= MAX_RECURRENCES_PER_PROJECT}
+              title={
+                items.length >= MAX_RECURRENCES_PER_PROJECT
+                  ? `A project can have ${MAX_RECURRENCES_PER_PROJECT} schedules.`
+                  : undefined
+              }
+              onClick={() => setEditing({ id: null, value: blankRecurrence() })}
+            >
+              + New schedule
+            </button>
+          )
+        }
+      />
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center">
-          <Repeat className="mx-auto mb-2 size-5 text-muted-foreground" />
-          <p className="text-[13px] font-medium text-foreground">
-            Stop re-typing the same ticket
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-            Standups, weekly reports, the monthly access review. A schedule creates a
-            fresh issue each time — so each one keeps its own history and its own
-            cycle time, rather than one ticket being reopened forever.
-          </p>
-        </div>
+        <EmptySchedules />
       ) : (
-        <ul className="space-y-2">
-          {items.map((r) => (
-            <li
-              key={r.id}
-              className={cn(
-                "rounded-xl border border-border bg-background p-3",
-                !r.active && "opacity-60",
-              )}
+        <>
+          <div role="table" aria-label="Schedules">
+            <div
+              role="row"
+              className={cn(GRID, "border-t border-[#E8EAED] py-2.5 dark:border-border", TABLE_HEAD)}
             >
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[13px] font-medium text-foreground">
-                      {r.name}
-                    </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">
-                      {r.summary}
-                    </span>
+              <span role="columnheader">Schedule</span>
+              <span role="columnheader">Next run</span>
+              <span role="columnheader">Created</span>
+              <span role="columnheader">Active</span>
+              <span role="columnheader" aria-label="Actions" />
+            </div>
+            {items.map((r, i) => (
+              <div
+                key={r.id}
+                role="row"
+                style={stagger(i, 30)}
+                className={cn(
+                  GRID,
+                  "min-h-[72px] border-t border-[#E8EAED] py-3 dark:border-border",
+                  RISE,
+                  DIMMABLE,
+                  !r.active && "opacity-60",
+                )}
+              >
+                <div role="cell" className="min-w-0">
+                  <div className="mb-0.5 flex items-center gap-2">
+                    <span className={cn("truncate text-sm font-semibold", INK)}>{r.name}</span>
                     {r.lastError && (
-                      <span className="flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-micro font-medium text-destructive">
-                        <AlertTriangle className="size-3" />
-                        Last run failed
+                      <span
+                        title={r.lastRunAt ? runDate(r.lastRunAt, r.timeZone, now) : undefined}
+                        suppressHydrationWarning
+                      >
+                        <TonePill tone="coral">Last run failed</TonePill>
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {r.active ? (
-                      <>
-                        Next <span className="text-foreground">{whenText(r.nextRunAt, r.timeZone)}</span>
-                        {r.timeZone !== "UTC" && ` · ${r.timeZone}`}
-                      </>
-                    ) : (
-                      "Paused"
-                    )}
-                    {r.occurrences > 0 &&
-                      ` · created ${r.occurrences} issue${r.occurrences === 1 ? "" : "s"}`}
-                  </p>
+                  <p className={cn("text-[13px]", MUTED)}>{r.summary}</p>
                   {r.lastError && (
-                    <p className="mt-1 text-xs text-destructive">{r.lastError}</p>
+                    <p className="mt-0.5 text-xs text-[#C2413F] dark:text-danger-text">
+                      Couldn&apos;t create the issue — {r.lastError}
+                    </p>
                   )}
+                </div>
+                <div
+                  role="cell"
+                  className="text-[13px] tabular-nums text-[#2E3440] dark:text-foreground-soft"
+                  suppressHydrationWarning
+                >
+                  {!r.active ? (
+                    <TonePill tone="grey">Paused</TonePill>
+                  ) : r.nextRunAt ? (
+                    runDate(r.nextRunAt, r.timeZone, now)
+                  ) : (
+                    <span className={MUTED}>When the last one is done</span>
+                  )}
+                </div>
+                <div role="cell" className="flex flex-col gap-0.5">
+                  <span className="text-[13px] tabular-nums text-[#2E3440] dark:text-foreground-soft">
+                    {r.occurrences} {r.occurrences === 1 ? "issue" : "issues"}
+                  </span>
                   {r.recentIssues.length > 0 && (
-                    <p className="mt-1.5 flex flex-wrap gap-1.5 text-micro">
-                      {r.recentIssues.map((issue) => (
+                    <span className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                      {r.recentIssues.slice(0, KEYS_SHOWN).map((issue) => (
                         <Link
                           key={issue.id}
                           href={`/projects/${projectId}/issues/${issue.id}`}
-                          className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground hover:text-foreground"
+                          title={issue.title}
+                          className="rounded text-[#1C6EC9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink"
                         >
                           {issue.key}
                         </Link>
                       ))}
-                    </p>
+                    </span>
                   )}
                 </div>
-                {canManage && (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Switch
-                      checked={r.active}
-                      disabled={busy}
-                      aria-label={`${r.active ? "Pause" : "Resume"} ${r.name}`}
-                      onCheckedChange={(active) =>
-                        void mutate(
-                          () =>
-                            apiRequest(`/api/projects/${projectId}/recurrences/${r.id}`, {
-                              method: "PATCH",
-                              body: { active },
-                            }),
-                          active ? "Schedule resumed." : "Schedule paused.",
-                        )
-                      }
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      aria-label={`Edit ${r.name}`}
-                      onClick={() => setEditing({ id: r.id, value: fromDto(r) })}
-                    >
-                      <Pencil className="size-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      aria-label={`Delete ${r.name}`}
-                      onClick={() => setDeleting(r)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                )}
+                <div role="cell">
+                  <Switch
+                    size="sm"
+                    checked={r.active}
+                    disabled={!canManage}
+                    aria-label={`${r.name}: ${r.active ? "active" : "paused"}`}
+                    className={cn(r.active && SWITCH_ON, !canManage && "disabled:cursor-default disabled:opacity-[.45]")}
+                    onCheckedChange={(active) => void toggle(r, active)}
+                  />
+                </div>
+                <div role="cell" className="flex items-center justify-end gap-2">
+                  {canManage && (
+                    <>
+                      <button
+                        type="button"
+                        className={cn(ICON_BUTTON, "size-7")}
+                        aria-label={`Edit ${r.name}`}
+                        title="Edit"
+                        onClick={() => setEditing({ id: r.id, value: fromDto(r) })}
+                      >
+                        <MaterialSymbol name="edit" size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        className={cn(ICON_BUTTON, "size-7")}
+                        aria-label={`Delete ${r.name}`}
+                        title="Delete"
+                        onClick={() => setDeleting(r)}
+                      >
+                        <MaterialSymbol name="delete" size={17} />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+          <p
+            className={cn(
+              "mt-3 flex items-center gap-1.5 border-t border-[#E8EAED] pt-3 text-xs dark:border-border",
+              MUTED,
+            )}
+          >
+            <MaterialSymbol name="info" size={15} />
+            {zones.length === 1
+              ? `Times are in ${zones[0]}.`
+              : "Times are in each schedule's own time zone."}{" "}
+            Missed runs are not created later.
+          </p>
+        </>
       )}
 
       {editing && (
         <RecurrenceBuilder
           key={editing.id ?? "new"}
           open
+          isNew={editing.id === null}
           editing={editing.value}
           members={members}
           saving={busy}
@@ -254,19 +309,20 @@ export function RecurrenceManager({
       )}
 
       <Dialog open={Boolean(deleting)} onOpenChange={(o) => !o && setDeleting(null)}>
-        <DialogContent className="w-[min(440px,94vw)]">
+        <DialogContent className={SMALL_DIALOG}>
           <DialogTitle>Delete “{deleting?.name}”?</DialogTitle>
           <DialogDescription>
-            It stops immediately. The issues it already created are untouched — pausing
-            it instead keeps the schedule editable.
+            It stops immediately. The issues it already created are untouched. Pausing it
+            instead keeps the schedule editable.
           </DialogDescription>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDeleting(null)} disabled={busy}>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className={GHOST_BUTTON} onClick={() => setDeleting(null)} disabled={busy}>
               Cancel
-            </Button>
-            <Button
-              variant="destructive"
+            </button>
+            <button
+              type="button"
               disabled={busy}
+              className="inline-flex h-9 items-center justify-center rounded-full bg-[#C2413F] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#A93533] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
               onClick={() => {
                 const target = deleting;
                 if (!target) return;
@@ -280,10 +336,26 @@ export function RecurrenceManager({
               }}
             >
               Delete schedule
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>
+    </SettingsCard>
+  );
+}
+
+/** Stitch 23g. */
+function EmptySchedules() {
+  return (
+    <div className="flex h-[220px] flex-col items-center justify-center border-t border-[#E8EAED] px-4 py-6 text-center dark:border-border">
+      <div className={cn("mb-3.5 flex size-14 items-center justify-center rounded-[14px]", TILE)}>
+        <MaterialSymbol name="event_repeat" size={26} />
+      </div>
+      <h3 className={cn("mb-1.5 text-[15px] font-semibold", INK)}>Stop re-typing the same ticket</h3>
+      <p className={cn("max-w-[460px] text-[13px] leading-[1.45]", MUTED)}>
+        Standups, weekly reports, the monthly access review. A schedule creates a fresh issue
+        each time, so each one keeps its own history.
+      </p>
     </div>
   );
 }

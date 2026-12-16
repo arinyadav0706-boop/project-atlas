@@ -1,11 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, History, Loader2, Pencil, Plus, Search, Trash2, Zap } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import { Switch } from "@/shared/components/ui/switch";
 import {
   Dialog,
@@ -13,151 +10,86 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
-import { describeRule, type NameBook } from "@/features/automations/lib/engine";
-import type {
-  AutomationRuleDto,
-  AutomationRunDto,
-  AutomationRunOutcomeDto,
-  AutomationsDto,
-} from "@/features/automations/types/automation.types";
+import {
+  CardHeader,
+  CountPill,
+  DIMMABLE,
+  GHOST_BUTTON,
+  ICON_BUTTON,
+  INK,
+  MUTED,
+  PRIMARY_BUTTON,
+  RISE,
+  SECONDARY_BUTTON,
+  SettingsCard,
+  SMALL_DIALOG,
+  SWITCH_ON,
+  TEXT_INPUT,
+  TonePill,
+  stagger,
+} from "@/shared/components/settings/settings-parts";
+import { describeRule, ruleSentence, type NameBook } from "@/features/automations/lib/engine";
+import { runTime } from "@/features/automations/lib/run-time";
+import type { AutomationRuleDto, AutomationsDto } from "@/features/automations/types/automation.types";
+import { MAX_RULES_PER_PROJECT } from "@/features/automations/validation/automation.schemas";
 import { RuleBuilder, type BuilderOptions } from "@/features/automations/components/rule-builder";
-import type { WorkflowDto } from "@/features/workflow/types/workflow.types";
-import type { LabelListDto } from "@/features/labels/types/label.types";
-import { usePagination } from "@/shared/hooks/use-pagination";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
+import {
+  OUTCOME,
+  RuleSentence,
+  SentencePill,
+} from "@/features/automations/components/rule-sentence";
+import { RunLog } from "@/features/automations/components/run-log";
+import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
+import type { LabelDto } from "@/features/labels/types/label.types";
 
-const OUTCOME_STYLE: Record<AutomationRunOutcomeDto, { label: string; className: string }> = {
-  SUCCESS: { label: "Ran", className: "bg-success-tint text-success-ink" },
-  SKIPPED: { label: "Skipped", className: "bg-muted text-muted-foreground" },
-  FAILED: { label: "Failed", className: "bg-destructive/10 text-destructive" },
-};
+// Project → Settings → Automations (31_automations.md §6), drawn as Stitch 23:
+// the rule list, with the run log (23c) in the card's place when opened.
 
-function ago(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return "just now";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
-}
+/** Above this many rules a filter appears (as Labels and Components do, UI-71). */
+const FILTER_FROM = 6;
 
-function OutcomeChip({ outcome }: { outcome: AutomationRunOutcomeDto }) {
-  const style = OUTCOME_STYLE[outcome];
-  return (
-    <span
-      className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 text-micro font-medium",
-        style.className,
-      )}
-    >
-      {style.label}
-    </span>
-  );
-}
-
-function RunLogDialog({
-  runs,
-  onClose,
-}: {
-  runs: AutomationRunDto[] | null;
-  onClose: () => void;
-}) {
-  const items = runs ?? [];
-  const { paginatedItems, paginationProps } = usePagination({
-    items,
-    initialPageSize: 8,
-    itemLabel: "runs",
-  });
-
-  return (
-    <Dialog open={runs !== null} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[85vh] w-[min(680px,94vw)] flex flex-col">
-        <DialogTitle>Run log</DialogTitle>
-        <DialogDescription>
-          Every evaluation, newest first — including the ones that decided not to act.
-          “Why didn’t my rule fire” is the more common question.
-        </DialogDescription>
-        <div className="flex-1 overflow-y-auto min-h-0 space-y-1.5 py-2 scroll-fade">
-          {items.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-muted-foreground">
-              Nothing has run yet.
-            </p>
-          ) : (
-            paginatedItems.map((run) => (
-              <div
-                key={run.id}
-                className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-background p-3 text-xs"
-              >
-                <OutcomeChip outcome={run.outcome} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-foreground font-medium">
-                    {run.ruleName}
-                    {run.issueKey && (
-                      <span className="font-mono text-muted-foreground"> · {run.issueKey}</span>
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{run.detail}</p>
-                </div>
-                <span className="shrink-0 text-micro text-muted-foreground">
-                  {ago(run.createdAt)}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-        {items.length > 8 && (
-          <div className="border-t border-border/60 pt-2">
-            <DataPagination {...paginationProps} />
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
+const TILE = "bg-[#EEF0FB] text-[#4B5FBF] dark:bg-cat-violet-tint dark:text-cat-violet-ink";
 
 export function AutomationsManager({
   projectId,
   members,
+  initial,
+  statuses,
+  labels,
 }: {
   projectId: string;
   members: { userId: string; name: string }[];
+  initial: AutomationsDto;
+  statuses: WorkflowStatusDto[];
+  labels: LabelDto[];
 }) {
-  const [data, setData] = useState<AutomationsDto | null>(null);
-  const [options, setOptions] = useState<BuilderOptions>({ statuses: [], members, labels: [] });
+  const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ rule: AutomationRuleDto | null } | null>(null);
   const [deleting, setDeleting] = useState<AutomationRuleDto | null>(null);
-  const [runs, setRuns] = useState<AutomationRunDto[] | null>(null);
+  const [view, setView] = useState<"rules" | "log">("rules");
   const [search, setSearch] = useState("");
+  // One clock for every row's "10:18 / Mon 15:02", read once.
+  const [now] = useState(() => Date.now());
 
-  const load = useCallback(async () => {
-    try {
-      const [rules, workflow, labels] = await Promise.all([
-        apiRequest<AutomationsDto>(`/api/projects/${projectId}/automations`),
-        apiRequest<WorkflowDto>(`/api/projects/${projectId}/statuses`),
-        apiRequest<LabelListDto>(`/api/labels`),
-      ]);
-      setData(rules);
-      setOptions({ statuses: workflow.statuses, members, labels: labels.items });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't load automations.");
-    }
-  }, [projectId, members]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
+  const options: BuilderOptions = useMemo(
+    () => ({ statuses, members, labels }),
+    [statuses, members, labels],
+  );
   const names: NameBook = useMemo(
     () => ({
-      statuses: Object.fromEntries(options.statuses.map((s) => [s.id, s.name])),
-      users: Object.fromEntries(options.members.map((m) => [m.userId, m.name])),
-      labels: Object.fromEntries(options.labels.map((l) => [l.id, l.name])),
+      statuses: Object.fromEntries(statuses.map((s) => [s.id, s.name])),
+      users: Object.fromEntries(members.map((m) => [m.userId, m.name])),
+      labels: Object.fromEntries(labels.map((l) => [l.id, l.name])),
     }),
-    [options],
+    [statuses, members, labels],
   );
+
+  const load = useCallback(async () => {
+    setData(await apiRequest<AutomationsDto>(`/api/projects/${projectId}/automations`));
+  }, [projectId]);
 
   const mutate = useCallback(
     async (fn: () => Promise<unknown>, success: string) => {
@@ -177,188 +109,210 @@ export function AutomationsManager({
     [load],
   );
 
-  const openRunLog = useCallback(async () => {
-    setRuns([]);
-    try {
-      setRuns(
-        await apiRequest<AutomationRunDto[]>(
-          `/api/projects/${projectId}/automations/runs?take=50`,
-        ),
-      );
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't load the run log.");
-      setRuns(null);
-    }
-  }, [projectId]);
+  // Optimistic, so the thumb slides and the row dims as it's clicked.
+  const toggle = useCallback(
+    async (rule: AutomationRuleDto, enabled: boolean) => {
+      const previous = data;
+      setData({
+        ...data,
+        rules: data.rules.map((r) => (r.id === rule.id ? { ...r, enabled } : r)),
+      });
+      try {
+        await apiRequest(`/api/projects/${projectId}/automations/${rule.id}`, {
+          method: "PATCH",
+          body: { enabled },
+        });
+        toast.success(enabled ? "Rule turned on." : "Rule turned off.");
+      } catch (error) {
+        setData(previous);
+        toast.error(error instanceof Error ? error.message : "That didn't work.");
+      }
+    },
+    [data, projectId],
+  );
 
-  const rules = data?.rules ?? [];
-  const canManage = data?.canManage ?? false;
+  const { rules, canManage } = data;
 
-  const filteredRules = useMemo(() => {
+  const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rules;
     return rules.filter(
       (r) =>
-        r.name.toLowerCase().includes(q) ||
-        describeRule(r, names).toLowerCase().includes(q),
+        r.name.toLowerCase().includes(q) || describeRule(r, names).toLowerCase().includes(q),
     );
   }, [rules, search, names]);
 
-  const { paginatedItems: pagedRules, paginationProps: rulesPaginationProps } = usePagination({
-    items: filteredRules,
-    initialPageSize: 8,
-    itemLabel: "rules",
-    resetDeps: [search],
-  });
-
-  if (!data) {
+  if (view === "log") {
     return (
-      <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" />
-        Loading automations…
-      </p>
+      <RunLog
+        projectId={projectId}
+        rules={rules}
+        canManage={canManage}
+        now={now}
+        onBack={() => setView("rules")}
+        onEditRule={(ruleId) => {
+          const rule = rules.find((r) => r.id === ruleId);
+          if (!rule) return;
+          setView("rules");
+          setEditing({ rule });
+        }}
+      />
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-muted-foreground">
-          {rules.length === 0
-            ? "No rules yet."
-            : `${rules.length} rule${rules.length === 1 ? "" : "s"}, ${rules.filter((r) => r.enabled).length} active.`}
-        </p>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={openRunLog} className="h-8 text-xs">
-            <History className="mr-1.5 size-3.5" />
-            Run log
-          </Button>
-          {canManage && (
-            <Button size="sm" onClick={() => setEditing({ rule: null })} className="h-8 text-xs">
-              <Plus className="mr-1.5 size-3.5" />
-              New rule
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {rules.length > 4 && (
-        <div className="relative max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Filter automation rules..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      )}
+    <SettingsCard className={RISE}>
+      <CardHeader
+        icon="bolt:fill=1"
+        tile={TILE}
+        title="Automations"
+        titleExtra={
+          <CountPill>
+            {rules.length} of {MAX_RULES_PER_PROJECT} rules
+          </CountPill>
+        }
+        description="When something happens, if it matches, then do this."
+        className="mb-4"
+        action={
+          <div className="flex shrink-0 items-center gap-2">
+            {rules.length > 0 && (
+              <button type="button" className={SECONDARY_BUTTON} onClick={() => setView("log")}>
+                Run log
+              </button>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                className={cn(PRIMARY_BUTTON, "h-[34px]")}
+                disabled={rules.length >= MAX_RULES_PER_PROJECT}
+                title={
+                  rules.length >= MAX_RULES_PER_PROJECT
+                    ? `A project can have ${MAX_RULES_PER_PROJECT} rules.`
+                    : undefined
+                }
+                onClick={() => setEditing({ rule: null })}
+              >
+                + New rule
+              </button>
+            )}
+          </div>
+        }
+      />
 
       {rules.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border px-6 py-10 text-center bg-surface-sunken/40">
-          <Zap className="mx-auto mb-3 size-6 text-primary" />
-          <p className="text-sm font-semibold text-foreground">
-            Let the project do its own admin
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-            A rule watches for one thing — an issue created, a status change — checks
-            what you tell it to, and acts. “When a bug is created and priority is
-            Highest, assign the on-call lead and post the checklist.”
-          </p>
-        </div>
+        <EmptyRules />
       ) : (
-        <div className="space-y-2">
-          {filteredRules.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-              No matching rules found.
-            </p>
-          ) : (
-            pagedRules.map((rule) => (
-              <div
+        <>
+          {rules.length >= FILTER_FROM && (
+            <div className="relative mb-3 max-w-xs">
+              <MaterialSymbol
+                name="search"
+                size={16}
+                className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2", MUTED)}
+              />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter rules"
+                aria-label="Filter rules"
+                className={cn(TEXT_INPUT, "h-[34px] pl-9")}
+              />
+            </div>
+          )}
+          <ul aria-label="Rules">
+            {shown.length === 0 && (
+              <li className={cn("border-t border-[#E8EAED] py-8 text-center text-[13px] dark:border-border", MUTED)}>
+                No rule matches “{search.trim()}”.
+              </li>
+            )}
+            {shown.map((rule, i) => (
+              <li
                 key={rule.id}
+                style={stagger(i, 30)}
                 className={cn(
-                  "rounded-xl border border-border/80 bg-background p-4 transition-all hover:border-border",
+                  "flex items-center justify-between gap-4 border-t border-[#E8EAED] py-4 dark:border-border",
+                  RISE,
+                  DIMMABLE,
                   !rule.enabled && "opacity-60",
                 )}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                  <Switch
+                    size="sm"
+                    checked={rule.enabled}
+                    disabled={!canManage}
+                    aria-label={`${rule.name}: ${rule.enabled ? "on" : "off"}`}
+                    className={cn(rule.enabled && SWITCH_ON, !canManage && "disabled:cursor-default disabled:opacity-[.45]")}
+                    onCheckedChange={(enabled) => void toggle(rule, enabled)}
+                  />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-foreground">
-                        {rule.name}
-                      </span>
-                      {rule.broken && (
-                        <span className="flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-micro font-medium text-destructive">
-                          <AlertTriangle className="size-3" />
-                          Needs fixing
-                        </span>
-                      )}
+                    <div className="mb-1 flex items-center gap-2">
+                      <span className={cn("truncate text-sm font-semibold", INK)}>{rule.name}</span>
+                      {rule.broken && <TonePill tone="coral">Needs fixing</TonePill>}
                     </div>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">
-                      {rule.broken
-                        ? `This rule ${rule.broken}. Edit it to fix.`
-                        : describeRule(rule, names)}
-                    </p>
-                    {rule.lastRun && (
-                      <p className="mt-2 flex items-center gap-2 text-micro text-muted-foreground">
-                        <OutcomeChip outcome={rule.lastRun.outcome} />
-                        <span className="truncate">
-                          {rule.lastRun.detail} · {ago(rule.lastRun.createdAt)}
-                        </span>
+                    {rule.broken ? (
+                      <p className="text-[13px] text-[#C2413F] dark:text-danger-text">
+                        This rule {rule.broken}. {canManage ? "Edit it to fix." : "A project lead can fix it."}
                       </p>
+                    ) : (
+                      <RuleSentence parts={ruleSentence(rule, names)} />
                     )}
                   </div>
+                </div>
+                <div className="flex w-[260px] shrink-0 items-center gap-3">
+                  <div className="flex w-[76px] justify-start">
+                    {rule.lastRun && (
+                      <TonePill tone={OUTCOME[rule.lastRun.outcome].tone}>
+                        {OUTCOME[rule.lastRun.outcome].label}
+                      </TonePill>
+                    )}
+                  </div>
+                  <span
+                    className={cn("flex-1 whitespace-nowrap text-right text-xs tabular-nums", MUTED)}
+                    title={rule.lastRun ? new Date(rule.lastRun.createdAt).toLocaleString() : undefined}
+                    // The server and the browser read the clock a moment apart.
+                    suppressHydrationWarning
+                  >
+                    {rule.lastRun ? runTime(rule.lastRun.createdAt, now, "list") : "Not run yet"}
+                  </span>
                   {canManage && (
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Switch
-                        checked={rule.enabled}
-                        disabled={busy}
-                        aria-label={`${rule.enabled ? "Disable" : "Enable"} ${rule.name}`}
-                        onCheckedChange={(enabled) =>
-                          void mutate(
-                            () =>
-                              apiRequest(`/api/projects/${projectId}/automations/${rule.id}`, {
-                                method: "PATCH",
-                                body: { enabled },
-                              }),
-                            enabled ? "Rule enabled." : "Rule disabled.",
-                          )
-                        }
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7"
+                    <>
+                      <button
+                        type="button"
+                        className={cn(ICON_BUTTON, "size-7")}
                         aria-label={`Edit ${rule.name}`}
+                        title="Edit"
                         onClick={() => setEditing({ rule })}
                       >
-                        <Pencil className="size-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 text-muted-foreground hover:text-destructive"
+                        <MaterialSymbol name="edit" size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        className={cn(ICON_BUTTON, "size-7")}
                         aria-label={`Delete ${rule.name}`}
+                        title="Delete"
                         onClick={() => setDeleting(rule)}
                       >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
+                        <MaterialSymbol name="delete" size={17} />
+                      </button>
+                    </>
                   )}
                 </div>
-              </div>
-            ))
-          )}
-
-          {filteredRules.length > 8 && (
-            <div className="pt-2 border-t border-border/60">
-              <DataPagination {...rulesPaginationProps} />
-            </div>
-          )}
-        </div>
+              </li>
+            ))}
+          </ul>
+          <p
+            className={cn(
+              "mt-3 flex items-center gap-1.5 border-t border-[#E8EAED] pt-3 text-xs dark:border-border",
+              MUTED,
+            )}
+          >
+            <MaterialSymbol name="info" size={15} />
+            Changes a rule makes never trigger another rule.
+          </p>
+        </>
       )}
 
-      {/* ── Rule builder modal ── */}
       {editing && (
         <RuleBuilder
           key={editing.rule?.id ?? "new"}
@@ -386,21 +340,20 @@ export function AutomationsManager({
         />
       )}
 
-      {/* ── Confirm delete ── */}
       <Dialog open={deleting !== null} onOpenChange={(v) => !v && setDeleting(null)}>
-        <DialogContent className="w-[min(480px,94vw)]">
-          <DialogTitle>Delete automation rule?</DialogTitle>
+        <DialogContent className={SMALL_DIALOG}>
+          <DialogTitle>Delete “{deleting?.name}”?</DialogTitle>
           <DialogDescription>
-            “{deleting?.name}” will stop running immediately. Past runs remain in the
-            audit log.
+            It stops running straight away. Its past runs stay in the run log.
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDeleting(null)} disabled={busy}>
+            <button type="button" className={GHOST_BUTTON} onClick={() => setDeleting(null)} disabled={busy}>
               Cancel
-            </Button>
-            <Button
-              variant="destructive"
+            </button>
+            <button
+              type="button"
               disabled={busy}
+              className="inline-flex h-9 items-center justify-center rounded-full bg-[#C2413F] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#A93533] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
               onClick={() => {
                 const target = deleting;
                 if (!target) return;
@@ -414,15 +367,34 @@ export function AutomationsManager({
               }}
             >
               Delete rule
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>
+    </SettingsCard>
+  );
+}
 
-      {/* ── Run log modal ── */}
-      {runs !== null && (
-        <RunLogDialog runs={runs} onClose={() => setRuns(null)} />
-      )}
+/** Stitch 23g. */
+function EmptyRules() {
+  return (
+    <div className="flex h-60 flex-col items-center justify-center border-t border-[#E8EAED] px-4 py-6 text-center dark:border-border">
+      <div className="mb-3.5 flex size-14 items-center justify-center rounded-[14px] bg-[#EEF0FB] text-[#637AD5] dark:bg-cat-violet-tint dark:text-cat-violet-ink">
+        <MaterialSymbol name="bolt:fill=1" size={26} />
+      </div>
+      <h3 className={cn("mb-1.5 text-[15px] font-semibold", INK)}>Let the project do its own admin</h3>
+      <p className={cn("mb-3.5 max-w-[460px] text-[13px] leading-[1.45]", MUTED)}>
+        A rule watches for one thing — an issue created, a status change — checks what you
+        tell it to, and acts.
+      </p>
+      <p className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#E8EAED] bg-[#F8F9FA] px-3.5 py-1.5 text-xs text-[#2E3440] dark:border-border dark:bg-surface-sunken dark:text-foreground-soft">
+        <SentencePill word="When" />
+        <span>a bug is created,</span>
+        <SentencePill word="If" />
+        <span>priority is Highest,</span>
+        <SentencePill word="Then" />
+        <span>assign the on-call lead and post the checklist.</span>
+      </p>
     </div>
   );
 }
