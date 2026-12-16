@@ -28,6 +28,8 @@ export const STATUS_META: Record<
     tile: string;
     /** Stitch 18's band fill — chart bars, project segments, the donut. */
     fill: string;
+    /** Words drawn inside `fill`: white where it passes 4.5:1, else dark. */
+    onFill: string;
     /** The same colour as an SVG stroke. */
     stroke: string;
     /** "2.6 wk" when it sits beside a short bar rather than inside it. */
@@ -37,21 +39,23 @@ export const STATUS_META: Record<
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
-  // Values are Stitch 18/19's own. Where Stitch puts small words on a tint
-  // or white text on a fill that fails contrast, the darker shade stands in
-  // (UI-48): #C94A48 is the coral ink Stitch 19 itself uses.
+  // Values are Stitch 18/19's own (UI-48, revised 2026-12-16). Small words on
+  // a tint take the nearest shade that passes: #BF4040 is Stitch 19's coral
+  // ink #C94A48 moved just enough. Fills stay exact; where white words fail on
+  // one, the words turn dark instead (`onFill`).
   OVERLOADED: {
     label: "Overloaded",
     band: `> ${OVERLOADED_WEEKS} wk`,
     tone: "danger",
     dot: "bg-[#E8706E]",
-    chip: "bg-[rgba(232,112,110,0.14)] text-[#C94A48] dark:text-[#F08C8A]",
+    chip: "bg-[rgba(232,112,110,0.14)] text-[#BF4040] dark:text-[#F08C8A]",
     tile: "bg-destructive/10 text-destructive",
     fill: "bg-[#E8706E]",
+    onFill: "text-[#0B0D12]",
     stroke: "stroke-[#E8706E]",
-    ink: "text-[#C94A48] dark:text-[#F08C8A]",
+    ink: "text-[#BF4040] dark:text-[#F08C8A]",
     avatar:
-      "bg-[#FDECEC] text-[#C94A48] dark:bg-[rgba(232,112,110,0.18)] dark:text-[#F08C8A]",
+      "bg-[#FDECEC] text-[#BF4040] dark:bg-[rgba(232,112,110,0.18)] dark:text-[#F08C8A]",
     icon: Activity,
   },
   BALANCED: {
@@ -61,8 +65,9 @@ export const STATUS_META: Record<
     dot: "bg-cat-blue",
     chip: "bg-cat-blue/[0.14] text-cat-blue-ink",
     tile: "bg-accent/10 text-accent",
-    // White "1.2 wk" sits on it, so the solid shade (UI-48).
+    // White "1.2 wk" sits on it: Stitch's #2F7EDA moved just enough (UI-48).
     fill: "bg-solid-blue",
+    onFill: "text-white",
     stroke: "stroke-cat-blue",
     ink: "text-cat-blue-ink",
     avatar: "bg-cat-blue-tint text-cat-blue-ink",
@@ -75,8 +80,8 @@ export const STATUS_META: Record<
     dot: "bg-cat-green",
     chip: "bg-cat-green/[0.14] text-success-ink",
     tile: "bg-success-tint text-success-ink",
-    // Its label sits beside the bar, not on it, so Stitch's own green.
     fill: "bg-cat-green",
+    onFill: "text-[#0B0D12]",
     stroke: "stroke-cat-green",
     ink: "text-success-ink",
     avatar: "bg-success-tint text-success-ink",
@@ -90,6 +95,7 @@ export const STATUS_META: Record<
     chip: "bg-muted text-muted-foreground",
     tile: "bg-muted text-muted-foreground",
     fill: "bg-[#C9CDD3] dark:bg-border-strong",
+    onFill: "text-[#0B0D12] dark:text-foreground",
     stroke: "stroke-[#C9CDD3] dark:stroke-border-strong",
     ink: "text-muted-foreground",
     avatar: "bg-muted text-muted-foreground",

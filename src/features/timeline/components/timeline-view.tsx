@@ -643,7 +643,8 @@ function RailRow({
       {head ? (
         <>
           <MaterialSymbol name="bolt" size={18} className="text-cat-violet" />
-          <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-cat-violet">
+          {/* Stitch's #7950F2 is 4.48:1 on the epic row; nearest passing (UI-48). */}
+          <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-[#784EF0] dark:text-cat-violet">
             {row.key}
           </span>
           <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground">

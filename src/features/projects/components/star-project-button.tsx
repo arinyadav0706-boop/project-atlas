@@ -44,7 +44,10 @@ export function StarProjectButton({
       // Stitch's 8px from the title.
       className={cn(
         "-m-1 inline-flex rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-        starred ? "text-star" : "text-star-empty hover:text-foreground",
+        // 60 of the glyph's 960 units is a 1.25px edge at 20px (see StarShape).
+        starred
+          ? "text-star stroke-star-edge [stroke-linejoin:round] [stroke-width:60]"
+          : "text-star-empty hover:text-foreground",
       )}
     >
       <MaterialSymbol name={starred ? "star:fill=1,opsz=24" : "star:opsz=24"} size={20} />

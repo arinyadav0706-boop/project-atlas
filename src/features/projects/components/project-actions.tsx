@@ -44,7 +44,7 @@ export function StarButton({
         "rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
         placement === "card" && "-m-1 inline-flex p-1 align-middle",
         project.starred
-          ? "text-star transition-transform hover:scale-110"
+          ? "text-star stroke-star-edge transition-transform hover:scale-110"
           : "text-star-empty transition-colors hover:text-star",
       )}
     >

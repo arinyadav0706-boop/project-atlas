@@ -79,7 +79,7 @@ const TYPES: {
   {
     value: "STORY",
     label: "Story",
-    icon: () => <StoryIcon className="size-3.5 text-cat-green-ink" />,
+    icon: () => <StoryIcon className="size-3.5 text-type-story" />,
     chosen: "border-cat-green bg-cat-green-tint text-cat-green-ink",
   },
   {

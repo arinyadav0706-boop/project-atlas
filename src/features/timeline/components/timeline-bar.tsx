@@ -34,17 +34,18 @@ import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 // violet wash, a roll-up dashed with a lock. Stitch's flat bars (`shadow-xs`
 // draws nothing in its Tailwind), so none here either.
 //
-// To do keeps the darker grey under a white label: Stitch's #ADB5BD fails with
-// white words, and which way to fix that is still open. In Progress sits on
-// the solid blue for the same reason; In Review's #7950F2 passes, so it stays.
+// Fills are Stitch's (UI-48, revised 2026-12-16). White words on To do's
+// #ADB5BD are 2.1:1, so the fill stays and the words turn dark (9.4:1, 5.9 on
+// its #868E96 hover). In Progress sits on solid-blue, Stitch's #2F7EDA moved
+// just enough for white words; In Review's #7950F2 passes as drawn.
 const STATUS_FILL: Record<string, string> = {
-  TODO: "bg-muted-foreground dark:bg-neutral text-white",
+  TODO: "bg-neutral text-[#0B0D12] hover:bg-[#868E96] dark:text-white dark:hover:bg-neutral",
   IN_PROGRESS: "bg-solid-blue text-white",
   IN_REVIEW: "bg-cat-violet text-white",
   DONE: "border border-cat-green bg-cat-green/40 text-cat-green-ink",
 };
 const EPIC_FILL =
-  "border-[1.5px] border-cat-violet bg-cat-violet/35 text-[#5F3DC4] dark:text-cat-violet-ink font-semibold";
+  "border-[1.5px] border-cat-violet bg-cat-violet/35 text-[#5C38BF] dark:text-cat-violet-ink font-semibold";
 const ROLLUP_FILL =
   "border-2 border-dashed border-cat-violet bg-cat-violet-tint/45 text-cat-violet font-semibold";
 /** A one-day bar with no start: an empty grey pill, its key beside it. */

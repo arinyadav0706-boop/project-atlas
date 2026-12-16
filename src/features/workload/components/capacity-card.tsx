@@ -93,7 +93,7 @@ export function CapacityCard({
                       style={{ width: `${Math.max(share * 100, 2)}%` }}
                     >
                       {share >= INSIDE_MIN && (
-                        <span className="text-[11px] font-semibold text-white">{label}</span>
+                        <span className={cn("text-[11px] font-semibold", meta.onFill)}>{label}</span>
                       )}
                     </div>
                     {share < INSIDE_MIN && (

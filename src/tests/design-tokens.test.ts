@@ -303,6 +303,18 @@ describe.each(["light", "dark"] as const)("the %s theme", (theme) => {
     expect(failures).toEqual([]);
   });
 
+  it("keeps the issue-type icons at 3:1, as an icon needs (WCAG 1.4.11)", () => {
+    const failures = ["type-story", "type-subtask", "cat-violet", "cat-blue", "cat-pink"]
+      .flatMap((icon) => [...GROUNDS, "muted"].map((ground) => ({ icon, ground })))
+      .map(({ icon, ground }) => ({
+        pair: `${icon} on ${ground}`,
+        ratio: contrast(rgb(theme, icon), rgb(theme, ground)),
+      }))
+      .filter(({ ratio }) => ratio < 3)
+      .map(({ pair, ratio }) => `${pair}: ${ratio.toFixed(2)}`);
+    expect(failures).toEqual([]);
+  });
+
   it("keeps the focus ring visible against the page", () => {
     for (const ground of GROUNDS) {
       expect(contrast(rgb(theme, "focus-ring"), rgb(theme, ground))).toBeGreaterThanOrEqual(3);

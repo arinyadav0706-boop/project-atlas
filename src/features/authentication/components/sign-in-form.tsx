@@ -17,7 +17,7 @@ import { toast } from "@/shared/lib/toast";
 
 // Stitch's placeholder grey, lighter than our muted text.
 const FIELD =
-  "h-11 rounded-full px-4 text-body placeholder:text-[#A7A9B7] dark:placeholder:text-muted-foreground";
+  "h-11 rounded-full px-4 text-body placeholder:text-[#737481] dark:placeholder:text-muted-foreground";
 // Stitch 01's ink, a shade off our foreground.
 const INK = "text-[#16181D] dark:text-foreground";
 const LINK =

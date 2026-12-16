@@ -10,9 +10,9 @@ import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.typ
 // The small pieces of a Stitch 06 row, shared by the list, the filter chips
 // and the bulk bar so a type or a priority looks the same in all three.
 //
-// Colours are Stitch's, except where they fail contrast (DESIGN.md, the
-// contrast rule): the story and subtask icons and the High and Medium words
-// take the nearest darker shade.
+// Colours are Stitch's, except where they fail contrast (backlog UI-48): the
+// story and subtask icons take the nearest shade that passes 3:1 (type-*
+// tokens), and the High and Medium words the nearest that pass 4.5:1.
 
 // `icon20` is the same glyph at optical size 20, which Stitch 13 sets for
 // every icon; 06 and 08 load the font without that axis, so they draw at 24.
@@ -21,14 +21,14 @@ export const TYPE_META: Record<
   { label: string; icon: MaterialSymbolName; icon20: MaterialSymbolName; tone: string }
 > = {
   EPIC: { label: "Epic", icon: "bolt:opsz=24", icon20: "bolt", tone: "text-cat-violet" },
-  STORY: { label: "Story", icon: "bookmark:opsz=24", icon20: "bookmark", tone: "text-cat-green-ink" },
+  STORY: { label: "Story", icon: "bookmark:opsz=24", icon20: "bookmark", tone: "text-type-story" },
   TASK: { label: "Task", icon: "check_box:opsz=24", icon20: "check_box", tone: "text-brand" },
   BUG: { label: "Bug", icon: "bug_report:opsz=24", icon20: "bug_report", tone: "text-cat-pink" },
   SUBTASK: {
     label: "Subtask",
     icon: "subdirectory_arrow_right:opsz=24",
     icon20: "subdirectory_arrow_right",
-    tone: "text-cat-cyan-ink",
+    tone: "text-type-subtask",
   },
 };
 

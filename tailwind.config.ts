@@ -53,7 +53,7 @@ const config: Config = {
         warning: trio("warning"),
         danger: trio("danger"),
         neutral: { DEFAULT: token("neutral") },
-        star: { DEFAULT: token("star"), empty: token("star-empty") },
+        star: { DEFAULT: token("star"), empty: token("star-empty"), edge: token("star-edge") },
         "outline-variant": token("outline-variant"),
         "row-selected": token("row-selected"),
         "sprint-active": token("sprint-active"),
@@ -84,10 +84,10 @@ const config: Config = {
         },
         type: {
           epic: token("cat-violet"),
-          story: token("cat-green"),
+          story: token("type-story"),
           task: token("cat-blue"),
           bug: token("cat-pink"),
-          subtask: token("cat-cyan"),
+          subtask: token("type-subtask"),
         },
         solid: {
           blue: token("solid-blue"),

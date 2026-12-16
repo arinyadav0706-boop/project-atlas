@@ -52,6 +52,9 @@
   --success: 130.8 50.4% 50.2%; /* #40C057 */
   /* Stitch colours with no older token (screen 05). */
   --star: 44.1 100.0% 48.0%; /* #F5B400 */
+  /* Stitch's gold is 1.8:1 on white, too faint to show a star is on (WCAG
+     1.4.11); the fill stays Stitch's and this edge, its gold at 3:1, draws it. */
+  --star-edge: 43.8 100% 34.9%; /* #B28200 */
   /* Stitch drew #D1D5DB; darkened to 3.2:1 so the outline can be seen (UI-48). */
   --star-empty: 220.0 8.3% 57.6%; /* #8A909C */
   /* A switch's off track, 3:1 against the card (UI-48). */
@@ -94,13 +97,13 @@
 
   /* Categories: charts, issue types, icon tiles, project chips. */
   --cat-blue: 212.3 69.8% 52%; /* #2F7EDA */
-  --cat-blue-ink: 213.3 71.2% 42.2%; /* #1F63B8 */
+  --cat-blue-ink: 211.2 80.6% 42.5%; /* #1569C4 */
   --cat-blue-tint: 211.6 82.6% 95.5%; /* #EAF3FD */
   --cat-orange: 24 94.5% 49.8%; /* #F76707 */
   --cat-orange-ink: 17.5 88.3% 40.4%; /* #C2410C */
   --cat-orange-tint: 24 100% 95.1%; /* #FFF0E6 */
   --cat-violet: 255.2 86.2% 63.1%; /* #7950F2 */
-  --cat-violet-ink: 255 66.7% 55.3%; /* #6741D9 */
+  --cat-violet-ink: 256 77.8% 59.4%; /* #7247E8 */
   --cat-violet-tint: 252 100% 97.1%; /* #F3F0FF */
   --cat-green: 130.8 50.4% 50.2%; /* #40C057 */
   --cat-green-ink: 132.9 52.5% 31.4%; /* #267A38 */
@@ -111,15 +114,20 @@
   --cat-cyan: 187.4 80.2% 41.6%; /* #15AABF */
   --cat-cyan-ink: 189.3 84.7% 28.2%; /* #0B7285 */
   --cat-cyan-tint: 184.8 80.6% 93.9%; /* #E3FAFC */
+  /* Story and Subtask icons: Stitch's #40C057 and #15AABF are 2.4 and 2.8:1 on
+     white, under the 3:1 an icon needs; these are the nearest that pass. */
+  --type-story: 138 87.2% 33.7%; /* #0BA138 */
+  --type-subtask: 186.9 100% 33.9%; /* #0099AD */
 
-  /* White text sits on these in both themes: avatars and project key chips. They
-     are the light-theme inks, so initials stay readable on a dark page. */
-  --solid-blue: 213.3 71.2% 42.2%; /* #1F63B8 */
-  --solid-orange: 17.5 88.3% 40.4%; /* #C2410C */
-  --solid-violet: 255 66.7% 55.3%; /* #6741D9 */
-  --solid-green: 132.9 52.5% 31.4%; /* #267A38 */
-  --solid-pink: 339 68% 45.3%; /* #C2255C */
-  --solid-cyan: 189.3 84.7% 28.2%; /* #0B7285 */
+  /* White text sits on these in both themes: avatars and project key chips.
+     Each is its Stitch colour moved by the least lightness that keeps white
+     words at 4.5:1 (backlog UI-48, revised 2026-12-16); violet passes as is. */
+  --solid-blue: 211.9 69.2% 48.4%; /* #2676D1 */
+  --solid-orange: 24.1 100% 39%; /* #C75000 */
+  --solid-violet: 255.2 86.2% 63.1%; /* #7950F2 */
+  --solid-green: 139.4 100% 26.7%; /* #00882C */
+  --solid-pink: 337.5 64.6% 52.4%; /* #D43772 */
+  --solid-cyan: 187 100% 28.6%; /* #008192 */
 
   /* Tooltip ground. Stays dark in both themes. */
   --tooltip: 222.9 24.1% 5.7%; /* #0B0D12 */
@@ -178,6 +186,7 @@
   --neutral: 220 8.9% 46.1%; /* #6B7280 */
   --success: 130 56.8% 56.5%; /* #51CF66 */
   --star: 44.1 100.0% 48.0%; /* #F5B400 */
+  --star-edge: 44.1 100.0% 48.0%; /* #F5B400 */
   --star-empty: 220.0 8.9% 46.1%; /* #6B7280 */
   --outline-variant: 220.0 10.8% 32.5%; /* #4A505C */
   --row-selected: 216.8 43.7% 13.9%; /* #142033 */
@@ -232,14 +241,16 @@
   --cat-cyan: 188 71.8% 47.3%; /* #22B8CF */
   --cat-cyan-ink: 187.5 61.3% 56.5%; /* #4CC3D4 */
   --cat-cyan-tint: 190.3 46% 12.4%; /* #11292E */
+  --type-story: 130 56.8% 56.5%; /* #51CF66 */
+  --type-subtask: 188 71.8% 47.3%; /* #22B8CF */
 
   /* White text sits on these in both themes */
-  --solid-blue: 213.3 71.2% 42.2%; /* #1F63B8 */
-  --solid-orange: 17.5 88.3% 40.4%; /* #C2410C */
-  --solid-violet: 255 66.7% 55.3%; /* #6741D9 */
-  --solid-green: 132.9 52.5% 31.4%; /* #267A38 */
-  --solid-pink: 339 68% 45.3%; /* #C2255C */
-  --solid-cyan: 189.3 84.7% 28.2%; /* #0B7285 */
+  --solid-blue: 211.9 69.2% 48.4%; /* #2676D1 */
+  --solid-orange: 24.1 100% 39%; /* #C75000 */
+  --solid-violet: 255.2 86.2% 63.1%; /* #7950F2 */
+  --solid-green: 139.4 100% 26.7%; /* #00882C */
+  --solid-pink: 337.5 64.6% 52.4%; /* #D43772 */
+  --solid-cyan: 187 100% 28.6%; /* #008192 */
 
   /* Tooltip ground */
   --tooltip: 221.2 16% 19.6%; /* #2A2F3A */

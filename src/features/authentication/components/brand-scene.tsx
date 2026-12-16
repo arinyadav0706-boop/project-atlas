@@ -30,7 +30,8 @@ const GLASS: CSSProperties = {
 
 const PILL = {
   good: { background: "#E7F5EE", color: "#16794B" },
-  info: { background: "#EAF2FC", color: BLUE },
+  // Stitch's #276ECA is 4.46:1 on this tint; nearest passing (UI-48).
+  info: { background: "#EAF2FC", color: "#256CC8" },
   draft: { background: "#FDF3E3", color: "#9A5B0B" },
 } as const;
 

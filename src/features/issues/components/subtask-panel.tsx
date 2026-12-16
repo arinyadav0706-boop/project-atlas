@@ -222,8 +222,8 @@ export function SubtaskPanel({
                       : "border-muted px-3.5 py-2.5 text-[13px]",
                   )}
                 >
-                  {/* Stitch's #15AABF is 2.8:1 on white; the icon takes the ink (UI-48). */}
-                  <span className="flex items-center text-cat-cyan-ink">
+                  {/* Stitch's #15AABF is 2.8:1 on white; the icon takes the nearest shade at 3:1 (UI-48). */}
+                  <span className="flex items-center text-type-subtask">
                     <MaterialSymbol
                       name={drawer ? "subdirectory_arrow_right" : "subdirectory_arrow_right:opsz=24"}
                       size={drawer ? 14 : 16}

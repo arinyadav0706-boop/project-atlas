@@ -78,9 +78,12 @@ const STAR =
 /** Filled when on; an outline when off, as on Stitch's unstarred rows. */
 export function StarShape({ on, className }: IconProps & { on: boolean }) {
   return on ? (
+    // The edge carries the 3:1 a starred state needs; the fill stays Stitch's gold.
     <svg
       viewBox="0 0 24 24"
       fill="currentColor"
+      strokeWidth={1.25}
+      strokeLinejoin="round"
       aria-hidden
       focusable="false"
       className={cn("shrink-0", className)}
