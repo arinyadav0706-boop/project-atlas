@@ -1,4 +1,5 @@
 import { CODE_PROVIDERS, type CodeProviderId } from "@/features/code-integration/lib/provider";
+import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 
 // What a human needs to know to wire a provider up (34_code_integration.md §6).
 //
@@ -31,6 +32,8 @@ export interface ProviderSetup {
    * error somebody can see does not need a warning in advance.
    */
   mustDo: string[];
+  /** The card's 40px tile (Stitch 25f): an icon on the provider's tint. */
+  tile: { icon: MaterialSymbolName; className: string };
 }
 
 export const PROVIDER_CATALOG: Record<CodeProviderId, ProviderSetup> = {
@@ -43,6 +46,10 @@ export const PROVIDER_CATALOG: Record<CodeProviderId, ProviderSetup> = {
     eventsToEnable: ["Push events", "Merge request events", "Pipeline events"],
     secretFieldLabel: "Secret token",
     mustDo: [],
+    tile: {
+      icon: "fork_right",
+      className: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink",
+    },
   },
   GITHUB: {
     id: "GITHUB",
@@ -61,6 +68,10 @@ export const PROVIDER_CATALOG: Record<CodeProviderId, ProviderSetup> = {
       // appear, with no error anywhere to explain it.
       "Choose “Let me select individual events” — the default is pushes only.",
     ],
+    tile: {
+      icon: "merge",
+      className: "bg-[#F1F3F5] text-[#0B0D12] dark:bg-muted dark:text-foreground",
+    },
   },
 };
 

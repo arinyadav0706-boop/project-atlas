@@ -283,7 +283,7 @@ export const BackfillService = {
   async status(actor: Actor, connectionId: string) {
     const connection = await CodeIntegrationService.require(actor, connectionId);
     const repositories = await BackfillRepository.listRepositories(connection.id);
-    const runs = await BackfillRepository.listRuns(repositories.map((r) => r.id));
+    const runs = await BackfillRepository.latestRuns(repositories.map((r) => r.id));
     return { repositories, runs };
   },
 
@@ -323,7 +323,7 @@ export const BackfillService = {
       return { status: "FAILED", scanned: 0, linked: 0 };
     }
 
-    const runs = await BackfillRepository.listRuns([repository.id], 1);
+    const runs = await BackfillRepository.latestRuns([repository.id]);
     const run = runs.find((r) => r.id === runId);
     if (!run) return { status: "FAILED", scanned: 0, linked: 0 };
 

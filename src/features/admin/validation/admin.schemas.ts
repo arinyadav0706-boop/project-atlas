@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTimeZone } from "@/features/admin/lib/audit-range";
 
 // Org settings (13_admin.md Validation). `domain` is informational config
 // (BR-4) — validated for shape, but editing it never flips sign-in restriction.
@@ -38,6 +39,15 @@ export const setFeatureFlagSchema = z
   });
 export type SetFeatureFlagInput = z.infer<typeof setFeatureFlagSchema>;
 
+// A day (`YYYY-MM-DD`, read in `tz`) or a date-time (ADR-0081 §4).
+const dayOrDateTime = z
+  .string()
+  .trim()
+  .refine(
+    (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) || !Number.isNaN(Date.parse(v)),
+    "Use a day (YYYY-MM-DD) or a date-time.",
+  );
+
 // Audit-log query (13_admin.md Validation). Coerces string query params;
 // pageSize is bounded so the viewer can never ask for everything at once.
 export const auditLogQuerySchema = z.object({
@@ -45,7 +55,8 @@ export const auditLogQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   action: z.string().trim().min(1).max(100).optional(),
   entityType: z.string().trim().min(1).max(100).optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  from: dayOrDateTime.optional(),
+  to: dayOrDateTime.optional(),
+  tz: z.string().trim().max(64).refine(isTimeZone, "Unknown time zone.").optional(),
 });
 export type AuditLogQuery = z.infer<typeof auditLogQuerySchema>;

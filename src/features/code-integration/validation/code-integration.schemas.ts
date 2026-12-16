@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CODE_PROVIDERS } from "@/features/code-integration/lib/provider";
+import { backfillWindowSchema } from "@/features/code-integration/validation/backfill.schemas";
 
 // One schema per action, shared client/server (Coding Standards §3).
 
@@ -23,6 +24,8 @@ export const updateConnectionSchema = z
     active: z.boolean().optional(),
     /** Null switches the on-merge transition off again. */
     onMergeStatusId: z.string().trim().min(1).nullable().optional(),
+    /** The backfill window for the next run (35/BR-9, ADR-0081 §5). */
+    backfillDays: backfillWindowSchema.shape.backfillDays.optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });

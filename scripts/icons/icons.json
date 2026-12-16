@@ -222,5 +222,11 @@
  "date_range",
  "admin_panel_settings:fill=1",
  "person_off:fill=1",
- "keyboard_arrow_right"
+ "keyboard_arrow_right",
+ "short_text",
+ "arrow_drop_down_circle",
+ "expand_less",
+ "fork_right",
+ "merge",
+ "visibility_off:fill=1"
 ]

@@ -1,29 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, Copy, GitBranch, Loader2, Plus, Trash2 } from "lucide-react";
+import { useCallback, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
-import { Switch } from "@/shared/components/ui/switch";
-import { PageHeader } from "@/shared/components/ui/page-header";
+import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { CopyPill } from "@/shared/components/ui/copy-pill";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { cn } from "@/shared/lib/utils";
 import {
-  PROVIDER_LIST,
-  providerSetup,
-} from "@/features/code-integration/lib/provider-catalog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import { ICON_BUTTON, PRIMARY_BUTTON, RISE, stagger } from "@/shared/components/settings/settings-parts";
+import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
+import { AdminSwitch, GreyChip } from "@/features/admin/components/admin-parts";
+import { PROVIDER_LIST, providerSetup } from "@/features/code-integration/lib/provider-catalog";
+import { ago } from "@/features/code-integration/lib/when";
 import type { CodeProviderId } from "@/features/code-integration/lib/provider";
 import { BackfillPanel } from "@/features/code-integration/components/backfill-panel";
 import type { CodeConnectionDto } from "@/features/code-integration/types/code-integration.types";
 
-// Admin → Code (34_code_integration.md §6).
+// Admin → Code (34 §6, 35 §6, Stitch 25f–25h, ADR-0081).
 //
 // The screen exists to get somebody through a five-minute setup in another
 // product's UI. So the two things they need to paste — the webhook URL and the
@@ -31,61 +36,42 @@ import type { CodeConnectionDto } from "@/features/code-integration/types/code-i
 // checkboxes to tick on the other side.
 //
 // Note what is NOT in this file: the word GitLab, the word GitHub, and any
-// branch on which one is selected. Every provider-specific string comes from
-// the catalog, so a third provider adds itself to the picker (BR-4).
+// branch on which one is selected. Every provider-specific string and tile
+// comes from the catalog, so a third provider adds itself (BR-4).
 
-function Copyable({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
+const ROW = "grid grid-cols-1 items-center gap-2 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-4";
+const ROW_LABEL = "text-[13px] font-medium text-[#5F6672] dark:text-muted-foreground";
+const DIALOG =
+  "max-h-[92vh] w-[min(560px,94vw)] max-w-none overflow-y-auto rounded-[28px] border-0 bg-surface p-7 shadow-[0_24px_48px_rgba(16,24,40,0.16)]";
+
+function DarkField({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <p className="mb-1 text-micro font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-      <div className="flex items-stretch gap-2">
-        <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg border border-border bg-muted/50 px-3 py-2 font-mono text-xs">
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-semibold text-[#2E3440] dark:text-foreground-soft">{label}</span>
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-[#16181D] py-2 pl-3.5 pr-2">
+        <span className="min-w-0 truncate font-mono text-xs text-white" title={value}>
           {value}
-        </code>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`Copy ${label}`}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(value);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            } catch {
-              toast.error("Couldn't copy — select the text and copy it manually.");
-            }
-          }}
-        >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        </Button>
+        </span>
+        <CopyPill
+          value={value}
+          label={label.toLowerCase()}
+          className="h-7 bg-white px-3 text-[#0B0D12] hover:bg-[#E8EAED]"
+        />
       </div>
     </div>
   );
 }
 
-function when(iso: string | null): string {
-  if (!iso) return "no events yet";
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return new Date(iso).toLocaleDateString();
-}
-
 export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[] }) {
+  const isClient = useIsClient();
   const [connections, setConnections] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [provider, setProvider] = useState<CodeProviderId>(PROVIDER_LIST[0]!.id);
   const [name, setName] = useState(PROVIDER_LIST[0]!.label);
   const [baseUrl, setBaseUrl] = useState(PROVIDER_LIST[0]!.defaultBaseUrl);
-  const [revealed, setRevealed] = useState<
-    (CodeConnectionDto & { secret: string }) | null
-  >(null);
+  const [revealed, setRevealed] = useState<(CodeConnectionDto & { secret: string }) | null>(null);
+  const [deleting, setDeleting] = useState<CodeConnectionDto | null>(null);
 
   const setup = providerSetup(provider);
 
@@ -96,9 +82,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
   const chooseProvider = (next: CodeProviderId) => {
     const chosen = providerSetup(next);
     setProvider(next);
-    setName((current) =>
-      PROVIDER_LIST.some((p) => p.label === current) ? chosen.label : current,
-    );
+    setName((current) => (PROVIDER_LIST.some((p) => p.label === current) ? chosen.label : current));
     setBaseUrl((current) =>
       PROVIDER_LIST.some((p) => p.defaultBaseUrl === current) ? chosen.defaultBaseUrl : current,
     );
@@ -130,76 +114,72 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
     [load],
   );
 
-  useEffect(() => {
-    setConnections(initial);
-  }, [initial]);
+  const now = isClient ? new Date() : null;
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        icon={<GitBranch />}
-        title="Code"
-        subtitle="Connect a git host so branches, commits and merge requests appear on the issues they mention."
-        actions={
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="mr-1 size-3.5" />
-            Add connection
-          </Button>
-        }
-      />
-
-      <section className="rounded-2xl border border-border bg-muted/30 p-5">
-        <h2 className="text-sm font-semibold text-foreground">How it works</h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-          Put an issue key — <code className="font-mono text-xs">VWP-123</code> — in a
-          branch name, a commit message, or a pull/merge request title or description. It
-          shows up on that issue&apos;s Development panel. Nothing to link by hand, and no
-          mapping between repositories and projects to maintain: the key already says
-          which project it belongs to.
-        </p>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-          {PROVIDER_LIST.map((p) => p.label).join(" and ")} both work, including
-          self-hosted, and both at once — during a migration, or after an acquisition.
-        </p>
-      </section>
+    <div className="flex flex-col gap-5">
+      <div className="flex justify-end">
+        <button type="button" className={PRIMARY_BUTTON} onClick={() => setCreating(true)}>
+          + Add connection
+        </button>
+      </div>
 
       {connections.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border px-4 py-10 text-center">
-          <GitBranch className="mx-auto mb-2 size-5 text-muted-foreground" />
-          <p className="text-[13px] font-medium text-foreground">No connections yet</p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-            Add one, then paste the webhook URL and secret into your git host.
+        <div className="rounded-[14px] border border-dashed border-[#E8EAED] px-6 py-10 text-center dark:border-border">
+          <MaterialSymbol name="code" size={22} className="mx-auto text-[#5F6672] dark:text-muted-foreground" />
+          <p className="mt-2 text-[13px] font-medium text-[#0B0D12] dark:text-foreground">No connections yet</p>
+          <p className="mx-auto mt-1 max-w-lg text-xs leading-relaxed text-[#5F6672] dark:text-muted-foreground">
+            Put an issue key — <code className="font-mono">VWP-123</code> — in a branch name, a commit message,
+            or a merge request, and it shows on that issue. Add a connection, then paste the webhook URL and
+            secret into {PROVIDER_LIST.map((p) => p.label).join(" or ")}.
           </p>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {connections.map((connection) => (
-            <li
+        connections.map((connection, i) => {
+          const provided = providerSetup(connection.provider);
+          return (
+            <article
               key={connection.id}
+              aria-label={connection.name}
+              style={stagger(i, 60)}
               className={cn(
-                "rounded-lg border border-border bg-background p-4 transition-colors",
-                !connection.active && "opacity-60",
+                RISE,
+                "flex flex-col gap-5 rounded-[14px] border border-[#E8EAED] bg-surface p-6 shadow-[0_1px_2px_rgba(11,13,18,0.02)] dark:border-border",
               )}
             >
-              <div className="flex flex-wrap items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">{connection.name}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {providerSetup(connection.provider).label} · {connection.baseUrl} ·{" "}
-                    <span
-                      className={cn(
-                        !connection.lastEventAt && "text-warning-ink",
-                      )}
-                    >
-                      {when(connection.lastEventAt)}
-                    </span>
-                  </p>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className={cn("flex min-w-0 items-center gap-3.5", !connection.active && "opacity-60")}>
+                  <span
+                    className={cn(
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                      provided.tile.className,
+                    )}
+                  >
+                    <MaterialSymbol name={provided.tile.icon} size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-[15px] font-semibold leading-[1.3] text-[#0B0D12] dark:text-foreground">
+                      {connection.name}
+                    </h2>
+                    <p className="mt-0.5 truncate font-mono text-xs text-[#5F6672] dark:text-muted-foreground">
+                      {connection.baseUrl}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Switch
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[#2E3440] dark:text-foreground-soft">
+                    <span
+                      aria-hidden="true"
+                      className={cn("size-2 rounded-full", connection.lastEventAt ? "bg-[#40C057]" : "bg-[#F59F00]")}
+                    />
+                    {connection.lastEventAt
+                      ? `Last event ${now ? ago(connection.lastEventAt, now) : ""}`
+                      : "Nothing has arrived yet"}
+                  </span>
+                  <AdminSwitch
+                    label={`${connection.active ? "Disable" : "Enable"} ${connection.name}`}
                     checked={connection.active}
                     disabled={busy}
-                    aria-label={`${connection.active ? "Disable" : "Enable"} ${connection.name}`}
                     onCheckedChange={(active) =>
                       void mutate(
                         () =>
@@ -211,135 +191,179 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                       )
                     }
                   />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7"
-                    disabled={busy}
-                    aria-label={`Delete ${connection.name}`}
-                    onClick={() =>
-                      void mutate(
-                        () =>
-                          apiRequest(`/api/admin/code-connections/${connection.id}`, {
-                            method: "DELETE",
-                          }),
-                        "Connection deleted.",
-                      )
-                    }
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`Actions for ${connection.name}`}
+                      className={cn(ICON_BUTTON, "size-7")}
+                    >
+                      <MaterialSymbol name="more_horiz" size={18} />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        className="text-[#C2413F] focus:text-[#C2413F] dark:text-danger-text"
+                        onSelect={() => setDeleting(connection)}
+                      >
+                        Delete connection
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
 
-              {connection.webhookUrl && (
-                <div className="mt-4 space-y-3 border-t border-border pt-4">
-                  <Copyable label="Webhook URL" value={connection.webhookUrl} />
-                  <p className="text-micro text-muted-foreground">
-                    In {providerSetup(connection.provider).where}, add a webhook with this
-                    URL and tick:{" "}
-                    <span className="text-foreground">
-                      {connection.eventsToEnable.join(", ")}
-                    </span>
-                    . The secret was shown when the connection was created — delete and
-                    recreate the connection if it has been lost.
-                  </p>
+              <div className="flex flex-col gap-3.5">
+                {connection.webhookUrl && (
+                  <div className={ROW}>
+                    <span className={ROW_LABEL}>Webhook URL</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        readOnly
+                        aria-label={`Webhook URL for ${connection.name}`}
+                        value={connection.webhookUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="h-[34px] min-w-0 flex-1 rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-3 font-mono text-xs text-[#2E3440] outline-none focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:bg-surface-sunken dark:text-foreground-soft"
+                      />
+                      <CopyPill
+                        value={connection.webhookUrl}
+                        label="webhook URL"
+                        className="h-8 border border-[#E8EAED] bg-surface text-[#2E3440] hover:bg-[#F1F3F5] dark:border-border dark:text-foreground dark:hover:bg-muted"
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className={ROW}>
+                  <span className={ROW_LABEL}>Events to tick</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {connection.eventsToEnable.map((event) => (
+                      <GreyChip key={event} className="px-3 py-1">
+                        {event}
+                      </GreyChip>
+                    ))}
+                  </div>
                 </div>
-              )}
+                <div className={ROW}>
+                  <span className={ROW_LABEL}>On merge</span>
+                  <span className="text-[13px] text-[#5F6672] dark:text-muted-foreground">
+                    {connection.onMergeStatusId ? "Moves the issue to a set status" : "Do nothing (default)"}
+                  </span>
+                </div>
+              </div>
 
-              {!connection.lastEventAt && (
-                <p className="mt-3 flex items-start gap-1.5 text-xs text-warning-ink">
-                  <AlertTriangle className="mt-0.5 size-3 shrink-0" />
-                  Nothing has arrived yet. Push to a branch whose name contains an issue
-                  key to check the wiring.
-                </p>
+              {connection.authMode === "APP" ? (
+                <>
+                  <div className="border-t border-[#E8EAED] dark:border-border" />
+                  <BackfillPanel
+                    connection={connection}
+                    onWindowSaved={(backfillDays) =>
+                      setConnections((list) =>
+                        list.map((c) => (c.id === connection.id ? { ...c, backfillDays } : c)),
+                      )
+                    }
+                  />
+                </>
+              ) : (
+                <>
+                  {provided.mustDo.length > 0 && (
+                    <ul className="flex flex-col gap-1.5">
+                      {provided.mustDo.map((note) => (
+                        <li
+                          key={note}
+                          className="flex items-start gap-2 text-xs text-[#5F6672] dark:text-muted-foreground"
+                        >
+                          <MaterialSymbol name="check" size={16} className="shrink-0 text-[#40C057]" />
+                          {note}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <BackfillPanel connection={connection} onWindowSaved={() => undefined} />
+                </>
               )}
-
-              <BackfillPanel connection={connection} />
-            </li>
-          ))}
-        </ul>
+            </article>
+          );
+        })
       )}
 
       <Dialog open={creating} onOpenChange={(o) => !o && setCreating(false)}>
-        <DialogContent className="w-[min(520px,94vw)]">
-          <DialogTitle>Add a code connection</DialogTitle>
-          <DialogDescription>
-            Pick the host your code lives on. Everything after this is the same either
-            way.
-          </DialogDescription>
-          <div className="mt-4 space-y-4">
+        <DialogContent closeButton={false} overlayClassName="bg-[rgba(16,24,40,0.24)]" className={DIALOG}>
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="mb-1.5 text-xs font-medium">Provider</p>
-              <div
-                role="radiogroup"
-                aria-label="Provider"
-                className="grid grid-cols-2 gap-2"
-              >
-                {PROVIDER_LIST.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={provider === option.id}
-                    onClick={() => chooseProvider(option.id)}
-                    className={cn(
-                      "rounded-xl border px-3 py-2.5 text-left transition-colors",
-                      // `accent` is the token this design system actually has.
-                      // `primary` is not defined anywhere, so a selected state
-                      // written with it renders identically to an unselected
-                      // one — which is what this picker did until somebody
-                      // looked at it (backlog UX-1).
-                      provider === option.id
-                        ? "border-accent bg-accent/10 ring-1 ring-accent"
-                        : "border-border hover:bg-muted",
-                    )}
+              <DialogTitle className="text-lg font-semibold leading-[1.3] text-[#0B0D12] dark:text-foreground">
+                Add a code connection
+              </DialogTitle>
+              <DialogDescription className="mt-1 text-[13px] text-[#5F6672] dark:text-muted-foreground">
+                Pick the host your code lives on. Everything after this is the same either way.
+              </DialogDescription>
+            </div>
+            <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
+              <MaterialSymbol name="close" size={20} />
+            </DialogClose>
+          </div>
+          <div className="mt-5 flex flex-col gap-4">
+            <div role="radiogroup" aria-label="Provider" className="grid grid-cols-2 gap-2">
+              {PROVIDER_LIST.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={provider === option.id}
+                  onClick={() => chooseProvider(option.id)}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                    provider === option.id
+                      ? "border-[#2F7EDA] bg-[#EAF3FD] dark:border-primary dark:bg-accent-tint"
+                      : "border-[#E8EAED] hover:bg-[#F8F9FA] dark:border-border dark:hover:bg-muted",
+                  )}
+                >
+                  <span
+                    className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", option.tile.className)}
                   >
-                    <span className="block text-[13px] font-medium text-foreground">
+                    <MaterialSymbol name={option.tile.icon} size={18} />
+                  </span>
+                  <span>
+                    <span className="block text-[13px] font-medium text-[#0B0D12] dark:text-foreground">
                       {option.label}
                     </span>
-                    <span className="mt-0.5 block text-micro text-muted-foreground">
+                    <span className="mt-0.5 block text-xs text-[#5F6672] dark:text-muted-foreground">
                       {option.baseUrlHint}
                     </span>
-                  </button>
-                ))}
-              </div>
+                  </span>
+                </button>
+              ))}
             </div>
-            <div>
-              <label htmlFor="conn-name" className="mb-1.5 block text-xs font-medium">
-                Name
-              </label>
-              <Input id="conn-name" value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div>
-              <label htmlFor="conn-url" className="mb-1.5 block text-xs font-medium">
-                Host URL
-              </label>
-              <Input
-                id="conn-url"
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#16181D] dark:text-foreground">
+              Name
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-10 rounded-xl border border-[#E3E5E9] bg-surface px-3.5 text-sm font-normal text-[#16181D] outline-none focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#16181D] dark:text-foreground">
+              Host URL
+              <input
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
                 placeholder={setup.defaultBaseUrl}
+                className="h-10 rounded-xl border border-[#E3E5E9] bg-surface px-3.5 font-mono text-[13px] font-normal text-[#16181D] outline-none focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground"
               />
-              <p className="mt-1 text-micro text-muted-foreground">{setup.baseUrlHint}</p>
-            </div>
+              <span className="text-xs font-normal text-[#5F6672] dark:text-muted-foreground">{setup.baseUrlHint}</span>
+            </label>
           </div>
-          <div className="mt-5 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setCreating(false)} disabled={busy}>
+          <div className="mt-6 flex justify-end gap-2.5">
+            <DialogClose className="h-9 rounded-full border border-[#E3E5E9] bg-surface px-4 text-[13px] font-medium text-[#2E3440] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:hover:bg-muted">
               Cancel
-            </Button>
-            <Button
+            </DialogClose>
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
               disabled={busy || !name.trim() || !baseUrl.trim()}
               onClick={async () => {
                 const result = await mutate(
                   () =>
-                    apiRequest<CodeConnectionDto & { secret: string }>(
-                      "/api/admin/code-connections",
-                      {
-                        method: "POST",
-                        body: { name: name.trim(), provider, baseUrl: baseUrl.trim() },
-                      },
-                    ),
+                    apiRequest<CodeConnectionDto & { secret: string }>("/api/admin/code-connections", {
+                      method: "POST",
+                      body: { name: name.trim(), provider, baseUrl: baseUrl.trim() },
+                    }),
                   "Connection created.",
                 );
                 if (result) {
@@ -349,68 +373,99 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
               }}
             >
               Create
-            </Button>
+            </button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* The setup screen. Both values together, because they are pasted into
-          the same form on the other side, within the same minute. */}
+      {/* 25g: both values together, because they are pasted into the same form
+          on the other side, within the same minute (BR-11: shown once). */}
       <Dialog open={revealed !== null} onOpenChange={(o) => !o && setRevealed(null)}>
-        <DialogContent className="w-[min(620px,94vw)]">
-          <DialogTitle>
-            Finish the setup in {revealed ? providerSetup(revealed.provider).label : ""}
-          </DialogTitle>
-          <DialogDescription>
-            {revealed ? providerSetup(revealed.provider).where : ""}
-          </DialogDescription>
-          <div className="mt-4 space-y-3">
-            <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-tint px-3 py-2.5">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-ink" />
-              <p className="text-xs text-foreground">
-                The secret is shown once. If you lose it, delete this connection and add
-                another.
+        <DialogContent closeButton={false} overlayClassName="bg-[rgba(16,24,40,0.24)]" className={DIALOG}>
+          <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "absolute right-5 top-5 size-8")}>
+            <MaterialSymbol name="close" size={20} />
+          </DialogClose>
+          {revealed && (
+            <div className="flex flex-col gap-5">
+              <div className="flex items-start gap-3.5 pr-8">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E7F5EE] text-[#16794B] dark:bg-success-tint dark:text-success-ink">
+                  <MaterialSymbol name="check_circle:fill=1" size={22} />
+                </span>
+                <div>
+                  <DialogTitle className="text-lg font-semibold leading-[1.3] text-[#0B0D12] dark:text-foreground">
+                    Connection created
+                  </DialogTitle>
+                  <DialogDescription className="mt-1 text-[13px] leading-[1.45] text-[#5F6672] dark:text-muted-foreground">
+                    Paste both into your {providerSetup(revealed.provider).label} webhook settings —{" "}
+                    {providerSetup(revealed.provider).where}.
+                  </DialogDescription>
+                </div>
+              </div>
+              <div className="flex flex-col gap-4">
+                {revealed.webhookUrl && <DarkField label="Webhook URL" value={revealed.webhookUrl} />}
+                <DarkField label={providerSetup(revealed.provider).secretFieldLabel} value={revealed.secret} />
+              </div>
+              {providerSetup(revealed.provider).mustDo.length > 0 && (
+                <ul className="flex flex-col gap-1.5">
+                  {providerSetup(revealed.provider).mustDo.map((note) => (
+                    <li key={note} className="flex items-start gap-2 text-xs text-[#5F6672] dark:text-muted-foreground">
+                      <MaterialSymbol name="check" size={16} className="shrink-0 text-[#40C057]" />
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {/* #C2413F on #FDEDEC is 4.49:1 → #C1413F. */}
+              <p className="flex items-center gap-2.5 rounded-xl bg-[#FDEDEC] px-3.5 py-3 text-[13px] font-medium leading-[1.4] text-[#C1413F] dark:bg-danger-tint dark:text-danger-text">
+                <MaterialSymbol name="info" size={18} className="shrink-0" />
+                You won&apos;t see this secret again — copy it now.
               </p>
+              <div className="mt-1 flex justify-end">
+                <DialogClose className={PRIMARY_BUTTON}>Done</DialogClose>
+              </div>
             </div>
-            {revealed?.webhookUrl && (
-              <Copyable label="Payload URL" value={revealed.webhookUrl} />
-            )}
-            {revealed && (
-              <Copyable
-                label={providerSetup(revealed.provider).secretFieldLabel}
-                value={revealed.secret}
-              />
-            )}
-            <p className="text-xs text-muted-foreground">
-              Tick these triggers:{" "}
-              <span className="text-foreground">{revealed?.eventsToEnable.join(", ")}</span>
-            </p>
-            {/* Settings whose absence breaks the integration in silence — the
-                only failure mode this screen can prevent and the endpoint
-                cannot report, because there is nothing to report. */}
-            {revealed && providerSetup(revealed.provider).mustDo.length > 0 && (
-              <ul className="space-y-1 rounded-xl border border-border bg-muted/40 px-3 py-2.5">
-                {providerSetup(revealed.provider).mustDo.map((note) => (
-                  <li key={note} className="flex items-start gap-1.5 text-xs text-foreground">
-                    <Check className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
-                    {note}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="mt-5 flex justify-end">
-            <Button onClick={() => setRevealed(null)}>Done</Button>
-          </div>
+          )}
         </DialogContent>
       </Dialog>
 
-      {busy && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3 animate-spin" />
-          Working…
-        </p>
-      )}
+      <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        <DialogContent
+          closeButton={false}
+          overlayClassName="bg-[rgba(16,24,40,0.24)]"
+          className="w-[min(440px,94vw)] rounded-[28px] border-0 bg-surface p-6 shadow-[0_24px_48px_rgba(16,24,40,0.16)]"
+        >
+          <DialogTitle className="text-lg font-semibold text-[#16181D] dark:text-foreground">
+            Delete “{deleting?.name}”?
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-[13px] leading-[1.5] text-[#5F6672] dark:text-muted-foreground">
+            Links already on issues stay. Nothing new arrives from this host until you add it again, with a new
+            secret.
+          </DialogDescription>
+          <div className="mt-6 flex justify-end gap-2.5">
+            <DialogClose
+              autoFocus
+              className="h-9 rounded-full border border-[#E3E5E9] bg-surface px-4 text-[13px] font-medium text-[#2E3440] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:hover:bg-muted"
+            >
+              Cancel
+            </DialogClose>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (!deleting) return;
+                const done = await mutate(async () => {
+                  await apiRequest(`/api/admin/code-connections/${deleting.id}`, { method: "DELETE" });
+                  return true;
+                }, "Connection deleted.");
+                if (done) setDeleting(null);
+              }}
+              className="h-9 rounded-full bg-[#C2413F] px-4 text-[13px] font-semibold text-white hover:bg-[#A93533] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
+            >
+              Delete connection
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

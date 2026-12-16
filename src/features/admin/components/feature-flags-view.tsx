@@ -3,43 +3,46 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
-import { RotateCcw, Search } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/components/ui/badge";
-import { Input } from "@/shared/components/ui/input";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
-import { usePagination } from "@/shared/hooks/use-pagination";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { PillPagination } from "@/shared/components/ui/pill-pagination";
+import {
+  AdminSwitch,
+  BODY_ROW,
+  GreyChip,
+  HEAD_ROW,
+  LIST_CARD,
+} from "@/features/admin/components/admin-parts";
 import type { FeatureFlagDto } from "@/features/admin/types/admin.types";
+
+// Admin → Feature flags (Stitch 25c, ADR-0081, 13_admin BR-5/BR-6). Only the
+// registry's flags exist; the switch shows the effective state, and Reset
+// deletes the override.
 
 export function FeatureFlagsView({ initialFlags }: { initialFlags: FeatureFlagDto[] }) {
   const router = useRouter();
   const [flags, setFlags] = useState(initialFlags);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
-  // Search filtering
-  const filteredFlags = useMemo(() => {
-    if (!query.trim()) return flags;
-    const q = query.toLowerCase().trim();
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return flags;
     return flags.filter(
       (f) =>
         f.key.toLowerCase().includes(q) ||
         f.description.toLowerCase().includes(q) ||
-        f.owner.toLowerCase().includes(q)
+        f.owner.toLowerCase().includes(q),
     );
   }, [flags, query]);
 
-  // Integrated pagination
-  const {
-    paginatedItems,
-    paginationProps,
-  } = usePagination({
-    items: filteredFlags,
-    initialPageSize: 10,
-    itemLabel: "feature flags",
-    resetDeps: [query],
-  });
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages);
+  const shown = filtered.slice((current - 1) * pageSize, current * pageSize);
+  const overridden = flags.filter((f) => f.isOverridden).length;
 
   async function mutate(key: string, body: { enabled?: boolean; reset?: boolean }) {
     setPending(key);
@@ -50,131 +53,139 @@ export function FeatureFlagsView({ initialFlags }: { initialFlags: FeatureFlagDt
       );
       setFlags((prev) => prev.map((f) => (f.key === key ? updated : f)));
       router.refresh();
-      toast.success(body.reset ? `Reset ${key} to default` : `Updated ${key}`);
+      toast.success(body.reset ? `Reset ${key} to its default` : `Turned ${updated.enabled ? "on" : "off"} ${key}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update the flag.");
+      toast.error(error instanceof Error ? error.message : "Couldn't update the flag.");
     } finally {
       setPending(null);
     }
   }
 
   return (
-    <div className="space-y-4">
-      {/* Control Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-surface p-3">
-        <div className="relative flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search feature flags by key or owner…"
-            className="h-8 pl-8 text-xs"
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="relative flex w-[280px] items-center">
+          <MaterialSymbol
+            name="search"
+            size={18}
+            className="pointer-events-none absolute left-3 text-[#5F6672] dark:text-muted-foreground"
           />
-        </div>
-
-        <span className="text-xs text-muted-foreground">
-          {flags.filter((f) => f.isOverridden).length} overridden of {flags.length} total
+          <input
+            type="search"
+            aria-label="Search flags"
+            placeholder="Search flags…"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 w-full rounded-full border border-[#E8EAED] bg-surface pl-9 pr-3.5 text-[13px] text-[#0B0D12] outline-none placeholder:text-[#5F6672] focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          />
+        </span>
+        <span className="whitespace-nowrap rounded-full bg-[#F1F3F5] px-3 py-1 text-xs font-medium text-[#5F6672] dark:bg-muted dark:text-muted-foreground">
+          {overridden} overridden of {flags.length}
         </span>
       </div>
 
-      {/* Paginated Flags List */}
-      <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
-        {filteredFlags.length === 0 ? (
-          <div className="p-8 text-center text-xs text-muted-foreground">
-            No feature flags match &ldquo;{query}&rdquo;.
-          </div>
-        ) : (
-          <div className="divide-y divide-border/60">
-            {paginatedItems.map((flag) => (
-              <div
-                key={flag.key}
-                className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/30"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
+      <div className={LIST_CARD}>
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col />
+            <col className="w-[18%]" />
+            <col className="w-[26%]" />
+            <col className="w-[72px]" />
+          </colgroup>
+          <thead>
+            <tr className={HEAD_ROW}>
+              <th scope="col" className="px-4 font-semibold">Flag</th>
+              <th scope="col" className="px-4 font-semibold">Owner</th>
+              <th scope="col" className="px-4 font-semibold">State</th>
+              <th scope="col" className="px-4">
+                <span className="sr-only">On or off</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="text-[13px] text-[#0B0D12] dark:text-foreground">
+            {shown.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="h-28 px-4 text-center text-[#5F6672] dark:text-muted-foreground">
+                  No flags match “{query}”.
+                </td>
+              </tr>
+            ) : (
+              shown.map((flag) => (
+                <tr key={flag.key} className={cn(BODY_ROW, "h-20")}>
+                  <td className="px-4">
+                    <div className="truncate font-mono text-sm font-semibold leading-[1.3] text-[#0B0D12] dark:text-foreground">
                       {flag.key}
-                    </code>
-                    <Badge variant="default" className="text-micro">
-                      {flag.owner}
-                    </Badge>
+                    </div>
+                    <div className="mt-1 text-xs leading-[1.4] text-[#5F6672] dark:text-muted-foreground">
+                      {flag.description}
+                    </div>
+                  </td>
+                  <td className="px-4">
+                    <GreyChip>{flag.owner}</GreyChip>
+                  </td>
+                  <td className="px-4">
                     {flag.isOverridden ? (
-                      <span className="rounded-xs bg-warning-tint px-1.5 py-0.5 text-micro font-semibold text-warning-ink">
-                        Overridden
+                      <span className="inline-flex items-center gap-2">
+                        {/* #276ECA on #EAF2FC is 4.46:1 → #266DC9. */}
+                        <span className="rounded-full bg-[#EAF2FC] px-2.5 py-0.5 text-xs font-semibold text-[#266DC9] motion-safe:animate-in motion-safe:zoom-in-90 motion-safe:duration-150 dark:bg-accent-tint dark:text-primary-ink">
+                          Overridden
+                        </span>
+                        <button
+                          type="button"
+                          disabled={pending === flag.key}
+                          onClick={() => mutate(flag.key, { reset: true })}
+                          aria-label={`Reset ${flag.key} to its default`}
+                          className="rounded px-1.5 py-0.5 text-xs font-medium text-[#5F6672] hover:text-[#0B0D12] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 dark:text-muted-foreground dark:hover:text-foreground"
+                        >
+                          Reset
+                        </button>
                       </span>
                     ) : (
-                      <span className="text-micro text-muted-foreground">
+                      <span className="text-[13px] text-[#5F6672] dark:text-muted-foreground">
                         Default ({flag.defaultEnabled ? "on" : "off"})
                       </span>
                     )}
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                    {flag.description}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  {flag.isOverridden && (
-                    <button
-                      type="button"
-                      onClick={() => mutate(flag.key, { reset: true })}
+                  </td>
+                  <td className="px-4 text-right">
+                    <AdminSwitch
+                      label={`Toggle ${flag.key}`}
+                      checked={flag.enabled}
                       disabled={pending === flag.key}
-                      title="Reset to default"
-                      className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-50"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-
-                  <Toggle
-                    checked={flag.enabled}
-                    disabled={pending === flag.key}
-                    onChange={(next) => mutate(flag.key, { enabled: next })}
-                    label={`Toggle ${flag.key}`}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <DataPagination {...paginationProps} pageSizeOptions={[5, 10, 25]} />
+                      onCheckedChange={(enabled) => mutate(flag.key, { enabled })}
+                    />
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        <PillPagination
+          label="Feature flag pages"
+          noun="Flags"
+          page={current}
+          pages={pages}
+          from={filtered.length === 0 ? 0 : (current - 1) * pageSize + 1}
+          to={Math.min(filtered.length, current * pageSize)}
+          total={filtered.length}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          sizes={[10, 25, 50, 100]}
+          caret="glyph"
+          className="border-t border-[#E8EAED] px-4 dark:border-border"
+        />
       </div>
-    </div>
-  );
-}
 
-function Toggle({
-  checked,
-  disabled,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-primary" : "bg-muted-foreground/30",
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-background shadow-lg ring-0 transition duration-150 ease-in-out",
-          checked ? "translate-x-4" : "translate-x-0",
-        )}
-      />
-    </button>
+      <p className="flex items-center gap-2 text-xs text-[#5F6672] dark:text-muted-foreground">
+        <MaterialSymbol name="info" size={16} />
+        A flag applies to the whole organization. Reset returns it to its default.
+      </p>
+    </div>
   );
 }

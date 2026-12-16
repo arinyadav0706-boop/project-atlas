@@ -147,6 +147,7 @@ export const CodeIntegrationService = {
       active?: boolean;
       onMergeStatusId?: string | null;
       baseUrl?: string;
+      backfillDays?: number;
     },
     appUrl?: string,
   ): Promise<CodeConnectionDto> {
@@ -163,6 +164,8 @@ export const CodeIntegrationService = {
         ...(input.baseUrl !== undefined
           ? { baseUrl: input.baseUrl.replace(/\/+$/, "") }
           : {}),
+        // Applies to the next run; a queued run keeps its `since` (ADR-0081 §5).
+        ...(input.backfillDays !== undefined ? { backfillDays: input.backfillDays } : {}),
       },
       actor.userId,
     );

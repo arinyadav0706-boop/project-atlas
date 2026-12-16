@@ -28,3 +28,123 @@ export const AuditAction = {
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
+
+/**
+ * Every action the services write, with the words the Audit log's Action
+ * filter shows (ADR-0081 §3). Most of these predate `AuditAction` and are
+ * written as free strings; this is the one place that lists them all.
+ * `audit-actions.test.ts` reads the source of every audit writer and fails
+ * when an action is missing here, so the filter can't silently fall behind.
+ */
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  // Organization & flags
+  ORG_SETTINGS_CHANGED: "Organization settings changed",
+  FEATURE_FLAG_CHANGED: "Feature flag changed",
+  // People
+  USER_INVITED: "User invited",
+  USER_ROLE_CHANGED: "User role changed",
+  USER_STATUS_CHANGED: "User activated or deactivated",
+  SIGNIN_RATE_LIMITED: "Sign-in rate limited",
+  SIGNIN_REJECTED_DOMAIN: "Sign-in refused: email domain",
+  SIGNIN_REJECTED_NO_PROVISIONING: "Sign-in refused: no account",
+  SIGNIN_REJECTED_DEACTIVATED: "Sign-in refused: deactivated",
+  // Teams
+  TEAM_CREATED: "Team created",
+  TEAM_UPDATED: "Team updated",
+  TEAM_DELETED: "Team deleted",
+  TEAM_MEMBER_ADDED: "Team member added",
+  TEAM_MEMBER_REMOVED: "Team member removed",
+  // Projects
+  PROJECT_DELETED: "Project deleted",
+  PROJECT_MEMBER_ADDED: "Project member added",
+  PROJECT_MEMBER_REMOVED: "Project member removed",
+  ROLE_CHANGED: "Project role changed",
+  LABEL_CREATED: "Label created",
+  LABEL_UPDATED: "Label updated",
+  LABEL_DELETED: "Label deleted",
+  COMPONENT_CREATED: "Component created",
+  COMPONENT_UPDATED: "Component updated",
+  COMPONENT_DELETED: "Component deleted",
+  CUSTOM_FIELD_CREATED: "Custom field created",
+  CUSTOM_FIELD_UPDATED: "Custom field updated",
+  CUSTOM_FIELD_DELETED: "Custom field deleted",
+  // Issues
+  ISSUE_CREATED: "Issue created",
+  ISSUE_FIELDS_CHANGED: "Issue fields changed",
+  ISSUE_STATUS_CHANGED: "Issue status changed",
+  ISSUE_ASSIGNEE_CHANGED: "Issue assignee changed",
+  ISSUE_SPRINT_CHANGED: "Issue sprint changed",
+  ISSUE_LABELS_SET: "Issue labels set",
+  ISSUE_COMPONENTS_SET: "Issue components set",
+  ISSUE_ESTIMATE_SET: "Issue estimate set",
+  COMMENT_CREATED: "Comment added",
+  COMMENT_UPDATED: "Comment edited",
+  COMMENT_DELETED: "Comment deleted",
+  ATTACHMENT_UPLOADED: "File uploaded",
+  ATTACHMENT_DELETED: "File deleted",
+  // Time
+  WORKLOG_CREATED: "Time logged",
+  WORKLOG_UPDATED: "Logged time changed",
+  WORKLOG_DELETED: "Logged time deleted",
+  TIMESHEET_CREATED: "Timesheet created",
+  TIMESHEET_SUBMITTED: "Timesheet submitted",
+  TIMESHEET_APPROVAL_DECIDED: "Timesheet approval recorded",
+  TIMESHEET_APPROVED: "Timesheet approved",
+  TIMESHEET_AUTO_APPROVED: "Timesheet auto-approved",
+  TIMESHEET_RETURNED: "Timesheet returned",
+  TIMESHEET_ROW_RETURNED: "Timesheet row returned",
+  TIMESHEET_UNLOCKED: "Timesheet unlocked",
+  TIMESHEET_REOPENED: "Timesheet reopened",
+  TIMESHEET_ROW_ADDED: "Timesheet row added",
+  TIMESHEET_ROW_UPDATED: "Timesheet row changed",
+  TIMESHEET_ROW_REMOVED: "Timesheet row removed",
+  TIMESHEET_ROW_MOVED: "Timesheet row moved",
+  TIMESHEET_ROWS_COPIED: "Timesheet rows copied",
+  PINNED_ROW_CREATED: "Timesheet row pinned",
+  PINNED_ROW_REMOVED: "Timesheet row unpinned",
+};
+
+/** "TIMESHEET_ROW_ADDED" → "Timesheet row added", for an action not (yet) listed. */
+export function auditActionLabel(action: string): string {
+  const known = AUDIT_ACTION_LABELS[action];
+  if (known) return known;
+  const words = action.toLowerCase().split("_").filter(Boolean).join(" ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The Action filter's options, A→Z by label. */
+export const AUDIT_ACTION_OPTIONS: { value: string; label: string }[] = Object.entries(
+  AUDIT_ACTION_LABELS,
+)
+  .map(([value, label]) => ({ value, label }))
+  .sort((a, b) => a.label.localeCompare(b.label));
+
+/** Entity types as the trail stores them, and as a person reads them. */
+export const AUDIT_ENTITY_LABELS: Record<string, string> = {
+  Organization: "Organization",
+  FeatureFlag: "Feature flag",
+  User: "User",
+  Team: "Team",
+  Project: "Project",
+  ProjectMember: "Project member",
+  Label: "Label",
+  Component: "Component",
+  CustomFieldDefinition: "Custom field",
+  Issue: "Issue",
+  Comment: "Comment",
+  Attachment: "File",
+  Sprint: "Sprint",
+  WorkLog: "Work log",
+  Timesheet: "Timesheet",
+  PinnedTimesheetRow: "Pinned row",
+};
+
+export function auditEntityLabel(entityType: string): string {
+  return AUDIT_ENTITY_LABELS[entityType] ?? entityType.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
+export const AUDIT_ENTITY_OPTIONS: { value: string; label: string }[] = Object.entries(
+  AUDIT_ENTITY_LABELS,
+)
+  .map(([value, label]) => ({ value, label }))
+  .sort((a, b) => a.label.localeCompare(b.label));

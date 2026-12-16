@@ -1,4 +1,5 @@
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import { PillSelect } from "@/shared/components/settings/settings-parts";
 import { cn } from "@/shared/lib/utils";
 
 // Pieces the Stitch 24 admin sections share (ADR-0080). Colours are Stitch's;
@@ -100,3 +101,164 @@ export const HEAD_ROW =
 
 /** A 56px body row with the #E8EAED rule. */
 export const BODY_ROW = "h-14 border-b border-[#E8EAED] last:border-b-0 dark:border-border";
+
+/**
+ * Stitch 24b/25d's filter pill: "Role: All" ▾. In force it turns blue and
+ * trades its caret for a clear × (25e). #2F7EDA words on #EAF3FD are 4.06:1,
+ * so they sit at the passing #1C6EC9.
+ */
+export function FilterPill({
+  label,
+  value,
+  options,
+  onChange,
+  clearable = false,
+  className,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+  /** 25e: blue in force, with a ×. 24b keeps the plain pill. */
+  clearable?: boolean;
+  className?: string;
+}) {
+  // A native select under Stitch's pill, so the choice keeps the platform's
+  // keyboard and screen-reader behaviour.
+  const on = clearable && value !== "";
+  const current = options.find((o) => o.value === value)?.label ?? "All";
+  return (
+    <span className={cn("relative inline-flex items-center", className)}>
+      {/* A select is as wide as its longest option; Stitch's pill fits the
+          chosen one, so a hidden copy of that label sets the width. */}
+      <span
+        aria-hidden
+        className="invisible h-[34px] whitespace-nowrap border pl-3.5 pr-8 text-[13px] font-semibold leading-[32px]"
+      >
+        {label}: {current}
+      </span>
+      <PillSelect
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        icon="arrow_drop_down"
+        className="absolute inset-0"
+        iconClassName={cn("right-3 text-[#5F6672] dark:text-muted-foreground", on && "invisible")}
+        selectClassName={cn(
+          "h-[34px] min-w-0 border pl-3.5 pr-8 text-[13px]",
+          on
+            ? "border-[#BBD8FB] bg-[#EAF3FD] font-semibold text-[#1C6EC9] dark:border-primary/40 dark:bg-accent-tint dark:text-primary-ink"
+            : "border-[#E8EAED] bg-surface font-medium text-[#2E3440] hover:bg-[#F8F9FA] dark:border-border dark:text-foreground-soft dark:hover:bg-muted",
+        )}
+      >
+        <option value="">{label}: All</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {label}: {o.label}
+          </option>
+        ))}
+      </PillSelect>
+      {on && (
+        <button
+          type="button"
+          aria-label={`Clear ${label.toLowerCase()} filter`}
+          onClick={() => onChange("")}
+          className="absolute right-2 flex size-5 items-center justify-center rounded-full text-[#1C6EC9] hover:bg-[#D6E7FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink dark:hover:bg-muted"
+        >
+          <MaterialSymbol name="close" size={16} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Stitch 25's KPI tile: white, #E8EAED, radius 14, 20px in, a tinted 40px icon. */
+export function StatTile({
+  icon,
+  tint,
+  label,
+  value,
+  className,
+  style,
+}: {
+  icon: MaterialSymbolName;
+  /** The icon tile's background and ink. */
+  tint: string;
+  label: string;
+  value: number;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div
+      style={style}
+      className={cn(
+        "flex items-center gap-3.5 rounded-[14px] border border-[#E8EAED] bg-surface p-5 shadow-[0_1px_2px_rgba(11,13,18,0.02)] dark:border-border",
+        className,
+      )}
+    >
+      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", tint)}>
+        <MaterialSymbol name={icon} size={20} />
+      </span>
+      <span>
+        <span className="mb-0.5 block text-xs font-medium text-[#5F6672] dark:text-muted-foreground">{label}</span>
+        <span className="block text-[22px] font-semibold leading-[1.2] tabular-nums text-[#0B0D12] dark:text-foreground">
+          {value.toLocaleString("en-US")}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** Stitch 25's 40×22 switch with an 18px thumb, #2F7EDA on, #D1D5DB off. */
+export function AdminSwitch({
+  checked,
+  onCheckedChange,
+  disabled,
+  label,
+  className,
+}: {
+  checked: boolean;
+  onCheckedChange: (next: boolean) => void;
+  disabled?: boolean;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onCheckedChange(!checked)}
+      className={cn(
+        "inline-flex h-[22px] w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
+        // The off track is #D1D5DB in Stitch; the 3:1 control-off token in dark.
+        checked ? "bg-[#2F7EDA] dark:bg-brand" : "bg-[#D1D5DB] dark:bg-control-off",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "block size-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] transition-transform duration-150 motion-reduce:transition-none",
+          checked ? "translate-x-[18px]" : "translate-x-0",
+        )}
+      />
+    </button>
+  );
+}
+
+/** A grey 12px chip (owner, events to tick, options). */
+export function GreyChip({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-block whitespace-nowrap rounded-full bg-[#F1F3F5] px-2.5 py-0.5 text-xs font-medium text-[#2E3440] dark:bg-muted dark:text-foreground-soft",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}

@@ -278,12 +278,18 @@ export const BackfillRepository = {
     });
   },
 
-  listRuns(repositoryIds: string[], take = 20) {
+  /**
+   * The newest run of EACH repository (ADR-0081 §6) — `DISTINCT ON`, served by
+   * the (repositoryId, createdAt) index. "The newest 20 overall" left a
+   * repository with no run on screen once a connection had more than that.
+   */
+  latestRuns(repositoryIds: string[]) {
+    if (repositoryIds.length === 0) return Promise.resolve([]);
     return prisma.codeBackfillRun.findMany({
       where: { repositoryId: { in: repositoryIds } },
       select: runSelect,
-      orderBy: { createdAt: "desc" },
-      take,
+      orderBy: [{ repositoryId: "asc" }, { createdAt: "desc" }],
+      distinct: ["repositoryId"],
     });
   },
 

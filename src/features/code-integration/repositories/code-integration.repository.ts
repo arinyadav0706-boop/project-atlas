@@ -97,6 +97,7 @@ export const CodeIntegrationRepository = {
       active?: boolean;
       onMergeStatusId?: string | null;
       baseUrl?: string;
+      backfillDays?: number;
     },
     actorId: string,
   ) {

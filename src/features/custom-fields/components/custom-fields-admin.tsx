@@ -1,30 +1,39 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, SlidersHorizontal, Trash2, X, Search } from "lucide-react";
+import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { EmptyState } from "@/shared/components/ui/empty-state";
-import { Input } from "@/shared/components/ui/input";
-import { Label } from "@/shared/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/components/ui/select";
-import { Switch } from "@/shared/components/ui/switch";
-import { Badge } from "@/shared/components/ui/badge";
-import { DataPagination } from "@/shared/components/ui/data-pagination";
-import { usePagination } from "@/shared/hooks/use-pagination";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import {
+  ICON_BUTTON,
+  PRIMARY_BUTTON,
+  RISE,
+  SMALL_DIALOG,
+  stagger,
+} from "@/shared/components/settings/settings-parts";
+import {
+  AdminSwitch,
+  BODY_ROW,
+  GreyChip,
+  HEAD_ROW,
+  LIST_CARD,
+  StatTile,
+} from "@/features/admin/components/admin-parts";
 import {
   CUSTOM_FIELD_TYPES,
   hasOptions,
@@ -32,16 +41,32 @@ import {
   type CustomFieldTypeDto,
 } from "@/features/custom-fields/types/custom-field.types";
 
-const TYPE_LABEL: Record<CustomFieldTypeDto, string> = {
-  TEXT: "Text",
-  NUMBER: "Number",
-  DATE: "Date",
-  CHECKBOX: "Checkbox",
-  SELECT: "Select",
-  MULTI_SELECT: "Multi-select",
-  USER: "Person",
-  URL: "Link",
+// Admin → Custom fields (Stitch 25 / 25b, ADR-0081, 24_custom_fields §5).
+// Colours are Stitch's; text under 4.5:1 sits at the nearest passing shade
+// of the same hue (UI-74 a).
+
+const TYPE: Record<CustomFieldTypeDto, { label: string; icon: MaterialSymbolName; ink: string }> = {
+  TEXT: { label: "Text", icon: "short_text", ink: "text-[#2F7EDA]" },
+  NUMBER: { label: "Number", icon: "tag", ink: "text-[#40C057]" },
+  DATE: { label: "Date", icon: "calendar_today", ink: "text-[#2F7EDA]" },
+  CHECKBOX: { label: "Checkbox", icon: "check_box", ink: "text-[#40C057]" },
+  SELECT: { label: "Select", icon: "arrow_drop_down_circle", ink: "text-[#F76707]" },
+  MULTI_SELECT: { label: "Multi-select", icon: "checklist", ink: "text-[#7950F2]" },
+  USER: { label: "User", icon: "person", ink: "text-[#E64980]" },
+  URL: { label: "URL", icon: "link", ink: "text-[#15AABF]" },
 };
+
+const FIELD_INPUT =
+  "h-10 w-full rounded-xl border border-[#E3E5E9] bg-surface px-3.5 text-sm text-[#16181D] outline-none placeholder:text-[#5F6672] focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground";
+const LABEL = "text-[13px] font-medium text-[#16181D] dark:text-foreground";
+const HELP = "text-xs leading-[1.4] text-[#5F6672] dark:text-muted-foreground";
+
+interface DraftOption {
+  /** Stable while dragging; never sent. */
+  key: string;
+  id?: string;
+  label: string;
+}
 
 interface Draft {
   id?: string;
@@ -49,45 +74,42 @@ interface Draft {
   type: CustomFieldTypeDto;
   description: string;
   required: boolean;
-  options: { id?: string; label: string }[];
+  options: DraftOption[];
+  projectCount: number;
 }
 
-const BLANK: Draft = {
-  name: "",
-  type: "TEXT",
-  description: "",
-  required: false,
-  options: [],
-};
+let nextKey = 0;
+const newKey = () => `opt-${++nextKey}`;
+
+function usedIn(count: number): string {
+  if (count === 0) return "Not enabled on any projects";
+  return `${count} ${count === 1 ? "project" : "projects"}`;
+}
 
 export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionDto[] }) {
   const [fields, setFields] = useState(initial);
-  const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name: string; projectCount: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
-  // Search filtering
-  const filteredFields = useMemo(() => {
-    if (!query.trim()) return fields;
-    const q = query.toLowerCase().trim();
-    return fields.filter(
-      (f) =>
-        f.name.toLowerCase().includes(q) ||
-        (f.description && f.description.toLowerCase().includes(q)) ||
-        TYPE_LABEL[f.type].toLowerCase().includes(q)
-    );
-  }, [fields, query]);
+  const pages = Math.max(1, Math.ceil(fields.length / pageSize));
+  const current = Math.min(page, pages);
+  const shown = fields.slice((current - 1) * pageSize, current * pageSize);
+  const from = fields.length === 0 ? 0 : (current - 1) * pageSize + 1;
+  const to = Math.min(fields.length, current * pageSize);
 
-  // Integrated pagination
-  const {
-    paginatedItems,
-    paginationProps,
-  } = usePagination({
-    items: filteredFields,
-    initialPageSize: 10,
-    itemLabel: "custom fields",
-    resetDeps: [query],
-  });
+  const open = (field: CustomFieldDefinitionDto) =>
+    setDraft({
+      id: field.id,
+      name: field.name,
+      type: field.type,
+      description: field.description ?? "",
+      required: field.required,
+      options: field.options.map((o) => ({ key: newKey(), id: o.id, label: o.label })),
+      projectCount: field.projectCount,
+    });
 
   async function save() {
     if (!draft || busy) return;
@@ -97,7 +119,9 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
         name: draft.name,
         description: draft.description.trim() || null,
         required: draft.required,
-        ...(hasOptions(draft.type) ? { options: draft.options } : {}),
+        ...(hasOptions(draft.type)
+          ? { options: draft.options.map((o) => ({ ...(o.id ? { id: o.id } : {}), label: o.label })) }
+          : {}),
       };
       const saved = draft.id
         ? await apiRequest<CustomFieldDefinitionDto>(`/api/admin/custom-fields/${draft.id}`, {
@@ -108,7 +132,6 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
             method: "POST",
             body: { ...body, type: draft.type },
           });
-
       setFields((prev) => {
         const next = draft.id ? prev.map((f) => (f.id === draft.id ? saved : f)) : [...prev, saved];
         return next.sort((a, b) => a.name.localeCompare(b.name));
@@ -122,21 +145,15 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
     }
   }
 
-  async function remove(field: CustomFieldDefinitionDto) {
-    if (busy) return;
-    if (
-      field.projectCount > 0 &&
-      !confirm(
-        `“${field.name}” is enabled on ${field.projectCount} project(s). Deleting it will drop its values from all issues in those projects. Are you sure?`,
-      )
-    ) {
-      return;
-    }
+  async function remove() {
+    if (!deleting || busy) return;
     setBusy(true);
     try {
-      await apiRequest(`/api/admin/custom-fields/${field.id}`, { method: "DELETE" });
-      setFields((prev) => prev.filter((f) => f.id !== field.id));
-      toast.success(`Deleted “${field.name}”.`);
+      await apiRequest(`/api/admin/custom-fields/${deleting.id}`, { method: "DELETE" });
+      setFields((prev) => prev.filter((f) => f.id !== deleting.id));
+      toast.success(`Deleted “${deleting.name}”.`);
+      setDeleting(null);
+      setDraft(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't delete the field.");
     } finally {
@@ -144,226 +161,455 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
     }
   }
 
-  return (
-    <div className="space-y-4">
-      {/* Control Bar: Search + Create Button */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-surface p-3">
-        <div className="relative flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search custom fields…"
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
+  const required = fields.filter((f) => f.required).length;
+  const unused = fields.filter((f) => f.projectCount === 0).length;
 
-        <Button size="sm" onClick={() => setDraft({ ...BLANK })} className="gap-1.5 h-8 text-xs">
-          <Plus className="h-3.5 w-3.5" />
-          New field
-        </Button>
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {[
+          { label: "Fields", value: fields.length, icon: "tune:fill=1" as const, tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink" },
+          { label: "Required", value: required, icon: "error:fill=1" as const, tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink" },
+          { label: "Not enabled anywhere", value: unused, icon: "visibility_off:fill=1" as const, tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground" },
+        ].map((tile, i) => (
+          <StatTile key={tile.label} {...tile} className={RISE} style={stagger(i, 60)} />
+        ))}
       </div>
 
-      {/* Paginated Custom Fields Table */}
-      <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
-        {fields.length === 0 ? (
-          <div className="p-8">
-            <EmptyState
-              icon={<SlidersHorizontal className="h-6 w-6 text-muted-foreground" />}
-              title="No custom fields yet"
-              description="Add a field to capture specific issue metadata across your projects — risk rating, customer name, target version."
+      <div className="flex justify-end">
+        <button
+          type="button"
+          className={PRIMARY_BUTTON}
+          onClick={() =>
+            setDraft({ name: "", type: "TEXT", description: "", required: false, options: [], projectCount: 0 })
+          }
+        >
+          + New field
+        </button>
+      </div>
+
+      <div className={LIST_CARD}>
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col className="w-[20%]" />
+            <col className="w-[14%]" />
+            <col className="w-[26%]" />
+            <col className="w-[12%]" />
+            <col />
+            <col className="w-12" />
+          </colgroup>
+          <thead>
+            <tr className={HEAD_ROW}>
+              <th scope="col" className="px-4 font-semibold">Name</th>
+              <th scope="col" className="px-4 font-semibold">Type</th>
+              <th scope="col" className="px-4 font-semibold">Options</th>
+              <th scope="col" className="px-4 font-semibold">Required</th>
+              <th scope="col" className="px-4 font-semibold">Used in</th>
+              <th scope="col" className="px-4">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="text-[13px] text-[#0B0D12] dark:text-foreground">
+            {fields.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="h-28 px-4 text-center text-[#5F6672] dark:text-muted-foreground">
+                  No custom fields yet. Add one to capture what your issues need — risk, customer, target
+                  version.
+                </td>
+              </tr>
+            ) : (
+              shown.map((field) => {
+                const type = TYPE[field.type];
+                const extra = field.options.length - 3;
+                return (
+                  <tr key={field.id} className={cn(BODY_ROW, "h-[52px]")}>
+                    <td className="truncate px-4 font-medium">{field.name}</td>
+                    <td className="px-4">
+                      <span className="inline-flex items-center gap-2 text-[#2E3440] dark:text-foreground-soft">
+                        <MaterialSymbol name={type.icon} size={16} className={type.ink} />
+                        {type.label}
+                      </span>
+                    </td>
+                    <td className="px-4">
+                      {hasOptions(field.type) && field.options.length > 0 ? (
+                        <span className="flex items-center gap-1.5 overflow-hidden">
+                          {field.options.slice(0, 3).map((o) => (
+                            <GreyChip key={o.id} className="max-w-[120px] truncate">
+                              {o.label}
+                            </GreyChip>
+                          ))}
+                          {extra > 0 && (
+                            // #2F7EDA on #EAF3FD is 4.06:1 → #1C6EC9.
+                            <span className="rounded-full bg-[#EAF3FD] px-2 py-0.5 text-xs font-semibold text-[#1C6EC9] dark:bg-accent-tint dark:text-primary-ink">
+                              +{extra}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-[#5F6672] dark:text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="px-4">
+                      {field.required ? (
+                        // #F76707 on #FFF4E6 is 2.9:1 → #BF4D00.
+                        <span className="rounded-full bg-[#FFF4E6] px-2.5 py-0.5 text-xs font-semibold text-[#BF4D00] dark:bg-cat-orange-tint dark:text-cat-orange-ink">
+                          Required
+                        </span>
+                      ) : (
+                        <span className="text-[#5F6672] dark:text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td
+                      className={cn(
+                        "truncate px-4 tabular-nums",
+                        field.projectCount === 0
+                          ? "text-[#5F6672] dark:text-muted-foreground"
+                          : "text-[#2E3440] dark:text-foreground-soft",
+                      )}
+                    >
+                      {usedIn(field.projectCount)}
+                    </td>
+                    <td className="px-4 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={`Actions for ${field.name}`}
+                          className={cn(ICON_BUTTON, "size-7")}
+                        >
+                          <MaterialSymbol name="more_horiz" size={18} />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => open(field)}>Edit</DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-[#C2413F] focus:text-[#C2413F] dark:text-danger-text"
+                            onSelect={() =>
+                              setDeleting({ id: field.id, name: field.name, projectCount: field.projectCount })
+                            }
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+        <PillPagination
+          label="Custom field pages"
+          noun="Fields"
+          page={current}
+          pages={pages}
+          from={from}
+          to={to}
+          total={fields.length}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          sizes={[10, 25, 50, 100]}
+          caret="glyph"
+          className="border-t border-[#E8EAED] px-4 dark:border-border"
+        />
+      </div>
+
+      {draft && (
+        <FieldDialog
+          draft={draft}
+          busy={busy}
+          onChange={setDraft}
+          onClose={() => setDraft(null)}
+          onSave={save}
+          onDelete={() =>
+            draft.id && setDeleting({ id: draft.id, name: draft.name, projectCount: draft.projectCount })
+          }
+        />
+      )}
+
+      <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        <DialogContent closeButton={false} overlayClassName="bg-[rgba(16,24,40,0.24)]" className={SMALL_DIALOG}>
+          <DialogTitle className="text-lg font-semibold text-[#16181D] dark:text-foreground">
+            Delete “{deleting?.name}”?
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-[13px] leading-[1.5] text-[#5F6672] dark:text-muted-foreground">
+            It disappears from every project and issue
+            {deleting && deleting.projectCount > 0
+              ? ` (it's enabled on ${usedIn(deleting.projectCount)})`
+              : ""}
+            . The values already stored are kept.
+          </DialogDescription>
+          <div className="mt-6 flex justify-end gap-2.5">
+            <DialogClose
+              className="h-9 rounded-full border border-[#E3E5E9] bg-surface px-4 text-[13px] font-medium text-[#2E3440] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:hover:bg-muted"
+              autoFocus
+            >
+              Cancel
+            </DialogClose>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={remove}
+              className="h-9 rounded-full bg-[#C2413F] px-4 text-[13px] font-semibold text-white hover:bg-[#A93533] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
+            >
+              Delete field
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function FieldDialog({
+  draft,
+  busy,
+  onChange,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  draft: Draft;
+  busy: boolean;
+  onChange: (draft: Draft) => void;
+  onClose: () => void;
+  onSave: () => void;
+  onDelete: () => void;
+}) {
+  const [dragging, setDragging] = useState<number | null>(null);
+  const editing = draft.id !== undefined;
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= draft.options.length || from === to) return;
+    const next = [...draft.options];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved!);
+    onChange({ ...draft, options: next });
+  };
+  const setOption = (i: number, label: string) => {
+    const next = [...draft.options];
+    next[i] = { ...next[i]!, label };
+    onChange({ ...draft, options: next });
+  };
+
+  const optionsInvalid = hasOptions(draft.type) && (draft.options.length === 0 || draft.options.some((o) => !o.label.trim()));
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        closeButton={false}
+        overlayClassName="bg-[rgba(16,24,40,0.24)]"
+        className="max-h-[92vh] w-[min(520px,94vw)] max-w-none overflow-y-auto rounded-[28px] border-0 bg-surface p-6 shadow-[0_24px_48px_-12px_rgba(16,24,40,0.18),0_4px_12px_rgba(16,24,40,0.06)]"
+      >
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <DialogTitle className="text-lg font-semibold leading-[1.3] tracking-[-0.01em] text-[#16181D] dark:text-foreground">
+              {editing ? "Edit field" : "New field"}
+            </DialogTitle>
+            <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
+              <MaterialSymbol name="close" size={20} />
+            </DialogClose>
+          </div>
+          <DialogDescription className="sr-only">
+            A field every project can turn on for its issues.
+          </DialogDescription>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="cf-name" className={LABEL}>
+              Name
+            </label>
+            <input
+              id="cf-name"
+              className={FIELD_INPUT}
+              value={draft.name}
+              maxLength={60}
+              placeholder="e.g. Impact level"
+              onChange={(e) => onChange({ ...draft, name: e.target.value })}
             />
           </div>
-        ) : filteredFields.length === 0 ? (
-          <div className="p-8 text-center text-xs text-muted-foreground">
-            No custom fields match &ldquo;{query}&rdquo;.
-          </div>
-        ) : (
-          <div className="divide-y divide-border/60">
-            {paginatedItems.map((field) => (
-              <div
-                key={field.id}
-                className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="cf-type" className={LABEL}>
+              Type
+            </label>
+            {editing ? (
+              <>
+                <div
+                  id="cf-type"
+                  aria-readonly="true"
+                  className="flex h-10 items-center justify-between rounded-xl border border-[#E3E5E9] bg-[#F3F5F8] px-3.5 dark:border-border dark:bg-surface-sunken"
+                >
+                  <span className="text-sm text-[#5F6672] dark:text-muted-foreground">{TYPE[draft.type].label}</span>
+                  <MaterialSymbol name="lock" size={18} className="text-[#5F6672] dark:text-muted-foreground" />
+                </div>
+                <p className={HELP}>
+                  The type can&apos;t change: it would reinterpret every stored value. Delete and recreate
+                  instead.
+                </p>
+              </>
+            ) : (
+              <select
+                id="cf-type"
+                className={cn(FIELD_INPUT, "cursor-pointer")}
+                value={draft.type}
+                onChange={(e) => {
+                  const type = e.target.value as CustomFieldTypeDto;
+                  onChange({
+                    ...draft,
+                    type,
+                    options: hasOptions(type) ? [{ key: newKey(), label: "" }] : [],
+                  });
+                }}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-foreground">{field.name}</span>
-                    <Badge variant="outline" className="text-micro font-mono">
-                      {TYPE_LABEL[field.type]}
-                    </Badge>
-                    {field.required && (
-                      <span className="rounded-xs bg-warning-tint px-1.5 py-0.5 text-micro font-semibold text-warning-ink">
-                        Required
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {field.description ? `${field.description} · ` : ""}
-                    {field.projectCount === 0
-                      ? "Not enabled on any projects"
-                      : `Enabled on ${field.projectCount} ${field.projectCount === 1 ? "project" : "projects"}`}
-                    {hasOptions(field.type) ? ` · ${field.options.length} options` : ""}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2.5 text-xs"
-                    onClick={() =>
-                      setDraft({
-                        id: field.id,
-                        name: field.name,
-                        type: field.type,
-                        description: field.description ?? "",
-                        required: field.required,
-                        options: field.options.map((o) => ({ id: o.id, label: o.label })),
-                      })
-                    }
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => remove(field)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+                {CUSTOM_FIELD_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE[t].label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-        )}
 
-        <DataPagination {...paginationProps} pageSizeOptions={[5, 10, 20]} />
-      </div>
-
-      {/* Draft Modal */}
-      {draft && (
-        <Dialog open onOpenChange={(open) => !open && setDraft(null)}>
-          <DialogContent className="max-w-md">
-            <DialogTitle className="text-base font-semibold">
-              {draft.id ? "Edit custom field" : "Create custom field"}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Define the field name, type, and options available across your workspace.
-            </DialogDescription>
-
-            <div className="space-y-3 pt-2">
-              <div>
-                <Label className="text-xs">Field Name</Label>
-                <Input
-                  value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                  placeholder="e.g. Impact Level"
-                  className="mt-1 h-8 text-xs"
-                />
-              </div>
-
-              {!draft.id && (
-                <div>
-                  <Label className="text-xs">Field Type</Label>
-                  <Select
-                    value={draft.type}
-                    onValueChange={(t) =>
-                      setDraft({
-                        ...draft,
-                        type: t as CustomFieldTypeDto,
-                        options: hasOptions(t as CustomFieldTypeDto) ? [{ label: "" }] : [],
-                      })
-                    }
-                  >
-                    <SelectTrigger className="mt-1 h-8 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CUSTOM_FIELD_TYPES.map((t) => (
-                        <SelectItem key={t} value={t} className="text-xs">
-                          {TYPE_LABEL[t]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              <div>
-                <Label className="text-xs">Description (Optional)</Label>
-                <Input
-                  value={draft.description}
-                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  placeholder="Helps team members understand how to populate this field"
-                  className="mt-1 h-8 text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <Label className="text-xs">Required by default</Label>
-                <Switch
-                  checked={draft.required}
-                  onCheckedChange={(checked) => setDraft({ ...draft, required: checked })}
-                />
-              </div>
-
-              {hasOptions(draft.type) && (
-                <div className="space-y-2 border-t border-border/50 pt-2">
-                  <Label className="text-xs">Options</Label>
-                  {draft.options.map((opt, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Input
-                        value={opt.label}
-                        onChange={(e) => {
-                          const next = [...draft.options];
-                          next[i] = { ...next[i], label: e.target.value };
-                          setDraft({ ...draft, options: next });
-                        }}
-                        placeholder={`Option ${i + 1}`}
-                        className="h-8 text-xs"
-                      />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          const next = draft.options.filter((_, idx) => idx !== i);
-                          setDraft({ ...draft, options: next });
-                        }}
-                        className="h-7 w-7 p-0"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  ))}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setDraft({ ...draft, options: [...draft.options, { label: "" }] })}
-                    className="h-7 text-xs"
-                  >
-                    Add Option
-                  </Button>
-                </div>
-              )}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <span id="cf-required" className={LABEL}>
+                Required
+              </span>
+              <AdminSwitch
+                label="Required"
+                checked={draft.required}
+                onCheckedChange={(required) => onChange({ ...draft, required })}
+              />
             </div>
+            <p className={HELP}>Checked when an issue is created; existing issues aren&apos;t affected.</p>
+          </div>
 
-            <div className="mt-4 flex items-center justify-end gap-2 border-t border-border/50 pt-3">
-              <Button size="sm" variant="ghost" onClick={() => setDraft(null)} className="h-8 text-xs">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="cf-description" className={LABEL}>
+              Description <span className="font-normal text-[#5F6672] dark:text-muted-foreground">(optional)</span>
+            </label>
+            <input
+              id="cf-description"
+              className={FIELD_INPUT}
+              value={draft.description}
+              maxLength={300}
+              placeholder="How people should fill it in"
+              onChange={(e) => onChange({ ...draft, description: e.target.value })}
+            />
+          </div>
+
+          {hasOptions(draft.type) && (
+            <div className="flex flex-col gap-2">
+              <span className={LABEL}>Options</span>
+              <ul className="flex flex-col gap-2" aria-label="Options">
+                {draft.options.map((option, i) => (
+                  <li
+                    key={option.key}
+                    onDragOver={(e) => {
+                      if (dragging === null) return;
+                      e.preventDefault();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragging !== null) move(dragging, i);
+                      setDragging(null);
+                    }}
+                    className={cn("flex items-center gap-2", dragging === i && "opacity-50")}
+                  >
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        setDragging(i);
+                      }}
+                      onDragEnd={() => setDragging(null)}
+                      aria-hidden="true"
+                      className="flex shrink-0 cursor-grab text-[#8C939F] active:cursor-grabbing dark:text-muted-foreground"
+                    >
+                      <MaterialSymbol name="drag_indicator" size={18} />
+                    </span>
+                    <input
+                      aria-label={`Option ${i + 1}`}
+                      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                      className="h-[38px] min-w-0 flex-1 rounded-xl border border-[#E3E5E9] bg-surface px-3 text-[13px] text-[#16181D] outline-none focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground"
+                      value={option.label}
+                      maxLength={60}
+                      placeholder={`Option ${i + 1}`}
+                      onChange={(e) => setOption(i, e.target.value)}
+                      onKeyDown={(e) => {
+                        // The grip's keyboard path: Alt+↑/↓ moves the option.
+                        if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                        e.preventDefault();
+                        const to = e.key === "ArrowUp" ? i - 1 : i + 1;
+                        move(i, to);
+                        const input = e.currentTarget;
+                        requestAnimationFrame(() =>
+                          input.closest("ul")?.querySelectorAll("input")[to]?.focus(),
+                        );
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove ${option.label || `option ${i + 1}`}`}
+                      className={cn(ICON_BUTTON, "size-7")}
+                      onClick={() =>
+                        onChange({ ...draft, options: draft.options.filter((_, j) => j !== i) })
+                      }
+                    >
+                      <MaterialSymbol name="close" size={18} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="self-start py-1 text-[13px] font-semibold text-[#2777D2] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink"
+                onClick={() =>
+                  onChange({ ...draft, options: [...draft.options, { key: newKey(), label: "" }] })
+                }
+              >
+                + Add option
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-1">
+            {editing ? (
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-[#C2413F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-danger-text"
+              >
+                <MaterialSymbol name="delete" size={18} />
+                Delete field
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2.5">
+              <DialogClose className="h-9 rounded-full border border-[#E3E5E9] bg-surface px-4 text-[13px] font-medium text-[#2E3440] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:hover:bg-muted">
                 Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={save}
-                disabled={busy || !draft.name.trim()}
-                className="h-8 text-xs"
+              </DialogClose>
+              <button
+                type="submit"
+                disabled={busy || !draft.name.trim() || optionsInvalid}
+                className={PRIMARY_BUTTON}
               >
-                {draft.id ? "Save Changes" : "Create Field"}
-              </Button>
+                {editing ? "Save changes" : "Create field"}
+              </button>
             </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

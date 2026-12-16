@@ -10,7 +10,10 @@ export interface AuditLogListFilters {
   action?: string;
   entityType?: string;
   from?: Date;
+  /** Inclusive (a date-time `to`). */
   to?: Date;
+  /** Exclusive (the day after a day `to`, ADR-0081 §4). */
+  before?: Date;
   skip: number;
   take: number;
 }
@@ -54,8 +57,14 @@ export const AuditLogRepository = {
       organizationId: filters.organizationId,
       ...(filters.action ? { action: filters.action } : {}),
       ...(filters.entityType ? { entityType: filters.entityType } : {}),
-      ...(filters.from || filters.to
-        ? { createdAt: { ...(filters.from ? { gte: filters.from } : {}), ...(filters.to ? { lte: filters.to } : {}) } }
+      ...(filters.from || filters.to || filters.before
+        ? {
+            createdAt: {
+              ...(filters.from ? { gte: filters.from } : {}),
+              ...(filters.to ? { lte: filters.to } : {}),
+              ...(filters.before ? { lt: filters.before } : {}),
+            },
+          }
         : {}),
     };
 
@@ -70,4 +79,121 @@ export const AuditLogRepository = {
     ]);
     return { rows, total };
   },
+
+  /**
+   * Names for one page of the trail (ADR-0081 §2), one batched read per kind.
+   * Deleted rows included on purpose: the trail outlives what it describes,
+   * and "deleted the team Platform" needs Platform's name after the delete.
+   * Every read is scoped to the organization, directly or through its project.
+   */
+  async names(organizationId: string, ids: AuditNameIds) {
+    const some = <T>(list: string[], read: (ids: string[]) => Promise<T[]>) =>
+      list.length === 0 ? Promise.resolve([] as T[]) : read(list);
+    const inOrgProject = { project: { organizationId } };
+
+    const [users, rules, connections, issues, projects, members, teams, sprints, labels, components, fields, organization] =
+      await Promise.all([
+        some(ids.users, (inIds) =>
+          prisma.user.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true, avatarUrl: true },
+          }),
+        ),
+        some(ids.actors, (inIds) =>
+          prisma.automationRule.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.actors, (inIds) =>
+          prisma.codeConnection.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.issues, (inIds) =>
+          prisma.issue.findMany({
+            where: { id: { in: inIds }, ...inOrgProject },
+            select: { id: true, key: true },
+          }),
+        ),
+        some(ids.projects, (inIds) =>
+          prisma.project.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.members, (inIds) =>
+          prisma.projectMember.findMany({
+            where: { id: { in: inIds }, ...inOrgProject },
+            select: { id: true, userId: true, projectId: true },
+          }),
+        ),
+        some(ids.teams, (inIds) =>
+          prisma.team.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.sprints, (inIds) =>
+          prisma.sprint.findMany({
+            where: { id: { in: inIds }, ...inOrgProject },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.labels, (inIds) =>
+          prisma.label.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.components, (inIds) =>
+          prisma.component.findMany({
+            where: { id: { in: inIds }, ...inOrgProject },
+            select: { id: true, name: true },
+          }),
+        ),
+        some(ids.fields, (inIds) =>
+          prisma.customFieldDefinition.findMany({
+            where: { organizationId, id: { in: inIds } },
+            select: { id: true, name: true },
+          }),
+        ),
+        ids.organization
+          ? prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })
+          : Promise.resolve(null),
+      ]);
+
+    return {
+      users,
+      rules,
+      connections,
+      issues,
+      projects,
+      members,
+      teams,
+      sprints,
+      labels,
+      components,
+      fields,
+      organizationName: organization?.name ?? null,
+    };
+  },
 };
+
+/** The ids one page of the trail mentions, by kind. */
+export interface AuditNameIds {
+  /** Every non-null actorId — a user, a rule or a connection (ADR-0050 §4). */
+  actors: string[];
+  /** Actors plus the users the rows name. */
+  users: string[];
+  issues: string[];
+  projects: string[];
+  members: string[];
+  teams: string[];
+  sprints: string[];
+  labels: string[];
+  components: string[];
+  fields: string[];
+  organization: boolean;
+}

@@ -24,6 +24,33 @@ export interface FeatureFlagDto {
   updatedAt: string | null;
 }
 
+/**
+ * Who wrote an audit row, resolved (ADR-0081 §2). A rule's writes carry the
+ * rule's id and a merge transition the connection's (ADR-0050 §4), so the
+ * kind says which table the id was found in.
+ */
+export interface AuditActorDto {
+  kind: "USER" | "AUTOMATION" | "CONNECTION" | "SYSTEM";
+  id: string | null;
+  name: string;
+  avatarUrl: string | null;
+}
+
+/** A piece of the sentence; `mono` for keys and flag names. */
+export interface AuditSummaryPart {
+  text: string;
+  mono?: boolean;
+}
+
+/** "changed status of PL-163" + To do → In progress. The actor is not in it. */
+export interface AuditSummaryDto {
+  parts: AuditSummaryPart[];
+  from: string | null;
+  to: string | null;
+  /** The after chip: violet for Admin, grey for "off"/none, else blue. */
+  toTone: "blue" | "violet" | "grey";
+}
+
 export interface AuditLogEntryDto {
   id: string;
   actorId: string | null;
@@ -33,6 +60,9 @@ export interface AuditLogEntryDto {
   beforeData: Record<string, unknown> | null;
   afterData: Record<string, unknown> | null;
   createdAt: string;
+  actor: AuditActorDto;
+  entity: { type: string; label: string; name: string | null };
+  summary: AuditSummaryDto;
 }
 
 export interface PaginationDto {

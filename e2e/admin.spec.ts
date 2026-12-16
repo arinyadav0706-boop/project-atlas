@@ -36,15 +36,18 @@ test("an ADMIN sees the console, all tabs, and can toggle a feature flag", async
 
   // Reset on the same page (local state already shows the override) so the seed
   // DB returns to a clean default (search.fuzzyMatching defaults off).
-  const resetBtn = page.getByRole("button", { name: /reset to default/i }).first();
+  const resetBtn = page.getByRole("button", { name: "Reset search.fuzzyMatching to its default" });
   await expect(resetBtn).toBeVisible();
   await resetBtn.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("#main").getByText("Default (off)")).toBeVisible();
 
-  // Both changes are recorded in the audit log.
+  // Both changes are recorded in the audit log, as sentences (ADR-0081).
   await page.getByRole("link", { name: "Audit Log" }).click();
   await page.waitForURL(/\/admin\/audit-log/);
-  await expect(page.getByText("FEATURE_FLAG_CHANGED").first()).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.locator("#main").getByRole("button", { name: /reset search\.fuzzyMatching to its default/ }).first(),
+  ).toBeVisible({ timeout: 15000 });
 });
 
 test("a non-admin cannot reach the admin console", async ({ page }) => {
@@ -146,4 +149,111 @@ test("Teams: the edit panel opens with the team, and delete says what happens", 
   } finally {
     await page.request.delete(`/api/admin/teams/${id}`);
   }
+});
+
+// Stitch 25 (ADR-0081): Custom fields, the Audit log's sentences and filters,
+// and Code's one-time secret.
+test("Custom fields: the edit dialog locks the type, and delete keeps the values", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  const name = `E2E Field ${Date.now().toString(36)}`;
+  const created = await page.request.post("/api/admin/custom-fields", {
+    data: { name, type: "SELECT", options: [{ label: "Low" }, { label: "Medium" }, { label: "High" }, { label: "Critical" }] },
+  });
+  expect(created.ok()).toBe(true);
+  const { id } = (await created.json()) as { id: string };
+  try {
+    await page.goto("/admin/custom-fields");
+    const main = page.locator("#main");
+    await expect(main.getByText("Not enabled anywhere")).toBeVisible({ timeout: 15000 });
+    const row = main.getByRole("row", { name: new RegExp(name) });
+    await expect(row.getByText("+1")).toBeVisible();
+    await expect(row.getByText("Not enabled on any projects")).toBeVisible();
+
+    await row.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit field" });
+    await expect(dialog.getByLabel("Name")).toHaveValue(name);
+    await expect(dialog.getByText("The type can't change: it would reinterpret every stored value.", { exact: false })).toBeVisible();
+    await expect(dialog.getByText("Checked when an issue is created; existing issues aren't affected.")).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: /^Option \d$/ })).toHaveCount(4);
+
+    // Alt+↓ moves an option down without a mouse.
+    await dialog.getByRole("textbox", { name: "Option 1" }).press("Alt+ArrowDown");
+    await expect(dialog.getByRole("textbox", { name: "Option 2" })).toHaveValue("Low");
+
+    await dialog.getByRole("button", { name: "Delete field" }).click();
+    const confirm = page.getByRole("dialog", { name: `Delete “${name}”?` });
+    await expect(confirm.getByText("The values already stored are kept.", { exact: false })).toBeVisible();
+    await confirm.getByRole("button", { name: "Delete field" }).click();
+    await expect(row).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/admin/custom-fields/${id}`);
+  }
+});
+
+test("Audit log: a sentence per row, an Action filter, a row's diff, and days that include the last one", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  const name = `E2E Audit ${Date.now().toString(36)}`;
+  const created = await page.request.post("/api/admin/custom-fields", { data: { name, type: "TEXT" } });
+  expect(created.ok()).toBe(true);
+  const { id } = (await created.json()) as { id: string };
+  try {
+    await page.goto("/admin/audit-log");
+    const main = page.locator("#main");
+    await expect(main.getByText("Read-only")).toBeVisible({ timeout: 15000 });
+
+    await main.getByRole("combobox", { name: "Action" }).selectOption("CUSTOM_FIELD_CREATED");
+    await page.waitForURL(/action=CUSTOM_FIELD_CREATED/);
+    await expect(main.getByRole("button", { name: "Clear action filter" })).toBeVisible();
+
+    const row = main.getByRole("button", { name: new RegExp(`created the custom field ${name}`) });
+    await expect(row).toBeVisible();
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(main.getByText(`+ "name": "${name}"`)).toBeVisible();
+
+    // Today to today still has today's row: `to` is a whole day.
+    const today = await page.evaluate(() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    });
+    await main.getByRole("button", { name: "From – To" }).click();
+    await page.getByLabel("From").fill(today);
+    await page.getByLabel("To (included)").fill(today);
+    await page.getByRole("button", { name: "Apply" }).click();
+    await page.waitForURL(new RegExp(`from=${today}.*to=${today}.*tz=`));
+    await expect(main.getByRole("button", { name: new RegExp(`created the custom field ${name}`) })).toBeVisible();
+
+    await main.getByRole("button", { name: "Clear date filter" }).click();
+    await page.waitForURL((url) => !url.search.includes("from="));
+  } finally {
+    await page.request.delete(`/api/admin/custom-fields/${id}`);
+  }
+});
+
+test("Code: a new connection shows its secret once, then a card that waits for its first event", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  await page.goto("/admin/code");
+  const main = page.locator("#main");
+  await main.getByRole("button", { name: "+ Add connection" }).click({ timeout: 15000 });
+
+  const add = page.getByRole("dialog", { name: "Add a code connection" });
+  const name = `E2E Git ${Date.now().toString(36)}`;
+  await add.getByLabel("Name").fill(name);
+  await add.getByRole("button", { name: "Create" }).click();
+
+  const created = page.getByRole("dialog", { name: "Connection created" });
+  await expect(created.getByText("You won't see this secret again — copy it now.")).toBeVisible();
+  await expect(created.getByRole("button", { name: "Copy webhook url" })).toBeVisible();
+  await created.getByRole("button", { name: "Done" }).click();
+
+  const card = main.getByRole("article", { name });
+  await expect(card.getByText("Nothing has arrived yet")).toBeVisible();
+  await expect(card.getByText("Do nothing (default)")).toBeVisible();
+  await expect(card.getByRole("link", { name: /^Connect / })).toBeVisible();
+
+  await card.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Delete connection" }).click();
+  await page.getByRole("dialog", { name: `Delete “${name}”?` }).getByRole("button", { name: "Delete connection" }).click();
+  await expect(card).toHaveCount(0);
 });

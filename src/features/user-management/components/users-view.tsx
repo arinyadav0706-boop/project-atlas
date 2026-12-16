@@ -20,10 +20,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/shared/components/ui/tooltip";
-import { PillSelect, RISE, stagger } from "@/shared/components/settings/settings-parts";
+import { RISE, stagger } from "@/shared/components/settings/settings-parts";
 import {
   AdminPill,
   BODY_ROW,
+  FilterPill,
   HEAD_ROW,
   LIST_CARD,
   SearchPill,
@@ -402,37 +403,5 @@ function UserRow({
         )}
       </td>
     </tr>
-  );
-}
-
-// "Role: All ▾" — a native select under Stitch's pill, so the choice keeps the
-// platform's keyboard and screen-reader behaviour.
-function FilterPill({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <PillSelect
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      icon="arrow_drop_down"
-      iconClassName="right-3 text-[#5F6672] dark:text-muted-foreground"
-      selectClassName="h-[34px] border border-[#E8EAED] bg-surface pl-3.5 pr-8 text-[13px] font-medium text-[#2E3440] hover:bg-[#F8F9FA] dark:border-border dark:text-foreground-soft dark:hover:bg-muted"
-    >
-      <option value="">{label}: All</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {label}: {o.label}
-        </option>
-      ))}
-    </PillSelect>
   );
 }
