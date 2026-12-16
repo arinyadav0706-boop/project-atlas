@@ -6,6 +6,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { SectionLabel } from "./detail/detail-ui";
 import { useIssueEdit } from "./detail/issue-edit-lock";
 import { useIssueSurface } from "./detail/issue-surface";
@@ -23,9 +24,9 @@ import { useIssueSurface } from "./detail/issue-surface";
 
 export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   const { locked, run } = useIssueEdit();
+  const drawer = useIssueSurface() === "drawer";
   // Stitch 10 sets the drawer's text a size down from the page's.
-  const text =
-    useIssueSurface() === "drawer" ? "text-[13px] leading-5" : "text-[14px] leading-[22px]";
+  const text = drawer ? "text-[13px] leading-5" : "text-[14px] leading-[22px]";
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(issue.description ?? "");
   const [saving, setSaving] = useState(false);
@@ -72,7 +73,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   if (editing) {
     return (
       <section>
-        <Heading />
+        <Heading drawer={drawer} />
         <Textarea
           ref={ref}
           value={value}
@@ -104,14 +105,14 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   if (!issue.description) {
     return (
       <section>
-        <Heading />
+        <Heading drawer={drawer} />
         {issue.canEdit ? (
           <button
             type="button"
             onClick={() => setEditing(true)}
             className="flex w-full items-center gap-2 rounded-xl border border-dashed border-border px-3 py-3 text-left text-[13px] text-muted-foreground transition-colors hover:border-accent/50 hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Plus className="h-3.5 w-3.5" />
+            {drawer ? <MaterialSymbol name="add" size={14} /> : <Plus className="h-3.5 w-3.5" />}
             Add a description
           </button>
         ) : (
@@ -124,6 +125,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   return (
     <section className="group/desc">
       <Heading
+        drawer={drawer}
         action={
           issue.canEdit && (
             <button
@@ -131,10 +133,11 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
               onClick={() => setEditing(true)}
               aria-label="Edit description"
               // Revealed on hover so the panel stays quiet, but always reachable
-              // by keyboard.
-              className="rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover/desc:opacity-100"
+              // by keyboard. The negative margin keeps the heading row as tall
+              // as the label alone, as Stitch draws it.
+              className="-my-1 rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover/desc:opacity-100"
             >
-              <Pencil className="h-3.5 w-3.5" />
+              {drawer ? <MaterialSymbol name="edit" size={14} /> : <Pencil className="h-3.5 w-3.5" />}
             </button>
           )
         }
@@ -142,7 +145,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
       <p
         className={
           issue.canEdit
-            ? `-mx-2 cursor-text whitespace-pre-wrap rounded-lg px-2 py-1 ${text} text-foreground-soft transition-colors hover:bg-surface-sunken`
+            ? `-mx-2 -my-1 cursor-text whitespace-pre-wrap rounded-lg px-2 py-1 ${text} text-foreground-soft transition-colors hover:bg-surface-sunken`
             : `whitespace-pre-wrap ${text} text-foreground-soft`
         }
         onClick={() => issue.canEdit && setEditing(true)}
@@ -153,10 +156,13 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   );
 }
 
-function Heading({ action }: { action?: React.ReactNode }) {
+function Heading({ action, drawer }: { action?: React.ReactNode; drawer: boolean }) {
   return (
     <div className="mb-2 flex items-center gap-2">
-      <SectionLabel>Description</SectionLabel>
+      {/* Stitch 10 tracks this one label at 0.05em; the page's are 0.06em. */}
+      <SectionLabel className={drawer ? "tracking-[0.05em]" : undefined}>
+        Description
+      </SectionLabel>
       {action}
     </div>
   );

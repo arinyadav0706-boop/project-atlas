@@ -29,6 +29,9 @@ describe("parseDuration (37_timesheets BR-5, ADR-0059 Q10)", () => {
     expect(parseDuration("90m")).toBe(90);
     expect(parseDuration("2H15M")).toBe(135);
     expect(parseDuration("1.5h")).toBe(90);
+    // The Time tab's help text: "e.g. 45m, 2h, 1h 30m".
+    expect(parseDuration("45m")).toBe(45);
+    expect(parseDuration("2h")).toBe(120);
   });
   it("treats zero as 'clear', not as an error", () => {
     expect(parseDuration("0")).toBe(0);

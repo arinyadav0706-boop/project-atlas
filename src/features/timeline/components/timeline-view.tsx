@@ -31,6 +31,7 @@ import {
   buildAxis,
   buildMonths,
   buildTicks,
+  isConflict,
   spanOf,
   startOfDay,
   toDayString,
@@ -59,6 +60,10 @@ const ZOOMS: { value: ZoomDto; label: string }[] = [
 
 // Keep in step with the rail widths the axis measurement subtracts.
 const RAIL = "w-[200px] sm:w-[300px]";
+/** Stitch 14's chart body is 474px tall however few rows there are. */
+const BODY_MIN_H = 474;
+const DAY_TEXT = { month: "short", day: "numeric", timeZone: "UTC" } as const;
+const dayText = (d: Date) => d.toLocaleDateString("en", DAY_TEXT);
 const SPRINT_STATUS: Record<string, string> = {
   ACTIVE: "Active",
   PLANNED: "Planned",
@@ -143,6 +148,20 @@ export function TimelineView({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // The bar under the pointer and its preview dates (Stitch 14b/14e): arrows,
+  // the conflict count and the rail follow the drag, not only the release.
+  const [moving, setMoving] = useState<{ id: string; span: Span } | null>(null);
+  const onPreview = useCallback(
+    (id: string, span: Span | null) => setMoving(span ? { id, span } : null),
+    [],
+  );
+  const liveSpans = useMemo(() => {
+    if (!moving) return spanById;
+    const map = new Map(spanById);
+    map.set(moving.id, moving.span);
+    return map;
+  }, [spanById, moving]);
 
   const axis = useMemo(
     () => buildAxis([...spanById.values()], zoom, today, viewWidth),
@@ -239,15 +258,23 @@ export function TimelineView({
 
   const rows = data?.rows ?? [];
   const gridHeight = rows.length * TIMELINE_ROW_HEIGHT;
-  const conflicts = data?.conflictCount ?? 0;
+  // While dragging, judged on the preview dates with the same rule the server
+  // uses (scale.ts `isConflict`), so the count says what releasing would do.
+  const links = data?.links ?? [];
+  const conflicts = moving
+    ? links.filter((l) => isConflict(liveSpans.get(l.blockerId) ?? null, liveSpans.get(l.dependentId) ?? null)).length
+    : (data?.conflictCount ?? 0);
+  const liveConflict = moving ? conflictText(moving.id, links, liveSpans, rows) : null;
   // "Open only" is the page's own default (see page.tsx), not a narrowing the
   // reader chose, so it does not turn the empty state into "no matches".
   const narrowed = Object.keys(filter).some((k) => k !== "openOnly");
   const todayX = xFor(axis, today);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col">
       <WorkspaceFilterRow
+        look="toolbar"
+        className="mb-3"
         filter={filter}
         people={people}
         currentUserId={currentUserId}
@@ -261,7 +288,7 @@ export function TimelineView({
           conflicts > 0 && (
             <span
               title="A blocking issue finishes after the work waiting on it is due to start. Those arrows are red."
-              className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,hsl(var(--danger-ink))_20%,transparent)] bg-danger-tint px-2.5 text-[12px] font-semibold text-danger-ink"
+              className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FFD8D8] bg-[#FFF0F0] px-2.5 text-[12px] font-semibold text-danger-ink dark:border-danger-line dark:bg-danger-tint"
             >
               <MaterialSymbol name="warning" size={15} />
               {conflicts} scheduling {conflicts === 1 ? "conflict" : "conflicts"}
@@ -280,12 +307,12 @@ export function TimelineView({
 
       <div
         ref={cardRef}
-        className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-card"
+        className="mb-3.5 overflow-hidden rounded-[14px] border border-border bg-surface"
       >
         {data?.truncated && (
           <div
             role="status"
-            className="mx-3 my-1.5 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-[20px] bg-warning-tint px-4 py-2 text-[12px] font-medium text-warning-ink"
+            className="mx-3 my-1.5 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#FDF3E3] px-4 py-2 text-[12px] font-medium text-[#9A5B0B] dark:bg-warning-tint dark:text-warning-ink"
           >
             <span className="flex items-center gap-2">
               <MaterialSymbol name="warning" size={16} />
@@ -339,6 +366,7 @@ export function TimelineView({
                   )}
                 </div>
                 <AxisHeader
+                  compact={zoom === "MONTH"}
                   width={axis.width}
                   months={months}
                   ticks={ticks}
@@ -350,17 +378,26 @@ export function TimelineView({
               </div>
 
               {rows.length > 0 && (
-                <div className="flex">
+                <div className="flex" style={{ minHeight: BODY_MIN_H }}>
                   <div
                     ref={railRef}
-                    className={cn(RAIL, "sticky left-0 z-20 shrink-0 border-r border-border bg-surface")}
+                    className={cn(RAIL, "sticky left-0 z-20 flex shrink-0 flex-col border-r border-border bg-surface")}
                   >
                     {grouped.map((g) => (
-                      <RailRow key={g.row.id} projectId={projectId} grouped={g} />
+                      <RailRow
+                        key={g.row.id}
+                        projectId={projectId}
+                        grouped={g}
+                        moving={moving?.id === g.row.id}
+                      />
                     ))}
+                    <div className="flex-1 bg-[#FAFAFA] dark:bg-surface-sunken" />
                   </div>
 
-                  <div className="relative" style={{ width: axis.width, height: gridHeight }}>
+                  <div
+                    className="relative"
+                    style={{ width: axis.width, height: Math.max(gridHeight, BODY_MIN_H) }}
+                  >
                     {/* Sprint bands, behind everything (BR-9). */}
                     {(data?.sprints ?? []).map((sprint) => {
                       const left = xFor(axis, sprint.startDate);
@@ -373,8 +410,8 @@ export function TimelineView({
                           className={cn(
                             "pointer-events-none absolute inset-y-0 border-x",
                             sprint.status === "ACTIVE"
-                              ? "border-accent-line bg-[color-mix(in_srgb,hsl(var(--accent-tint))_60%,transparent)]"
-                              : "border-border-subtle bg-surface-sunken",
+                              ? "border-[#D0E2FB] bg-[color-mix(in_srgb,hsl(var(--accent-tint))_60%,transparent)] dark:border-accent-line"
+                              : "border-border bg-surface-sunken",
                           )}
                         />
                       );
@@ -392,10 +429,12 @@ export function TimelineView({
                         whether they are behind, so it is the loudest line. */}
                     <div
                       style={{ left: todayX }}
-                      className="pointer-events-none absolute inset-y-0 z-[15] w-0.5 bg-accent"
+                      className="pointer-events-none absolute inset-y-0 z-[15] w-0.5 bg-brand"
                       aria-hidden
                     >
-                      <span className="absolute left-1/2 top-0.5 -translate-x-1/2 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase text-accent-foreground shadow-card">
+                      {/* The pill stays on the darker blue: white 9px words on
+                          the line's #2F7EDA are 4.1:1 (UI-48). */}
+                      <span className="absolute left-[-18px] top-0.5 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase text-accent-foreground shadow-sm">
                         Today
                       </span>
                     </div>
@@ -416,6 +455,8 @@ export function TimelineView({
                               canEdit={data?.canEdit ?? false}
                               onCommit={reschedule}
                               onSelect={openIssue}
+                              onPreview={onPreview}
+                              liveConflict={moving?.id === g.row.id ? liveConflict : null}
                               today={today}
                             />
                           )}
@@ -424,8 +465,9 @@ export function TimelineView({
                     })}
 
                     <DependencyArrows
-                      links={data?.links ?? []}
-                      spanById={spanById}
+                      links={links}
+                      spanById={liveSpans}
+                      movingId={moving?.id ?? null}
                       rowIndexById={rowIndexById}
                       axis={axis}
                       height={gridHeight}
@@ -446,13 +488,23 @@ export function TimelineView({
         )}
       </div>
 
-      {/* BR-14 — "no dependencies yet" and "arrows are broken" look the same
-          on screen; saying where arrows come from tells them apart. */}
-      {data && rows.length > 0 && data.links.length === 0 && (
-        <p className="-mt-1 flex items-center gap-1.5 px-1 text-[12px] text-muted-foreground">
+      {/* Stitch 14e's line while a bar is held. Otherwise BR-14 — "no
+          dependencies yet" and "arrows are broken" look the same on screen;
+          saying where arrows come from tells them apart. */}
+      {moving ? (
+        <p className="mb-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
           <MaterialSymbol name="info" size={16} />
-          Dependency arrows appear when issues have Blocks links.
+          Release to save. Dates snap to whole days. Conflicts are warnings — nothing else moves.
         </p>
+      ) : (
+        data &&
+        rows.length > 0 &&
+        data.links.length === 0 && (
+          <p className="mb-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <MaterialSymbol name="info" size={16} />
+            Dependency arrows appear when issues have Blocks links.
+          </p>
+        )
       )}
 
       <UnscheduledTray
@@ -469,6 +521,7 @@ export function TimelineView({
 }
 
 function AxisHeader({
+  compact,
   width,
   months,
   ticks,
@@ -477,6 +530,8 @@ function AxisHeader({
   pxPerDay,
   todayX,
 }: {
+  /** Month zoom: Stitch 14c's smaller sprint pills and tick labels. */
+  compact: boolean;
   width: number;
   months: ReturnType<typeof buildMonths>;
   ticks: ReturnType<typeof buildTicks>;
@@ -489,24 +544,31 @@ function AxisHeader({
   const todayTick = ticks.reduce<number | null>((found, t) => (t.x <= todayX ? t.x : found), null);
   return (
     <div className="relative shrink-0" style={{ width }} aria-hidden>
-      <div className="relative h-5 border-b border-border-subtle">
+      <div className="relative h-5 border-b border-[#ECEEF1] dark:border-border-subtle">
         {months.map((m) => (
           <div
             key={m.x}
             style={{ left: m.x, width: m.width }}
-            className="absolute inset-y-0 flex items-center gap-1.5 overflow-x-clip whitespace-nowrap border-l border-border-subtle px-3 text-[11px] font-bold uppercase tracking-wider text-foreground first:border-l-0"
+            className={cn(
+              "absolute inset-y-0 flex items-center gap-1.5 overflow-x-clip whitespace-nowrap border-l border-[#ECEEF1] text-[11px] font-bold uppercase tracking-wider text-foreground first:border-l-0 dark:border-border-subtle",
+              compact ? "px-3" : "px-4",
+            )}
           >
             {/* Sticks beside the rail, so a month that began off-screen is
                 still named. Clipped, not hidden: `overflow: hidden` would make
-                the band a scroll container and the label would stop sticking. */}
-            <span className="sticky left-[212px] flex items-center gap-1.5 sm:left-[312px]">
-              <MaterialSymbol name="calendar_month" size={14} className="text-muted-foreground" />
-              {m.label}
-            </span>
+                the band a scroll container and the label would stop sticking.
+                A band too short for its name shows none, rather than the tail
+                end of one ("R 2026"). */}
+            {m.width >= 140 && (
+              <span className="sticky left-[212px] flex items-center gap-1.5 sm:left-[312px]">
+                <MaterialSymbol name="calendar_month" size={14} className="text-muted-foreground" />
+                {m.label}
+              </span>
+            )}
           </div>
         ))}
       </div>
-      <div className="relative h-[18px] overflow-hidden border-b border-border-subtle bg-[color-mix(in_srgb,hsl(var(--cat-violet-tint))_35%,hsl(var(--surface)))]">
+      <div className="relative h-[18px] overflow-hidden border-b border-[#ECEEF1] bg-[color-mix(in_srgb,hsl(var(--cat-violet-tint))_35%,hsl(var(--surface)))] dark:border-border-subtle">
         {sprints.map((s) => {
           const left = xForDay(s.startDate);
           const w = xForDay(s.endDate) + pxPerDay - left;
@@ -515,10 +577,11 @@ function AxisHeader({
             <div key={s.id} style={{ left, width: w }} className="absolute top-px flex justify-center">
               <span
                 className={cn(
-                  "truncate whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-medium leading-none",
+                  "truncate whitespace-nowrap rounded-full border py-0.5 font-medium leading-none",
+                  compact ? "px-1.5 text-[9px]" : "px-2.5 text-[10px]",
                   s.status === "ACTIVE"
-                    ? "border-accent-line bg-accent-tint text-accent"
-                    : "border-border bg-muted text-muted-foreground",
+                    ? "border-[#B8D7FA] bg-accent-tint text-accent dark:border-accent-line"
+                    : "border-border-strong bg-muted text-muted-foreground",
                 )}
               >
                 {s.name} · {SPRINT_STATUS[s.status] ?? s.status}
@@ -533,7 +596,8 @@ function AxisHeader({
             key={t.x}
             style={{ left: t.x }}
             className={cn(
-              "absolute inset-y-0 flex items-center whitespace-nowrap border-l border-border-subtle px-1.5 text-[11px] leading-none tabular-nums",
+              "absolute inset-y-0 flex items-center whitespace-nowrap border-l border-[#ECEEF1] leading-none tabular-nums dark:border-border-subtle",
+              compact ? "px-1.5 text-[10px]" : "px-3 text-[11px]",
               t.x === todayTick ? "font-semibold text-accent" : "font-medium text-muted-foreground",
               t.major && t.x !== todayTick && "text-foreground",
             )}
@@ -546,7 +610,16 @@ function AxisHeader({
   );
 }
 
-function RailRow({ projectId, grouped }: { projectId: string; grouped: GroupedRow }) {
+function RailRow({
+  projectId,
+  grouped,
+  moving,
+}: {
+  projectId: string;
+  grouped: GroupedRow;
+  /** Its bar is being dragged (Stitch 14e). */
+  moving: boolean;
+}) {
   const { row, head, child } = grouped;
   const done = row.status === "DONE";
   return (
@@ -556,20 +629,28 @@ function RailRow({ projectId, grouped }: { projectId: string; grouped: GroupedRo
       className={cn(
         "flex items-center gap-2 overflow-hidden border-b border-border-subtle pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
         head
-          ? "bg-[color-mix(in_srgb,hsl(var(--cat-violet-tint))_45%,hsl(var(--surface)))] pl-3 hover:bg-cat-violet-tint"
-          : cn(child ? "pl-7" : "pl-3", "hover:bg-muted"),
+          ? "bg-[#FAF9FF] pl-3 hover:bg-[#F5F2FE] dark:bg-cat-violet-tint/45 dark:hover:bg-cat-violet-tint"
+          : cn(
+              child ? "pl-7" : "pl-3",
+              moving
+                ? "bg-surface-sunken"
+                : done
+                  ? "bg-[#FCFDFD] hover:bg-surface-sunken dark:bg-surface"
+                  : "hover:bg-surface-sunken",
+            ),
       )}
     >
       {head ? (
         <>
-          <MaterialSymbol name="bolt:opsz=24" size={18} className="text-solid-violet" />
-          <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-cat-violet-ink">
+          <MaterialSymbol name="bolt" size={18} className="text-cat-violet" />
+          <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-cat-violet">
             {row.key}
           </span>
           <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground">
             {row.title}
           </span>
-          <span className="shrink-0 rounded bg-cat-violet-tint px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cat-violet-ink">
+          {/* Stitch's #7950F2 is 4.2:1 on this ground at 10px; the ink shade (UI-48). */}
+          <span className="shrink-0 rounded bg-[#EDE8FC] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cat-violet-ink dark:bg-cat-violet-tint">
             Epic
           </span>
         </>
@@ -578,8 +659,9 @@ function RailRow({ projectId, grouped }: { projectId: string; grouped: GroupedRo
           <TypeIcon type={row.type} size={16} />
           <span
             className={cn(
-              "w-16 shrink-0 font-mono text-[12px] font-medium text-muted-foreground",
-              done && "line-through",
+              "w-16 shrink-0 font-mono text-[12px]",
+              moving ? "font-medium text-accent" : "text-muted-foreground",
+              done ? "line-through" : !moving && "font-medium",
             )}
           >
             {row.key}
@@ -592,8 +674,12 @@ function RailRow({ projectId, grouped }: { projectId: string; grouped: GroupedRo
           >
             {row.title}
           </span>
-          {done && (
-            <MaterialSymbol name="check:wght=700,opsz=24" size={14} className="text-solid-green" />
+          {moving ? (
+            <span className="ml-auto shrink-0 whitespace-nowrap rounded bg-[#E9ECEF] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-muted">
+              Moving…
+            </span>
+          ) : (
+            done && <MaterialSymbol name="check" size={14} className="text-solid-green" />
           )}
         </>
       )}
@@ -610,32 +696,78 @@ function EmptyChart({
   narrowed: boolean;
   onClear: () => void;
 }) {
+  const action =
+    "rounded-full border border-[#E3E5E9] bg-surface px-[18px] py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border";
   return (
-    <div className="flex flex-col items-center px-6 py-16 text-center">
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-cat-violet-tint text-solid-violet">
-        <MaterialSymbol name="calendar_month" size={32} />
-      </span>
-      <h2 className="mt-5 text-[18px] font-semibold text-foreground">
-        {narrowed ? "No dated issues match these filters" : "No dated issues yet"}
-      </h2>
-      <p className="mt-2 max-w-md text-[14px] text-muted-foreground">
-        {narrowed
-          ? "Clear a filter to see more of the plan."
-          : "Add a start and due date to an issue, or schedule one from Unscheduled below."}
-      </p>
-      {narrowed ? (
-        <button type="button" onClick={onClear} className={cn(PILL, "mt-5 h-10 px-5 text-[14px]")}>
-          Clear filters
-        </button>
-      ) : (
-        <Link href={`/projects/${projectId}/backlog`} className={cn(PILL, "mt-5 h-10 px-5 text-[14px]")}>
-          Go to Backlog
-        </Link>
-      )}
-      <p className="mt-8 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <MaterialSymbol name="info" size={16} />
+    <div className="flex flex-col items-center justify-center p-6 text-center" style={{ minHeight: BODY_MIN_H }}>
+      <div className="flex max-w-[480px] flex-col items-center">
+        <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#F1EDFB] dark:bg-cat-violet-tint">
+          {/* Stitch 14d's own drawing: a calendar with two dashes, not a font icon. */}
+          <svg
+            width={28}
+            height={28}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-[#7A5CD6] dark:text-cat-violet"
+            aria-hidden
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="M8 14h4" />
+            <path d="M12 18h4" />
+          </svg>
+        </span>
+        <h2 className="mb-1.5 text-[18px] font-semibold text-foreground">
+          {narrowed ? "No dated issues match these filters" : "No dated issues yet"}
+        </h2>
+        <p className="mb-5 text-[14px] text-muted-foreground">
+          {narrowed
+            ? "Clear a filter to see more of the plan."
+            : "Add a start and due date to an issue, or schedule one from Unscheduled below."}
+        </p>
+        {narrowed ? (
+          <button type="button" onClick={onClear} className={action}>
+            Clear filters
+          </button>
+        ) : (
+          <Link href={`/projects/${projectId}/backlog`} className={action}>
+            Go to Backlog
+          </Link>
+        )}
+      </div>
+      <p className="mt-7 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <MaterialSymbol name="info" size={15} />
         Dependency arrows appear when issues have Blocks links.
       </p>
     </div>
   );
+}
+
+/**
+ * Why a drag's preview dates clash with a link (Stitch 14e), naming the other
+ * issue and its date, or null when they do not.
+ */
+function conflictText(
+  id: string,
+  links: TimelineDto["links"],
+  spans: Map<string, Span>,
+  rows: TimelineRowDto[],
+): string | null {
+  const keyOf = (rowId: string) => rows.find((r) => r.id === rowId)?.key ?? "another issue";
+  for (const link of links) {
+    if (link.dependentId !== id && link.blockerId !== id) continue;
+    const blocker = spans.get(link.blockerId) ?? null;
+    const dependent = spans.get(link.dependentId) ?? null;
+    if (!blocker || !dependent || !isConflict(blocker, dependent)) continue;
+    return link.dependentId === id
+      ? `Starts before blocker ${keyOf(link.blockerId)} is due (${dayText(blocker.end)})`
+      : `Ends after ${keyOf(link.dependentId)} is due to start (${dayText(dependent.start)})`;
+  }
+  return null;
 }

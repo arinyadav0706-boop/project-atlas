@@ -18,13 +18,19 @@ const TILES: {
   /** The icon's colour and its 12% tile. */
   tone: string;
 }[] = [
-  { label: "People", icon: "group", tone: "bg-cat-blue/[0.12] text-cat-blue-ink" },
-  { label: "Open issues", icon: "list_alt", tone: "bg-cat-violet/[0.12] text-cat-violet-ink" },
-  { label: "Work remaining", icon: "hourglass_empty", tone: "bg-cat-orange/[0.12] text-cat-orange-ink" },
+  // Stitch 18's own icon colours on their 12% tints: the icon is a
+  // graphic, not text, so 3:1 is the bar and all four clear it.
+  { label: "People", icon: "group:fill=1", tone: "bg-cat-blue/[0.12] text-cat-blue" },
+  { label: "Open issues", icon: "list_alt:fill=1", tone: "bg-cat-violet/[0.12] text-cat-violet" },
+  {
+    label: "Work remaining",
+    icon: "hourglass_empty:fill=1",
+    tone: "bg-cat-orange/[0.12] text-cat-orange",
+  },
   {
     label: "Overloaded",
-    icon: "warning",
-    tone: "bg-[color-mix(in_srgb,#E8706E_12%,transparent)] text-danger-ink",
+    icon: "warning:fill=1",
+    tone: "bg-[rgba(232,112,110,0.12)] text-[#E8706E]",
   },
 ];
 
@@ -59,7 +65,7 @@ export function WorkloadSummary({ totals }: { totals: WorkloadTotalsDto }) {
                 // Coral only when it is above zero: a permanently red tile is
                 // a red tile nobody reads.
                 tile.label === "Overloaded" && totals.overloaded > 0
-                  ? "text-danger-ink"
+                  ? "text-[#E8706E]"
                   : "text-foreground",
               )}
             >
@@ -98,7 +104,7 @@ export function EstimateCoverageBanner({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[14px] bg-cat-blue-tint px-4 py-[11px] text-[13px] text-foreground-soft">
       <p className="flex min-w-0 items-center gap-2.5">
-        <MaterialSymbol name="info" size={18} className="text-cat-blue-ink" />
+        <MaterialSymbol name="info" size={18} className="text-cat-blue" />
         <span>
           {totals.unestimated} of these {totals.openIssues} open issues have no estimate, so the
           figures below understate the real load.

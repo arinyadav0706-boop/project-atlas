@@ -172,8 +172,8 @@ export function BurndownCard({
                   aria-label={`Sprint: ${selected?.name ?? "none"}`}
                   className="flex h-7 items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-xs font-medium text-foreground-soft hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  {selected?.name ?? "Sprint"}
-                  <span aria-hidden className="text-[9px]">▾</span>
+                  {/* Stitch writes the caret into the label at the label's size. */}
+                  {selected?.name ?? "Sprint"} <span aria-hidden>▾</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -229,7 +229,7 @@ export function BurndownCard({
                 Ideal
               </span>
             </div>
-            <Chart buildOption={buildOption} height={270} summary={burndownSummary(points, data.unit)} />
+            <Chart buildOption={buildOption} height={260} summary={burndownSummary(points, data.unit)} />
           </>
         ) : data.reasonCode === "NOT_STARTED" && data.startDate ? (
           <ReportEmpty icon="show_chart:opsz=24" tone="blue" title={`${data.sprintName} hasn't started`}>

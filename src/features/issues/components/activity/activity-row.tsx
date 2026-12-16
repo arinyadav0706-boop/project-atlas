@@ -1,16 +1,8 @@
 import Link from "next/link";
 import {
-  ArrowLeftRight,
-  CirclePlus,
-  Clock,
-  MessageSquare,
-  Paperclip,
-  Pencil,
-  Timer,
-  Trash2,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+  MaterialSymbol,
+  type MaterialSymbolName,
+} from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { statusPillClass } from "@/features/issues/components/issue-list-parts";
@@ -26,16 +18,17 @@ import {
 // reach, so it takes success-ink, a shade darker; its #8C919D struck-through
 // file name was 3.2:1 and takes muted-foreground.
 
-const RAIL: Record<ActivityIcon, { Icon: LucideIcon; tone: string }> = {
-  status: { Icon: ArrowLeftRight, tone: "bg-accent-tint text-accent" },
-  comment: { Icon: MessageSquare, tone: "bg-muted text-muted-foreground" },
-  time: { Icon: Clock, tone: "bg-muted text-muted-foreground" },
-  estimate: { Icon: Timer, tone: "bg-muted text-muted-foreground" },
-  file: { Icon: Paperclip, tone: "bg-muted text-muted-foreground" },
-  edit: { Icon: Pencil, tone: "bg-muted text-muted-foreground" },
-  delete: { Icon: Trash2, tone: "bg-danger-tint text-danger-ink" },
-  created: { Icon: CirclePlus, tone: "bg-success-tint text-success-ink" },
-  automation: { Icon: Zap, tone: "bg-cat-violet-tint text-cat-violet-ink" },
+// Stitch 10d's Material Symbols, each at the size it draws them.
+const RAIL: Record<ActivityIcon, { icon: MaterialSymbolName; size: number; tone: string }> = {
+  status: { icon: "swap_horiz", size: 15, tone: "bg-accent-tint text-accent" },
+  comment: { icon: "chat_bubble", size: 14, tone: "bg-muted text-muted-foreground" },
+  time: { icon: "schedule", size: 14, tone: "bg-muted text-muted-foreground" },
+  estimate: { icon: "timer", size: 14, tone: "bg-muted text-muted-foreground" },
+  file: { icon: "attach_file", size: 14, tone: "bg-muted text-muted-foreground" },
+  edit: { icon: "edit", size: 14, tone: "bg-muted text-muted-foreground" },
+  delete: { icon: "delete", size: 14, tone: "bg-danger-tint text-danger-ink" },
+  created: { icon: "add_circle", size: 15, tone: "bg-success-tint text-success-ink" },
+  automation: { icon: "bolt", size: 15, tone: "bg-cat-violet-tint text-cat-violet-ink" },
 };
 
 function Segment({
@@ -97,7 +90,7 @@ export function ActivityRow({
   statusColour: (name: string) => string;
 }) {
   const line = describeActivity(item, now);
-  const { Icon, tone } = RAIL[line.icon];
+  const { icon, size, tone } = RAIL[line.icon];
   const { actor } = item;
   const automation = actor.kind === "AUTOMATION";
 
@@ -110,11 +103,11 @@ export function ActivityRow({
           tone,
         )}
       >
-        <Icon className="size-3.5" />
+        <MaterialSymbol name={icon} size={size} />
       </span>
       <div className="flex w-full min-w-0 flex-col gap-1">
         <div className="flex items-start justify-between text-control">
-          <p className="min-w-0 break-words leading-[22px]">
+          <p className="min-w-0 break-words leading-[18px]">
             {automation ? (
               <>
                 {/* A rule, never a person (31_automations BR-3): no avatar. */}
@@ -122,7 +115,7 @@ export function ActivityRow({
                   aria-hidden
                   className="mr-1.5 inline-flex size-[18px] items-center justify-center rounded-full bg-cat-violet-tint align-middle text-cat-violet-ink"
                 >
-                  <Zap className="size-3" />
+                  <MaterialSymbol name="bolt" size={12} />
                 </span>
                 <span className="rounded bg-cat-violet-tint px-1.5 py-0.5 align-middle text-micro font-semibold uppercase tracking-wider text-cat-violet-ink">
                   Automation
@@ -161,7 +154,7 @@ export function ActivityRow({
           <time
             dateTime={item.at}
             title={new Date(item.at).toLocaleString()}
-            className="ml-2 whitespace-nowrap text-micro leading-[22px] text-muted-foreground"
+            className="ml-2 whitespace-nowrap text-micro leading-[18px] text-muted-foreground"
           >
             {activityTime(item.at, now)}
           </time>

@@ -7,6 +7,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import {
+  MaterialSymbol,
+  type MaterialSymbolName,
+} from "@/shared/components/icons/material-symbol";
 import type { IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // The small pieces Stitch 11 (the issue page) and 10 (the drawer) share, so a
@@ -27,6 +31,25 @@ export function SectionLabel({
 }) {
   return <Tag className={cn(SECTION_LABEL, className)}>{children}</Tag>;
 }
+
+/**
+ * Stitch 10's drawer sets its section labels a size up and tighter than the
+ * page's: "SUBTASKS", "LINKED ISSUES", "DEVELOPMENT" are 12px at 0.04em.
+ * Merged over SECTION_LABEL.
+ */
+export const DRAWER_SECTION_LABEL = "text-[12px] tracking-[0.04em]";
+
+/**
+ * The drawer's issue-type icons: Material Symbols at Stitch 10's optical size
+ * (20), where the Issues list's TYPE_META carries the 24 of Stitch 06.
+ */
+export const DRAWER_TYPE_ICON: Record<IssueTypeDto, MaterialSymbolName> = {
+  BUG: "bug_report",
+  STORY: "bookmark",
+  TASK: "check_box",
+  EPIC: "bolt",
+  SUBTASK: "subdirectory_arrow_right",
+};
 
 /** A text action in a section header ("+ Link issue", "View all"). */
 export const SECTION_ACTION =
@@ -69,38 +92,75 @@ export function SidebarCard({
 
 /** The value text of a Details row. */
 export const DETAIL_VALUE = "text-[13px] font-medium text-foreground";
+/** Stitch 10's meta column sets its values in #2E3440, a step softer. */
+export const DRAWER_DETAIL_VALUE = "text-[13px] font-medium text-foreground-soft";
 
 /**
  * A value that opens a picker. Looks like the value until hovered, so the card
  * reads as a record, not a form.
  */
+// The hover ground reaches past the value on every side without making the
+// row taller than Stitch 11's, so the margins cancel the padding.
 export const DETAIL_TRIGGER =
-  "-mx-1.5 inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none data-[state=open]:bg-surface-sunken";
+  "-mx-1.5 -my-0.5 inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none data-[state=open]:bg-surface-sunken";
 
-/** The title tile: the type's colour at a tint, the icon in its ink (Stitch 11). */
-const TITLE_TILE: Record<IssueTypeDto, { icon: LucideIcon; tile: string }> = {
-  BUG: { icon: Bug, tile: "bg-cat-pink-tint text-cat-pink" },
-  STORY: { icon: Bookmark, tile: "bg-cat-green-tint text-cat-green-ink" },
-  TASK: { icon: SquareCheck, tile: "bg-accent-tint text-brand" },
-  EPIC: { icon: Zap, tile: "bg-cat-violet-tint text-cat-violet" },
-  SUBTASK: { icon: CornerDownRight, tile: "bg-cat-cyan-tint text-cat-cyan-ink" },
+/**
+ * The title tile: the type's colour at a tint, the icon in its ink. The page
+ * (Stitch 11) draws a lucide glyph on a bare tile; the drawer (Stitch 10) a
+ * Material Symbol on a tile with a hairline of the same hue.
+ */
+const TITLE_TILE: Record<IssueTypeDto, { icon: LucideIcon; tile: string; line: string }> = {
+  BUG: {
+    icon: Bug,
+    tile: "bg-[#FFF0F6] text-cat-pink dark:bg-cat-pink-tint",
+    line: "border-[#FFDEEB] dark:border-transparent",
+  },
+  STORY: {
+    icon: Bookmark,
+    tile: "bg-cat-green-tint text-cat-green-ink",
+    line: "border-[#D3F9D8] dark:border-transparent",
+  },
+  TASK: {
+    icon: SquareCheck,
+    tile: "bg-accent-tint text-brand",
+    line: "border-[#D2E4F9] dark:border-transparent",
+  },
+  EPIC: {
+    icon: Zap,
+    tile: "bg-cat-violet-tint text-cat-violet",
+    line: "border-[#E5DBFF] dark:border-transparent",
+  },
+  SUBTASK: {
+    icon: CornerDownRight,
+    tile: "bg-cat-cyan-tint text-cat-cyan-ink",
+    line: "border-[#C5F6FA] dark:border-transparent",
+  },
 };
 
 export function TypeTile({
   type,
-  className,
+  surface = "page",
 }: {
   type: IssueTypeDto;
-  className?: string;
+  surface?: "page" | "drawer";
 }) {
-  const { icon: Icon, tile } = TITLE_TILE[type];
+  const { icon: Icon, tile, line } = TITLE_TILE[type];
+  if (surface === "drawer") {
+    return (
+      <span
+        className={cn(
+          "mt-px flex size-8 min-w-8 items-center justify-center rounded-lg border",
+          tile,
+          line,
+        )}
+      >
+        <MaterialSymbol name={DRAWER_TYPE_ICON[type]} size={20} />
+      </span>
+    );
+  }
   return (
     <span
-      className={cn(
-        "flex size-9 min-w-9 items-center justify-center rounded-lg",
-        tile,
-        className,
-      )}
+      className={cn("flex size-9 min-w-9 items-center justify-center rounded-lg", tile)}
     >
       <Icon className="size-5" strokeWidth={2} aria-hidden />
     </span>

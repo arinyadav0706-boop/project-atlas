@@ -9,7 +9,7 @@ import type { BreakdownByDto, WidgetTypeDto } from "@/features/dashboards/types/
 // Stitch 17, shorter than the Issues page's chips because it shares a line.
 
 const TYPE = { EPIC: "Epic", STORY: "Story", TASK: "Task", BUG: "Bug", SUBTASK: "Subtask" } as const;
-const STATUS = { TODO: "To Do", IN_PROGRESS: "In Progress", IN_REVIEW: "In Review", DONE: "Done" } as const;
+const STATUS = { TODO: "To do", IN_PROGRESS: "In progress", IN_REVIEW: "In review", DONE: "Done" } as const;
 const PRIORITY = { HIGHEST: "Highest", HIGH: "High", MEDIUM: "Medium", LOW: "Low", LOWEST: "Lowest" } as const;
 const DUE = { OVERDUE: "overdue", THIS_WEEK: "due this week", NONE: "no due date" } as const;
 const BY = { STATUS: "by status", PRIORITY: "by priority", TYPE: "by type", ASSIGNEE: "by assignee" } as const;
@@ -28,29 +28,36 @@ export const SORT_PHRASE: Record<IssueSortDto, string> = {
   KEY_DESC: "key, Z to A",
 };
 
+/** "Sun Nov 22", as Stitch 17 writes it (no comma, which en-US would add). */
 function day(value: string): string {
-  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const date = new Date(value);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    date.toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
+  return `${part({ weekday: "short" })} ${part({ month: "short" })} ${part({ day: "numeric" })}`;
 }
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-/** The filter's clauses, in a fixed order. Empty means every issue. */
+/**
+ * The filter's clauses, in a fixed order. Empty means every issue. Who and
+ * when come before the status, as in Stitch 17's "no assignee · not Done".
+ */
 export function filterPhrases(filter: IssueFilter, currentUserId: string): string[] {
   const out: string[] = [];
   if (filter.type) out.push(`type = ${TYPE[filter.type]}`);
   if (filter.subtask === "only") out.push("subtasks only");
   if (filter.subtask === "exclude") out.push("no subtasks");
-  if (filter.status) out.push(`status = ${STATUS[filter.status]}`);
-  else if (filter.openOnly) out.push("not Done");
-  if (filter.priority) out.push(`priority = ${PRIORITY[filter.priority]}`);
   if (filter.assigneeId) out.push(filter.assigneeId === currentUserId ? "assigned to me" : "one assignee");
   else if (filter.unassigned) out.push("no assignee");
   if (filter.due) out.push(DUE[filter.due]);
   else if (filter.dueFrom && filter.dueTo) out.push(`due ${day(filter.dueFrom)} to ${day(filter.dueTo)}`);
   else if (filter.dueFrom) out.push(`due from ${day(filter.dueFrom)}`);
   else if (filter.dueTo) out.push(`due by ${day(filter.dueTo)}`);
+  if (filter.status) out.push(`status = ${STATUS[filter.status]}`);
+  else if (filter.openOnly) out.push("not Done");
+  if (filter.priority) out.push(`priority = ${PRIORITY[filter.priority]}`);
   if (filter.blocked !== undefined) out.push(filter.blocked ? "blocked" : "not blocked");
   if (filter.hasEstimate !== undefined) out.push(filter.hasEstimate ? "estimated" : "no estimate");
   if (filter.sprintId) out.push("one sprint");
@@ -85,11 +92,12 @@ export function describeWidget(input: {
   return parts.join(" · ");
 }
 
-/** The number card's tile: the clearest thing its filter is about. */
+/** The number card's tile: the clearest thing its filter is about. Stitch 17's
+ *  bright pink and violet pass 3:1 as icons; orange does not, so it keeps -ink. */
 export function statIcon(filter: IssueFilter): { icon: MaterialSymbolName; tone: string } {
   switch (filter.type) {
     case "BUG":
-      return { icon: "bug_report:fill=1", tone: "bg-cat-pink-tint text-cat-pink-ink" };
+      return { icon: "bug_report:fill=1", tone: "bg-[#FCE8EF] text-cat-pink dark:bg-cat-pink-tint" };
     case "EPIC":
       return { icon: "bolt:fill=1", tone: "bg-cat-violet-tint text-cat-violet-ink" };
     case "STORY":
@@ -103,7 +111,7 @@ export function statIcon(filter: IssueFilter): { icon: MaterialSymbolName; tone:
     return { icon: "calendar_today:fill=1", tone: "bg-cat-orange-tint text-cat-orange-ink" };
   }
   if (filter.assigneeId || filter.unassigned) {
-    return { icon: "person:fill=1", tone: "bg-cat-violet-tint text-cat-violet-ink" };
+    return { icon: "person:fill=1", tone: "bg-[#F1EDFB] text-cat-violet dark:bg-cat-violet-tint" };
   }
   return { icon: "tag", tone: "bg-accent-tint text-accent" };
 }

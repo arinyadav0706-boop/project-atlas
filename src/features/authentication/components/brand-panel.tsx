@@ -1,28 +1,32 @@
 import type { CSSProperties } from "react";
-import { ShieldCheck, TrendingUp, Users } from "lucide-react";
 import { BrandScene } from "@/features/authentication/components/brand-scene";
 import { LogoMark } from "@/shared/components/brand/logo";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 
 const FEATURES = [
-  { icon: Users, title: "Team Collaboration", text: "Work together seamlessly" },
-  { icon: TrendingUp, title: "Real-time Tracking", text: "Stay updated with real-time insights" },
-  { icon: ShieldCheck, title: "Enterprise Ready", text: "Secure, scalable and built for teams" },
-];
+  { icon: "group", title: "Team Collaboration", text: "Work together seamlessly" },
+  { icon: "trending_up", title: "Real-time Tracking", text: "Stay updated with real-time insights" },
+  { icon: "verified_user", title: "Enterprise Ready", text: "Secure, scalable and built for teams" },
+] as const;
 
-// Dark blue behind the white words, then a fade to almost white. The dark part
-// is at least 350px tall: in a short window a share of the height alone would
-// end above the last line, and white on pale blue can't be read.
-const DARK = ["#062F5A", "#073F75", "#0A4D8C", "#0C5AA2"];
-const FADE = [
-  "#0F66B4", "#1371C3", "#187DD1", "#1F89DD", "#2A95E8", "#3AA1F0", "#4FADF5", "#66B8F7",
-  "#7DC3F8", "#94CDF9", "#A9D7FA", "#BDE0FB", "#CFE8FC", "#E0F0FD", "#F2F9FF",
+// Stitch's 19 stops: dark blue behind the white words to 32%, then a fade to
+// almost white. The dark part never ends above 328px (32% of the 1024px-tall
+// design): in a short window a share of the height alone would end above the
+// last line, and white on pale blue can't be read.
+const DARK: [string, number][] = [
+  ["#062F5A", 0], ["#073F75", 12], ["#0A4D8C", 24], ["#0C5AA2", 32],
 ];
-const HOLD = "max(32%, 350px)";
+const FADE: [string, number][] = [
+  ["#0F66B4", 36.3], ["#1371C3", 40.6], ["#187DD1", 44.9], ["#1F89DD", 49.1],
+  ["#2A95E8", 53.4], ["#3AA1F0", 57.7], ["#4FADF5", 62], ["#66B8F7", 66.3],
+  ["#7DC3F8", 70.6], ["#94CDF9", 74.9], ["#A9D7FA", 79.1], ["#BDE0FB", 83.4],
+  ["#CFE8FC", 87.7], ["#E0F0FD", 92], ["#F2F9FF", 100],
+];
+const HOLD = "max(32%, 328px)";
 const GRADIENT = `linear-gradient(180deg, ${[
-  ...DARK.map((colour, i) => `${colour} calc(${HOLD} * ${(i / (DARK.length - 1)).toFixed(4)})`),
+  ...DARK.map(([colour, at]) => `${colour} calc(${HOLD} * ${(at / 32).toFixed(4)})`),
   ...FADE.map(
-    (colour, i) =>
-      `${colour} calc(${HOLD} + (100% - ${HOLD}) * ${((i + 1) / FADE.length).toFixed(4)})`,
+    ([colour, at]) => `${colour} calc(${HOLD} + (100% - ${HOLD}) * ${((at - 32) / 68).toFixed(4)})`,
   ),
 ].join(", ")})`;
 
@@ -40,21 +44,25 @@ export function BrandPanel() {
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -left-20 -top-20 size-[540px] rounded-full bg-white opacity-[0.12] blur-[100px]"
+        className="pointer-events-none absolute -left-20 -top-20 size-[540px] rounded-full bg-white opacity-[0.15] blur-[100px]"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-20 top-[38%] size-[560px] rounded-full bg-[#8BCAF9] opacity-[0.18] blur-[110px]"
+        className="pointer-events-none absolute -right-20 top-1/3 size-[560px] rounded-full bg-[#8BCAF9] opacity-[0.18] blur-[110px]"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-24 left-1/4 size-[500px] rounded-full bg-[#8BCAF9] opacity-[0.15] blur-[95px]"
       />
 
       <div className="relative text-white" style={{ ...SHADOW, paddingTop: tall(0, 24) }}>
         <div className="flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-menu border border-white/20 bg-[#276ECA] shadow-md">
-            <LogoMark className="w-[26px]" />
+            <LogoMark className="w-[24.5px]" />
           </span>
           <div>
-            <p className="text-[26px] font-semibold leading-none tracking-tight">EAGLES</p>
-            <p className="mt-1.5 text-body font-medium leading-none">
+            <p className="text-[26px] font-bold leading-none tracking-tight">EAGLES</p>
+            <p className="mt-1 text-[14px] font-medium leading-snug tracking-wide text-white/90">
               Enterprise Agile Governance, Lifecycle &amp; Execution System
             </p>
           </div>
@@ -68,7 +76,7 @@ export function BrandPanel() {
           All in one place.
         </p>
         <p
-          className="max-w-xl leading-relaxed"
+          className="max-w-xl leading-relaxed text-white/95"
           style={{ fontSize: tall(14, 17), marginTop: tall(6, 12) }}
         >
           EAGLES helps teams collaborate, manage projects and ship enterprise work&nbsp;—&nbsp;faster.
@@ -77,15 +85,15 @@ export function BrandPanel() {
 
       <BrandScene className="relative my-4 min-h-0 flex-1" />
 
-      <ul className="relative grid grid-cols-3 gap-6 border-t border-[#BEE2FB]/70 pt-5">
+      <ul className="relative grid grid-cols-3 gap-6 border-t border-[#BEE2FB]/70 pb-2 pt-5">
         {FEATURES.map((feature) => (
           <li key={feature.title} className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#BEE2FB] bg-white text-[#276ECA]">
-              <feature.icon className="size-5" strokeWidth={1.9} aria-hidden />
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#BEE2FB] bg-white text-[#276ECA] shadow-[0_2px_6px_rgba(11,37,69,0.06)]">
+              <MaterialSymbol name={feature.icon} size={20} />
             </span>
             <div>
               <p className="text-control font-semibold text-[#0B2545]">{feature.title}</p>
-              <p className="mt-0.5 text-micro text-[#3F4552]">{feature.text}</p>
+              <p className="mt-0.5 text-[11px] leading-tight text-[#555663]">{feature.text}</p>
             </div>
           </li>
         ))}

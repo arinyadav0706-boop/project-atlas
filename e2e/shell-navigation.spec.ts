@@ -101,7 +101,7 @@ test("the sidebar opens for the keyboard, and Escape closes it", async ({ page }
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(sidebar.getByRole("link", { name: "Home", exact: true })).toBeFocused();
-  await expect.poll(width).toBe(248);
+  await expect.poll(width).toBe(232);
 
   await page.keyboard.press("Escape");
   await expect.poll(width).toBe(64);
@@ -114,7 +114,7 @@ test("the sidebar opens over the page, so nothing under it moves", async ({ page
 
   const sidebar = page.getByRole("navigation", { name: "Main" });
   await sidebar.getByRole("link", { name: "Issues", exact: true }).hover();
-  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(248);
+  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(232);
   expect(await heading.boundingBox()).toEqual(before);
 });
 

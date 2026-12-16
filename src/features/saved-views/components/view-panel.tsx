@@ -78,7 +78,7 @@ export function ViewPanel({
       <div>
         <div className="mb-5">
           <div className="text-base font-semibold leading-5 text-foreground">Issues</div>
-          <div className="mt-0.5 text-xs text-muted-foreground">All projects you can see</div>
+          <div className="mt-0.5 text-xs leading-[18px] text-muted-foreground">All projects you can see</div>
         </div>
 
         <button
@@ -197,7 +197,7 @@ export function ViewPanel({
         <button
           type="button"
           onClick={onNew}
-          className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-outline-variant text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <MaterialSymbol name="add" size={18} className="text-muted-foreground" />
           New view

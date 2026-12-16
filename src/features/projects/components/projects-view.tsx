@@ -320,7 +320,10 @@ function Footer({
   );
 }
 
-/** Stitch 05c's empty block: a 112px tile, a title, a line, one button. */
+/**
+ * Stitch 05c's empty block: a 112px tile, a title, a line, one button. 05c
+ * draws it in Inter with Stitch's greys, unlike the Google Sans page around it.
+ */
 function EmptyBlock({
   icon,
   title,
@@ -339,7 +342,7 @@ function EmptyBlock({
   return (
     <div
       className={cn(
-        "flex w-full flex-col items-center justify-center px-6 text-center",
+        "flex w-full flex-col items-center justify-center px-6 text-center font-sans",
         tall ? "py-24" : "py-16",
       )}
     >
@@ -354,8 +357,8 @@ function EmptyBlock({
       >
         {icon}
       </div>
-      <h3 className="mb-2 mt-5 text-xl font-semibold text-foreground">{title}</h3>
-      <p className={cn("max-w-sm text-sm text-muted-foreground", action && "mb-6")}>
+      <h3 className="mb-2 mt-5 text-xl font-semibold text-gray-900">{title}</h3>
+      <p className={cn("max-w-sm text-sm text-gray-500", action && "mb-6")}>
         {description}
       </p>
       {action}

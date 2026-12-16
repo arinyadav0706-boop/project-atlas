@@ -141,7 +141,9 @@ export function IssueDrawerView({
                   >
                     {projectName}
                   </Link>
-                  <span className="text-hint max-sm:hidden" aria-hidden>
+                  {/* Stitch's #9FA0B5: the slash is decoration, hidden from
+                      assistive tech, so it needs no text contrast. */}
+                  <span className="text-[#9FA0B5] max-sm:hidden dark:text-hint" aria-hidden>
                     /
                   </span>
                   {via && (
@@ -152,7 +154,10 @@ export function IssueDrawerView({
                       >
                         {via.title}
                       </Link>
-                      <span className="text-hint max-sm:hidden" aria-hidden>
+                      <span
+                        className="text-[#9FA0B5] max-sm:hidden dark:text-hint"
+                        aria-hidden
+                      >
                         /
                       </span>
                     </>
@@ -169,7 +174,7 @@ export function IssueDrawerView({
                     className={BAR_BUTTON}
                   >
                     <MaterialSymbol
-                      name="link:opsz=24"
+                      name="link"
                       size={18}
                       className="text-muted-foreground"
                     />
@@ -181,7 +186,7 @@ export function IssueDrawerView({
                     className={BAR_BUTTON}
                   >
                     <MaterialSymbol
-                      name="open_in_full:opsz=24"
+                      name="open_in_full"
                       size={16}
                       className="text-muted-foreground"
                     />
@@ -196,7 +201,7 @@ export function IssueDrawerView({
                     aria-label="Close"
                     className="ml-1 flex size-9 items-center justify-center rounded-lg border border-border bg-surface text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    <MaterialSymbol name="close:opsz=24" size={18} />
+                    <MaterialSymbol name="close" size={18} />
                   </DialogPrimitive.Close>
                 </div>
               </div>
@@ -339,7 +344,7 @@ export function IssueDrawerView({
               id={`${id}-time`}
               aria-labelledby={`${id}-time-tab`}
               hidden={tab !== "time"}
-              className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-6"
+              className="min-h-0 flex-1 overflow-y-auto bg-[#FAFAFA] p-6 dark:bg-surface-sunken"
             >
               {/* The tab has its own summary at the top (Stitch 10c). */}
               {tab === "time" && <TimeTab />}
@@ -367,7 +372,7 @@ function MetaColumn({
   return (
     <aside
       aria-label="Details"
-      className="flex flex-col gap-4 border-t border-border bg-surface-sunken px-6 pb-10 pt-5 sm:min-w-0 sm:flex-1 sm:overflow-y-auto sm:border-t-0 sm:px-5"
+      className="flex flex-col gap-4 border-t border-border bg-[#FAFBFD] px-6 pb-10 pt-5 dark:bg-surface-sunken sm:min-w-0 sm:flex-1 sm:overflow-y-auto sm:border-t-0 sm:px-5"
     >
       <StackedDetailRows>
         <DetailRow label="Reporter">

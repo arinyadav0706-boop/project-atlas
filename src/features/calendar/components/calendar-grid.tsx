@@ -3,9 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
-import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
-import { StatusDot } from "@/features/issues/components/issue-meta";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/shared/components/ui/popover";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { addDays, daysBetween, spanOf, startOfDay, toDayString } from "@/shared/lib/day";
 import {
@@ -26,6 +30,8 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** Bar height (24) plus its 2px margin above and below (Stitch 15). */
 const LANE_H = 28;
+/** Stitch 15b's week view: 28px bars, 8px apart. */
+const WEEK_LANE_H = 36;
 /** Room above the bars for the day number. */
 const HEADER_H = 28;
 
@@ -50,18 +56,26 @@ const STATUS_TEXT: Record<string, string> = {
  * the same reason Design Principles §2 pairs colour with a shape and never
  * lets it do the work alone.
  */
+// Stitch 15's edges: they are marks, not words, and pass 3:1 as drawn.
 const STATUS_BAR: Record<string, string> = {
-  TODO: "bg-muted hover:bg-border-subtle border-l-muted-foreground",
-  IN_PROGRESS: "bg-cat-blue-tint hover:brightness-95 border-l-solid-blue",
-  IN_REVIEW: "bg-cat-violet-tint hover:brightness-95 border-l-solid-violet",
+  TODO: "bg-muted hover:bg-border-subtle border-l-[#868E96] dark:border-l-muted-foreground",
+  IN_PROGRESS: "bg-cat-blue-tint hover:brightness-95 border-l-brand",
+  IN_REVIEW: "bg-[#F1EDFB] hover:brightness-95 border-l-cat-violet dark:bg-cat-violet-tint",
   DONE: "bg-cat-green-tint hover:brightness-95 border-l-solid-green",
 };
 
-/** Only the two priorities worth interrupting for get a mark at this size. */
+/**
+ * Only the two priorities worth interrupting for get a mark at this size.
+ * Highest is Stitch's coral; High's amber #E59A2F is 2.3:1, so it takes the
+ * amber ink instead (UI-48).
+ */
 const PRIORITY_DOT: Record<string, string> = {
-  HIGHEST: "bg-danger-ink",
-  HIGH: "bg-solid-orange",
+  HIGHEST: "bg-danger",
+  HIGH: "bg-warning-ink",
 };
+
+/** Stitch's today violet; white on it is 4.85:1. */
+const TODAY_FILL = "bg-[#7A5CD6] text-white dark:bg-solid-violet";
 
 export function CalendarGrid({
   events,
@@ -98,30 +112,57 @@ export function CalendarGrid({
   const single = weeks.length === 1;
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-card">
-      <div className="grid h-10 grid-cols-7 border-b border-border bg-surface-sunken">
+    <div className="overflow-hidden rounded-[14px] border border-border bg-surface">
+      <div
+        className={cn(
+          "grid grid-cols-7 border-b border-border",
+          single ? "h-14 bg-surface" : "h-10 bg-surface-sunken",
+        )}
+      >
         {WEEKDAYS.map((d, col) => {
           // Week view names the dates in the header too ("TUE 17", Stitch 15b);
           // a month's header is only the weekday.
           const day = single ? weeks[0]?.row.days[col] : undefined;
           const isToday = day ? toDayString(day) === todayKey : false;
+          if (!single || !day) {
+            return (
+              <div
+                key={d}
+                className="flex items-center border-r border-border px-2.5 text-[12px] font-semibold uppercase text-muted-foreground last:border-r-0"
+              >
+                {d}
+              </div>
+            );
+          }
+          // Stitch 15b's week header: weekday over a 13px date, today circled.
           return (
             <div
               key={d}
               className={cn(
-                "flex items-center gap-1.5 border-r border-border px-2.5 text-[12px] font-semibold uppercase text-muted-foreground last:border-r-0",
-                single && "justify-center",
-                isToday && "bg-[color-mix(in_srgb,hsl(var(--cat-violet-tint))_45%,transparent)] text-solid-violet",
+                "flex items-center justify-center gap-1.5 border-r border-[#ECEEF1] last:border-r-0 dark:border-border",
+                col >= 5 && "bg-[#F9FAFB] dark:bg-surface-sunken",
+                isToday && "bg-[rgba(241,237,251,0.4)] dark:bg-cat-violet-tint/40",
               )}
             >
-              {d}
-              {day && (
+              <span
+                className={cn(
+                  "text-[11px] font-semibold uppercase tracking-wider",
+                  isToday ? "text-[#7A5CD6] dark:text-cat-violet-ink" : "text-muted-foreground",
+                )}
+              >
+                {d}
+              </span>
+              {isToday ? (
                 <span
                   className={cn(
-                    "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] normal-case tabular-nums",
-                    isToday ? "bg-solid-violet text-white" : "text-foreground",
+                    "flex size-6 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums",
+                    TODAY_FILL,
                   )}
                 >
+                  {day.getUTCDate()}
+                </span>
+              ) : (
+                <span className="text-[13px] font-semibold tabular-nums text-foreground">
                   {day.getUTCDate()}
                 </span>
               )}
@@ -181,11 +222,12 @@ function WeekRow({
   const lanes = Math.min(maxLanes, Math.max(1, ...week.segments.map((s) => s.lane + 1)));
   // Week view names its dates in the header, so its bars start near the top.
   const headerH = single ? 12 : HEADER_H;
+  const laneH = single ? WEEK_LANE_H : LANE_H;
   const hasOverflow = week.overflow.some((n) => n > 0);
-  const content = headerH + lanes * LANE_H + (hasOverflow ? 26 : 8);
+  const content = headerH + lanes * laneH + (hasOverflow ? 26 : 8);
   // The week view draws ONE row, so it gets the page's height rather than a
   // month row's — an 80px strip alone on a tall page reads as broken.
-  const minHeight = single ? Math.max(460, content) : Math.max(112, content);
+  const minHeight = single ? Math.max(464, content) : Math.max(112, content);
 
   return (
     <div
@@ -207,24 +249,32 @@ function WeekRow({
             // is offered here and refused on the Timeline's continuous axis.
             data-day={key}
             className={cn(
-              "relative min-w-0 border-r border-border last:border-r-0 transition-colors",
-              weekend && "bg-surface-sunken",
-              single && isToday && "bg-[color-mix(in_srgb,hsl(var(--cat-violet-tint))_35%,transparent)]",
-              overDay === key && "bg-cat-violet-tint ring-1 ring-inset ring-solid-violet",
+              "relative min-w-0 border-r last:border-r-0 transition-colors",
+              single ? "border-border-subtle" : "border-border",
+              weekend && "bg-[#F9FAFB] dark:bg-surface-sunken",
+              single && isToday && "bg-[rgba(241,237,251,0.4)] dark:bg-cat-violet-tint/40",
+              // Stitch 15c's drop target.
+              overDay === key &&
+                "bg-[#F1EDFB] outline-dashed outline-2 -outline-offset-2 outline-[#7A5CD6] dark:bg-cat-violet-tint dark:outline-cat-violet",
             )}
           >
             {!single && (
-              <div className="pointer-events-none px-2 pt-1.5">
-                <span
-                  className={cn(
-                    "inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full text-[12px] tabular-nums",
-                    isToday && "bg-solid-violet px-1 font-semibold text-white",
-                    !isToday && outside && "font-medium text-muted-foreground",
-                    !isToday && !outside && "font-medium text-foreground",
-                  )}
-                >
-                  {day.getUTCDate()}
-                </span>
+              <div className="pointer-events-none px-2 pt-1.5 text-[12px] font-medium leading-[18px] tabular-nums">
+                {isToday ? (
+                  <span
+                    className={cn(
+                      "inline-flex size-[22px] items-center justify-center rounded-full font-semibold",
+                      TODAY_FILL,
+                    )}
+                  >
+                    {day.getUTCDate()}
+                  </span>
+                ) : (
+                  // Outside the month: #5F6672, not Stitch's #9AA0A6 (2.6:1), UI-48.
+                  <span className={outside ? "text-muted-foreground" : "text-foreground"}>
+                    {day.getUTCDate()}
+                  </span>
+                )}
               </div>
             )}
 
@@ -232,7 +282,7 @@ function WeekRow({
               <MoreButton
                 day={day}
                 more={more}
-                top={headerH + lanes * LANE_H + 2}
+                top={headerH + lanes * laneH + 2}
                 events={events}
                 projectId={projectId}
               />
@@ -258,6 +308,7 @@ function WeekRow({
             lane={seg.lane}
             continuesBefore={seg.continuesBefore}
             continuesAfter={seg.continuesAfter}
+            week={single}
             weekStart={week.row.start}
             canEdit={canEdit}
             dragging={draggingId === seg.item.id}
@@ -276,6 +327,7 @@ function EventBar({
   lane,
   continuesBefore,
   continuesAfter,
+  week,
   weekStart,
   canEdit,
   dragging,
@@ -287,6 +339,8 @@ function EventBar({
   lane: number;
   continuesBefore: boolean;
   continuesAfter: boolean;
+  /** Stitch 15b's taller, heavier week-view bar. */
+  week: boolean;
   weekStart: Date;
   canEdit: boolean;
   dragging: boolean;
@@ -311,13 +365,12 @@ function EventBar({
       data-event-key={event.key}
       {...(canEdit ? dragHandlers({ id: event.id, grabOffsetDays }) : {})}
       className={cn(
-        "pointer-events-auto absolute flex h-6 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border-l-[3px] px-2 text-[12px] text-foreground transition-colors",
+        "pointer-events-auto absolute flex items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border-l-[3px] px-2 text-[12px] text-foreground transition-colors",
+        week ? "h-7 font-medium" : "h-6",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        // Every segment keeps its corners, as in Stitch 15; the ← and → say
+        // the bar carries on into the next week.
         STATUS_BAR[event.status] ?? STATUS_BAR.TODO,
-        // Square off the cut end. The accent stays on a continued bar's left
-        // edge, as in Stitch 15: the ← beside it says it began earlier.
-        continuesBefore && "rounded-l-none",
-        continuesAfter && "rounded-r-none",
         canEdit && "cursor-grab active:cursor-grabbing",
         dragging && "opacity-40",
         done && "text-muted-foreground",
@@ -325,12 +378,12 @@ function EventBar({
       style={{
         left: pct(startCol),
         width: `calc(${(length / DAYS_PER_WEEK) * 100}% - 8px)`,
-        top: lane * LANE_H + 2,
+        top: week ? lane * WEEK_LANE_H : lane * LANE_H + 2,
       }}
       title={`${event.key} · ${event.title}`}
     >
       {continuesBefore && (
-        <span className="shrink-0" aria-hidden>
+        <span className={cn("shrink-0", week && "font-semibold text-brand")} aria-hidden>
           ←
         </span>
       )}
@@ -343,13 +396,15 @@ function EventBar({
         />
       )}
       <span className="min-w-0 flex-1 truncate">
-        <span className={cn("mr-1.5 font-mono text-[11px]", done && "line-through")}>
+        <span
+          className={cn("mr-1.5 font-mono text-[11px]", week && "font-semibold", done && "line-through")}
+        >
           {event.key}
         </span>
         <span className={cn(done && "line-through decoration-1")}>{event.title}</span>
       </span>
       {continuesAfter && (
-        <span className="shrink-0" aria-hidden>
+        <span className={cn("shrink-0", week && "font-semibold text-brand")} aria-hidden>
           →
         </span>
       )}
@@ -392,38 +447,57 @@ function MoreButton({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="absolute left-2 rounded px-1 text-[13px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="absolute left-2 rounded px-1 text-[12px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           style={{ top }}
           aria-label={`${more} more on ${title}`}
         >
           +{more} more
         </button>
       </PopoverTrigger>
-      <PopoverContent side="right" align="start" className="w-[340px] p-0">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h3 className="text-[14px] font-semibold text-foreground">
+      {/* Stitch 15d opens the list beside the day's column, not the link, so
+          the anchor is the whole cell. After the trigger, not before: Radix
+          keeps whichever anchor registered last, and the trigger registers
+          itself on first render. */}
+      <PopoverAnchor className="pointer-events-none absolute inset-0" />
+      <PopoverContent
+        side="right"
+        align="start"
+        sideOffset={4}
+        className="w-[340px] rounded-[16px] px-3.5 py-3 shadow-[0_12px_32px_rgba(16,24,40,0.12)]"
+      >
+        {/* Stitch 15d's caret: the card's own white with its border on the two
+            outer sides, pointing back at the day. */}
+        <PopoverPrimitive.Arrow asChild width={10} height={5}>
+          <svg viewBox="0 0 10 5" aria-hidden>
+            <path d="M0 0 L5 5 L10 0" className="fill-popover stroke-border" />
+          </svg>
+        </PopoverPrimitive.Arrow>
+        <div className="mb-2 flex items-center justify-between border-b border-border-subtle pb-2">
+          <h3 className="text-[13px] font-semibold text-foreground">
             {title} · {onDay.length} {onDay.length === 1 ? "issue" : "issues"}
           </h3>
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close"
-            className="rounded-full p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="rounded px-1 text-[16px] leading-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            <MaterialSymbol name="close" size={18} />
+            ×
           </button>
         </div>
-        <ul className="max-h-[60vh] overflow-y-auto py-1.5">
+        <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">
           {onDay.map((e) => (
             <li key={e.id}>
               <Link
                 href={`/projects/${projectId}/issues/${e.id}`}
-                className="flex items-center gap-2 px-4 py-1.5 text-[13px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                className="flex items-center justify-between gap-1.5 rounded text-[12px] text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
               >
-                <TypeIcon type={e.type} size={16} />
-                <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{e.key}</span>
-                <span className="min-w-0 flex-1 truncate text-foreground">{e.title}</span>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <TypeIcon type={e.type} size={15} />
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{e.key}</span>
+                  <span className="truncate">{e.title}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
                   {STATUS_TEXT[e.status] ?? e.status}
                 </span>
               </Link>
@@ -435,13 +509,13 @@ function MoreButton({
   );
 }
 
-/** The same pill, for the "+N more" list and the drag ghost. */
-export function EventChip({ event }: { event: CalendarEventDto }) {
+/** What follows the pointer while an issue is dragged: Stitch 15c's tilted card. */
+export function DragGhost({ event }: { event: CalendarEventDto }) {
   return (
-    <span className="flex items-center gap-1.5 truncate rounded-md border border-border bg-background px-2 py-1 text-[12px] shadow-pop">
-      <StatusDot status={event.status} />
-      <span className="font-medium tabular-nums text-muted-foreground">{event.key}</span>
-      <span className="truncate">{event.title}</span>
+    <span className="flex w-[220px] rotate-2 items-center gap-1.5 rounded-2xl border border-border bg-surface px-3 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.16)]">
+      <TypeIcon type={event.type} size={16} />
+      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{event.key}</span>
+      <span className="truncate text-[12px] font-medium text-foreground">{event.title}</span>
     </span>
   );
 }

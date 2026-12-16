@@ -15,8 +15,9 @@ import type { IssueWatchersDto } from "@/features/issues/types/issue.types";
 // The eye button (ADR-0063, 04_issues BR-15): who hears about this issue's
 // status changes and comments, and a switch for the caller. Anyone who can
 // see the issue may use it, viewers included, so it ignores the edit lock.
-// Stitch 10 draws the eye in the drawer's header; the page puts it in the
-// top bar beside copy link, each in its own icon set.
+// Stitch 10 draws a plain 32px eye in the drawer's header; Stitch 11 puts
+// "Watching · 4" in the top bar, the count in the words. The drawer keeps the
+// count in the popover and the accessible name.
 export function WatchButton({ issueId, version }: { issueId: string; version: number }) {
   const surface = useIssueSurface();
   // undefined while loading, null when the read failed.
@@ -57,29 +58,31 @@ export function WatchButton({ issueId, version }: { issueId: string; version: nu
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Watchers: ${count}${watching ? ", you're watching" : ""}`}
-          title={watching ? "Watching" : "Watch issue"}
-          className={cn(BAR_BUTTON, count > 0 && "w-auto gap-1 px-2")}
-        >
-          {surface === "drawer" ? (
+        {surface === "drawer" ? (
+          <button
+            type="button"
+            aria-label={`Watchers: ${count}${watching ? ", you're watching" : ""}`}
+            title={watching ? "Watching" : "Watch issue"}
+            className={BAR_BUTTON}
+          >
             <MaterialSymbol
-              name={watching ? "visibility:fill=1,opsz=24" : "visibility:opsz=24"}
+              name={watching ? "visibility:fill=1" : "visibility"}
               size={18}
               className={watching ? "text-primary" : "text-muted-foreground"}
             />
-          ) : (
-            <Eye
-              className={cn("size-3.5", watching ? "text-primary" : "text-muted-foreground")}
-            />
-          )}
-          {count > 0 && (
-            <span className="text-[12px] font-medium tabular-nums text-muted-foreground">
-              {count}
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={`Watchers: ${count}${watching ? ", you're watching" : ""}`}
+            className={cn(BAR_BUTTON, "w-auto gap-1.5 px-3 text-[12px] font-medium")}
+          >
+            <Eye className="size-3.5 text-muted-foreground" aria-hidden />
+            <span aria-hidden className="tabular-nums">
+              {watching ? "Watching" : "Watch"} · {count}
             </span>
-          )}
-        </button>
+          </button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2.5">

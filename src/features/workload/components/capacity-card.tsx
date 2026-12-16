@@ -56,7 +56,7 @@ export function CapacityCard({
       </div>
 
       {queued.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">Nobody on this team has open work.</p>
+        <p className="py-5 text-center text-[13px] text-muted-foreground">No open work to chart.</p>
       ) : (
         <div className="relative flex flex-col gap-3.5">
           {/* The band edges, over the bar column only. */}
@@ -64,7 +64,7 @@ export function CapacityCard({
             aria-hidden
             className="pointer-events-none absolute bottom-6 left-[122px] right-[142px] top-0 z-[1] max-sm:left-[92px] max-sm:right-0"
           >
-            <span className="absolute inset-y-0 border-l border-dashed border-solid-green" style={{ left: at(LIGHT_WEEKS) }} />
+            <span className="absolute inset-y-0 border-l border-dashed border-cat-green" style={{ left: at(LIGHT_WEEKS) }} />
             <span className="absolute inset-y-0 border-l border-dashed border-[#E8706E]" style={{ left: at(OVERLOADED_WEEKS) }} />
           </div>
 

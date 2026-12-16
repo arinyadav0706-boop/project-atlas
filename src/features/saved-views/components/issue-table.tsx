@@ -18,7 +18,7 @@ import type { CrossProjectIssueDto } from "@/features/saved-views/types/saved-vi
 // line up. Below `md` it scrolls sideways rather than dropping columns.
 
 const GRID =
-  "grid grid-cols-[36px_44px_88px_minmax(0,1fr)_128px_112px_96px_56px_72px] items-center pl-1.5 pr-3.5";
+  "grid grid-cols-[36px_44px_72px_minmax(0,1fr)_128px_104px_96px_56px_72px] items-center pl-1.5 pr-3.5";
 
 const CATEGORY_LABEL = {
   TODO: "To Do",
@@ -71,6 +71,7 @@ export function IssueTable({
               checked={allOn ? true : someOn ? "indeterminate" : false}
               onCheckedChange={onToggleAll}
               disabled={rows.length === 0}
+              className="size-[15px]"
             />
           </div>
           <div role="columnheader" className="text-center">Type</div>
@@ -136,6 +137,7 @@ function Row({
       <div role="cell" className="flex justify-center">
         <Checkbox
           aria-label={`Select ${row.key}`}
+          className="size-[15px]"
           checked={checked}
           onClick={(event) => {
             event.preventDefault();
@@ -144,7 +146,7 @@ function Row({
         />
       </div>
       <div role="cell" className="flex justify-center">
-        <TypeIcon type={row.type} size={18} />
+        <TypeIcon type={row.type} size={18} opsz={20} />
       </div>
       <div role="cell" className="truncate font-mono text-xs font-medium text-muted-foreground">
         {row.key}
@@ -166,7 +168,9 @@ function Row({
         )}
       </div>
       <div role="cell" className="flex min-w-0 items-center gap-1.5">
-        <ProjectKeyChip projectKey={row.projectKey} />
+        {/* Stitch's 18px square holds two letters; real keys have three or
+            four, so it grows sideways from that minimum. */}
+        <ProjectKeyChip projectKey={row.projectKey} className="min-w-[18px] px-[3px] text-[10px] font-bold" />
         <span className="truncate text-xs text-muted-foreground">{row.projectName}</span>
       </div>
       <div role="cell" className="min-w-0">
@@ -180,7 +184,7 @@ function Row({
         </span>
       </div>
       <div role="cell" className="text-xs">
-        <PriorityMark priority={row.priority} />
+        <PriorityMark priority={row.priority} size={18} opsz={20} />
       </div>
       <div role="cell" className="flex justify-center">
         {row.assignee ? (
@@ -189,6 +193,7 @@ function Row({
             src={row.assignee.avatarUrl}
             title={row.assignee.name}
             alt={row.assignee.name}
+            className="text-[10px] [&>span]:tracking-normal"
           />
         ) : (
           <span title="Unassigned" className="size-6 rounded-full border border-dashed border-border" />

@@ -53,6 +53,22 @@ export function stableTinted(text: string): (typeof TINTED)[number] {
   return TINTED[pick(text, TINTED.length)]!;
 }
 
+// The same colour as a solid tint, which Stitch 06 draws for avatars and the
+// header's key circle (e.g. #F3F0FF), where 05's tiles mix the colour at 12%.
+// Same order as TINTED, so a key keeps its hue on both screens.
+const TINT = [
+  "bg-cat-blue-tint text-cat-blue-ink",
+  "bg-cat-orange-tint text-cat-orange-ink",
+  "bg-cat-violet-tint text-cat-violet-ink",
+  "bg-cat-green-tint text-cat-green-ink",
+  "bg-cat-pink-tint text-cat-pink-ink",
+  "bg-cat-cyan-tint text-cat-cyan-ink",
+] as const;
+
+export function stableTint(text: string): (typeof TINT)[number] {
+  return TINT[pick(text, TINT.length)]!;
+}
+
 /**
  * "Kavya Iyer" → "KI". One letter for one word, "?" for nothing.
  * Words that don't start with a letter or digit are notes, not names:

@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { GitCommitHorizontal, GitMerge, Loader2, Split } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import type {
@@ -264,7 +265,7 @@ function PageBody({
           className="flex items-center justify-between gap-3 py-1.5 text-xs"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <Split className="size-3.5 shrink-0 text-hint" aria-hidden />
+            <MaterialSymbol name="alt_route:opsz=24" size={14} className="text-hint" />
             <span className="truncate rounded bg-accent-tint px-1.5 py-0.5 font-mono text-xs text-accent hover:underline">
               {branch.title}
             </span>
@@ -316,9 +317,10 @@ function MergeRequestRow({ link }: { link: CodeLinkDto }) {
       className="group flex items-center justify-between gap-3 py-1.5 text-xs"
     >
       <span className="flex min-w-0 items-center gap-2">
-        <GitMerge
-          className={cn("size-3.5 shrink-0", mergeIconTone(link.state))}
-          aria-hidden
+        <MaterialSymbol
+          name="call_merge:opsz=24"
+          size={14}
+          className={mergeIconTone(link.state)}
         />
         <span className="truncate font-medium text-foreground group-hover:underline">
           {mergeRequestRef(link)} {link.title}
@@ -385,7 +387,7 @@ function DrawerBody({ summary }: { summary: CodeLinkSummaryDto }) {
           {...EXTERNAL}
           className="flex min-w-0 items-center gap-2 text-xs"
         >
-          <Split className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <MaterialSymbol name="alt_route" size={16} className="text-muted-foreground" />
           <span className="truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent hover:underline">
             {branch.title}
           </span>
@@ -397,7 +399,7 @@ function DrawerBody({ summary }: { summary: CodeLinkSummaryDto }) {
           {...EXTERNAL}
           className="flex items-center gap-2 pl-0.5 text-xs text-muted-foreground hover:underline"
         >
-          <GitCommitHorizontal className="size-[15px] shrink-0" aria-hidden />
+          <MaterialSymbol name="commit" size={15} />
           <span suppressHydrationWarning>
             {commits} {kindNoun("COMMIT", commits)} · latest{" "}
             {shortAgo(latestCommit.occurredAt)}
@@ -414,10 +416,7 @@ function DrawerBody({ summary }: { summary: CodeLinkSummaryDto }) {
           )}
         >
           <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-            <GitMerge
-              className={cn("size-4 shrink-0", mergeIconTone(mr.state))}
-              aria-hidden
-            />
+            <MaterialSymbol name="call_merge" size={16} className={mergeIconTone(mr.state)} />
             <span className="truncate group-hover:underline">
               {mergeRequestRef(mr)} {mr.title}
             </span>

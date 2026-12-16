@@ -24,9 +24,10 @@ export async function BurnUpSection({ actor, sprint }: { actor: Actor; sprint: H
 }
 
 const TYPE: Record<IssueTypeDto, { label: string; bar: string }> = {
-  STORY: { label: "Stories", bar: "bg-type-story" },
-  TASK: { label: "Tasks", bar: "bg-type-task" },
-  BUG: { label: "Bugs", bar: "bg-type-bug" },
+  // Stitch 02's strip: Stories blue, Tasks violet, Bugs pink.
+  STORY: { label: "Stories", bar: "bg-cat-blue" },
+  TASK: { label: "Tasks", bar: "bg-cat-violet" },
+  BUG: { label: "Bugs", bar: "bg-cat-pink" },
   EPIC: { label: "Epics", bar: "bg-type-epic" },
   SUBTASK: { label: "Subtasks", bar: "bg-type-subtask" },
 };

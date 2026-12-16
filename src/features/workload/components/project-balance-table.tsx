@@ -54,8 +54,8 @@ export function ProjectBalanceTable({ projects }: { projects: WorkloadProjectDto
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border bg-surface-sunken px-5 py-3 text-[13px] text-muted-foreground">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-sunken px-5 py-3.5 text-[12px] text-muted-foreground">
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {SECTION_ORDER.map((band) => (
               <li key={band} className="flex items-center gap-1.5">
                 <span aria-hidden className={cn("size-2 rounded-full", STATUS_META[band].dot)} />
@@ -78,6 +78,7 @@ export function ProjectBalanceTable({ projects }: { projects: WorkloadProjectDto
           pageSize={pager.pageSize}
           onPage={pager.setPage}
           onPageSize={pager.setPageSize}
+          className="px-5"
         />
       </div>
     </TooltipProvider>
@@ -126,7 +127,7 @@ function Row({ project, heaviest }: { project: WorkloadProjectDto; heaviest: num
                     aria-label={`${segment.name} · ${hours(segment.minutes)}`}
                     className={cn(
                       "h-3 rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                      STATUS_META[segment.status].fill,
+                      STATUS_META[segment.status].dot,
                       i === 0 && "rounded-l-full",
                       i === segments.length - 1 && "rounded-r-full",
                     )}
@@ -143,7 +144,7 @@ function Row({ project, heaviest }: { project: WorkloadProjectDto; heaviest: num
             ))}
           </span>
         ) : (
-          <span className="h-3 w-full rounded-full bg-muted" />
+          <span className="h-3 w-full rounded-full bg-[#EDEFF3] dark:bg-muted" />
         )}
       </span>
       <span role="cell" className="text-right text-foreground-soft">
@@ -152,7 +153,7 @@ function Row({ project, heaviest }: { project: WorkloadProjectDto; heaviest: num
       <span role="cell" className="text-right text-foreground-soft">
         {project.openIssues}
       </span>
-      <span role="cell" className="text-right font-medium">
+      <span role="cell" className={cn("text-right", estimated ? "font-medium" : "text-muted-foreground")}>
         ~{estimated ? project.weeksPerPerson.toFixed(1) : "0"}
       </span>
     </div>

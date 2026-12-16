@@ -3,12 +3,13 @@ import type { SprintProgressDto } from "@/features/sprints/types/sprint.types";
 
 // Stitch 08/09b's stacked bar: Done, In Review, In Progress, then To Do as the
 // track. The split is the server's (07_sprint BR-7), never counted from rows.
+// Stitch's track grey #DEE2E6 has no token; dark keeps the nearest line token.
 
 const SEGMENTS = [
   { key: "DONE", label: "Done", fill: "bg-cat-green" },
   { key: "IN_REVIEW", label: "In Review", fill: "bg-cat-violet" },
   { key: "IN_PROGRESS", label: "In Progress", fill: "bg-cat-blue" },
-  { key: "TODO", label: "To Do", fill: "bg-border-strong" },
+  { key: "TODO", label: "To Do", fill: "bg-[#DEE2E6] dark:bg-border-strong" },
 ] as const;
 
 export function StatusBar({
@@ -24,7 +25,7 @@ export function StatusBar({
     <div
       role="img"
       aria-label={label}
-      className={cn("flex h-2 overflow-hidden rounded-full bg-border-strong", className)}
+      className={cn("flex h-2 overflow-hidden rounded-full bg-[#DEE2E6] dark:bg-border-strong", className)}
     >
       {total > 0 &&
         SEGMENTS.slice(0, 3).map((s) => {
@@ -50,14 +51,14 @@ export function StatusLegend({ progress }: { progress: SprintProgressDto }) {
       {SEGMENTS.map((s, i) => (
         <span key={s.key} className="flex items-center gap-4">
           {i > 0 && (
-            <span aria-hidden className="text-border-strong">
+            <span aria-hidden className="text-[#DEE2E6] dark:text-border-strong">
               ·
             </span>
           )}
           <span className="flex items-center gap-1.5">
             <span
               aria-hidden
-              className={cn("size-2 rounded-full", s.fill, s.key === "TODO" && "ring-1 ring-outline-variant")}
+              className={cn("size-2 rounded-full", s.fill, s.key === "TODO" && "border border-[#C1C7D0] dark:border-outline-variant")}
             />
             <span>
               {s.label}{" "}

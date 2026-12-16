@@ -83,7 +83,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
         <div className="flex items-center gap-2.5">
           {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
           <TeamPicker teams={data.teams} value={data.selectedTeamId} onChange={selectTeam} />
-          <SegmentedControl label="View" value={mode} options={MODES} onChange={setMode} look="stitch" />
+          <SegmentedControl label="View" value={mode} options={MODES} onChange={setMode} look="pill" />
         </div>
       )}
     </div>

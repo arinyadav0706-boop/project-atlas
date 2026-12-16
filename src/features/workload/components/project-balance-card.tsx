@@ -29,19 +29,24 @@ export function ProjectBalanceCard({
 
   return (
     <section aria-labelledby="project-balance" className={cn(CARD, "px-[22px] py-[18px]")}>
-      <div className="mb-4 flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", projects.length === 0 ? "mb-3" : "mb-4")}>
         <h2 id="project-balance" className="text-[15px] font-semibold text-foreground">
           Project balance
         </h2>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
-          {plural(projects.length, "project", "projects")}
-        </span>
+        {projects.length > 0 && (
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+            {plural(projects.length, "project", "projects")}
+          </span>
+        )}
       </div>
 
       {projects.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">
-          Nobody on this team has an open issue in any project.
-        </p>
+        <div className="py-4 text-center">
+          <p className="mb-1 text-[13px] font-semibold text-foreground">No open work</p>
+          <p className="text-[12px] text-muted-foreground">
+            Nobody on this team has an open issue in any project.
+          </p>
+        </div>
       ) : (
         <ul className="flex flex-col gap-3.5">
           {shown.map((project) => (
@@ -108,10 +113,11 @@ function ProjectRow({ project, heaviest }: { project: WorkloadProjectDto; heavie
               key={segment.userId}
               className={cn(
                 "h-full",
-                STATUS_META[segment.status].fill,
-                // A white seam between two people, so two coral segments
-                // read as two people rather than one long bar.
-                i < segments.length - 1 && "border-r-2 border-surface",
+                STATUS_META[segment.status].dot,
+                // Stitch 18: two people in the same band get a white seam and
+                // the second a lighter shade, so they read as two, not one.
+                segments[i + 1]?.status === segment.status && "border-r-2 border-surface",
+                segments[i - 1]?.status === segment.status && "opacity-80",
               )}
               style={{ width: `${(segment.minutes / project.remainingMinutes) * 100}%` }}
               title={`${segment.name}: ${hours(segment.minutes)}`}

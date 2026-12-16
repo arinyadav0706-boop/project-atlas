@@ -48,8 +48,9 @@ export async function AttentionSection({ actor, projectIds }: { actor: Actor; pr
           Blockers, overdue work, mentions and changes to your issues show up here.
         </HomeEmpty>
       ) : (
-        <ul className="-mx-1.5 my-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
-          {items.map((item) => (
+        // Stitch 02 shows five rows, centred; the count pill says how many more.
+        <ul className="my-auto flex flex-col gap-2.5">
+          {items.slice(0, 5).map((item) => (
             <li key={item.id}>
               <Row item={item} />
             </li>

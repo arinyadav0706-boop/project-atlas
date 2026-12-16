@@ -75,7 +75,8 @@ export default async function HomePage({
   const nothing = available.every((panel) => !ctx.shown(panel));
 
   return (
-    <div className="mx-auto flex w-full max-w-[1376px] flex-col gap-4 pb-6">
+    // Stitch 02 pads 24/32/48/32; main already gives 24 on every side.
+    <div className="mx-auto flex w-full max-w-[1392px] flex-col gap-4 px-2 pb-6">
       <HomeHeader
         name={firstName}
         period={period}

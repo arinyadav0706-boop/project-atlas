@@ -93,7 +93,7 @@ export function NotificationBell() {
           <MaterialSymbol name="notifications" size={20} />
           {/* A dot, as Stitch draws it; the number is in the label. */}
           {unread > 0 && (
-            <span className="absolute right-2 top-2 size-2 rounded-full bg-brand ring-2 ring-surface" />
+            <span className="absolute right-2 top-2 size-1.5 rounded-full bg-brand" />
           )}
         </button>
       </DropdownMenuTrigger>

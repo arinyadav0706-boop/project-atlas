@@ -32,7 +32,7 @@ import {
   monthWindow,
   weekWindow,
 } from "@/features/calendar/lib/grid";
-import { CalendarGrid, EventChip } from "@/features/calendar/components/calendar-grid";
+import { CalendarGrid, DragGhost } from "@/features/calendar/components/calendar-grid";
 import {
   beforeStartMessage,
   UnscheduledPanel,
@@ -203,7 +203,9 @@ export function CalendarView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      {/* Stitch 15: title and paging, the filters, and the view switch, spread
+          across one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 whitespace-nowrap">
         <div className="flex items-center gap-2.5">
           <h2 className="whitespace-nowrap text-[24px] font-semibold tracking-[-0.01em] text-foreground">
             {title}
@@ -216,31 +218,33 @@ export function CalendarView({
               <MaterialSymbol name="chevron_right" size={18} />
             </button>
           </div>
-          <button type="button" onClick={() => setAnchor(today)} className={cn(PILL, "text-[12px]")}>
+          <button
+            type="button"
+            onClick={() => setAnchor(today)}
+            className={cn(PILL, "px-3.5 text-[12px]")}
+          >
             Today
           </button>
         </div>
 
-        <div className="min-w-0 flex-1">
-          <WorkspaceFilterRow
-            filter={filter}
-            people={people}
-            currentUserId={currentUserId}
-            onChange={setFilter}
-            moreOpen={moreOpen}
-            onMoreOpenChange={setMoreOpen}
-            moreFilters={<MoreFiltersPanel filter={filter} fields={fields} onChange={setFilter} />}
-            end={
-              <SegmentedControl
-                label="Calendar view"
-                look="toolbar"
-                value={mode}
-                options={MODES}
-                onChange={setMode}
-              />
-            }
-          />
-        </div>
+        <WorkspaceFilterRow
+          look="calendar"
+          filter={filter}
+          people={people}
+          currentUserId={currentUserId}
+          onChange={setFilter}
+          moreOpen={moreOpen}
+          onMoreOpenChange={setMoreOpen}
+          moreFilters={<MoreFiltersPanel filter={filter} fields={fields} onChange={setFilter} />}
+        />
+
+        <SegmentedControl
+          label="Calendar view"
+          look="toolbar"
+          value={mode}
+          options={MODES}
+          onChange={setMode}
+        />
       </div>
 
       {data?.truncated && (
@@ -316,10 +320,10 @@ export function CalendarView({
           never becomes the thing the drop hit-tests against. */}
       {preview && byId.get(preview.id) && (
         <div
-          className="pointer-events-none fixed z-50 max-w-[280px] -translate-y-1/2 translate-x-3"
+          className="pointer-events-none fixed z-50 -translate-y-1/2 translate-x-3"
           style={{ left: preview.x, top: preview.y }}
         >
-          <EventChip event={byId.get(preview.id)!} />
+          <DragGhost event={byId.get(preview.id)!} />
         </div>
       )}
 

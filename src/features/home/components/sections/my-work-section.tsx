@@ -23,14 +23,14 @@ const EMPTY: Record<HomeWorkTab, { title: string; body: string }> = {
   mentioned: { title: "No open mentions", body: "Open issues where someone @mentions you will show up here." },
 };
 
-// Stitch 02 draws priority as a filled flag. The colours are the app's
-// priority colours (issue-meta), not the screen's sample ones.
+// Stitch 02 draws priority as a filled flag in its own colours: red for High,
+// orange for Medium, cyan for Low. The label beside it carries the meaning.
 const FLAG: Record<IssuePriorityDto, string> = {
-  HIGHEST: "text-destructive",
-  HIGH: "text-cat-orange",
-  MEDIUM: "text-cat-blue",
-  LOW: "text-muted-foreground",
-  LOWEST: "text-muted-foreground",
+  HIGHEST: "text-danger-ink",
+  HIGH: "text-danger-ink",
+  MEDIUM: "text-cat-orange",
+  LOW: "text-cat-cyan",
+  LOWEST: "text-cat-cyan",
 };
 
 // Row 3 of Stitch 02 (BR-1, BR-13). The panel has a fixed height and the
@@ -84,7 +84,7 @@ export async function MyWorkSection({
           {EMPTY[tab].body}
         </HomeEmpty>
       ) : (
-        <div className="-mx-1 my-1 min-h-0 flex-1 overflow-auto">
+        <div className="my-1 min-h-0 flex-1 overflow-auto">
           <table className="w-full min-w-[560px] border-collapse text-left text-[13px]">
             <thead className="sticky top-0 z-10 bg-surface-sunken">
               <tr className="h-8 text-[11.5px] uppercase tracking-[0.03em] text-muted-foreground">
@@ -116,7 +116,7 @@ function Row({ item, showAssignee }: { item: IssueListItemDto; showAssignee: boo
   const href = `/projects/${item.projectId}/issues/${item.id}`;
   return (
     <tr className="group relative h-11 transition-colors hover:bg-surface-sunken">
-      <td className="max-w-0 px-3 sm:w-[46%]">
+      <td className="px-3">
         <span className="flex min-w-0 items-center gap-2">
           {/* The key is the row's link; its ::after covers the whole row. */}
           <Link
@@ -125,10 +125,10 @@ function Row({ item, showAssignee }: { item: IssueListItemDto; showAssignee: boo
           >
             {item.key}
           </Link>
-          <span className="truncate font-medium text-foreground">{item.title}</span>
+          <span className="max-w-[210px] truncate font-medium text-foreground">{item.title}</span>
         </span>
       </td>
-      <td className="max-w-0 truncate px-3 text-[12.5px] text-muted-foreground" title={item.projectName ?? undefined}>
+      <td className="whitespace-nowrap px-3 text-[12.5px] text-muted-foreground">
         {item.projectName ?? "—"}
       </td>
       <td className="px-3">

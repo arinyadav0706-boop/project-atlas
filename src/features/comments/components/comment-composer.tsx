@@ -1,14 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link as LinkIcon, Paperclip } from "lucide-react";
 import {
-  Bold,
-  Code,
-  CornerDownLeft,
-  Italic,
-  Link as LinkIcon,
-  Paperclip,
-} from "lucide-react";
+  MaterialSymbol,
+  type MaterialSymbolName,
+} from "@/shared/components/icons/material-symbol";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -53,19 +50,19 @@ const ACCEPT = Array.from(ALLOWED_MIME_TYPES).join(",");
 
 type Format = "bold" | "italic" | "code" | "link";
 
-// Stitch 11 draws B, I and <> as type and the link as an icon; 10b draws all
-// four as icons.
+// Stitch 11 draws B, I and <> as type and the link as a lucide icon; 10b draws
+// all four as Material Symbols.
 const TOOLS: {
   format: Format;
   label: string;
-  Icon: typeof Bold;
+  symbol: MaterialSymbolName;
   glyph?: string;
   glyphClass?: string;
 }[] = [
-  { format: "bold", label: "Bold", Icon: Bold, glyph: "B", glyphClass: "font-bold" },
-  { format: "italic", label: "Italic", Icon: Italic, glyph: "I", glyphClass: "italic" },
-  { format: "code", label: "Code", Icon: Code, glyph: "<>", glyphClass: "font-mono" },
-  { format: "link", label: "Link", Icon: LinkIcon },
+  { format: "bold", label: "Bold", symbol: "format_bold", glyph: "B", glyphClass: "font-bold" },
+  { format: "italic", label: "Italic", symbol: "format_italic", glyph: "I", glyphClass: "italic" },
+  { format: "code", label: "Code", symbol: "code", glyph: "<>", glyphClass: "font-mono" },
+  { format: "link", label: "Link", symbol: "link" },
 ];
 
 // A chip in the composer. `id` is null until the upload lands.
@@ -453,7 +450,12 @@ export function CommentComposer({
           name={viewer.name}
           src={viewer.avatarUrl}
           own
-          className="size-8 text-meta"
+          // Stitch 10b: 11px bold initials and a soft blue lift.
+          className={
+            variant === "drawer"
+              ? "size-8 text-micro shadow-[0_1px_3px_rgba(39,110,202,0.2)] [&>span]:font-bold"
+              : "size-8 text-meta"
+          }
         />
       )}
 
@@ -552,10 +554,7 @@ export function CommentComposer({
                         </span>
                       )}
                       {active && (
-                        <CornerDownLeft
-                          className="size-3.5 shrink-0 text-accent"
-                          aria-hidden
-                        />
+                        <MaterialSymbol name="keyboard_return" size={14} className="text-eagle" />
                       )}
                     </button>
                   </li>
@@ -604,7 +603,7 @@ export function CommentComposer({
           )}
         >
           <div className={cn("flex items-center", s.tools)}>
-            {TOOLS.map(({ format, label, Icon, glyph, glyphClass }) => (
+            {TOOLS.map(({ format, label, symbol, glyph, glyphClass }) => (
               <button
                 key={format}
                 type="button"
@@ -615,13 +614,10 @@ export function CommentComposer({
                 onClick={() => applyFormat(format)}
                 className={cn(toolClass, variant === "page" && glyphClass)}
               >
-                {variant === "page" && glyph ? (
-                  glyph
+                {variant === "page" ? (
+                  (glyph ?? <LinkIcon className="size-3.5" aria-hidden />)
                 ) : (
-                  <Icon
-                    className={variant === "page" ? "size-3.5" : "size-[17px]"}
-                    aria-hidden
-                  />
+                  <MaterialSymbol name={symbol} size={17} />
                 )}
               </button>
             ))}
@@ -637,10 +633,11 @@ export function CommentComposer({
               onClick={() => fileInputRef.current?.click()}
               className={toolClass}
             >
-              <Paperclip
-                className={variant === "page" ? "size-3.5" : "size-[17px]"}
-                aria-hidden
-              />
+              {variant === "page" ? (
+                <Paperclip className="size-3.5" aria-hidden />
+              ) : (
+                <MaterialSymbol name="attach_file" size={17} />
+              )}
             </button>
             <input
               ref={fileInputRef}

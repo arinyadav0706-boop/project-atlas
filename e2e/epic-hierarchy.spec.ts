@@ -44,12 +44,14 @@ test("create an epic, link a story to it, and see the hierarchy both ways", asyn
   // it too, so the check is scoped to the card).
   await openIssuePage(page, storyTitle);
   const details = page.getByRole("region", { name: "Details" });
-  await expect(details.getByRole("link", { name: new RegExp(epicTitle, "i") })).toBeVisible({
-    timeout: 15000,
-  });
+  // For an editor the epic chip opens the epic menu (Stitch 10/11 draw no
+  // separate chevron); "Open epic" is its first item.
+  const epicChip = details.getByRole("button", { name: new RegExp(`^Epic: ${epicTitle}`, "i") });
+  await expect(epicChip).toBeVisible({ timeout: 15000 });
 
-  // Navigate to the epic via that link → it lists the story as a child.
-  await details.getByRole("link", { name: new RegExp(epicTitle, "i") }).click();
+  // Navigate to the epic → it lists the story as a child.
+  await epicChip.click();
+  await page.getByRole("menuitem", { name: "Open epic" }).click();
   await page.waitForURL(/\/issues\/.+/);
   await expect(page.getByText("Child issues")).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("link", { name: new RegExp(storyTitle, "i") })).toBeVisible();

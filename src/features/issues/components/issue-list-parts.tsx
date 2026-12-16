@@ -14,21 +14,39 @@ import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.typ
 // contrast rule): the story and subtask icons and the High and Medium words
 // take the nearest darker shade.
 
-export const TYPE_META: Record<IssueTypeDto, { label: string; icon: MaterialSymbolName; tone: string }> = {
-  EPIC: { label: "Epic", icon: "bolt:opsz=24", tone: "text-cat-violet" },
-  STORY: { label: "Story", icon: "bookmark:opsz=24", tone: "text-cat-green-ink" },
-  TASK: { label: "Task", icon: "check_box:opsz=24", tone: "text-brand" },
-  BUG: { label: "Bug", icon: "bug_report:opsz=24", tone: "text-cat-pink" },
-  SUBTASK: { label: "Subtask", icon: "subdirectory_arrow_right:opsz=24", tone: "text-cat-cyan-ink" },
+// `icon20` is the same glyph at optical size 20, which Stitch 13 sets for
+// every icon; 06 and 08 load the font without that axis, so they draw at 24.
+export const TYPE_META: Record<
+  IssueTypeDto,
+  { label: string; icon: MaterialSymbolName; icon20: MaterialSymbolName; tone: string }
+> = {
+  EPIC: { label: "Epic", icon: "bolt:opsz=24", icon20: "bolt", tone: "text-cat-violet" },
+  STORY: { label: "Story", icon: "bookmark:opsz=24", icon20: "bookmark", tone: "text-cat-green-ink" },
+  TASK: { label: "Task", icon: "check_box:opsz=24", icon20: "check_box", tone: "text-brand" },
+  BUG: { label: "Bug", icon: "bug_report:opsz=24", icon20: "bug_report", tone: "text-cat-pink" },
+  SUBTASK: {
+    label: "Subtask",
+    icon: "subdirectory_arrow_right:opsz=24",
+    icon20: "subdirectory_arrow_right",
+    tone: "text-cat-cyan-ink",
+  },
 };
 
 export const ISSUE_TYPES: IssueTypeDto[] = ["EPIC", "STORY", "TASK", "BUG", "SUBTASK"];
 
-export function TypeIcon({ type, size = 16 }: { type: IssueTypeDto; size?: number }) {
+export function TypeIcon({
+  type,
+  size = 16,
+  opsz = 24,
+}: {
+  type: IssueTypeDto;
+  size?: number;
+  opsz?: 20 | 24;
+}) {
   const meta = TYPE_META[type];
   return (
     <span title={meta.label} className={cn("inline-flex shrink-0", meta.tone)}>
-      <MaterialSymbol name={meta.icon} size={size} />
+      <MaterialSymbol name={opsz === 20 ? meta.icon20 : meta.icon} size={size} />
       <span className="sr-only">{meta.label}</span>
     </span>
   );
@@ -36,26 +54,75 @@ export function TypeIcon({ type, size = 16 }: { type: IssueTypeDto; size?: numbe
 
 export const PRIORITY_META: Record<
   IssuePriorityDto,
-  { label: string; icon: MaterialSymbolName; tone: string }
+  { label: string; icon: MaterialSymbolName; icon20: MaterialSymbolName; tone: string }
 > = {
-  HIGHEST: { label: "Highest", icon: "keyboard_double_arrow_up:opsz=24", tone: "text-danger-ink" },
-  HIGH: { label: "High", icon: "keyboard_arrow_up:opsz=24", tone: "text-cat-orange-ink" },
-  MEDIUM: { label: "Medium", icon: "drag_handle:opsz=24", tone: "text-eagle" },
-  LOW: { label: "Low", icon: "keyboard_arrow_down:opsz=24", tone: "text-muted-foreground" },
+  HIGHEST: {
+    label: "Highest",
+    icon: "keyboard_double_arrow_up:opsz=24",
+    icon20: "keyboard_double_arrow_up",
+    tone: "text-danger-ink",
+  },
+  HIGH: {
+    label: "High",
+    icon: "keyboard_arrow_up:opsz=24",
+    icon20: "keyboard_arrow_up",
+    tone: "text-cat-orange-ink",
+  },
+  MEDIUM: { label: "Medium", icon: "drag_handle:opsz=24", icon20: "drag_handle", tone: "text-eagle" },
+  LOW: {
+    label: "Low",
+    icon: "keyboard_arrow_down:opsz=24",
+    icon20: "keyboard_arrow_down",
+    tone: "text-muted-foreground",
+  },
   LOWEST: {
     label: "Lowest",
     icon: "keyboard_double_arrow_down:opsz=24",
+    icon20: "keyboard_double_arrow_down",
     tone: "text-muted-foreground",
   },
 };
 
 export const PRIORITIES: IssuePriorityDto[] = ["HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST"];
 
-export function PriorityMark({ priority }: { priority: IssuePriorityDto }) {
+/**
+ * `backlog` is Stitch 08's mark: 14px chevrons, a bold "=" for Medium, and
+ * Highest in #C2413F, which passes contrast as drawn.
+ */
+export function PriorityMark({
+  priority,
+  size = 16,
+  opsz = 24,
+  look = "issues",
+}: {
+  priority: IssuePriorityDto;
+  size?: number;
+  opsz?: 20 | 24;
+  look?: "issues" | "backlog";
+}) {
   const meta = PRIORITY_META[priority];
+  if (look === "backlog") {
+    return (
+      <span
+        className={cn(
+          "flex items-center gap-1 font-medium",
+          priority === "HIGHEST" ? "text-danger-text" : meta.tone,
+        )}
+      >
+        {priority === "MEDIUM" ? (
+          <span aria-hidden className="text-sm font-bold leading-none">
+            =
+          </span>
+        ) : (
+          <MaterialSymbol name={meta.icon} size={14} />
+        )}
+        <span>{meta.label}</span>
+      </span>
+    );
+  }
   return (
     <span className={cn("flex items-center gap-1 font-medium", meta.tone)}>
-      <MaterialSymbol name={meta.icon} size={16} />
+      <MaterialSymbol name={opsz === 20 ? meta.icon20 : meta.icon} size={size} />
       <span>{meta.label}</span>
     </span>
   );
@@ -112,6 +179,12 @@ export function formatDue(iso: string, thisYear: number): string {
   const date = new Date(iso);
   return (date.getUTCFullYear() === thisYear ? SAME_YEAR : OTHER_YEAR).format(date);
 }
+
+/**
+ * Which Stitch screen a shared list part follows: 06 (the Issues page, and the
+ * default), 07 (the Board's filter row) or 08 (the Backlog's rows and filters).
+ */
+export type IssueListLook = "issues" | "board" | "backlog";
 
 /** A pill in the filter row (Stitch 06): 32px, round, hairline border. */
 export const PILL =

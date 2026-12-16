@@ -40,17 +40,18 @@ export function widgetSpanClass(width: DashboardWidgetDto["width"]): string {
   return SPAN_CLASS[width];
 }
 
-/** Bars keep the colour their value has everywhere else (Stitch 17). */
+/** Bars keep the colour their value has everywhere else (Stitch 17). They
+ *  carry no text, so the bright shades stand; UI-48's darker ones are for words. */
 const BAR_TONE: Record<string, string> = {
-  TODO: "bg-[color-mix(in_srgb,hsl(var(--muted-foreground))_55%,transparent)]",
-  IN_PROGRESS: "bg-solid-blue",
-  IN_REVIEW: "bg-solid-violet",
-  DONE: "bg-solid-green",
-  HIGHEST: "bg-solid-pink",
-  HIGH: "bg-solid-orange",
-  MEDIUM: "bg-solid-blue",
-  LOW: "bg-[color-mix(in_srgb,hsl(var(--muted-foreground))_55%,transparent)]",
-  LOWEST: "bg-[color-mix(in_srgb,hsl(var(--muted-foreground))_55%,transparent)]",
+  TODO: "bg-neutral",
+  IN_PROGRESS: "bg-cat-blue",
+  IN_REVIEW: "bg-cat-violet",
+  DONE: "bg-success",
+  HIGHEST: "bg-cat-pink",
+  HIGH: "bg-cat-orange",
+  MEDIUM: "bg-cat-blue",
+  LOW: "bg-neutral",
+  LOWEST: "bg-neutral",
 };
 
 /** Status, priority and type read in their own order, as on a board — not by
@@ -69,13 +70,16 @@ function inNaturalOrder(slices: BreakdownSliceDto[]): BreakdownSliceDto[] {
   return [...slices].sort((a, b) => rank(a.key) - rank(b.key));
 }
 
+// Stitch 17 draws an 18px glyph with no box; the negative margin keeps that
+// footprint while the hit area stays 28px.
 const ICON_BUTTON =
-  "inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  "-m-[5px] inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 export function WidgetCard({
   widget,
   data,
   editing,
+  canEdit,
   dragHandle,
   onEdit,
   currentUserId,
@@ -85,6 +89,8 @@ export function WidgetCard({
   widget: DashboardWidgetDto;
   data: WidgetDataDto | undefined;
   editing: boolean;
+  /** Stitch 17d: a read-only card has no menu. */
+  canEdit: boolean;
   dragHandle?: React.ReactNode;
   onEdit: () => void;
   currentUserId: string;
@@ -104,45 +110,50 @@ export function WidgetCard({
     <section
       aria-label={widget.title}
       className={cn(
-        "flex h-full min-h-[9rem] flex-col gap-4 rounded-[14px] bg-surface p-5 shadow-card",
-        editing ? "border-[1.5px] border-dashed border-border-strong" : "border border-border",
+        "flex h-full min-h-[9rem] flex-col justify-between gap-2 rounded-[14px] bg-surface p-5 shadow-[0_1px_2px_rgba(11,13,18,0.03)]",
+        editing
+          ? "border-[1.5px] border-dashed border-[#C9CDD3] dark:border-border-strong"
+          : "border border-border",
         className,
       )}
     >
-      <div className="flex items-center gap-1.5">
-        {dragHandle}
-        <h3 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
-          {widget.title}
-        </h3>
-        {widget.filterCorrupt && (
-          <span title="This card's saved filter could not be read" className="text-warning-ink">
-            <MaterialSymbol name="warning" size={16} />
-            <span className="sr-only">This card&apos;s saved filter could not be read</span>
-          </span>
-        )}
-        {data?.kind === "breakdown" && (
-          <span className="shrink-0 text-[13px] font-medium tabular-nums text-muted-foreground">
-            {data.total.toLocaleString()} {data.total === 1 ? "issue" : "issues"}
-          </span>
-        )}
-        {editing ? (
-          <button type="button" onClick={onEdit} aria-label={`Edit ${widget.title}`} className={ICON_BUTTON}>
-            <MaterialSymbol name="edit" size={18} />
-          </button>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={`More for ${widget.title}`} className={ICON_BUTTON}>
-                <MaterialSymbol name="more_horiz" size={18} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link href={href}>Open in Issues</Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {dragHandle}
+          <h3 className="truncate text-[14px] font-semibold text-foreground">{widget.title}</h3>
+          {widget.filterCorrupt && (
+            <span title="This card's saved filter could not be read" className="text-warning-ink">
+              <MaterialSymbol name="warning" size={16} />
+              <span className="sr-only">This card&apos;s saved filter could not be read</span>
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {/* Stitch 17 totals only the two-column breakdowns; a small card has no room. */}
+          {data?.kind === "breakdown" && widget.width !== "SMALL" && (
+            <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
+              {data.total.toLocaleString()} {data.total === 1 ? "issue" : "issues"}
+            </span>
+          )}
+          {editing ? (
+            <button type="button" onClick={onEdit} aria-label={`Edit ${widget.title}`} className={ICON_BUTTON}>
+              <MaterialSymbol name="edit" size={18} />
+            </button>
+          ) : canEdit ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label={`More for ${widget.title}`} className={ICON_BUTTON}>
+                  <MaterialSymbol name="more_horiz" size={18} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href={href}>Open in Issues</Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
       </div>
 
       {/* Scrolls inside the fixed-height card rather than growing it.
@@ -174,7 +185,15 @@ function Body({
   if (!data) return <div className="h-16 animate-pulse rounded-xl bg-muted" />;
 
   if (data.kind === "unavailable") {
-    return <p className="text-[13px] text-muted-foreground">{data.reason}</p>;
+    return (
+      <div className="flex flex-col items-center gap-2.5 px-3 text-center">
+        <span className="inline-flex size-12 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
+          <MaterialSymbol name="visibility_off" size={22} />
+        </span>
+        <p className="text-[14px] font-semibold text-foreground">Unavailable</p>
+        <p className="text-[12px] leading-[1.45] text-muted-foreground">{data.reason}</p>
+      </div>
+    );
   }
 
   if (data.kind === "stat") {
@@ -200,7 +219,13 @@ function Body({
     return widget.breakdownBy === "ASSIGNEE" ? (
       <PeopleBars slices={data.slices} />
     ) : (
-      <Bars slices={inNaturalOrder(data.slices)} roomy={widget.width !== "SMALL"} />
+      <Bars
+        slices={inNaturalOrder(data.slices)}
+        roomy={widget.width !== "SMALL"}
+        // Stitch 17: status bars are each group's share of the whole, so they
+        // add up to one bar; priority and type are scaled to the largest.
+        scale={widget.breakdownBy === "STATUS" ? data.total : Math.max(...data.slices.map((s) => s.count))}
+      />
     );
   }
 
@@ -214,7 +239,15 @@ function Body({
             className="flex h-9 items-center justify-between gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&:hover_.title]:text-accent"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <TypeIcon type={item.type} size={16} />
+              {item.type === "BUG" ? (
+                // Stitch 17 fills the bug; the shared TypeIcon draws it outlined.
+                <span title="Bug" className="inline-flex shrink-0 text-cat-pink">
+                  <MaterialSymbol name="bug_report:fill=1" size={16} />
+                  <span className="sr-only">Bug</span>
+                </span>
+              ) : (
+                <TypeIcon type={item.type} size={16} />
+              )}
               <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.key}</span>
               <span className="title truncate text-[12px] font-medium text-foreground">{item.title}</span>
             </span>
@@ -237,13 +270,20 @@ export function age(createdAt: string, now: number): string {
   return days < 1 ? "today" : `${days}d`;
 }
 
-/** Bars are scaled to the largest, so the leading group fills its row. */
-function width(count: number, max: number): string {
-  return `${max > 0 ? Math.max((count / max) * 100, count > 0 ? 2 : 0) : 0}%`;
+/** A bar's length as a share of `scale`: the total, or the largest group. */
+function width(count: number, scale: number): string {
+  return `${scale > 0 ? Math.max((count / scale) * 100, count > 0 ? 2 : 0) : 0}%`;
 }
 
-function Bars({ slices, roomy }: { slices: BreakdownSliceDto[]; roomy: boolean }) {
-  const max = Math.max(...slices.map((s) => s.count));
+function Bars({
+  slices,
+  roomy,
+  scale,
+}: {
+  slices: BreakdownSliceDto[];
+  roomy: boolean;
+  scale: number;
+}) {
   return (
     <ul className={cn("flex flex-col self-stretch", roomy ? "gap-4" : "gap-2.5")}>
       {slices.map((s) => (
@@ -254,8 +294,8 @@ function Bars({ slices, roomy }: { slices: BreakdownSliceDto[]; roomy: boolean }
           </div>
           <div className="h-3.5 overflow-hidden rounded-full bg-muted" aria-hidden>
             <div
-              className={cn("h-full rounded-full", BAR_TONE[s.key] ?? "bg-solid-blue")}
-              style={{ width: width(s.count, max) }}
+              className={cn("h-full rounded-full", BAR_TONE[s.key] ?? "bg-cat-blue")}
+              style={{ width: width(s.count, scale) }}
             />
           </div>
         </li>
@@ -281,9 +321,9 @@ function PeopleBars({ slices }: { slices: BreakdownSliceDto[] }) {
             <span className="truncate text-[12px] font-medium text-foreground-soft">{s.label}</span>
           </span>
           <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <span className="block h-full rounded-full bg-solid-blue" style={{ width: width(s.count, max) }} />
+            <span className="block h-full rounded-full bg-cat-blue" style={{ width: width(s.count, max) }} />
           </span>
-          <span className="w-8 shrink-0 text-right text-[12px] font-semibold tabular-nums text-foreground">
+          <span className="w-6 shrink-0 text-right text-[12px] font-semibold tabular-nums text-foreground">
             {s.count.toLocaleString()}
           </span>
         </li>
@@ -300,6 +340,7 @@ function Empty() {
  * What this card counts, and over how many projects. The scope is not
  * decoration: a shared dashboard shows every viewer their own slice, so two
  * people can legitimately see different numbers and this is what explains it.
+ * A saved-view card names only its view, as Stitch 17 does.
  */
 function Footer({
   widget,
@@ -312,13 +353,8 @@ function Footer({
 }) {
   if (!data || data.kind === "unavailable") return null;
 
-  const projects = `${data.projectsInScope} ${data.projectsInScope === 1 ? "project" : "projects"}`;
-  const shown =
-    data.kind === "list" && data.total > data.items.length
-      ? ` · ${data.items.length} of ${data.total.toLocaleString()}`
-      : "";
   const text = widget.savedViewName
-    ? `saved view: ${widget.savedViewName} · ${projects}${shown}`
+    ? `saved view: ${widget.savedViewName}`
     : describeWidget({
         type: widget.type,
         filter: data.filter,
@@ -326,7 +362,7 @@ function Footer({
         sort: widget.sort,
         projectsInScope: data.projectsInScope,
         currentUserId,
-      }) + shown;
+      });
 
   return (
     <p

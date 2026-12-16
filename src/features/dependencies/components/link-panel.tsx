@@ -18,8 +18,18 @@ import {
 } from "@/shared/components/ui/select";
 import { cn } from "@/shared/lib/utils";
 import { statusLabel } from "@/features/issues/components/issue-meta";
-import { statusPillClass, TypeIcon } from "@/features/issues/components/issue-list-parts";
-import { SECTION_ACTION, SectionLabel } from "@/features/issues/components/detail/detail-ui";
+import {
+  statusPillClass,
+  TYPE_META,
+  TypeIcon,
+} from "@/features/issues/components/issue-list-parts";
+import {
+  DRAWER_SECTION_LABEL,
+  DRAWER_TYPE_ICON,
+  SECTION_ACTION,
+  SectionLabel,
+} from "@/features/issues/components/detail/detail-ui";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 import {
   RELATION_LABEL,
@@ -115,9 +125,12 @@ export function LinkPanel({
   const shownCount = visible.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <section aria-labelledby="links-heading" className="flex flex-col gap-3">
+    <section
+      aria-labelledby="links-heading"
+      className={cn("flex flex-col", drawer ? "gap-2.5" : "gap-3")}
+    >
       <div className="flex items-center justify-between gap-3">
-        <SectionLabel>
+        <SectionLabel className={drawer ? DRAWER_SECTION_LABEL : undefined}>
           <span id="links-heading">Linked issues</span>
         </SectionLabel>
         <div className="flex items-center gap-3">
@@ -132,8 +145,19 @@ export function LinkPanel({
             </button>
           )}
           {canEdit && !adding && (
-            <button type="button" className={SECTION_ACTION} onClick={() => setAdding(true)}>
-              + Link issue
+            <button
+              type="button"
+              className={cn(SECTION_ACTION, drawer && "flex items-center gap-1")}
+              onClick={() => setAdding(true)}
+            >
+              {drawer ? (
+                <>
+                  <MaterialSymbol name="add" size={14} />
+                  Link issue
+                </>
+              ) : (
+                "+ Link issue"
+              )}
             </button>
           )}
         </div>
@@ -146,28 +170,34 @@ export function LinkPanel({
       )}
 
       {visible.map((group) => (
-        <div key={group.relation} className="flex flex-col gap-1.5">
+        <div
+          key={group.relation}
+          className={cn("flex flex-col", drawer ? "gap-1" : "gap-1.5")}
+        >
           <h3
             className={cn(
-              "text-[11px] uppercase tracking-[0.06em]",
+              "text-[11px] uppercase",
+              drawer ? "tracking-[0.02em]" : "tracking-[0.06em]",
               // What is in your way is the reason anybody opens this panel.
               group.relation === "IS_BLOCKED_BY"
-                ? "font-bold text-danger-ink"
+                ? cn("text-danger-ink", drawer ? "font-semibold" : "font-bold")
                 : "font-semibold text-muted-foreground",
             )}
           >
             {RELATION_LABEL[group.relation]}
           </h3>
-          <ul className="flex flex-col gap-1.5">
+          <ul className={cn("flex flex-col", drawer ? "gap-1" : "gap-1.5")}>
             {group.items.map((link) => (
               <li
                 key={link.id}
                 className={cn(
-                  "group/link flex items-center gap-2 border border-border",
-                  // Stitch 10's rows are tighter, on the sunken fill.
+                  "group/link flex items-center gap-2 border",
+                  // Stitch 10's rows are tighter, on a fill; a blocker's is red.
                   drawer
-                    ? "rounded-lg bg-surface-sunken px-2.5 py-[7px]"
-                    : "rounded-[10px] bg-surface px-3.5 py-2.5",
+                    ? group.relation === "IS_BLOCKED_BY"
+                      ? "rounded-lg border-[#FFE3E3] bg-[#FFFBFB] px-2.5 py-[7px] dark:border-danger-line dark:bg-danger-tint"
+                      : "rounded-lg border-border bg-surface-sunken px-2.5 py-[7px]"
+                    : "rounded-[10px] border-border bg-surface px-3.5 py-2.5",
                 )}
               >
                 <Row link={link} />
@@ -256,13 +286,24 @@ function Row({ link }: { link: IssueLinkDto }) {
   return (
     <Link
       href={`/projects/${issue.projectId}/issues/${issue.id}`}
-      className="flex min-w-0 flex-1 items-center gap-2.5 focus-visible:outline-none focus-visible:underline"
+      className={cn(
+        "flex min-w-0 flex-1 items-center focus-visible:outline-none focus-visible:underline",
+        drawer ? "gap-1.5" : "gap-2.5",
+      )}
     >
-      <TypeIcon type={issue.type} />
+      {drawer ? (
+        <span title={TYPE_META[issue.type].label} className={cn("inline-flex shrink-0", TYPE_META[issue.type].tone)}>
+          <MaterialSymbol name={DRAWER_TYPE_ICON[issue.type]} size={14} />
+          <span className="sr-only">{TYPE_META[issue.type].label}</span>
+        </span>
+      ) : (
+        <TypeIcon type={issue.type} />
+      )}
+      {/* Stitch 10 keeps the key grey and regular; Stitch 11 makes it the link blue. */}
       <span
         className={cn(
-          "shrink-0 font-mono font-medium text-accent",
-          drawer ? "text-[11px]" : "text-[12px]",
+          "shrink-0 font-mono",
+          drawer ? "text-[11px] text-muted-foreground" : "text-[12px] font-medium text-accent",
         )}
       >
         {issue.key}
@@ -271,7 +312,6 @@ function Row({ link }: { link: IssueLinkDto }) {
         className={cn(
           "min-w-0 flex-1 truncate font-medium text-foreground",
           drawer ? "text-[12px]" : "text-[13px]",
-          issue.status === "DONE" && "text-muted-foreground line-through",
         )}
       >
         {issue.title}

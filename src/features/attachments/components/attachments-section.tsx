@@ -9,6 +9,8 @@ import {
   SECTION_ACTION,
   SectionLabel,
 } from "@/features/issues/components/detail/detail-ui";
+import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import type {
   AttachmentDto,
   AttachmentListDto,
@@ -88,6 +90,7 @@ export function AttachmentsSection({
 
   // 04_issues BR-15: four tiles, the rest behind "View all".
   const shown = expanded ? items : items.slice(0, SHOWN);
+  const drawer = useIssueSurface() === "drawer";
 
   return (
     <section
@@ -110,15 +113,21 @@ export function AttachmentsSection({
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <SectionLabel>
+        {/* Stitch 10: "ATTACHMENTS 2" at 12px, 0.05em. */}
+        <SectionLabel className={drawer ? "text-[12px] tracking-[0.05em]" : undefined}>
           <span id="attachments-heading">Attachments</span>
           {items.length > 0 && <span className="tabular-nums"> {items.length}</span>}
         </SectionLabel>
         <div className="flex items-center gap-3">
           {uploading && <span className="text-[12px] text-muted-foreground">Uploading…</span>}
           {items.length > SHOWN && (
-            <button type="button" className={SECTION_ACTION} onClick={() => setExpanded((e) => !e)}>
-              {expanded ? "Show fewer" : `View all ${items.length} files`}
+            // Stitch 11: "View all", regular weight.
+            <button
+              type="button"
+              className={cn(SECTION_ACTION, "font-normal")}
+              onClick={() => setExpanded((e) => !e)}
+            >
+              {expanded ? "Show fewer" : "View all"}
             </button>
           )}
           {/* Not in Stitch 11, which draws only the files: without it the
@@ -152,9 +161,14 @@ export function AttachmentsSection({
           No files attached.{canUpload && " Drop files here, or use Add file."}
         </p>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ul className={cn("grid grid-cols-1 sm:grid-cols-2", drawer ? "gap-2.5" : "gap-4")}>
           {shown.map((att) => (
-            <AttachmentTile key={att.id} attachment={att} onDelete={() => remove(att.id)} />
+            <AttachmentTile
+              key={att.id}
+              attachment={att}
+              drawer={drawer}
+              onDelete={() => remove(att.id)}
+            />
           ))}
         </ul>
       )}
@@ -164,20 +178,44 @@ export function AttachmentsSection({
 
 function AttachmentTile({
   attachment,
+  drawer,
   onDelete,
 }: {
   attachment: AttachmentDto;
+  /** Stitch 10's smaller tile: 12px in, a 32px grey box, a 12px name. */
+  drawer: boolean;
   onDelete: () => void;
 }) {
-  const Icon = attachment.mimeType.startsWith("image/") ? ImageIcon : FileText;
+  const image = attachment.mimeType.startsWith("image/");
+  const Icon = image ? ImageIcon : FileText;
   return (
-    <li className="group/file flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-muted-foreground">
-          <Icon className="size-[18px]" aria-hidden />
+    <li
+      className={cn(
+        "group/file flex min-w-0 items-center justify-between rounded-xl border border-border bg-surface",
+        drawer ? "gap-2.5 p-3" : "gap-3 px-4 py-3",
+      )}
+    >
+      <div className={cn("flex min-w-0 items-center", drawer ? "gap-2.5" : "gap-3")}>
+        <span
+          className={cn(
+            "flex shrink-0 items-center justify-center rounded-lg text-muted-foreground",
+            drawer ? "size-8 bg-muted" : "size-9 bg-surface-sunken",
+          )}
+        >
+          {drawer ? (
+            <MaterialSymbol name={image ? "image" : "description"} size={18} />
+          ) : (
+            <Icon className="size-[18px]" aria-hidden />
+          )}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-foreground" title={attachment.fileName}>
+          <p
+            className={cn(
+              "truncate text-foreground",
+              drawer ? "text-[12px] font-medium" : "text-[13px] font-semibold",
+            )}
+            title={attachment.fileName}
+          >
             {attachment.fileName}
           </p>
           <p className="text-[11px] text-muted-foreground">
@@ -191,7 +229,7 @@ function AttachmentTile({
           className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           aria-label={`Download ${attachment.fileName}`}
         >
-          <Download className="size-4" />
+          {drawer ? <MaterialSymbol name="download" size={16} /> : <Download className="size-4" />}
         </a>
         {attachment.canDelete && (
           <button
@@ -200,7 +238,7 @@ function AttachmentTile({
             className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/file:opacity-100"
             aria-label={`Delete ${attachment.fileName}`}
           >
-            <Trash2 className="size-4" />
+            {drawer ? <MaterialSymbol name="delete" size={16} /> : <Trash2 className="size-4" />}
           </button>
         )}
       </div>

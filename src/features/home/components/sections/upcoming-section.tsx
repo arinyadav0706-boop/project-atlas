@@ -22,7 +22,8 @@ export async function UpcomingSection({ actor, projectIds }: { actor: Actor; pro
           Your due dates and sprint starts and ends show up here.
         </HomeEmpty>
       ) : (
-        <ul className="-mx-1.5 my-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+        // Stitch's rows have no padding (40px each), so four fit whole; more scroll.
+        <ul className="my-auto flex min-h-0 flex-col gap-2.5 overflow-y-auto">
           {items.map((item) => {
             // A due date is a day, not an instant: label it in UTC.
             const date = new Date(item.date);
@@ -30,7 +31,7 @@ export async function UpcomingSection({ actor, projectIds }: { actor: Actor; pro
               <li key={item.id}>
                 <Link
                   href={item.href}
-                  className="flex items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                  className="flex items-center gap-3 rounded-lg transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                 >
                   <time
                     dateTime={item.date.slice(0, 10)}

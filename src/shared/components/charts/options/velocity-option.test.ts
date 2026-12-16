@@ -5,7 +5,7 @@ import {
   velocitySummary,
   type VelocitySprint,
 } from "./velocity-option";
-import { FALLBACK_CHART_THEME } from "../chart-theme";
+import { FALLBACK_CHART_THEME, fade } from "../chart-theme";
 
 // The option object IS the chart. Asserting on it is how the display rules in
 // docs/05_UI/03_Data_Visualisation.md stay enforced now that ECharts owns the
@@ -37,7 +37,8 @@ describe("velocityOption — axis rules", () => {
 
   it("draws gridlines rather than leaving bars floating (rule 2)", () => {
     const option = asAny(velocityOption(sprints, theme));
-    expect(option.yAxis.splitLine.lineStyle.color).toBe(theme.border);
+    // A step lighter than the baseline, as Stitch 16 draws them.
+    expect(option.yAxis.splitLine.lineStyle.color).toBe(fade(theme.border, 0.6));
   });
 });
 

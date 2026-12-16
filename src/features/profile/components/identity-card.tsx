@@ -14,7 +14,7 @@ import {
 import { updateProfileSchema } from "@/features/profile/validation/profile.schemas";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
-import { initialsOf, stableColour } from "@/shared/lib/stable-colour";
+import { initialsOf } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import { toast } from "@/shared/lib/toast";
 
@@ -135,10 +135,8 @@ function AvatarField({
           <div
             role="img"
             aria-label={profile.name}
-            className={cn(
-              "flex size-20 select-none items-center justify-center rounded-full text-2xl font-semibold text-white",
-              stableColour(profile.name),
-            )}
+            // Stitch 27e's blue, not the name's colour.
+            className="flex size-20 select-none items-center justify-center rounded-full bg-eagle text-[26px] font-semibold text-white"
           >
             {initialsOf(profile.name)}
           </div>
@@ -181,7 +179,7 @@ function AvatarField({
             </button>
           )}
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs leading-[18px] text-muted-foreground">
           PNG, JPEG, WebP or GIF, up to {MAX_AVATAR_MB} MB.
         </span>
         <input
@@ -314,7 +312,7 @@ function NameForm({
               )}
             />
           </div>
-          <span id="profile-email-note" className="text-xs text-muted-foreground">
+          <span id="profile-email-note" className="text-xs leading-[18px] text-muted-foreground">
             Email is tied to your sign-in and can’t be changed here.
           </span>
         </div>

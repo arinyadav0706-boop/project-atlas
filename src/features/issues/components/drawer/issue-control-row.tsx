@@ -2,7 +2,10 @@
 
 import { useRef } from "react";
 import { UserAvatar } from "@/shared/components/ui/avatar";
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import {
+  MaterialSymbol,
+  type MaterialSymbolName,
+} from "@/shared/components/icons/material-symbol";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,12 +36,37 @@ const PILL =
   "inline-flex h-7 shrink-0 items-center rounded-full border px-2.5 text-[12px] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const ACTIVE = "hover:opacity-85 disabled:opacity-50 data-[state=open]:opacity-85";
 const NEUTRAL = "border-border bg-surface-sunken font-medium text-foreground-soft";
-const DANGER = "border-danger-line bg-danger-tint font-semibold text-danger-ink";
+const DANGER =
+  "border-[#FFD8D8] bg-danger-tint font-semibold text-danger-ink dark:border-danger-line";
+
+/**
+ * Stitch 10 rims the status pill in a line of its own hue (#D2E4F9 on the blue
+ * In Progress). The other status colours take the same step of their scale.
+ */
+const STATUS_LINE: Record<string, string> = {
+  slate: "border-border",
+  sky: "border-[#D2E4F9] dark:border-accent-line",
+  amber: "border-[#FFE8CC] dark:border-transparent",
+  emerald: "border-[#D3F9D8] dark:border-transparent",
+  violet: "border-[#E5DBFF] dark:border-transparent",
+  rose: "border-[#FFDEEB] dark:border-transparent",
+  orange: "border-[#FFE8CC] dark:border-transparent",
+  teal: "border-[#C5F6FA] dark:border-transparent",
+};
+
+/** The priority icons at Stitch 10's optical size (20). */
+const PRIORITY_ICON: Record<IssueDetailDto["priority"], MaterialSymbolName> = {
+  HIGHEST: "keyboard_double_arrow_up",
+  HIGH: "keyboard_arrow_up",
+  MEDIUM: "drag_handle",
+  LOW: "keyboard_arrow_down",
+  LOWEST: "keyboard_double_arrow_down",
+};
 
 function Chevron({ muted = false }: { muted?: boolean }) {
   return (
     <MaterialSymbol
-      name="expand_more:opsz=24"
+      name="expand_more"
       size={14}
       className={muted ? "text-muted-foreground" : undefined}
     />
@@ -106,15 +134,16 @@ export function IssueControlRow({
     <div
       role="group"
       aria-label="Issue fields"
-      className="-mx-1 flex items-center gap-2 overflow-x-auto whitespace-nowrap px-1 pb-1 pt-0.5"
+      className="-mx-1 flex items-center gap-2 overflow-x-auto whitespace-nowrap px-1 pb-1"
     >
       <PillMenu
         label={`Status: ${issue.workflowStatus.name}`}
         enabled={canEdit}
         busy={locked}
         className={cn(
-          "gap-1.5 border-transparent font-semibold",
+          "gap-1.5 font-semibold",
           statusPillClass(issue.workflowStatus.color),
+          STATUS_LINE[issue.workflowStatus.color] ?? STATUS_LINE.slate,
         )}
         value={
           <>
@@ -165,7 +194,7 @@ export function IssueControlRow({
         )}
         value={
           <>
-            <MaterialSymbol name={priority.icon} size={16} />
+            <MaterialSymbol name={PRIORITY_ICON[issue.priority]} size={16} />
             {priority.label}
           </>
         }
@@ -183,7 +212,7 @@ export function IssueControlRow({
         value={
           <>
             <MaterialSymbol
-              name="cached:opsz=24"
+              name="cached"
               size={14}
               className="text-muted-foreground"
             />
@@ -230,7 +259,7 @@ function DuePill({
   );
   const content = (
     <>
-      <MaterialSymbol name="event:opsz=24" size={14} />
+      <MaterialSymbol name="event" size={14} />
       {label}
       {overdue && <span className="sr-only">(overdue)</span>}
     </>

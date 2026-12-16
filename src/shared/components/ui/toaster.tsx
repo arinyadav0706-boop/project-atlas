@@ -4,14 +4,16 @@ import { Toaster as Sonner } from "sonner";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 
 // Stitch 27d and 27e: a white card at the bottom right, a 3px coloured left
-// edge, the bare icon, the words, and the close button after them. How long
-// each stays is set in shared/lib/toast.ts.
+// edge, the bare icon, the words, and the close button after them. 24px in
+// from the corner, as wide as its words. How long each stays is set in
+// shared/lib/toast.ts.
 
 export function Toaster() {
   return (
     <Sonner
       position="bottom-right"
       closeButton
+      offset={24}
       gap={10}
       icons={{
         success: (
@@ -29,8 +31,10 @@ export function Toaster() {
       toastOptions={{
         unstyled: true,
         classNames: {
+          // `right-0 w-fit`: Sonner's list is 356px wide; the toast hugs its words
+          // at the right of it, and wraps once it would be wider.
           toast:
-            "flex w-full items-center gap-2.5 rounded-[14px] border border-l-[3px] border-border bg-popover px-4 py-3 font-sans text-[13px] text-foreground shadow-[0_4px_12px_rgba(16,24,40,0.08)]",
+            "right-0 flex w-fit max-w-full items-center gap-2.5 rounded-[14px] border border-l-[3px] border-border bg-popover px-4 py-3 font-sans text-[13px] text-foreground shadow-[0_4px_12px_rgba(16,24,40,0.08)]",
           // `!`: Sonner's own sheet sizes the icon box at 16px and floats the
           // close button over the corner.
           icon: "!m-0 flex !size-[18px] shrink-0 items-center",
@@ -44,7 +48,8 @@ export function Toaster() {
             "!static order-last !ml-2 flex !size-4 shrink-0 items-center justify-center !rounded !border-0 !bg-transparent !p-0 !text-muted-foreground !transform-none hover:!text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
           success: "border-l-toast-success",
           warning: "border-l-warning",
-          error: "border-l-danger",
+          // 27e pads the error toast 14px at the sides; `!` beats px-4.
+          error: "border-l-danger !px-3.5",
           info: "border-l-brand",
         },
       }}

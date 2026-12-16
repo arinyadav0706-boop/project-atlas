@@ -86,6 +86,13 @@ const BLANK: WidgetDraft = {
 const FIELD_LABEL = "mb-1.5 block text-[12px] font-semibold text-foreground-soft";
 const PILL_FIELD =
   "h-10 w-full rounded-full border border-border bg-surface px-4 text-[13px] text-foreground";
+/** Stitch 17c's chevron is Material's expand_more; the shared trigger's lucide
+ *  one (always its last child) is hidden in favour of it. */
+const SELECT_FIELD = cn(PILL_FIELD, "[&>svg:last-child]:hidden");
+
+function Chevron() {
+  return <MaterialSymbol name="expand_more" size={18} className="text-muted-foreground" />;
+}
 
 export function WidgetDialog({
   open,
@@ -168,14 +175,21 @@ export function WidgetDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeButton={false} className="flex max-h-[90vh] max-w-[560px] flex-col gap-4 rounded-[28px] p-6">
+      <DialogContent
+        closeButton={false}
+        overlayClassName="bg-[rgba(16,24,40,0.24)]"
+        className="flex max-h-[90vh] max-w-[560px] flex-col gap-4 rounded-[28px] border-0 bg-surface p-6 shadow-[0_24px_48px_rgba(16,24,40,0.16)]"
+      >
         <div className="flex items-center justify-between">
-          <DialogTitle className="text-[18px]">{widget ? "Edit card" : "Add card"}</DialogTitle>
+          <DialogTitle className="text-[18px] leading-normal tracking-normal">
+            {widget ? "Edit card" : "Add card"}
+          </DialogTitle>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close"
-            className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            // Stitch's 20px glyph sits on a 27px line; the wider box is the hit area.
+            className="-mr-1 inline-flex h-[27px] w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <MaterialSymbol name="close" size={20} />
           </button>
@@ -237,8 +251,9 @@ export function WidgetDialog({
                 value={draft.breakdownBy ?? "STATUS"}
                 onValueChange={(v) => patch({ breakdownBy: v as BreakdownByDto })}
               >
-                <SelectTrigger id="widget-breakdown" className={PILL_FIELD}>
+                <SelectTrigger id="widget-breakdown" className={SELECT_FIELD}>
                   <SelectValue />
+                  <Chevron />
                 </SelectTrigger>
                 <SelectContent>
                   {BREAKDOWNS.map((b) => (
@@ -258,8 +273,9 @@ export function WidgetDialog({
                 value={draft.sort ?? "UPDATED_DESC"}
                 onValueChange={(v) => patch({ sort: v === "UPDATED_DESC" ? null : (v as IssueSortDto) })}
               >
-                <SelectTrigger id="widget-sort" className={PILL_FIELD}>
+                <SelectTrigger id="widget-sort" className={SELECT_FIELD}>
                   <SelectValue />
+                  <Chevron />
                 </SelectTrigger>
                 <SelectContent>
                   {ISSUE_SORTS.map((value) => (
@@ -303,8 +319,9 @@ export function WidgetDialog({
                     value={draft.savedViewId ?? ""}
                     onValueChange={(v) => patch({ savedViewId: v })}
                   >
-                    <SelectTrigger aria-label="Saved view" className={PILL_FIELD}>
+                    <SelectTrigger aria-label="Saved view" className={SELECT_FIELD}>
                       <SelectValue placeholder="Choose a view…" />
+                      <Chevron />
                     </SelectTrigger>
                     <SelectContent>
                       {savedViews.map((v) => (
@@ -369,10 +386,23 @@ export function WidgetDialog({
             <span />
           )}
           <div className="flex items-center gap-2">
-            <Button variant="outline" className="rounded-full font-semibold" onClick={() => onOpenChange(false)}>
+            <Button
+              variant="outline"
+              className="rounded-full text-[13px] font-semibold text-foreground-soft"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
-            <Button className="rounded-full px-[18px]" onClick={submit} disabled={!valid}>
+            {/* Stitch 17c's Save is flat eagle blue, not the gradient primary.
+                Only while enabled: disabled, Button swaps to its grey look. */}
+            <Button
+              className={cn(
+                "rounded-full px-[18px]",
+                valid && "bg-eagle bg-none shadow-none hover:bg-eagle-hover",
+              )}
+              onClick={submit}
+              disabled={!valid}
+            >
               {widget ? "Save card" : "Add card"}
             </Button>
           </div>
@@ -423,7 +453,7 @@ function Segmented<T extends string>({
             className={cn(
               "flex flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               active
-                ? "bg-surface font-semibold text-foreground shadow-card"
+                ? "bg-surface font-semibold text-foreground shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
                 : "font-medium text-muted-foreground hover:text-foreground",
             )}
           >
@@ -457,16 +487,18 @@ function SourceCard({
       onClick={onClick}
       className={cn(
         "flex flex-col gap-1 rounded-2xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-        active ? "border-2 border-accent bg-accent-tint p-[13px]" : "border border-border bg-surface p-3.5 hover:bg-muted",
+        active
+          ? "border-2 border-eagle bg-[#F5F9FF] p-[13px] dark:bg-accent-tint"
+          : "border border-border bg-surface p-3.5 hover:bg-muted",
       )}
     >
       <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
-        <span className={active ? "text-accent" : "text-muted-foreground"}>
+        <span className={active ? "text-eagle" : "text-muted-foreground"}>
           <MaterialSymbol name={active && icon === "bookmark" ? "bookmark:fill=1" : icon} size={18} />
         </span>
         {title}
       </span>
-      <span className="text-[12px] leading-snug text-muted-foreground">{hint}</span>
+      <span className="text-[12px] leading-[1.4] text-muted-foreground">{hint}</span>
     </button>
   );
 }

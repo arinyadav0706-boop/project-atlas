@@ -6,6 +6,7 @@ import { sprintChip } from "@/features/reports/lib/report-kpis";
 import { CycleTimeCard, KpiStrip } from "@/features/reports/components/report-parts";
 import { BurndownCard, StatusCard, VelocityCard } from "@/features/reports/components/report-charts";
 import { WorkFlowCard } from "@/features/reports/components/work-flow-card";
+import { Bleed } from "@/shared/components/layout/app-frame";
 import type {
   BurndownData,
   CycleTimeData,
@@ -43,9 +44,11 @@ export default async function ProjectReportsPage(props: {
       : undefined;
   const chip = sprintChip(burndown);
 
+  // Bleed: the content lines up with the project header's inset (Stitch 16
+  // starts tabs and cards on the same edge), not the layout's p-5.
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2.5">
+    <Bleed fill={false} className="flex flex-col gap-4 px-4 pb-5 pt-3 md:px-8">
+      <div className="-mb-0.5 flex flex-wrap items-center gap-2.5">
         <span className="text-[13px] text-muted-foreground">Live from this project&apos;s issues and sprints</span>
         {chip && (
           <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground-soft tabular-nums">
@@ -69,6 +72,6 @@ export default async function ProjectReportsPage(props: {
         <VelocityCard data={velocity} className="lg:col-span-8 lg:min-h-[380px]" />
         <CycleTimeCard data={cycleTime} className="lg:col-span-4 lg:min-h-[380px]" />
       </div>
-    </div>
+    </Bleed>
   );
 }

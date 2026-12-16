@@ -11,6 +11,9 @@ export interface ChartTheme {
   border: string;
   surface: string;
   accent: string;
+  /** The darker blue that carries words, and its tint (Stitch 16's "Latest" tag). */
+  accentInk: string;
+  accentTint: string;
   success: string;
   warning: string;
   danger: string;
@@ -81,6 +84,8 @@ export const FALLBACK_CHART_THEME: ChartTheme = {
   border: "hsl(216, 12.2%, 92%)",
   surface: "hsl(0, 0%, 100%)",
   accent: "hsl(212.3, 69.8%, 52%)",
+  accentInk: "hsl(213.3, 71.2%, 42.2%)",
+  accentTint: "hsl(211.6, 82.6%, 95.5%)",
   success: "hsl(130.8, 50.4%, 50.2%)",
   warning: "hsl(35.3, 77.8%, 54.1%)",
   danger: "hsl(1, 72.6%, 67.1%)",
@@ -117,6 +122,8 @@ export function resolveChartTheme(element?: HTMLElement): ChartTheme {
     surface: readToken(styles, "--surface", fallback.surface),
     // `brand`, not `accent`: accent is the darker blue that carries words.
     accent: readToken(styles, "--brand", fallback.accent),
+    accentInk: readToken(styles, "--accent", fallback.accentInk),
+    accentTint: readToken(styles, "--accent-tint", fallback.accentTint),
     success: readToken(styles, "--success", fallback.success),
     warning: readToken(styles, "--warning", fallback.warning),
     danger: readToken(styles, "--danger", fallback.danger),

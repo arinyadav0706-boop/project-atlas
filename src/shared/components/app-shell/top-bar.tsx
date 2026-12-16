@@ -62,7 +62,8 @@ export function TopBar({
                 name={name}
                 src={image}
                 own
-                className="size-8 text-xs font-semibold"
+                // Stitch 05 sets no tracking on the initials.
+                className="size-8 text-xs font-semibold [&>*]:tracking-normal"
               />
             </button>
           </DropdownMenuTrigger>

@@ -151,7 +151,7 @@ const config: Config = {
       },
       width: {
         rail: "64px",
-        "rail-open": "248px",
+        "rail-open": "232px",
       },
       ringColor: {
         focus: token("focus-ring"),

@@ -3,19 +3,6 @@
 import * as React from "react";
 import { useRef, useState } from "react";
 import {
-  Bold,
-  Calendar,
-  Check,
-  ChevronDown,
-  CircleAlert,
-  Code,
-  Italic,
-  Link2,
-  List,
-  Tag,
-  X,
-} from "lucide-react";
-import {
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -26,6 +13,210 @@ import { cn } from "@/shared/lib/utils";
 // Stitch 12's form parts. Classes are 12's own; hexes are tokens (#0B0D12
 // foreground, #5F6672 muted-foreground, #E8EAED border, #1F63B8 accent). The
 // required star and errors use the darker shades that pass contrast (UI-48).
+
+// Stitch 12's own drawings, path for path. Most come without round caps as
+// 12 draws them; only the chevrons and the bug ask for round ends there.
+function Svg({
+  className,
+  strokeWidth = 2,
+  filled = false,
+  children,
+}: {
+  className?: string;
+  strokeWidth?: number;
+  filled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      focusable="false"
+      fill={filled ? "currentColor" : "none"}
+      stroke={filled ? undefined : "currentColor"}
+      strokeWidth={filled ? undefined : strokeWidth}
+      className={cn("shrink-0", className)}
+    >
+      {children}
+    </svg>
+  );
+}
+
+const ROUND = { strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+type IconProps = { className?: string; strokeWidth?: number };
+
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m19 9-7 7-7-7" {...ROUND} />
+    </Svg>
+  );
+}
+
+/** The narrower chevron 12b draws on "More fields". */
+export function DisclosureIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m6 9 6 6 6-6" {...ROUND} />
+    </Svg>
+  );
+}
+
+export function CloseIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <line x1="18" x2="6" y1="6" y2="18" />
+      <line x1="6" x2="18" y1="6" y2="18" />
+    </Svg>
+  );
+}
+
+export function AlertIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" x2="12" y1="8" y2="12" />
+      <line x1="12" x2="12.01" y1="16" y2="16" />
+    </Svg>
+  );
+}
+
+export function PersonIcon({ className }: IconProps) {
+  return (
+    <Svg className={className} strokeWidth={1.8}>
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </Svg>
+  );
+}
+
+export function LockIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect height="11" rx="2" ry="2" width="18" x="3" y="11" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </Svg>
+  );
+}
+
+export function EpicIcon({ className }: IconProps) {
+  return (
+    <Svg className={className} filled>
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+    </Svg>
+  );
+}
+
+export function StoryIcon({ className }: IconProps) {
+  return (
+    <Svg className={className} filled>
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </Svg>
+  );
+}
+
+export function TaskIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <Svg className={className} strokeWidth={strokeWidth}>
+      <rect height="18" rx="2" width="18" x="3" y="3" />
+      <path d="m9 12 2 2 4-4" />
+    </Svg>
+  );
+}
+
+export function BugIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path
+        d="M12 4v4m-4 0a4 4 0 0 0 8 0M8 8H6a2 2 0 0 0-2 2v2m16-4h-2a2 2 0 0 0-2 2v2M4 14l2-1m14 1-2-1m-10 5 1-2m8 2-1-2M9 12h6m-6 3h6m-4 5h2a4 4 0 0 0 4-4v-3a4 4 0 0 0-4-4h-2a4 4 0 0 0-4 4v3a4 4 0 0 0 4 4z"
+        {...ROUND}
+      />
+    </Svg>
+  );
+}
+
+// 12 draws Highest and Medium; High, Low and Lowest are the same chevrons
+// turned and halved (Low is Stitch's own single down chevron, 7 10 12 15 17 10).
+const PRIORITY_LINES = {
+  HIGHEST: ["7 11 12 6 17 11", "7 17 12 12 17 17"],
+  HIGH: ["7 14.5 12 9.5 17 14.5"],
+  LOW: ["7 10 12 15 17 10"],
+  LOWEST: ["7 7 12 12 17 7", "7 13 12 18 17 13"],
+} as const;
+
+export function PriorityIcon({
+  priority,
+  className,
+}: {
+  priority: "HIGHEST" | "HIGH" | "MEDIUM" | "LOW" | "LOWEST";
+  className?: string;
+}) {
+  return (
+    <Svg className={className} strokeWidth={2.5}>
+      {priority === "MEDIUM" ? (
+        <>
+          <line x1="4" x2="20" y1="9" y2="9" />
+          <line x1="4" x2="20" y1="15" y2="15" />
+        </>
+      ) : (
+        PRIORITY_LINES[priority].map((points) => <polyline key={points} points={points} />)
+      )}
+    </Svg>
+  );
+}
+
+function CalendarIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect height="18" rx="2" ry="2" width="18" x="3" y="4" />
+      <line x1="16" x2="16" y1="2" y2="6" />
+      <line x1="8" x2="8" y1="2" y2="6" />
+      <line x1="3" x2="21" y1="10" y2="10" />
+    </Svg>
+  );
+}
+
+function TagIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+      <line x1="7" x2="7.01" y1="7" y2="7" />
+    </Svg>
+  );
+}
+
+function CheckIcon({ className }: IconProps) {
+  return (
+    <Svg className={className} strokeWidth={2.5}>
+      <polyline points="20 6 9 17 4 12" />
+    </Svg>
+  );
+}
+
+function LinkIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path
+        d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+        {...ROUND}
+      />
+    </Svg>
+  );
+}
+
+function ListIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <line x1="8" x2="21" y1="6" y2="6" />
+      <line x1="8" x2="21" y1="12" y2="12" />
+      <line x1="8" x2="21" y1="18" y2="18" />
+      <line x1="3" x2="3.01" y1="6" y2="6" />
+      <line x1="3" x2="3.01" y1="12" y2="12" />
+      <line x1="3" x2="3.01" y1="18" y2="18" />
+    </Svg>
+  );
+}
 
 export const BOX =
   "flex h-10 w-full items-center justify-between rounded-[10px] border border-border bg-surface px-3 text-left transition-colors hover:border-outline-variant focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand disabled:cursor-not-allowed disabled:bg-muted";
@@ -83,7 +274,7 @@ export function Field({
 export function FieldError({ message }: { message: string }) {
   return (
     <div className="flex items-center gap-1.5 text-[12px] text-danger-ink">
-      <CircleAlert className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
+      <AlertIcon className="size-3.5" />
       <span>{message}</span>
     </div>
   );
@@ -91,10 +282,8 @@ export function FieldError({ message }: { message: string }) {
 
 export function Chevron({ up = false }: { up?: boolean }) {
   return (
-    <ChevronDown
-      aria-hidden
-      className={cn("size-4 shrink-0 text-muted-foreground", up && "rotate-180")}
-      strokeWidth={2}
+    <ChevronDownIcon
+      className={cn("size-4 text-muted-foreground", up && "rotate-180")}
     />
   );
 }
@@ -255,7 +444,7 @@ export function Picker({
 }
 
 function ChosenMark() {
-  return <Check aria-hidden className="size-4 shrink-0 text-brand" strokeWidth={2.5} />;
+  return <CheckIcon className="size-4 text-brand" />;
 }
 
 /** A removable chip, as 12 draws chosen components and labels. */
@@ -269,7 +458,7 @@ export function Chip({ label, onRemove }: { label: string; onRemove: () => void 
         onClick={onRemove}
         className="rounded text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
       >
-        <X className="size-3" strokeWidth={2} aria-hidden />
+        ×
       </button>
     </span>
   );
@@ -392,6 +581,12 @@ export function LabelInput({
     )
     .slice(0, 8);
   const exact = labels.some((l) => l.name.toLowerCase() === q.toLowerCase());
+  const first = suggestions[0];
+  // 12's blue check marks the label that Enter adds (see onKeyDown below).
+  const enterPicks =
+    q && first && (first.name.toLowerCase() === q.toLowerCase() || !canCreate)
+      ? first.id
+      : null;
 
   function add(labelId: string) {
     onChange([...values, labelId]);
@@ -437,9 +632,7 @@ export function LabelInput({
             onKeyDown={(e) => {
               if (e.key === "Enter" && q) {
                 e.preventDefault();
-                const first = suggestions[0];
-                if (first && first.name.toLowerCase() === q.toLowerCase()) add(first.id);
-                else if (first && !canCreate) add(first.id);
+                if (enterPicks) add(enterPicks);
                 else void create();
               } else if (e.key === "Backspace" && !query && values.length > 0) {
                 onChange(values.slice(0, -1));
@@ -472,13 +665,10 @@ export function LabelInput({
             onClick={() => add(label.id)}
           >
             <span className="flex items-center gap-2">
-              <Tag
-                aria-hidden
-                className="size-3.5 text-muted-foreground"
-                strokeWidth={2}
-              />
+              <TagIcon className="size-3.5 text-muted-foreground" />
               <span className="font-medium">{label.name}</span>
             </span>
+            {label.id === enterPicks && <CheckIcon className="size-4 text-brand" />}
           </button>
         ))}
         {canCreate && q && !exact && (
@@ -502,11 +692,25 @@ export function LabelInput({
   );
 }
 
+// 12 writes B, I and </> as letters in their own type; only the link and the
+// list are drawings.
 const TOOLS = [
-  { label: "Bold", icon: Bold, before: "**", after: "**" },
-  { label: "Italic", icon: Italic, before: "_", after: "_" },
-  { label: "Code", icon: Code, before: "`", after: "`" },
-  { label: "Link", icon: Link2, before: "[", after: "](https://)" },
+  { label: "Bold", glyph: "B", style: "font-bold text-[13px]", before: "**", after: "**" },
+  {
+    label: "Italic",
+    glyph: "I",
+    style: "font-serif text-[14px] italic",
+    before: "_",
+    after: "_",
+  },
+  { label: "Code", glyph: "</>", style: "font-mono text-[12px]", before: "`", after: "`" },
+  {
+    label: "Link",
+    glyph: <LinkIcon className="size-3.5" />,
+    style: "",
+    before: "[",
+    after: "](https://)",
+  },
 ] as const;
 
 /**
@@ -551,20 +755,20 @@ export function DescriptionField({
   }
 
   const tool =
-    "flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus";
+    "flex size-6 items-center justify-center rounded transition-colors hover:bg-slate-200/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus dark:hover:bg-muted";
   return (
     <div className="overflow-hidden rounded-[10px] border border-border bg-surface focus-within:border-brand">
-      <div className="flex items-center gap-3 border-b border-border bg-surface-sunken px-3 py-2">
+      <div className="flex items-center gap-3 border-b border-border bg-surface-sunken px-3 py-2 text-muted-foreground">
         {TOOLS.map((t) => (
           <button
             key={t.label}
             type="button"
             aria-label={t.label}
             title={t.label}
-            className={tool}
+            className={cn(tool, t.style)}
             onClick={() => wrap(t.before, t.after)}
           >
-            <t.icon className="size-3.5" strokeWidth={2} aria-hidden />
+            {t.glyph}
           </button>
         ))}
         <button
@@ -574,7 +778,7 @@ export function DescriptionField({
           className={tool}
           onClick={bullet}
         >
-          <List className="size-3.5" strokeWidth={2} aria-hidden />
+          <ListIcon className="size-3.5" />
         </button>
       </div>
       <textarea
@@ -626,11 +830,7 @@ export function DateField({
           else el.focus();
         }}
       >
-        <Calendar
-          aria-hidden
-          className="size-4 shrink-0 text-muted-foreground"
-          strokeWidth={2}
-        />
+        <CalendarIcon className="size-4 text-muted-foreground" />
         <span className={shown ? VALUE : PLACEHOLDER}>{shown ?? "Pick a date"}</span>
       </button>
       {value && (
@@ -640,7 +840,7 @@ export function DateField({
           onClick={() => onChange("")}
           className="mr-2 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
         >
-          <X className="size-3.5" strokeWidth={2} aria-hidden />
+          <CloseIcon className="size-3.5" />
         </button>
       )}
       <input

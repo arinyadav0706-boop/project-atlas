@@ -207,7 +207,8 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
             maxLength={10}
             className={cn(
               FIELD,
-              "font-mono uppercase",
+              // Stitch 05b uses Tailwind's stock mono stack here, not the app's JetBrains Mono.
+              "font-[family-name:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] uppercase",
               errors.key ? "border-destructive" : "border-border focus:border-brand",
             )}
             aria-invalid={errors.key ? true : undefined}

@@ -53,5 +53,7 @@ test("top bar Create: a new label inline, Create another, then the error summary
   // Both issues carry the label that was made in the dialog.
   await page.goto(`/projects/${projectId}/issues`);
   await openIssuePage(page, `Second ${tag}`);
-  await expect(page.getByLabel(`Remove label lbl-${tag}`)).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^Labels: .*lbl-${tag}.*\\. Edit labels$`) }).first(),
+  ).toBeVisible({ timeout: 15000 });
 });

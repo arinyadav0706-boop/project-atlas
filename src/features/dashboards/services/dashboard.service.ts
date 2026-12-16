@@ -38,9 +38,9 @@ type DashboardRow = NonNullable<Awaited<ReturnType<typeof DashboardRepository.fi
 type WidgetRow = DashboardRow["widgets"][number];
 
 const STATUS_LABEL: Record<string, string> = {
-  TODO: "To Do",
-  IN_PROGRESS: "In Progress",
-  IN_REVIEW: "In Review",
+  TODO: "To do",
+  IN_PROGRESS: "In progress",
+  IN_REVIEW: "In review",
   DONE: "Done",
 };
 

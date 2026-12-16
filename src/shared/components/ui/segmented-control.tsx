@@ -26,12 +26,14 @@ export function SegmentedControl<T extends string>({
   /** Round is for page headers, square for card headers and toolbars. */
   shape?: "square" | "round";
   /** `stitch`: the 32px pills of the ported Stitch screens (05). Always round.
-   *  `toolbar`: Stitch 14/15's Day · Week · Month — square, the choice tinted. */
-  look?: "default" | "stitch" | "toolbar";
+   *  `toolbar`: Stitch 14/15's Day · Week · Month — square, the choice tinted.
+   *  `pill`: Stitch 18's By person · By week — bordered track, 3px inset. */
+  look?: "default" | "stitch" | "toolbar" | "pill";
   className?: string;
 }) {
   const stitch = look === "stitch";
   const toolbar = look === "toolbar";
+  const pill = look === "pill";
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
   function onKeyDown(event: React.KeyboardEvent, index: number) {
@@ -61,8 +63,11 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        "inline-flex items-center bg-muted p-0.5",
-        toolbar
+        "inline-flex items-center bg-muted",
+        pill ? "rounded-full border border-border p-[3px] text-[12px] font-medium" : "p-0.5",
+        pill
+          ? null
+          : toolbar
           ? "rounded-lg border border-border text-[12px] font-medium text-muted-foreground"
           : stitch
             ? "h-8 rounded-full text-xs"
@@ -90,11 +95,18 @@ export function SegmentedControl<T extends string>({
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              toolbar
+              pill
                 ? cn(
-                    "rounded-md px-2.5 py-1 transition-colors",
+                    "whitespace-nowrap rounded-full px-3.5 py-[5px] transition-colors",
                     active
-                      ? "bg-accent-tint font-semibold text-accent shadow-card"
+                      ? "bg-surface font-semibold text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.06)] dark:bg-border-strong"
+                      : "text-muted-foreground hover:text-foreground",
+                  )
+                : toolbar
+                ? cn(
+                    "rounded-md px-3 py-1 transition-colors",
+                    active
+                      ? "bg-accent-tint font-semibold text-accent"
                       : "hover:text-foreground",
                   )
                 : stitch
@@ -119,15 +131,18 @@ export function SegmentedControl<T extends string>({
           >
             {option.icon ?? option.label}
             {option.count !== undefined && (
-              <span
-                className={cn(
-                  "tabular-nums",
-                  stitch ? cn("ml-0.5", active && "text-muted-foreground dark:text-foreground-soft") : cn("text-micro", active && "text-foreground-soft"),
-                )}
-              >
-                {/* The space is for screen readers, which would run the two together. */}{" "}
-                {option.count.toLocaleString()}
-              </span>
+              <>
+                {/* Stitch 05 puts the space before the count's span; screen
+                    readers need it too, or they run the two together. */}{" "}
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    stitch ? cn("ml-0.5", active && "text-muted-foreground dark:text-foreground-soft") : cn("text-micro", active && "text-foreground-soft"),
+                  )}
+                >
+                  {option.count.toLocaleString()}
+                </span>
+              </>
             )}
           </button>
         );

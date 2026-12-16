@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Link2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Link as LinkIcon } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { SetBreadcrumb, type Crumb } from "@/shared/components/app-shell/breadcrumb";
@@ -16,7 +16,7 @@ import type {
 } from "@/features/issues/types/issue.types";
 
 // Stitch 11's top bar: "Projects / Platform / SSO revamp / PL-142" on the left;
-// "3 of 1,248", the arrows, copy link and ⋯ on the right. The arrows walk the
+// "3 of 1,248", the arrows, "Watching · 4", copy link and ⋯ on the right. The arrows walk the
 // list the issue was opened from, whose query this page's URL carries
 // (04_issues BR-14).
 
@@ -114,15 +114,16 @@ export function IssuePageHeader({
               </div>
             </>
           )}
+          {/* Stitch 11's order: watchers, then copy link, then ⋯. */}
+          <WatchButton issueId={issue.id} version={issue.version} />
           <button
             type="button"
             aria-label="Copy link"
             onClick={copyLink}
             className={BAR_BUTTON}
           >
-            <Link2 className="size-3.5 text-muted-foreground" />
+            <LinkIcon className="size-3.5 text-muted-foreground" />
           </button>
-          <WatchButton issueId={issue.id} version={issue.version} />
           <IssueActionsMenu
             projectId={projectId}
             issue={issue}

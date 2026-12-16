@@ -1,15 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  AlertCircle,
-  ArrowLeftRight,
-  ChevronDown,
-  Clock,
-  History,
-  MessageSquare,
-  Paperclip,
-} from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
@@ -42,28 +34,28 @@ const EMPTY: Record<
   { icon: React.ReactNode; title: string; description: string }
 > = {
   all: {
-    icon: <History />,
+    icon: <MaterialSymbol name="history" size={20} />,
     title: "No activity yet",
     description:
       "Status changes, comments, files, time and edits on this issue will show here.",
   },
   status: {
-    icon: <ArrowLeftRight />,
+    icon: <MaterialSymbol name="swap_horiz" size={20} />,
     title: "No status changes yet",
     description: "Each move between statuses will show here.",
   },
   comments: {
-    icon: <MessageSquare />,
+    icon: <MaterialSymbol name="chat_bubble" size={20} />,
     title: "No comment activity yet",
     description: "New, edited and deleted comments will show here.",
   },
   files: {
-    icon: <Paperclip />,
+    icon: <MaterialSymbol name="attach_file" size={20} />,
     title: "No file activity yet",
     description: "Attachments added or deleted will show here.",
   },
   time: {
-    icon: <Clock />,
+    icon: <MaterialSymbol name="schedule" size={20} />,
     title: "No time activity yet",
     description: "Logged time and estimate changes will show here.",
   },
@@ -159,7 +151,7 @@ function FilterGroup({
             onClick={() => onChange(filter.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "whitespace-nowrap rounded-full px-3 py-1 text-meta transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "whitespace-nowrap rounded-full px-3 py-1 text-[12px] leading-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               active
                 ? "bg-accent-tint font-semibold text-accent shadow-sm"
                 : "font-medium text-muted-foreground hover:text-foreground",
@@ -278,7 +270,7 @@ export function ActivityFeed({
         <EmptyState
           compact
           tone="danger"
-          icon={<AlertCircle />}
+          icon={<MaterialSymbol name="error" size={20} />}
           title="Couldn't load activity"
           description={load.message}
           action={
@@ -347,7 +339,7 @@ export function ActivityFeed({
                         ? "Couldn't load — try again"
                         : "Show older activity"}
                   </span>
-                  <ChevronDown aria-hidden className="size-3.5" />
+                  <MaterialSymbol name="expand_more" size={14} />
                 </button>
               )}
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { ApiRequestError, apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -42,7 +43,12 @@ export function SaveViewDialog({
 }) {
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent closeButton={false} className="max-w-[480px] overflow-hidden rounded-2xl p-0">
+      <DialogContent
+        closeButton={false}
+        // Stitch 13b hangs the dialog 160px from the top over a lighter scrim.
+        overlayClassName="bg-[rgba(11,13,18,0.24)]"
+        className="top-[160px] max-w-[480px] translate-y-0 overflow-hidden rounded-2xl p-0"
+      >
         {mode && (
           <SaveViewForm
             // A fresh form each time the dialog opens on something new.
@@ -119,7 +125,7 @@ function SaveViewForm({
     <form onSubmit={submit} className="flex flex-col">
       <div className="flex items-start justify-between border-b border-border px-6 pb-4 pt-6">
         <div className="pr-3">
-          <DialogTitle className="text-lg font-semibold leading-6">
+          <DialogTitle className="text-lg font-semibold leading-6 tracking-normal">
             {editing ? "Edit view" : "Save as new view"}
           </DialogTitle>
           <DialogDescription className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
@@ -131,7 +137,7 @@ function SaveViewForm({
         <DialogClose
           type="button"
           aria-label="Close"
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-hint transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <MaterialSymbol name="close" size={18} />
         </DialogClose>
@@ -183,6 +189,7 @@ function SaveViewForm({
               icon="lock"
               title="Private"
               detail="Only you"
+              detailClass="text-xs leading-[18px]"
             />
             <VisibilityCard
               value="SHARED"
@@ -191,6 +198,7 @@ function SaveViewForm({
               icon="group"
               title="Shared"
               detail="Everyone in your organization can open it (read-only)"
+              detailClass="text-[11px] leading-[1.35]"
             />
           </div>
         </fieldset>
@@ -204,7 +212,7 @@ function SaveViewForm({
               {summary.map((item) => (
                 <span
                   key={item}
-                  className="rounded-badge border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground"
+                  className="rounded-badge border border-border bg-surface px-2.5 py-1 text-xs font-medium leading-[18px] text-foreground"
                 >
                   {item}
                 </span>
@@ -218,9 +226,17 @@ function SaveViewForm({
         <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" variant="gradient" loading={busy} disabled={!valid || unchanged || nameError !== null}>
+        {/* Not <Button>: Stitch 13b keeps the gradient at 40% while the form
+            can't be sent, where Button would swap in its grey "unavailable" look. */}
+        <button
+          type="submit"
+          disabled={busy || !valid || unchanged || nameError !== null}
+          aria-busy={busy || undefined}
+          className="inline-flex items-center gap-1.5 rounded-full bg-action-stitch-diagonal px-[18px] py-2 text-[13px] font-semibold text-white transition-opacity hover:bg-action-stitch-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {busy && <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />}
           {editing ? "Save changes" : "Save view"}
-        </Button>
+        </button>
       </div>
     </form>
   );
@@ -233,6 +249,7 @@ function VisibilityCard({
   icon,
   title,
   detail,
+  detailClass,
 }: {
   value: SavedViewVisibilityDto;
   current: SavedViewVisibilityDto;
@@ -240,13 +257,15 @@ function VisibilityCard({
   icon: "lock" | "group";
   title: string;
   detail: string;
+  /** Stitch 13b sets Private's line at 12px and Shared's longer one at 11px. */
+  detailClass: string;
 }) {
   const on = value === current;
   return (
     <label
       className={cn(
         "relative cursor-pointer rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-focus",
-        on ? "border-eagle bg-accent-tint" : "border-border bg-surface hover:bg-surface-sunken",
+        on ? "border-brand bg-accent-tint" : "border-border bg-surface hover:bg-surface-sunken",
       )}
     >
       <input
@@ -258,11 +277,11 @@ function VisibilityCard({
         className="sr-only"
       />
       <span className="flex items-center justify-between">
-        <MaterialSymbol name={icon} size={18} className={on ? "text-accent" : "text-muted-foreground"} />
-        {on && <MaterialSymbol name="check_circle" size={18} className="text-accent" />}
+        <MaterialSymbol name={icon} size={18} className={on ? "text-eagle" : "text-muted-foreground"} />
+        {on && <MaterialSymbol name="check_circle" size={18} className="text-eagle" />}
       </span>
       <span className="mt-2 block text-[13px] font-semibold text-foreground">{title}</span>
-      <span className="mt-0.5 block text-[11px] leading-[1.35] text-muted-foreground">{detail}</span>
+      <span className={cn("mt-0.5 block text-muted-foreground", detailClass)}>{detail}</span>
     </label>
   );
 }

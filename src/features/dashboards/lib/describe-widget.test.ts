@@ -22,14 +22,23 @@ describe("describeWidget", () => {
     );
   });
 
+  it("puts who and when before the status, like Stitch 17", () => {
+    expect(
+      describeWidget({ ...base, type: "STAT", filter: { unassigned: true, openOnly: true } }),
+    ).toBe("no assignee · not Done · 3 projects");
+    expect(
+      describeWidget({ ...base, type: "STAT", filter: { dueTo: "2026-11-22", openOnly: true } }),
+    ).toBe("due by Sun Nov 22 · not Done · 3 projects");
+  });
+
   it("names a status over the coarse not-Done, and me over one person", () => {
     expect(filterPhrases({ status: "IN_REVIEW", openOnly: true, assigneeId: "me" }, "me")).toEqual([
-      "status = In Review",
       "assigned to me",
+      "status = In review",
     ]);
     expect(filterPhrases({ unassigned: true, dueTo: "2026-11-22" }, "me")).toEqual([
       "no assignee",
-      "due by 22 Nov",
+      "due by Sun Nov 22",
     ]);
   });
 });

@@ -31,7 +31,7 @@ export default async function WorkloadProjectsPage({
 
   return (
     <WorkloadDetailShell
-      icon="layers"
+      icon="layers:fill=1"
       title="Project balance"
       subtitle="Every project the team has open work in, most remaining first."
       teamName={team ? teamLabel(team) : undefined}

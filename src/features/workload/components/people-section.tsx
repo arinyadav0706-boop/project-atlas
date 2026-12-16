@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import { apiRequest } from "@/shared/lib/api-client";
 import { initialsOf, stableTinted } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
-import { PriorityLabel, StatusPill } from "@/features/issues/components/issue-meta";
 import {
   CARD,
   SECTION_ORDER,
@@ -18,6 +17,7 @@ import {
 } from "@/features/workload/components/status-meta";
 import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
+import type { IssuePriorityDto, IssueStatusDto } from "@/features/issues/types/issue.types";
 import type {
   WorkloadIssueDto,
   WorkloadRowDto,
@@ -27,6 +27,25 @@ import type {
 const DEFAULT_PAGE_SIZE = 25;
 // KEY · TITLE · PROJECT · STATUS · PRIORITY · REMAINING, as Stitch 19 sizes them.
 const ISSUE_COLS = "grid-cols-[100px_1fr_90px_120px_110px_100px]";
+
+// Stitch 19's own status pills. Blue and violet words on their tints take
+// the -ink shade at 11px (UI-48); Stitch draws no Done, so it follows suit.
+const STATUS_PILL: Record<IssueStatusDto, { label: string; tone: string }> = {
+  TODO: { label: "To do", tone: "bg-muted text-muted-foreground" },
+  IN_PROGRESS: { label: "In progress", tone: "bg-cat-blue-tint text-cat-blue-ink" },
+  IN_REVIEW: { label: "In review", tone: "bg-[#F1EDFB] text-cat-violet-ink dark:bg-cat-violet-tint" },
+  DONE: { label: "Done", tone: "bg-success-tint text-success-ink" },
+};
+
+// Stitch 19's priority: a 15px arrow in its own colour beside a plain label.
+// Stitch draws High, Medium and Low; the doubles extend the same two colours.
+const PRIORITY_MARK: Record<IssuePriorityDto, { label: string; icon: MaterialSymbolName; tone: string }> = {
+  HIGHEST: { label: "Highest", icon: "keyboard_double_arrow_up:opsz=24", tone: "text-[#E8706E]" },
+  HIGH: { label: "High", icon: "keyboard_arrow_up:opsz=24", tone: "text-[#E8706E]" },
+  MEDIUM: { label: "Medium", icon: "drag_handle:opsz=24", tone: "text-[#E59A2F]" },
+  LOW: { label: "Low", icon: "keyboard_arrow_down:opsz=24", tone: "text-muted-foreground" },
+  LOWEST: { label: "Lowest", icon: "keyboard_double_arrow_down:opsz=24", tone: "text-muted-foreground" },
+};
 
 /** Anchor id, used to bring a deep-linked person into view. */
 export function personRowId(userId: string): string {
@@ -120,7 +139,7 @@ export function PeopleSection({
 
   const shell = (children: React.ReactNode, withSearch: boolean) => (
     <WorkloadDetailShell
-      icon="group"
+      icon="group:fill=1"
       title="All people"
       subtitle="Everyone on the team, grouped by how much is queued."
       teamName={teamName}
@@ -308,7 +327,7 @@ function PersonRow({
   return (
     <div
       id={personRowId(row.userId)}
-      className="m-1 scroll-mt-24 overflow-hidden rounded-lg border-2 border-accent"
+      className="m-1 scroll-mt-24 overflow-hidden rounded-lg border-2 border-cat-blue"
     >
       {summary}
       {error ? (
@@ -344,14 +363,14 @@ function PersonRow({
                   key={issue.id}
                   role="row"
                   className={cn(
-                    "grid h-9 items-center gap-x-2 border-b border-muted pl-14 pr-4 text-[13px] text-foreground",
+                    "grid h-9 items-center border-b border-muted pl-14 pr-4 text-[13px] text-foreground",
                     ISSUE_COLS,
                   )}
                 >
                   <span role="cell">
                     <Link
                       href={`/projects/${issue.projectId}/issues/${issue.id}`}
-                      className="font-mono text-[12px] text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      className="font-mono text-[12px] text-[#276ECA] hover:underline dark:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
                       {issue.key}
                     </Link>
@@ -371,10 +390,22 @@ function PersonRow({
                     </span>
                   </span>
                   <span role="cell">
-                    <StatusPill status={issue.status} />
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        STATUS_PILL[issue.status].tone,
+                      )}
+                    >
+                      {STATUS_PILL[issue.status].label}
+                    </span>
                   </span>
-                  <span role="cell">
-                    <PriorityLabel priority={issue.priority} className="text-[12px]" />
+                  <span role="cell" className="flex items-center gap-1 text-[12px] text-foreground-soft">
+                    <MaterialSymbol
+                      name={PRIORITY_MARK[issue.priority].icon}
+                      size={15}
+                      className={PRIORITY_MARK[issue.priority].tone}
+                    />
+                    {PRIORITY_MARK[issue.priority].label}
                   </span>
                   <span
                     role="cell"

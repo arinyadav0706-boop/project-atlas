@@ -22,6 +22,10 @@ import type { SavedViewSortDto } from "@/features/saved-views/types/saved-view.t
 // Stitch 13's filter row (ADR-0069 §4, §7): search, Project, Type and Assignee
 // pills, a blue chip with × for every other filter in force, "+ More filters"
 // for the rest, and Sort flush right.
+//
+// The Timeline (Stitch 14) and the Calendar (Stitch 15) draw the same controls
+// as a squarer toolbar, so the shapes are picked by `look` and the default
+// stays Stitch 13's.
 
 export interface ProjectOption {
   id: string;
@@ -39,7 +43,46 @@ export const PILL =
   "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface px-3 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken";
 
 const CHIP =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-tint pl-3 pr-2 text-[13px] font-medium text-accent";
+  "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-tint px-3 text-[13px] font-medium text-accent";
+
+export type FilterRowLook = "pill" | "toolbar" | "calendar";
+
+const SQUARE =
+  "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-border bg-surface text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken";
+
+interface LookStyle {
+  pill: string;
+  more: string;
+  chip: string;
+  caret: number;
+  search: { width: string; padding: string };
+}
+
+const LOOKS: Record<FilterRowLook, LookStyle> = {
+  pill: {
+    pill: PILL,
+    more: "inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-[13px] font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+    chip: CHIP,
+    caret: 16,
+    search: { width: "", padding: "" },
+  },
+  // Stitch 14: 180px search, px-3 pills, a bordered "+ More filters".
+  toolbar: {
+    pill: cn(SQUARE, "gap-1 px-3"),
+    more: cn(SQUARE, "px-3"),
+    chip: CHIP,
+    caret: 15,
+    search: { width: "w-[180px]", padding: "pl-8 pr-2.5" },
+  },
+  // Stitch 15: 170px search, px-2.5 pills, and the chip last in 12/600.
+  calendar: {
+    pill: cn(SQUARE, "gap-1 px-2.5"),
+    more: cn(SQUARE, "px-2.5"),
+    chip: "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-tint px-2.5 text-[12px] font-semibold text-accent",
+    caret: 15,
+    search: { width: "w-[170px]", padding: "pl-8 pr-2.5" },
+  },
+};
 
 export const SORT_TEXT: Record<SavedViewSortDto, string> = {
   UPDATED_DESC: "Updated ↓",
@@ -179,6 +222,8 @@ export function WorkspaceFilterRow({
   onMoreOpenChange,
   after,
   end,
+  look = "pill",
+  className,
 }: {
   filter: IssueFilter;
   /** Omitted on a one-project page (the Timeline): no Sort pill. */
@@ -197,31 +242,49 @@ export function WorkspaceFilterRow({
   after?: React.ReactNode;
   /** Right-aligned controls, after Sort. */
   end?: React.ReactNode;
+  /** `pill` is Stitch 13; `toolbar` Stitch 14's Timeline; `calendar` Stitch 15. */
+  look?: FilterRowLook;
+  className?: string;
 }) {
+  const style = LOOKS[look];
   const chips = filterChips(filter, people, currentUserId).filter((c) => c.id !== "assignee");
   const assigned = Boolean(filter.assigneeId || filter.unassigned);
+  // Stitch 15 puts the chips after "+ More filters"; 13 and 14 before Assignee.
+  const chipsLast = look === "calendar";
+
+  const chipList = chips.map((chip) => (
+    <span key={chip.id} className={style.chip}>
+      {chip.label}
+      <button
+        type="button"
+        aria-label={`Remove ${chip.label}`}
+        onClick={() => onChange(chip.clear(filter))}
+        className="rounded-full hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        {look === "calendar" ? (
+          <span aria-hidden className="text-[14px] leading-none">
+            ×
+          </span>
+        ) : (
+          <MaterialSymbol name="close" size={15} />
+        )}
+      </button>
+    </span>
+  ));
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SearchBox value={filter.search ?? ""} onChange={(search) => onChange(search ? { ...filter, search } : without(filter, "search"))} />
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      <SearchBox
+        look={look}
+        value={filter.search ?? ""}
+        onChange={(search) => onChange(search ? { ...filter, search } : without(filter, "search"))}
+      />
 
-      {projects && <ProjectPill filter={filter} projects={projects} onChange={onChange} />}
+      {projects && <ProjectPill filter={filter} projects={projects} onChange={onChange} style={style} />}
 
-      {!filter.type && !filter.subtask && <TypePill filter={filter} onChange={onChange} />}
+      {!filter.type && !filter.subtask && <TypePill filter={filter} onChange={onChange} style={style} />}
 
-      {chips.map((chip) => (
-        <span key={chip.id} className={CHIP}>
-          {chip.label}
-          <button
-            type="button"
-            aria-label={`Remove ${chip.label}`}
-            onClick={() => onChange(chip.clear(filter))}
-            className="rounded-full hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            <MaterialSymbol name="close" size={15} />
-          </button>
-        </span>
-      ))}
+      {!chipsLast && chipList}
 
       <AssigneePill
         filter={filter}
@@ -229,14 +292,12 @@ export function WorkspaceFilterRow({
         currentUserId={currentUserId}
         onChange={onChange}
         active={assigned}
+        style={style}
       />
 
       <Popover open={moreOpen} onOpenChange={onMoreOpenChange}>
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-[13px] font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
+          <button type="button" className={style.more}>
             + More filters
           </button>
         </PopoverTrigger>
@@ -245,16 +306,18 @@ export function WorkspaceFilterRow({
         </PopoverContent>
       </Popover>
 
+      {chipsLast && chipList}
+
       {after}
 
-      <div className="flex-1" />
+      {look !== "calendar" && <div className="flex-1" />}
 
       {sort && onSort && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={PILL}>
               Sort: {SORT_TEXT[sort]}
-              <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} className="text-muted-foreground" />
+              <Caret size={style.caret} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -277,7 +340,15 @@ export function WorkspaceFilterRow({
 }
 
 /** Typing waits a moment before it asks, so one word is one request. */
-function SearchBox({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+function SearchBox({
+  value,
+  onChange,
+  look,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  look: FilterRowLook;
+}) {
   const [text, setText] = useState(value);
   const [seen, setSeen] = useState(value);
   // A chip's × or "Clear search" changes the value from outside.
@@ -290,6 +361,45 @@ function SearchBox({ value, onChange }: { value: string; onChange: (next: string
     const timer = setTimeout(() => onChange(text.trim()), 250);
     return () => clearTimeout(timer);
   }, [text, value, onChange]);
+
+  if (look !== "pill") {
+    const { width, padding } = LOOKS[look].search;
+    return (
+      <label className={cn("relative flex shrink-0 items-center", width)}>
+        <MaterialSymbol
+          name="search"
+          size={17}
+          className="pointer-events-none absolute left-2.5 text-muted-foreground"
+        />
+        <input
+          type="search"
+          value={text}
+          maxLength={MAX_ISSUE_SEARCH_LENGTH}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Search issues…"
+          aria-label="Search by title or key"
+          className={cn(
+            "h-8 w-full rounded-lg border border-border bg-surface-sunken text-[13px] text-foreground transition-colors placeholder:text-muted-foreground focus:border-brand focus:bg-surface focus:outline-none [&::-webkit-search-cancel-button]:hidden",
+            padding,
+            text && "pr-7",
+          )}
+        />
+        {text && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setText("");
+              onChange("");
+            }}
+            className="absolute right-2 flex text-muted-foreground hover:text-foreground"
+          >
+            <MaterialSymbol name="close" size={15} />
+          </button>
+        )}
+      </label>
+    );
+  }
 
   return (
     <label
@@ -330,18 +440,20 @@ function SearchBox({ value, onChange }: { value: string; onChange: (next: string
   );
 }
 
-function Caret() {
-  return <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} className="text-muted-foreground" />;
+function Caret({ size = 16 }: { size?: number }) {
+  return <MaterialSymbol name="arrow_drop_down" size={size} className="text-muted-foreground" />;
 }
 
 function ProjectPill({
   filter,
   projects,
   onChange,
+  style,
 }: {
   filter: IssueFilter;
   projects: ProjectOption[];
   onChange: (next: IssueFilter) => void;
+  style: LookStyle;
 }) {
   const chosen = new Set(filter.projectIds ?? []);
   const toggle = (id: string) => {
@@ -352,9 +464,9 @@ function ProjectPill({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={PILL}>
+        <button type="button" className={style.pill}>
           Project: {projectText(filter, projects)}
-          <Caret />
+          <Caret size={style.caret} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
@@ -379,13 +491,21 @@ function ProjectPill({
   );
 }
 
-function TypePill({ filter, onChange }: { filter: IssueFilter; onChange: (next: IssueFilter) => void }) {
+function TypePill({
+  filter,
+  onChange,
+  style,
+}: {
+  filter: IssueFilter;
+  onChange: (next: IssueFilter) => void;
+  style: LookStyle;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={PILL}>
+        <button type="button" className={style.pill}>
           Type
-          <Caret />
+          <Caret size={style.caret} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
@@ -419,12 +539,14 @@ function AssigneePill({
   currentUserId,
   onChange,
   active,
+  style,
 }: {
   filter: IssueFilter;
   people: PersonOption[];
   currentUserId: string;
   onChange: (next: IssueFilter) => void;
   active: boolean;
+  style: LookStyle;
 }) {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
@@ -435,7 +557,7 @@ function AssigneePill({
   const pick = (patch: IssueFilter) => onChange({ ...without(filter, "assigneeId", "unassigned"), ...patch });
 
   const trigger = active ? (
-    <span className={CHIP}>
+    <span className={style.chip}>
       <DropdownMenuTrigger className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
         Assignee: {assigneeText(filter, people, currentUserId)}
       </DropdownMenuTrigger>
@@ -450,9 +572,9 @@ function AssigneePill({
     </span>
   ) : (
     <DropdownMenuTrigger asChild>
-      <button type="button" className={PILL}>
+      <button type="button" className={style.pill}>
         Assignee
-        <Caret />
+        <Caret size={style.caret} />
       </button>
     </DropdownMenuTrigger>
   );

@@ -30,7 +30,7 @@ function ramp(percent: number): string {
 
 function Dash({ label }: { label: string }) {
   return (
-    <td className="text-center text-[13px] text-hint">
+    <td className="text-center text-[13px] text-[#9AA0A6] dark:text-hint">
       <span className="sr-only">{label}: nothing</span>
       <span aria-hidden>—</span>
     </td>
@@ -42,7 +42,7 @@ function SprintBadge({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "flex size-3.5 items-center justify-center rounded border border-border-strong bg-surface text-[9px] font-bold text-foreground-soft",
+        "flex size-3.5 items-center justify-center rounded border border-[#CBD5E1] bg-surface text-[9px] font-bold text-foreground-soft dark:border-border-strong",
         className,
       )}
     >
@@ -107,9 +107,9 @@ export function WorkloadGrid({
   const head = "px-1.5 text-center";
 
   return (
-    <section aria-labelledby="demand-by-week" className={cn(CARD, "px-6 pb-5 pt-[22px]")}>
+    <section aria-labelledby="demand-by-week" className={cn(CARD, "p-5")}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="demand-by-week" className="text-[17px] font-semibold text-foreground">
+        <h2 id="demand-by-week" className="text-[15px] font-semibold text-foreground">
           Demand by week
         </h2>
         <div className="flex flex-wrap items-center gap-4 text-[12px] text-muted-foreground">
@@ -162,7 +162,7 @@ export function WorkloadGrid({
               <th scope="col" className={head} title="Open work with no due date and no sprint">
                 Unscheduled
               </th>
-              <th scope="col" className="w-[84px] px-3 text-right">
+              <th scope="col" className="w-[72px] px-3 text-right">
                 Total
               </th>
             </tr>
@@ -211,7 +211,7 @@ export function WorkloadGrid({
             ))}
           </tbody>
           <tfoot>
-            <tr className="h-14 bg-surface-sunken text-[13px] font-bold text-foreground">
+            <tr className="h-11 bg-surface-sunken text-[13px] font-bold text-foreground">
               <th scope="row" className="sticky left-0 z-10 bg-surface-sunken px-3 text-left">
                 Total
               </th>
@@ -229,7 +229,7 @@ export function WorkloadGrid({
         </table>
       </div>
 
-      <p className="mt-4 text-[13px] text-muted-foreground">Demand by due date, not a plan.</p>
+      <p className="mt-3 text-[12px] text-muted-foreground">Demand by due date, not a plan.</p>
     </section>
   );
 }

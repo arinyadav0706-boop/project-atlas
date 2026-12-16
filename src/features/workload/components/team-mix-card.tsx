@@ -38,7 +38,10 @@ export function TeamMixCard({ rows }: { rows: WorkloadRowDto[] }) {
       <div className="mb-4 flex justify-center">
         <div className="relative size-[148px]">
           <svg viewBox="0 0 160 160" className="size-full -rotate-90" aria-hidden>
-            <circle cx="80" cy="80" r={R} fill="none" strokeWidth="24" className="stroke-surface-sunken" />
+            {/* Stitch draws no track; only an empty team needs the ring. */}
+            {arcs.length === 0 && (
+              <circle cx="80" cy="80" r={R} fill="none" strokeWidth="24" className="stroke-surface-sunken" />
+            )}
             {arcs.map((a) => (
               <circle
                 key={a.status}

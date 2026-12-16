@@ -18,6 +18,7 @@ export function SortableWidget({
   widget,
   data,
   editing,
+  canEdit,
   onEdit,
   currentUserId,
   now,
@@ -25,52 +26,69 @@ export function SortableWidget({
   widget: DashboardWidgetDto;
   data: WidgetDataDto | undefined;
   editing: boolean;
+  canEdit: boolean;
   onEdit: () => void;
   currentUserId: string;
   now: number;
 }) {
   const sortable = useSortable({ id: widget.id, disabled: !editing });
 
-  // The wrapper is the grid's direct child, so the column span belongs here;
-  // `display: contents` would drop the very box dnd-kit needs to transform.
+  // The wrapper is the grid's direct child, so the column span belongs here.
+  // It stays in its slot (dnd-kit measures it without transforms anyway) and
+  // the card inside moves, so Stitch 17b's dashed placeholder can mark the
+  // slot the carried card will land in.
   return (
     <div
       ref={sortable.setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(sortable.transform),
-        transition: sortable.transition,
-      }}
       className={cn("relative min-w-0", widgetSpanClass(widget.width), sortable.isDragging && "z-10")}
     >
-      <WidgetCard
-        widget={widget}
-        data={data}
-        editing={editing}
-        onEdit={onEdit}
-        currentUserId={currentUserId}
-        now={now}
-        // Stitch 17b: the card lifts and tilts while it is carried.
-        className={cn(
-          sortable.isDragging &&
-            "rotate-[1.5deg] border-2 border-solid border-accent shadow-pop",
-        )}
-        dragHandle={
-          editing ? (
-            <button
-              type="button"
-              aria-label={`Reorder ${widget.title}`}
-              {...sortable.attributes}
-              {...sortable.listeners}
-              className={cn(
-                "-ml-1 inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:cursor-grabbing",
-                sortable.isDragging ? "text-accent" : "text-hint hover:text-foreground",
-              )}
-            >
-              <MaterialSymbol name="drag_indicator" size={18} />
-            </button>
-          ) : null
-        }
-      />
+      {sortable.isDragging && (
+        <div
+          aria-hidden
+          className="absolute inset-0 rounded-[14px] border-[1.5px] border-dashed border-eagle bg-[rgba(39,110,202,0.06)]"
+        />
+      )}
+      <div
+        className="relative h-full"
+        style={{
+          transform: CSS.Transform.toString(sortable.transform),
+          transition: sortable.transition,
+        }}
+      >
+        <WidgetCard
+          widget={widget}
+          data={data}
+          editing={editing}
+          canEdit={canEdit}
+          onEdit={onEdit}
+          currentUserId={currentUserId}
+          now={now}
+          // Stitch 17b: the card lifts and tilts while it is carried.
+          className={cn(
+            sortable.isDragging &&
+              "translate-x-1 -translate-y-1.5 rotate-[1.5deg] border-2 border-solid border-eagle shadow-[0_16px_36px_rgba(11,13,18,0.14)]",
+          )}
+          dragHandle={
+            editing ? (
+              <button
+                type="button"
+                aria-label={`Reorder ${widget.title}`}
+                {...sortable.attributes}
+                {...sortable.listeners}
+                className={cn(
+                  // 18px in the row like Stitch's glyph; the 24px box is the hit area.
+                  "-m-[3px] inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:cursor-grabbing",
+                  sortable.isDragging
+                    ? "text-eagle"
+                    : "text-[#8C929C] hover:text-foreground dark:text-control-off",
+                )}
+              >
+                <MaterialSymbol name="drag_indicator" size={18} />
+              </button>
+            ) : null
+          }
+        />
+      </div>
     </div>
   );
 }

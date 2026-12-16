@@ -22,10 +22,12 @@ import { cn } from "@/shared/lib/utils";
 import { Bleed } from "@/shared/components/layout/app-frame";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import {
-  ChoiceMenu,
-  IssueFilterRow,
-  type FilterOptions,
-} from "@/features/issues/components/issue-filter-row";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import { IssueFilterRow, type FilterOptions } from "@/features/issues/components/issue-filter-row";
 import { IssueBulkBar } from "@/features/issues/components/issue-bulk-bar";
 import { CreateIssueDialog } from "@/features/issues/components/create-issue-dialog";
 import type { GroupState } from "@/features/issues/components/issue-group";
@@ -85,6 +87,55 @@ const GROUP_CHOICES: { value: BacklogGroupDto; short: string }[] = [
   { value: "NONE", short: "None" },
   { value: "EPIC", short: "Epic" },
 ];
+
+/** Stitch 08/08c's "Group: None ▾": plain words, a blue chip once grouped. */
+function GroupMenu({
+  value,
+  onChange,
+}: {
+  value: BacklogGroupDto;
+  onChange: (value: BacklogGroupDto) => void;
+}) {
+  const current = GROUP_CHOICES.find((c) => c.value === value);
+  const grouped = value !== "NONE";
+  return (
+    <div className="flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+      <span>Group:</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Group: ${current?.short ?? value}`}
+            className={cn(
+              "flex items-center gap-1 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              grouped
+                ? "bg-accent-tint px-2 py-0.5 font-semibold text-accent"
+                : "font-medium text-foreground hover:text-accent",
+            )}
+          >
+            <span>{current?.short ?? value}</span>
+            <MaterialSymbol
+              name="expand_more"
+              size={12}
+              className={grouped ? "text-brand" : "text-muted-foreground"}
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {GROUP_CHOICES.map((choice) => (
+            <DropdownMenuItem
+              key={choice.value}
+              onSelect={() => onChange(choice.value)}
+              className={cn(choice.value === value && "font-semibold")}
+            >
+              {choice.short}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
 
 const collisionDetection: CollisionDetection = (args) => {
   const pointer = pointerWithin(args);
@@ -521,29 +572,26 @@ export function SprintPlanningView({
           navigate({ ...query, filter: {} });
         }}
         epicPill
+        look="backlog"
         trailing={
-          <>
-            <ChoiceMenu
-              label="Group"
-              value={query.group}
-              choices={GROUP_CHOICES}
-              onChange={(group) => navigate({ ...query, group })}
-            />
+          <div className="flex items-center gap-3">
+            <GroupMenu value={query.group} onChange={(group) => navigate({ ...query, group })} />
             {canManage && (
               <button
                 type="button"
                 onClick={() => setDialog({ kind: "create" })}
-                className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                // Stitch's #2F7EDA words are 4.1:1 at 12px; they take the accent ink (UI-48).
+                className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand bg-surface px-3.5 text-xs font-semibold text-accent transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <MaterialSymbol name="add:opsz=24" size={16} />
+                <MaterialSymbol name="add:wght=600" size={14} />
                 Create sprint
               </button>
             )}
-          </>
+          </div>
         }
       />
 
-      <div className="flex flex-col gap-4 px-4 md:px-8" aria-busy={navigating}>
+      <div className="flex flex-col gap-4 px-4 md:px-6" aria-busy={navigating}>
         {!canWrite && (
           // The same line the Board shows a viewer (Stitch 07b).
           <div className="flex h-10 items-center gap-2.5 rounded-[10px] border border-border bg-surface px-4">
@@ -681,6 +729,7 @@ export function SprintPlanningView({
             sprintLabel="Move to sprint"
             noSprintLabel="Backlog"
             busy={bulkBusy}
+            look="backlog"
             onApply={(changes) => void applyBulk(changes)}
             onDelete={deleteBulk}
             onClear={() => setSelected(new Set())}

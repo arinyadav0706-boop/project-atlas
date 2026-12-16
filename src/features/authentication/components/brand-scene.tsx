@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Check, Clock3, TrendingUp } from "lucide-react";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 
 // The floating cards on the sign-in page (docs/05_UI/stitch/01-sign-in). A
@@ -18,12 +18,11 @@ const INK = "#16181D";
 const SOFT = "#555663";
 const NAVY = "#0B2545";
 
-// The design asks for frosted glass. Behind cards this opaque the blur can't be
-// seen, and it would be redrawn on every frame of the movement. The pale blue it
-// gives the cards is mixed into the colour instead.
 const GLASS: CSSProperties = {
   background:
-    "linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(234,248,255,0.92)",
+    "linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84)",
+  backdropFilter: "blur(22px) saturate(160%)",
+  WebkitBackdropFilter: "blur(22px) saturate(160%)",
   border: "1px solid rgba(255,255,255,0.7)",
   boxShadow:
     "inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14)",
@@ -35,19 +34,30 @@ const PILL = {
   draft: { background: "#FDF3E3", color: "#9A5B0B" },
 } as const;
 
+// Stitch varies each pill: weight, side padding, and a full or 4px radius.
+const WEIGHT = { medium: "font-medium", semibold: "font-semibold", bold: "font-bold" } as const;
+
 function Pill({
   tone,
   size = 9.5,
+  weight = "semibold",
+  x = 6,
+  y = 0.5,
+  square = false,
   children,
 }: {
   tone: keyof typeof PILL;
   size?: number;
+  weight?: keyof typeof WEIGHT;
+  x?: number;
+  y?: number;
+  square?: boolean;
   children: ReactNode;
 }) {
   return (
     <span
-      className="shrink-0 whitespace-nowrap rounded-full font-semibold"
-      style={{ ...text(size), ...pad(0.5, 6), ...PILL[tone] }}
+      className={cn("shrink-0 whitespace-nowrap", WEIGHT[weight], !square && "rounded-full")}
+      style={{ ...text(size), ...pad(y, x), ...PILL[tone], ...(square && { borderRadius: u(4) }) }}
     >
       {children}
     </span>
@@ -96,13 +106,34 @@ function Floating({
   );
 }
 
-function Face({ initials, background, color }: { initials: string; background: string; color: string }) {
+function Face({
+  initials,
+  background,
+  color,
+  size = 9,
+  border = 1,
+}: {
+  initials: string;
+  background: string;
+  color: string;
+  size?: number;
+  border?: number;
+}) {
   return (
     <span
-      className="flex items-center justify-center rounded-full border border-white font-semibold"
-      style={{ ...text(9), width: u(20), height: u(20), background, color }}
+      className="flex items-center justify-center rounded-full border-white font-bold"
+      style={{ ...text(size), width: u(20), height: u(20), borderWidth: border, background, color }}
     >
       {initials}
+    </span>
+  );
+}
+
+/** A Material icon at a design size, so it scales with the drawing. */
+function Icon({ name, px }: { name: MaterialSymbolName; px: number }) {
+  return (
+    <span className="flex shrink-0" style={{ width: u(px), height: u(px) }}>
+      <MaterialSymbol name={name} className="size-full" />
     </span>
   );
 }
@@ -116,12 +147,24 @@ function SprintCard() {
   ] as const;
   return (
     <div style={{ ...GLASS, ...pad(12, 12), borderRadius: u(24) }}>
-      <div className="flex items-center" style={{ gap: u(6), paddingBottom: u(6) }}>
-        <span className="rounded-full" style={{ width: u(8), height: u(8), background: BLUE }} />
-        <span className="whitespace-nowrap font-semibold tracking-tight" style={{ ...text(12), color: INK }}>
-          Sprint 24 — Release Momentum
+      <div className="flex items-center justify-between" style={{ gap: u(4), paddingBottom: u(6) }}>
+        <div className="flex min-w-0 items-center" style={{ gap: u(6) }}>
+          <span
+            className="shrink-0 rounded-full motion-safe:animate-pulse"
+            style={{ width: u(8), height: u(8), background: BLUE }}
+          />
+          <span className="truncate whitespace-nowrap font-semibold tracking-tight" style={{ ...text(12), color: INK }}>
+            Sprint 24 — Release Momentum
+          </span>
+          <Pill tone="good" weight="bold">
+            On track
+          </Pill>
+        </div>
+        <span className="flex shrink-0 -space-x-1.5">
+          <Face initials="AM" background="#D6E3FF" color="#0055AA" />
+          <Face initials="EK" background="#276ECA" color="#FFFFFF" />
+          <Face initials="+4" background="#D9E3F3" color="#424752" />
         </span>
-        <Pill tone="good">On track</Pill>
       </div>
 
       <div
@@ -137,10 +180,10 @@ function SprintCard() {
             <span className="block font-medium" style={{ ...text(9), color: SOFT }}>
               {tile.label}
             </span>
-            <span className="block font-semibold tabular-nums" style={{ ...text(11.5), color: INK }}>
+            <span className="block font-bold tabular-nums" style={{ ...text(11.5), color: INK, marginTop: u(2) }}>
               {tile.value}
             </span>
-            <Pill tone={tile.tone} size={8.5}>
+            <Pill tone={tile.tone} size={8.5} x={4} square>
               {tile.tag}
             </Pill>
           </div>
@@ -151,12 +194,14 @@ function SprintCard() {
         <div className="flex items-center justify-between">
           <span
             className="flex items-center font-semibold"
-            style={{ ...text(9.5), gap: u(4), color: SOFT }}
+            style={{ ...text(9.5), gap: u(4), color: "#424752" }}
           >
-            <TrendingUp style={{ width: u(12), height: u(12), color: BLUE }} />
+            <span style={{ color: BLUE }}>
+              <Icon name="trending_up" px={12} />
+            </span>
             Burn-up progression
           </span>
-          <Pill tone="info" size={8.5}>
+          <Pill tone="info" size={8.5} weight="bold" square>
             Target 52 pts
           </Pill>
         </div>
@@ -227,7 +272,7 @@ function TimesheetCard() {
             / 40h
           </span>
         </div>
-        <Pill tone="draft" size={10}>
+        <Pill tone="draft" size={10} weight="medium" x={8} y={2}>
           Draft
         </Pill>
       </div>
@@ -251,7 +296,7 @@ function TimesheetCard() {
                 >
                   <span
                     className="whitespace-nowrap rounded-full font-semibold text-white"
-                    style={{ ...text(10), ...pad(1, 8), background: NAVY }}
+                    style={{ ...text(10), lineHeight: 1, ...pad(2, 8), background: NAVY }}
                   >
                     3h 30m so far
                   </span>
@@ -324,7 +369,7 @@ export function BrandScene({ className }: { className?: string }) {
               className="flex items-center justify-center text-white"
               style={{ width: u(28), height: u(28), borderRadius: u(12), background: BLUE }}
             >
-              <Check style={{ width: u(16), height: u(16) }} />
+              <Icon name="check" px={16} />
             </span>
             <div>
               <span
@@ -335,7 +380,7 @@ export function BrandScene({ className }: { className?: string }) {
               </span>
               <span className="flex items-center" style={{ gap: u(6) }}>
                 <span
-                  className="font-semibold tabular-nums"
+                  className="font-bold tabular-nums"
                   style={{ ...text(17), lineHeight: 1, color: INK }}
                 >
                   18
@@ -351,7 +396,10 @@ export function BrandScene({ className }: { className?: string }) {
             className="flex items-center rounded-full"
             style={{ ...GLASS, ...pad(6, 14), gap: u(8) }}
           >
-            <span className="rounded-full" style={{ width: u(10), height: u(10), background: "#E8706E" }} />
+            <span
+              className="rounded-full motion-safe:animate-pulse"
+              style={{ width: u(10), height: u(10), background: "#E8706E" }}
+            />
             <span className="whitespace-nowrap font-semibold" style={{ ...text(11.5), color: INK }}>
               Needs attention · <span style={{ color: "#C2413F" }}>2 blocked</span>
             </span>
@@ -366,16 +414,21 @@ export function BrandScene({ className }: { className?: string }) {
           <TimesheetCard />
         </Floating>
 
-        <Floating left={226} top={396} width={240} tilt={-1} drift={-7} seconds={6.8} delay={1.2} front>
+        <Floating left={232} top={396} width={240} tilt={-1} drift={-7} seconds={6.8} delay={1.2} front>
           <div style={{ ...GLASS, ...pad(12, 12), borderRadius: u(24) }}>
             <div className="flex items-center justify-between" style={{ paddingBottom: u(6) }}>
               <span className="flex items-center" style={{ gap: u(6) }}>
-                <span className="font-mono font-semibold" style={{ ...text(9.5), color: BLUE }}>
+                <span
+                  className="rounded bg-[#EFF6FF] font-mono font-bold"
+                  style={{ ...text(9.5), ...pad(0, 6), color: BLUE }}
+                >
                   EAG-1423
                 </span>
-                <Pill tone="info">In progress</Pill>
+                <Pill tone="info" x={8}>
+                  In progress
+                </Pill>
               </span>
-              <Face initials="AM" background="#D6E3FF" color="#0055AA" />
+              <Face initials="AM" background="#D6E3FF" color="#0055AA" size={9.5} />
             </div>
             <span className="block font-semibold" style={{ ...text(11.5), color: INK }}>
               Fix login redirect
@@ -385,25 +438,30 @@ export function BrandScene({ className }: { className?: string }) {
               style={{ ...text(9.5), paddingTop: u(8), color: SOFT }}
             >
               <span className="flex items-center" style={{ gap: u(4) }}>
-                <Clock3 style={{ width: u(12), height: u(12) }} />
+                <Icon name="schedule" px={12} />
                 2h left
               </span>
-              <Pill tone="good">Sprint 24</Pill>
+              <Pill tone="good" square>
+                Sprint 24
+              </Pill>
             </div>
           </div>
         </Floating>
 
-        <Floating left={24} top={420} tilt={1.5} drift={6} seconds={9} delay={0.4}>
+        <Floating left={24} top={410} tilt={1.5} drift={6} seconds={9} delay={0.4}>
           <div
             className="flex items-center rounded-full"
             style={{ ...GLASS, gap: u(8), padding: `${u(6)} ${u(12)} ${u(6)} ${u(8)}` }}
           >
             <span className="flex -space-x-1.5">
-              <Face initials="EK" background="#276ECA" color="#FFFFFF" />
-              <Face initials="TS" background="#D6E3FF" color="#0055AA" />
-              <Face initials="+6" background="#D9E3F3" color="#424752" />
+              <Face initials="EK" background="#276ECA" color="#FFFFFF" size={9.5} border={2} />
+              <Face initials="TS" background="#D6E3FF" color="#0055AA" size={9.5} border={2} />
+              <Face initials="+6" background="#D9E3F3" color="#424752" size={9.5} border={2} />
             </span>
-            <span className="rounded-full" style={{ width: u(8), height: u(8), background: "#16794B" }} />
+            <span
+              className="rounded-full motion-safe:animate-pulse"
+              style={{ width: u(8), height: u(8), background: "#16794B" }}
+            />
             <span className="whitespace-nowrap font-semibold" style={{ ...text(11.5), color: INK }}>
               Platform team · 8
             </span>

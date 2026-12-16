@@ -88,7 +88,8 @@ export function velocityOption(
       // like a flat series of 34s.
       min: 0,
       axisLabel: { color: theme.muted, fontSize: 11 },
-      splitLine: { lineStyle: { color: theme.border } },
+      // Stitch draws gridlines a step lighter (#F1F3F5) than the baseline.
+      splitLine: { lineStyle: { color: fade(theme.border, 0.6) } },
     },
     tooltip: {
       trigger: "axis",
@@ -110,7 +111,7 @@ export function velocityOption(
         type: "bar",
         name: "Story points",
         data: sprints.map((s) => s.points),
-        itemStyle: { color: fill, borderRadius: [6, 6, 0, 0] },
+        itemStyle: { color: fill, borderRadius: [8, 8, 0, 0] },
         // Stated explicitly rather than left to ECharts' default, which derives
         // the hover fill by lifting the base colour — and silently yields no
         // fill at all if that colour will not parse. A bar must never be able
@@ -122,13 +123,15 @@ export function velocityOption(
             shadowColor: fade(theme.accent, 0.35),
           },
         },
-        barMaxWidth: 56,
+        barMaxWidth: 40,
         // Every bar carries its value, including a genuine zero — which is why
         // a 0-point sprint reads as "0" rather than an ambiguous sliver.
         label: {
           show: true,
           position: "top",
-          color: theme.foreground,
+          // Stitch writes earlier sprints' values in the soft ink (#2E3440)
+          // and only the latest in full black.
+          color: fade(theme.foreground, 0.85),
           fontSize: 12,
           fontWeight: 600,
           // A value sitting close to the average would otherwise be struck
@@ -138,15 +141,16 @@ export function velocityOption(
           borderRadius: 3,
           formatter: (params: { dataIndex: number; value: unknown }) =>
             params.dataIndex === last
-              ? `{tag|Latest}\n${String(params.value)}`
+              ? `{tag|Latest}\n{latest|${String(params.value)}}`
               : String(params.value),
           rich: {
+            latest: { color: theme.foreground, fontSize: 12, fontWeight: 600 },
             tag: {
-              color: theme.accent,
-              // Opaque: the dashed average line must not show through it.
-              backgroundColor: theme.surface,
-              borderColor: fade(theme.accent, 0.4),
-              borderWidth: 1,
+              // Stitch 16: a filled tint pill, the darker blue for the word.
+              // Opaque, so the dashed average line doesn't show through it.
+              color: theme.accentInk,
+              backgroundColor: theme.accentTint,
+              borderWidth: 0,
               borderRadius: 999,
               padding: [2, 6],
               fontSize: 10,

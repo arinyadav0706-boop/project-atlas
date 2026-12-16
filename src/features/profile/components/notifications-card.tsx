@@ -55,7 +55,7 @@ export function NotificationsCard({ profile }: { profile: ProfileDto }) {
     >
       <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="mb-0.5 text-sm font-medium text-foreground">
+          <div className="mb-0.5 text-sm font-medium leading-[21px] text-foreground">
             In-app notifications
           </div>
           <div id="notifications-note" className="text-[13px] text-muted-foreground">

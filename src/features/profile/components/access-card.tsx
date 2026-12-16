@@ -25,7 +25,7 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
       tone="violet"
       order={2}
       action={
-        <span className="rounded-full bg-border px-3 py-1 text-xs font-semibold text-chip-ink">
+        <span className="rounded-full bg-border px-3 py-1 text-xs font-semibold leading-[18px] text-chip-ink">
           {profile.orgRole === "ADMIN" ? "Organization admin" : "Member"}
         </span>
       }
@@ -40,12 +40,14 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
       ) : (
         <div className="overflow-hidden rounded-[10px] border border-border">
           <table className="w-full table-fixed text-left">
-            <thead className="bg-surface-sunken text-xs font-semibold uppercase text-muted-foreground">
+            <thead className="bg-surface-sunken text-xs font-semibold uppercase leading-[18px] text-muted-foreground">
               <tr className="h-10 border-b border-border">
                 <th scope="col" className="px-4 font-semibold">
                   Project
                 </th>
-                <th scope="col" className="w-[140px] px-4 font-semibold">
+                {/* Stitch's 140px column sits inside the row's 16px padding,
+                    so with our cell padding the column is 172px. */}
+                <th scope="col" className="w-[172px] px-4 font-semibold">
                   Role
                 </th>
               </tr>
@@ -78,7 +80,7 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
                   <td className="px-4">
                     <span
                       className={cn(
-                        "rounded-full px-2.5 py-[3px] text-xs font-semibold",
+                        "rounded-full px-2.5 py-[3px] text-xs font-semibold leading-[18px]",
                         ROLE_PILL[membership.role],
                       )}
                     >

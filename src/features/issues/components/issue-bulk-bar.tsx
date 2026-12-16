@@ -23,10 +23,28 @@ import type { FilterOptions } from "./issue-filter-row";
 
 // Stitch 06b's floating bar: the count, four fields, Delete and close. A field
 // applies the moment a value is picked (23_bulk_edit §5, project page); Delete
-// asks first (BR-15).
+// asks first (BR-15). The Backlog draws it as Stitch 08b does: a tighter pill
+// with a blue dot before the count and pill-shaped fields.
 
-const FIELD =
-  "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 data-[state=open]:bg-surface-sunken";
+type Look = "issues" | "backlog";
+
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const FIELD: Record<Look, string> = {
+  issues: `flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken ${FOCUS} disabled:opacity-50 data-[state=open]:bg-surface-sunken`,
+  backlog: `flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken ${FOCUS} disabled:opacity-50 data-[state=open]:bg-surface-sunken`,
+};
+const BAR: Record<Look, string> = {
+  issues: "gap-3 px-4",
+  backlog: "px-2",
+};
+const DELETE: Record<Look, string> = {
+  issues: "rounded-full px-2.5 text-danger-ink",
+  backlog: "rounded-full px-3.5 text-danger-text",
+};
+const CLOSE: Record<Look, string> = {
+  issues: "rounded-full p-1 text-muted-foreground",
+  backlog: "rounded-full px-3 py-1.5 text-[#8C919D] dark:text-muted-foreground",
+};
 
 function Divider() {
   return <span aria-hidden className="h-5 w-px shrink-0 bg-border" />;
@@ -44,6 +62,7 @@ export function IssueBulkBar({
   onApply,
   onDelete,
   onClear,
+  look = "issues",
 }: {
   count: number;
   options: Pick<FilterOptions, "statuses" | "members" | "sprints">;
@@ -55,6 +74,7 @@ export function IssueBulkBar({
   onApply: (changes: BulkEditChanges) => void;
   onDelete: () => Promise<void>;
   onClear: () => void;
+  look?: Look;
 }) {
   const [confirming, setConfirming] = useState(false);
   const openSprints = options.sprints.filter((s) => s.status !== "COMPLETED");
@@ -63,7 +83,7 @@ export function IssueBulkBar({
     switch (field) {
       case "status":
         return (
-          <Field label="Status" disabled={busy}>
+          <Field label="Status" disabled={busy} look={look}>
             {options.statuses.map((s) => (
               <DropdownMenuItem key={s.id} onSelect={() => onApply({ statusId: s.id })}>
                 <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
@@ -75,7 +95,7 @@ export function IssueBulkBar({
         );
       case "assignee":
         return (
-          <Field label="Assignee" disabled={busy}>
+          <Field label="Assignee" disabled={busy} look={look}>
             <div className="max-h-72 overflow-y-auto">
               <DropdownMenuItem onSelect={() => onApply({ assigneeId: null })} className="gap-2">
                 <span className="size-5 rounded-full border border-dashed border-control-off" />
@@ -99,7 +119,7 @@ export function IssueBulkBar({
         );
       case "priority":
         return (
-          <Field label="Priority" disabled={busy}>
+          <Field label="Priority" disabled={busy} look={look}>
             {PRIORITIES.map((p) => (
               <DropdownMenuItem key={p} onSelect={() => onApply({ priority: p })} className={cn("gap-1", PRIORITY_META[p].tone)}>
                 <MaterialSymbol name={PRIORITY_META[p].icon} size={16} />
@@ -110,7 +130,7 @@ export function IssueBulkBar({
         );
       case "sprint":
         return (
-          <Field label={sprintLabel} disabled={busy}>
+          <Field label={sprintLabel} disabled={busy} look={look}>
             <DropdownMenuItem onSelect={() => onApply({ sprintId: null })}>{noSprintLabel}</DropdownMenuItem>
             {openSprints.map((s) => (
               <DropdownMenuItem key={s.id} onSelect={() => onApply({ sprintId: s.id })}>
@@ -128,11 +148,21 @@ export function IssueBulkBar({
       <div
         role="toolbar"
         aria-label="Bulk actions"
-        className="sticky bottom-6 z-30 mx-auto mt-4 flex h-12 w-fit items-center gap-3 whitespace-nowrap rounded-full border border-border bg-surface px-4 shadow-[0_8px_24px_rgba(16,24,40,0.12)]"
+        className={cn(
+          "sticky bottom-6 z-30 mx-auto mt-4 flex h-12 w-fit items-center whitespace-nowrap rounded-full border border-border bg-surface shadow-[0_8px_24px_rgba(16,24,40,0.12)]",
+          BAR[look],
+        )}
       >
-        <span className="text-sm font-semibold text-foreground" aria-live="polite">
-          {count} selected
-        </span>
+        {look === "backlog" ? (
+          <span className="flex items-center px-4 text-[13px] font-semibold text-foreground" aria-live="polite">
+            <span aria-hidden className="mr-2 size-2 rounded-full bg-brand" />
+            {count} selected
+          </span>
+        ) : (
+          <span className="text-[14px] font-semibold leading-[21px] text-foreground" aria-live="polite">
+            {count} selected
+          </span>
+        )}
         {fields.map((field) => (
           <Fragment key={field}>
             <Divider />
@@ -144,7 +174,11 @@ export function IssueBulkBar({
           type="button"
           disabled={busy}
           onClick={() => setConfirming(true)}
-          className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-danger-ink transition-colors hover:bg-danger-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
+          className={cn(
+            "py-1.5 text-[13px] font-medium transition-colors hover:bg-danger-tint disabled:opacity-50",
+            FOCUS,
+            DELETE[look],
+          )}
         >
           Delete
         </button>
@@ -153,7 +187,11 @@ export function IssueBulkBar({
           type="button"
           onClick={onClear}
           aria-label="Clear selection"
-          className="flex items-center justify-center rounded p-1 text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className={cn(
+            "flex items-center justify-center transition-colors hover:bg-surface-sunken hover:text-foreground",
+            FOCUS,
+            CLOSE[look],
+          )}
         >
           <MaterialSymbol name="close:opsz=24" size={16} />
         </button>
@@ -193,19 +231,25 @@ export function IssueBulkBar({
 function Field({
   label,
   disabled,
+  look,
   children,
 }: {
   label: string;
   disabled: boolean;
+  look: Look;
   children: React.ReactNode;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" disabled={disabled} className={FIELD} aria-label={`Set ${label.toLowerCase()}`}>
+        <button type="button" disabled={disabled} className={FIELD[look]} aria-label={`Set ${label.toLowerCase()}`}>
           <span>{label}</span>
           <span className="text-muted-foreground">
-            <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+            {look === "backlog" ? (
+              <MaterialSymbol name="expand_more" size={14} />
+            ) : (
+              <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+            )}
           </span>
         </button>
       </DropdownMenuTrigger>

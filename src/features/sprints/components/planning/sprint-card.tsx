@@ -16,7 +16,8 @@ import type { SprintWithProgressDto } from "@/features/sprints/types/sprint.type
 // A Stitch 08 card's frame: the 56px header and the body under it. The sprint
 // cards, the backlog card and the closed history card all share it.
 
-export const CARD = "overflow-hidden rounded-[14px] border border-border bg-surface shadow-card";
+// No shadow: Stitch's `shadow-2xs` doesn't exist in the Tailwind it rendered with.
+export const CARD = "overflow-hidden rounded-[14px] border border-border bg-surface";
 
 const NUMBERS = new Intl.NumberFormat("en-US");
 
@@ -39,7 +40,7 @@ export function Chevron({
     >
       <MaterialSymbol
         name="expand_more:opsz=24"
-        size={18}
+        size={16}
         className={cn("transition-transform", !open && "-rotate-90")}
       />
     </button>
@@ -53,7 +54,7 @@ export function MoreButton({ label, children }: { label: string; children: React
         aria-label={label}
         className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken"
       >
-        <MaterialSymbol name="more_horiz:opsz=24" size={18} />
+        <MaterialSymbol name="more_horiz:opsz=24" size={16} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
         {children}
@@ -156,7 +157,7 @@ export function SprintCard({
               // Jira's rule: an empty sprint has nothing to start (07_sprint BR-14).
               disabled={totalIssues === 0}
               title={totalIssues === 0 ? `Drag issues into ${sprint.name} before starting` : undefined}
-              className="h-7 rounded-full bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-muted disabled:text-hint"
+              className="h-7 rounded-full bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-muted disabled:text-[#8C919D] dark:disabled:text-hint"
             >
               Start sprint
             </button>

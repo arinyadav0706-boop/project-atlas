@@ -2,14 +2,11 @@
 
 import { useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
   GitBranch,
   Loader2,
   Search,
 } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -163,7 +160,7 @@ export function DevelopmentViewAll({
                 <span>{TAB_LABEL[kind]}</span>
                 <span
                   className={cn(
-                    "rounded-full px-[7px] py-px text-[11px]",
+                    "rounded-full px-[7px] py-px text-[11px] leading-[16.5px]",
                     active
                       ? "bg-accent-tint font-semibold text-accent"
                       : "bg-muted font-medium text-muted-foreground",
@@ -179,9 +176,10 @@ export function DevelopmentViewAll({
         <div className="mb-2.5 flex items-center gap-3">
           <label className="relative w-60">
             <span className="sr-only">Search {noun}</span>
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
+            <MaterialSymbol
+              name="search"
+              size={16}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               type="search"
@@ -199,7 +197,7 @@ export function DevelopmentViewAll({
               onChange={(event) =>
                 void load({ ...query, repository: event.target.value, cursors: [null] })
               }
-              className="h-[34px] cursor-pointer appearance-none rounded-lg border border-border bg-background pl-3 pr-7 text-[13px] font-medium text-foreground-soft outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="h-[34px] min-w-[178px] cursor-pointer appearance-none rounded-lg border border-border bg-background pl-3 pr-7 text-[13px] font-medium text-foreground-soft outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <option value="">All repositories</option>
               {page.repositories.map((repository) => (
@@ -208,9 +206,10 @@ export function DevelopmentViewAll({
                 </option>
               ))}
             </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
+            <MaterialSymbol
+              name="expand_more"
+              size={16}
+              className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
           </label>
         </div>
@@ -287,7 +286,7 @@ export function DevelopmentViewAll({
                     void load({ ...query, cursors: query.cursors.slice(0, -1) })
                   }
                 >
-                  <ChevronLeft className="size-4" aria-hidden />
+                  <MaterialSymbol name="chevron_left" size={16} />
                 </PagerButton>
                 <span
                   aria-current="page"
@@ -316,7 +315,7 @@ export function DevelopmentViewAll({
                     void load({ ...query, cursors: [...query.cursors, page.nextCursor] })
                   }
                 >
-                  <ChevronRight className="size-4" aria-hidden />
+                  <MaterialSymbol name="chevron_right" size={16} />
                 </PagerButton>
               </nav>
             </div>
@@ -452,7 +451,7 @@ function Row({ link, issueKey }: { link: CodeLinkDto; issueKey: string }) {
           aria-label={`Open ${where} ${link.title} on the Git host`}
           className="flex items-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <ExternalLink className="size-[15px]" aria-hidden />
+          <MaterialSymbol name="open_in_new" size={15} />
         </a>
       </div>
     </div>

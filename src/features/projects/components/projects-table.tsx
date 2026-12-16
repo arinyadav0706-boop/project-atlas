@@ -195,7 +195,7 @@ function Row({
         )}
       </td>
       <td className="px-3 py-2 text-center">
-        <StarButton project={project} onStar={onStar} />
+        <StarButton project={project} onStar={onStar} placement="row" />
       </td>
       {/* A menu's clicks reach the row too, although it is drawn elsewhere. */}
       <td className="px-4 py-2 text-right" onClick={(event) => event.stopPropagation()}>

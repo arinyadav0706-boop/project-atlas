@@ -72,20 +72,21 @@ export function Sidebar({
         <Link
           href="/home"
           aria-label="EAGLES home"
-          className="mx-3 flex h-10 shrink-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="mx-[11.5px] flex h-10 shrink-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand shadow-sm">
-            <LogoMark className="w-6 text-white" />
+            <LogoMark className="w-[21px] text-white" />
           </span>
           <Label
             open={open}
-            className="text-base font-semibold tracking-tight text-foreground"
+            className="text-[15px] font-bold tracking-[-0.02em] text-foreground"
           >
             EAGLES
           </Label>
         </Link>
 
-        <ul className="mt-6 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-0.5">
+        {/* 11.5px each side of the 63px strip leaves Stitch's 40px tiles. */}
+        <ul className="mt-6 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-[11.5px]">
           {navItems({ isOrgAdmin, managesTeam }).map((item) => (
             <li key={item.href}>
               <RailLink
@@ -97,7 +98,7 @@ export function Sidebar({
           ))}
         </ul>
 
-        <div className="flex flex-col gap-3 px-3 pt-2">
+        <div className="flex flex-col gap-3 border-t border-border px-[11.5px] pt-2">
           {isOrgAdmin && (
             <RailLink
               item={ADMIN_ITEM}
@@ -109,13 +110,13 @@ export function Sidebar({
             href="/profile"
             aria-label={`Your profile, ${name}`}
             aria-current={isActivePath(pathname, "/profile") ? "page" : undefined}
-            className="flex h-10 items-center gap-3 rounded-xl px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="flex h-10 items-center gap-3 rounded-xl px-[3px] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <UserAvatar
               name={name}
               src={image}
               own
-              className="size-8 text-xs font-semibold"
+              className="size-[34px] text-xs font-semibold shadow-sm [&>*]:tracking-normal"
             />
             <Label open={open} className="min-w-0 flex-1">
               <span className="block truncate text-control font-medium text-foreground">
@@ -146,14 +147,14 @@ function RailLink({
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-xl px-[9px] text-sm font-medium transition-colors",
+        "flex h-10 items-center gap-3 rounded-xl px-2.5 text-[13.5px] transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
         active
-          ? "bg-accent-tint text-accent"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-accent-tint font-semibold text-accent"
+          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <MaterialSymbol name={active ? item.activeIcon : item.icon} size={22} />
+      <MaterialSymbol name={active ? item.activeIcon : item.icon} size={20} />
       <Label open={open}>{item.label}</Label>
     </Link>
   );

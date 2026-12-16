@@ -173,8 +173,8 @@ describe("breakdown slices", () => {
     expect(data).toMatchObject({
       kind: "breakdown",
       slices: [
-        { label: "To Do", count: 5 },
-        { label: "In Progress", count: 3 },
+        { label: "To do", count: 5 },
+        { label: "In progress", count: 3 },
       ],
       total: 8,
     });

@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import {
   DropdownMenu,
@@ -12,7 +13,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { initialsOf, stableTinted } from "@/shared/lib/stable-colour";
+import { initialsOf, stableColour, stableTint } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import {
   CHIP,
@@ -23,6 +24,7 @@ import {
   TYPE_META,
   TypeIcon,
   statusPillClass,
+  type IssueListLook,
 } from "./issue-list-parts";
 import { MAX_ISSUE_SEARCH_LENGTH, type IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
@@ -31,6 +33,20 @@ import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types
 // every value in force shows as its own blue chip with a ×, as 06c draws it;
 // the rarer facets live under "+ Filter". Group and Sort sit flush right,
 // passed in by the page (the Board, Stitch 07, offers different ones).
+//
+// Stitch draws this row three ways, and each page follows its own screen:
+// 06 (normal-weight pills, a filled caret, tinted mono faces), 07 (medium
+// pills, a thin chevron, solid faces, "Group:" outside its pill) and 08 (07's
+// pills on a sunken search, a bottom rule, one-letter faces).
+
+const Look = createContext<IssueListLook>("issues");
+
+/** Pills and carets per look; 06's are the defaults. */
+const PILL_LOOK: Record<IssueListLook, string> = {
+  issues: "",
+  board: "font-medium",
+  backlog: "gap-1.5 font-medium",
+};
 
 export interface FilterOptions {
   statuses: WorkflowStatusDto[];
@@ -60,6 +76,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
   onClear,
   trailing,
   epicPill = false,
+  look = "issues",
 }: {
   query: Q;
   options: FilterOptions;
@@ -71,6 +88,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
   trailing?: React.ReactNode;
   /** Epic as a pill after Priority instead of under + Filter (Stitch 08). */
   epicPill?: boolean;
+  look?: IssueListLook;
 }) {
   const { filter } = query;
   const setFilter = (patch: Partial<IssueFilter>) => {
@@ -98,304 +116,355 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
     Boolean(query.statusId);
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 md:px-8">
-      <div className="flex min-w-48 flex-1 basis-0 flex-wrap items-center gap-2 text-xs">
-        <label className="flex h-8 w-48 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-3 text-muted-foreground focus-within:border-eagle hover:border-outline-variant">
-          <MaterialSymbol name="search:opsz=24" size={16} />
-          <input
-            type="search"
-            value={search}
-            maxLength={MAX_ISSUE_SEARCH_LENGTH}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder="Search issues"
-            aria-label="Search issues"
-            className="w-full border-none bg-transparent p-0 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-        </label>
+    <Look.Provider value={look}>
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-3",
+          look === "backlog"
+            ? "border-b border-border px-4 py-3.5 md:px-6"
+            : look === "board"
+              ? "px-4 py-6 md:px-8"
+              : "px-4 py-4 md:px-8",
+        )}
+      >
+        <div className="flex min-w-48 flex-1 basis-0 flex-wrap items-center gap-2 text-xs">
+          <label
+            className={cn(
+              "flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border text-muted-foreground focus-within:border-eagle",
+              look === "issues" && "w-48 bg-surface px-3 hover:border-outline-variant",
+              look === "board" && "w-[200px] bg-surface px-2.5",
+              look === "backlog" && "w-[200px] bg-surface-sunken px-3",
+            )}
+          >
+            {look === "issues" ? (
+              <MaterialSymbol name="search:opsz=24" size={16} />
+            ) : look === "board" ? (
+              <MaterialSymbol name="search:wght=450" size={16} />
+            ) : (
+              <MaterialSymbol name="search" size={14} />
+            )}
+            <input
+              type="search"
+              value={search}
+              maxLength={MAX_ISSUE_SEARCH_LENGTH}
+              onChange={(event) => onSearch(event.target.value)}
+              placeholder="Search issues"
+              aria-label="Search issues"
+              className="w-full border-none bg-transparent p-0 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+          </label>
 
-        <Facet label="Type">
-          {ISSUE_TYPES.map((type) => (
-            <DropdownMenuItem key={type} onSelect={() => setFilter({ type, subtask: undefined })} className="gap-2">
-              <TypeIcon type={type} />
-              {TYPE_META[type].label}
-            </DropdownMenuItem>
-          ))}
-        </Facet>
-
-        {/* The Backlog has no status narrowing: its sections are sprints. */}
-        {options.statuses.length > 0 && (
-          <Facet label="Status">
-            {options.statuses.map((s) => (
-              <DropdownMenuItem key={s.id} onSelect={() => onChange({ ...query, statusId: s.id })}>
-                <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
-                  {s.name}
-                </span>
+          <Facet label="Type">
+            {ISSUE_TYPES.map((type) => (
+              <DropdownMenuItem key={type} onSelect={() => setFilter({ type, subtask: undefined })} className="gap-2">
+                <TypeIcon type={type} />
+                {TYPE_META[type].label}
               </DropdownMenuItem>
             ))}
           </Facet>
-        )}
 
-        <Facet
-          label="Assignee"
-          tight
-          extra={
-            <span className="flex items-center -space-x-1" aria-hidden>
-              {options.members.slice(0, 4).map((m) => (
-                <Face key={m.userId} name={m.name} className="size-4 text-[8px] font-bold ring-1 ring-surface" />
+          {/* The Backlog has no status narrowing: its sections are sprints. */}
+          {options.statuses.length > 0 && (
+            <Facet label="Status">
+              {options.statuses.map((s) => (
+                <DropdownMenuItem key={s.id} onSelect={() => onChange({ ...query, statusId: s.id })}>
+                  <span className={cn("rounded-[6px] px-2 py-0.5 text-xs font-medium", statusPillClass(s.color))}>
+                    {s.name}
+                  </span>
+                </DropdownMenuItem>
               ))}
-            </span>
-          }
-        >
-          <div className={MENU_LIST}>
-            <DropdownMenuItem onSelect={() => setFilter({ assigneeId: undefined, unassigned: true })} className="gap-2">
-              <span className="size-4 rounded-full border border-dashed border-control-off" />
-              Unassigned
-            </DropdownMenuItem>
-            {options.members.map((m) => (
-              <DropdownMenuItem
-                key={m.userId}
-                onSelect={() => setFilter({ assigneeId: m.userId, unassigned: undefined })}
-                className="gap-2"
-              >
-                <Face name={m.name} className="size-5 text-[9px] font-semibold" />
-                {m.name}
+            </Facet>
+          )}
+
+          <Facet
+            label="Assignee"
+            tight
+            extra={
+              <span className="flex items-center -space-x-1" aria-hidden>
+                {options.members.slice(0, 4).map((m) => (
+                  <Face
+                    key={m.userId}
+                    name={m.name}
+                    pile
+                    className={cn("size-4 text-[8px] font-bold", look === "issues" && "ring-1 ring-surface")}
+                  />
+                ))}
+              </span>
+            }
+          >
+            <div className={MENU_LIST}>
+              <DropdownMenuItem onSelect={() => setFilter({ assigneeId: undefined, unassigned: true })} className="gap-2">
+                <span className="size-4 rounded-full border border-dashed border-control-off" />
+                Unassigned
               </DropdownMenuItem>
-            ))}
-          </div>
-        </Facet>
-
-        <Facet label="Priority">
-          {PRIORITIES.map((p) => (
-            <DropdownMenuItem key={p} onSelect={() => setFilter({ priority: p })} className={cn("gap-1", PRIORITY_META[p].tone)}>
-              <MaterialSymbol name={PRIORITY_META[p].icon} size={16} />
-              {PRIORITY_META[p].label}
-            </DropdownMenuItem>
-          ))}
-        </Facet>
-
-        {epicPill && options.epics.length > 0 && (
-          <Facet label="Epic">
-            <div className={cn(MENU_LIST, "max-w-72")}>
-              {options.epics.map((e) => (
-                <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
-                  <span className="truncate">{e.title}</span>
+              {options.members.map((m) => (
+                <DropdownMenuItem
+                  key={m.userId}
+                  onSelect={() => setFilter({ assigneeId: m.userId, unassigned: undefined })}
+                  className="gap-2"
+                >
+                  <Face name={m.name} className="size-5 text-[9px] font-semibold" />
+                  {m.name}
                 </DropdownMenuItem>
               ))}
             </div>
           </Facet>
-        )}
 
-        {filter.type && (
-          <Chip label={`Type: ${TYPE_META[filter.type].label}`} onRemove={() => setFilter({ type: undefined })}>
-            <TypeIcon type={filter.type} size={15} />
-            {TYPE_META[filter.type].label}
-          </Chip>
-        )}
-        {filter.subtask && (
-          <Chip label="Subtasks filter" onRemove={() => setFilter({ subtask: undefined })}>
-            {filter.subtask === "only" ? "Only subtasks" : "No subtasks"}
-          </Chip>
-        )}
-        {status && (
-          <Chip label={`Status: ${status.name}`} onRemove={() => onChange({ ...query, statusId: undefined })}>
-            {status.name}
-          </Chip>
-        )}
-        {filter.status && (
-          <Chip label="Status category" onRemove={() => setFilter({ status: undefined })}>
-            {CATEGORY[filter.status]}
-          </Chip>
-        )}
-        {filter.openOnly && (
-          <Chip label="Open only" onRemove={() => setFilter({ openOnly: undefined })}>
-            Open
-          </Chip>
-        )}
-        {(assignee || filter.unassigned) && (
-          <Chip
-            label={`Assignee: ${assignee?.name ?? "Unassigned"}`}
-            onRemove={() => setFilter({ assigneeId: undefined, unassigned: undefined })}
-          >
-            {assignee ? (
-              <Face name={assignee.name} className="size-4 text-[9px] font-semibold ring-1 ring-surface" />
-            ) : (
-              <span className="size-4 rounded-full border border-dashed border-accent/60" />
-            )}
-            {assignee ? shortName(assignee.name) : "Unassigned"}
-          </Chip>
-        )}
-        {filter.priority && (
-          <Chip label={`Priority: ${PRIORITY_META[filter.priority].label}`} onRemove={() => setFilter({ priority: undefined })}>
-            <span className={PRIORITY_META[filter.priority].tone}>
-              <MaterialSymbol name={PRIORITY_META[filter.priority].icon} size={15} />
-            </span>
-            {PRIORITY_META[filter.priority].label}
-          </Chip>
-        )}
-        {(filter.labelIds ?? []).map((id) => (
-          <Chip key={id} label="Label" onRemove={() => toggleIn("labelIds", id)}>
-            {options.labels.find((l) => l.id === id)?.name ?? "Label"}
-          </Chip>
-        ))}
-        {(filter.componentIds ?? []).map((id) => (
-          <Chip key={id} label="Component" onRemove={() => toggleIn("componentIds", id)}>
-            {options.components.find((c) => c.id === id)?.name ?? "Component"}
-          </Chip>
-        ))}
-        {filter.epicId && (
-          <Chip label="Epic" onRemove={() => setFilter({ epicId: undefined })}>
-            {epic ? epic.title : "Epic"}
-          </Chip>
-        )}
-        {filter.sprintId && (
-          <Chip label="Sprint" onRemove={() => setFilter({ sprintId: undefined })}>
-            {sprint?.name ?? "Sprint"}
-          </Chip>
-        )}
-        {filter.blocked !== undefined && (
-          <Chip label="Blocked" onRemove={() => setFilter({ blocked: undefined })}>
-            {filter.blocked ? "Blocked" : "Not blocked"}
-          </Chip>
-        )}
-        {filter.due && (
-          <Chip label="Due" onRemove={() => setFilter({ due: undefined })}>
-            {DUE_LABEL[filter.due]}
-          </Chip>
-        )}
-        {(filter.dueFrom || filter.dueTo) && !filter.due && (
-          <Chip label="Due dates" onRemove={() => setFilter({ dueFrom: undefined, dueTo: undefined })}>
-            Due {filter.dueFrom ?? "…"} – {filter.dueTo ?? "…"}
-          </Chip>
-        )}
-        {filter.parentId && (
-          <Chip label="Parent" onRemove={() => setFilter({ parentId: undefined })}>
-            Subtasks of one issue
-          </Chip>
-        )}
-        {filter.hasEstimate !== undefined && (
-          <Chip label="Estimate" onRemove={() => setFilter({ hasEstimate: undefined })}>
-            {filter.hasEstimate ? "Estimated" : "No estimate"}
-          </Chip>
-        )}
-        {(filter.customFields?.length ?? 0) > 0 && (
-          <Chip label="Custom fields" onRemove={() => setFilter({ customFields: undefined })}>
-            {filter.customFields!.length} field {filter.customFields!.length === 1 ? "filter" : "filters"}
-          </Chip>
-        )}
+          <Facet label="Priority">
+            {PRIORITIES.map((p) => (
+              <DropdownMenuItem key={p} onSelect={() => setFilter({ priority: p })} className={cn("gap-1", PRIORITY_META[p].tone)}>
+                <MaterialSymbol name={PRIORITY_META[p].icon} size={16} />
+                {PRIORITY_META[p].label}
+              </DropdownMenuItem>
+            ))}
+          </Facet>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-outline-variant bg-surface px-2.5 text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <MaterialSymbol name="add:opsz=24" size={16} />
-              Filter
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48">
-            {options.labels.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Labels</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className={MENU_LIST}>
-                  {options.labels.map((l) => (
-                    <DropdownMenuCheckboxItem
-                      key={l.id}
-                      checked={(filter.labelIds ?? []).includes(l.id)}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={() => toggleIn("labelIds", l.id)}
-                    >
-                      {l.name}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            {!epicPill && options.epics.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Epic</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className={cn(MENU_LIST, "max-w-72")}>
-                  {options.epics.map((e) => (
-                    <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
-                      <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
-                      <span className="truncate">{e.title}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            {openSprints.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Sprint</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className={MENU_LIST}>
-                  {openSprints.map((s) => (
-                    <DropdownMenuItem key={s.id} onSelect={() => setFilter({ sprintId: s.id })}>
-                      {s.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            {options.components.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Component</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className={MENU_LIST}>
-                  {options.components.map((c) => (
-                    <DropdownMenuCheckboxItem
-                      key={c.id}
-                      checked={(filter.componentIds ?? []).includes(c.id)}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={() => toggleIn("componentIds", c.id)}
-                    >
-                      {c.name}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Blocked</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuItem onSelect={() => setFilter({ blocked: true })}>Blocked</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setFilter({ blocked: false })}>Not blocked</DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Due date</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {(Object.keys(DUE_LABEL) as (keyof typeof DUE_LABEL)[]).map((d) => (
-                  <DropdownMenuItem
-                    key={d}
-                    onSelect={() => setFilter({ due: d, dueFrom: undefined, dueTo: undefined })}
-                  >
-                    {DUE_LABEL[d]}
+          {epicPill && options.epics.length > 0 && (
+            <Facet label="Epic">
+              <div className={cn(MENU_LIST, "max-w-72")}>
+                {options.epics.map((e) => (
+                  <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
+                    <span className="truncate">{e.title}</span>
                   </DropdownMenuItem>
                 ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setFilter({ type: undefined, subtask: "exclude" })}>
-              Hide subtasks
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              </div>
+            </Facet>
+          )}
 
-        {narrowed && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="shrink-0 whitespace-nowrap rounded px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            Clear
-          </button>
-        )}
-      </div>
+          {filter.type && (
+            <Chip label={`Type: ${TYPE_META[filter.type].label}`} onRemove={() => setFilter({ type: undefined })}>
+              <TypeIcon type={filter.type} size={15} />
+              {TYPE_META[filter.type].label}
+            </Chip>
+          )}
+          {filter.subtask && (
+            <Chip label="Subtasks filter" onRemove={() => setFilter({ subtask: undefined })}>
+              {filter.subtask === "only" ? "Only subtasks" : "No subtasks"}
+            </Chip>
+          )}
+          {status && (
+            <Chip label={`Status: ${status.name}`} onRemove={() => onChange({ ...query, statusId: undefined })}>
+              {status.name}
+            </Chip>
+          )}
+          {filter.status && (
+            <Chip label="Status category" onRemove={() => setFilter({ status: undefined })}>
+              {CATEGORY[filter.status]}
+            </Chip>
+          )}
+          {filter.openOnly && (
+            <Chip label="Open only" onRemove={() => setFilter({ openOnly: undefined })}>
+              Open
+            </Chip>
+          )}
+          {(assignee || filter.unassigned) && (
+            <Chip
+              label={`Assignee: ${assignee?.name ?? "Unassigned"}`}
+              onRemove={() => setFilter({ assigneeId: undefined, unassigned: undefined })}
+            >
+              {assignee ? (
+                <Face name={assignee.name} className="size-4 text-[9px] font-semibold ring-1 ring-surface" />
+              ) : (
+                <span className="size-4 rounded-full border border-dashed border-accent/60" />
+              )}
+              {assignee ? shortName(assignee.name) : "Unassigned"}
+            </Chip>
+          )}
+          {filter.priority && (
+            <Chip label={`Priority: ${PRIORITY_META[filter.priority].label}`} onRemove={() => setFilter({ priority: undefined })}>
+              <span className={PRIORITY_META[filter.priority].tone}>
+                <MaterialSymbol name={PRIORITY_META[filter.priority].icon} size={15} />
+              </span>
+              {PRIORITY_META[filter.priority].label}
+            </Chip>
+          )}
+          {(filter.labelIds ?? []).map((id) => (
+            <Chip key={id} label="Label" onRemove={() => toggleIn("labelIds", id)}>
+              {options.labels.find((l) => l.id === id)?.name ?? "Label"}
+            </Chip>
+          ))}
+          {(filter.componentIds ?? []).map((id) => (
+            <Chip key={id} label="Component" onRemove={() => toggleIn("componentIds", id)}>
+              {options.components.find((c) => c.id === id)?.name ?? "Component"}
+            </Chip>
+          ))}
+          {filter.epicId && (
+            <Chip label="Epic" onRemove={() => setFilter({ epicId: undefined })}>
+              {epic ? epic.title : "Epic"}
+            </Chip>
+          )}
+          {filter.sprintId && (
+            <Chip label="Sprint" onRemove={() => setFilter({ sprintId: undefined })}>
+              {sprint?.name ?? "Sprint"}
+            </Chip>
+          )}
+          {filter.blocked !== undefined && (
+            <Chip label="Blocked" onRemove={() => setFilter({ blocked: undefined })}>
+              {filter.blocked ? "Blocked" : "Not blocked"}
+            </Chip>
+          )}
+          {filter.due && (
+            <Chip label="Due" onRemove={() => setFilter({ due: undefined })}>
+              {DUE_LABEL[filter.due]}
+            </Chip>
+          )}
+          {(filter.dueFrom || filter.dueTo) && !filter.due && (
+            <Chip label="Due dates" onRemove={() => setFilter({ dueFrom: undefined, dueTo: undefined })}>
+              Due {filter.dueFrom ?? "…"} – {filter.dueTo ?? "…"}
+            </Chip>
+          )}
+          {filter.parentId && (
+            <Chip label="Parent" onRemove={() => setFilter({ parentId: undefined })}>
+              Subtasks of one issue
+            </Chip>
+          )}
+          {filter.hasEstimate !== undefined && (
+            <Chip label="Estimate" onRemove={() => setFilter({ hasEstimate: undefined })}>
+              {filter.hasEstimate ? "Estimated" : "No estimate"}
+            </Chip>
+          )}
+          {(filter.customFields?.length ?? 0) > 0 && (
+            <Chip label="Custom fields" onRemove={() => setFilter({ customFields: undefined })}>
+              {filter.customFields!.length} field {filter.customFields!.length === 1 ? "filter" : "filters"}
+            </Chip>
+          )}
 
-      <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-foreground-soft">
-        {trailing}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  "flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed bg-surface text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  look === "issues" &&
+                    "border-outline-variant px-2.5 hover:border-muted-foreground hover:text-foreground",
+                  look === "board" &&
+                    "border-[#C6D1D7] px-3 font-medium hover:border-brand hover:text-accent dark:border-outline-variant",
+                  look === "backlog" &&
+                    "gap-1.5 border-outline-variant px-3 font-medium hover:bg-surface-sunken hover:text-foreground",
+                )}
+              >
+                {look === "issues" ? (
+                  <MaterialSymbol name="add:opsz=24" size={16} />
+                ) : look === "board" ? (
+                  <MaterialSymbol name="add:wght=450" size={14} />
+                ) : (
+                  <MaterialSymbol name="add:wght=600" size={12} />
+                )}
+                Filter
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+              {options.labels.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>Labels</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className={MENU_LIST}>
+                    {options.labels.map((l) => (
+                      <DropdownMenuCheckboxItem
+                        key={l.id}
+                        checked={(filter.labelIds ?? []).includes(l.id)}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={() => toggleIn("labelIds", l.id)}
+                      >
+                        {l.name}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {!epicPill && options.epics.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>Epic</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className={cn(MENU_LIST, "max-w-72")}>
+                    {options.epics.map((e) => (
+                      <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
+                        <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
+                        <span className="truncate">{e.title}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {openSprints.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>Sprint</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className={MENU_LIST}>
+                    {openSprints.map((s) => (
+                      <DropdownMenuItem key={s.id} onSelect={() => setFilter({ sprintId: s.id })}>
+                        {s.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {options.components.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>Component</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className={MENU_LIST}>
+                    {options.components.map((c) => (
+                      <DropdownMenuCheckboxItem
+                        key={c.id}
+                        checked={(filter.componentIds ?? []).includes(c.id)}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={() => toggleIn("componentIds", c.id)}
+                      >
+                        {c.name}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>Blocked</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuItem onSelect={() => setFilter({ blocked: true })}>Blocked</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setFilter({ blocked: false })}>Not blocked</DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>Due date</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {(Object.keys(DUE_LABEL) as (keyof typeof DUE_LABEL)[]).map((d) => (
+                    <DropdownMenuItem
+                      key={d}
+                      onSelect={() => setFilter({ due: d, dueFrom: undefined, dueTo: undefined })}
+                    >
+                      {DUE_LABEL[d]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setFilter({ type: undefined, subtask: "exclude" })}>
+                Hide subtasks
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {narrowed && (
+            <button
+              type="button"
+              onClick={onClear}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                look === "backlog" ? "h-8 px-2.5" : look === "board" ? "h-8 px-2" : "px-2",
+              )}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        <div
+          className={cn(
+            "flex shrink-0 items-center whitespace-nowrap text-xs text-foreground-soft",
+            look === "issues" ? "gap-2" : "gap-3",
+          )}
+        >
+          {trailing}
+        </div>
       </div>
-    </div>
+    </Look.Provider>
   );
 }
 
@@ -415,15 +484,10 @@ export function ChoiceMenu<T extends string>({
   onChange: (value: T) => void;
 }) {
   const current = choices.find((c) => c.value === value);
-  return (
+  const look = useContext(Look);
+  const menu = (trigger: React.ReactNode) => (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(PILL, "px-2.5")}>
-          <span className="text-muted-foreground">{label}:</span>
-          <span className="font-medium">{current?.short ?? value}</span>
-          <Caret />
-        </button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {choices.map((choice) => (
           <DropdownMenuItem
@@ -437,6 +501,32 @@ export function ChoiceMenu<T extends string>({
       </DropdownMenuContent>
     </DropdownMenu>
   );
+  // Stitch 07 writes "Group:" beside the pill, and the pill holds the value.
+  if (look !== "issues") {
+    return (
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <span>{label}:</span>
+        {menu(
+          <button
+            type="button"
+            // The label sits outside the pill, so the button carries it for screen readers.
+            aria-label={`${label}: ${current?.short ?? value}`}
+            className={cn(PILL, "px-2.5 font-medium text-foreground")}
+          >
+            <span>{current?.short ?? value}</span>
+            <Caret />
+          </button>,
+        )}
+      </div>
+    );
+  }
+  return menu(
+    <button type="button" className={cn(PILL, "px-2.5")}>
+      <span className="text-muted-foreground">{label}:</span>
+      <span className="font-medium">{current?.short ?? value}</span>
+      <Caret />
+    </button>,
+  );
 }
 
 const CATEGORY = { TODO: "To do", IN_PROGRESS: "In progress", IN_REVIEW: "In review", DONE: "Done" } as const;
@@ -448,23 +538,36 @@ function shortName(name: string): string {
 }
 
 function Caret() {
+  const look = useContext(Look);
   return (
     <span className="text-muted-foreground">
-      <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+      {look === "issues" ? (
+        <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+      ) : look === "board" ? (
+        <MaterialSymbol name="expand_more:wght=450" size={14} />
+      ) : (
+        <MaterialSymbol name="expand_more" size={12} />
+      )}
     </span>
   );
 }
 
-function Face({ name, className }: { name: string; className: string }) {
+/**
+ * A person's initials on their colour. 06 draws a tint with mono ink; 07 and
+ * 08 a solid ground with white letters, and 08's facepile only the first.
+ */
+function Face({ name, className, pile = false }: { name: string; className: string; pile?: boolean }) {
+  const look = useContext(Look);
+  const initials = initialsOf(name);
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-mono",
-        stableTinted(name),
+        "flex shrink-0 items-center justify-center rounded-full",
+        look === "issues" ? cn("font-mono", stableTint(name)) : cn(stableColour(name), "text-white"),
         className,
       )}
     >
-      {initialsOf(name)}
+      {pile && look === "backlog" ? [...initials][0] : initials}
     </span>
   );
 }
@@ -480,10 +583,18 @@ function Facet({
   tight?: boolean;
   children: React.ReactNode;
 }) {
+  const look = useContext(Look);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(PILL, tight && "gap-1.5 px-2.5")}>
+        <button
+          type="button"
+          className={cn(
+            PILL,
+            PILL_LOOK[look],
+            tight && (look === "issues" ? "gap-1.5 px-2.5" : look === "board" ? "gap-1.5 pl-3 pr-2.5" : "gap-2"),
+          )}
+        >
           <span>{label}</span>
           {extra}
           <Caret />
@@ -503,6 +614,23 @@ function Chip({
   onRemove: () => void;
   children: React.ReactNode;
 }) {
+  const look = useContext(Look);
+  if (look === "board") {
+    // Stitch 07's chip: even padding, a paler line, and a bold "×" in a 16px disc.
+    return (
+      <span className={cn(CHIP, "gap-1.5 border-[#D0E2FB] px-3 dark:border-accent/30")}>
+        {children}
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${label}`}
+          className="flex size-4 items-center justify-center rounded-full text-xs font-bold hover:bg-accent-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          ×
+        </button>
+      </span>
+    );
+  }
   return (
     <span className={CHIP}>
       {children}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
+import { DateField } from "@/features/timeline/components/date-field";
 import type { DragPayload } from "@/features/calendar/hooks/use-day-drag";
 import type { CalendarEventDto } from "@/features/calendar/types/calendar.types";
 
@@ -56,7 +57,7 @@ export function UnscheduledPanel({
   return (
     <aside
       aria-labelledby="unscheduled-heading"
-      className="rounded-[14px] border border-border bg-surface p-4 shadow-card"
+      className="rounded-[14px] border border-border bg-surface p-4"
     >
       <div className="mb-1 flex items-center gap-2">
         <h2 id="unscheduled-heading" className="text-[15px] font-semibold text-foreground">
@@ -145,8 +146,10 @@ function PanelRow({
   return (
     <li
       className={cn(
-        "border-b border-border-subtle pb-2 last:border-b-0",
-        dragging && "opacity-40",
+        // Stitch 15: a 56px row, title on top and the field at the foot.
+        "flex min-h-14 flex-col justify-between border-b border-border-subtle pb-2",
+        // Stitch 15c: the row being dragged stays as a dashed, faded outline.
+        dragging && "rounded-lg opacity-40 outline-dashed outline-1 outline-offset-2 outline-[#9AA0A6]",
       )}
     >
       <div
@@ -160,7 +163,8 @@ function PanelRow({
         title={`${item.key} · ${item.title}`}
       >
         {canEdit && (
-          <MaterialSymbol name="drag_indicator" size={16} className="text-muted-foreground" />
+          // Stitch's #9AA0A6 is 2.6:1; the outline grey that passes (UI-48).
+          <MaterialSymbol name="drag_indicator" size={16} className="text-star-empty" />
         )}
         <TypeIcon type={item.type} size={16} />
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.key}</span>
@@ -174,16 +178,17 @@ function PanelRow({
       )}
 
       {canEdit && (
-        <div className="mt-1.5 pl-[22px]">
-          <input
-            type="date"
+        <div className="pl-[22px]">
+          <DateField
+            tight
             value={day}
             min={item.startDate ?? undefined}
-            onChange={(e) => pick(e.target.value)}
-            aria-label={`Due date for ${item.key}`}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `due-error-${item.id}` : undefined}
-            className="h-8 w-full rounded-full border border-border bg-surface-sunken px-3 text-[11px] text-foreground focus:border-accent focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            onChange={pick}
+            placeholder="Due date"
+            icon="calendar_today"
+            label={`Due date for ${item.key}`}
+            invalid={Boolean(error)}
+            describedBy={error ? `due-error-${item.id}` : undefined}
           />
           {error && (
             <p id={`due-error-${item.id}`} role="alert" className="mt-1 text-[11px] text-danger-ink">

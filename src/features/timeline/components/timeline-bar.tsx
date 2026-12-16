@@ -7,6 +7,7 @@ import {
   barBox,
   daysBetween,
   DRAG_THRESHOLD_PX,
+  PX_PER_DAY,
   resolveDrag,
   type Axis,
   type DragMode,
@@ -29,18 +30,25 @@ import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 // the decision made on release is always about the gesture that actually
 // happened.
 
-// Stitch 14: solid by status, Done a quiet green tint (its rail row is struck
-// through), an epic's own dates a violet wash, a roll-up dashed with a lock.
+// Stitch 14: solid by status, Done a 40% green wash, an epic's own dates a
+// violet wash, a roll-up dashed with a lock. Stitch's flat bars (`shadow-xs`
+// draws nothing in its Tailwind), so none here either.
+//
+// To do keeps the darker grey under a white label: Stitch's #ADB5BD fails with
+// white words, and which way to fix that is still open. In Progress sits on
+// the solid blue for the same reason; In Review's #7950F2 passes, so it stays.
 const STATUS_FILL: Record<string, string> = {
-  TODO: "bg-muted-foreground dark:bg-neutral text-white shadow-card",
-  IN_PROGRESS: "bg-solid-blue text-white shadow-card",
-  IN_REVIEW: "bg-solid-violet text-white shadow-card",
-  DONE: "border border-solid-green bg-cat-green-tint text-cat-green-ink",
+  TODO: "bg-muted-foreground dark:bg-neutral text-white",
+  IN_PROGRESS: "bg-solid-blue text-white",
+  IN_REVIEW: "bg-cat-violet text-white",
+  DONE: "border border-cat-green bg-cat-green/40 text-cat-green-ink",
 };
 const EPIC_FILL =
-  "border-[1.5px] border-solid-violet bg-[color-mix(in_srgb,hsl(var(--solid-violet))_30%,transparent)] text-cat-violet-ink font-semibold";
+  "border-[1.5px] border-cat-violet bg-cat-violet/35 text-[#5F3DC4] dark:text-cat-violet-ink font-semibold";
 const ROLLUP_FILL =
-  "border-2 border-dashed border-solid-violet bg-cat-violet-tint text-cat-violet-ink font-semibold";
+  "border-2 border-dashed border-cat-violet bg-cat-violet-tint/45 text-cat-violet font-semibold";
+/** A one-day bar with no start: an empty grey pill, its key beside it. */
+const DUE_ONLY_FILL = "rounded-full border border-neutral bg-[#CED4DA] dark:bg-muted";
 
 /** A bar narrower than its key plus padding shows the key just outside it. */
 const keyFits = (key: string, width: number) => width >= key.length * 7 + 18;
@@ -48,6 +56,21 @@ const keyFits = (key: string, width: number) => width >= key.length * 7 + 18;
 const TITLE_INSIDE_PX = 110;
 
 const DUE_LABEL = { month: "short", day: "numeric", timeZone: "UTC" } as const;
+const dayText = (d: Date) => d.toLocaleDateString("en", DUE_LABEL);
+
+/** Stitch's grips: white on a solid bar, grey on a washed one. */
+function Grip({ dark, faint }: { dark: boolean; faint?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "h-3 w-1 shrink-0 rounded-[2px]",
+        dark ? "bg-[rgba(95,102,114,0.45)]" : "bg-white/65",
+        faint && "opacity-50",
+      )}
+    />
+  );
+}
 
 export function TimelineBar({
   row,
@@ -56,6 +79,8 @@ export function TimelineBar({
   canEdit,
   onCommit,
   onSelect,
+  onPreview,
+  liveConflict,
   today,
 }: {
   row: TimelineRowDto;
@@ -67,10 +92,15 @@ export function TimelineBar({
   /** Days to shift each edge. Called once, on release. */
   onCommit: (row: TimelineRowDto, startShift: number, endShift: number) => void;
   onSelect: (row: TimelineRowDto) => void;
+  /** The preview dates while dragging, so arrows and counts can follow; null on release. */
+  onPreview: (rowId: string, span: Span | null) => void;
+  /** Why the preview dates clash with a link (Stitch 14e), or null. */
+  liveConflict: string | null;
 }) {
   // Live offsets during a drag, in days. Kept local so the whole chart does not
-  // re-render on every pointer move — only this bar does. This is the PAINT
-  // copy; the ref below is the record of record.
+  // re-render on every pointer move — only this bar does; the chart hears only
+  // when the dates change. This is the PAINT copy; the ref below is the record
+  // of record.
   const [preview, setPreview] = useState<DragShift | null>(null);
   const drag = useRef<{
     mode: DragMode;
@@ -106,11 +136,16 @@ export function TimelineBar({
       // Below the threshold this is still a click in progress — hands shake,
       // and a 2px tremor must not turn a click into a no-op drag.
       if (!state.moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return;
+      const next = resolveDrag(state.mode, dx, axis.pxPerDay, daysBetween(span.start, span.end));
+      const changed =
+        !state.moved || next.start !== state.shift.start || next.end !== state.shift.end;
       state.moved = true;
-      state.shift = resolveDrag(state.mode, dx, axis.pxPerDay, daysBetween(span.start, span.end));
-      setPreview(state.shift);
+      state.shift = next;
+      if (!changed) return;
+      setPreview(next);
+      onPreview(row.id, shifted(span, next));
     },
-    [axis.pxPerDay, span],
+    [axis.pxPerDay, span, onPreview, row.id],
   );
 
   const endGesture = useCallback(
@@ -119,11 +154,12 @@ export function TimelineBar({
       if (!state) return null;
       drag.current = null;
       setPreview(null);
+      if (state.moved) onPreview(row.id, null);
       const el = e.currentTarget as HTMLElement;
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       return state;
     },
-    [],
+    [onPreview, row.id],
   );
 
   const onPointerUp = useCallback(
@@ -154,16 +190,17 @@ export function TimelineBar({
     [endGesture],
   );
 
-  const shown: Span = preview
-    ? {
-        start: new Date(span.start.getTime() + preview.start * 86_400_000),
-        end: new Date(span.end.getTime() + preview.end * 86_400_000),
-      }
-    : span;
+  const shown: Span = preview ? shifted(span, preview) : span;
   const box = barBox(axis, shown);
+  const home = barBox(axis, span);
 
   const epic = row.type === "EPIC";
-  const inside = row.rolledUp ? box.width >= 60 : keyFits(row.key, box.width);
+  const done = row.status === "DONE";
+  // BR-3: a due date and no start. Stitch draws it as an empty pill.
+  const dueOnly = row.startDate === null && !row.rolledUp && !epic;
+  // Stitch 14c's Month labels are a size down.
+  const compact = axis.pxPerDay <= PX_PER_DAY.MONTH;
+  const inside = dueOnly ? false : row.rolledUp ? box.width >= 60 : keyFits(row.key, box.width);
   const label = row.rolledUp
     ? `${row.title} (Roll-up)`
     : epic || box.width >= TITLE_INSIDE_PX
@@ -171,14 +208,34 @@ export function TimelineBar({
       : row.key;
   // Late is about the stored plan, not a drag preview, and never about work
   // that is finished or a span the chart computed.
-  const overdue =
-    !row.rolledUp && row.status !== "DONE" && span.end.getTime() < today.getTime();
+  const overdue = !row.rolledUp && !done && span.end.getTime() < today.getTime();
   // What sits to the right of the bar: the key when it does not fit inside,
-  // then the overdue note.
-  const besideX = box.left + box.width + 6;
+  // then the overdue note (Stitch: the key 6px out, the note 8px).
+  const besideX = box.left + box.width + (inside ? 8 : 6);
+  const washed = row.rolledUp || epic || done;
+  const days = daysBetween(shown.start, shown.end) + 1;
 
   return (
     <>
+      {preview && (
+        <>
+          {/* Stitch 14b: the dragged row shows its day columns, and a dashed
+              outline stays where the bar started. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-[5]"
+            style={{
+              backgroundImage: `repeating-linear-gradient(to right, rgba(95,102,114,0.14) 0px, rgba(95,102,114,0.14) 1px, transparent 1px, transparent ${axis.pxPerDay}px)`,
+            }}
+          />
+          <div
+            aria-hidden
+            style={{ left: home.left, width: home.width }}
+            className="pointer-events-none absolute top-2 z-10 h-6 rounded-md border border-dashed border-[#9AA0A6]"
+          />
+        </>
+      )}
+
       <div
         role="button"
         tabIndex={0}
@@ -195,19 +252,28 @@ export function TimelineBar({
         }}
         style={{ left: box.left, width: box.width }}
         className={cn(
-          "group/bar absolute top-2 z-10 flex h-6 items-center justify-between gap-1 rounded-md px-2 text-[11px] font-medium transition-shadow",
+          "group/bar absolute top-2 z-10 flex h-6 items-center justify-between font-mono text-[11px] font-medium",
+          box.width < 60 ? "px-1" : "px-2",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-          row.rolledUp
-            ? ROLLUP_FILL
-            : epic
-              ? EPIC_FILL
-              : (STATUS_FILL[row.status] ?? STATUS_FILL.TODO),
+          dueOnly
+            ? DUE_ONLY_FILL
+            : cn(
+                "rounded-md",
+                row.rolledUp
+                  ? ROLLUP_FILL
+                  : epic
+                    ? EPIC_FILL
+                    : (STATUS_FILL[row.status] ?? STATUS_FILL.TODO),
+              ),
+          compact && "text-[10px]",
+          done && "text-[10px] font-bold",
           draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-          preview && "z-20 shadow-pop ring-1 ring-accent",
+          preview &&
+            "z-20 cursor-grabbing shadow-[0_8px_24px_rgba(16,24,40,0.16)] outline outline-2 outline-brand",
         )}
         title={`${row.key} · ${row.title}`}
       >
-        {/* Resize handles, on EVERY draggable bar.
+        {/* Resize hit areas, on EVERY draggable bar.
 
             These used to be gated behind `width > 28`, which read as a sensible
             guard and was in fact a bug: a one-day bar was 14px at Week and 12px
@@ -216,9 +282,9 @@ export function TimelineBar({
             floor in `barBox` (MIN_BAR_PX) now guarantees the room, so the gate
             is gone rather than merely lowered.
 
-            A 2px grip shows on hover; the 8px hit area spills just outside the
-            bar, because at these sizes an edge you must hit exactly is an edge
-            you miss. */}
+            The 8px hit area spills just outside the bar, because at these sizes
+            an edge you must hit exactly is an edge you miss. The grips drawn
+            inside are Stitch's, always visible. */}
         {draggable && (
           <>
             <span
@@ -226,40 +292,78 @@ export function TimelineBar({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}
-              className="absolute -left-1 top-0 flex h-full w-2 cursor-ew-resize items-center justify-center"
+              className="absolute -left-1 top-0 z-[1] h-full w-2 cursor-ew-resize"
               aria-hidden
-            >
-              <span className="h-3 w-0.5 rounded-full bg-current opacity-0 transition-opacity group-hover/bar:opacity-60" />
-            </span>
+            />
             <span
               onPointerDown={onPointerDown("end")}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}
-              className="absolute -right-1 top-0 flex h-full w-2 cursor-ew-resize items-center justify-center"
+              className="absolute -right-1 top-0 z-[1] h-full w-2 cursor-ew-resize"
               aria-hidden
-            >
-              <span className="h-3 w-0.5 rounded-full bg-current opacity-0 transition-opacity group-hover/bar:opacity-60" />
-            </span>
+            />
           </>
         )}
-        {inside && (
-          <span className="min-w-0 truncate">
-            {row.rolledUp ? (
-              label
-            ) : (
-              <>
-                <span className="font-mono">{row.key}</span>
-                {label !== row.key && ` ${row.title}`}
-              </>
-            )}
-          </span>
+        {row.rolledUp ? (
+          <>
+            <span className="flex min-w-0 items-center gap-1">
+              {canEdit && <Grip dark faint />}
+              {inside && <span className="min-w-0 truncate font-sans">{label}</span>}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {inside && <MaterialSymbol name="lock" size={14} />}
+              {canEdit && <Grip dark faint />}
+            </span>
+          </>
+        ) : dueOnly ? null : (
+          <>
+            {canEdit && <Grip dark={washed} />}
+            {inside && <span className="min-w-0 truncate px-1">{label}</span>}
+            {canEdit && <Grip dark={washed} />}
+          </>
         )}
-        {row.blockedBy > 0 && box.width > 140 && (
-          <span className="shrink-0 rounded bg-black/20 px-1 text-[10px]">blocked</span>
-        )}
-        {row.rolledUp && inside && <MaterialSymbol name="lock" size={14} className="shrink-0" />}
       </div>
+
+      {preview && (
+        // Stitch 14b's date tip above the bar; 14e's two-line version beside
+        // it when the new dates clash with a link.
+        <div
+          aria-hidden
+          style={
+            liveConflict
+              ? { left: Math.max(box.left + box.width, home.left + home.width) + 24, top: -8 }
+              : { left: box.left + box.width / 2, top: -22 }
+          }
+          className={cn(
+            "pointer-events-none absolute z-30 whitespace-nowrap rounded-[12px] bg-[#16181D] text-white",
+            liveConflict
+              ? "flex flex-col gap-1 px-3 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.24)]"
+              : "-translate-x-1/2 px-2.5 py-1 text-[12px] font-medium",
+          )}
+        >
+          {liveConflict ? (
+            <>
+              <span className="flex items-center justify-between gap-4 text-[12px] font-semibold leading-tight">
+                <span>
+                  {dayText(shown.start)} → {dayText(shown.end)}
+                </span>
+                <span className="font-normal text-[#9AA0A6]">
+                  {days} {days === 1 ? "day" : "days"}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px] leading-tight text-[#E9ECEF]">
+                <MaterialSymbol name="warning" size={14} className="text-danger" />
+                {liveConflict}
+              </span>
+            </>
+          ) : (
+            <>
+              {dayText(shown.start)} → {dayText(shown.end)} · {days} {days === 1 ? "day" : "days"}
+            </>
+          )}
+        </div>
+      )}
 
       {(!inside || overdue) && (
         <div
@@ -271,11 +375,18 @@ export function TimelineBar({
           {overdue && (
             <span className="flex items-center gap-1 font-semibold text-danger-ink">
               <span className="h-1.5 w-1.5 rounded-full bg-danger-ink motion-safe:animate-pulse" />
-              Overdue ({span.end.toLocaleDateString("en", DUE_LABEL)})
+              Overdue ({dayText(span.end)})
             </span>
           )}
         </div>
       )}
     </>
   );
+}
+
+function shifted(span: Span, shift: DragShift): Span {
+  return {
+    start: new Date(span.start.getTime() + shift.start * 86_400_000),
+    end: new Date(span.end.getTime() + shift.end * 86_400_000),
+  };
 }

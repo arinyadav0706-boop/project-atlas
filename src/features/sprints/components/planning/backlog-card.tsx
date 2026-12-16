@@ -3,7 +3,7 @@
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import type { SprintWithProgressDto } from "@/features/sprints/types/sprint.types";
-import { CARD, Chevron } from "./sprint-card";
+import { CARD } from "./sprint-card";
 import { sprintRange } from "./sprint-dates";
 
 // The Backlog card's frame (Stitch 08), the 08c epic group header, and the
@@ -89,15 +89,31 @@ export function CompletedSprints({
 }) {
   return (
     <section aria-label="Completed sprints" className={CARD}>
-      <div className="flex h-12 items-center justify-between px-4">
-        <div className="flex items-center gap-3">
-          <Chevron open={open} onToggle={onToggle} label="completed sprints" />
-          <h2 className="text-sm font-semibold text-foreground">Completed sprints</h2>
+      {/* Stitch 08: the whole closed card is the toggle, with a chevron at each end. */}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-label={`${open ? "Collapse" : "Expand"} completed sprints (${NUMBERS.format(sprints.length)})`}
+        className="flex h-12 w-full items-center justify-between px-4 text-left transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      >
+        <span className="flex items-center gap-3">
+          <MaterialSymbol
+            name="expand_more:opsz=24"
+            size={16}
+            className={cn("text-muted-foreground transition-transform", !open && "-rotate-90")}
+          />
+          <span className="text-sm font-semibold text-foreground">Completed sprints</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {NUMBERS.format(sprints.length)}
           </span>
-        </div>
-      </div>
+        </span>
+        <MaterialSymbol
+          name="chevron_right"
+          size={16}
+          className={cn("text-[#8C919D] transition-transform dark:text-muted-foreground", open && "rotate-90")}
+        />
+      </button>
       {open && (
         <ul className="border-t border-border">
           {sprints.map((s) => (

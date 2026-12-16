@@ -91,11 +91,17 @@ export function WorkspaceHeader({
           </button>
         )}
         {dirty && view?.canEdit && (
-          <Button variant="gradient" className="h-9 rounded-full px-5" loading={saving} onClick={onSave}>
+          <Button
+            variant="gradient"
+            className="h-9 rounded-full bg-action-stitch-diagonal px-5 font-semibold shadow-[0_1px_3px_rgba(37,105,201,0.25)]"
+            loading={saving}
+            onClick={onSave}
+          >
             Save
           </Button>
         )}
-        {view?.canEdit && (
+        {/* Stitch 13 swaps the ⋯ for Save while there are changes to save. */}
+        {view?.canEdit && !dirty && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -103,7 +109,7 @@ export function WorkspaceHeader({
                 aria-label="View options"
                 className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <MaterialSymbol name="more_horiz:opsz=24" size={20} />
+                <MaterialSymbol name="more_horiz" size={20} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -132,11 +138,11 @@ export function CountLine({
   loading: boolean;
 }) {
   if (total === null) {
-    return <div className="mx-0.5 mb-3.5 mt-2.5 h-4 text-xs text-muted-foreground">{loading ? "Loading…" : ""}</div>;
+    return <div className="mx-0.5 mb-3.5 mt-2.5 h-[18px] text-xs leading-[18px] text-muted-foreground">{loading ? "Loading…" : ""}</div>;
   }
   const count = `${NUMBER.format(total)}${capped ? "+" : ""} ${total === 1 && !capped ? "issue" : "issues"}`;
   return (
-    <div className="mx-0.5 mb-3.5 mt-2.5 text-xs tabular-nums text-muted-foreground" aria-live="polite">
+    <div className="mx-0.5 mb-3.5 mt-2.5 text-xs leading-[18px] tabular-nums text-muted-foreground" aria-live="polite">
       {count}
       {total > 0 && ` · ${projects} ${projects === 1 ? "project" : "projects"}`}
     </div>
@@ -169,7 +175,7 @@ export function TableFooter({
   onPageSize: (size: number) => void;
 }) {
   const nav =
-    "h-[30px] rounded-md border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-outline-variant";
+    "h-[30px] rounded-md border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-[#C6D1D7] dark:disabled:text-outline-variant";
   return (
     <nav
       aria-label="Pagination"
@@ -188,7 +194,7 @@ export function TableFooter({
               className="flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <span>Rows: {pageSize} / page</span>
-              <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+              <MaterialSymbol name="arrow_drop_down" size={16} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -246,14 +252,14 @@ export function EmptyResult({
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
       <div className="mb-4 flex size-[60px] items-center justify-center rounded-full bg-accent-tint">
-        <MaterialSymbol name="search" size={30} className="text-eagle" />
+        <MaterialSymbol name="search" size={30} className="text-brand" />
       </div>
       <h2 className="mb-2 text-base font-semibold leading-[22px] text-foreground">{title}</h2>
       <p className="mb-6 max-w-[420px] text-[13px] leading-5 text-muted-foreground">{body}</p>
       {!noProjects && (search || narrowed) && (
         <div className="flex items-center justify-center gap-3">
           {search && (
-            <button type="button" onClick={onClearSearch} className={OUTLINE_PILL}>
+            <button type="button" onClick={onClearSearch} className={cn(OUTLINE_PILL, "px-[18px]")}>
               Clear search
             </button>
           )}
@@ -281,11 +287,11 @@ export function Notice({
   return (
     <div
       role="status"
-      className="mb-4 flex items-center justify-between gap-3 rounded-[10px] border border-[color-mix(in_srgb,hsl(var(--warning))_45%,transparent)] bg-warning-tint px-4 py-3"
+      className="mb-4 flex items-center justify-between gap-3 rounded-[10px] border border-[#FFD8A8] bg-warning-tint px-4 py-3 dark:border-[color-mix(in_srgb,hsl(var(--warning))_45%,transparent)]"
     >
       <div className="flex items-center gap-2.5">
         <MaterialSymbol name="warning" size={20} className="shrink-0 text-warning-ink" />
-        <div className="text-[13px] leading-[18px] text-warning-ink">
+        <div className="text-[13px] leading-[18px] text-[#7F4000] dark:text-warning-ink">
           <span className="font-semibold">{title}</span> {children}
         </div>
       </div>

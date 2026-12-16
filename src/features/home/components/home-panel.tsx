@@ -85,12 +85,15 @@ export function CountPill({ tone, children }: { tone: keyof typeof PILL; childre
   );
 }
 
+// Stitch 02's icon colours where they reach 3:1 on their tint; orange, green
+// and cyan don't, so they take the -ink shade (UI-48). The pink tile's ground
+// is Stitch's #FFF0F0.
 const TILE = {
-  blue: "bg-cat-blue-tint text-cat-blue-ink",
+  blue: "bg-cat-blue-tint text-cat-blue",
   orange: "bg-cat-orange-tint text-cat-orange-ink",
-  violet: "bg-cat-violet-tint text-cat-violet-ink",
+  violet: "bg-cat-violet-tint text-cat-violet",
   green: "bg-cat-green-tint text-cat-green-ink",
-  pink: "bg-cat-pink-tint text-cat-pink-ink",
+  pink: "bg-[#FFF0F0] text-cat-pink dark:bg-cat-pink-tint",
   cyan: "bg-cat-cyan-tint text-cat-cyan-ink",
 } as const;
 

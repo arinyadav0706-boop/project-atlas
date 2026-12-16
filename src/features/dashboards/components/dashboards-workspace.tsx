@@ -266,7 +266,7 @@ export function DashboardsWorkspace({
           )}
 
           {editing && dashboard && canEdit && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-dashed border-border-strong bg-surface px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-dashed border-[#C9CDD3] bg-surface px-4 py-3 dark:border-border-strong">
               <p className="text-[13px] text-muted-foreground">
                 Drag a card by its grip to reorder. Changes save as you make them.
               </p>
@@ -339,6 +339,7 @@ export function DashboardsWorkspace({
                       widget={widget}
                       data={data[widget.id]}
                       editing={editing}
+                      canEdit={canEdit}
                       onEdit={() => setWidgetDialog({ open: true, widget })}
                       currentUserId={currentUserId}
                       now={loadedAt}
@@ -454,7 +455,7 @@ function Header({
           {editing && (
             <Button
               variant="gradient"
-              className="ml-2 rounded-full font-semibold"
+              className="ml-2 rounded-full font-semibold shadow-none"
               disabled={addDisabled}
               title={addDisabled ? `A dashboard holds at most ${MAX_WIDGETS} cards.` : undefined}
               onClick={onAdd}
@@ -464,7 +465,7 @@ function Header({
           )}
         </div>
       ) : (
-        <span className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+        <span className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
           <MaterialSymbol name="lock" size={16} />
           View only
         </span>
@@ -484,27 +485,32 @@ function EmptyCard({
   action: { label: string; onClick: () => void } | null;
 }) {
   return (
-    <div className="flex h-[420px] flex-col items-center justify-center rounded-[14px] border border-border bg-surface p-8 text-center shadow-card">
+    <div className="flex h-[420px] flex-col items-center justify-center rounded-[14px] border border-border bg-surface p-8 text-center shadow-[0_1px_2px_rgba(11,13,18,0.03)]">
+      {/* Stitch 17e's hexes in light; dark mode mixes the same hues down. */}
       <svg width="164" height="104" viewBox="0 0 164 104" fill="none" aria-hidden className="mb-5">
-        <rect x="8" y="20" width="64" height="52" rx="10" className="fill-cat-blue-tint stroke-[color-mix(in_srgb,hsl(var(--solid-blue))_30%,transparent)]" strokeWidth="1.5" />
-        <rect x="18" y="32" width="16" height="16" rx="4" className="fill-solid-blue" fillOpacity="0.2" />
-        <rect x="40" y="35" width="20" height="10" rx="3" className="fill-solid-blue" fillOpacity="0.45" />
-        <rect x="18" y="56" width="42" height="5" rx="2.5" className="fill-solid-blue" fillOpacity="0.3" />
-        <rect x="92" y="14" width="64" height="52" rx="10" className="fill-cat-violet-tint stroke-[color-mix(in_srgb,hsl(var(--solid-violet))_30%,transparent)]" strokeWidth="1.5" />
-        <rect x="102" y="26" width="44" height="6" rx="3" className="fill-solid-violet" fillOpacity="0.3" />
-        <rect x="102" y="38" width="34" height="6" rx="3" className="fill-solid-violet" fillOpacity="0.2" />
-        <rect x="102" y="50" width="40" height="6" rx="3" className="fill-solid-violet" fillOpacity="0.2" />
-        <rect x="46" y="36" width="72" height="56" rx="10" className="fill-cat-orange-tint stroke-[color-mix(in_srgb,hsl(var(--solid-orange))_30%,transparent)]" strokeWidth="1.5" />
-        <rect x="58" y="48" width="24" height="5" rx="2.5" className="fill-solid-orange" fillOpacity="0.35" />
-        <rect x="58" y="60" width="48" height="7" rx="3.5" className="fill-solid-orange" fillOpacity="0.5" />
-        <rect x="58" y="73" width="32" height="7" rx="3.5" className="fill-solid-orange" fillOpacity="0.25" />
+        <rect x="8" y="20" width="64" height="52" rx="10" className="fill-cat-blue-tint stroke-[#BFD9F9] dark:stroke-[color-mix(in_srgb,hsl(var(--cat-blue))_30%,transparent)]" strokeWidth="1.5" />
+        <rect x="18" y="32" width="16" height="16" rx="4" className="fill-cat-blue" fillOpacity="0.2" />
+        <rect x="40" y="35" width="20" height="10" rx="3" className="fill-cat-blue" fillOpacity="0.45" />
+        <rect x="18" y="56" width="42" height="5" rx="2.5" className="fill-[#BFD9F9] dark:fill-[color-mix(in_srgb,hsl(var(--cat-blue))_30%,transparent)]" />
+        <rect x="92" y="14" width="64" height="52" rx="10" className="fill-[#F1EDFB] stroke-[#D8CCF8] dark:fill-cat-violet-tint dark:stroke-[color-mix(in_srgb,hsl(var(--cat-violet))_30%,transparent)]" strokeWidth="1.5" />
+        <rect x="102" y="26" width="44" height="6" rx="3" className="fill-cat-violet" fillOpacity="0.3" />
+        <rect x="102" y="38" width="34" height="6" rx="3" className="fill-cat-violet" fillOpacity="0.2" />
+        <rect x="102" y="50" width="40" height="6" rx="3" className="fill-cat-violet" fillOpacity="0.2" />
+        <rect x="46" y="36" width="72" height="56" rx="10" className="fill-[#FFF4EC] stroke-[#FFD8BF] dark:fill-cat-orange-tint dark:stroke-[color-mix(in_srgb,hsl(var(--cat-orange))_30%,transparent)]" strokeWidth="1.5" />
+        <rect x="58" y="48" width="24" height="5" rx="2.5" className="fill-cat-orange" fillOpacity="0.35" />
+        <rect x="58" y="60" width="48" height="7" rx="3.5" className="fill-cat-orange" fillOpacity="0.5" />
+        <rect x="58" y="73" width="32" height="7" rx="3.5" className="fill-cat-orange" fillOpacity="0.25" />
       </svg>
       <h2 className="mb-2 text-[18px] font-semibold text-foreground">{title}</h2>
-      <p className={cn("max-w-[340px] text-[14px] leading-relaxed text-muted-foreground", action && "mb-6")}>
+      <p className={cn("max-w-[340px] text-[14px] leading-normal text-muted-foreground", action && "mb-6")}>
         {body}
       </p>
       {action && (
-        <Button variant="gradient" className="rounded-full px-5 font-semibold" onClick={action.onClick}>
+        <Button
+          variant="gradient"
+          className="h-auto rounded-full px-5 py-2.5 font-semibold leading-normal shadow-[0_1px_2px_rgba(37,105,201,0.25)]"
+          onClick={action.onClick}
+        >
           {action.label}
         </Button>
       )}

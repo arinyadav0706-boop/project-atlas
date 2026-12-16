@@ -515,7 +515,7 @@ export function BoardView({
     const sameLane = dragFrom?.lane === lane;
     const blocked = dragFrom && sameLane ? blockedMove(dragFrom.statusId, status.id) : null;
     return (
-      <div key={key} className={cn(COLUMN_BOX, !inLane && "h-full")}>
+      <div key={key} className={COLUMN_BOX}>
         <BoardColumn
           droppableId={`${COLUMN_DROP_PREFIX}${key}`}
           label={inLane ? `${status.name} column, ${laneLabel(lane)}` : `${status.name} column`}
@@ -535,6 +535,7 @@ export function BoardView({
           // Where a drop lands: before the card under the cursor, or last.
           dropBefore={overCard}
           hideEpic={board.group === "EPIC"}
+          tall={empty && !inLane}
           thisYear={thisYear}
         />
       </div>
@@ -545,6 +546,7 @@ export function BoardView({
   return (
     <Bleed className={cn(navigating && "opacity-80 transition-opacity")}>
       <IssueFilterRow
+        look="board"
         query={query}
         options={options}
         search={search}
@@ -574,8 +576,8 @@ export function BoardView({
 
       {!canWrite && (
         // Stitch 07b.
-        <div className="mx-4 mb-4 flex h-10 shrink-0 items-center gap-2.5 rounded-[10px] border border-border bg-surface px-4 md:mx-8">
-          <MaterialSymbol name="visibility:opsz=24" size={18} className="text-muted-foreground" />
+        <div className="mx-4 mb-5 flex h-10 shrink-0 items-center gap-2.5 rounded-[10px] border border-border bg-surface px-4 md:mx-8">
+          <MaterialSymbol name="visibility:wght=450" size={18} className="text-muted-foreground" />
           <span className="truncate text-[13px] text-foreground-soft">
             You have view access to {projectName}. Ask a project lead to make changes.
           </span>
@@ -610,10 +612,12 @@ export function BoardView({
         }}
       >
         <Workspace
-          className={cn("relative", grouped ? "overflow-auto" : "overflow-x-auto overflow-y-hidden")}
+          className="relative overflow-auto"
         >
           {!grouped ? (
-            <div className="flex h-full min-h-0 gap-4 px-4 pb-4 md:px-8">
+            // Wells hug their cards (Stitch 07) while each column's drop
+            // target stretches to the row, so the row is at least the board.
+            <div className="flex min-h-full gap-4 px-4 pb-4 md:px-8">
               {statuses.map((status) => column(PLAIN, status, false))}
             </div>
           ) : (
@@ -663,11 +667,11 @@ export function BoardView({
           )}
 
           {empty && (
-            // Stitch 07c, over the empty columns.
-            <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center">
+            // Stitch 07c, centred over the 480px empty wells.
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[480px] flex-col items-center justify-center p-6 text-center">
               <div className="pointer-events-auto flex flex-col items-center">
                 <div className="mb-4 flex size-24 items-center justify-center rounded-2xl bg-accent-tint text-accent">
-                  <MaterialSymbol name="view_kanban:opsz=24" size={40} />
+                  <MaterialSymbol name="view_kanban:wght=450" size={40} />
                 </div>
                 <h3 className="mb-1.5 text-lg font-semibold text-foreground">No issues on this board</h3>
                 <p className="mb-6 text-sm text-muted-foreground">
@@ -694,7 +698,7 @@ export function BoardView({
                       onClick={() => setCreateIn(statuses[0]?.id ?? null)}
                       className="inline-flex h-9 items-center gap-1.5 rounded-full bg-eagle px-4 text-[13px] font-semibold text-white shadow-card transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
-                      <MaterialSymbol name="add:opsz=24" size={16} />
+                      <MaterialSymbol name="add:wght=450" size={16} />
                       Create issue
                     </button>
                   )}

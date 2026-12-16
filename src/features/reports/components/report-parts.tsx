@@ -77,12 +77,12 @@ export function ReportEmpty({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center p-4 text-center">
       <span className={cn("flex size-14 items-center justify-center rounded-2xl", TILE[tone])}>
         <MaterialSymbol name={icon} size={28} />
       </span>
-      <p className="mt-4 text-[15px] font-semibold text-foreground">{title}</p>
-      <p className="mt-1 max-w-[420px] text-[13px] text-muted-foreground">{children}</p>
+      <p className="mt-3 text-[14px] font-semibold text-foreground">{title}</p>
+      <p className="mt-1 max-w-[320px] text-[12px] leading-[1.45] text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -187,7 +187,7 @@ export function KpiStrip({
             : `avg In Progress → Done · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
         </span>
       </Kpi>
-      <Kpi icon="task_alt:opsz=24" tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
+      <Kpi icon="task_alt:fill=1,opsz=24" tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
         <span className={SUB}>
           of {open.total.toLocaleString("en-US")} · {open.done.toLocaleString("en-US")} done
         </span>
@@ -196,7 +196,7 @@ export function KpiStrip({
   );
 }
 
-const RING = 2 * Math.PI * 76;
+const RING = 2 * Math.PI * 68;
 
 /** A single number is not a chart (ADR-0036): an SVG ring around a stat. */
 export function CycleTimeCard({ data, className }: { data: CycleTimeData; className?: string }) {
@@ -213,33 +213,46 @@ export function CycleTimeCard({ data, className }: { data: CycleTimeData; classN
       }
     >
       <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
-        <div className="relative size-[176px]">
-          <svg viewBox="0 0 176 176" className="size-full" aria-hidden>
-            <circle
-              cx="88"
-              cy="88"
-              r="76"
-              fill="none"
-              strokeWidth="12"
-              className={empty ? "stroke-muted" : "stroke-cat-orange"}
-              strokeDasharray={RING}
-            />
+        <div className="relative mb-4 size-[160px]">
+          <svg viewBox="0 0 160 160" className="size-full" aria-hidden>
+            {empty ? (
+              <circle cx="80" cy="80" r="68" fill="none" strokeWidth="12" className="stroke-border" />
+            ) : (
+              <>
+                {/* Stitch's tinted track under the full arc. */}
+                <circle cx="80" cy="80" r="68" fill="none" strokeWidth="12" className="stroke-cat-orange/[0.14]" />
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="68"
+                  fill="none"
+                  strokeWidth="12"
+                  className="stroke-cat-orange"
+                  strokeDasharray={RING}
+                />
+              </>
+            )}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[44px] font-semibold leading-none text-foreground tabular-nums">
+            <span
+              className={cn(
+                "text-[36px] font-semibold leading-[1.05] tabular-nums",
+                empty ? "text-muted-foreground" : "text-foreground",
+              )}
+            >
               {empty ? "—" : data.averageDays}
             </span>
             {!empty && (
-              <span className="mt-1 text-sm text-muted-foreground">
+              <span className="text-[13px] font-medium text-muted-foreground">
                 {data.averageDays === 1 ? "day" : "days"}
               </span>
             )}
           </div>
         </div>
-        <p className="mt-5 text-[15px] font-medium text-foreground">
+        <p className="text-[13px] font-medium text-foreground">
           {empty ? "Not enough data" : "Average In Progress → Done"}
         </p>
-        <p className="mt-1 text-[13px] text-muted-foreground">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           {empty
             ? `No issues reached Done in the last ${data.windowDays} days.`
             : `based on ${data.sampleSize} ${data.sampleSize === 1 ? "issue" : "issues"} done in the last ${data.windowDays} days`}

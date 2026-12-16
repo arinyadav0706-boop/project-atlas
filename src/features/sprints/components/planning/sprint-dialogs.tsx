@@ -41,13 +41,46 @@ const INPUT =
   "h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-eagle focus:outline-none";
 const TEXTAREA =
   "h-[72px] w-full resize-none rounded-lg border border-border bg-surface p-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-eagle focus:outline-none";
+// Stitch pins the dialog 120px from the top rather than centring it.
 const SHELL =
-  "flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[560px] flex-col overflow-y-auto rounded-2xl border-0 bg-surface p-6 shadow-[0_24px_48px_rgba(16,24,40,0.18)]";
+  "top-[120px] flex max-h-[calc(100dvh-140px)] w-[calc(100%-2rem)] max-w-[560px] translate-y-0 flex-col overflow-y-auto rounded-2xl border-0 bg-surface p-6 shadow-[0_24px_48px_rgba(16,24,40,0.18)]";
 const SCRIM = "bg-[rgba(11,13,18,0.24)]";
+// 09b draws its own border and a bluer scrim than 09a/09c.
+const SHELL_COMPLETE = `${SHELL} border border-border`;
+const SCRIM_COMPLETE = "bg-[rgba(16,24,40,0.24)]";
 
-function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+// 09a/09c's footer pills. The shared Button variants are 13px/500 with a
+// vertical gradient; these dialogs draw 12px/600 on a 135deg one.
+const CANCEL =
+  "h-9 border-border px-4 text-xs font-semibold text-foreground-soft hover:border-border hover:bg-surface-sunken hover:text-foreground-soft";
+function primaryClass(disabled: boolean, size: "xs" | "13" = "xs") {
+  const text = size === "xs" ? "text-xs" : "text-[13px]";
+  // Stitch 09c's unavailable pill: #E8EAED ground, #5F6672 words, no outline.
+  return disabled
+    ? cn("h-9 bg-border bg-none px-4 font-semibold text-muted-foreground shadow-none ring-0", text)
+    : cn(
+        "h-9 bg-action-stitch-diagonal px-5 font-semibold text-white shadow-sm hover:bg-action-stitch-diagonal hover:brightness-105",
+        text,
+      );
+}
+
+function Header({
+  title,
+  subtitle,
+  tight = false,
+}: {
+  title: string;
+  subtitle?: string;
+  /** 09b: a shorter header on a darker line, with a 28px close. */
+  tight?: boolean;
+}) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-border-subtle pb-5">
+    <div
+      className={cn(
+        "flex items-start justify-between gap-4 border-b",
+        tight ? "border-border pb-4" : "border-border-subtle pb-5",
+      )}
+    >
       <div className="min-w-0">
         <DialogTitle className="text-lg font-semibold leading-tight tracking-normal text-foreground">
           {title}
@@ -62,7 +95,10 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
       </div>
       <DialogClose
         title="Close"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          tight ? "size-7" : "size-8",
+        )}
       >
         <MaterialSymbol name="close:opsz=24" size={20} />
         <span className="sr-only">Close</span>
@@ -71,9 +107,24 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
   );
 }
 
-function Footer({ children }: { children: React.ReactNode }) {
+function Footer({
+  children,
+  tight = false,
+  inForm = false,
+}: {
+  children: React.ReactNode;
+  tight?: boolean;
+  /** Inside a form's gap-4 column, which already supplies 16 of Stitch's 24px. */
+  inForm?: boolean;
+}) {
   return (
-    <div className="mt-6 flex items-center justify-end gap-3 border-t border-border-subtle pt-4">
+    <div
+      className={cn(
+        "flex items-center justify-end gap-3 border-t",
+        inForm ? "mt-2" : "mt-6",
+        tight ? "border-border pt-3" : "border-border-subtle pt-4",
+      )}
+    >
       {children}
     </div>
   );
@@ -145,7 +196,7 @@ function DurationChips({
     cn(
       "h-7 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
       active
-        ? "border-eagle bg-accent-tint font-semibold text-accent"
+        ? "border-brand bg-accent-tint font-semibold text-accent"
         : "border-border bg-surface font-medium text-foreground-soft hover:bg-surface-sunken",
     );
   return (
@@ -246,11 +297,17 @@ export function CreateSprintDialog({
               className={TEXTAREA}
             />
           </div>
-          <Footer>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+          <Footer inForm>
+            <Button type="button" variant="outline" className={CANCEL} onClick={() => onOpenChange(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="gradient" loading={submitting} disabled={!name.trim()}>
+            <Button
+              type="submit"
+              variant="gradient"
+              className={primaryClass(!name.trim() && !submitting)}
+              loading={submitting}
+              disabled={!name.trim()}
+            >
               Create sprint
             </Button>
           </Footer>
@@ -316,7 +373,16 @@ export function EditSprintDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeButton={false} overlayClassName={SCRIM} className={SHELL}>
+      <DialogContent
+        closeButton={false}
+        overlayClassName={SCRIM}
+        className={SHELL}
+        // Radix would focus the close button first and draw its ring on open.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          document.getElementById("edit-sprint-name")?.focus();
+        }}
+      >
         <Header title={`Edit ${sprint.name}`} />
         <form onSubmit={submit} className="flex flex-col gap-4 pt-5">
           <div className="flex flex-col gap-1.5">
@@ -347,11 +413,17 @@ export function EditSprintDialog({
             <DateField id="edit-sprint-start" label="Start date" value={start} onChange={setStart} />
             <DateField id="edit-sprint-end" label="End date" value={end} onChange={setEnd} error={dateError} />
           </div>
-          <Footer>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+          <Footer inForm>
+            <Button type="button" variant="outline" className={CANCEL} onClick={() => onOpenChange(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="gradient" loading={submitting} disabled={!name.trim() || Boolean(dateError)}>
+            <Button
+              type="submit"
+              variant="gradient"
+              className={primaryClass((!name.trim() || Boolean(dateError)) && !submitting)}
+              loading={submitting}
+              disabled={!name.trim() || Boolean(dateError)}
+            >
               Save
             </Button>
           </Footer>
@@ -403,7 +475,7 @@ export function DeleteSprintDialog({
               : "It has no issues."}
         </p>
         <Footer>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+          <Button type="button" variant="outline" className={CANCEL} onClick={() => onOpenChange(false)} disabled={submitting}>
             Cancel
           </Button>
           <Button type="button" variant="destructive" loading={submitting} onClick={submit}>
@@ -500,7 +572,7 @@ export function StartSprintDialog({
         <form onSubmit={submit} className="flex flex-col gap-4 pt-5">
           {blocked && (
             // Stitch 09c.
-            <div role="alert" className="flex items-start gap-2.5 rounded-[10px] border border-danger-line bg-danger-tint p-3">
+            <div role="alert" className="flex items-start gap-2.5 rounded-[10px] border border-danger-line bg-[#FFF0F0] p-3 dark:bg-danger-tint">
               <MaterialSymbol name="error" size={20} className="shrink-0 text-danger-ink" />
               <div className="text-[13px]">
                 <span className="block font-semibold text-danger-ink">{activeSprint.name} is still active</span>
@@ -588,11 +660,17 @@ export function StartSprintDialog({
             )}
           </div>
 
-          <Footer>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
+          <Footer inForm>
+            <Button type="button" variant="outline" className={CANCEL} onClick={() => onOpenChange(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="gradient" loading={submitting} disabled={!canSubmit}>
+            <Button
+              type="submit"
+              variant="gradient"
+              className={primaryClass(!canSubmit && !submitting)}
+              loading={submitting}
+              disabled={!canSubmit}
+            >
               Start sprint
             </Button>
           </Footer>
@@ -691,8 +769,8 @@ export function CompleteSprintDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeButton={false} overlayClassName={SCRIM} className={SHELL}>
-        <Header title={`Complete ${sprint.name}`} subtitle={subtitle} />
+      <DialogContent closeButton={false} overlayClassName={SCRIM_COMPLETE} className={SHELL_COMPLETE}>
+        <Header title={`Complete ${sprint.name}`} subtitle={subtitle} tight />
         <div className="border-b border-border py-4">
           <div className="mb-2.5 flex items-baseline gap-1">
             <span className="text-2xl font-semibold leading-none text-foreground">{NUMBERS.format(doneIssues)}</span>
@@ -722,17 +800,17 @@ export function CompleteSprintDialog({
                       onClick={() => setDestination(o.id)}
                       className={cn(
                         "flex min-h-14 items-center gap-3 rounded-[10px] border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                        checked ? "border-eagle bg-row-selected" : "border-border bg-surface hover:bg-surface-sunken",
+                        checked ? "border-brand bg-row-selected" : "border-border bg-surface hover:bg-surface-sunken",
                       )}
                     >
                       <span
                         aria-hidden
                         className={cn(
                           "flex size-4 shrink-0 items-center justify-center rounded-full border bg-surface",
-                          checked ? "border-eagle" : "border-control-off",
+                          checked ? "border-brand" : "border-control-off",
                         )}
                       >
-                        {checked && <span className="size-2 rounded-full bg-eagle" />}
+                        {checked && <span className="size-2 rounded-full bg-brand" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
@@ -802,11 +880,23 @@ export function CompleteSprintDialog({
           </p>
         </div>
 
-        <Footer>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={submitting}>
+        <Footer tight>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-9 px-4 text-[13px] font-medium text-foreground-soft hover:bg-muted hover:text-foreground-soft"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
             Cancel
           </Button>
-          <Button type="button" variant="gradient" loading={submitting} onClick={submit}>
+          <Button
+            type="button"
+            variant="gradient"
+            className={primaryClass(false, "13")}
+            loading={submitting}
+            onClick={submit}
+          >
             Complete sprint
           </Button>
         </Footer>

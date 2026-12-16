@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Pencil } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -65,7 +65,7 @@ export function EstimateEditor({
             className,
           )}
         >
-          {withIcon && <Pencil aria-hidden className="size-3.5" strokeWidth={2} />}
+          {withIcon && <MaterialSymbol name="edit" size={14} />}
           <span>{label}</span>
         </button>
       </PopoverTrigger>

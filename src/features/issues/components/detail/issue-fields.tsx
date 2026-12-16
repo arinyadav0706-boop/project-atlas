@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronDown, X, Zap } from "lucide-react";
+import { CalendarDays, Check, X, Zap } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -18,7 +18,8 @@ import { cn } from "@/shared/lib/utils";
 import { StatusSwatch } from "@/features/workflow/components/status-swatch";
 import { PRIORITIES, PRIORITY_META } from "@/features/issues/components/issue-list-parts";
 import { useIssueEdit } from "./issue-edit-lock";
-import { DETAIL_TRIGGER, DETAIL_VALUE } from "./detail-ui";
+import { DETAIL_TRIGGER, DETAIL_VALUE, DRAWER_DETAIL_VALUE } from "./detail-ui";
+import { useIssueSurface } from "./issue-surface";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type {
   EpicSummaryDto,
@@ -287,15 +288,18 @@ export function Person({
   person: { name: string; avatarUrl: string | null } | null;
   empty: string;
 }) {
+  const drawer = useIssueSurface() === "drawer";
   if (!person) return <span className="text-[13px] text-muted-foreground">{empty}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className={cn("flex min-w-0 items-center", drawer ? "gap-2" : "gap-1.5")}>
       <UserAvatar
         name={person.name}
         src={person.avatarUrl}
         className="size-[22px] text-[10px]"
       />
-      <span className={cn(DETAIL_VALUE, "truncate")}>{person.name}</span>
+      <span className={cn(drawer ? DRAWER_DETAIL_VALUE : DETAIL_VALUE, "truncate")}>
+        {person.name}
+      </span>
     </span>
   );
 }
@@ -311,8 +315,9 @@ export function PriorityValue({ priority }: { priority: IssuePriorityDto }) {
 }
 
 /**
- * The epic chip links to the epic; the chevron beside it changes it. Epics are
- * fetched on first open, as the Edit dialog's picker does.
+ * The epic chip. For someone who can edit it opens the epic menu, whose first
+ * item goes to the epic; for anyone else it is the link. Epics are fetched on
+ * first open, as the Edit dialog's picker does.
  */
 export function EpicValue({
   projectId,
@@ -327,7 +332,9 @@ export function EpicValue({
   busy: boolean;
   onChange: (epicId: string | null) => void;
 }) {
+  const drawer = useIssueSurface() === "drawer";
   const [epics, setEpics] = useState<EpicSummaryDto[] | null>(null);
+  const epicHref = epic ? `/projects/${projectId}/issues/${epic.id}` : null;
 
   function load(open: boolean) {
     if (!open || epics !== null) return;
@@ -336,69 +343,93 @@ export function EpicValue({
       .catch(() => setEpics([]));
   }
 
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      {epic ? (
-        <Link
-          href={`/projects/${projectId}/issues/${epic.id}`}
-          className="inline-flex min-w-0 items-center gap-1 rounded-[6px] bg-cat-violet-tint px-2 py-0.5 text-[11px] font-semibold text-cat-violet-ink hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          <Zap className="size-[11px] shrink-0 fill-current" aria-hidden />
-          <span className="truncate">{epic.title}</span>
-        </Link>
-      ) : (
-        <span className="text-[13px] text-muted-foreground">None</span>
+  // Stitch 10: Material bolt 13px, 3px tall padding; Stitch 11: a filled
+  // lucide bolt 11px, 2px.
+  const chip = epic ? (
+    <span
+      className={cn(
+        "inline-flex min-w-0 items-center gap-1 rounded-[6px] bg-cat-violet-tint px-2 text-[11px] font-semibold text-cat-violet-ink",
+        drawer ? "py-[3px]" : "py-0.5",
       )}
-      {enabled && (
-        <DropdownMenu onOpenChange={load}>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              disabled={busy}
-              aria-label="Change epic"
-              className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken"
-            >
-              <ChevronDown className="size-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
-            <DropdownMenuItem
-              onSelect={() => epic && onChange(null)}
-              className="text-muted-foreground"
-            >
-              No epic
-              {!epic && <Check className="ml-auto size-4 text-accent" />}
+    >
+      {drawer ? (
+        <MaterialSymbol name="bolt" size={13} />
+      ) : (
+        <Zap className="size-[11px] shrink-0 fill-current" aria-hidden />
+      )}
+      <span className="truncate">{epic.title}</span>
+    </span>
+  ) : (
+    <span className="text-[13px] text-muted-foreground">None</span>
+  );
+
+  if (!enabled) {
+    return epicHref ? (
+      <Link
+        href={epicHref}
+        className="inline-flex min-w-0 rounded-[6px] hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        {chip}
+      </Link>
+    ) : (
+      chip
+    );
+  }
+
+  return (
+    <DropdownMenu onOpenChange={load}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={epic ? `Epic: ${epic.title}. Change epic` : "Change epic"}
+          className="inline-flex min-w-0 max-w-full rounded-[6px] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 data-[state=open]:opacity-85"
+        >
+          {chip}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        {epicHref && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href={epicHref}>Open epic</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <div className="max-h-64 overflow-y-auto">
-              {epics === null && (
-                <p className="px-2 py-1.5 text-[12px] text-muted-foreground">Loading…</p>
-              )}
-              {epics?.length === 0 && (
-                <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
-                  No epics in this project.
-                </p>
-              )}
-              {epics?.map((e) => (
-                <DropdownMenuItem
-                  key={e.id}
-                  onSelect={() => e.id !== epic?.id && onChange(e.id)}
-                  className="gap-2"
-                >
-                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                    {e.key}
-                  </span>
-                  <span className="truncate">{e.title}</span>
-                  {e.id === epic?.id && (
-                    <Check className="ml-auto size-4 shrink-0 text-accent" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </span>
+          </>
+        )}
+        <DropdownMenuItem
+          onSelect={() => epic && onChange(null)}
+          className="text-muted-foreground"
+        >
+          No epic
+          {!epic && <Check className="ml-auto size-4 text-accent" />}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <div className="max-h-64 overflow-y-auto">
+          {epics === null && (
+            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">Loading…</p>
+          )}
+          {epics?.length === 0 && (
+            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+              No epics in this project.
+            </p>
+          )}
+          {epics?.map((e) => (
+            <DropdownMenuItem
+              key={e.id}
+              onSelect={() => e.id !== epic?.id && onChange(e.id)}
+              className="gap-2"
+            >
+              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                {e.key}
+              </span>
+              <span className="truncate">{e.title}</span>
+              {e.id === epic?.id && <Check className="ml-auto size-4 shrink-0 text-accent" />}
+            </DropdownMenuItem>
+          ))}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -420,15 +451,24 @@ export function DayValue({
   overdue?: boolean;
   onChange: (day: string | null) => void;
 }) {
+  const drawer = useIssueSurface() === "drawer";
   const input = useRef<HTMLInputElement>(null);
   const shown = value ? (
     <span
       className={cn(
-        "flex items-center gap-1.5 text-[13px]",
-        overdue ? "font-semibold text-danger-ink" : "font-medium text-foreground",
+        "flex items-center text-[13px]",
+        drawer ? "gap-1" : "gap-[5px]",
+        overdue
+          ? "font-semibold text-danger-ink"
+          : cn("font-medium", drawer ? "text-foreground-soft" : "text-foreground"),
       )}
     >
-      {overdue && <CalendarDays className="size-3.5" aria-hidden />}
+      {overdue &&
+        (drawer ? (
+          <MaterialSymbol name="event" size={14} />
+        ) : (
+          <CalendarDays className="size-3.5" aria-hidden />
+        ))}
       {formatDay(value, thisYear)}
       {overdue && <span className="sr-only">(overdue)</span>}
     </span>

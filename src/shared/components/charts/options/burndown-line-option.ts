@@ -119,7 +119,8 @@ export function burndownLineOption(
         formatter: (value: number) =>
           unit === "hours" ? formatBurndownValue(value, unit) : String(value),
       },
-      splitLine: { lineStyle: { color: theme.border } },
+      // Stitch draws gridlines a step lighter (#F1F3F5) than the baseline.
+      splitLine: { lineStyle: { color: fade(theme.border, 0.6) } },
     },
     tooltip: {
       trigger: "axis",
@@ -194,13 +195,14 @@ export function burndownLineOption(
             ? {
                 silent: true,
                 symbol: "none",
-                lineStyle: { color: theme.foreground, type: "dashed", width: 1.5 },
+                // Stitch's Today marker is the soft ink (#2E3440), not black.
+                lineStyle: { color: fade(theme.foreground, 0.85), type: "dashed", width: 1.5 },
                 label: {
                   show: true,
                   formatter: `Today · ${burndownRemainingLabel(today.remaining, unit)} left`,
                   position: "end",
                   color: theme.surface,
-                  backgroundColor: theme.foreground,
+                  backgroundColor: fade(theme.foreground, 0.85),
                   borderRadius: 999,
                   padding: [3, 9],
                   fontSize: 11,

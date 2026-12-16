@@ -1,4 +1,4 @@
-import { Check, RefreshCw, X } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import type { CodeLinkStateDto } from "@/features/code-integration/types/code-integration.types";
 import { pipelineView, type PipelineOutcome } from "./code-link-format";
@@ -55,12 +55,24 @@ export function StateChip({
   );
 }
 
-function PipelineIcon({ outcome, size }: { outcome: PipelineOutcome; size: number }) {
-  const props = { size, className: "shrink-0", "aria-hidden": true };
-  if (outcome === "PASSED") return <Check {...props} />;
-  if (outcome === "FAILED") return <X {...props} />;
-  if (outcome === "RUNNING") return <RefreshCw {...props} />;
-  return null;
+// Material Symbols, as Stitch draws them: optical size 24 on the issue page
+// (11), whose font loads no opsz axis, and 20 on View all development (11b).
+const PIPELINE_ICON = {
+  page: { PASSED: "check:opsz=24", FAILED: "close:opsz=24", RUNNING: "sync:opsz=24" },
+  table: { PASSED: "check", FAILED: "close", RUNNING: "sync" },
+} as const;
+
+function PipelineIcon({
+  outcome,
+  size,
+  on,
+}: {
+  outcome: PipelineOutcome;
+  size: number;
+  on: keyof typeof PIPELINE_ICON;
+}) {
+  if (outcome === "OTHER") return null;
+  return <MaterialSymbol name={PIPELINE_ICON[on][outcome]} size={size} />;
 }
 
 const INLINE_TONE: Record<PipelineOutcome, string> = {
@@ -81,7 +93,7 @@ export function PipelineInline({ status }: { status: string | null }) {
         INLINE_TONE[view.outcome],
       )}
     >
-      <PipelineIcon outcome={view.outcome} size={14} />
+      <PipelineIcon outcome={view.outcome} size={14} on="page" />
       {view.label}
     </span>
   );
@@ -111,7 +123,7 @@ export function PipelinePill({ status }: { status: string | null }) {
         PILL_TONE[view.outcome],
       )}
     >
-      <PipelineIcon outcome={view.outcome} size={13} />
+      <PipelineIcon outcome={view.outcome} size={13} on="table" />
       {view.label}
     </span>
   );

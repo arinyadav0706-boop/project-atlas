@@ -29,7 +29,7 @@ export function DashboardRail({
   return (
     <nav
       aria-label="Dashboards"
-      className="rounded-[14px] border border-border bg-surface p-5 shadow-card"
+      className="rounded-[14px] border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(11,13,18,0.03)]"
     >
       <Heading>My dashboards</Heading>
       {mine.length === 0 ? (
@@ -53,7 +53,10 @@ export function DashboardRail({
             {shared.map((d) => (
               <li key={d.id}>
                 <Item active={d.id === activeId} onClick={() => onSelect(d)}>
-                  <span className="block truncate">{d.name}</span>
+                  {/* Stitch 17 sets a shared name darker than your own. */}
+                  <span className={cn("block truncate", d.id !== activeId && "text-foreground")}>
+                    {d.name}
+                  </span>
                   <span className="mt-1 flex items-center gap-1.5 text-[12px] font-normal text-muted-foreground">
                     <UserAvatar name={d.owner.name} src={d.owner.avatarUrl} className="size-[18px] text-[9px]" />
                     <span className="truncate">{d.owner.name}</span>
@@ -106,7 +109,7 @@ function Item({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "block w-full rounded-[18px] px-3 py-2 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        "block w-full rounded-full px-3 py-2 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
         active
           ? "bg-accent-tint font-semibold text-accent"
           : "font-medium text-foreground-soft hover:bg-muted",

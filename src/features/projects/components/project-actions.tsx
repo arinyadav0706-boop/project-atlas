@@ -19,13 +19,19 @@ export interface ProjectHandlers {
 }
 
 /**
- * Stitch's bare star: gold when on, a grey outline when off. The padding and
- * the negative margin keep the 16px drawing but give a 24px target.
+ * Stitch's bare star: gold when on, a grey outline when off. On a card the
+ * padding and the negative margin keep the 16px drawing but give a 24px
+ * target; in a table row Stitch draws the bare button, and the padding would
+ * push the star 2.5px below its place in the 49px row.
  */
 export function StarButton({
   project,
   onStar,
-}: Pick<ProjectHandlers, "onStar"> & { project: ProjectDirectoryItemDto }) {
+  placement = "card",
+}: Pick<ProjectHandlers, "onStar"> & {
+  project: ProjectDirectoryItemDto;
+  placement?: "card" | "row";
+}) {
   return (
     <button
       type="button"
@@ -35,13 +41,17 @@ export function StarButton({
       title={project.starred ? "Starred" : "Star project"}
       onClick={() => onStar(project)}
       className={cn(
-        "-m-1 inline-flex rounded-md p-1 align-middle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        "rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        placement === "card" && "-m-1 inline-flex p-1 align-middle",
         project.starred
           ? "text-star transition-transform hover:scale-110"
           : "text-star-empty transition-colors hover:text-star",
       )}
     >
-      <StarShape on={project.starred} className="size-4" />
+      <StarShape
+        on={project.starred}
+        className={cn("size-4", placement === "row" && "mx-auto block")}
+      />
     </button>
   );
 }

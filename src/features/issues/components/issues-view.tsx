@@ -371,7 +371,7 @@ export function IssuesView({
                   <button
                     type="button"
                     aria-label="List options"
-                    className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     <MaterialSymbol name="more_horiz:opsz=24" size={18} />
                   </button>

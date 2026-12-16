@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 
 // The top of "View all development" (Stitch 11b): back to the issue, where this
 // is, and what it lists. Server-rendered; nothing here changes after load.
@@ -25,7 +25,7 @@ export function DevelopmentPageHeader({
           href={issueHref}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-sunken px-2.5 py-1.5 text-[13px] font-medium text-accent transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <ArrowLeft className="size-4" aria-hidden />
+          <MaterialSymbol name="arrow_back" size={16} />
           <span>Back to issue</span>
         </Link>
         <div className="h-[18px] w-px shrink-0 bg-border" aria-hidden />

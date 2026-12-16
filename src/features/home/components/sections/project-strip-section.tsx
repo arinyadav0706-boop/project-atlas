@@ -3,8 +3,21 @@ import { HomeService } from "@/features/home/services/home.service";
 import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { StarProjectButton } from "@/features/projects/components/star-project-button";
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
+import { stableColour } from "@/shared/lib/stable-colour";
+import { cn } from "@/shared/lib/utils";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeProjectDto } from "@/features/home/types/home.types";
+
+// Stitch 02 fills each project's bar in its key tile's colour. Same order as
+// the stable palette, so the bar and the tile always share a hue.
+const BAR: Record<ReturnType<typeof stableColour>, string> = {
+  "bg-solid-blue": "bg-cat-blue",
+  "bg-solid-orange": "bg-cat-orange",
+  "bg-solid-violet": "bg-cat-violet",
+  "bg-solid-green": "bg-cat-green",
+  "bg-solid-pink": "bg-cat-pink",
+  "bg-solid-cyan": "bg-cat-cyan",
+};
 
 // Projects (BR-5, BR-15), Stitch 02's row list: up to four projects opened in
 // the last 30 days, starred first. Stitch's tag chip is left out: projects
@@ -65,7 +78,7 @@ function ProjectRow({ project }: { project: HomeProjectDto }) {
             <span className="font-semibold text-foreground tabular-nums">{pct}%</span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle" role="img" aria-label={`${pct}% of issues done`}>
-            <div className="h-full bg-cat-blue" style={{ width: `${pct}%` }} />
+            <div className={cn("h-full", BAR[stableColour(project.key)])} style={{ width: `${pct}%` }} />
           </div>
         </div>
         {/* Above the row's covering link, so starring never navigates. */}

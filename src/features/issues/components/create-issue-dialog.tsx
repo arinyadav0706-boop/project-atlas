@@ -5,22 +5,7 @@ import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import {
-  Bookmark,
-  Bug,
-  ChevronDown,
-  ChevronUp,
-  ChevronsDown,
-  ChevronsUp,
-  CircleAlert,
-  Equal,
-  Lock,
-  Plus,
-  SquareCheck,
-  User,
-  X,
-  Zap,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -51,9 +36,19 @@ import type { CustomFieldValueDto } from "@/features/custom-fields/types/custom-
 import type { LabelDto } from "@/features/labels/types/label.types";
 import type { ProjectDirectoryPageDto } from "@/features/projects/types/project-directory.types";
 import {
+  AlertIcon,
   BOX,
   BOX_INVALID,
+  BugIcon,
+  CloseIcon,
   DateField,
+  DisclosureIcon,
+  EpicIcon,
+  LockIcon,
+  PersonIcon,
+  PriorityIcon,
+  StoryIcon,
+  TaskIcon,
   DescriptionField,
   Field,
   LabelInput,
@@ -71,46 +66,38 @@ type CreatableType = "EPIC" | "STORY" | "TASK" | "BUG";
 const TYPES: {
   value: CreatableType;
   label: string;
-  icon: React.ReactNode;
+  icon: (on: boolean) => React.ReactNode;
   // 12 draws Task and Bug chosen; Epic and Story follow the same pattern.
   chosen: string;
 }[] = [
   {
     value: "EPIC",
     label: "Epic",
-    icon: (
-      <Zap
-        aria-hidden
-        className="size-3.5 text-cat-violet"
-        fill="currentColor"
-        strokeWidth={0}
-      />
-    ),
+    icon: () => <EpicIcon className="size-3.5 text-cat-violet" />,
     chosen: "border-cat-violet bg-cat-violet-tint text-cat-violet-ink",
   },
   {
     value: "STORY",
     label: "Story",
-    icon: (
-      <Bookmark
-        aria-hidden
-        className="size-3.5 text-cat-green-ink"
-        fill="currentColor"
-        strokeWidth={0}
-      />
-    ),
+    icon: () => <StoryIcon className="size-3.5 text-cat-green-ink" />,
     chosen: "border-cat-green bg-cat-green-tint text-cat-green-ink",
   },
   {
     value: "TASK",
     label: "Task",
-    icon: <SquareCheck aria-hidden className="size-3.5" strokeWidth={2} />,
+    // 12b: the chosen Task's box turns brand blue and thickens; off, it is grey.
+    icon: (on) =>
+      on ? (
+        <TaskIcon className="size-3.5 text-brand" strokeWidth={2.5} />
+      ) : (
+        <TaskIcon className="size-3.5 text-muted-foreground" />
+      ),
     chosen: "border-brand bg-accent-tint text-accent",
   },
   {
     value: "BUG",
     label: "Bug",
-    icon: <Bug aria-hidden className="size-3.5 text-cat-pink" strokeWidth={2} />,
+    icon: () => <BugIcon className="size-3.5 text-cat-pink" />,
     chosen: "border-cat-pink bg-cat-pink-tint text-cat-pink-ink",
   },
 ];
@@ -119,43 +106,27 @@ const PRIORITIES: { value: IssuePriorityDto; label: string; icon: React.ReactNod
   {
     value: "HIGHEST",
     label: "Highest",
-    icon: <ChevronsUp aria-hidden className="size-4 text-danger-ink" strokeWidth={2.5} />,
+    icon: <PriorityIcon priority="HIGHEST" className="size-4 text-danger-ink" />,
   },
   {
     value: "HIGH",
     label: "High",
-    icon: (
-      <ChevronUp aria-hidden className="size-4 text-cat-orange-ink" strokeWidth={2.5} />
-    ),
+    icon: <PriorityIcon priority="HIGH" className="size-4 text-cat-orange-ink" />,
   },
   {
     value: "MEDIUM",
     label: "Medium",
-    icon: (
-      <Equal aria-hidden className="size-4 text-muted-foreground" strokeWidth={2.5} />
-    ),
+    icon: <PriorityIcon priority="MEDIUM" className="size-4 text-muted-foreground" />,
   },
   {
     value: "LOW",
     label: "Low",
-    icon: (
-      <ChevronDown
-        aria-hidden
-        className="size-4 text-muted-foreground"
-        strokeWidth={2.5}
-      />
-    ),
+    icon: <PriorityIcon priority="LOW" className="size-4 text-muted-foreground" />,
   },
   {
     value: "LOWEST",
     label: "Lowest",
-    icon: (
-      <ChevronsDown
-        aria-hidden
-        className="size-4 text-muted-foreground"
-        strokeWidth={2.5}
-      />
-    ),
+    icon: <PriorityIcon priority="LOWEST" className="size-4 text-muted-foreground" />,
   },
 ];
 
@@ -442,7 +413,7 @@ export function CreateIssueDialog({
             aria-label="Close dialog"
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            <X className="size-5" strokeWidth={2} aria-hidden />
+            <CloseIcon className="size-5" />
           </DialogClose>
         </header>
 
@@ -460,11 +431,7 @@ export function CreateIssueDialog({
               role="alert"
               className="flex items-start gap-3 rounded-[10px] border border-danger-line bg-danger-tint p-3 px-4"
             >
-              <CircleAlert
-                aria-hidden
-                className="mt-0.5 size-5 shrink-0 text-danger-ink"
-                strokeWidth={2}
-              />
+              <AlertIcon className="mt-0.5 size-5 text-danger-ink" />
               <div className="flex flex-col gap-1">
                 <span className="text-[13px] font-semibold text-danger-ink">
                   Fix {shownProblems.length}{" "}
@@ -511,7 +478,7 @@ export function CreateIssueDialog({
                     <span className="flex min-w-0 items-center gap-2">
                       <ProjectKeyChip
                         projectKey={options.project.key}
-                        className="h-5 min-w-5 rounded-[4px] px-1 text-[10px]"
+                        className="h-5 min-w-5 rounded-[4px] px-1 text-[10px] font-bold"
                       />
                       <span className={VALUE}>{options.project.name}</span>
                     </span>
@@ -544,7 +511,7 @@ export function CreateIssueDialog({
                         on && cn("border-[1.5px] font-semibold shadow-sm", t.chosen),
                       )}
                     >
-                      {t.icon}
+                      {t.icon(on)}
                       <span>{t.label}</span>
                     </button>
                   );
@@ -630,11 +597,7 @@ export function CreateIssueDialog({
                 clearLabel="Unassigned"
                 placeholder={
                   <span className="flex items-center gap-2">
-                    <User
-                      aria-hidden
-                      className="size-5 text-muted-foreground"
-                      strokeWidth={1.8}
-                    />
+                    <PersonIcon className="size-5 text-muted-foreground" />
                     Unassigned
                   </span>
                 }
@@ -670,12 +633,7 @@ export function CreateIssueDialog({
                   }))}
                   display={
                     <span className="flex min-w-0 items-center gap-1.5 rounded-[6px] bg-cat-violet-tint px-2 py-0.5 text-[12px] font-semibold text-cat-violet-ink">
-                      <Zap
-                        aria-hidden
-                        className="size-3.5 shrink-0"
-                        fill="currentColor"
-                        strokeWidth={0}
-                      />
+                      <EpicIcon className="size-3.5" />
                       <span className="truncate">
                         {options?.epics.find((e) => e.id === draft.epicId)?.title}
                       </span>
@@ -700,11 +658,7 @@ export function CreateIssueDialog({
               <span className="flex items-center gap-1.5">
                 Estimate
                 {!canEstimate && (
-                  <Lock
-                    aria-hidden
-                    className="size-3.5 text-muted-foreground"
-                    strokeWidth={2}
-                  />
+                  <LockIcon className="size-3.5 text-muted-foreground" />
                 )}
               </span>
             }
@@ -730,7 +684,9 @@ export function CreateIssueDialog({
                 </label>
               ))}
               <div className="self-end pb-2 text-[12px] text-muted-foreground">
-                {canEstimate ? "Minutes 0–59" : "Only project leads can set an estimate"}
+                {canEstimate
+                  ? "Minutes 0–59 · Only project leads can set an estimate"
+                  : "Only project leads can set an estimate"}
               </div>
             </div>
           </Field>
@@ -766,13 +722,12 @@ export function CreateIssueDialog({
                   </span>
                 )}
               </span>
-              <ChevronDown
-                aria-hidden
+              {/* 12's open chevron, m18 15-6-6-6 6, is 12b's closed one turned over. */}
+              <DisclosureIcon
                 className={cn(
                   "size-4 text-muted-foreground transition-transform",
                   moreOpen && "rotate-180",
                 )}
-                strokeWidth={2}
               />
             </button>
             {moreOpen && (
@@ -990,7 +945,7 @@ function projectOptions(
     icon: (
       <ProjectKeyChip
         projectKey={p.key}
-        className="h-5 min-w-5 rounded-[4px] px-1 text-[10px]"
+        className="h-5 min-w-5 rounded-[4px] px-1 text-[10px] font-bold"
       />
     ),
   }));

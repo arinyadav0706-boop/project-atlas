@@ -30,7 +30,7 @@ export function PeopleAtAGlanceCard({
 }) {
   return (
     <section aria-labelledby="people-glance" className={cn(CARD, "px-5 py-[18px]")}>
-      <h2 id="people-glance" className="mb-3.5 text-[15px] font-semibold text-foreground">
+      <h2 id="people-glance" className="mb-3 text-[15px] font-semibold text-foreground">
         People at a glance
       </h2>
       <ul className="grid grid-cols-2 gap-2.5">

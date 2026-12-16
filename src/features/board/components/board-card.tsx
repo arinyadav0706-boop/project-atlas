@@ -9,9 +9,10 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import {
   PRIORITY_META,
-  TypeIcon,
+  TYPE_META,
   formatDue,
 } from "@/features/issues/components/issue-list-parts";
+import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 
 // A board card, from Stitch 07: type and key; the title in two lines; the
@@ -21,9 +22,22 @@ import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 // 5px of movement, so a plain click falls through to the link.
 
 const CHIP = "inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-[11px] font-medium";
-/** Stitch 07 draws Medium as "=", where the Issues page uses a grip. */
-const priorityIcon = (priority: IssueListItemDto["priority"]) =>
-  priority === "MEDIUM" ? "equal:opsz=24" : PRIORITY_META[priority].icon;
+// Stitch 07 sets its symbols at optical size 20, weight 450, a touch heavier
+// than the Issues list's; and it draws Medium as "=", where the list uses a grip.
+const PRIORITY_ICON: Record<IssueListItemDto["priority"], MaterialSymbolName> = {
+  HIGHEST: "keyboard_double_arrow_up:wght=450",
+  HIGH: "keyboard_arrow_up:wght=450",
+  MEDIUM: "equal:wght=450",
+  LOW: "keyboard_arrow_down:wght=450",
+  LOWEST: "keyboard_double_arrow_down:wght=450",
+};
+const TYPE_ICON: Record<IssueListItemDto["type"], MaterialSymbolName> = {
+  BUG: "bug_report:wght=450",
+  STORY: "bookmark:wght=450",
+  TASK: "check_box:wght=450",
+  EPIC: "bolt:wght=450",
+  SUBTASK: "subdirectory_arrow_right:wght=450",
+};
 
 export function BoardCard({
   item,
@@ -59,16 +73,22 @@ export function BoardCard({
       style={overlay ? undefined : style}
       {...dragProps}
       className={cn(
-        "flex flex-col gap-2 rounded-[10px] border border-border bg-surface p-3 shadow-card transition-all hover:border-border-strong",
+        // Stitch's `shadow-2xs` is not a class in its Tailwind, so the card
+        // sits flat on its hairline.
+        "flex flex-col gap-2 rounded-[10px] border border-border bg-surface p-3 transition-all hover:border-border-strong",
         canWrite && "cursor-grab active:cursor-grabbing",
         sortable.isDragging && !overlay && "opacity-40",
         // Stitch's lifted card: a blue edge, a slight tilt and a deep shadow.
-        overlay && "rotate-[1.5deg] cursor-grabbing border-eagle shadow-overlay",
+        overlay &&
+          "rotate-[1.5deg] cursor-grabbing border-brand shadow-[0_12px_32px_rgba(16,24,40,0.18)]",
       )}
     >
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5">
-          <TypeIcon type={item.type} />
+          <span title={TYPE_META[item.type].label} className={cn("inline-flex shrink-0", TYPE_META[item.type].tone)}>
+            <MaterialSymbol name={TYPE_ICON[item.type]} size={16} />
+            <span className="sr-only">{TYPE_META[item.type].label}</span>
+          </span>
           <span
             className={cn(
               "font-mono text-xs font-semibold",
@@ -80,7 +100,7 @@ export function BoardCard({
         </span>
         {done && (
           <span className="text-cat-green-ink" title="Done">
-            <MaterialSymbol name="check_circle:opsz=24" size={16} />
+            <MaterialSymbol name="check_circle:wght=450" size={16} />
           </span>
         )}
       </div>
@@ -110,7 +130,7 @@ export function BoardCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {!!item.blockedBy && (
             <span className={cn(CHIP, "gap-1 bg-danger-tint font-semibold text-danger-ink")}>
-              <MaterialSymbol name="link_off:opsz=24" size={12} />
+              <MaterialSymbol name="link_off:wght=450" size={12} />
               Blocked by {item.blockedBy}
             </span>
           )}
@@ -132,7 +152,7 @@ export function BoardCard({
       <div className="flex items-center justify-between border-t border-border-subtle pt-1 text-xs text-muted-foreground">
         <div className="flex items-center gap-2.5">
           <span className={priority.tone} title={`${priority.label} priority`}>
-            <MaterialSymbol name={priorityIcon(item.priority)} size={16} />
+            <MaterialSymbol name={PRIORITY_ICON[item.priority]} size={16} />
             <span className="sr-only">{priority.label} priority</span>
           </span>
           {item.dueDate && (
@@ -148,7 +168,7 @@ export function BoardCard({
           )}
           {item.subtaskProgress && (
             <span className="flex items-center gap-0.5 text-[11px]" title="Subtasks done">
-              <MaterialSymbol name="check_box:opsz=24" size={13} />
+              <MaterialSymbol name="check_box:wght=450" size={13} />
               {item.subtaskProgress.done}/{item.subtaskProgress.total}
             </span>
           )}

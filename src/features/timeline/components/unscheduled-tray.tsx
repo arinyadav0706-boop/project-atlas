@@ -6,6 +6,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
+import { DateField } from "@/features/timeline/components/date-field";
 import { addDays, startOfDay, toDayString } from "@/features/timeline/lib/scale";
 import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 
@@ -44,14 +45,14 @@ export function UnscheduledTray({
   return (
     <section
       aria-labelledby="unscheduled-heading"
-      className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-card"
+      className="overflow-hidden rounded-[14px] border border-border bg-surface"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-sunken px-5 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 id="unscheduled-heading" className="text-[14px] font-semibold text-foreground">
             Unscheduled
           </h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground-soft">
+          <span className="rounded-full bg-[#E9ECEF] px-2 py-0.5 text-[11px] font-semibold text-foreground-soft dark:bg-muted">
             {total.toLocaleString()}
           </span>
           <span className="ml-1 text-[12px] text-muted-foreground">
@@ -64,11 +65,11 @@ export function UnscheduledTray({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto py-1">
         <table className="w-full min-w-[760px] border-collapse text-left">
           <thead>
             <tr className="h-10 border-b border-border bg-surface-sunken">
-              <th scope="col" className={cn(TH, "w-16 pl-5")}>
+              <th scope="col" className={cn(TH, "w-16 px-5")}>
                 Type
               </th>
               <th scope="col" className={cn(TH, "w-24")}>
@@ -77,10 +78,10 @@ export function UnscheduledTray({
               <th scope="col" className={TH}>
                 Title
               </th>
-              <th scope="col" className={cn(TH, "w-[150px]")}>
+              <th scope="col" className={cn(TH, "w-[130px]")}>
                 Start
               </th>
-              <th scope="col" className={cn(TH, "w-[150px]")}>
+              <th scope="col" className={cn(TH, "w-[130px]")}>
                 Due
               </th>
               <th scope="col" className={cn(TH, "w-[210px] pr-5 text-right")}>
@@ -115,9 +116,6 @@ export function UnscheduledTray({
     </section>
   );
 }
-
-const DATE_INPUT =
-  "h-8 w-full rounded-full border border-border bg-surface-sunken px-3 text-[12px] text-foreground focus:border-accent focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 function TrayRow({
   item,
@@ -158,7 +156,7 @@ function TrayRow({
 
   return (
     <tr className="h-11 whitespace-nowrap hover:bg-muted">
-      <td className="pl-5">
+      <td className="px-5">
         <TypeIcon type={item.type} size={17} />
       </td>
       <td className="px-3 font-mono text-[12px] font-medium text-muted-foreground">{item.key}</td>
@@ -167,12 +165,12 @@ function TrayRow({
       </td>
       <td className="px-3">
         {canEdit ? (
-          <input
-            type="date"
+          <DateField
             value={start}
-            aria-label={`Start date for ${item.key}`}
-            className={DATE_INPUT}
-            onChange={(e) => setStart(e.target.value)}
+            onChange={setStart}
+            placeholder="Pick date"
+            icon="calendar_today"
+            label={`Start date for ${item.key}`}
           />
         ) : (
           <span className="text-[12px] text-muted-foreground">{item.startDate ?? "—"}</span>
@@ -180,12 +178,12 @@ function TrayRow({
       </td>
       <td className="px-3">
         {canEdit ? (
-          <input
-            type="date"
+          <DateField
             value={due}
-            aria-label={`Due date for ${item.key}`}
-            className={DATE_INPUT}
-            onChange={(e) => setDue(e.target.value)}
+            onChange={setDue}
+            placeholder="Pick date"
+            icon="event"
+            label={`Due date for ${item.key}`}
           />
         ) : (
           <span className="text-[12px] text-muted-foreground">—</span>
@@ -206,7 +204,7 @@ function TrayRow({
               type="button"
               disabled={!valid || saving}
               onClick={() => schedule(start || null, due)}
-              className="h-8 rounded-full bg-accent px-3.5 text-[12px] font-medium text-accent-foreground shadow-card hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+              className="h-8 rounded-full bg-accent px-3.5 text-[12px] font-medium text-accent-foreground hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60"
             >
               Schedule
             </button>

@@ -17,16 +17,21 @@ export function DetailRow({
   label,
   children,
   align = "center",
+  stackGap = "tight",
 }: {
   label: string;
   children: React.ReactNode;
   /** `start` for values that can wrap onto a second line (labels). */
   align?: "center" | "start";
+  /** Stitch 10 leaves 6px under "LABELS", above its chips; 4px elsewhere. */
+  stackGap?: "tight" | "loose";
 }) {
   const stacked = useContext(StackedContext);
   if (stacked) {
     return (
-      <div className="flex min-w-0 flex-col gap-1">
+      <div
+        className={cn("flex min-w-0 flex-col", stackGap === "loose" ? "gap-1.5" : "gap-1")}
+      >
         <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
           {label}
         </span>
@@ -37,7 +42,7 @@ export function DetailRow({
   return (
     <div
       className={cn(
-        "flex min-h-[26px] gap-0",
+        "flex gap-0",
         align === "center" ? "items-center" : "items-start",
       )}
     >

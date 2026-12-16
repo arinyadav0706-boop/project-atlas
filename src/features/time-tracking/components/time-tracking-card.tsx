@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { Plus } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { formatDuration } from "@/features/time-tracking/lib/duration";
 import { summaryView } from "@/features/time-tracking/lib/summary";
@@ -72,7 +71,8 @@ export function TimeTrackingCard({
           }}
           className="mt-1 flex h-9 w-full items-center justify-center gap-1.5 rounded-control border border-border bg-surface text-[13px] font-semibold text-accent transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <Plus aria-hidden className="size-3.5" strokeWidth={2.5} />
+          {/* Stitch 11 writes the plus; the accessible name stays "Log time". */}
+          <span aria-hidden>+</span>
           Log time
         </button>
       )}
@@ -94,7 +94,7 @@ function Stat({
       <dt className="text-[12px] leading-4 text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "whitespace-nowrap text-[18px] font-semibold leading-6",
+          "whitespace-nowrap text-[18px] font-semibold leading-[27px]",
           tone === "plain" && "text-foreground",
           tone === "logged" && "text-accent",
           tone === "over" && "text-danger-ink",

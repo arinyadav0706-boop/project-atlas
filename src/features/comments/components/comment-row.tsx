@@ -31,7 +31,8 @@ const styles = {
       column: "gap-1.5",
       head: "items-center gap-2",
       time: "text-meta",
-      body: "text-control",
+      // Stitch 11: 13px on a 20px line.
+      body: "text-[13px] leading-5",
     },
     reply: {
       row: "gap-3.5",
@@ -39,14 +40,15 @@ const styles = {
       column: "gap-1",
       head: "items-center gap-2",
       time: "text-meta",
-      body: "text-control",
+      body: "text-[13px] leading-5",
     },
     actions: "gap-3",
   },
   drawer: {
     root: {
       row: "gap-3",
-      avatar: "size-8 text-micro",
+      // Stitch 10b's initials are bold, where the page's are semibold.
+      avatar: "size-8 text-micro [&>span]:font-bold",
       column: "gap-1.5",
       head: "items-baseline gap-2",
       time: "text-meta",
@@ -54,7 +56,7 @@ const styles = {
     },
     reply: {
       row: "gap-2.5",
-      avatar: "size-[26px] text-micro",
+      avatar: "size-[26px] text-[10px] [&>span]:font-bold",
       column: "gap-1",
       head: "items-baseline gap-1.5",
       time: "text-micro",
@@ -162,7 +164,7 @@ export function CommentRow({
       />
       <div className={cn("flex min-w-0 flex-1 flex-col", s.column)}>
         <div className={cn("flex flex-wrap", s.head)}>
-          <span className="text-control font-semibold text-foreground">
+          <span className="text-[13px] font-semibold leading-normal text-foreground">
             {comment.author.name}
           </span>
           {comment.author.isAutomation && (
@@ -227,7 +229,7 @@ export function CommentRow({
           />
         )}
 
-        <CommentFiles files={comment.attachments} />
+        <CommentFiles files={comment.attachments} variant={variant} />
 
         {!editing && actions.length > 0 && (
           <div

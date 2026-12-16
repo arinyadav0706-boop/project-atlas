@@ -21,7 +21,11 @@ import { StatusSwatch } from "@/features/workflow/components/status-swatch";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import { statusPillClass } from "@/features/issues/components/issue-list-parts";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
-import { SECTION_ACTION, SectionLabel } from "@/features/issues/components/detail/detail-ui";
+import {
+  DRAWER_SECTION_LABEL,
+  SECTION_ACTION,
+  SectionLabel,
+} from "@/features/issues/components/detail/detail-ui";
 import { MAX_SUBTASKS_PER_PARENT } from "@/features/issues/validation/issue.schemas";
 import { CreateSubtaskDialog } from "@/features/issues/components/create-subtask-dialog";
 import type {
@@ -33,6 +37,10 @@ import type {
 
 /** 04_issues BR-15: at most five rows, then "View all". */
 const SHOWN = 5;
+
+// The status chip: Stitch 11's inline pill, Stitch 10's 10px chip filling its column.
+const STATUS_CHIP_PAGE = "inline-flex rounded-[6px] px-2 py-0.5 text-[11px]";
+const STATUS_CHIP_DRAWER = "block w-full rounded px-1.5 py-px text-center text-[10px]";
 //
 // Breaking work down happens while you are reading the parent, so adding one is
 // a single inline field, not a modal — a dialog for one text input is exactly
@@ -116,22 +124,41 @@ export function SubtaskPanel({
     ? "grid grid-cols-[40px_56px_minmax(0,1fr)_68px_24px] items-center gap-x-3"
     : "grid grid-cols-[32px_68px_minmax(0,1fr)_84px] items-center gap-x-2 sm:grid-cols-[44px_72px_minmax(0,1fr)_110px_140px] sm:gap-x-0";
 
+  // Stitch's #40C057 is 2.6:1 on white; text takes the ink shade.
+  const percent = progress.total > 0 && (
+    <span className="text-[11px] font-semibold tabular-nums text-success-ink">{pct}%</span>
+  );
+
   return (
     <section aria-labelledby="subtasks-heading" className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <SectionLabel>
-            <span id="subtasks-heading">Subtasks</span>
-            {progress.total > 0 && (
-              <span className="tabular-nums">
-                {" "}
-                {progress.done}/{progress.total}
-              </span>
-            )}
-          </SectionLabel>
-          {progress.total > 0 && (
-            // Stitch's #40C057 is 2.6:1 on white; text takes the ink shade.
-            <span className="text-[11px] font-semibold tabular-nums text-success-ink">{pct}%</span>
+          {drawer ? (
+            // Stitch 10: the count beside the label in a darker grey, the
+            // percentage at the far right.
+            <>
+              <SectionLabel className={DRAWER_SECTION_LABEL}>
+                <span id="subtasks-heading">Subtasks</span>
+              </SectionLabel>
+              {progress.total > 0 && (
+                <span className="text-[12px] font-semibold tabular-nums text-foreground-soft">
+                  {progress.done}/{progress.total}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <SectionLabel>
+                <span id="subtasks-heading">Subtasks</span>
+                {progress.total > 0 && (
+                  <span className="tabular-nums">
+                    {" "}
+                    {progress.done}/{progress.total}
+                  </span>
+                )}
+              </SectionLabel>
+              {percent}
+            </>
           )}
           {/* Minutes roll up, points never do (BR-6/BR-11): a 5-point story
               split into a 3 and a 2 would make velocity read 10. */}
@@ -141,19 +168,29 @@ export function SubtaskPanel({
             </span>
           )}
         </div>
-        {subtasks.length > SHOWN && (
-          <Link
-            href={`/projects/${projectId}/issues?parentId=${parentId}&group=none`}
-            className={SECTION_ACTION}
-          >
-            View all {subtasks.length} subtasks
-          </Link>
-        )}
+        <div className="flex items-center gap-3">
+          {subtasks.length > SHOWN && (
+            <Link
+              href={`/projects/${projectId}/issues?parentId=${parentId}&group=none`}
+              className={SECTION_ACTION}
+            >
+              View all {subtasks.length} subtasks
+            </Link>
+          )}
+          {drawer && percent}
+        </div>
       </div>
 
-      {progress.total > 0 && <ProgressBar done={progress.done} total={progress.total} />}
+      {progress.total > 0 && (
+        <ProgressBar done={progress.done} total={progress.total} drawer={drawer} />
+      )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-surface">
+      <div
+        className={cn(
+          "overflow-hidden border border-border bg-surface",
+          drawer ? "rounded-[10px]" : "rounded-xl",
+        )}
+      >
         {subtasks.length > 0 && (
           <>
             <div
@@ -179,18 +216,24 @@ export function SubtaskPanel({
                   key={subtask.id}
                   className={cn(
                     grid,
-                    "border-b border-muted",
-                    drawer ? "px-3 py-2 text-[12px]" : "px-3.5 py-2.5 text-[13px]",
+                    "border-b",
+                    drawer
+                      ? "border-border px-3 py-2 text-[12px]"
+                      : "border-muted px-3.5 py-2.5 text-[13px]",
                   )}
                 >
+                  {/* Stitch's #15AABF is 2.8:1 on white; the icon takes the ink (UI-48). */}
                   <span className="flex items-center text-cat-cyan-ink">
-                    <MaterialSymbol name="subdirectory_arrow_right:opsz=24" size={16} />
+                    <MaterialSymbol
+                      name={drawer ? "subdirectory_arrow_right" : "subdirectory_arrow_right:opsz=24"}
+                      size={drawer ? 14 : 16}
+                    />
                     <span className="sr-only">Subtask</span>
                   </span>
                   <span
                     className={cn(
-                      "font-mono font-medium text-muted-foreground",
-                      drawer ? "text-[11px]" : "text-[12px]",
+                      "font-mono text-muted-foreground",
+                      drawer ? "text-[11px]" : "text-[12px] font-medium",
                     )}
                   >
                     {subtask.key}
@@ -198,9 +241,8 @@ export function SubtaskPanel({
                   <Link
                     href={`/projects/${projectId}/issues/${subtask.id}`}
                     className={cn(
-                      "truncate pr-3 font-medium text-foreground hover:text-accent focus-visible:underline focus-visible:outline-none",
-                      // Struck through when done, so the table reads as a checklist.
-                      subtask.status === "DONE" && "text-muted-foreground line-through",
+                      "truncate pr-3 hover:text-accent focus-visible:underline focus-visible:outline-none",
+                      drawer ? "text-foreground-soft" : "font-medium text-foreground",
                     )}
                   >
                     {subtask.title}
@@ -214,7 +256,8 @@ export function SubtaskPanel({
                             disabled={busyId === subtask.id}
                             aria-label={`Status of ${subtask.key}`}
                             className={cn(
-                              "inline-flex max-w-full items-center gap-1 truncate rounded-[6px] px-2 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50",
+                              "max-w-full items-center gap-1 truncate font-semibold transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50",
+                              drawer ? STATUS_CHIP_DRAWER : STATUS_CHIP_PAGE,
                               statusPillClass(subtask.workflowStatus.color),
                             )}
                           >
@@ -240,7 +283,8 @@ export function SubtaskPanel({
                     ) : (
                       <span
                         className={cn(
-                          "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+                          "max-w-full truncate font-semibold",
+                          drawer ? STATUS_CHIP_DRAWER : STATUS_CHIP_PAGE,
                           statusPillClass(subtask.workflowStatus.color),
                         )}
                       >
@@ -259,7 +303,7 @@ export function SubtaskPanel({
                         <UserAvatar
                           name={subtask.assignee.name}
                           src={subtask.assignee.avatarUrl}
-                          className="size-[22px] text-[10px]"
+                          className={drawer ? "size-5 text-[9px]" : "size-[22px] text-[10px]"}
                         />
                         <span
                           className={cn(
@@ -284,7 +328,7 @@ export function SubtaskPanel({
           </>
         )}
 
-        <div className="px-3.5 py-2.5">
+        <div className={drawer && canEdit && !atCap && !composing ? undefined : "px-3.5 py-2.5"}>
           {canEdit ? (
             atCap ? (
               <p className="text-[13px] text-muted-foreground">
@@ -324,6 +368,16 @@ export function SubtaskPanel({
                   More options
                 </Button>
               </div>
+            ) : drawer ? (
+              // Stitch 10: a full-width row with a Material add.
+              <button
+                type="button"
+                onClick={() => setComposing(true)}
+                className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold text-accent hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+              >
+                <MaterialSymbol name="add" size={16} />
+                Create subtask
+              </button>
             ) : (
               <button
                 type="button"
@@ -357,11 +411,22 @@ export function SubtaskPanel({
   );
 }
 
-function ProgressBar({ done, total }: { done: number; total: number }) {
+function ProgressBar({
+  done,
+  total,
+  drawer,
+}: {
+  done: number;
+  total: number;
+  drawer: boolean;
+}) {
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div
-      className="h-[5px] w-full overflow-hidden rounded-full bg-border"
+      className={cn(
+        "h-[5px] w-full overflow-hidden rounded-full",
+        drawer ? "bg-[#EDEFF3] dark:bg-border" : "bg-border",
+      )}
       role="progressbar"
       aria-valuenow={pct}
       aria-valuemin={0}

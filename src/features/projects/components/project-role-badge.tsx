@@ -7,9 +7,10 @@ const LABELS: Record<ProjectRoleDto, string> = {
   VIEWER: "Viewer",
 };
 
-// Stitch 05's pills. A lead is blue; a member and a viewer are grey.
-const PILL = "inline-block rounded-full px-2 py-0.5 font-medium";
-const PILL_SIZE = { card: "text-[10px]", row: "text-[11px]" } as const;
+// Stitch 05's pills. A lead is blue; a member and a viewer are grey. Only the
+// card's pill is inline-block, as in Stitch: a row's stays inline, 18px tall.
+const PILL = "rounded-full px-2 py-0.5 font-medium";
+const PILL_SIZE = { card: "inline-block text-[10px]", row: "text-[11px]" } as const;
 const PILL_TONE: Record<ProjectRoleDto, string> = {
   LEAD: "bg-accent-tint text-accent",
   MEMBER: "bg-muted text-foreground-soft",

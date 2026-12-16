@@ -60,19 +60,26 @@ function SortableIssueRow({
           event.stopPropagation();
         }
       }}
-      className={cn(
-        "relative",
-        draggable && "touch-none",
-        isDragging && "z-10 opacity-40",
-      )}
+      className={cn("relative", draggable && "touch-none", isDragging && "bg-surface-sunken/60")}
     >
-      <IssueRow
-        item={item}
-        selectable={selectable}
-        selected={selected}
-        onSelect={onSelect}
-        thisYear={thisYear}
-      />
+      {/* The dragged row's slot slides to the drop index; Stitch 08b marks that
+          spot with a 3px blue line and end dots rather than a faded copy. */}
+      <div className={cn(isDragging && "invisible")}>
+        <IssueRow
+          item={item}
+          selectable={selectable}
+          selected={selected}
+          onSelect={onSelect}
+          thisYear={thisYear}
+          look="backlog"
+        />
+      </div>
+      {isDragging && (
+        <div aria-hidden className="absolute inset-x-4 top-1/2 h-[3px] -translate-y-1/2 bg-brand">
+          <span className="absolute -left-1 top-1/2 size-2 -translate-y-1/2 rounded-full bg-brand ring-2 ring-surface" />
+          <span className="absolute -right-1 top-1/2 size-2 -translate-y-1/2 rounded-full bg-brand ring-2 ring-surface" />
+        </div>
+      )}
     </div>
   );
 }
@@ -80,8 +87,8 @@ function SortableIssueRow({
 /** The card the pointer carries while dragging. */
 export function DragRow({ item, thisYear }: { item: IssueListItemDto; thisYear: number }) {
   return (
-    <div className="cursor-grabbing overflow-hidden rounded-lg shadow-pop ring-1 ring-eagle/40">
-      <IssueRow item={item} selectable={false} selected={false} onSelect={() => {}} thisYear={thisYear} />
+    <div className="rotate-[0.6deg] cursor-grabbing overflow-hidden rounded-[8px] border border-brand bg-surface shadow-[0_12px_32px_rgba(16,24,40,0.18)]">
+      <IssueRow item={item} selectable={false} selected={false} onSelect={() => {}} thisYear={thisYear} look="backlog" />
     </div>
   );
 }
@@ -134,7 +141,11 @@ export function PlanningList({
         >
           <span className="flex items-center gap-2">
             {draggable && (
-              <MaterialSymbol name="arrow_downward:opsz=24" size={16} className="text-hint" />
+              <MaterialSymbol
+                name="arrow_downward:opsz=24"
+                size={16}
+                className="text-[#8C919D] dark:text-hint"
+              />
             )}
             {empty}
           </span>
@@ -163,7 +174,7 @@ export function PlanningList({
     >
       <div className="overflow-x-auto">
         <div className="min-w-[880px]">
-          <ColumnHeader selectable={selectable} />
+          <ColumnHeader selectable={selectable} look="backlog" rows={state.items} selected={selected} onSelect={onSelect} />
           <div
             role={draggable ? "list" : undefined}
             aria-busy={state.loading}
@@ -191,7 +202,7 @@ export function PlanningList({
           onClick={onCreate}
           className="flex h-10 w-full items-center gap-2 bg-surface px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-eagle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
         >
-          <MaterialSymbol name="add:opsz=24" size={16} />
+          <MaterialSymbol name="add:wght=600" size={14} />
           Create issue
         </button>
       )}
@@ -202,6 +213,7 @@ export function PlanningList({
         onPageSize={onPageSize}
         onViewAll={onViewAll}
         sizes={sizes}
+        look="backlog"
       />
     </div>
   );

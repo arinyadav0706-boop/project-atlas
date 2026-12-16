@@ -18,9 +18,14 @@ import type {
   ComponentListDto,
 } from "@/features/components/types/component.types";
 import { DetailRow } from "@/features/issues/components/detail/detail-row";
+import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
+import { cn } from "@/shared/lib/utils";
 
 // Labels + components on the issue detail (17_labels.md, 18_components.md).
-// Both are chip lists with an add-dropdown. Labels can be created inline by any
+// In the Details rows (Stitch 10, 11) they read as Stitch draws them: plain
+// grey chips and plain text, no dots, no ×. For an editor the whole value is
+// the trigger of the same menu, which adds and removes (a ✓ marks what is on).
+// The `stack` variant keeps its chips with ×, and its add-dropdown. Labels can be created inline by any
 // member (BR-1); components are selected from the project's set (LEADs manage
 // them in Settings). Writes replace the whole set via the idempotent PUT.
 
@@ -50,6 +55,7 @@ export function IssueClassification({
   componentCatalog: ComponentListDto;
 }) {
   const refresh = useIssueRefresh();
+  const drawer = useIssueSurface() === "drawer";
   const [labels, setLabels] = useState<LabelDto[]>(initialLabels);
   const [catalog, setCatalog] = useState<LabelDto[]>(labelCatalog.items);
   const [components, setComponents] = useState<ComponentDto[]>(initialComponents);
@@ -136,26 +142,67 @@ export function IssueClassification({
     void setIssueComponents(ids);
   }
 
+  const rows = variant === "rows";
+  const labelValue = (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {labels.map((label) => (
+        <LabelChip
+          key={label.id}
+          label={label}
+          flat={rows}
+          drawer={drawer}
+          removable={canWrite && !rows}
+          onRemove={() => toggleLabel(label.id)}
+        />
+      ))}
+      {labels.length === 0 && (!canWrite || rows) && (
+        <span className="text-[13px] text-muted-foreground">None</span>
+      )}
+    </span>
+  );
+  const componentValue =
+    rows && components.length > 0 ? (
+      <span
+        className={cn(
+          "text-[13px] font-medium",
+          drawer ? "text-foreground-soft" : "text-foreground",
+        )}
+      >
+        {components.map((c) => c.name).join(", ")}
+      </span>
+    ) : (
+      <span className="flex flex-wrap items-center gap-1.5">
+        {components.map((component) => (
+          <ComponentChip
+            key={component.id}
+            component={component}
+            removable={canWrite}
+            onRemove={() => toggleComponent(component.id)}
+          />
+        ))}
+        {components.length === 0 && (!canWrite || rows) && (
+          <span className="text-[13px] text-muted-foreground">None</span>
+        )}
+      </span>
+    );
+
   return (
     <Wrap variant={variant}>
-      <Field variant={variant} label="Labels" icon={<Tag className="h-3.5 w-3.5" />}>
+      <Field variant={variant} label="Labels" loose icon={<Tag className="h-3.5 w-3.5" />}>
         <div className="flex flex-wrap items-center gap-1.5">
-          {labels.map((label) => (
-            <LabelChip
-              key={label.id}
-              label={label}
-              flat={variant === "rows"}
-              removable={canWrite}
-              onRemove={() => toggleLabel(label.id)}
-            />
-          ))}
-          {labels.length === 0 && (!canWrite || variant === "rows") && (
-            <span className="text-[13px] text-muted-foreground">None</span>
-          )}
+          {!(rows && canWrite) && labelValue}
           {canWrite && (
             <DropdownMenu onOpenChange={(o) => !o && setQuery("")}>
               <DropdownMenuTrigger asChild>
-                <AddButton variant={variant} label="Add label" />
+                {rows ? (
+                  <ValueButton
+                    label={`Labels: ${labels.map((l) => l.name).join(", ") || "none"}. Edit labels`}
+                  >
+                    {labelValue}
+                  </ValueButton>
+                ) : (
+                  <AddButton label="Add label" />
+                )}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-60">
                 <input
@@ -217,22 +264,19 @@ export function IssueClassification({
 
       <Field variant={variant} label="Components" icon={<Boxes className="h-3.5 w-3.5" />}>
         <div className="flex flex-wrap items-center gap-1.5">
-          {components.map((component) => (
-            <ComponentChip
-              key={component.id}
-              component={component}
-              flat={variant === "rows"}
-              removable={canWrite}
-              onRemove={() => toggleComponent(component.id)}
-            />
-          ))}
-          {components.length === 0 && (!canWrite || variant === "rows") && (
-            <span className="text-[13px] text-muted-foreground">None</span>
-          )}
+          {!(rows && canWrite) && componentValue}
           {canWrite && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <AddButton variant={variant} label="Add component" />
+                {rows ? (
+                  <ValueButton
+                    label={`Components: ${components.map((c) => c.name).join(", ") || "none"}. Edit components`}
+                  >
+                    {componentValue}
+                  </ValueButton>
+                ) : (
+                  <AddButton label="Add component" />
+                )}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-60">
                 <div className="max-h-56 overflow-y-auto">
@@ -276,16 +320,24 @@ function Field({
   variant,
   label,
   icon,
+  loose = false,
   children,
 }: {
   variant: Variant;
   label: string;
   icon: React.ReactNode;
+  /** Stitch 10's 6px under "LABELS", in the drawer's stacked rows. */
+  loose?: boolean;
   children: React.ReactNode;
 }) {
   if (variant === "rows") {
     return (
-      <DetailRow label={label} align="start">
+      // Labels can run onto a second line; the label then sits by the first.
+      <DetailRow
+        label={label}
+        align={loose ? "start" : "center"}
+        stackGap={loose ? "loose" : "tight"}
+      >
         {children}
       </DetailRow>
     );
@@ -300,24 +352,11 @@ function Field({
   );
 }
 
-// forwardRef: Radix's trigger hands its ref and handlers to this button.
+// forwardRef: Radix's trigger hands its ref and handlers to these buttons.
 const AddButton = forwardRef<
   HTMLButtonElement,
-  { variant: Variant; label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>
->(function AddButton({ variant, label, ...props }, ref) {
-  if (variant === "rows") {
-    return (
-      <button
-        ref={ref}
-        type="button"
-        aria-label={label}
-        {...props}
-        className="flex size-[22px] items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken"
-      >
-        <Plus className="size-3.5" />
-      </button>
-    );
-  }
+  { label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>
+>(function AddButton({ label, ...props }, ref) {
   return (
     <Button
       ref={ref}
@@ -332,30 +371,53 @@ const AddButton = forwardRef<
   );
 });
 
+/** The value itself, as the menu's trigger: quiet until hovered, like DETAIL_TRIGGER. */
+const ValueButton = forwardRef<
+  HTMLButtonElement,
+  { label: string; children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>
+>(function ValueButton({ label, children, ...props }, ref) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={label}
+      {...props}
+      className="-mx-1.5 -my-0.5 max-w-full rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none data-[state=open]:bg-surface-sunken"
+    >
+      {children}
+    </button>
+  );
+});
+
 function LabelChip({
   label,
   flat,
+  drawer,
   removable,
   onRemove,
 }: {
-  /** Stitch 11's grey chip, the label's colour kept as a dot. */
+  /** Stitch's grey chip: no dot, 4px corners in the drawer (10), 6px on the page (11). */
   flat: boolean;
+  drawer: boolean;
   label: LabelDto;
   removable: boolean;
   onRemove: () => void;
 }) {
-  return (
-    <span
-      className={
-        flat
-          ? "inline-flex items-center gap-1 rounded-[6px] bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-soft"
-          : "inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"
-      }
-    >
+  if (flat) {
+    return (
       <span
-        className={flat ? "h-2 w-2 rounded-full" : "h-2.5 w-2.5 rounded-full"}
-        style={{ backgroundColor: label.color }}
-      />
+        className={cn(
+          "inline-flex items-center bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-soft",
+          drawer ? "rounded" : "rounded-[6px]",
+        )}
+      >
+        {label.name}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
+      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: label.color }} />
       {label.name}
       {removable && (
         <button
@@ -373,23 +435,15 @@ function LabelChip({
 
 function ComponentChip({
   component,
-  flat,
   removable,
   onRemove,
 }: {
-  flat: boolean;
   component: ComponentDto;
   removable: boolean;
   onRemove: () => void;
 }) {
   return (
-    <span
-      className={
-        flat
-          ? "inline-flex items-center gap-1 text-[13px] font-medium text-foreground"
-          : "inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs"
-      }
-    >
+    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
       {component.name}
       {removable && (
         <button

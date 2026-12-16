@@ -49,17 +49,22 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   await expect(names).toHaveCount(1, { timeout: 15000 });
 
   // --- Apply the label via the picker. ---
-  await page.getByRole("button", { name: "Add label" }).click();
+  // Labels read as plain chips (Stitch 10/11); the value opens the editor.
+  await page.getByRole("button", { name: /\. Edit labels$/ }).first().click();
   await page.getByPlaceholder(/filter or create/i).fill("front");
   await page.getByRole("menuitem", { name: /frontend/i }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Remove label frontend")).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.getByRole("button", { name: /^Labels: .*frontend.*\. Edit labels$/ }).first(),
+  ).toBeVisible({ timeout: 15000 });
 
   // --- Apply the component → it auto-assigns the unassigned issue to its lead. ---
-  await page.getByRole("button", { name: "Add component" }).click();
+  await page.getByRole("button", { name: /\. Edit components$/ }).first().click();
   await page.getByRole("menuitem", { name: /Payments/i }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Remove component Payments")).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.getByRole("button", { name: /^Components: .*Payments.*\. Edit components$/ }).first(),
+  ).toBeVisible({ timeout: 15000 });
 
   // Now Kavya is both reporter and (auto-assigned) assignee → two occurrences.
   await expect(names).toHaveCount(2, { timeout: 15000 });

@@ -6,8 +6,8 @@ import type { HomePeriod } from "@/features/home/lib/home-period";
 import type { Actor } from "@/shared/types/actor";
 
 // Workload by status (BR-17): my open work only. Blocked cuts across the three
-// statuses, so it is a note rather than a slice; Done is never in it. Status
-// colours are the app's (To do grey, as in Reports), not Stitch's cyan.
+// statuses, so it is a note rather than a slice; Done is never in it. The
+// colours are Stitch 02's own, To do in cyan.
 
 const R = 38;
 const CIRCUMFERENCE = 2 * Math.PI * R;
@@ -32,7 +32,7 @@ export async function StatusMixSection({
   const sprintOnly = period === "sprint" && sprint !== null;
   const mine = `/issues?assigneeId=${encodeURIComponent(actor.userId)}${sprintOnly ? `&sprintId=${sprint.id}` : ""}`;
   const rows = [
-    { label: "To do", value: mix.todo, stroke: "stroke-neutral", dot: "bg-neutral", href: `${mine}&status=TODO` },
+    { label: "To do", value: mix.todo, stroke: "stroke-cat-cyan", dot: "bg-cat-cyan", href: `${mine}&status=TODO` },
     { label: "In progress", value: mix.inProgress, stroke: "stroke-cat-blue", dot: "bg-cat-blue", href: `${mine}&status=IN_PROGRESS` },
     { label: "In review", value: mix.inReview, stroke: "stroke-cat-violet", dot: "bg-cat-violet", href: `${mine}&status=IN_REVIEW` },
   ];

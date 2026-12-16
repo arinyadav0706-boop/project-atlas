@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -310,7 +310,7 @@ export function CommentsSection({
                 >
                   <span>Show older comments</span>
                   {drawer ? (
-                    <ChevronDown className="size-4" aria-hidden />
+                    <MaterialSymbol name="expand_more" size={16} />
                   ) : (
                     <span aria-hidden>▾</span>
                   )}

@@ -20,7 +20,7 @@ export function ProfileView({ profile }: { profile: ProfileDto }) {
             <MaterialSymbol name="person" size={20} />
           </div>
           <div>
-            <h1 className="mb-0.5 text-[22px] font-semibold leading-7 tracking-[-0.01em] text-foreground">
+            <h1 className="mb-0.5 text-[22px] font-semibold leading-[33px] tracking-[-0.01em] text-foreground">
               Profile
             </h1>
             <p className="text-[13px] text-muted-foreground">

@@ -10,16 +10,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import {
-  Calendar,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  MoreHorizontal,
-  Plus,
-  Timer,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import { pageWindow } from "@/shared/lib/pagination";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -38,12 +30,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { formatDuration, splitMinutes } from "@/features/time-tracking/lib/duration";
+import { formatDuration, parseDuration } from "@/features/time-tracking/lib/duration";
 import { summaryView } from "@/features/time-tracking/lib/summary";
-import {
-  DurationFields,
-  toMinutes,
-} from "@/features/time-tracking/components/duration-fields";
 import { EstimateEditor } from "@/features/time-tracking/components/estimate-editor";
 import { UsageBar } from "@/features/time-tracking/components/usage-bar";
 import { useTimeTracking } from "@/features/time-tracking/components/time-tracking-provider";
@@ -81,13 +69,13 @@ export function TimeTab({
   const { canLog, logFormFocusRequested, clearLogFormFocusRequest } = useTimeTracking();
   const [editing, setEditing] = useState<WorkLogDto | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const hoursRef = useRef<HTMLInputElement>(null);
+  const durationRef = useRef<HTMLInputElement>(null);
   // Set when Edit is chosen: the form remounts with that log, then takes focus.
   const focusAfterRender = useRef(autoFocusForm);
 
   const focusForm = useCallback(() => {
     formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    hoursRef.current?.focus({ preventScroll: true });
+    durationRef.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -118,7 +106,7 @@ export function TimeTab({
           editing={editing}
           onDone={() => setEditing(null)}
           formRef={formRef}
-          hoursRef={hoursRef}
+          durationRef={durationRef}
         />
       )}
       <WorkLogCard onEdit={startEdit} />
@@ -215,33 +203,32 @@ function Stat({
 
 type FieldErrors = Partial<Record<"minutes" | "workDate" | "note", string>>;
 
+const UNREADABLE_DURATION = "Enter a duration like 45m, 2h or 1h 30m, up to 24h.";
+
 function LogForm({
   editing,
   onDone,
   formRef,
-  hoursRef,
+  durationRef,
 }: {
   editing: WorkLogDto | null;
   onDone: () => void;
   formRef: RefObject<HTMLFormElement | null>;
-  hoursRef: RefObject<HTMLInputElement | null>;
+  durationRef: RefObject<HTMLInputElement | null>;
 }) {
   const { logTime, editLog } = useTimeTracking();
   const id = useId();
-  const start = editing ? splitMinutes(editing.minutes) : null;
-  const [hours, setHours] = useState(start?.hours ? String(start.hours) : "");
-  const [mins, setMins] = useState(start?.minutes ? String(start.minutes) : "");
+  // Stitch 10c's one field, "1h 30m". It is read into minutes here, so the
+  // schema and the API see exactly what the two number fields used to send.
+  const [duration, setDuration] = useState(editing ? formatDuration(editing.minutes) : "");
   const [date, setDate] = useState(editing?.workDate ?? today());
   const [note, setNote] = useState(editing?.note ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const dateRef = useRef<HTMLInputElement>(null);
 
-  const minutes = toMinutes(hours, mins);
-
   function reset() {
-    setHours("");
-    setMins("");
+    setDuration("");
     setDate(today());
     setNote("");
     setErrors({});
@@ -250,6 +237,13 @@ function LogForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const parsedMinutes = parseDuration(duration);
+    if (parsedMinutes === null && duration.trim()) {
+      setErrors({ minutes: UNREADABLE_DURATION });
+      return;
+    }
+    // Empty reads as 0, which the schema refuses with its own message.
+    const minutes = parsedMinutes ?? 0;
     const fields = { minutes, workDate: date, note: note.trim() || undefined };
     // The same schemas the route handlers parse with (Coding Standards §3).
     const parsed = editing
@@ -289,8 +283,8 @@ function LogForm({
       className={cn(CARD, "scroll-mt-4 p-5")}
     >
       <div className="mb-4 flex items-center gap-2">
-        <div className="flex size-6 items-center justify-center rounded-lg bg-accent-tint text-accent">
-          <Timer aria-hidden className="size-[15px]" strokeWidth={2} />
+        <div className="flex size-6 items-center justify-center rounded-lg bg-accent-tint text-eagle">
+          <MaterialSymbol name="timer" size={15} />
         </div>
         <h3 id={`${id}-title`} className="text-sm font-semibold text-foreground">
           {editing ? "Edit time log" : "Log time"}
@@ -298,24 +292,25 @@ function LogForm({
       </div>
 
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <div role="group" aria-labelledby={`${id}-duration`}>
-          <p id={`${id}-duration`} className={cn(LABEL, "mb-1.5")}>
+        <div>
+          <label htmlFor={`${id}-duration`} className={cn(LABEL, "mb-1.5 block")}>
             Duration <span className="text-danger-text">*</span>
-          </p>
-          <DurationFields
-            layout="inline"
-            idPrefix={`${id}-log`}
-            hours={hours}
-            minutes={mins}
-            onHours={setHours}
-            onMinutes={setMins}
-            hoursRef={hoursRef}
-            inputClassName={FIELD}
-            invalid={Boolean(errors.minutes)}
-            describedBy={`${id}-duration-help`}
+          </label>
+          <Input
+            ref={durationRef}
+            id={`${id}-duration`}
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            placeholder="1h 30m"
+            value={duration}
+            onChange={(e) => setDuration(e.target.value)}
+            aria-invalid={Boolean(errors.minutes) || undefined}
+            aria-describedby={`${id}-duration-help`}
+            className={FIELD}
           />
           <Help id={`${id}-duration-help`} error={errors.minutes}>
-            Up to 24h in one entry
+            e.g. 45m, 2h, 1h 30m
           </Help>
         </div>
 
@@ -337,7 +332,7 @@ function LogForm({
               }}
               className="absolute left-1.5 z-10 flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <Calendar aria-hidden className="size-4" strokeWidth={2} />
+              <MaterialSymbol name="calendar_today" size={16} />
             </button>
             <Input
               ref={dateRef}
@@ -390,14 +385,14 @@ function LogForm({
         </button>
         <button
           type="submit"
-          disabled={busy || minutes <= 0}
+          disabled={busy || !duration.trim()}
           aria-busy={busy || undefined}
-          className="flex h-9 items-center gap-1.5 rounded-field bg-action-stitch-diagonal px-4 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
+          className="flex h-9 items-center gap-1.5 rounded-field bg-gradient-to-r from-[#3B8BEB] to-[#2569C9] px-4 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
         >
           {busy ? (
             <Loader2 aria-hidden className="size-[15px] animate-spin" />
           ) : (
-            !editing && <Plus aria-hidden className="size-[15px]" strokeWidth={2.25} />
+            !editing && <MaterialSymbol name="add" size={15} />
           )}
           {editing ? "Save" : "Log time"}
         </button>
@@ -596,7 +591,7 @@ function LogRow({
               aria-label={`Actions for ${log.user.name}'s ${formatDuration(log.minutes)} on ${date}`}
               className="flex size-6 items-center justify-center rounded text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
             >
-              <MoreHorizontal aria-hidden className="size-4" />
+              <MaterialSymbol name="more_horiz" size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
@@ -672,8 +667,9 @@ function DeleteDialog({ log, onClose }: { log: WorkLogDto | null; onClose: () =>
   );
 }
 
+// Stitch 10c keeps a disabled arrow's button and greys only the arrow.
 const PAGER_BUTTON =
-  "flex size-7 items-center justify-center rounded border border-border bg-surface text-foreground-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50";
+  "flex size-7 items-center justify-center rounded border border-border bg-surface text-foreground-soft transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:text-[#9FA0B5] disabled:hover:bg-surface";
 
 function Pager({
   from,
@@ -698,7 +694,7 @@ function Pager({
   return (
     <nav
       aria-label="Work log pages"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-sunken px-5 py-3 text-xs text-muted-foreground"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[#FAFBFD] px-5 py-3 text-xs text-muted-foreground dark:bg-surface-sunken"
     >
       <span aria-live="polite" className="tabular-nums">
         {shown === 0
@@ -721,9 +717,10 @@ function Pager({
                 </option>
               ))}
             </select>
-            <ChevronDown
-              aria-hidden
-              className="pointer-events-none absolute right-1.5 size-3.5 text-muted-foreground"
+            <MaterialSymbol
+              name="expand_more"
+              size={14}
+              className="pointer-events-none absolute right-1.5 text-muted-foreground"
             />
           </div>
         </div>
@@ -735,7 +732,7 @@ function Pager({
             onClick={() => onPage(page - 1)}
             className={PAGER_BUTTON}
           >
-            <ChevronLeft aria-hidden className="size-3.5" />
+            <MaterialSymbol name="chevron_left" size={14} />
           </button>
           {pageWindow(page, pageCount).map((n, i) =>
             n === null ? (
@@ -768,7 +765,7 @@ function Pager({
             onClick={() => onPage(page + 1)}
             className={PAGER_BUTTON}
           >
-            <ChevronRight aria-hidden className="size-3.5" />
+            <MaterialSymbol name="chevron_right" size={14} />
           </button>
         </div>
       </div>

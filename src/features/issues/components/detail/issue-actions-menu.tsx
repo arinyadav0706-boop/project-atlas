@@ -20,6 +20,8 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { useIssueSurface } from "./issue-surface";
 import { EditIssueDialog } from "@/features/issues/components/edit-issue-dialog";
 import { ConvertIssueDialog } from "@/features/issues/components/convert-issue-dialog";
 import {
@@ -49,6 +51,7 @@ export function IssueActionsMenu({
   onDeleted: () => void;
 }) {
   const refresh = useIssueRefresh();
+  const surface = useIssueSurface();
   const [editing, setEditing] = useState(false);
   const [converting, setConverting] = useState(false);
   // "Repeat this…" (32_recurring BR-2) saves a TEMPLATE, not a property of this
@@ -85,7 +88,12 @@ export function IssueActionsMenu({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" aria-label="More actions" className={BAR_BUTTON}>
-            <MoreHorizontal className="size-4 text-muted-foreground" />
+            {/* Stitch 10's drawer draws Material more_horiz 18; Stitch 11's page a lucide 16. */}
+            {surface === "drawer" ? (
+              <MaterialSymbol name="more_horiz" size={18} className="text-muted-foreground" />
+            ) : (
+              <MoreHorizontal className="size-4 text-muted-foreground" />
+            )}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">

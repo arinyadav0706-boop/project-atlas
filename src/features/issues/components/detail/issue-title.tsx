@@ -56,10 +56,7 @@ export function IssueTitle({
     <div
       className={cn("flex", size === "page" ? "items-center gap-3.5" : "items-start gap-3")}
     >
-      <TypeTile
-        type={issue.type}
-        className={size === "drawer" ? "size-8 min-w-8" : undefined}
-      />
+      <TypeTile type={issue.type} surface={size} />
       {editing ? (
         <input
           autoFocus

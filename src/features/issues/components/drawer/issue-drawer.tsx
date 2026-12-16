@@ -138,7 +138,7 @@ function CloseButton() {
       aria-label="Close"
       className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
-      <MaterialSymbol name="close:opsz=24" size={18} />
+      <MaterialSymbol name="close" size={18} />
     </DialogPrimitive.Close>
   );
 }

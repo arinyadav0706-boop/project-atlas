@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -75,7 +74,9 @@ export function IssueDetailsCard({
                   ●
                 </span>
                 <span className="truncate">{issue.workflowStatus.name}</span>
-                <ChevronDown className="size-3" aria-hidden />
+                <span className="text-[10px]" aria-hidden>
+                  ▾
+                </span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-[220px]">

@@ -12,7 +12,11 @@ describe("relativeTime", () => {
     expect(relativeTime(ago(2 * 86_400_000), NOW)).toBe("2d ago");
   });
 
-  it("falls back to a date after a week", () => {
-    expect(relativeTime(ago(8 * 86_400_000), NOW)).not.toMatch(/ago$/);
+  it("falls back to a short month and day after a week", () => {
+    expect(relativeTime("2026-10-13T12:00:00Z", NOW)).toBe("Oct 13");
+  });
+
+  it("adds the year when the date is from another year", () => {
+    expect(relativeTime("2025-11-13T12:00:00Z", NOW)).toBe("Nov 13, 2025");
   });
 });

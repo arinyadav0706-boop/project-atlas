@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import {
   signInWithCredentials,
   signInWithGoogle,
@@ -10,14 +9,19 @@ import {
 } from "@/features/authentication/api/sign-in-actions";
 import { credentialsSchema } from "@/features/authentication/validation/credentials.schema";
 import { GoogleIcon, MicrosoftIcon } from "@/shared/components/brand/provider-icons";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Button } from "@/shared/components/ui/button";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { Input } from "@/shared/components/ui/input";
 import { toast } from "@/shared/lib/toast";
 
-const FIELD = "h-11 rounded-full px-4 text-body";
+// Stitch's placeholder grey, lighter than our muted text.
+const FIELD =
+  "h-11 rounded-full px-4 text-body placeholder:text-[#A7A9B7] dark:placeholder:text-muted-foreground";
+// Stitch 01's ink, a shade off our foreground.
+const INK = "text-[#16181D] dark:text-foreground";
 const LINK =
-  "rounded-chip font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  "rounded-chip font-medium text-eagle hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 // The email of the last try. A refusal changes the address, and Next builds the
 // page again for it, so nothing kept inside the form would survive.
@@ -40,17 +44,17 @@ export function SignInForm({ refused }: { refused: boolean }) {
     <div key={visit}>
       <div className="space-y-2.5">
         <form action={signInWithGoogle}>
-          <ProviderButton icon={<GoogleIcon className="size-[18px]" />} label="Continue with Google" />
+          <ProviderButton icon={<GoogleIcon className="size-4" />} label="Continue with Google" />
         </form>
         <form action={signInWithMicrosoft}>
           <ProviderButton
-            icon={<MicrosoftIcon className="size-[18px]" />}
+            icon={<MicrosoftIcon className="size-4" />}
             label="Continue with Microsoft"
           />
         </form>
       </div>
 
-      <div className="my-4 flex items-center gap-3 text-meta font-medium uppercase text-muted-foreground">
+      <div className="my-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-hint">
         <span className="h-px flex-1 bg-border" aria-hidden />
         or
         <span className="h-px flex-1 bg-border" aria-hidden />
@@ -113,7 +117,7 @@ function PasswordForm({ refused }: { refused: boolean }) {
     // `noValidate`: our own messages instead of the browser's bubbles.
     <form action={signInWithCredentials} onSubmit={onSubmit} noValidate className="space-y-3">
       <div>
-        <label htmlFor="email" className="mb-1.5 block text-label font-semibold text-foreground">
+        <label htmlFor="email" className={`mb-1.5 block text-label font-semibold ${INK}`}>
           Work email
         </label>
         <Input
@@ -134,7 +138,7 @@ function PasswordForm({ refused }: { refused: boolean }) {
 
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-3">
-          <label htmlFor="password" className="text-label font-semibold text-foreground">
+          <label htmlFor="password" className={`text-label font-semibold ${INK}`}>
             Password
           </label>
           <button
@@ -156,15 +160,18 @@ function PasswordForm({ refused }: { refused: boolean }) {
             onChange={() => setErrors((prev) => ({ ...prev, password: undefined }))}
             aria-invalid={errors.password ? true : undefined}
             aria-describedby={errors.password ? "password-error" : undefined}
-            className={`${FIELD} pr-12`}
+            className={`${FIELD} pr-11`}
           />
           <button
             type="button"
             onClick={() => setShowPassword((shown) => !shown)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full text-hint transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            {showPassword ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+            <MaterialSymbol
+              name={showPassword ? "visibility_off:opsz=24" : "visibility:opsz=24"}
+              size={18}
+            />
           </button>
         </div>
         <FieldError id="password-error">{errors.password}</FieldError>
@@ -178,16 +185,21 @@ function PasswordForm({ refused }: { refused: boolean }) {
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" loading={pending} className="!mt-5 h-11 w-full text-body">
+    // Stitch's flat blue, not the gradient: white on #276ECA already passes.
+    <Button
+      type="submit"
+      loading={pending}
+      className="h-11 w-full bg-eagle bg-none text-body font-medium shadow-sm hover:bg-eagle-hover hover:brightness-100"
+    >
       Sign in
-      {!pending && <ArrowRight className="size-[18px]" aria-hidden />}
+      {!pending && <MaterialSymbol name="arrow_forward" size={18} />}
     </Button>
   );
 }
 
 export function AskAdmin() {
   return (
-    <p className="mt-5 text-center text-body text-muted-foreground">
+    <p className="mt-5 text-center text-body text-quiet">
       Need access?{" "}
       <button
         type="button"
@@ -196,6 +208,7 @@ export function AskAdmin() {
       >
         Ask your EAGLES admin
       </button>
+      .
     </p>
   );
 }
