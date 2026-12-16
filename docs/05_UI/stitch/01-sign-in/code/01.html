@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SCREEN 01 — Sign In v11</title>
+<!-- Google Fonts: Google Sans Flex & Inter -->
+<link href="https://fonts.preconnect.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;family=Roboto+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Google Sans Flex"', 'Inter', '-apple-system', 'sans-serif'],
+            mono: ['"Roboto Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+<style>
+@keyframes floatSlowA {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-8px) rotate(-0.5deg); }
+}
+@keyframes floatSlowB {
+  0%, 100% { transform: translateY(0px) rotate(1.5deg); }
+  50% { transform: translateY(7px) rotate(1deg); }
+}
+@keyframes floatSlowC {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-7px) rotate(-1deg); }
+}
+@keyframes floatSlowD {
+  0%, 100% { transform: translateY(0px) rotate(1deg); }
+  50% { transform: translateY(6px) rotate(1.5deg); }
+}
+@keyframes floatSlowE {
+  0%, 100% { transform: translateY(0px) rotate(-0.5deg); }
+  50% { transform: translateY(-8px) rotate(0deg); }
+}
+@keyframes floatSlowF {
+  0%, 100% { transform: translateY(0px) rotate(0.5deg); }
+  50% { transform: translateY(7px) rotate(1deg); }
+}
+
+.animate-float-a { animation: floatSlowA 7.5s ease-in-out infinite; }
+.animate-float-b { animation: floatSlowB 8.5s ease-in-out infinite; animation-delay: 0.8s; }
+.animate-float-c { animation: floatSlowC 6.8s ease-in-out infinite; animation-delay: 1.2s; }
+.animate-float-d { animation: floatSlowD 9.0s ease-in-out infinite; animation-delay: 0.4s; }
+.animate-float-e { animation: floatSlowE 7.8s ease-in-out infinite; animation-delay: 1.6s; }
+.animate-float-f { animation: floatSlowF 8.2s ease-in-out infinite; animation-delay: 0.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-float"], [class*="float"] {
+    animation: none !important;
+  }
+}
+
+.legibility-shadow {
+  text-shadow: 0 1px 2px rgba(7,63,117,0.35), 0 4px 16px rgba(7,63,117,0.25);
+}
+.card-shadow {
+  box-shadow: 0 18px 44px rgba(7,63,117,0.20);
+}
+</style>
+</head>
+<body class="min-h-full text-[#16181D] antialiased font-sans selection:bg-blue-100 selection:text-blue-900 relative overflow-x-hidden flex flex-col" style="background: #FFFFFF;">
+<div class="min-h-screen w-full flex flex-col lg:flex-row overflow-x-hidden">
+<!-- ================= LEFT COLUMN: 60% WIDTH WITH SPECIFIED GRADIENT & WIDGETS ================= -->
+<div class="w-full lg:w-[60%] relative overflow-hidden flex flex-col justify-between p-8 sm:p-12 lg:px-14 lg:py-12 min-h-screen z-10" style="background: linear-gradient(180deg, #062F5A 0%, #073F75 12%, #0A4D8C 24%, #0C5AA2 32%, #0F66B4 36.3%, #1371C3 40.6%, #187DD1 44.9%, #1F89DD 49.1%, #2A95E8 53.4%, #3AA1F0 57.7%, #4FADF5 62%, #66B8F7 66.3%, #7DC3F8 70.6%, #94CDF9 74.9%, #A9D7FA 79.1%, #BDE0FB 83.4%, #CFE8FC 87.7%, #E0F0FD 92%, #F2F9FF 100%);">
+<!-- Ambient Soft Blurred Glow Ellipses -->
+<div class="pointer-events-none absolute -top-20 -left-20 w-[540px] h-[540px] rounded-full bg-white opacity-15 blur-[100px]"></div>
+<div class="pointer-events-none absolute top-1/3 -right-20 w-[560px] h-[560px] rounded-full bg-[#8BCAF9] opacity-18 blur-[110px]"></div>
+<div class="pointer-events-none absolute -bottom-24 left-1/4 w-[500px] h-[500px] rounded-full bg-[#8BCAF9] opacity-15 blur-[95px]"></div>
+<!-- Brand & Hero Lockup -->
+<div class="relative z-20 pt-4 sm:pt-6 lg:pt-8">
+<!-- Top EAGLES Brand Logo with Eagle Wings mark -->
+<div class="flex items-center gap-3 mb-6 sm:mb-8">
+<div class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-xl bg-[#276ECA] text-white shadow-md border border-white/20"><svg class="w-7 h-7" fill="none" viewbox="0 0 64 64"><path d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z" fill="#FFFFFF"></path></svg></div>
+<div class="text-left">
+<span class="text-[26px] font-bold tracking-tight text-white block leading-none" style="text-shadow: 0 2px 10px rgba(0,0,0,0.2);">EAGLES</span>
+<span class="text-[14px] font-medium leading-snug text-white/90 block mt-1 tracking-wide">
+        Enterprise Agile Governance, Lifecycle &amp; Execution System
+      </span>
+</div>
+</div>
+<!-- Main Headline & Subtitle -->
+<h1 class="text-white text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.025em] leading-[1.12] max-w-2xl" style="text-shadow: 0 2px 10px rgba(0,0,0,0.2);">
+    Plan. Track. Deliver.<br/>
+<span class="text-white">All in one place.</span>
+</h1>
+<p class="text-white/95 text-[16px] sm:text-[17px] font-normal mt-3 max-w-xl leading-relaxed legibility-shadow">
+    EAGLES helps teams collaborate, manage projects and ship enterprise work — faster.
+  </p>
+</div>
+<!-- ================= WIDGET CONSTELLATION RE-ARRANGEMENT (~520px zone, ZERO OVERLAP) ================= -->
+<div class="relative w-full my-4 z-20 h-[500px] max-w-[640px]">
+<!-- 1. Top-Left KPI Tile: Done this sprint 18 ▲6 (rotate -2deg, left: 16px, top: 12px) -->
+<div class="absolute animate-float-b hover:!scale-105 transition-all duration-300 z-20" style="left: 16px; top: 12px; transform: rotate(-2deg);">
+<div class="rounded-2xl px-3.5 py-2 flex items-center gap-3" style="background: linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.7); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14);">
+<div class="w-7 h-7 rounded-xl bg-[#276ECA] text-white flex items-center justify-center shadow-xs flex-shrink-0">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</div>
+<div>
+<span class="text-[9.5px] text-[#555663] block font-semibold uppercase tracking-wider">Done this sprint</span>
+<div class="flex items-baseline gap-1.5">
+<span class="text-[17px] font-bold text-[#16181D] leading-none">18</span>
+<span class="text-[9.5px] font-semibold text-[#16794B] bg-[#E7F5EE] px-1.5 py-0.2 rounded-full">▲ 6</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. Top-Centre Pill: Needs attention · 2 blocked (rotate +2deg, left: 240px, top: 28px) -->
+<div class="absolute animate-float-f hover:!scale-105 transition-all duration-300 z-20" style="left: 230px; top: 26px; transform: rotate(2deg);">
+<div class="rounded-full px-3.5 py-1.5 flex items-center gap-2" style="background: linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.7); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14);">
+<span class="w-2.5 h-2.5 rounded-full bg-[#E8706E] animate-pulse flex-shrink-0"></span>
+<span class="text-[11.5px] font-semibold text-[#16181D] whitespace-nowrap">Needs attention · <span class="text-[#C2413F] font-bold">2 blocked</span></span>
+</div>
+</div>
+<!-- 3. Sprint Card (70% scaled, ≈336px wide, rotate -1.5deg, left: 20px, top: 92px) -->
+<div class="absolute animate-float-a hover:!scale-[1.01] transition-all duration-300 z-10 w-[336px]" style="left: 20px; top: 92px; transform: rotate(-1.5deg);">
+<div class="rounded-3xl p-3" style="background: linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.7); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14);">
+<!-- Single line title & badge + avatars -->
+<div class="flex items-center justify-between pb-1.5 border-b border-gray-100/80 gap-1">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="w-2 h-2 rounded-full bg-[#276ECA] animate-pulse flex-shrink-0"></span>
+<h4 class="text-[12px] font-semibold text-[#16181D] tracking-tight whitespace-nowrap truncate">Sprint 24 — Release Momentum</h4>
+<span class="bg-[#E7F5EE] text-[#16794B] px-1.5 py-0.2 rounded-full text-[9.5px] font-bold whitespace-nowrap flex-shrink-0">On track</span>
+</div>
+<div class="flex -space-x-1.5 overflow-hidden flex-shrink-0">
+<div class="w-5 h-5 rounded-full bg-[#D6E3FF] text-[#0055AA] text-[9px] font-bold flex items-center justify-center border border-white">AM</div>
+<div class="w-5 h-5 rounded-full bg-[#589FFD] text-white text-[9px] font-bold flex items-center justify-center border border-white">EK</div>
+<div class="w-5 h-5 rounded-full bg-[#D9E3F3] text-[#424752] text-[9px] font-bold flex items-center justify-center border border-white">+4</div>
+</div>
+</div>
+<!-- 4 Stat tiles -->
+<div class="grid grid-cols-4 gap-1.5 pt-2 pb-1.5 text-center">
+<div class="p-1.5" style="background: rgba(255,255,255,0.75); border: 1px solid rgba(225,234,246,0.9); border-radius: 14px;">
+<span class="text-[9px] text-[#555663] block font-medium">Velocity</span>
+<span class="text-[11.5px] font-bold text-[#16181D] block mt-0.5">48 pts</span>
+<span class="text-[8.5px] font-semibold text-[#16794B] bg-[#E7F5EE] px-1 py-0.2 rounded inline-block">+12%</span>
+</div>
+<div class="p-1.5" style="background: rgba(255,255,255,0.75); border: 1px solid rgba(225,234,246,0.9); border-radius: 14px;">
+<span class="text-[9px] text-[#555663] block font-medium">Cycle time</span>
+<span class="text-[11.5px] font-bold text-[#16181D] block mt-0.5">2.4d</span>
+<span class="text-[8.5px] font-semibold text-[#16794B] bg-[#E7F5EE] px-1 py-0.2 rounded inline-block">−0.6d</span>
+</div>
+<div class="p-1.5" style="background: rgba(255,255,255,0.75); border: 1px solid rgba(225,234,246,0.9); border-radius: 14px;">
+<span class="text-[9px] text-[#555663] block font-medium">Completed</span>
+<span class="text-[11.5px] font-bold text-[#16181D] block mt-0.5">86%</span>
+<span class="text-[8.5px] font-semibold text-[#276ECA] bg-[#EAF2FC] px-1 py-0.2 rounded inline-block">Goal</span>
+</div>
+<div class="p-1.5" style="background: rgba(255,255,255,0.75); border: 1px solid rgba(225,234,246,0.9); border-radius: 14px;">
+<span class="text-[9px] text-[#555663] block font-medium">Blockers</span>
+<span class="text-[11.5px] font-bold text-[#16181D] block mt-0.5">0</span>
+<span class="text-[8.5px] font-semibold text-[#16794B] bg-[#E7F5EE] px-1 py-0.2 rounded inline-block">None</span>
+</div>
+</div>
+<!-- Progression chart -->
+<div class="pt-1 border-t border-gray-100/80">
+<div class="flex items-center justify-between mb-0.5">
+<span class="text-[9.5px] font-semibold text-[#424752] flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-[#276ECA]">trending_up</span>
+            Burn-up progression
+          </span>
+<span class="text-[8.5px] font-bold text-[#276ECA] bg-[#EAF2FC] px-1.5 py-0.2 rounded">Target 52 pts</span>
+</div>
+<div class="relative w-full h-[64px] flex items-center">
+<svg class="w-full h-[64px] overflow-visible" preserveaspectratio="none" viewbox="0 0 310 64">
+<defs>
+<lineargradient id="burnupGradV11" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#2F7EDA" stop-opacity="0.30"></stop>
+<stop offset="100%" stop-color="#2F7EDA" stop-opacity="0.01"></stop>
+</lineargradient>
+</defs>
+<line stroke="#CBD5E1" stroke-dasharray="3,3" stroke-width="1.5" x1="0" x2="310" y1="56" y2="8"></line>
+<path d="M0,58 Q75,52 155,34 T235,18 T310,10 L310,64 L0,64 Z" fill="url(#burnupGradV11)"></path>
+<path d="M0,58 Q75,52 155,34 T235,18 T310,10" fill="none" stroke="#2F7EDA" stroke-linecap="round" stroke-width="2.2"></path>
+<circle cx="235" cy="18" fill="#2F7EDA" r="3.5" stroke="#ffffff" stroke-width="1.8"></circle>
+</svg>
+</div>
+<div class="flex items-center justify-between text-[8.5px] text-[#555663] px-1 font-medium">
+<span>W1 Kickoff</span>
+<span>W2 Alpha</span>
+<span>W3 Beta</span>
+<span>W4 Ship</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 4. Timesheet Compact Tall Card (≈200px wide, ≈250px tall, 24px radius, rotate +2.5deg, left: 382px, top: 72px) -->
+<div class="absolute animate-float-e hover:!scale-105 transition-all duration-300 z-20 w-[202px]" style="left: 382px; top: 72px; transform: rotate(2.5deg);">
+<div class="rounded-[24px] p-3" style="background: linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.7); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14);">
+<!-- Header 2-line title & Draft pill -->
+<div class="flex items-start justify-between pb-1.5 border-b border-gray-100/80 mb-1">
+<div>
+<span class="text-[13px] font-semibold text-[#16181D] leading-tight block">My timesheet ·</span>
+<span class="text-[13px] font-semibold text-[#16181D] leading-tight block">This week</span>
+<span class="text-[11px] text-[#555663] font-normal block mt-0.5">34h 30m / 40h expected</span>
+</div>
+<span class="bg-[#FDF3E3] text-[#9A5B0B] font-medium text-[10px] px-2 py-0.5 rounded-full flex-shrink-0">Draft</span>
+</div>
+<!-- 7 Thin vertical pill bars standing on 40px tall container with floating pill & pointer -->
+<div class="relative pt-6 pb-1">
+<div class="flex items-end justify-between h-[40px] px-0.5 gap-[6px] mb-1.5">
+<!-- Mon: 30px -->
+<div class="flex flex-col items-center">
+<div class="w-[10px] bg-[#D2D6DB] rounded-full" style="height: 30px;"></div>
+</div>
+<!-- Tue: 32px -->
+<div class="flex flex-col items-center">
+<div class="w-[10px] bg-[#D2D6DB] rounded-full" style="height: 32px;"></div>
+</div>
+<!-- Wed: 26px -->
+<div class="flex flex-col items-center">
+<div class="w-[10px] bg-[#D2D6DB] rounded-full" style="height: 26px;"></div>
+</div>
+<!-- Thu: 36px -->
+<div class="flex flex-col items-center">
+<div class="w-[10px] bg-[#D2D6DB] rounded-full" style="height: 36px;"></div>
+</div>
+<!-- Fri: 15px with floating badge & triangle -->
+<div class="relative flex flex-col items-center">
+<div class="absolute -top-[23px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
+<span class="text-[10px] font-semibold text-white bg-[#276ECA] px-2 py-0.5 rounded-full shadow-xs whitespace-nowrap block leading-none">
+                3h 30m so far
+              </span>
+<span class="w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-[#276ECA]"></span>
+</div>
+<div class="w-[10px] bg-[#276ECA] rounded-full" style="height: 15px;"></div>
+</div>
+<!-- Sat: 3px -->
+<div class="flex flex-col items-center">
+<div class="w-[10px] bg-[#E3E5E9] rounded-full" style="height: 3px;"></div>
+</div>
+<!-- Sun: 3px -->
+<div class="flex flex-col items-center">
+<div class="w-[10px] bg-[#E3E5E9] rounded-full" style="height: 3px;"></div>
+</div>
+</div>
+<!-- Day letters -->
+<div class="flex items-center justify-between text-[10px] text-[#555663] px-0.5 font-medium">
+<span class="w-[10px] text-center">M</span>
+<span class="w-[10px] text-center">T</span>
+<span class="w-[10px] text-center">W</span>
+<span class="w-[10px] text-center">T</span>
+<span class="w-[10px] text-center font-bold text-[#276ECA]">F</span>
+<span class="w-[10px] text-center">S</span>
+<span class="w-[10px] text-center">S</span>
+</div>
+</div>
+<!-- Two stacked chips -->
+<div class="pt-1.5 border-t border-gray-100/80">
+<span class="bg-[#EAF2FC] text-[#276ECA] text-[11px] font-medium rounded-full px-2.5 py-1 text-center w-full block truncate">Billable 26h</span>
+<span class="bg-[#EAF2FC]/60 text-[#555663] text-[11px] font-medium rounded-full px-2.5 py-1 text-center w-full block mt-1.5 truncate">Non-billable 8h 30m</span>
+</div>
+</div>
+</div>
+<!-- 5. Kanban Card: EAG-1423 Fix login redirect (≈240px wide, bottom-centre, rotate -1deg, left: 232px, top: 338px) -->
+<div class="absolute animate-float-c hover:!scale-105 transition-all duration-300 z-30 w-[240px]" style="left: 232px; top: 338px; transform: rotate(-1deg);">
+<div class="rounded-3xl p-3" style="background: linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.7); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14);">
+<div class="flex items-center justify-between pb-1.5 border-b border-gray-100 mb-1.5">
+<div class="flex items-center gap-1.5">
+<span class="font-mono text-[9.5px] text-[#276ECA] font-bold bg-blue-50 px-1.5 py-0.2 rounded">EAG-1423</span>
+<span class="bg-[#EAF2FC] text-[#276ECA] px-2 py-0.2 rounded-full text-[9.5px] font-semibold">In progress</span>
+</div>
+<div class="w-5 h-5 rounded-full bg-[#D6E3FF] text-[#0055AA] text-[9.5px] font-bold flex items-center justify-center border border-white shadow-xs">AM</div>
+</div>
+<span class="text-[11.5px] font-semibold text-[#16181D] block truncate">Fix login redirect</span>
+<div class="flex items-center justify-between mt-1.5 pt-1 text-[9.5px] text-[#555663]">
+<span class="flex items-center gap-1 font-medium">
+<span class="material-symbols-outlined text-[12px]">schedule</span> 2h left
+        </span>
+<span class="text-[9.5px] text-[#16794B] font-semibold bg-[#E7F5EE] px-1.5 py-0.2 rounded">Sprint 24</span>
+</div>
+</div>
+</div>
+<!-- 6. Platform team · 8 Chip: bottom-left under sprint card (rotate +1.5deg, left: 24px, top: 410px) -->
+<div class="absolute animate-float-d hover:!scale-105 transition-all duration-300 z-20" style="left: 24px; top: 410px; transform: rotate(1.5deg);">
+<div class="rounded-full pl-2 pr-3 py-1.5 flex items-center gap-2" style="background: linear-gradient(135deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.84); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.7); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 8px rgba(7,63,117,0.08), 0 16px 36px rgba(7,63,117,0.14);">
+<div class="flex -space-x-1.5 overflow-hidden">
+<div class="w-5 h-5 rounded-full bg-[#589FFD] text-white text-[9.5px] font-bold flex items-center justify-center border-2 border-white">EK</div>
+<div class="w-5 h-5 rounded-full bg-[#D6E3FF] text-[#0055AA] text-[9.5px] font-bold flex items-center justify-center border-2 border-white">TS</div>
+<div class="w-5 h-5 rounded-full bg-[#D9E3F3] text-[#424752] text-[9.5px] font-bold flex items-center justify-center border-2 border-white">+6</div>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-[#16794B] animate-pulse"></span>
+<span class="text-[11.5px] font-semibold text-[#16181D] whitespace-nowrap">Platform team · 8</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Feature Row in pure WHITE with deep navy text and border -->
+<div class="pt-5 pb-2 border-t border-[#BEE2FB]/70 grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-6 relative z-20">
+<!-- Feature 1 -->
+<div class="flex items-start gap-3">
+<div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#276ECA] flex-shrink-0 border border-[#BEE2FB]" style="box-shadow: 0 2px 6px rgba(11,37,69,0.06);">
+<span class="material-symbols-outlined text-[20px] text-[#276ECA]">group</span>
+</div>
+<div>
+<h3 class="text-[13px] font-semibold text-[#0B2545]">Team Collaboration</h3>
+<p class="text-[11px] font-normal text-[#555663] leading-tight mt-0.5">Work together seamlessly</p>
+</div>
+</div>
+<!-- Feature 2 -->
+<div class="flex items-start gap-3">
+<div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#276ECA] flex-shrink-0 border border-[#BEE2FB]" style="box-shadow: 0 2px 6px rgba(11,37,69,0.06);">
+<span class="material-symbols-outlined text-[20px] text-[#276ECA]">trending_up</span>
+</div>
+<div>
+<h3 class="text-[13px] font-semibold text-[#0B2545]">Real-time Tracking</h3>
+<p class="text-[11px] font-normal text-[#555663] leading-tight mt-0.5">Stay updated with real-time insights</p>
+</div>
+</div>
+<!-- Feature 3 -->
+<div class="flex items-start gap-3">
+<div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#276ECA] flex-shrink-0 border border-[#BEE2FB]" style="box-shadow: 0 2px 6px rgba(11,37,69,0.06);">
+<span class="material-symbols-outlined text-[20px] text-[#276ECA]">verified_user</span>
+</div>
+<div>
+<h3 class="text-[13px] font-semibold text-[#0B2545]">Enterprise Ready</h3>
+<p class="text-[11px] font-normal text-[#555663] leading-tight mt-0.5">Secure, scalable and built for teams</p>
+</div>
+</div>
+</div>
+</div>
+<!-- ================= RIGHT COLUMN: 40% PURE WHITE AUTHENTICATION PANEL ================= -->
+<div class="w-full lg:w-[40%] bg-white flex flex-col items-center justify-center p-8 sm:p-12 relative min-h-screen z-10">
+<div class="w-full max-w-[440px] border border-[#ECEEF1] rounded-[28px] p-8 bg-white shadow-sm flex flex-col justify-between">
+<!-- Top Brand Eagle Wings Icon & Status -->
+<div class="flex items-center justify-between mb-5">
+<div class="w-12 h-12 rounded-2xl bg-[#276ECA] flex items-center justify-center text-white shadow-sm"><svg class="w-8 h-8" fill="none" viewbox="0 0 64 64"><path d="M32 20c-2.4 0-4.2 1.5-5 3.6C21 18 12.5 15.6 4 16.6c6.2 3 11 7 13.8 12.2-3.8-.9-7.8-.2-11 1.8 6 1 11 3.8 14.6 8L32 48l10.6-9.4c3.6-4.2 8.6-7 14.6-8-3.2-2-7.2-2.7-11-1.8C49 23.6 53.8 19.6 60 16.6c-8.5-1-17 1.4-23 7-.8-2.1-2.6-3.6-5-3.6z" fill="#FFFFFF"></path></svg></div>
+</div>
+<!-- Heading & Subtitle -->
+<h2 class="text-[26px] font-semibold text-[#16181D] tracking-tight">
+      Sign in to EAGLES
+    </h2>
+<p class="text-sm text-[#555663] mt-1 mb-5">
+      Use your company account.
+    </p>
+<!-- Two Pill SSO Buttons -->
+<div class="space-y-2.5">
+<!-- Google SSO -->
+<button class="w-full h-11 rounded-full border border-[#E3E5E9] bg-white hover:bg-slate-50 transition-all flex items-center justify-center gap-3 text-sm font-medium text-[#16181D] shadow-xs active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#276ECA]/20" type="button">
+<svg class="w-4 h-4 flex-shrink-0" viewbox="0 0 24 24">
+<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"></path>
+</svg>
+<span>Continue with Google</span>
+</button>
+<!-- Microsoft SSO -->
+<button class="w-full h-11 rounded-full border border-[#E3E5E9] bg-white hover:bg-slate-50 transition-all flex items-center justify-center gap-3 text-sm font-medium text-[#16181D] shadow-xs active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#276ECA]/20" type="button">
+<svg class="w-4 h-4 flex-shrink-0" viewbox="0 0 21 21">
+<rect fill="#f25022" height="9" width="9" x="1" y="1"></rect>
+<rect fill="#7fba00" height="9" width="9" x="11" y="1"></rect>
+<rect fill="#00a4ef" height="9" width="9" x="1" y="11"></rect>
+<rect fill="#ffb900" height="9" width="9" x="11" y="11"></rect>
+</svg>
+<span>Continue with Microsoft</span>
+</button>
+</div>
+<!-- Divider -->
+<div class="relative flex items-center my-4">
+<div class="flex-grow border-t border-[#E3E5E9]"></div>
+<span class="flex-shrink mx-3 text-xs uppercase tracking-wider text-[#6B6D7C] font-semibold">or</span>
+<div class="flex-grow border-t border-[#E3E5E9]"></div>
+</div>
+<!-- Credentials Form with Pill Inputs -->
+<form class="space-y-3" onsubmit="return false;">
+<div>
+<label class="block text-xs font-semibold text-[#16181D] mb-1.5" for="email">Work email</label>
+<input class="w-full h-11 px-4 rounded-full border border-[#E3E5E9] bg-white focus:bg-white text-sm text-[#16181D] placeholder-[#A7A9B7] focus:outline-none focus:ring-2 focus:ring-[#276ECA]/20 focus:border-[#276ECA] transition-all" id="email" placeholder="alex.morgan@enterprise.co" type="email" value="alex.morgan@enterprise.co"/>
+</div>
+<div>
+<div class="flex items-center justify-between mb-1.5">
+<label class="block text-xs font-semibold text-[#16181D]" for="password">Password</label>
+<a class="text-xs font-medium text-[#276ECA] hover:underline" href="#">Forgot password?</a>
+</div>
+<div class="relative">
+<input class="w-full h-11 px-4 pr-11 rounded-full border border-[#E3E5E9] bg-white focus:bg-white text-sm text-[#16181D] tracking-widest placeholder-[#A7A9B7] focus:outline-none focus:ring-2 focus:ring-[#276ECA]/20 focus:border-[#276ECA] transition-all" id="password" type="password" value="••••••••••••"/>
+<button aria-label="Show password" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6B6D7C] hover:text-[#16181D]" type="button">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+</button>
+</div>
+</div>
+<!-- Full-width Primary Pill Button -->
+<button class="w-full h-11 py-3 rounded-full bg-[#276ECA] hover:bg-[#2163B6] transition-colors text-white font-medium text-sm shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#276ECA]/40 mt-2" type="submit">
+<span>Sign in</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</form>
+</div>
+<!-- Footnote & Legal Footer below card -->
+<div class="mt-5 text-center">
+<p class="text-sm text-[#555663]">
+      Need access? <a class="text-[#276ECA] font-medium hover:underline" href="#">Ask your EAGLES admin</a>.
+    </p>
+<nav class="mt-3 flex items-center justify-center gap-2 text-xs text-[#6B6D7C]">
+<a class="hover:text-[#16181D] transition-colors" href="#">Privacy Policy</a>
+<span>·</span>
+<a class="hover:text-[#16181D] transition-colors" href="#">Terms</a>
+<span>·</span>
+<a class="hover:text-[#16181D] transition-colors" href="#">System Status</a>
+</nav>
+</div>
+</div>
+</div>
+</body></html>
