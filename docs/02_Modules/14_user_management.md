@@ -1,6 +1,6 @@
 # Module: User Management
 
-**Status:** Accepted v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-16 (Stitch 24, ADR-0080)
+**Status:** Accepted v2.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-17 (capability grants, ADR-0083; Stitch 29g)
 
 ## Overview
 
@@ -36,7 +36,9 @@ tables we don't need yet (CLAUDE.md rule #10).
 
 ## Database
 
-`User` (`docs/03_Database/01_Database_Design.md §2.2`) — no new tables for MVP.
+`User` (`docs/03_Database/01_Database_Design.md §2.2`). **Since ADR-0083** also
+`UserCapabilityGrant` (§2.33): a person's granted capabilities, today only
+`VIEW_TIME_REPORTS` (BR-10–BR-13).
 Uses `orgRole`, `isActive`, `lastLoginAt`, `passwordHash` (null for invited-but-
 never-signed-in), audit fields, and `deletedAt` (soft delete). Invited users are
 real `User` rows created ahead of first sign-in so SSO/credentials match by
@@ -63,6 +65,19 @@ email instead of duplicating (BR-2).
   (ADR-0080; before it, only a change that broke BR-5 was refused). The service
   answers `409` "You can't change your own role or deactivate yourself.";
   another admin makes the change. BR-5 still guards the last active admin.
+- BR-10 (ADR-0083): An admin with `MANAGE_USERS` may **grant or revoke an
+  allow-listed capability** — today only `VIEW_TIME_REPORTS` (see someone
+  else's timesheets, 38_timesheet_approvals BR-1). Any other capability → `422`.
+- BR-11: Grants go only to **active MEMBERs** of the org. An ADMIN (yourself
+  included) → `409` "Admins already see everyone's time."; a deactivated person
+  → `409` "Reactivate {name} first." Revoking from a deactivated person is
+  allowed. Both actions are idempotent.
+- BR-12: A revoke is a soft delete; a later grant writes a new row. Audited as
+  `CAPABILITY_GRANTED` / `CAPABILITY_REVOKED` (entity USER, `{ capability }`).
+- BR-13: Making a person ADMIN revokes their grants in the same change (each
+  audited `CAPABILITY_REVOKED`, reason "promoted to admin"); a later demotion
+  restores nothing. A deactivated person's grant is kept, inert, and applies
+  again on reactivation; the table always shows it (ADR-0083).
 
 ## API (`docs/04_API/openapi.yaml`)
 
@@ -70,6 +85,10 @@ email instead of duplicating (BR-2).
 - `POST /admin/users` — invite (`email`, `name`, `orgRole`).
 - `PATCH /admin/users/{userId}` — change `orgRole` and/or `isActive`. `409`
   for your own row (BR-9) or the last active admin (BR-5).
+- `PUT` / `DELETE /admin/users/{userId}/capabilities/{capability}` — grant /
+  revoke (BR-10–BR-13), returning the user (ADR-0083).
+- `GET /admin/users` also takes `capability=VIEW_TIME_REPORTS`, and each user
+  carries `grantedCapabilities: string[]`.
 
 All require `MANAGE_USERS`; non-holders get `403`; cross-org ids get `404`.
 
@@ -92,7 +111,11 @@ All require `MANAGE_USERS`; non-holders get `403`; cross-org ids get `404`.
   they've never signed in) · LAST LOGIN ("Today", "Thu Nov 12", or "Never") ·
   ⋯.
   - Rows are newest account first, and a deactivated row is dimmed.
-  - ⋯ holds Make admin / Make member and Deactivate / Reactivate.
+  - ⋯ holds Make admin / Make member and Deactivate / Reactivate, and on a
+    MEMBER row a **"Can view time reports"** check item (Stitch 29g, BR-10).
+  - A person holding `VIEW_TIME_REPORTS` shows a teal **Time reports** chip
+    after the role (greyed while the person is deactivated, BR-13). The Role filter gains
+    **Time reports**.
   - A refused change (409) shows a toast and shakes the row once.
 - **The pager:** "Showing 1–25 of 512", round page buttons, 10/25/50/100 per
   page.

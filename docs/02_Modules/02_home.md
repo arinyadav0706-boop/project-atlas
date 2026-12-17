@@ -253,7 +253,8 @@ never by adding a box.
   logged against expected minutes for their period containing today, people
   without a policy period left out. Sorted by expected − logged, furthest
   behind first; overtime in red. At most 8, with "+N more" and the team total.
-  An empty team shows an empty state.
+  An empty team shows an empty state. **"View all →"** opens
+  `/timesheets/team` (ADR-0083, 38_timesheet_approvals BR-22).
 - **BR-25 (Timesheet approvals):** the queue is the sheets in which I hold a
   slot I can decide now: one pure predicate, shared with approve and return
   (ADR-0059 §6.3), read in two queries. Newest submission first. Each row
@@ -263,7 +264,8 @@ never by adding a box.
   then sends the loaded rows with their rounds to the bulk endpoint. Each row
   is decided on its own (`decideApproval`, one transaction) and reported as
   APPROVED, SLOT_APPROVED, CONFLICT or NOT_FOUND. "Review details" opens
-  `/timesheets?timesheet=<id>`.
+  `/timesheets?timesheet=<id>`. **"View all →"** opens `/timesheets/approvals`
+  (ADR-0083, 38_timesheet_approvals BR-22).
 - **BR-26 (Customize Home, ADR-0068, module 9b):** "Customize" opens a dialog
   that reorders Home's six **rows** (Summary, Sprint, Work, Team, Projects,
   Activity) with Move up / Move down, shows or hides each **panel** the viewer

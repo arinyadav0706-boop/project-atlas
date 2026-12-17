@@ -1,6 +1,6 @@
 # Module: Admin (Platform Control Plane)
 
-**Status:** Accepted v2.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-16 (Stitch 24, ADR-0080)
+**Status:** Accepted v2.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-17 (capability grants, ADR-0083)
 
 ## Overview
 
@@ -27,8 +27,12 @@ land.
 
 - BR-1: Every admin endpoint is authorized server-side in the service layer via
   `requireCapability(actor, <capability>)` — never a client flag, never an
-  inline `orgRole` check at the call site (ADR-0022 §1, Coding Standards §7). In
-  V1 all capabilities resolve to `orgRole === "ADMIN"`.
+  inline `orgRole` check at the call site (ADR-0022 §1, Coding Standards §7). An
+  org ADMIN holds every capability. **Since ADR-0083** a MEMBER also holds the
+  capabilities granted to them that are on the allow-list
+  (`GRANTABLE_CAPABILITIES`, today only `VIEW_TIME_REPORTS`); the admin-console
+  capabilities are never grantable. `resolveCapabilities` stays the only place
+  that decides, reading the grants loaded with the actor.
 - BR-2: `AuditLog` is **append-only** — this module exposes read (`list`, with
   filters) and the shared write (`record`), never update or delete (Security §5).
 - BR-3: Sensitive admin actions are themselves audited: organization settings

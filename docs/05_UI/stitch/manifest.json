@@ -1623,6 +1623,129 @@
       "buildNotes": [
         "21b: the titles of rows 1-2 came back in a lighter weight; use the row title style of 21 (14px, 500, #0B0D12)."
       ]
+    },
+    {
+      "name": "Timesheet approvals and team timesheets",
+      "number": "29",
+      "brief": "29-timesheet-approvals/brief.md",
+      "route": "/timesheets/approvals, /timesheets/team, /admin/users (29g)",
+      "module": "38_timesheet_approvals (ADR-0083)",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-17",
+        "main": {
+          "stitchScreenId": "4e1cb2f2944e42008e10ec1085a984a5",
+          "image": "29-approvals-waiting.png"
+        },
+        "states": {
+          "29b": {
+            "stitchScreenId": "11b811ed12f74d1f92ad9e3a6b517ed2",
+            "image": "29b-approve-confirm.png"
+          },
+          "29c": {
+            "stitchScreenId": "856602c19de745e598622fc954a765ad",
+            "image": "29c-return-lines.png"
+          },
+          "29d": {
+            "stitchScreenId": "787e4a2563094b2091d660436dbf57be",
+            "image": "29d-team.png"
+          },
+          "29e": {
+            "stitchScreenId": "2436651a774d47419d043555606b3868",
+            "image": "29e-approvals-empty.png"
+          },
+          "29f": {
+            "stitchScreenId": "2c4845bcf3a34696a611a0b51e9e4c1b",
+            "image": "29f-approvals-decided.png"
+          },
+          "29g": {
+            "stitchScreenId": "87fd150636fe4ff6b3c1975263e535dd",
+            "image": "29g-users-time-reports.png"
+          },
+          "29h": {
+            "stitchScreenId": "69a05e7d93774f4eaf4da0581dc8efa5",
+            "image": "29h-team-org-wide.png"
+          }
+        },
+        "remaining": []
+      },
+      "versions": [
+        {
+          "state": "29g",
+          "v": 1,
+          "stitchScreenId": "511b8232b9474dccbe7e510b388d7e5d",
+          "status": "rejected",
+          "note": "Pooja's 'Time reports' chip ran into the Active chip (ROLE column too narrow); menu helper wrapped. Fixed in v2. Never placed on the canvas."
+        }
+      ],
+      "review": {
+        "29": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29b": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29c": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29d": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29e": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29f": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29g": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "29h": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        }
+      },
+      "buildNotes": [
+        "Stitch draws no top bar; the build keeps the shared 64px top bar (UI-49), as for every screen.",
+        "29: a group's header checkbox is indeterminate when some of its rows are ticked (Stitch drew it empty).",
+        "29c: the character counters are live (the sample reason is 44 characters; Stitch drew 45). The coral Return button (#E5484D, white text, 3.91:1) moves to the nearest passing shade #D83B43 (4.87:1) per the WCAG rule.",
+        "29c replaces the Return dialog module 16 built without a Stitch design (timesheet-review.tsx).",
+        "29d/29h: Not started rows do not open; the tiles are filters (People clears them).",
+        "29g: the 'Can view time reports' item appears only on active MEMBER rows; Admin rows and your own row (no ⋯, 24d) never show it. A deactivated holder's chip is greyed.",
+        "Avatars: Rahul Mehta and Rohit Mehra share the initials RM in the mocks; the build uses real avatars/colours."
+      ]
     }
   ],
   "lessons": [

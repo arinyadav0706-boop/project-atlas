@@ -142,6 +142,11 @@ paths:
           in: query
           required: false
           schema: { type: string, enum: [active, inactive] }
+        - name: capability
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/GrantableCapability" }
+          description: Only people holding this granted capability (ADR-0083; the Role filter's "Time reports")
       responses:
         "200":
           description: OK
@@ -193,6 +198,50 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /admin/users/{userId}/capabilities/{capability}:
+    parameters:
+      - $ref: "#/components/parameters/UserIdParam"
+      - name: capability
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/GrantableCapability" }
+    put:
+      tags: [admin]
+      summary: Grant an allow-listed capability to a person (MANAGE_USERS; ADR-0083, 14_user_management BR-10–BR-13)
+      description: >
+        Idempotent. Only active MEMBERs of the caller's org; never an ADMIN
+        (which includes the caller). Audited as CAPABILITY_GRANTED. Takes
+        effect on the person's next request.
+      responses:
+        "200":
+          description: The user, with grantedCapabilities
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >
+            The person is an ADMIN ("Admins already see everyone's time.") or
+            deactivated ("Reactivate {name} first.").
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [admin]
+      summary: Revoke a granted capability (MANAGE_USERS; ADR-0083)
+      description: Idempotent soft delete; audited as CAPABILITY_REVOKED. Allowed for a deactivated person.
+      responses:
+        "200":
+          description: The user, with grantedCapabilities
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /admin/teams:
     get:
@@ -3343,7 +3392,9 @@ paths:
     get:
       tags: [timesheets]
       summary: Approval rounds and decisions (BR-27)
-      description: The owner, and anyone asked to approve it. Others get 404 (BR-32).
+      description: >
+        The owner, anyone asked to approve it, and (ADR-0083) the owner's team
+        managers and VIEW_TIME_REPORTS holders, read-only. Others get 404 (BR-32).
       parameters: [{ $ref: "#/components/parameters/TimesheetIdParam" }]
       responses:
         "200":
@@ -3379,12 +3430,19 @@ paths:
   /timesheets/approvals:
     get:
       tags: [timesheets]
-      summary: Timesheets waiting for the caller's decision (02_home BR-25, ADR-0067)
+      summary: The approvals inbox — waiting for my decision, or decided by me (02_home BR-25, ADR-0067, ADR-0083)
       description: >
-        Timesheets whose current round has a slot the caller can decide now —
-        the same rule the approve endpoint applies (ADR-0059 §6.3). Newest
-        submission first.
+        view=waiting (default): timesheets whose current round has a slot the
+        caller can decide now — the same rule the approve endpoint applies
+        (ADR-0059 §6.3) — newest submission first, read from at most 500
+        candidate sheets (totalCapped is true beyond that). view=decided: the
+        slots the caller approved or returned, newest decision first. Minutes
+        follow 37_timesheets BR-31. Home calls it with limit=5 only.
       parameters:
+        - { name: view, in: query, required: false, schema: { type: string, enum: [waiting, decided], default: waiting } }
+        - { name: periodStart, in: query, required: false, schema: { type: string, format: date }, description: Only this period }
+        - { name: userId, in: query, required: false, schema: { type: string }, description: Only this person's weeks }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page" }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 5 } }
       responses:
         "200":
@@ -3392,6 +3450,32 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TimesheetApprovalQueue" }
+
+  /timesheets/team:
+    get:
+      tags: [timesheets]
+      summary: One period's timesheets for the people the caller may see (38_timesheet_approvals BR-14–BR-19, ADR-0083 §4)
+      description: >
+        Active people in the caller's scope (team managers: their teams and
+        descendant teams; VIEW_TIME_REPORTS holders, including org admins: the
+        whole org), minus the caller, by name. Keyset-paginated. The summary
+        counts the whole scope for the period, not the page. 404 when the
+        caller's scope is empty.
+      parameters:
+        - { name: periodStart, in: query, required: false, schema: { type: string, format: date }, description: Default the current period }
+        - { name: teamId, in: query, required: false, schema: { type: string }, description: "A team id (includes its descendants), or `none` for people in no team (holders only)" }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [all, not_submitted, waiting, returned, approved], default: all } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, description: Name contains, ignoring case }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page" }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimesheetTeamWeek" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /timesheets/approvals/approve:
     post:
@@ -3968,6 +4052,17 @@ components:
         isActive: { type: boolean }
         notificationsEnabled: { type: boolean }
         createdAt: { type: string, format: date-time }
+        grantedCapabilities:
+          type: array
+          description: >
+            Live grants (ADR-0083). Returned on admin user endpoints only. Promotion
+            to ADMIN revokes them; a deactivated person's grant is inert but listed.
+          items: { $ref: "#/components/schemas/GrantableCapability" }
+
+    GrantableCapability:
+      type: string
+      enum: [VIEW_TIME_REPORTS]
+      description: The allow-list of capabilities an admin may grant to a MEMBER (ADR-0083 §1).
 
     ProfileDto:
       type: object
@@ -5749,6 +5844,78 @@ components:
                   The minutes the caller may see: the whole week, or only their
                   projects' lines for a PROJECT-only approver (37_timesheets BR-31).
               submittedAt: { type: string, format: date-time }
+              visibleBillableMinutes: { type: integer, description: The billable part of visibleMinutes (ADR-0083) }
+              expectedMinutes: { type: integer, nullable: true, description: expectedMinutesAtSubmit }
+              submittedLate: { type: boolean }
+              resubmitted: { type: boolean, description: round > 1 }
+              team: { type: string, nullable: true, description: The owner's team name }
+              status: { type: string, enum: [DRAFT, SUBMITTED, RETURNED, APPROVED], description: The week's current status }
+              slots:
+                type: array
+                description: The caller's slots in this week
+                items:
+                  type: object
+                  properties:
+                    relation: { type: string, enum: [REPORTING, FUNCTIONAL, PROJECT] }
+                    project: { type: string, nullable: true, description: Project name for a PROJECT slot }
+                    standIn: { type: boolean, description: Held as an admin stand-in (ADR-0059 §6.3) }
+              decision: { type: string, enum: [APPROVED, RETURNED], description: "view=decided only" }
+              decidedAt: { type: string, format: date-time, description: "view=decided only" }
+        nextCursor: { type: string, nullable: true }
+        totalCapped: { type: boolean, description: "view=waiting: true when more than 500 candidate sheets exist (shown as 500+)" }
+
+    TimesheetTeamWeek:
+      type: object
+      description: One period's timesheets for the people the caller may see (ADR-0083 §4).
+      required: [period, teams, summary, items, nextCursor]
+      properties:
+        period:
+          type: object
+          properties:
+            start: { type: string, format: date }
+            end: { type: string, format: date }
+            deadline: { type: string, format: date-time }
+        teams:
+          type: array
+          description: The team picker — managed teams and descendants, or every team for a holder
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              parentId: { type: string, nullable: true }
+        everyone: { type: boolean, description: True for a VIEW_TIME_REPORTS holder (the picker offers Everyone and No team) }
+        summary:
+          type: object
+          properties:
+            people: { type: integer }
+            notSubmitted: { type: integer }
+            overdue: { type: integer, description: Of notSubmitted, how many are past the deadline }
+            waiting: { type: integer }
+            returned: { type: integer }
+            approved: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              user:
+                type: object
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  avatarUrl: { type: string, nullable: true }
+              team: { type: string, nullable: true }
+              timesheetId: { type: string, nullable: true, description: null when NOT_STARTED }
+              status: { type: string, enum: [NOT_STARTED, DRAFT, SUBMITTED, RETURNED, APPROVED] }
+              autoApproved: { type: boolean }
+              locked: { type: boolean }
+              submittedLate: { type: boolean }
+              overdue: { type: boolean }
+              dayMinutes: { type: array, minItems: 7, maxItems: 7, items: { type: integer } }
+              loggedMinutes: { type: integer }
+              expectedMinutes: { type: integer }
+        nextCursor: { type: string, nullable: true }
 
     AttentionItem:
       type: object

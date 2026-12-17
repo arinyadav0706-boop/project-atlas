@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<title>Timesheets — Team (HR org-wide)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
+      colors: {
+        brand: '#2F7EDA',
+        brandTint: '#EAF3FD',
+        brandLink: '#1F63B8',
+        inkDark: '#0B0D12',
+        inkMid: '#2E3440',
+        inkMuted: '#5F6672',
+        cardBorder: '#E8EAED',
+      }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+</style>
+</head>
+<body class="bg-white text-inkDark font-sans antialiased m-0 p-0 flex justify-center">
+<!-- Root Container: strictly 1280px wide x 1150px tall, overflow hidden -->
+<div class="bg-white flex flex-row" style="width: 1280px; height: 1150px; max-width: 1280px; overflow: hidden;">
+<!-- LEFT RAIL: 64px width, docked border-r -->
+<aside class="border-r border-cardBorder flex flex-col items-center py-4 flex-shrink-0 bg-white select-none" style="width: 64px; height: 1150px;">
+<!-- Brand Eagle Icon (Tile #2F7EDA radius 12) -->
+<div class="flex items-center justify-center text-white shadow-sm mb-6 flex-shrink-0" style="width: 40px; height: 40px; background-color: #2F7EDA; border-radius: 12px;">
+<svg fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V17L12 22L20 17V7L12 2Z" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M12 6L7 10L12 14L17 10L12 6Z" fill="white" fill-opacity="0.95"></path>
+<path d="M12 14V21" stroke="white" stroke-linecap="round" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav class="flex flex-col gap-3 items-center w-full flex-grow">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Home">
+<span class="material-symbols-outlined text-[20px]">home</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Board &amp; Views"><span class="material-symbols-outlined text-[20px]">view_kanban</span></button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Issues list">
+<span class="material-symbols-outlined text-[20px]">list_alt</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors relative" title="Inbox">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Completed work">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors" style="background-color: #EAF2FC; color: #276ECA;" title="Timesheets"><span class="material-symbols-outlined filled text-[20px]">schedule</span></button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Reports &amp; Velocity">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="My team"><span class="material-symbols-outlined text-[20px]">account_tree</span></button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Workload"><span class="material-symbols-outlined text-[20px]">speed</span></button>
+</nav>
+<!-- Bottom Settings & Profile RM -->
+<div class="flex flex-col gap-3 items-center flex-shrink-0 pt-2 border-t border-cardBorder w-full">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="rounded-full flex items-center justify-center text-white text-[12px] font-semibold select-none cursor-pointer shadow-sm" style="width: 34px; height: 34px; background-color: #2F7EDA;">PS</div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT: fills 1216px (1280 - 64) -->
+<main class="px-6 py-5 flex flex-col flex-shrink-0 overflow-hidden box-border" style="width: 1216px; height: 1150px;">
+<div style="display: flex; flex-direction: column; gap: 16px; width: 100%;">
+<!-- 1. PAGE HEADER & TABS -->
+<div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+<div style="display: flex; align-items: center; gap: 12px;">
+<div style="width: 40px; height: 40px; border-radius: 12px; background-color: #E6F5F4; color: #1A9C95; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined" style="font-size: 22px;">schedule</span>
+</div>
+<h1 style="font-size: 28px; font-weight: 600; color: #0B0D12; margin: 0; letter-spacing: -0.015em; line-height: 1.2;">Timesheets</h1>
+</div>
+<!-- Tab row -->
+<div style="display: flex; align-items: center; gap: 24px; border-bottom: 1px solid #E8EAED;">
+<button style="padding: 8px 2px 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; flex-shrink: 0;">My timesheet</button>
+<button style="padding: 8px 2px 10px 2px; font-size: 14px; font-weight: 600; color: #2F7EDA; background: none; border: none; border-bottom: 2px solid #2F7EDA; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Team</button>
+</div>
+</div>
+<!-- 2. CONTROLS ROW + INFO LINE -->
+<div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
+<div style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px;">
+<!-- Left controls -->
+<div style="display: flex; align-items: center; gap: 8px;">
+<button style="height: 36px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+<span>Everyone</span>
+<span style="font-size: 11px; color: #5F6672;">▾</span>
+</button>
+<div style="display: flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">
+<button style="width: 34px; height: 34px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">‹</button>
+<button style="width: 34px; height: 34px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">›</button>
+</div>
+<button style="height: 36px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+<span>Mon, 9 Nov – Sun, 15 Nov 2026</span>
+<span style="font-size: 11px; color: #5F6672;">▾</span>
+</button>
+<button style="height: 36px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">This week</button>
+</div>
+<!-- Right search pill -->
+<div style="height: 36px; width: 220px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #F8F9FA; color: #5F6672; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">search</span>
+<span>Search people…</span>
+</div>
+</div>
+<!-- Slim info line -->
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5F6672; padding-left: 2px;">
+<span class="material-symbols-outlined" style="font-size: 15px; color: #5F6672;">schedule</span>
+<span style="font-variant-numeric: tabular-nums;">Deadline was Mon, 16 Nov, 11:00</span>
+</div>
+</div>
+<!-- 3. FIVE KPI TILES -->
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; width: 100%;">
+<!-- 1. People (active filter) -->
+<div style="height: 88px; background-color: #FFFFFF; border: 2px solid #2F7EDA; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); padding: 0 16px; display: flex; align-items: center; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD; color: #2F7EDA; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">group</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0;">
+<span style="font-size: 12px; color: #5F6672; font-weight: 500; white-space: nowrap;">People</span>
+<span style="font-size: 20px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.2;">496</span>
+</div>
+</div>
+<!-- 2. Not submitted -->
+<div style="height: 88px; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); padding: 0 16px; display: flex; align-items: center; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #FFF0F6; color: #E64980; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">edit_off</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0;">
+<span style="font-size: 12px; color: #5F6672; font-weight: 500; white-space: nowrap;">Not submitted</span>
+<div style="display: flex; align-items: baseline; gap: 6px;"><span style="font-size: 20px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.2;">41</span><span style="font-size: 11px; font-weight: 600; color: #C0392B; white-space: nowrap; font-variant-numeric: tabular-nums;">41 overdue</span></div>
+</div>
+</div>
+<!-- 3. Waiting for approval -->
+<div style="height: 88px; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); padding: 0 16px; display: flex; align-items: center; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #E3FAFC; color: #15AABF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">hourglass_empty</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0;">
+<span style="font-size: 12px; color: #5F6672; font-weight: 500; white-space: nowrap;">Waiting for approval</span>
+<span style="font-size: 20px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.2;">37</span>
+</div>
+</div>
+<!-- 4. Returned -->
+<div style="height: 88px; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); padding: 0 16px; display: flex; align-items: center; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #FFF4E6; color: #F76707; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">undo</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0;">
+<span style="font-size: 12px; color: #5F6672; font-weight: 500; white-space: nowrap;">Returned</span>
+<span style="font-size: 20px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.2;">6</span>
+</div>
+</div>
+<!-- 5. Approved -->
+<div style="height: 88px; background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); padding: 0 16px; display: flex; align-items: center; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #EBFBEE; color: #40C057; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">check</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0;">
+<span style="font-size: 12px; color: #5F6672; font-weight: 500; white-space: nowrap;">Approved</span>
+<span style="font-size: 20px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.2;">412</span>
+</div>
+</div>
+</div>
+<!-- 4. WHITE TABLE CARD -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,0.03); overflow: hidden;">
+<table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums;">
+<thead>
+<tr style="height: 40px; background-color: #F8F9FA; border-bottom: 1px solid #E8EAED; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #5F6672;">
+<th style="width: 185px; text-align: left; padding: 0 12px 0 16px;">PERSON</th>
+<th style="width: 140px; text-align: left; padding: 0 10px;">TEAM</th>
+<th style="width: 195px; text-align: left; padding: 0 10px;">STATUS</th>
+<th style="width: 64px; text-align: center; padding: 0 4px;">MON 9</th>
+<th style="width: 64px; text-align: center; padding: 0 4px;">TUE 10</th>
+<th style="width: 64px; text-align: center; padding: 0 4px;">WED 11</th>
+<th style="width: 64px; text-align: center; padding: 0 4px;">THU 12</th>
+<th style="width: 64px; text-align: center; padding: 0 4px;">FRI 13</th>
+<th style="width: 64px; text-align: center; padding: 0 4px; background-color: #F8F9FA;">SAT 14</th>
+<th style="width: 64px; text-align: center; padding: 0 4px; background-color: #F8F9FA;">SUN 15</th>
+<th style="text-align: right; padding: 0 16px 0 8px;">LOGGED / EXPECTED</th>
+</tr>
+</thead>
+<tbody><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF3FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AS</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Aarav Shah</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Design</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Approved</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AG</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Abhinav Gupta</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Billing API</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Approved</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AR</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Aditi Rao</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Product &amp; Design</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #F1F3F5; color: #5F6672; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Not started</span><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E5484D; color: #C0392B; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Overdue</span></div></td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">0h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AV</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Akash Verma</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Customer Success</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Submitted</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">7:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">39h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AS</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Amrita Sen</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Engineering</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Approved</span><span style="padding: 4px 10px; border-radius: 9999px; background-color: #F6EDE6; color: #7A4E2D; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Locked</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4DB; color: #8A5A00; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AR</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ananya Reddy</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Product &amp; Design</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FFF4DB; color: #8A5A00; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Draft</span><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E5484D; color: #C0392B; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Overdue</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">24h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AK</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Anil Kumar</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Billing API</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Approved</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Arin Yadav</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Product &amp; Design</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Submitted</span><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #2F7EDA; color: #1C64C8; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Resubmitted</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FDECEA; color: #C0392B; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AP</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Arjun Pillai</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Mobile App</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FDECEA; color: #C0392B; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Returned</span><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E5484D; color: #C0392B; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Overdue</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">6:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">38h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AM</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Asha Menon</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Customer Success</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Approved</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">BJ</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Bhavya Jain</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Engineering</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Approved</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr><tr style="height: 48px; border-bottom: 1px solid #E8EAED;"><td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FDECEA; color: #C0392B; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">CR</span><span style="font-size: 13px; font-weight: 500; color: #0B0D12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Chetan Rao</span></div></td><td style="padding: 0 10px; font-size: 13px; color: #5F6672; white-space: nowrap;">Mobile App</td><td style="padding: 0 10px;"><div style="display: flex; align-items: center; gap: 6px;"><span style="padding: 4px 10px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Submitted</span><span style="padding: 4px 10px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #E5484D; color: #C0392B; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;">Late</span></div></td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #0B0D12;">8:00</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: center; font-size: 13px; color: #5F6672; background-color: #F8F9FA;">—</td><td style="text-align: right; padding: 0 16px 0 8px; font-size: 13px; white-space: nowrap;"><span style="font-weight: 600; color: #0B0D12;">40h</span> <span style="color: #5F6672;">/ 40h</span></td></tr></tbody>
+</table>
+<!-- Table Footer -->
+<div style="height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background-color: #FFFFFF;">
+<span style="font-size: 13px; color: #5F6672; font-variant-numeric: tabular-nums;">Showing 1–25 of 496</span>
+<div style="display: flex; align-items: center; gap: 12px;">
+<div style="display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums;"><button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #5F6672; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">‹</button><button style="width: 30px; height: 30px; border-radius: 9999px; border: none; background-color: #EAF2FD; color: #1C64C8; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">1</button><button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">2</button><button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">3</button><span style="padding: 0 4px; color: #5F6672; font-size: 13px;">…</span><button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">20</button><button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">›</button></div>
+<button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+<span>25 per page</span>
+<span style="font-size: 11px; color: #5F6672;">▾</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

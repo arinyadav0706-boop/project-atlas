@@ -489,8 +489,9 @@ audit. Index `(userId, position)`.
 | comment | String? | ≤ 1000 |
 | createdAt, createdBy | | append-only per round; never soft-deleted |
 
-Indexes `(timesheetId, round)`, `(approverId, status)` (the future approvals
-inbox).
+Indexes `(timesheetId, round)`, `(approverId, status)` (the approvals inbox's
+waiting list) and, since ADR-0083, `(approverId, decidedAt DESC, id)` (its
+Decided list, §2.33).
 
 ### 2.27 `TimesheetPolicy` (effective-dated, insert-only)
 
@@ -548,6 +549,32 @@ the eye button: participants watch without one (10_notifications BR-5).
 per person; reset sets `deletedAt` and a later save clears it. Read is
 forgiving (unknown ids dropped, missing rows restored in default order), write
 is strict (Zod). Not mirrored to `audit_logs`: a personal display preference.
+
+### 2.33 `UserCapabilityGrant` (ADR-0083)
+
+`user_capability_grants` — one person holding one granted capability
+(14_user_management BR-10–BR-13, 38_timesheet_approvals BR-1).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String (PK) | |
+| organizationId | String FK → Organization | tenant scope (F-1) |
+| userId | String FK → User | the person who holds it |
+| capability | String | allow-listed in the service (`GRANTABLE_CAPABILITIES`); today only `VIEW_TIME_REPORTS`. A string, not an enum, so the list can grow without a migration |
+| createdAt, updatedAt | | |
+| createdBy | String? | the admin who granted it |
+| updatedBy | String? | the admin who revoked it |
+| deletedAt | DateTime? | revoked; a later grant writes a new row |
+
+- **Partial unique** `(organizationId, userId, capability) WHERE "deletedAt" IS
+  NULL` (raw SQL in the migration, the labels/components pattern).
+- Indexes `(userId, deletedAt)` (loaded with the actor on every request) and
+  `(organizationId, capability, deletedAt)` (the Users filter).
+- Back-relations: `User.capabilityGrants`, `Organization.capabilityGrants`.
+
+**Also (ADR-0083):** `timesheet_approvals` gains the index
+`(approverId, decidedAt DESC, id)` for the approvals inbox's Decided list
+(§2.26's `(approverId, status)` keeps serving the waiting list).
 
 ### 2.30 Enum and value additions
 

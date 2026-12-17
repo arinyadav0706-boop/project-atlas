@@ -83,7 +83,7 @@ API-complete here; the approver's screen comes later).
 ### Authorization and audit
 | | |
 |---|---|
-| BR-31 | Only the owner writes their timesheet. Approvers read the timesheet they are asked to approve; PROJECT approvers see and act on their project's lines only. |
+| BR-31 | Only the owner writes their timesheet. Approvers read the timesheet they are asked to approve; PROJECT approvers see and act on their project's lines only. **Since ADR-0083**, team managers (their teams and descendants) and `VIEW_TIME_REPORTS` holders also read it, read-only (38_timesheet_approvals BR-1, BR-2). |
 | BR-32 | Out-of-scope or cross-org timesheet → `NotFoundError` (404), never 403 (F-1). |
 | BR-33 | Everything is audited: `TIMESHEET_REOPENED` (an unlocked approved week edited back to DRAFT), `TIMESHEET_ROWS_COPIED`, `TIMESHEET_APPROVAL_DECIDED`, `TIMESHEET_CREATED`, `TIMESHEET_ROW_ADDED/UPDATED/MOVED/REMOVED`, `WORKLOG_*` (existing), `TIMESHEET_SUBMITTED`, `TIMESHEET_APPROVED`, `TIMESHEET_ROW_RETURNED`, `TIMESHEET_RETURNED`, `TIMESHEET_LOCKED`, `TIMESHEET_AUTO_APPROVED`, `TIMESHEET_UNLOCKED`, `TIMESHEET_POLICY_CREATED`, `PINNED_ROW_*`. |
 | BR-34 | **Unlock week** — an org admin may unlock someone else's locked week. A reason (1–500 chars) is required; the action is audited (`TIMESHEET_UNLOCKED`, with the reason and the previous lock time) and the owner is notified. Status is kept; any edit to an unlocked APPROVED week returns it to DRAFT for re-approval. Nobody unlocks their own week. A week locked by the policy's age rule (`lockAfterDays`) is not a person's lock and cannot be unlocked this way (TS-17): Unlock is not offered, and the API answers 409, whenever the rule covers the week, even if a person also locked it (ADR-0075). |
@@ -285,7 +285,7 @@ All met (2026-11-13). Where each is proven — **U** unit
 ## 8. Future Scope
 
 - Approvals inbox and team timesheet views (TS-9), with `VIEW_TIME_REPORTS`
-  grants for non-admins.
+  grants for non-admins — **specified in 38_timesheet_approvals (ADR-0083).**
 - Admin: activities and categories (TS-5), clients (TS-5), timesheet policy
   and approver flow (TS-6), unlocking (TS-6).
 - HROne: leave, holidays, reporting/functional managers (TS-7).

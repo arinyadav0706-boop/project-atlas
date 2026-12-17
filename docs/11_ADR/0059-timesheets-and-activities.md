@@ -291,7 +291,8 @@ Everyone sees their own. Managers see their teams and descendant teams (the
 ADR-0032 set). Anyone else needs the new capability **`VIEW_TIME_REPORTS`**
 (founder decision, 2026-11-12). Screen 1 shows only your own week, so this
 capability is *declared* in Step 2 but first *used* by the reports and
-approvals screens — see Q6 for how it reaches a non-admin.
+approvals screens — see Q6 for how it reaches a non-admin (settled by
+ADR-0083: a per-person grant).
 
 ### 6.5 Unlocking a week (Q13)
 An **org admin** may unlock a locked week from the timesheet itself, now —
@@ -337,7 +338,7 @@ cannot unlock their own week (Q5's rule applies).
 | Q3 | Project-manager scope | A project LEAD approves only that project's lines — issue lines **and activity lines tagged to the project**; any one LEAD may act. Lines with no project go to the reporting manager. |
 | Q4 | Default approvers | Reporting manager only by default; multiple approvers (REPORTING, FUNCTIONAL, PROJECT; parallel or sequential) supported from day one and switchable in the policy. |
 | Q5 | No approver / self-approval | **Nobody approves their own lines anywhere.** Fallbacks per §6.3; no team manager → org admin; no eligible approver at all → **auto-approved with an audit entry** "no other approver available". |
-| Q6 | `VIEW_TIME_REPORTS` for non-admins | Later, with the approvals/reports screen (TS-9); Screen 1 does not use it. |
+| Q6 | `VIEW_TIME_REPORTS` for non-admins | **Closed 2026-12-17 by ADR-0083:** a per-person grant (`user_capability_grants`), given by an org admin in Admin → Users; only allow-listed capabilities are grantable. Screen 1 does not use it. |
 | Q7 | Timezone for the deadline | Required IANA `timezone` on `TimesheetPolicy`. |
 | Q8 | LEAD deleting someone's log | Only while the week is DRAFT; audited; **the author is notified**. |
 | Q9 | Several logs in one cell | Breakdown to edit each; never merged silently. |
