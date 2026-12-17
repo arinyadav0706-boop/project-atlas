@@ -6,7 +6,7 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
 import { Badge } from "@/shared/components/ui/badge";
 import { ViewOnlyBadge } from "@/shared/components/ui/view-only-badge";
-import { CreateIssueDialog } from "@/features/issues/components/create-issue-dialog";
+import { LazyCreateIssueDialog } from "@/features/issues/components/lazy-create-issue-dialog";
 import { StarProjectButton } from "@/features/projects/components/star-project-button";
 import { initialsOf, stableColour, stableTint } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
@@ -189,7 +189,7 @@ export function ProjectHeader({
             </div>
           )}
           {canWrite && (
-            <CreateIssueDialog
+            <LazyCreateIssueDialog
               projectId={project.id}
               onCreated={() => router.refresh()}
               trigger={

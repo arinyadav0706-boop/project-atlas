@@ -62,3 +62,18 @@ test("a query with no matches shows the 03c message and its two ways on", async 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+// The open palette loads apart from the page (PERF-16); the shortcut does not,
+// so the very first press on a fresh page still opens it.
+test("the first Control+K on a freshly loaded page opens the palette", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  await page.goto("/issues");
+  await page.getByRole("button", { name: "Search", exact: true }).waitFor();
+  await page.keyboard.press("Control+k");
+  const input = page
+    .getByRole("dialog", { name: "Search" })
+    .getByRole("combobox", { name: /search issues, projects/i });
+  await expect(input).toBeFocused({ timeout: 15000 });
+  await input.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Search" })).toBeHidden();
+});

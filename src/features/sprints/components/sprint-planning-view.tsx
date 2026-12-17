@@ -29,7 +29,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { IssueFilterRow, type FilterOptions } from "@/features/issues/components/issue-filter-row";
 import { IssueBulkBar } from "@/features/issues/components/issue-bulk-bar";
-import { CreateIssueDialog } from "@/features/issues/components/create-issue-dialog";
+import { LazyCreateIssueDialog } from "@/features/issues/components/lazy-create-issue-dialog";
 import type { GroupState } from "@/features/issues/components/issue-group";
 import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
 import { isIssueFilterActive } from "@/features/issues/lib/issue-filter-query";
@@ -792,7 +792,7 @@ export function SprintPlanningView({
       )}
 
       {canWrite && (
-        <CreateIssueDialog
+        <LazyCreateIssueDialog
           projectId={projectId}
           lockProject
           sprintId={createIn ? sprintIdOf(createIn as ListId) : null}

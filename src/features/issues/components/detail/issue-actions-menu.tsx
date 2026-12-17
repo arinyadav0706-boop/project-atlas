@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { CornerDownRight, MoreHorizontal, Pencil, Repeat, Trash2 } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
@@ -22,13 +22,22 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { useIssueSurface } from "./issue-surface";
-import { EditIssueDialog } from "@/features/issues/components/edit-issue-dialog";
-import { ConvertIssueDialog } from "@/features/issues/components/convert-issue-dialog";
-import {
-  blankRecurrence,
-  RecurrenceBuilder,
-} from "@/features/recurrence/components/recurrence-builder";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
+
+// The dialogs behind the menu load when first opened (PERF-16): their forms,
+// pickers and the recurrence builder are most of this menu's weight.
+const EditIssueDialog = lazy(() =>
+  import("@/features/issues/components/edit-issue-dialog").then((m) => ({ default: m.EditIssueDialog })),
+);
+const ConvertIssueDialog = lazy(() =>
+  import("@/features/issues/components/convert-issue-dialog").then((m) => ({
+    default: m.ConvertIssueDialog,
+  })),
+);
+const RepeatIssueDialog = lazy(() =>
+  import("./repeat-issue-dialog").then((m) => ({ default: m.RepeatIssueDialog })),
+);
 
 // The ⋯ menu of the issue page and the drawer (Stitch 10, 11). The actions that
 // used to be buttons down the old rail: Edit issue (where story points are set,
@@ -57,7 +66,8 @@ export function IssueActionsMenu({
   // "Repeat this…" (32_recurring BR-2) saves a TEMPLATE, not a property of this
   // issue, so editing this week's standup never changes next week's.
   const [repeating, setRepeating] = useState(false);
-  const [savingRepeat, setSavingRepeat] = useState(false);
+  const editMounted = useOpenedOnce(editing);
+  const convertMounted = useOpenedOnce(converting);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -131,54 +141,35 @@ export function IssueActionsMenu({
       </DropdownMenu>
 
       {repeating && (
-        <RecurrenceBuilder
-          open
-          isNew
-          // Prefilled from this issue, then owned by the template it creates.
-          editing={blankRecurrence({
-            name: issue.title,
-            title: issue.title,
-            description: issue.description,
-            type: issue.type === "SUBTASK" ? "TASK" : issue.type,
-            priority: issue.priority,
-            assigneeId: issue.assignee?.id ?? null,
-          })}
-          members={members}
-          saving={savingRepeat}
-          onClose={() => setRepeating(false)}
-          onSave={async (value) => {
-            setSavingRepeat(true);
-            try {
-              await apiRequest(`/api/projects/${projectId}/recurrences`, {
-                method: "POST",
-                body: value,
-              });
-              toast.success("This will now repeat. Manage it in project settings.");
-              setRepeating(false);
-            } catch (error) {
-              toast.error(error instanceof Error ? error.message : "That didn't work.");
-            } finally {
-              setSavingRepeat(false);
-            }
-          }}
-        />
+        <Suspense fallback={null}>
+          <RepeatIssueDialog
+            issue={issue}
+            projectId={projectId}
+            members={members}
+            onClose={() => setRepeating(false)}
+          />
+        </Suspense>
       )}
 
-      {issue.canEdit && (
-        <EditIssueDialog
-          issue={issue}
-          members={members}
-          open={editing}
-          onOpenChange={setEditing}
-        />
+      {issue.canEdit && editMounted && (
+        <Suspense fallback={null}>
+          <EditIssueDialog
+            issue={issue}
+            members={members}
+            open={editing}
+            onOpenChange={setEditing}
+          />
+        </Suspense>
       )}
 
-      {canConvert && (
-        <ConvertIssueDialog
-          issue={issue}
-          open={converting}
-          onOpenChange={setConverting}
-        />
+      {canConvert && convertMounted && (
+        <Suspense fallback={null}>
+          <ConvertIssueDialog
+            issue={issue}
+            open={converting}
+            onOpenChange={setConverting}
+          />
+        </Suspense>
       )}
 
       <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>

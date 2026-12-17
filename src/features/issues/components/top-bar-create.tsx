@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
-import { CreateIssueDialog } from "./create-issue-dialog";
+import { LazyCreateIssueDialog } from "./lazy-create-issue-dialog";
 import {
   OPEN_CREATE_ISSUE_EVENT,
   type OpenCreateIssueDetail,
@@ -30,7 +30,7 @@ export function TopBarCreate() {
   }, []);
 
   return (
-    <CreateIssueDialog
+    <LazyCreateIssueDialog
       projectId={projectId}
       initialTitle={title}
       open={open}

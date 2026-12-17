@@ -22,7 +22,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Bleed, Workspace } from "@/shared/components/layout/app-frame";
-import { CreateIssueDialog } from "@/features/issues/components/create-issue-dialog";
+import { LazyCreateIssueDialog } from "@/features/issues/components/lazy-create-issue-dialog";
 import {
   ChoiceMenu,
   IssueFilterRow,
@@ -714,7 +714,7 @@ export function BoardView({
       </DndContext>
 
       {canWrite && (
-        <CreateIssueDialog
+        <LazyCreateIssueDialog
           projectId={projectId}
           lockProject
           statusName={createIn ? statusById.get(createIn)?.name : undefined}

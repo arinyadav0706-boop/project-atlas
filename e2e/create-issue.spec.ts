@@ -57,3 +57,20 @@ test("top bar Create: a new label inline, Create another, then the error summary
     page.getByRole("button", { name: new RegExp(`^Labels: .*lbl-${tag}.*\\. Edit labels$`) }).first(),
   ).toBeVisible({ timeout: 15000 });
 });
+
+// The dialog's code loads apart from the page (PERF-16); `C` and the button
+// don't, so the first press opens it, and closing goes back to the button.
+test("C opens Create issue on a freshly loaded page, and Escape returns to the button", async ({
+  page,
+}) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  await page.goto("/home");
+  const create = page.getByRole("button", { name: "Create", exact: true });
+  await create.waitFor();
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "Create issue" });
+  await expect(dialog.getByLabel("Title")).toBeFocused({ timeout: 15000 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(create).toBeFocused();
+});

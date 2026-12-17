@@ -1,13 +1,32 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Suspense, lazy, useEffect, useId, useState } from "react";
 import { cn } from "@/shared/lib/utils";
-import { ActivityFeed } from "@/features/issues/components/activity/activity-feed";
-import { TimeTab } from "@/features/time-tracking/components/time-tab";
+import { preload, preloadWhenIdle } from "@/shared/lib/preload";
 
 // Comments · Activity · Time under the issue's sections (Stitch 11, 10b-10d).
 // Comments stay mounted when hidden, so a half-written comment survives a look
-// at the activity; Activity loads only when first opened.
+// at the activity; Activity loads only when first opened. Activity and Time
+// are closed on most visits, so their code loads apart from the page
+// (PERF-16): when idle, on hover, or when a link opens the page on them (the
+// server renders them then, and the page waits for their code before taking
+// over, so nothing flashes).
+const loadActivity = () => import("@/features/issues/components/activity/activity-feed");
+const loadTime = () => import("@/features/time-tracking/components/time-tab");
+const ActivityFeed = lazy(() => loadActivity().then((m) => ({ default: m.ActivityFeed })));
+const TimeTab = lazy(() => loadTime().then((m) => ({ default: m.TimeTab })));
+const LOADERS: Partial<Record<IssueTab, () => Promise<unknown>>> = {
+  activity: loadActivity,
+  time: loadTime,
+};
+
+function warm(tab: IssueTab) {
+  const load = LOADERS[tab];
+  if (!load) return;
+  preload(load).catch(() => {
+    // Opening the tab retries the import.
+  });
+}
 
 export type IssueTab = "comments" | "activity" | "time";
 
@@ -34,6 +53,15 @@ export function IssueTabs({
     { key: "activity", label: "Activity" },
     { key: "time", label: "Time" },
   ];
+
+  useEffect(() => {
+    const cancelActivity = preloadWhenIdle(loadActivity);
+    const cancelTime = preloadWhenIdle(loadTime);
+    return () => {
+      cancelActivity();
+      cancelTime();
+    };
+  }, []);
 
   function select(next: IssueTab) {
     if (next === "activity") setActivityOpened(true);
@@ -68,6 +96,7 @@ export function IssueTabs({
               aria-controls={`${id}-${t.key}`}
               tabIndex={active ? 0 : -1}
               onClick={() => select(t.key)}
+              onPointerEnter={() => warm(t.key)}
               className={cn(
                 "-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 active
@@ -100,7 +129,11 @@ export function IssueTabs({
         aria-labelledby={`${id}-activity-tab`}
         hidden={tab !== "activity"}
       >
-        {activityOpened && <ActivityFeed issueId={issueId} projectId={projectId} />}
+        {activityOpened && (
+          <Suspense fallback={null}>
+            <ActivityFeed issueId={issueId} projectId={projectId} />
+          </Suspense>
+        )}
       </div>
       <div
         role="tabpanel"
@@ -108,7 +141,11 @@ export function IssueTabs({
         aria-labelledby={`${id}-time-tab`}
         hidden={tab !== "time"}
       >
-        {tab === "time" && <TimeTab />}
+        {tab === "time" && (
+          <Suspense fallback={null}>
+            <TimeTab />
+          </Suspense>
+        )}
       </div>
     </div>
   );

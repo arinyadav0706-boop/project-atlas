@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { DRAWER_PARAM, withDrawerIssue } from "@/features/issues/lib/issue-drawer-url";
-import { IssueDrawerView } from "./issue-drawer-view";
+import { preload, preloadWhenIdle } from "@/shared/lib/preload";
 import { announceIssueChanged } from "./issue-changed";
 import type { IssueDrawerDto } from "@/features/issues/types/issue-drawer.types";
 
@@ -16,6 +16,12 @@ import type { IssueDrawerDto } from "@/features/issues/types/issue-drawer.types"
 // the Issues list link there. Its data is one read of the drawer endpoint;
 // every edit goes through the issue's own endpoints, then the drawer rereads
 // and the page behind refreshes.
+
+// The drawer's body (tabs, comments, time, subtasks) is most of a project
+// page's JavaScript and shows only after a click, so it loads apart from the
+// page (PERF-16): when idle, or the moment an issue is asked for.
+const loadView = () => import("./issue-drawer-view");
+const IssueDrawerView = lazy(() => loadView().then((m) => ({ default: m.IssueDrawerView })));
 
 interface Loaded {
   key: string;
@@ -63,8 +69,14 @@ export function IssueDrawer({
     if (key === null) sawClosed.current = true;
   }, [key]);
 
+  useEffect(() => preloadWhenIdle(loadView), []);
+
   useEffect(() => {
     if (key === null) return;
+    // Alongside the read, not after it.
+    preload(loadView).catch(() => {
+      // Rendering the view retries the import and shows its own error.
+    });
     void readDrawer(projectId, key).then((next) => {
       if (current.current === key) setLoaded(next);
     });
@@ -107,17 +119,19 @@ export function IssueDrawer({
           className="fixed inset-y-0 right-0 z-50 flex w-[640px] max-w-full flex-col overflow-hidden rounded-l-2xl bg-surface dark:border-l dark:border-border shadow-[-8px_0_32px_rgba(11,13,18,0.16),-2px_0_8px_rgba(11,13,18,0.06)] duration-200 focus:outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right"
         >
           {shown?.data ? (
-            <IssueDrawerView
-              // A new issue starts fresh: open tab, drafts and edit state.
-              key={shown.data.issue.id}
-              projectId={projectId}
-              projectName={projectName}
-              viewerId={viewerId}
-              data={shown.data}
-              thisYear={shown.thisYear}
-              refresh={refresh}
-              onDeleted={() => close("replace")}
-            />
+            <Suspense fallback={<DrawerLoading label={key ?? ""} />}>
+              <IssueDrawerView
+                // A new issue starts fresh: open tab, drafts and edit state.
+                key={shown.data.issue.id}
+                projectId={projectId}
+                projectName={projectName}
+                viewerId={viewerId}
+                data={shown.data}
+                thisYear={shown.thisYear}
+                refresh={refresh}
+                onDeleted={() => close("replace")}
+              />
+            </Suspense>
           ) : shown?.error ? (
             <DrawerMessage
               title={`Couldn't open ${key}`}

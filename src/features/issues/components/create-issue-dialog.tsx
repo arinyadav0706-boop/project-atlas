@@ -23,6 +23,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { createIssueSchema } from "@/features/issues/validation/issue.schemas";
 import { toMinutes } from "@/features/time-tracking/components/duration-fields";
+import { useCreateHotkey } from "@/features/issues/hooks/use-create-hotkey";
 import {
   useCreateIssueOptions,
   useOrgLabels,
@@ -182,18 +183,7 @@ function isBlank(value: CustomFieldValueDto | undefined) {
   );
 }
 
-export function CreateIssueDialog({
-  projectId: initialProjectId,
-  lockProject = false,
-  statusName,
-  sprintId: initialSprintId = null,
-  initialTitle = "",
-  withHotkey = false,
-  onCreated,
-  trigger,
-  open: openProp,
-  onOpenChange,
-}: {
+export interface CreateIssueDialogProps {
   /** The project to start in; null when opened away from any project. */
   projectId: string | null;
   /** Keeps the project fixed, for a create inside one of its status groups. */
@@ -211,7 +201,23 @@ export function CreateIssueDialog({
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-}) {
+  /** Where focus goes on close when there is no trigger of its own. */
+  onCloseAutoFocus?: (event: Event) => void;
+}
+
+export function CreateIssueDialog({
+  projectId: initialProjectId,
+  lockProject = false,
+  statusName,
+  sprintId: initialSprintId = null,
+  initialTitle = "",
+  withHotkey = false,
+  onCreated,
+  trigger,
+  open: openProp,
+  onOpenChange,
+  onCloseAutoFocus,
+}: CreateIssueDialogProps) {
   const router = useRouter();
   const { data: session } = useSession();
   const me = session?.user?.id ?? null;
@@ -236,7 +242,9 @@ export function CreateIssueDialog({
   const titleRef = useRef<HTMLInputElement>(null);
 
   // A fresh dialog each time it opens, in the project of the page behind it.
-  const [wasOpen, setWasOpen] = useState(open);
+  // Starts "closed" so a dialog mounted already open (it loads on demand,
+  // PERF-16) still takes its starting title and sprint.
+  const [wasOpen, setWasOpen] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
@@ -254,31 +262,7 @@ export function CreateIssueDialog({
   const { labels, setLabels, canCreate: canCreateLabel } = useOrgLabels(open);
   const projects = useWritableProjects(open && !lockProject);
 
-  useEffect(() => {
-    if (!withHotkey) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key.toLowerCase() !== "c" || event.repeat) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const target = event.target as HTMLElement | null;
-      // Not while typing, and not in an open menu or dialog, where a letter
-      // already means something.
-      if (
-        target?.closest(
-          "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog], [role=alertdialog]",
-        )
-      ) {
-        return;
-      }
-      // A page with its own C claims it first (Projects: create a project),
-      // whichever listener happened to register first; so decide only after
-      // every listener has seen the key.
-      setTimeout(() => {
-        if (!event.defaultPrevented) setOpen(true);
-      });
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [withHotkey, setOpen]);
+  useCreateHotkey(withHotkey, () => setOpen(true));
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -386,6 +370,7 @@ export function CreateIssueDialog({
       <DialogContent
         closeButton={false}
         overlayClassName="bg-foreground/25 backdrop-blur-[2px]"
+        onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           titleRef.current?.focus();

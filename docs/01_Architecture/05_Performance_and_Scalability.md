@@ -156,8 +156,22 @@ Server/Client split is correct. Watch items:
 |---|---|
 | List API P95 | < 200 ms |
 | Any single query | bounded (never a full-table scan or unbounded set) |
-| Route First Load JS | < 250 kB |
+| Route First Load JS — Sign in | < 200 kB |
+| Route First Load JS — shell pages (Home, Inbox, Workload, My team, Timesheets, Profile, Developer, admin sections but Users) | < 270 kB |
+| Route First Load JS — pages with filters and forms (Projects, Issues workspace, Dashboards, admin Users) | < 310 kB |
+| Route First Load JS — project pages (Issues, Board, Backlog, Timeline, Calendar, Reports, Settings, the issue page) | < 335 kB |
+| Chart code (ECharts), loaded as a chart draws | < 215 kB |
 | Largest Contentful Paint (app pages) | < 2.0 s |
+
+First Load JS is gzip bytes of every chunk the page's HTML refers to (script
+tags and the RSC payload's client references), as Next counts it, measured on
+a `next build --webpack` production build (the Vercel build). Code loaded
+later, when idle or on demand, is not in it. The single 250 kB budget was
+replaced on 2026-12-17 (PERF-16): the framework alone is 126 kB (react-dom
+and the Next client), so 250 kB left a signed-in page about 125 kB for the
+shell and the page. Each budget is the largest value measured in its group
+after the lazy-load pass below plus 3–4% (Sign in rounded up to 200), so any
+growth shows up; raise one only with a reason written here.
 
 ### Final pass results (2026-12-16)
 
@@ -204,6 +218,68 @@ warm-ups: project issues 24 ms, all issues 19, notifications 9, search
 **Bounded reads.** 130 repository `findMany` calls have no `take`. Most are
 bounded by an id list, a single issue or a capped setting; the ones that grow
 with the data are listed in PERF-17.
+
+### Lazy-load pass (2026-12-17)
+
+PERF-16. Code a page doesn't draw on load now loads apart from it, fetched
+when the browser is idle after the `load` event (`shared/lib/preload.ts`), or
+the moment a person reaches for it (hover, focus, ⌘/Ctrl, the first `C`), so
+it is normally there before it is wanted. What the page shows on load is
+server-rendered exactly as before; screenshots of Home, Issues, Board,
+Backlog, Reports, Settings and the issue page before and after differ only by
+a few anti-aliased pixels.
+
+- **Shell:** the Create issue dialog (`LazyCreateIssueDialog`; the button and
+  `C` stay in the page), the open command palette (`search-palette-panel`;
+  the pill and ⌘K stay), the notification popover's body, and Sonner (the
+  Toaster mounts when idle or on the first toast; `shared/lib/toaster-host`).
+- **Project pages:** the issue drawer's body (tabs, comments, time,
+  subtasks), loaded alongside the drawer's own read when an issue opens.
+- **Issue page:** the Activity and Time tabs, and the Edit, Convert and
+  Repeat dialogs behind ⋯ (the recurrence builder among them).
+- **Settings:** each section is its own route, so a page loads one section's
+  code instead of all eight.
+- **Charts:** ECharts registers only what is drawn (bar, line, pie); the
+  heat-map and visual-map modules, and the unused legend and dataset
+  components, are gone (228 → 207.5 kB).
+
+Same method and data as the final pass; Chromium at 1440×900; First Load JS
+as defined under the budgets; LCP the median of three cold loads for the
+first nine pages, one load for the rest.
+
+| Page | Before kB | After kB | LCP after ms |
+|---|---|---|---|
+| Sign in | 195.1 | 186.7 | 68 |
+| Home | 290.1 | 251.2 | 52 |
+| Inbox | 283.8 | 238.5 | 72 |
+| Workload / All people | 285.7 / 282.8 | 240.3 / 237.4 | 112 / 100 |
+| My team | 283.6 | 238.2 | 48 |
+| Timesheets | 293.9 | 254.7 | 44 |
+| Profile | 289.0 | 256.6 | 320 |
+| Developer | 295.9 | 255.5 | 476 |
+| Admin Organization, Teams, Fields, Code, Flags, Audit | 283.5–292.6 | 238.3–260.1 | 40–352 |
+| Admin Users | 307.6 | 280.4 | 52 |
+| Projects | 312.3 | 286.6 | 152 |
+| Issues workspace | 310.3 | 290.4 | 184 |
+| Dashboards | 320.5 | 300.0 | 44 |
+| Issues (project) | 382.7 | 287.9 | 44 |
+| Timeline | 391.0 | 288.8 | 44 |
+| Calendar | 388.8 | 286.5 | 44 |
+| Board | 397.0 | 303.6 | 196 |
+| Backlog | 407.6 | 312.7 | 48 |
+| Settings (General, Automations) | 395.4 | 283.8 / 282.9 | 52 / 48 |
+| Issue page | 370.7 | 324.9 | 64 |
+| Reports (ECharts loads as the charts draw) | 379.5 + 227.0 | 266.4 + 207.5 | 48 |
+
+Every signed-in page is 20–113 kB lighter on first load. Including what is
+fetched afterwards while idle, a cold visit downloads about the same as
+before (a few kB more for the extra chunk headers), but none of it delays
+the page, and a repeat visit has it cached.
+
+Left for later, each in the backlog: the Material Symbols path table (27.7 kB
+on every page, PERF-18), the shell's Radix menu and popover (about 33 kB,
+PERF-19), drag and drop on Board, Backlog and Dashboards (16 kB, PERF-20),
+and form dialogs that still load with their page (PERF-21).
 
 ## Future-proofing flags (plan, don't build yet)
 

@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
-import { CreateIssueDialog } from "./create-issue-dialog";
+import { LazyCreateIssueDialog } from "./lazy-create-issue-dialog";
 import { ColumnHeader, IssueGroup, type GroupState } from "./issue-group";
 import { reportBulk } from "@/features/bulk-edit/lib/report-bulk";
 import { ChoiceMenu, IssueFilterRow, type FilterOptions } from "./issue-filter-row";
@@ -508,7 +508,7 @@ export function IssuesView({
       </div>
 
       {canWrite && (
-        <CreateIssueDialog
+        <LazyCreateIssueDialog
           projectId={projectId}
           lockProject
           statusName={createIn && createIn !== ALL ? statusById.get(createIn)?.name : undefined}

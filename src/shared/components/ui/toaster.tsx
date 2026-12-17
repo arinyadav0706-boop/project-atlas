@@ -1,14 +1,18 @@
 "use client";
 
+import { useEffect } from "react";
 import { Toaster as Sonner } from "sonner";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { toasterReady } from "@/shared/lib/toaster-host";
 
 // Stitch 27d and 27e: a white card at the bottom right, a 3px coloured left
 // edge, the bare icon, the words, and the close button after them. 24px in
 // from the corner, as wide as its words. How long each stays is set in
-// shared/lib/toast.ts.
+// shared/lib/toast.ts. Loaded by ToasterHost, apart from the page (PERF-16).
 
 export function Toaster() {
+  // After Sonner's own effect has subscribed, so a waiting toast is heard.
+  useEffect(() => toasterReady(), []);
   return (
     <Sonner
       position="bottom-right"

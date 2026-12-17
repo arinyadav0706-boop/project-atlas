@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Google_Sans_Flex, Inter, JetBrains_Mono } from "next/font/google";
-import { Toaster } from "@/shared/components/ui/toaster";
+import { ToasterHost } from "@/shared/components/ui/toaster-host";
 import "./globals.css";
 
 const inter = Inter({
@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans antialiased">
         {children}
-        <Toaster />
+        <ToasterHost />
       </body>
     </html>
   );
