@@ -22,7 +22,13 @@ export const UserRepository = {
   findActorState(userId: string) {
     return prisma.user.findUnique({
       where: { id: userId },
-      select: { isActive: true, orgRole: true, organizationId: true },
+      select: {
+        isActive: true,
+        orgRole: true,
+        organizationId: true,
+        // ADR-0083: live grants come back in the same primary-key read.
+        capabilityGrants: { where: { deletedAt: null }, select: { capability: true } },
+      },
     });
   },
 

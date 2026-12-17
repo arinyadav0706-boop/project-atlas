@@ -9,6 +9,9 @@ export const AuditAction = {
   USER_INVITED: "USER_INVITED",
   USER_ROLE_CHANGED: "USER_ROLE_CHANGED",
   USER_STATUS_CHANGED: "USER_STATUS_CHANGED",
+  // Capability grants (ADR-0083).
+  CAPABILITY_GRANTED: "CAPABILITY_GRANTED",
+  CAPABILITY_REVOKED: "CAPABILITY_REVOKED",
   // Teams & Hierarchy (20_teams.md).
   TEAM_CREATED: "TEAM_CREATED",
   TEAM_UPDATED: "TEAM_UPDATED",
@@ -44,6 +47,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   USER_INVITED: "User invited",
   USER_ROLE_CHANGED: "User role changed",
   USER_STATUS_CHANGED: "User activated or deactivated",
+  CAPABILITY_GRANTED: "Access granted",
+  CAPABILITY_REVOKED: "Access removed",
   SIGNIN_RATE_LIMITED: "Sign-in rate limited",
   SIGNIN_REJECTED_DOMAIN: "Sign-in refused: email domain",
   SIGNIN_REJECTED_NO_PROVISIONING: "Sign-in refused: no account",

@@ -8,6 +8,7 @@ import { TimesheetService } from "@/features/timesheets/services/timesheet.servi
 import { TimesheetApprovalService } from "@/features/timesheets/services/timesheet-approval.service";
 import { MyTimesheet } from "@/features/timesheets/components/my-timesheet";
 import { TimesheetReview } from "@/features/timesheets/components/timesheet-review";
+import { TimesheetsTabRow, hasOtherTabs } from "@/features/timesheets/components/timesheets-tabs";
 import { isIsoDate } from "@/features/timesheets/lib/period";
 import { NotFoundError } from "@/shared/lib/errors";
 
@@ -47,16 +48,26 @@ export default async function TimesheetsPage({
       ? await TimesheetService.periodStartContaining(actor, date).catch(() => current)
       : current;
 
-  const [week, projects] = await Promise.all([
+  const [week, projects, access] = await Promise.all([
     TimesheetService.getWeek(actor, periodStart),
     ProjectService.list(actor),
+    TimesheetApprovalService.tabs(actor),
   ]);
-  return (
+  const page = (
     <MyTimesheet
       key={periodStart}
       initialWeek={week}
       currentPeriodStart={current}
       projects={projects.filter((p) => p.status !== "ARCHIVED").map((p) => ({ id: p.id, key: p.key, name: p.name }))}
     />
+  );
+  // 38 BR-21: the tab row only when there is somewhere else to go. Above
+  // Stitch 21's own header, which keeps its title and week controls (UI-77).
+  if (!hasOtherTabs(access)) return page;
+  return (
+    <div className="flex flex-col gap-4">
+      <TimesheetsTabRow active="mine" access={access} />
+      {page}
+    </div>
   );
 }

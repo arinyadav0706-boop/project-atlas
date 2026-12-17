@@ -69,3 +69,56 @@ export function dateTimeLabel(iso: string): string {
   const d = new Date(iso);
   return `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
+
+// ── Approvals inbox and Team (Stitch 29) ─────────────────────────────────────
+
+/** "40h", "12h 30m"; an empty week reads "0h" beside its expected hours. */
+export function hoursLabel(minutes: number): string {
+  return minutes === 0 ? "0h" : formatDuration(minutes);
+}
+
+/** A Team day cell: "8:00", "8:30"; nothing logged is "—". */
+export function clockLabel(minutes: number): string {
+  if (minutes === 0) return "—";
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** A week group's heading: "Mon 9 – Sun 15 Nov 2026", or "Mon 30 Nov – Sun 6 Dec 2026". */
+export function weekRangeLabel(start: string, end: string): string {
+  const s = parts(start);
+  const e = parts(end);
+  const head = s.month === e.month ? `${s.weekday} ${s.day}` : `${s.weekday} ${s.day} ${s.month}`;
+  return `${head} – ${e.weekday} ${e.day} ${e.month} ${e.year}`;
+}
+
+/** The Decided list's WEEK column: "9–15 Nov", or "30 Nov–6 Dec". */
+export function weekShortLabel(start: string, end: string): string {
+  const s = parts(start);
+  const e = parts(end);
+  return s.month === e.month ? `${s.day}–${e.day} ${e.month}` : `${s.day} ${s.month}–${e.day} ${e.month}`;
+}
+
+/** A Team column head: "MON 9". */
+export function dayColumnLabel(date: string): string {
+  const p = parts(date);
+  return `${p.weekday.toUpperCase()} ${p.day}`;
+}
+
+/**
+ * "Mon 16 Nov, 10:40" in the viewer's own timezone. Built by hand for the same
+ * reason as `parts`; call it only once mounted (useIsClient), since the server
+ * can't know the viewer's timezone.
+ */
+export function stampLabel(iso: string): string {
+  const d = new Date(iso);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}, ${hh}:${mm}`;
+}
+
+/** The end of a week from its start, for labels: the period is always seven days. */
+export function weekEndOf(start: string): string {
+  const d = new Date(`${start}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + 6);
+  return d.toISOString().slice(0, 10);
+}

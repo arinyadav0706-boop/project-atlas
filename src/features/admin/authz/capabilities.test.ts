@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 import {
   AdminCapability,
+  GRANTABLE_CAPABILITIES,
   hasCapability,
+  isGrantableCapability,
   requireCapability,
   resolveCapabilities,
 } from "./capabilities";
@@ -30,4 +32,17 @@ it("requireCapability passes for a holder and throws Forbidden otherwise", () =>
   expect(() =>
     requireCapability(member, AdminCapability.MANAGE_FEATURE_FLAGS),
   ).toThrow(ForbiddenError);
+});
+
+it("a MEMBER holds granted capabilities on the allow-list only (ADR-0083)", () => {
+  const granted: Actor = { ...member, grants: ["VIEW_TIME_REPORTS", "MANAGE_USERS", "NOT_A_THING"] };
+  const caps = resolveCapabilities(granted);
+  expect([...caps]).toEqual(["VIEW_TIME_REPORTS"]);
+  expect(hasCapability(granted, AdminCapability.MANAGE_USERS)).toBe(false);
+});
+
+it("only VIEW_TIME_REPORTS is grantable", () => {
+  expect(GRANTABLE_CAPABILITIES).toEqual(["VIEW_TIME_REPORTS"]);
+  expect(isGrantableCapability("VIEW_TIME_REPORTS")).toBe(true);
+  expect(isGrantableCapability("MANAGE_USERS")).toBe(false);
 });

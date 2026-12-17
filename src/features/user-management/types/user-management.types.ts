@@ -14,6 +14,8 @@ export interface ManagedUserDto {
   // in) — lets the UI show an "Invited" pill for pre-provisioned accounts.
   hasSignedIn: boolean;
   createdAt: string;
+  // Live grants (ADR-0083). A deactivated person's grant is listed but inert.
+  grantedCapabilities: string[];
 }
 
 export interface PaginationDto {

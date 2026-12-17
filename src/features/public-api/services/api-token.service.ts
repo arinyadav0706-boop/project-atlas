@@ -112,6 +112,7 @@ export const ApiTokenService = {
         userId: row.userId,
         orgRole: row.user.orgRole,
         organizationId: row.organizationId,
+        grants: row.user.capabilityGrants.map((g) => g.capability),
       },
     };
   },

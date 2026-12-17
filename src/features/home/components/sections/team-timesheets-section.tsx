@@ -5,13 +5,16 @@ import { hoursText } from "@/features/home/lib/home-display";
 import type { HomeTeamTimesheetsDto } from "@/features/home/types/home.types";
 
 // Team timesheets (BR-22, BR-24): team managers only, furthest behind first.
-// Overtime is red. No "Manage" link: there is no team timesheet page yet.
+// Overtime is red. "View all →" opens Team timesheets (38 BR-22).
 export function TeamTimesheetsPanel({ data }: { data: HomeTeamTimesheetsDto }) {
   return (
     <HomePanel
       id="home-team-timesheets"
       title="Team timesheets"
-      aside={<span className="text-[12px] text-muted-foreground">This period</span>}
+      // The link takes the header's right side, so the period moves beside the title.
+      {...(data.people.length > 0 ? { note: "This period" } : { aside: <span className="text-[12px] text-muted-foreground">This period</span> })}
+      // Someone to show means a time scope, so the page has something too.
+      link={data.people.length > 0 ? { href: "/timesheets/team", label: "View all →" } : undefined}
       className="h-full"
       footer={
         <>

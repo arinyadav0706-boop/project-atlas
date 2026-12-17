@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { TimesheetGrid } from "@/features/timesheets/components/timesheet-grid";
 import { ApprovalHistoryDialog } from "@/features/timesheets/components/timesheet-dialogs";
+
+const ReturnLinesDialog = lazy(() =>
+  import("@/features/timesheets/components/return-lines-dialog").then((m) => ({ default: m.ReturnLinesDialog })),
+);
 import {
   DIALOG,
-  DIALOG_TITLE,
   OUTLINE,
   PageHeader,
   PRIMARY,
@@ -22,7 +25,7 @@ import type { TimesheetWeekDto } from "@/features/timesheets/types/timesheet.typ
 // Someone else's week, opened from a TIMESHEET_* notification, ported from
 // Stitch 21h (approver) and 21i (org admin unlocking). Read-only; an approver
 // whose turn it is can approve or return lines (BR-26, BR-30a), and an org
-// admin can unlock a week a person locked (BR-34). The approvals inbox is TS-9.
+// admin can unlock a week a person locked (BR-34). Return lines is Stitch 29c.
 
 const FOOT_BUTTON =
   "h-[38px] rounded-full border border-line bg-background px-[18px] text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
@@ -33,11 +36,12 @@ const FIELD_LABEL = "text-[12px] font-semibold text-[#16181D] dark:text-foregrou
 export function TimesheetReview({ initialWeek, ownerName }: { initialWeek: TimesheetWeekDto; ownerName: string }) {
   const [week, setWeek] = useState(initialWeek);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [reasons, setReasons] = useState<Record<string, string>>({});
   const [returnOpen, setReturnOpen] = useState(false);
+  const [returnMounted, setReturnMounted] = useState(false);
+  // A fresh dialog (empty reasons) after each successful return.
+  const [returnKey, setReturnKey] = useState(0);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [comment, setComment] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -56,7 +60,6 @@ export function TimesheetReview({ initialWeek, ownerName }: { initialWeek: Times
   }
 
   const chosenRows = week.rows.filter((r) => r.id && selected.has(r.id));
-  const reasonsComplete = chosenRows.every((r) => (reasons[r.id!] ?? "").trim().length > 0);
   const ids = week.rows.filter((r) => r.id).map((r) => r.id!);
 
   return (
@@ -107,7 +110,10 @@ export function TimesheetReview({ initialWeek, ownerName }: { initialWeek: Times
               <button
                 type="button"
                 disabled={selected.size === 0}
-                onClick={() => setReturnOpen(true)}
+                onClick={() => {
+                  setReturnMounted(true);
+                  setReturnOpen(true);
+                }}
                 className="h-[38px] rounded-full border border-danger bg-background px-[18px] text-[13px] font-semibold text-danger-text transition-colors hover:bg-danger-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#F4A3A1]"
               >
                 Return {selected.size > 0 ? `${selected.size} line${selected.size === 1 ? "" : "s"}` : "lines"}
@@ -120,63 +126,26 @@ export function TimesheetReview({ initialWeek, ownerName }: { initialWeek: Times
         </div>
       </div>
 
-      {/* Not drawn in Stitch: the reasons for returning lines, in 21i's dialog. */}
-      <Dialog open={returnOpen} onOpenChange={setReturnOpen}>
-        <DialogContent closeButton={false} overlayClassName="bg-[rgba(15,23,42,0.24)]" className={cn(DIALOG, "w-[520px]")}>
-          <DialogTitle className={cn(DIALOG_TITLE, "font-bold text-[#16181D] dark:text-foreground")}>Return lines</DialogTitle>
-          <DialogDescription className="mt-0 text-[14px] leading-normal text-quiet">
-            Say what needs to change on each line. {ownerName} can edit only these.
-          </DialogDescription>
-          <div className="flex max-h-80 flex-col gap-3 overflow-y-auto">
-            {chosenRows.map((r) => (
-              <div key={r.id} className="flex flex-col gap-1.5">
-                <label htmlFor={`reason-${r.id}`} className={FIELD_LABEL}>
-                  {r.issue ? `${r.issue.key} ${r.issue.title}` : r.activity?.name}
-                </label>
-                <textarea
-                  id={`reason-${r.id}`}
-                  rows={2}
-                  className={FIELD}
-                  maxLength={500}
-                  value={reasons[r.id!] ?? ""}
-                  onChange={(e) => setReasons((x) => ({ ...x, [r.id!]: e.target.value }))}
-                />
-              </div>
-            ))}
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="return-comment" className={FIELD_LABEL}>
-                Overall comment (optional)
-              </label>
-              <textarea id="return-comment" rows={2} className={FIELD} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <DialogClose className={FOOT_BUTTON}>Cancel</DialogClose>
-            <button
-              type="button"
-              className={PRIMARY}
-              disabled={busy || !reasonsComplete}
-              onClick={async () => {
-                const ok = await act(
-                  () =>
-                    timesheetApi.returnLines(
-                      week.id!,
-                      chosenRows.map((r) => ({ rowId: r.id!, reason: reasons[r.id!]!.trim() })),
-                      comment.trim() || undefined,
-                    ),
-                  "Returned for changes",
-                );
-                if (ok) {
-                  setReturnOpen(false);
-                  setSelected(new Set());
-                }
-              }}
-            >
-              Return
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {returnMounted && (
+        <Suspense fallback={null}>
+          <ReturnLinesDialog
+            key={returnKey}
+            open={returnOpen}
+            onOpenChange={setReturnOpen}
+            ownerName={ownerName}
+            rows={chosenRows}
+            busy={busy}
+            onReturn={async (rows, comment) => {
+              const ok = await act(() => timesheetApi.returnLines(week.id!, rows, comment), "Returned for changes");
+              if (ok) {
+                setReturnOpen(false);
+                setSelected(new Set());
+                setReturnKey((k) => k + 1);
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Stitch 21i */}
       <Dialog open={unlockOpen} onOpenChange={setUnlockOpen}>

@@ -37,6 +37,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     userId: session.user.id,
     orgRole: state.orgRole === "ADMIN" ? "ADMIN" : "MEMBER",
     organizationId: state.organizationId,
+    grants: state.capabilityGrants.map((g) => g.capability),
   };
 });
 

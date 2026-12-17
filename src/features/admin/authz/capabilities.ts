@@ -23,18 +23,33 @@ export const AdminCapability = {
   // level rather than project level because a connection holds a secret and
   // spans every project the organization has.
   MANAGE_CODE_CONNECTIONS: "MANAGE_CODE_CONNECTIONS",
+  // Not an admin-console capability: read-only sight of everyone's timesheets
+  // (ADR-0059 §6.4, ADR-0083 §2). Admins hold it; a MEMBER holds it only by a
+  // grant (GRANTABLE_CAPABILITIES).
+  VIEW_TIME_REPORTS: "VIEW_TIME_REPORTS",
 } as const;
 
 export type AdminCapability = (typeof AdminCapability)[keyof typeof AdminCapability];
 
 const ALL_CAPABILITIES: readonly AdminCapability[] = Object.values(AdminCapability);
 
-// The single point where roles become capabilities. In V1 an org ADMIN holds
-// every capability and everyone else holds none. Delegated/granular scopes
-// change only this function.
+/**
+ * The capabilities an admin may grant to a MEMBER (ADR-0083 §1). The console
+ * capabilities stay with the ADMIN role and are never grantable; a value that
+ * later leaves this list stops working at once, whatever the table holds.
+ */
+export const GRANTABLE_CAPABILITIES = [AdminCapability.VIEW_TIME_REPORTS] as const;
+export type GrantableCapability = (typeof GRANTABLE_CAPABILITIES)[number];
+
+export function isGrantableCapability(value: string): value is GrantableCapability {
+  return (GRANTABLE_CAPABILITIES as readonly string[]).includes(value);
+}
+
+// The single point where people become capabilities. An org ADMIN holds every
+// capability; a MEMBER holds the allow-listed ones granted to them (ADR-0083).
 export function resolveCapabilities(actor: Actor): ReadonlySet<AdminCapability> {
   if (actor.orgRole === "ADMIN") return new Set(ALL_CAPABILITIES);
-  return new Set();
+  return new Set((actor.grants ?? []).filter(isGrantableCapability));
 }
 
 export function hasCapability(actor: Actor, capability: AdminCapability): boolean {

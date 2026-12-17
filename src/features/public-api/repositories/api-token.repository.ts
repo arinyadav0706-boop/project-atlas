@@ -40,7 +40,16 @@ export const ApiTokenRepository = {
         scopes: true,
         expiresAt: true,
         revokedAt: true,
-        user: { select: { id: true, isActive: true, orgRole: true, deletedAt: true } },
+        user: {
+          select: {
+            id: true,
+            isActive: true,
+            orgRole: true,
+            deletedAt: true,
+            // A token acts as its owner, grants included (ADR-0083 §1).
+            capabilityGrants: { where: { deletedAt: null }, select: { capability: true } },
+          },
+        },
       },
     });
   },

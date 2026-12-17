@@ -37,6 +37,7 @@ describe("findActorState (session revocation source of truth)", () => {
       isActive: true,
       orgRole: "MEMBER",
       organizationId: org.id,
+      capabilityGrants: [],
     });
   });
 

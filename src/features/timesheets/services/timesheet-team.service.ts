@@ -1,0 +1,153 @@
+import { TimesheetRepository } from "@/features/timesheets/repositories/timesheet.repository";
+import { loadContext, requirePeriod, requirePeriodStart } from "@/features/timesheets/services/timesheet.service";
+import { isLocked } from "@/features/timesheets/services/timesheet-week";
+import { scopeIsEmpty, timeScope } from "@/features/timesheets/services/time-scope";
+import { addDays, deadlineFor, fromIsoDate, toIsoDate, todayIn, type IsoDate } from "@/features/timesheets/lib/period";
+import { planDays } from "@/features/timesheets/lib/rules";
+import { isOverdue, teamSummary } from "@/features/timesheets/lib/team-week";
+import { TeamService } from "@/features/teams/services/team.service";
+import { NotFoundError } from "@/shared/lib/errors";
+import type { Actor } from "@/shared/types/actor";
+import type { TimesheetTeamPersonDto, TimesheetTeamWeekDto } from "@/features/timesheets/types/timesheet.types";
+import type { TeamWeekQuery } from "@/features/timesheets/validation/timesheet.schemas";
+
+function encodeCursor(value: { n: string; i: string }): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function decodeCursor(cursor: string): { name: string; id: string } | undefined {
+  try {
+    const v: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (v && typeof v === "object" && "n" in v && "i" in v && typeof v.n === "string" && typeof v.i === "string") {
+      return { name: v.n, id: v.i };
+    }
+  } catch {
+    // An unreadable cursor starts from the top rather than failing the page.
+  }
+  return undefined;
+}
+
+export const TimesheetTeamService = {
+  /**
+   * GET /timesheets/team (ADR-0083 §4, 38_timesheet_approvals BR-14–BR-19):
+   * one period for the active people in the caller's time scope, minus the
+   * caller. Three reads for the page and two for the tiles, never one per
+   * person. An empty scope is a 404 (BR-3).
+   */
+  async week(actor: Actor, query: TeamWeekQuery): Promise<TimesheetTeamWeekDto> {
+    const scope = await timeScope(actor);
+    if (scopeIsEmpty(scope)) throw new NotFoundError("Nothing to show.");
+
+    const ctx = await loadContext(actor.organizationId);
+    const latest = ctx.policies.at(-1)!;
+    const period = query.periodStart
+      ? requirePeriodStart(ctx, query.periodStart)
+      : requirePeriod(ctx, todayIn(latest.timezone));
+    const policy = period.policy;
+    const today = todayIn(policy.timezone);
+    const deadline = deadlineFor(period.end, policy);
+    const deadlinePassed = Date.now() > deadline.getTime();
+    const teams = await TeamService.timeScopeTeams(actor, scope.orgWide);
+
+    // BR-15: a team includes its descendants; "none" is for org-wide viewers.
+    let userIds: string[] | null = scope.orgWide ? null : [...scope.managed];
+    let noTeam = false;
+    if (query.teamId === "none") {
+      if (!scope.orgWide) throw new NotFoundError("Team not found.");
+      noTeam = true;
+    } else if (query.teamId) {
+      if (!teams.some((t) => t.id === query.teamId)) throw new NotFoundError("Team not found.");
+      const members = (await TeamService.memberIdsOfTeamTree(actor, query.teamId)) ?? new Set<string>();
+      userIds = userIds ? userIds.filter((id) => members.has(id)) : [...members];
+    }
+
+    const periodStart = fromIsoDate(period.start);
+    const base = { organizationId: actor.organizationId, userIds, excludeUserId: actor.userId, noTeam };
+    const [people, counts, rows] = await Promise.all([
+      TimesheetRepository.teamPeopleCount(base),
+      TimesheetRepository.teamStatusCounts({ ...base, periodStart }),
+      TimesheetRepository.teamPeople({
+        ...base,
+        q: query.q || undefined,
+        periodStart,
+        status: query.status,
+        after: query.cursor ? decodeCursor(query.cursor) : undefined,
+        take: query.limit + 1,
+      }),
+    ]);
+    const summary = teamSummary(people, counts, deadlinePassed);
+    // The tiles already count each status; only a search needs its own count.
+    const total = query.q
+      ? await TimesheetRepository.teamPeopleMatching({ ...base, q: query.q, periodStart, status: query.status })
+      : { all: summary.people, not_submitted: summary.notSubmitted, waiting: summary.waiting, returned: summary.returned, approved: summary.approved }[query.status];
+    const page = rows.slice(0, query.limit);
+    const ids = page.map((p) => p.id);
+
+    const days: IsoDate[] = [];
+    for (let d = period.start; d <= period.end; d = addDays(d, 1)) days.push(d);
+    const from = fromIsoDate(period.start);
+    const to = fromIsoDate(period.end);
+    const hrConnected = ctx.settings.hrConnectedAt !== null;
+    const [sheets, minutes, holidays, leave] = await Promise.all([
+      TimesheetRepository.sheetsForUsers(ids, periodStart),
+      TimesheetRepository.dayMinutesByUser(actor.organizationId, ids, from, to),
+      hrConnected ? TimesheetRepository.holidays(actor.organizationId, from, to) : Promise.resolve([]),
+      hrConnected ? TimesheetRepository.approvedLeaveForUsers(ids, from, to) : Promise.resolve([]),
+    ]);
+    const sheetOf = new Map(sheets.map((s) => [s.userId, s]));
+    const holidayMap = new Map(holidays.map((h) => [toIsoDate(h.date), h.name]));
+
+    const items: TimesheetTeamPersonDto[] = page.map((p) => {
+      const sheet = sheetOf.get(p.id) ?? null;
+      const dayMinutes = days.map(
+        (d) => minutes.find((m) => m.userId === p.id && toIsoDate(m.workDate) === d)?.minutes ?? 0,
+      );
+      const plan = planDays({
+        days,
+        weekStartDay: policy.weekStartDay,
+        workingMinutesPerDay: ctx.settings.workingMinutesPerDay,
+        workingDaysPerWeek: ctx.settings.workingDaysPerWeek,
+        hrConnected,
+        holidays: holidayMap,
+        leave: new Map(
+          leave.filter((l) => l.userId === p.id).map((l) => [toIsoDate(l.date), { minutes: l.minutes, type: l.type }]),
+        ),
+      });
+      const status = sheet ? sheet.status : "NOT_STARTED";
+      return {
+        user: { id: p.id, name: p.name, avatarUrl: p.avatarUrl },
+        team: p.teamMemberships[0]?.team.name ?? null,
+        timesheetId: sheet?.id ?? null,
+        status,
+        autoApproved: sheet?.autoApproved ?? false,
+        locked: sheet ? isLocked(sheet, policy, today) : false,
+        submittedLate: sheet?.submittedLate ?? false,
+        resubmitted: (sheet?.round ?? 1) > 1,
+        overdue: isOverdue(status, deadlinePassed),
+        dayMinutes,
+        loggedMinutes: dayMinutes.reduce((a, b) => a + b, 0),
+        expectedMinutes: plan.reduce((sum, d) => sum + d.expectedMinutes, 0),
+      };
+    });
+
+    const last = page.at(-1);
+    return {
+      period: {
+        start: period.start,
+        end: period.end,
+        deadline: deadline.toISOString(),
+        days,
+        // For the day cells: the working days are the period's first N (BR-13),
+        // and a day over the working day reads coral.
+        workingDays: ctx.settings.workingDaysPerWeek,
+        workingMinutesPerDay: ctx.settings.workingMinutesPerDay,
+      },
+      teams,
+      everyone: scope.orgWide,
+      summary,
+      total,
+      items,
+      nextCursor: rows.length > query.limit && last ? encodeCursor({ n: last.name, i: last.id }) : null,
+    };
+  },
+};

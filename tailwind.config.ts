@@ -158,11 +158,16 @@ const config: Config = {
           "25%": { translate: "-4px 0" },
           "75%": { translate: "4px 0" },
         },
+        // A week bulk approve skipped flashes amber once and stays (Stitch 29 motion spec).
+        "flash-amber": {
+          "0%, 40%": { backgroundColor: "#FFF4DB" },
+        },
       },
       animation: {
         sheen: "sheen 1.2s linear infinite",
         float: "float 8s ease-in-out infinite",
         shake: "shake 0.3s ease-in-out 1",
+        "flash-amber": "flash-amber 0.9s ease-out 1",
       },
       fontFamily: {
         gsans: [

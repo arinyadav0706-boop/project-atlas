@@ -213,6 +213,7 @@ model Organization {
   employeeLeaves     EmployeeLeave[]
   workLogs           WorkLog[]
   pinnedRows         PinnedTimesheetRow[]
+  capabilityGrants   UserCapabilityGrant[]
 
   @@map("organizations")
 }
@@ -287,29 +288,30 @@ model User {
 
   authAccounts       AuthAccount[]
   projectMemberships ProjectMember[]
-  assignedIssues     Issue[]              @relation("IssueAssignee")
-  reportedIssues     Issue[]              @relation("IssueReporter")
-  ledComponents      Component[]          @relation("ComponentLead")
+  assignedIssues     Issue[]               @relation("IssueAssignee")
+  reportedIssues     Issue[]               @relation("IssueReporter")
+  ledComponents      Component[]           @relation("ComponentLead")
   comments           Comment[]
   commentMentions    CommentMention[]
   attachments        Attachment[]
   notifications      Notification[]
   recentItems        RecentItem[]
   favorites          Favorite[]
-  workLogs           WorkLog[]            @relation("WorkLogUser")
-  savedViews         SavedView[]          @relation("SavedViewOwner")
-  dashboards         Dashboard[]          @relation("DashboardOwner")
-  managedTeams       Team[]               @relation("TeamManager")
-  teamMemberships    TeamMembership[]     @relation("TeamMembershipUser")
+  workLogs           WorkLog[]             @relation("WorkLogUser")
+  savedViews         SavedView[]           @relation("SavedViewOwner")
+  dashboards         Dashboard[]           @relation("DashboardOwner")
+  managedTeams       Team[]                @relation("TeamManager")
+  teamMemberships    TeamMembership[]      @relation("TeamMembershipUser")
   issueWatches       IssueWatcher[]
   homeLayout         HomeLayout?
-  recurrences        RecurringIssue[]     @relation("RecurrenceReporter")
-  apiTokens          ApiToken[]           @relation("ApiTokenOwner")
-  recurrenceTargets  RecurringIssue[]     @relation("RecurrenceAssignee")
-  timesheets         Timesheet[]          @relation("TimesheetOwner")
-  timesheetApprovals TimesheetApproval[]  @relation("TimesheetApprover")
-  pinnedRows         PinnedTimesheetRow[] @relation("PinnedRowOwner")
-  leaves             EmployeeLeave[]      @relation("LeaveUser")
+  recurrences        RecurringIssue[]      @relation("RecurrenceReporter")
+  apiTokens          ApiToken[]            @relation("ApiTokenOwner")
+  recurrenceTargets  RecurringIssue[]      @relation("RecurrenceAssignee")
+  timesheets         Timesheet[]           @relation("TimesheetOwner")
+  timesheetApprovals TimesheetApproval[]   @relation("TimesheetApprover")
+  pinnedRows         PinnedTimesheetRow[]  @relation("PinnedRowOwner")
+  leaves             EmployeeLeave[]       @relation("LeaveUser")
+  capabilityGrants   UserCapabilityGrant[] @relation("CapabilityGrantUser")
 
   @@index([organizationId])
   @@map("users")
@@ -2080,7 +2082,32 @@ model TimesheetApproval {
 
   @@index([timesheetId, round])
   @@index([approverId, status])
+  // The approvals inbox's Decided list (ADR-0083 §6).
+  @@index([approverId, decidedAt(sort: Desc), id])
   @@map("timesheet_approvals")
+}
+
+/// One person holding one granted capability (ADR-0083 §1, 14_user_management
+/// BR-10–BR-13). A plain string so the allow-list (GRANTABLE_CAPABILITIES) can
+/// grow without a migration. At most one live row per person and capability:
+/// a partial unique index in the migration SQL (Prisma can't express it).
+model UserCapabilityGrant {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User         @relation("CapabilityGrantUser", fields: [userId], references: [id])
+  capability     String
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String? // the admin who granted it
+  updatedBy String? // the admin who revoked it
+  deletedAt DateTime? // revoked
+
+  @@index([userId, deletedAt])
+  @@index([organizationId, capability, deletedAt])
+  @@map("user_capability_grants")
 }
 
 /// Written only by the HR integration (and seeds/tests until it exists).

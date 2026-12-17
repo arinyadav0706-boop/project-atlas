@@ -113,7 +113,8 @@ test("a returned line is the only one editable, and resubmitting reopens approva
   await admin.getByRole("checkbox", { name: "Return Internal meeting" }).check();
   await admin.getByRole("button", { name: "Return 1 line" }).click();
   await admin.getByRole("dialog").locator("textarea").first().fill("Split this across Monday and Tuesday");
-  await admin.getByRole("button", { name: "Return", exact: true }).click();
+  // Stitch 29c: the dialog's own button names the count.
+  await admin.getByRole("dialog").getByRole("button", { name: "Return 1 line" }).click();
   await expect(admin.getByText("Returned", { exact: true }).first()).toBeVisible();
 
   // BR-26: the member sees why, and only that line can change.

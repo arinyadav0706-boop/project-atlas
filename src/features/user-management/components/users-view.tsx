@@ -10,8 +10,10 @@ import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/ico
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import {
@@ -39,7 +41,10 @@ import type {
   UserTotalsDto,
 } from "@/features/user-management/types/user-management.types";
 
-type Filters = { q: string; role: string; status: string };
+type Filters = { q: string; role: string; status: string; capability: string };
+
+// The one grant there is (ADR-0083); the Role filter offers it as a third role.
+const TIME_REPORTS = "VIEW_TIME_REPORTS";
 
 type TileId = "all" | "active" | "deactivated" | "admins";
 
@@ -82,6 +87,7 @@ const TILES: {
 ];
 
 function tileInForce(filters: Filters): TileId | null {
+  if (filters.capability) return null;
   if (!filters.role && !filters.status) return "all";
   if (!filters.role && filters.status === "active") return "active";
   if (!filters.role && filters.status === "inactive") return "deactivated";
@@ -120,6 +126,21 @@ export function UsersView({
     router.push(qs ? `/admin/users?${qs}` : "/admin/users");
   }
 
+  async function setGrant(userId: string, on: boolean) {
+    setPending(userId);
+    try {
+      await apiRequest(`/api/admin/users/${userId}/capabilities/${TIME_REPORTS}`, {
+        method: on ? "PUT" : "DELETE",
+      });
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 409) setRefused(userId);
+      toast.error(error instanceof Error ? error.message : "Could not change access.");
+    } finally {
+      setPending(null);
+    }
+  }
+
   async function mutate(userId: string, body: { orgRole?: OrgRoleDto; isActive?: boolean }) {
     setPending(userId);
     try {
@@ -150,7 +171,12 @@ export function UsersView({
               type="button"
               aria-pressed={on}
               onClick={() =>
-                setParams({ role: t.filter.role, status: t.filter.status, page: undefined })
+                setParams({
+                  role: t.filter.role,
+                  status: t.filter.status,
+                  capability: undefined,
+                  page: undefined,
+                })
               }
               style={stagger(i, 60)}
               className={cn(
@@ -198,12 +224,17 @@ export function UsersView({
           </form>
           <FilterPill
             label="Role"
-            value={filters.role}
+            value={filters.capability ? TIME_REPORTS : filters.role}
             options={[
               { value: "ADMIN", label: "Admin" },
               { value: "MEMBER", label: "Member" },
+              { value: TIME_REPORTS, label: "Time reports" },
             ]}
-            onChange={(v) => setParams({ role: v, page: undefined })}
+            onChange={(v) =>
+              v === TIME_REPORTS
+                ? setParams({ role: undefined, capability: v, page: undefined })
+                : setParams({ role: v, capability: undefined, page: undefined })
+            }
           />
           <FilterPill
             label="Status"
@@ -257,6 +288,7 @@ export function UsersView({
                   lastLogin={isClient ? lastLoginLabel(user.lastLoginAt, now) : ""}
                   onRole={(role) => mutate(user.id, { orgRole: role })}
                   onActive={(isActive) => mutate(user.id, { isActive })}
+                  onGrant={(on) => setGrant(user.id, on)}
                 />
               ))
             )}
@@ -291,6 +323,7 @@ function UserRow({
   lastLogin,
   onRole,
   onActive,
+  onGrant,
 }: {
   user: ManagedUserDto;
   isSelf: boolean;
@@ -300,7 +333,9 @@ function UserRow({
   lastLogin: string;
   onRole: (role: OrgRoleDto) => void;
   onActive: (isActive: boolean) => void;
+  onGrant: (on: boolean) => void;
 }) {
+  const timeReports = user.grantedCapabilities.includes(TIME_REPORTS);
   return (
     <tr
       onAnimationEnd={onShaken}
@@ -355,7 +390,17 @@ function UserRow({
         ) : user.orgRole === "ADMIN" ? (
           <AdminPill tone="violet">Admin</AdminPill>
         ) : (
-          <span className="text-[13px] text-[#2E3440] dark:text-foreground-soft">Member</span>
+          <div className="flex items-center gap-2 pr-4">
+            <span className="shrink-0 whitespace-nowrap text-[13px] text-[#2E3440] dark:text-foreground-soft">
+              Member
+            </span>
+            {timeReports && (
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#E6F5F4] px-2 py-0.5 text-xs font-semibold text-[#12766F] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
+                <MaterialSymbol name="visibility" size={13} />
+                Time reports
+              </span>
+            )}
+          </div>
         )}
       </td>
       <td>
@@ -388,10 +433,40 @@ function UserRow({
                 <MaterialSymbol name="more_horiz" size={18} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onRole(user.orgRole === "ADMIN" ? "MEMBER" : "ADMIN")}>
+            <DropdownMenuContent
+              align="end"
+              className={cn(user.orgRole === "MEMBER" && user.isActive && "w-[300px]")}
+            >
+              <DropdownMenuItem
+                onSelect={() => onRole(user.orgRole === "ADMIN" ? "MEMBER" : "ADMIN")}
+                className="gap-2.5"
+              >
+                <MaterialSymbol
+                  name="person"
+                  size={18}
+                  className="text-[#5F6672] dark:text-muted-foreground"
+                />
                 {user.orgRole === "ADMIN" ? "Make member" : "Make admin"}
               </DropdownMenuItem>
+              {/* Admins already see everyone's time, and a deactivated person
+                  can't be granted (14 BR-11); revoking stays possible. */}
+              {user.orgRole === "MEMBER" && (user.isActive || timeReports) && (
+                <DropdownMenuCheckboxItem
+                  checked={timeReports}
+                  onCheckedChange={(on) => onGrant(on === true)}
+                  className="items-start gap-2.5 py-2 [&>span:first-child]:mt-0.5"
+                >
+                  <span>
+                    <span className="block text-[13px] font-medium leading-[1.3] text-[#0B0D12] dark:text-foreground">
+                      Can view time reports
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-[1.35] text-[#5F6672] dark:text-muted-foreground">
+                      See everyone&apos;s timesheets, read-only
+                    </span>
+                  </span>
+                </DropdownMenuCheckboxItem>
+              )}
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => onActive(!user.isActive)}
                 className={user.isActive ? "text-danger-ink focus:text-danger-ink" : undefined}

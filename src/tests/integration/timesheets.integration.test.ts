@@ -304,7 +304,7 @@ describe("the approvals queue and bulk approve (ADR-0067 §5, 02_home BR-25)", (
     expect((await TimesheetApprovalService.queue(s.a.mgr, 5)).items[0]!.visibleMinutes).toBe(150);
     // Nobody else: the owner, a colleague, an admin holding no stand-in slot.
     for (const a of [s.a.ana, s.a.bo, s.a.admin]) {
-      expect(await TimesheetApprovalService.queue(a, 5)).toEqual({ total: 0, items: [] });
+      expect(await TimesheetApprovalService.queue(a, 5)).toMatchObject({ total: 0, items: [] });
     }
   });
 
@@ -334,7 +334,7 @@ describe("the approvals queue and bulk approve (ADR-0067 §5, 02_home BR-25)", (
     expect(done.results[0]!.outcome).toBe("APPROVED");
     expect(await prisma.timesheet.findUniqueOrThrow({ where: { id }, select: { status: true } })).toEqual({ status: "APPROVED" });
     expect(await prisma.auditLog.count({ where: { entityId: id, action: "TIMESHEET_APPROVED" } })).toBe(1);
-    expect(await TimesheetApprovalService.queue(s.a.mgr, 5)).toEqual({ total: 0, items: [] });
+    expect(await TimesheetApprovalService.queue(s.a.mgr, 5)).toMatchObject({ total: 0, items: [] });
   });
 
   it("writes nothing when the sheet changed under the decision", async () => {

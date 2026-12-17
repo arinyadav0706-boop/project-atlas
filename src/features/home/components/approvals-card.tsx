@@ -54,6 +54,7 @@ export function ApprovalsCard({ queue }: { queue: TimesheetApprovalQueueDto }) {
       hide="approvals"
       title="Timesheet approvals"
       count={<CountPill tone="accent">{queue.total} pending</CountPill>}
+      link={{ href: "/timesheets/approvals", label: "View all →" }}
       className="h-full"
       footer={
         <>

@@ -119,6 +119,43 @@ export interface WorkItem {
   clientId: string | null;
 }
 
+type TeamPeopleFilter = {
+  organizationId: string;
+  userIds: string[] | null;
+  excludeUserId: string;
+  noTeam: boolean;
+  q?: string;
+  periodStart: Date;
+  status: "all" | "not_submitted" | "waiting" | "returned" | "approved";
+};
+
+function teamPeopleWhere(input: TeamPeopleFilter): Prisma.UserWhereInput {
+  const sheet = { periodStart: input.periodStart, deletedAt: null };
+  const statusWhere: Prisma.UserWhereInput =
+    input.status === "not_submitted"
+      ? { OR: [{ timesheets: { none: sheet } }, { timesheets: { some: { ...sheet, status: "DRAFT" } } }] }
+      : input.status === "waiting"
+        ? { timesheets: { some: { ...sheet, status: "SUBMITTED" } } }
+        : input.status === "returned"
+          ? { timesheets: { some: { ...sheet, status: "RETURNED" } } }
+          : input.status === "approved"
+            ? { timesheets: { some: { ...sheet, status: "APPROVED" } } }
+            : {};
+  return {
+    AND: [
+      {
+        organizationId: input.organizationId,
+        isActive: true,
+        deletedAt: null,
+        id: { not: input.excludeUserId, ...(input.userIds ? { in: input.userIds } : {}) },
+        ...(input.noTeam ? { teamMemberships: { none: {} } } : {}),
+        ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+      },
+      statusWhere,
+    ],
+  };
+}
+
 export const TimesheetRepository = {
   // ── Organization settings and policy ──────────────────────────────────────
 
@@ -539,6 +576,15 @@ export const TimesheetRepository = {
     return prisma.timesheetApproval.count({ where: { timesheetId, approverId: userId } });
   },
 
+  /** Whether this person has ever been asked to approve a week in the org (38 BR-21). */
+  async hasApprovalSlot(organizationId: string, userId: string): Promise<boolean> {
+    const slot = await prisma.timesheetApproval.findFirst({
+      where: { approverId: userId, timesheet: { organizationId } },
+      select: { id: true },
+    });
+    return slot !== null;
+  },
+
   // Submit: the lifecycle write, cleared returns and the new round's slots in
   // one transaction, guarded by the sheet version.
   submit(input: {
@@ -712,7 +758,10 @@ export const TimesheetRepository = {
     });
   },
 
-  /** Live logged minutes per sheet, split by the line's project (null = none). */
+  /**
+   * Live logged minutes per sheet, split by the line's project (null = none)
+   * and by the billable flag stored on each log (37 BR-10).
+   */
   async minutesBySheetAndProject(timesheetIds: string[]) {
     if (timesheetIds.length === 0) return [];
     const rows = await prisma.timesheetRow.findMany({
@@ -721,16 +770,198 @@ export const TimesheetRepository = {
     });
     if (rows.length === 0) return [];
     const sums = await prisma.workLog.groupBy({
-      by: ["timesheetRowId"],
+      by: ["timesheetRowId", "billable"],
       where: { timesheetRowId: { in: rows.map((r) => r.id) }, deletedAt: null },
       _sum: { minutes: true },
     });
-    const byRow = new Map(sums.map((x) => [x.timesheetRowId, x._sum.minutes ?? 0]));
+    const total = new Map<string, number>();
+    const billable = new Map<string, number>();
+    for (const x of sums) {
+      const m = x._sum.minutes ?? 0;
+      total.set(x.timesheetRowId, (total.get(x.timesheetRowId) ?? 0) + m);
+      if (x.billable) billable.set(x.timesheetRowId, (billable.get(x.timesheetRowId) ?? 0) + m);
+    }
     return rows.map((r) => ({
       timesheetId: r.timesheetId,
       projectId: r.issue ? r.issue.projectId : r.projectId,
-      minutes: byRow.get(r.id) ?? 0,
+      minutes: total.get(r.id) ?? 0,
+      billableMinutes: billable.get(r.id) ?? 0,
     }));
+  },
+
+  /**
+   * The approvals inbox's Decided list (ADR-0083 §3): slots this person
+   * approved or returned, newest decision first, keyset on (decidedAt, id) —
+   * the (approverId, decidedAt DESC, id) index.
+   */
+  decidedSlots(input: {
+    organizationId: string;
+    approverId: string;
+    periodStart?: Date;
+    userId?: string;
+    after?: { decidedAt: Date; id: string };
+    take: number;
+  }) {
+    return prisma.timesheetApproval.findMany({
+      where: {
+        approverId: input.approverId,
+        status: { in: ["APPROVED", "RETURNED"] },
+        decidedAt: { not: null },
+        timesheet: {
+          organizationId: input.organizationId,
+          deletedAt: null,
+          ...(input.periodStart ? { periodStart: input.periodStart } : {}),
+          ...(input.userId ? { userId: input.userId } : {}),
+        },
+        ...(input.after
+          ? {
+              OR: [
+                { decidedAt: { lt: input.after.decidedAt } },
+                { decidedAt: input.after.decidedAt, id: { lt: input.after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ decidedAt: "desc" }, { id: "desc" }],
+      take: input.take,
+      select: {
+        id: true,
+        round: true,
+        relation: true,
+        projectId: true,
+        approverId: true,
+        fallbackFrom: true,
+        status: true,
+        decidedAt: true,
+        timesheet: {
+          select: {
+            ...sheetSelect,
+            user: { select: { id: true, name: true, avatarUrl: true } },
+            approvals: { select: { relation: true, projectId: true, approverId: true } },
+          },
+        },
+      },
+    });
+  },
+
+  /** How many weeks (sheet × round) this person has decided. */
+  async decidedWeekCount(input: { organizationId: string; approverId: string; periodStart?: Date; userId?: string }) {
+    const groups = await prisma.timesheetApproval.groupBy({
+      by: ["timesheetId", "round"],
+      where: {
+        approverId: input.approverId,
+        status: { in: ["APPROVED", "RETURNED"] },
+        decidedAt: { not: null },
+        timesheet: {
+          organizationId: input.organizationId,
+          deletedAt: null,
+          ...(input.periodStart ? { periodStart: input.periodStart } : {}),
+          ...(input.userId ? { userId: input.userId } : {}),
+        },
+      },
+    });
+    return groups.length;
+  },
+
+  // ── Team timesheets (ADR-0083 §4): three reads, never one per person ─────
+
+  /**
+   * One page of active people for the Team view, by name. `userIds` null means
+   * the whole organization (a VIEW_TIME_REPORTS holder). `status` narrows by
+   * the week's state for `periodStart`.
+   */
+  teamPeople(input: TeamPeopleFilter & { after?: { name: string; id: string }; take: number }) {
+    return prisma.user.findMany({
+      where: {
+        AND: [
+          teamPeopleWhere(input),
+          ...(input.after
+            ? [{ OR: [{ name: { gt: input.after.name } }, { name: input.after.name, id: { gt: input.after.id } }] }]
+            : []),
+        ],
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: input.take,
+      select: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+        teamMemberships: { select: { team: { select: { name: true } } }, take: 1 },
+      },
+    });
+  },
+
+  /** How many people teamPeople would list across all pages (the pager's total under a search). */
+  teamPeopleMatching(input: TeamPeopleFilter) {
+    return prisma.user.count({ where: teamPeopleWhere(input) });
+  },
+
+  /** How many active people the scope holds (the People tile). */
+  teamPeopleCount(input: {
+    organizationId: string;
+    userIds: string[] | null;
+    excludeUserId: string;
+    noTeam: boolean;
+    q?: string;
+  }) {
+    return prisma.user.count({
+      where: {
+        organizationId: input.organizationId,
+        isActive: true,
+        deletedAt: null,
+        id: { not: input.excludeUserId, ...(input.userIds ? { in: input.userIds } : {}) },
+        ...(input.noTeam ? { teamMemberships: { none: {} } } : {}),
+        ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+      },
+    });
+  },
+
+  /** The scope's sheets for one period, counted by status (the summary tiles). */
+  async teamStatusCounts(input: {
+    organizationId: string;
+    userIds: string[] | null;
+    excludeUserId: string;
+    noTeam: boolean;
+    q?: string;
+    periodStart: Date;
+  }) {
+    const rows = await prisma.timesheet.groupBy({
+      by: ["status"],
+      where: {
+        organizationId: input.organizationId,
+        periodStart: input.periodStart,
+        deletedAt: null,
+        user: {
+          isActive: true,
+          deletedAt: null,
+          id: { not: input.excludeUserId, ...(input.userIds ? { in: input.userIds } : {}) },
+          ...(input.noTeam ? { teamMemberships: { none: {} } } : {}),
+          ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+        },
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.status, r._count._all]));
+  },
+
+  /** The page's sheets for one period, in one read by (userId, periodStart). */
+  sheetsForUsers(userIds: string[], periodStart: Date) {
+    if (userIds.length === 0) return Promise.resolve([]);
+    return prisma.timesheet.findMany({
+      where: { userId: { in: userIds }, periodStart, deletedAt: null },
+      select: sheetSelect,
+    });
+  },
+
+  /** Minutes per person per day over a period, in one grouped read. */
+  async dayMinutesByUser(organizationId: string, userIds: string[], from: Date, to: Date) {
+    if (userIds.length === 0) return [];
+    const rows = await prisma.workLog.groupBy({
+      by: ["userId", "workDate"],
+      where: { organizationId, userId: { in: userIds }, deletedAt: null, workDate: { gte: from, lte: to } },
+      _sum: { minutes: true },
+    });
+    return rows.map((r) => ({ userId: r.userId, workDate: r.workDate, minutes: r._sum.minutes ?? 0 }));
   },
 
   skipPending(timesheetId: string, round: number) {

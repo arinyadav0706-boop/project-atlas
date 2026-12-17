@@ -232,6 +232,46 @@ export const TeamService = {
     return [...descendants(roots, rows)];
   },
 
+  /**
+   * The team picker of the Team timesheets page (38_timesheet_approvals
+   * BR-15): every team for an org-wide viewer, otherwise the teams the actor
+   * manages and their descendants. Name order.
+   */
+  async timeScopeTeams(
+    actor: Actor,
+    everyone: boolean,
+  ): Promise<{ id: string; name: string; parentId: string | null }[]> {
+    const rows = await TeamRepository.hierarchyRows(actor.organizationId);
+    let keep: Set<string> | null = null;
+    if (!everyone) {
+      const roots = rows.filter((r) => r.managerId === actor.userId).map((r) => r.id);
+      keep = descendants(roots, rows);
+    }
+    return rows
+      .filter((r) => !keep || keep.has(r.id))
+      .map((r) => ({ id: r.id, name: r.name, parentId: r.parentTeamId }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+
+  /**
+   * Members of a team and every team below it (a team includes its
+   * descendants, BR-15). Null when the team is not in the actor's org.
+   */
+  async memberIdsOfTeamTree(actor: Actor, teamId: string): Promise<Set<string> | null> {
+    const rows = await TeamRepository.hierarchyRows(actor.organizationId);
+    if (!rows.some((r) => r.id === teamId)) return null;
+    const teamIds = [...descendants([teamId], rows)];
+    const memberships = await TeamRepository.membershipsByTeamIds(teamIds);
+    return new Set(memberships.map((m) => m.userId));
+  },
+
+  /** The team each person is in, for rows that name it (approvals inbox). */
+  async teamNamesOf(userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await TeamRepository.teamNamesByUserIds(userIds);
+    return new Map(rows.map((r) => [r.userId, r.team.name]));
+  },
+
   // Manager visibility (ADR-0032): the set of user ids the actor manages —
   // members of every team they manage plus all descendant teams, plus the actor.
   async getManagedUserIds(actor: Actor): Promise<Set<string>> {

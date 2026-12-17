@@ -247,7 +247,7 @@ Checked: 1,405 unit tests and 444 integration tests pass, and all 88 browser tes
 
 | # | Module | Size | Data needed | Watch for |
 |---|---|---|---|---|
-| 25 | **Timesheet approvals + team view** (29) (2026-12-17: Arin chose TS-9 next, a per-person `VIEW_TIME_REPORTS` grant and Stitch first. ADR-0083 Proposed; `02_Modules/38_timesheet_approvals.md`; Stitch 29 group in `docs/05_UI/stitch/29-timesheet-approvals/`) | L | `user_capability_grants` (one additive migration) and an index on `timesheet_approvals (approverId, decidedAt)`; `Actor.grants`; `GET /timesheets/approvals` extended (view, cursor, filters); new `GET /timesheets/team`; grant/revoke on admin users | `resolveCapabilities` stays the only seam; every hand-built test actor gains `grants: []`; the `?timesheet=` read widens to managers and holders, read-only; the migration runs in prod on push |
+| 25 ✅ | **Timesheet approvals + team view** (29) (2026-12-17: Arin chose TS-9 next, a per-person `VIEW_TIME_REPORTS` grant and Stitch first. ADR-0083 Accepted; built 2026-12-17, departures UI-77; `02_Modules/38_timesheet_approvals.md`; Stitch 29 group in `docs/05_UI/stitch/29-timesheet-approvals/`) | L | `user_capability_grants` (one additive migration) and an index on `timesheet_approvals (approverId, decidedAt)`; `Actor.grants`; `GET /timesheets/approvals` extended (view, cursor, filters); new `GET /timesheets/team`; grant/revoke on admin users | `resolveCapabilities` stays the only seam; every hand-built test actor gains `grants: []`; the `?timesheet=` read widens to managers and holders, read-only; the migration runs in prod on push |
 
 ## 6. The Sankey: "Work flow" on Reports
 

@@ -27,7 +27,7 @@ export const TeamRepository = {
   hierarchyRows(organizationId: string) {
     return prisma.team.findMany({
       where: { organizationId, deletedAt: null },
-      select: { id: true, parentTeamId: true, managerId: true },
+      select: { id: true, name: true, parentTeamId: true, managerId: true },
     });
   },
 
@@ -129,6 +129,14 @@ export const TeamRepository = {
       where: { userId: { in: userIds }, user: { isActive: true, deletedAt: null } },
       select: { user: memberUserSelect, team: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
+    });
+  },
+
+  // The team each person is in now (a person has at most one).
+  teamNamesByUserIds(userIds: string[]) {
+    return prisma.teamMembership.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, team: { select: { name: true } } },
     });
   },
 

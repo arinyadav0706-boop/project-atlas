@@ -32,6 +32,8 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   // teams.parentTeamId) are safe within a single deleteMany — Postgres checks
   // immediate FKs at statement end, by which point the whole set is gone.
   await prisma.auditLog.deleteMany({ where: { organizationId: orgId } });
+  // Capability grants (ADR-0083) point at the org and the user with RESTRICT FKs.
+  await prisma.userCapabilityGrant.deleteMany({ where: { organizationId: orgId } });
   // Personal signal rows are keyed by user, not org: clear them for everyone in
   // VERUS (an adopted account loses its starred/recent list — a preference, not
   // domain data).

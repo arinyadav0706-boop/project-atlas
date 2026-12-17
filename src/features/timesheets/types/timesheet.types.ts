@@ -84,11 +84,86 @@ export interface TimesheetApprovalQueueItemDto {
   /** The whole week, or only the caller's projects' lines for a PROJECT-only approver. */
   visibleMinutes: number;
   submittedAt: string | null;
+  // The approvals inbox (ADR-0083 §3).
+  /** The billable part of visibleMinutes. */
+  visibleBillableMinutes: number;
+  expectedMinutes: number | null;
+  submittedLate: boolean;
+  /** Round > 1: returned, then sent again. */
+  resubmitted: boolean;
+  team: string | null;
+  status: TimesheetStatusDto;
+  locked: boolean;
+  /** The caller's slots in this week: the ones to decide now, or the ones decided. */
+  slots: { relation: Relation; project: string | null; standIn: boolean }[];
+  /** view=decided only. */
+  decision?: "APPROVED" | "RETURNED";
+  decidedAt?: string;
 }
 
 export interface TimesheetApprovalQueueDto {
+  /** Waiting: every actionable week (up to the bound); decided: every week decided. */
   total: number;
   items: TimesheetApprovalQueueItemDto[];
+  nextCursor: string | null;
+  /** Waiting: more than 500 candidate weeks exist, so `total` reads "500+" (PERF-22). */
+  totalCapped: boolean;
+  /**
+   * view=waiting only: the KPI strip, the week groups and the filters'
+   * options, over everything waiting — the Week and Person filters don't
+   * narrow it.
+   */
+  summary?: {
+    waiting: number;
+    late: number;
+    resubmitted: number;
+    weeks: { periodStart: string; periodLabel: string; count: number }[];
+    people: { id: string; name: string }[];
+  };
+}
+
+/** One person's row on Team timesheets (38_timesheet_approvals BR-14–BR-19). */
+export interface TimesheetTeamPersonDto {
+  user: { id: string; name: string; avatarUrl: string | null };
+  team: string | null;
+  timesheetId: string | null;
+  status: "NOT_STARTED" | TimesheetStatusDto;
+  autoApproved: boolean;
+  locked: boolean;
+  submittedLate: boolean;
+  /** Round > 1: returned, then sent again. */
+  resubmitted: boolean;
+  overdue: boolean;
+  /** Seven values, one per day of the period. */
+  dayMinutes: number[];
+  loggedMinutes: number;
+  expectedMinutes: number;
+}
+
+export interface TimesheetTeamWeekDto {
+  period: {
+    start: string;
+    end: string;
+    deadline: string;
+    days: string[];
+    workingDays: number;
+    workingMinutesPerDay: number;
+  };
+  teams: { id: string; name: string; parentId: string | null }[];
+  /** A VIEW_TIME_REPORTS holder: the picker offers Everyone and No team. */
+  everyone: boolean;
+  summary: {
+    people: number;
+    notSubmitted: number;
+    overdue: number;
+    waiting: number;
+    returned: number;
+    approved: number;
+  };
+  /** People matching the status filter and search, across all pages. */
+  total: number;
+  items: TimesheetTeamPersonDto[];
+  nextCursor: string | null;
 }
 
 export type ApprovalOutcome = "APPROVED" | "SLOT_APPROVED" | "CONFLICT" | "NOT_FOUND";

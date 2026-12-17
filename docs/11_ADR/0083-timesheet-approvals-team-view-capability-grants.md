@@ -225,7 +225,9 @@ model UserCapabilityGrant {
   stays the single seam; Home's two panels get the "View all" they lacked.
 - **Negative / accepted:**
   - one new table and two new indexes (one migration, additive, no backfill);
-  - `Actor` grows a field, so every hand-built actor in tests gains `grants: []`;
+  - `Actor` grows a field. Built as optional (`grants?`), absent meaning no
+    grants, so it fails closed and the ~210 hand-built test actors stay as they
+    are; every real actor (session, API token) sets it;
   - the waiting list stays bounded at 500 candidate sheets (PERF-22);
   - promotion to ADMIN revokes grants, so a demoted person must be granted
     again (deliberate: no access returns silently).

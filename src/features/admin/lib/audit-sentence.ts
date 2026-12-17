@@ -241,6 +241,11 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
     }
     case "USER_STATUS_CHANGED":
       return summary([t(`${after.isActive === true ? "reactivated" : "deactivated"} ${named("a removed user")}`)]);
+    // ADR-0083: today the only grantable capability is time reports.
+    case "CAPABILITY_GRANTED":
+      return summary([t(`gave ${named("a removed user")} access to time reports`)]);
+    case "CAPABILITY_REVOKED":
+      return summary([t(`removed ${named("a removed user")}'s access to time reports`)]);
     case "SIGNIN_RATE_LIMITED":
       return summary([t(`slowed down repeated sign-ins for ${row.entityId}`)]);
     case "SIGNIN_REJECTED_DOMAIN":

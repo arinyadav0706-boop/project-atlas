@@ -12,6 +12,14 @@ export interface Actor {
   // finding F-1). Resolved in getActor from the session, with a DB fallback.
   organizationId: string;
   /**
+   * Capabilities granted to this person (ADR-0083 §1), read with the live
+   * account state in getActor, so a grant or revoke applies on the next
+   * request. Only `resolveCapabilities` reads it, and only allow-listed values
+   * count. Absent means none: an actor built without it (tests, an automation
+   * rule) fails closed.
+   */
+  grants?: readonly string[];
+  /**
    * Present when the write is being made BY an automation rule rather than by
    * a person (ADR-0050 §4, 31_automations BR-3).
    *

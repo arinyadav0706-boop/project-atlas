@@ -8,10 +8,12 @@ import type {
   ApprovalOutcome,
   PinnedTimesheetRowDto,
   TimesheetApprovalDto,
+  TimesheetApprovalQueueDto,
   TimesheetCellSaveResultDto,
   TimesheetIssueOptionDto,
   TimesheetProblemDto,
   TimesheetRowDto,
+  TimesheetTeamWeekDto,
   TimesheetWeekDto,
 } from "@/features/timesheets/types/timesheet.types";
 
@@ -48,6 +50,12 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+function query(params: Record<string, string | undefined>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) sp.set(k, v);
+  return sp.toString();
 }
 
 const week = (periodStart: string) => `/timesheets/me/weeks/${periodStart}`;
@@ -101,6 +109,11 @@ export const timesheetApi = {
       "POST",
       { items },
     ),
+  // The approvals inbox and Team (ADR-0083): params as their query schemas.
+  queue: (params: Record<string, string | undefined>) =>
+    call<TimesheetApprovalQueueDto>(`/timesheets/approvals?${query(params)}`),
+  team: (params: Record<string, string | undefined>) =>
+    call<TimesheetTeamWeekDto>(`/timesheets/team?${query(params)}`),
   returnLines: (timesheetId: string, rows: { rowId: string; reason: string }[], comment?: string) =>
     call<TimesheetWeekDto>(`/timesheets/${timesheetId}/return`, "POST", { rows, ...(comment ? { comment } : {}) }),
   unlock: (timesheetId: string, reason: string) =>

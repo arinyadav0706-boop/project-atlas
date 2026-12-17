@@ -27,7 +27,12 @@ export default async function AdminUsersPage(props: {
       page={page}
       totals={totals}
       currentUserId={actor.userId}
-      filters={{ q: query.q ?? "", role: query.role ?? "", status: query.status ?? "" }}
+      filters={{
+        q: query.q ?? "",
+        role: query.role ?? "",
+        status: query.status ?? "",
+        capability: query.capability ?? "",
+      }}
     />
   );
 }

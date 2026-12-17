@@ -100,12 +100,12 @@ export async function ensureOrgDefaults(organizationId: string): Promise<void> {
   ensuredOrgs.add(organizationId);
 }
 
-interface Context {
+export interface Context {
   settings: OrgSettings;
   policies: PolicyRecord[];
 }
 
-async function loadContext(organizationId: string): Promise<Context> {
+export async function loadContext(organizationId: string): Promise<Context> {
   await ensureOrgDefaults(organizationId);
   const [settings, policies] = await Promise.all([
     TimesheetRepository.orgSettings(organizationId),
@@ -115,7 +115,7 @@ async function loadContext(organizationId: string): Promise<Context> {
   return { settings, policies };
 }
 
-function requirePeriod(ctx: Context, date: IsoDate): Period {
+export function requirePeriod(ctx: Context, date: IsoDate): Period {
   const period = periodFor(ctx.policies, date);
   if (!period) throw new ValidationError("No timesheet policy covers this date.");
   return period;
@@ -123,7 +123,7 @@ function requirePeriod(ctx: Context, date: IsoDate): Period {
 
 // The caller's own week, addressed by its first day (37 §4). A date that is
 // not a period start is a 422, never silently moved to one.
-function requirePeriodStart(ctx: Context, periodStart: IsoDate): Period {
+export function requirePeriodStart(ctx: Context, periodStart: IsoDate): Period {
   const period = requirePeriod(ctx, periodStart);
   if (period.start !== periodStart) {
     throw new ValidationError(`${periodStart} is not the first day of a timesheet period (${period.start} is).`);

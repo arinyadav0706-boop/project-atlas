@@ -1,7 +1,11 @@
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { getAllowedEmailDomains } from "@/shared/lib/env";
-import { AdminCapability, requireCapability } from "@/features/admin/authz/capabilities";
+import {
+  AdminCapability,
+  isGrantableCapability,
+  requireCapability,
+} from "@/features/admin/authz/capabilities";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { UserManagementRepository } from "@/features/user-management/repositories/user-management.repository";
@@ -15,6 +19,7 @@ import type {
   UpdateUserAdminInput,
   UserListQuery,
 } from "@/features/user-management/validation/user-management.schemas";
+import { capabilityParamSchema } from "@/features/user-management/validation/user-management.schemas";
 
 type UserRow = {
   id: string;
@@ -26,6 +31,7 @@ type UserRow = {
   lastLoginAt: Date | null;
   passwordHash: string | null;
   createdAt: Date;
+  capabilityGrants: { capability: string }[];
 };
 
 function toDto(row: UserRow): ManagedUserDto {
@@ -39,7 +45,25 @@ function toDto(row: UserRow): ManagedUserDto {
     lastLoginAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
     hasSignedIn: row.lastLoginAt !== null || row.passwordHash !== null,
     createdAt: row.createdAt.toISOString(),
+    grantedCapabilities: row.capabilityGrants.map((g) => g.capability).filter(isGrantableCapability),
   };
+}
+
+async function auditGrant(
+  actor: Actor,
+  action: typeof AuditAction.CAPABILITY_GRANTED | typeof AuditAction.CAPABILITY_REVOKED,
+  userId: string,
+  capability: string,
+  reason?: string,
+) {
+  await AuditLogService.record({
+    organizationId: actor.organizationId,
+    actorId: actor.userId,
+    action,
+    entityType: "User",
+    entityId: userId,
+    afterData: { capability, ...(reason ? { reason } : {}) },
+  });
 }
 
 export const UserManagementService = {
@@ -50,6 +74,7 @@ export const UserManagementService = {
       q: query.q,
       role: query.role,
       status: query.status,
+      capability: query.capability,
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     });
@@ -155,11 +180,18 @@ export const UserManagementService = {
       }
     }
 
-    const updated = await UserManagementRepository.update(userId, {
+    // ADR-0083 §1: a promotion revokes every grant, in the same transaction,
+    // so a later demotion can't bring access back silently.
+    const promoted = input.orgRole === "ADMIN" && target.orgRole !== "ADMIN";
+    const { user: updated, revoked } = await UserManagementRepository.update(userId, {
       orgRole: input.orgRole,
       isActive: input.isActive,
       actorId: actor.userId,
+      revokeGrants: promoted,
     });
+    for (const capability of revoked) {
+      await auditGrant(actor, AuditAction.CAPABILITY_REVOKED, userId, capability, "promoted to admin");
+    }
 
     // BR-7: audit role and status changes separately (each with before/after).
     if (input.orgRole !== undefined && input.orgRole !== target.orgRole) {
@@ -186,5 +218,45 @@ export const UserManagementService = {
     }
 
     return toDto(updated);
+  },
+
+  /**
+   * PUT /admin/users/{userId}/capabilities/{capability} (ADR-0083 §1,
+   * 14_user_management BR-10–BR-12). Only an active MEMBER of the caller's
+   * org; an ADMIN — which includes the caller — already holds everything.
+   */
+  async grantCapability(actor: Actor, userId: string, capability: string): Promise<ManagedUserDto> {
+    requireCapability(actor, AdminCapability.MANAGE_USERS);
+    if (!capabilityParamSchema.safeParse(capability).success) {
+      throw new ValidationError("That capability can't be granted.");
+    }
+    const target = await UserManagementRepository.findInOrg(actor.organizationId, userId);
+    if (!target) throw new NotFoundError("User not found.");
+    if (target.orgRole === "ADMIN") throw new ConflictError("Admins already see everyone's time.");
+    if (!target.isActive) throw new ConflictError(`Reactivate ${target.name} first.`);
+    const written = await UserManagementRepository.grant({
+      organizationId: actor.organizationId,
+      userId,
+      capability,
+      actorId: actor.userId,
+    });
+    if (written) await auditGrant(actor, AuditAction.CAPABILITY_GRANTED, userId, capability);
+    const fresh = await UserManagementRepository.findInOrg(actor.organizationId, userId);
+    return toDto(fresh ?? target);
+  },
+
+  // DELETE …/capabilities/{capability}: idempotent, allowed for a deactivated
+  // person (BR-11).
+  async revokeCapability(actor: Actor, userId: string, capability: string): Promise<ManagedUserDto> {
+    requireCapability(actor, AdminCapability.MANAGE_USERS);
+    if (!capabilityParamSchema.safeParse(capability).success) {
+      throw new ValidationError("That capability can't be granted.");
+    }
+    const target = await UserManagementRepository.findInOrg(actor.organizationId, userId);
+    if (!target) throw new NotFoundError("User not found.");
+    const revoked = await UserManagementRepository.revoke({ userId, capability, actorId: actor.userId });
+    if (revoked) await auditGrant(actor, AuditAction.CAPABILITY_REVOKED, userId, capability);
+    const fresh = await UserManagementRepository.findInOrg(actor.organizationId, userId);
+    return toDto(fresh ?? target);
   },
 };

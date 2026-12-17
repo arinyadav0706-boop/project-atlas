@@ -1,6 +1,6 @@
 # Module 38 — Timesheet approvals and team timesheets
 
-**Status:** v1.0 spec (2026-12-17) · **ADR:** 0083 (Proposed) · **Backlog:** TS-9
+**Status:** v1.0 spec (2026-12-17) · **ADR:** 0083 (Accepted) · **Backlog:** TS-9
 **Stitch:** 29 group, `docs/05_UI/stitch/29-timesheet-approvals/` (plan row 25)
 **Depends on:** Timesheets (37, ADR-0059), Teams (20, ADR-0031/0032), Admin
 capabilities (ADR-0022), User management (14), Home (02, ADR-0067 §2, §5).

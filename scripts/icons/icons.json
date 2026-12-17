@@ -207,5 +207,12 @@
  "merge",
  "visibility_off:fill=1",
  "key",
- "webhook"
+ "webhook",
+ "inbox:fill=1",
+ "schedule:fill=1",
+ "replay:fill=1",
+ "edit_off:fill=1",
+ "undo:fill=1",
+ "undo",
+ "check:fill=1"
 ]

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GRANTABLE_CAPABILITIES } from "@/features/admin/authz/capabilities";
 
 const orgRole = z.enum(["ADMIN", "MEMBER"]);
 
@@ -29,5 +30,10 @@ export const userListQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
   role: orgRole.optional(),
   status: z.enum(["active", "inactive"]).optional(),
+  capability: z.enum(GRANTABLE_CAPABILITIES).optional(),
 });
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
+
+// The {capability} path segment of grant/revoke (ADR-0083 §1). Parsed in the
+// service after the permission check, so a non-admin learns nothing from a 422.
+export const capabilityParamSchema = z.enum(GRANTABLE_CAPABILITIES);

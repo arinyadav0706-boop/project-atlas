@@ -3465,7 +3465,7 @@ paths:
         - { name: periodStart, in: query, required: false, schema: { type: string, format: date }, description: Default the current period }
         - { name: teamId, in: query, required: false, schema: { type: string }, description: "A team id (includes its descendants), or `none` for people in no team (holders only)" }
         - { name: status, in: query, required: false, schema: { type: string, enum: [all, not_submitted, waiting, returned, approved], default: all } }
-        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, description: Name contains, ignoring case }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, description: "Name contains, ignoring case" }
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page" }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
       responses:
@@ -5850,6 +5850,7 @@ components:
               resubmitted: { type: boolean, description: round > 1 }
               team: { type: string, nullable: true, description: The owner's team name }
               status: { type: string, enum: [DRAFT, SUBMITTED, RETURNED, APPROVED], description: The week's current status }
+              locked: { type: boolean, description: The week was locked (lockedAt set) }
               slots:
                 type: array
                 description: The caller's slots in this week
@@ -5863,11 +5864,36 @@ components:
               decidedAt: { type: string, format: date-time, description: "view=decided only" }
         nextCursor: { type: string, nullable: true }
         totalCapped: { type: boolean, description: "view=waiting: true when more than 500 candidate sheets exist (shown as 500+)" }
+        summary:
+          type: object
+          description: >
+            view=waiting only. Everything waiting, ignoring the periodStart and
+            userId filters: it feeds the KPI strip, the week groups' counts and
+            the filters' own options.
+          properties:
+            waiting: { type: integer }
+            late: { type: integer }
+            resubmitted: { type: integer }
+            weeks:
+              type: array
+              items:
+                type: object
+                properties:
+                  periodStart: { type: string, format: date }
+                  periodLabel: { type: string }
+                  count: { type: integer }
+            people:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  name: { type: string }
 
     TimesheetTeamWeek:
       type: object
       description: One period's timesheets for the people the caller may see (ADR-0083 §4).
-      required: [period, teams, summary, items, nextCursor]
+      required: [period, teams, summary, total, items, nextCursor]
       properties:
         period:
           type: object
@@ -5875,6 +5901,9 @@ components:
             start: { type: string, format: date }
             end: { type: string, format: date }
             deadline: { type: string, format: date-time }
+            days: { type: array, minItems: 7, maxItems: 7, items: { type: string, format: date } }
+            workingDays: { type: integer, description: "The period's first N days are working days (37 BR-13)" }
+            workingMinutesPerDay: { type: integer, description: A day over this reads as overtime }
         teams:
           type: array
           description: The team picker — managed teams and descendants, or every team for a holder
@@ -5890,10 +5919,11 @@ components:
           properties:
             people: { type: integer }
             notSubmitted: { type: integer }
-            overdue: { type: integer, description: Of notSubmitted, how many are past the deadline }
+            overdue: { type: integer, description: "Of notSubmitted, how many are past the deadline" }
             waiting: { type: integer }
             returned: { type: integer }
             approved: { type: integer }
+        total: { type: integer, description: People matching the status filter and search, across all pages }
         items:
           type: array
           items:
@@ -5911,6 +5941,7 @@ components:
               autoApproved: { type: boolean }
               locked: { type: boolean }
               submittedLate: { type: boolean }
+              resubmitted: { type: boolean, description: round > 1 }
               overdue: { type: boolean }
               dayMinutes: { type: array, minItems: 7, maxItems: 7, items: { type: integer } }
               loggedMinutes: { type: integer }

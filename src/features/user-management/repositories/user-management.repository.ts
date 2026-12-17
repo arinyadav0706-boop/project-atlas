@@ -9,6 +9,8 @@ export interface UserListFilters {
   q?: string;
   role?: OrgRole;
   status?: "active" | "inactive";
+  // Holders of a granted capability (ADR-0083, the "Time reports" filter).
+  capability?: string;
   skip: number;
   take: number;
 }
@@ -23,6 +25,7 @@ const userSelect = {
   lastLoginAt: true,
   passwordHash: true,
   createdAt: true,
+  capabilityGrants: { where: { deletedAt: null }, select: { capability: true } },
 } satisfies Prisma.UserSelect;
 
 export type UserCountFilters = Omit<UserListFilters, "skip" | "take">;
@@ -35,6 +38,9 @@ function whereFor(filters: UserCountFilters): Prisma.UserWhereInput {
     deletedAt: null,
     ...(filters.role ? { orgRole: filters.role } : {}),
     ...(filters.status ? { isActive: filters.status === "active" } : {}),
+    ...(filters.capability
+      ? { capabilityGrants: { some: { capability: filters.capability, deletedAt: null } } }
+      : {}),
     ...(filters.q
       ? {
           OR: [
@@ -99,19 +105,80 @@ export const UserManagementRepository = {
     });
   },
 
-  update(
+  /**
+   * Role and/or status change. When `revokeGrants` is set (a promotion to
+   * ADMIN, ADR-0083 §1) the person's live grants are revoked in the same
+   * transaction, so no grant outlives the promotion even if a later step
+   * fails. Returns the revoked capabilities for the audit.
+   */
+  async update(
     userId: string,
-    data: { orgRole?: OrgRole; isActive?: boolean; actorId: string },
+    data: { orgRole?: OrgRole; isActive?: boolean; actorId: string; revokeGrants?: boolean },
   ) {
-    return prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(data.orgRole !== undefined ? { orgRole: data.orgRole } : {}),
-        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-        updatedBy: data.actorId,
-      },
-      select: userSelect,
+    return prisma.$transaction(async (tx) => {
+      let revoked: string[] = [];
+      if (data.revokeGrants) {
+        const live = await tx.userCapabilityGrant.findMany({
+          where: { userId, deletedAt: null },
+          select: { capability: true },
+        });
+        revoked = live.map((g) => g.capability);
+        if (revoked.length > 0) {
+          await tx.userCapabilityGrant.updateMany({
+            where: { userId, deletedAt: null },
+            data: { deletedAt: new Date(), updatedBy: data.actorId },
+          });
+        }
+      }
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(data.orgRole !== undefined ? { orgRole: data.orgRole } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          updatedBy: data.actorId,
+        },
+        select: userSelect,
+      });
+      return { user, revoked };
     });
+  },
+
+  // ── Capability grants (ADR-0083) ─────────────────────────────────────────
+
+  /**
+   * Idempotent: true when a row was written. The partial unique index
+   * (one live grant per person and capability) settles a double click.
+   */
+  async grant(input: { organizationId: string; userId: string; capability: string; actorId: string }) {
+    const live = await prisma.userCapabilityGrant.findFirst({
+      where: { userId: input.userId, capability: input.capability, deletedAt: null },
+      select: { id: true },
+    });
+    if (live) return false;
+    try {
+      await prisma.userCapabilityGrant.create({
+        data: {
+          organizationId: input.organizationId,
+          userId: input.userId,
+          capability: input.capability,
+          createdBy: input.actorId,
+          updatedBy: input.actorId,
+        },
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof Error && "code" in error && (error as { code?: string }).code === "P2002") return false;
+      throw error;
+    }
+  },
+
+  /** Soft delete; true when a live grant was revoked. */
+  async revoke(input: { userId: string; capability: string; actorId: string }) {
+    const { count } = await prisma.userCapabilityGrant.updateMany({
+      where: { userId: input.userId, capability: input.capability, deletedAt: null },
+      data: { deletedAt: new Date(), updatedBy: input.actorId },
+    });
+    return count > 0;
   },
 
   // Count of OTHER active admins (excluding the target) — the last-admin guard

@@ -92,9 +92,26 @@ export const approveManySchema = z.object({
 });
 export type ApproveManyInput = z.infer<typeof approveManySchema>;
 
+// GET /timesheets/approvals (38 §7). Home sends `limit` alone.
 export const approvalQueueQuerySchema = z.object({
+  view: z.enum(["waiting", "decided"]).default("waiting"),
+  periodStart: isoDateSchema.optional(),
+  userId: id.optional(),
+  cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(5),
 });
+export type ApprovalQueueQuery = z.infer<typeof approvalQueueQuerySchema>;
+
+// GET /timesheets/team (38 §7).
+export const teamWeekQuerySchema = z.object({
+  periodStart: isoDateSchema.optional(),
+  teamId: z.union([z.literal("none"), id]).optional(),
+  status: z.enum(["all", "not_submitted", "waiting", "returned", "approved"]).default("all"),
+  q: z.string().trim().max(100).optional(),
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type TeamWeekQuery = z.infer<typeof teamWeekQuerySchema>;
 
 export const returnSchema = z.object({
   rows: z

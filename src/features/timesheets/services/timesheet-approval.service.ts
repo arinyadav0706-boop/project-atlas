@@ -5,7 +5,9 @@ import {
 import { buildWeek, isAgeLocked, isLocked, periodFor } from "@/features/timesheets/services/timesheet-week";
 import { ensureOrgDefaults } from "@/features/timesheets/services/timesheet.service";
 import { actionableSlots as actionableFor, coveredProjectIds } from "@/features/timesheets/lib/approvers";
-import { toIsoDate, todayIn } from "@/features/timesheets/lib/period";
+import { fromIsoDate, toIsoDate, todayIn } from "@/features/timesheets/lib/period";
+import { scopeCovers, scopeIsEmpty, timeScope } from "@/features/timesheets/services/time-scope";
+import { TeamService } from "@/features/teams/services/team.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
@@ -14,13 +16,14 @@ import type {
   ApprovalOutcome,
   TimesheetApprovalDto,
   TimesheetApprovalQueueDto,
+  TimesheetApprovalQueueItemDto,
   TimesheetWeekDto,
 } from "@/features/timesheets/types/timesheet.types";
-import type { ReturnInput } from "@/features/timesheets/validation/timesheet.schemas";
+import type { ApprovalQueueQuery, ReturnInput } from "@/features/timesheets/validation/timesheet.schemas";
 
 // The approver's and the admin's side of the lifecycle (ADR-0059 §4, §6.3,
-// §6.5; 37_timesheets BR-26–BR-34). The approvals inbox screen comes later
-// (TS-9); this is its API.
+// §6.5; 37_timesheets BR-26–BR-34) and the approvals inbox (ADR-0083 §3,
+// 38_timesheet_approvals BR-9–BR-13).
 
 function periodLabel(sheet: TimesheetRecord): string {
   // Fixed tables, not locale data (see lib/rules.ts).
@@ -146,13 +149,24 @@ async function requireDecider(actor: Actor, sheet: TimesheetRecord): Promise<voi
   }
 }
 
+// 38 BR-1: the owner, anyone ever asked to approve the week, and anyone whose
+// time scope covers the owner (a manager of their team, or a holder of
+// VIEW_TIME_REPORTS — every admin included). Everyone else: 404 (BR-32).
+async function requireViewer(actor: Actor, sheet: TimesheetRecord): Promise<void> {
+  if (sheet.userId === actor.userId) return;
+  if (scopeCovers(await timeScope(actor), sheet.userId)) return;
+  if ((await TimesheetRepository.isApproverOf(sheet.id, actor.userId)) > 0) return;
+  throw new NotFoundError("Timesheet not found.");
+}
+
 async function weekForViewer(actor: Actor, sheet: TimesheetRecord): Promise<TimesheetWeekDto> {
   const fresh = (await TimesheetRepository.findSheetById(sheet.id)) ?? sheet;
   const { settings, period } = await context(fresh);
   const isOwner = fresh.userId === actor.userId;
   let visibleProjectIds: Set<string> | null = null;
-  if (!isOwner && actor.orgRole !== "ADMIN") {
-    // A PROJECT-only approver sees their project's lines only (BR-31).
+  if (!isOwner && !scopeCovers(await timeScope(actor), fresh.userId)) {
+    // A PROJECT-only approver sees their project's lines only (BR-31); a
+    // manager or holder sees the whole week, read-only (38 BR-2).
     const all = await TimesheetRepository.approvals(fresh.id);
     const cover = coveredProjectIds(all, actor.userId);
     if (!cover.wholeWeek) visibleProjectIds = cover.projectIds;
@@ -175,16 +189,154 @@ async function weekForViewer(actor: Actor, sheet: TimesheetRecord): Promise<Time
   return week;
 }
 
+// The inbox's cursors are opaque to the client (38 §7: ≤ 200 chars).
+function encodeCursor(value: Record<string, string>): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function decodeCursor(cursor: string): Record<string, string> | null {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (!parsed || typeof parsed !== "object") return null;
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) if (typeof v === "string") out[k] = v;
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+type QueueSheet = TimesheetRecord & { user: { id: string; name: string; avatarUrl: string | null } };
+type CoverSlot = { relation: "REPORTING" | "FUNCTIONAL" | "PROJECT"; projectId: string | null; approverId: string };
+
+/**
+ * One read each for minutes, team names and project names, whatever the page
+ * size (ADR-0083 §3). Minutes follow BR-31: whole week when the caller's time
+ * scope covers the owner, otherwise only the projects their slots cover.
+ */
+async function queueRows(
+  actor: Actor,
+  rows: { sheet: QueueSheet; slots: (CoverSlot & { fallbackFrom?: unknown })[]; coverSlots: CoverSlot[] }[],
+): Promise<TimesheetApprovalQueueItemDto[]> {
+  if (rows.length === 0) return [];
+  const scope = await timeScope(actor);
+  const sheetIds = rows.map((r) => r.sheet.id);
+  const projectIds = [...new Set(rows.flatMap((r) => r.slots.flatMap((x) => (x.projectId ? [x.projectId] : []))))];
+  const [minutes, teams, projects] = await Promise.all([
+    TimesheetRepository.minutesBySheetAndProject(sheetIds),
+    TeamService.teamNamesOf([...new Set(rows.map((r) => r.sheet.userId))]),
+    projectIds.length ? TimesheetRepository.projectNames(projectIds) : Promise.resolve([]),
+  ]);
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  return rows.map(({ sheet, slots, coverSlots }) => {
+    const cover = scopeCovers(scope, sheet.userId) ? null : coveredProjectIds(coverSlots, actor.userId);
+    const lines = minutes
+      .filter((m) => m.timesheetId === sheet.id)
+      .filter((m) => !cover || cover.wholeWeek || (m.projectId !== null && cover.projectIds.has(m.projectId)));
+    return {
+      timesheetId: sheet.id,
+      round: sheet.round,
+      owner: sheet.user,
+      periodStart: toIsoDate(sheet.periodStart),
+      periodLabel: periodLabel(sheet),
+      visibleMinutes: lines.reduce((sum, m) => sum + m.minutes, 0),
+      visibleBillableMinutes: lines.reduce((sum, m) => sum + m.billableMinutes, 0),
+      submittedAt: sheet.submittedAt?.toISOString() ?? null,
+      expectedMinutes: sheet.expectedMinutesAtSubmit,
+      submittedLate: sheet.submittedLate,
+      resubmitted: sheet.round > 1,
+      team: teams.get(sheet.userId) ?? null,
+      status: sheet.status,
+      locked: Boolean(sheet.lockedAt),
+      slots: slots.map((x) => ({
+        relation: x.relation,
+        project: x.projectId ? (projectName.get(x.projectId) ?? null) : null,
+        standIn: x.approverId !== actor.userId,
+      })),
+    };
+  });
+}
+
+// view=decided (38 BR-10): one row per week and round I decided, newest first.
+// The slots I decided together share one decidedAt, so they are read as a
+// group and the cursor always lands after a whole group.
+async function decidedQueue(
+  actor: Actor,
+  take: number,
+  query: Partial<ApprovalQueueQuery>,
+): Promise<TimesheetApprovalQueueDto> {
+  const after = query.cursor ? decodeCursor(query.cursor) : null;
+  const filters = {
+    organizationId: actor.organizationId,
+    approverId: actor.userId,
+    ...(query.periodStart ? { periodStart: fromIsoDate(query.periodStart) } : {}),
+    ...(query.userId ? { userId: query.userId } : {}),
+  };
+  const [slots, total] = await Promise.all([
+    TimesheetRepository.decidedSlots({
+      ...filters,
+      ...(after?.d && after.i ? { after: { decidedAt: new Date(after.d), id: after.i } } : {}),
+      // Several slots per week are rare (BR-30: one person decides once); a
+      // margin keeps a page full when they occur.
+      take: take * 3 + 1,
+    }),
+    TimesheetRepository.decidedWeekCount(filters),
+  ]);
+  const groups: { key: string; slots: typeof slots }[] = [];
+  let consumed = 0;
+  for (const slot of slots) {
+    const key = `${slot.timesheet.id}:${slot.round}`;
+    const group = groups.at(-1);
+    if (group && group.key === key) {
+      group.slots.push(slot);
+    } else {
+      if (groups.length === take) break;
+      groups.push({ key, slots: [slot] });
+    }
+    consumed += 1;
+  }
+  const hasMore = consumed < slots.length;
+  const items = await queueRows(
+    actor,
+    groups.map((g) => ({ sheet: g.slots[0]!.timesheet, slots: g.slots, coverSlots: g.slots[0]!.timesheet.approvals })),
+  );
+  const decided = items.map((item, i) => {
+    const first = groups[i]!.slots[0]!;
+    return {
+      ...item,
+      decision: first.status === "RETURNED" ? ("RETURNED" as const) : ("APPROVED" as const),
+      decidedAt: first.decidedAt!.toISOString(),
+    };
+  });
+  const lastSlot = slots[consumed - 1];
+  return {
+    total,
+    items: decided,
+    nextCursor: hasMore && lastSlot ? encodeCursor({ d: lastSlot.decidedAt!.toISOString(), i: lastSlot.id }) : null,
+    totalCapped: false,
+  };
+}
+
 export const TimesheetApprovalService = {
-  // GET /timesheets/{id}/history — the owner, anyone ever asked to approve it,
-  // and org admins (who may need to unlock it). Everyone else: 404.
+  /**
+   * 38 BR-21: which of the Timesheets tabs this person gets. Approvals: org
+   * admins and anyone who holds or held a slot, with the waiting count; Team:
+   * anyone whose time scope holds someone. Presentation only — each page and
+   * endpoint checks again (BR-3).
+   */
+  async tabs(actor: Actor): Promise<{ approvals: number | null; team: boolean }> {
+    const [slot, scope] = await Promise.all([
+      actor.orgRole === "ADMIN" ? Promise.resolve(true) : TimesheetRepository.hasApprovalSlot(actor.organizationId, actor.userId),
+      timeScope(actor),
+    ]);
+    const approvals = slot ? ((await TimesheetApprovalService.queue(actor, 1)).summary?.waiting ?? 0) : null;
+    return { approvals, team: !scopeIsEmpty(scope) };
+  },
+
+  // GET /timesheets/{id}/history — whoever may see the week (38 BR-1).
   async history(actor: Actor, timesheetId: string): Promise<TimesheetApprovalDto[]> {
     const sheet = await loadSheet(actor, timesheetId);
-    const allowed =
-      sheet.userId === actor.userId ||
-      actor.orgRole === "ADMIN" ||
-      (await TimesheetRepository.isApproverOf(sheet.id, actor.userId)) > 0;
-    if (!allowed) throw new NotFoundError("Timesheet not found.");
+    await requireViewer(actor, sheet);
     const all = await TimesheetRepository.approvals(sheet.id);
     const ids = [...new Set(all.flatMap((a) => (a.projectId ? [a.projectId] : [])))];
     const names = new Map((ids.length ? await TimesheetRepository.projectNames(ids) : []).map((p) => [p.id, p.name]));
@@ -200,16 +352,12 @@ export const TimesheetApprovalService = {
     }));
   },
 
-  // The approver's (or an admin's) read of someone's week — the target of the
-  // TIMESHEET_* notification links. The owner, anyone ever asked to approve
-  // it, and org admins; everyone else gets 404 (BR-32).
+  // Someone else's week (Stitch 21h): the target of the TIMESHEET_*
+  // notification links, the approvals inbox and Team timesheets. Whoever may
+  // see it (38 BR-1); deciding is a separate check (canDecide).
   async viewWeek(actor: Actor, timesheetId: string): Promise<{ week: TimesheetWeekDto; ownerName: string }> {
     const sheet = await loadSheet(actor, timesheetId);
-    const allowed =
-      sheet.userId === actor.userId ||
-      actor.orgRole === "ADMIN" ||
-      (await TimesheetRepository.isApproverOf(sheet.id, actor.userId)) > 0;
-    if (!allowed) throw new NotFoundError("Timesheet not found.");
+    await requireViewer(actor, sheet);
     const owner = await TimesheetRepository.userName(sheet.userId);
     return { week: await weekForViewer(actor, sheet), ownerName: owner?.name ?? "" };
   },
@@ -221,45 +369,81 @@ export const TimesheetApprovalService = {
   },
 
   /**
-   * GET /timesheets/approvals (ADR-0067 §5, 02_home BR-25): the sheets in
-   * which the caller holds a slot they can decide now, newest submission
-   * first. Each row carries the minutes the caller may see — a PROJECT-only
-   * approver sees their projects' lines only (BR-31), as in weekForViewer.
+   * GET /timesheets/approvals (ADR-0067 §5, ADR-0083 §3). Waiting: the sheets
+   * in which the caller holds a slot they can decide now, newest submission
+   * first. Decided: the slots they approved or returned, newest first. Each
+   * row carries the minutes the caller may see — a PROJECT-only approver sees
+   * their projects' lines only (BR-31), as in weekForViewer. Home calls it
+   * with `limit` alone.
    */
-  async queue(actor: Actor, limit: number): Promise<TimesheetApprovalQueueDto> {
+  async queue(actor: Actor, limit: number, query: Partial<ApprovalQueueQuery> = {}): Promise<TimesheetApprovalQueueDto> {
     const take = Math.min(Math.max(1, Math.floor(limit)), QUEUE_MAX);
+    if (query.view === "decided") return decidedQueue(actor, take, query);
     const isAdmin = actor.orgRole === "ADMIN";
     const adminIds = isAdmin ? new Set(await TimesheetRepository.orgAdminIds(actor.organizationId)) : new Set<string>();
     const candidates = await TimesheetRepository.queueCandidates({
       organizationId: actor.organizationId,
       ownApproverId: actor.userId,
       standInAdminIds: [...adminIds],
-      take: QUEUE_CANDIDATES,
+      // One past the bound says whether there is more than it (PERF-22).
+      take: QUEUE_CANDIDATES + 1,
     });
-    const actionable = candidates.filter((sheet) => {
-      const round = sheet.approvals.filter((a) => a.round === sheet.round);
-      const who = { actorId: actor.userId, ownerId: sheet.userId, isAdmin, adminIds };
-      return actionableFor(round, who, sheet.policy.approvalMode).length > 0;
+    const totalCapped = candidates.length > QUEUE_CANDIDATES;
+    const waiting = candidates
+      .slice(0, QUEUE_CANDIDATES)
+      .map((sheet) => {
+        const round = sheet.approvals.filter((a) => a.round === sheet.round);
+        const who = { actorId: actor.userId, ownerId: sheet.userId, isAdmin, adminIds };
+        return { sheet, mine: actionableFor(round, who, sheet.policy.approvalMode) };
+      })
+      .filter(({ mine }) => mine.length > 0);
+    const actionable = waiting.filter(({ sheet }) => {
+      if (query.periodStart && toIsoDate(sheet.periodStart) !== query.periodStart) return false;
+      if (query.userId && sheet.userId !== query.userId) return false;
+      return true;
     });
-    const shown = actionable.slice(0, take);
-    const minutes = await TimesheetRepository.minutesBySheetAndProject(shown.map((s) => s.id));
-    const items = shown.map((sheet) => {
-      const cover = isAdmin ? null : coveredProjectIds(sheet.approvals, actor.userId);
-      const visible = minutes
-        .filter((m) => m.timesheetId === sheet.id)
-        .filter((m) => !cover || cover.wholeWeek || (m.projectId !== null && cover.projectIds.has(m.projectId)))
-        .reduce((sum, m) => sum + m.minutes, 0);
-      return {
-        timesheetId: sheet.id,
-        round: sheet.round,
-        owner: sheet.user,
-        periodStart: toIsoDate(sheet.periodStart),
-        periodLabel: periodLabel(sheet),
-        visibleMinutes: visible,
-        submittedAt: sheet.submittedAt?.toISOString() ?? null,
-      };
-    });
-    return { total: actionable.length, items };
+
+    // Keyset on the list's own order (submittedAt desc, id asc), so a week
+    // decided since the last page doesn't shift or repeat what follows.
+    const after = query.cursor ? decodeCursor(query.cursor) : null;
+    const comesAfter = (sheet: QueueSheet) => {
+      if (!after?.i) return true;
+      const at = sheet.submittedAt?.toISOString() ?? "";
+      const s0 = after.s ?? "";
+      return at < s0 || (at === s0 && sheet.id > after.i);
+    };
+    const found = actionable.findIndex(({ sheet }) => comesAfter(sheet));
+    const startAt = found === -1 ? actionable.length : found;
+    const page = actionable.slice(startAt, startAt + take);
+    const items = await queueRows(
+      actor,
+      page.map(({ sheet, mine }) => ({ sheet, slots: mine, coverSlots: sheet.approvals })),
+    );
+    const last = page.at(-1);
+    // The summary ignores the Week and Person filters: it feeds the KPI
+    // tiles and the filters' own options, which must not shrink as you pick.
+    const weeks = new Map<string, { periodStart: string; periodLabel: string; count: number }>();
+    const people = new Map<string, { id: string; name: string }>();
+    for (const { sheet } of waiting) {
+      const key = toIsoDate(sheet.periodStart);
+      const w = weeks.get(key) ?? { periodStart: key, periodLabel: periodLabel(sheet), count: 0 };
+      w.count += 1;
+      weeks.set(key, w);
+      people.set(sheet.userId, { id: sheet.user.id, name: sheet.user.name });
+    }
+    return {
+      total: actionable.length,
+      items,
+      nextCursor: last && startAt + take < actionable.length ? encodeCursor({ s: last.sheet.submittedAt?.toISOString() ?? "", i: last.sheet.id }) : null,
+      totalCapped,
+      summary: {
+        waiting: waiting.length,
+        late: waiting.filter(({ sheet }) => sheet.submittedLate).length,
+        resubmitted: waiting.filter(({ sheet }) => sheet.round > 1).length,
+        weeks: [...weeks.values()].sort((a, b) => b.periodStart.localeCompare(a.periodStart)),
+        people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      },
+    };
   },
 
   /**
