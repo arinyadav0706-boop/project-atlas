@@ -408,6 +408,13 @@ non-archived, case-insensitive), `position Int`, `archivedAt?`, audit.
 
 Index `(organizationId, categoryId, archivedAt)`.
 
+**Admin rules (ADR-0084, `39_timesheet_admin.md`):** at most 50 categories and
+500 activities per organization (service caps, so the admin list is a bounded
+read). Archive, never delete. The shipped unique indexes
+(`(organizationId, name)` on categories, `(categoryId, name)` on activities,
+`(organizationId, name)` on clients) cover archived rows too, so a clashing
+name is answered with "Restore" rather than a second row. No schema change.
+
 **ActivityTeam** — `activityId`, `teamId`, `createdAt`, `createdBy`;
 unique `(activityId, teamId)`. A pure link: removal is a hard delete, audited
 (same exception as `TeamMembership`, §2.19).
@@ -514,6 +521,15 @@ Decided list, §2.33).
 | approverRelations | `ApproverRelation[]` | `{REPORTING}` (Q4) |
 | approvalMode | `TimesheetApprovalMode` | PARALLEL |
 | createdAt, createdBy | | rows are never updated or deleted (BR-2) |
+
+**Proposed amendment (ADR-0084 §6, pending founder approval, not migrated):**
+the one *scheduled* row (effective after today in its time zone) must be
+replaceable and cancellable before it takes effect. Add `updatedAt DateTime
+@updatedAt` (backfilled to `createdAt`), `updatedBy String?` and `deletedAt
+DateTime?`, and make the unique `(organizationId, effectiveFrom)` partial
+(`WHERE "deletedAt" IS NULL`, raw SQL). A row in force or past is still never
+changed; every policy read filters `deletedAt IS NULL`. Without it, the build
+replaces a scheduled row in place and offers no cancel.
 
 ### 2.28 `Holiday` and `EmployeeLeave`
 

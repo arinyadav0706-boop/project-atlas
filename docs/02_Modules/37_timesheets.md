@@ -29,7 +29,7 @@ API-complete here; the approver's screen comes later).
 | | |
 |---|---|
 | BR-1 | **A timesheet is one person × one period.** The period is the org's week (`TimesheetPolicy.weekStartDay`, default Monday) and is stored as explicit `periodStart`/`periodEnd` dates. One timesheet per person per period. |
-| BR-2 | **Policy is per org, effective-dated, and never edited in place.** A change takes effect from the next period start and is audited. Each timesheet records the policy it was created under and is always judged by it. |
+| BR-2 | **Policy is per org, effective-dated, and the policy in force is never edited in place.** A change takes effect from the next period start and is audited. Each timesheet records the policy it was created under and is always judged by it. Admins change it in Admin → Timesheets → Policy (39 BR-18–BR-25); the one *scheduled* row may be replaced or cancelled before it takes effect (ADR-0084 §6, pending the migration). |
 | BR-3 | **Deadline** = `dueWeekday` + `dueTime` after `periodEnd`, in the policy timezone (default: Monday 11:00 for the week before). Shown as "Mon, 23 Nov, 11:00 (due in 2 days)". Submitting after it is allowed and recorded as late (ADR-0059 Q12). |
 
 ### Entries
@@ -65,13 +65,13 @@ API-complete here; the approver's screen comes later).
 | BR-19 | **Pinned rows** (per person) appear in every new week. "Manage recurring" lists, reorders and removes them. Unpinning never deletes this week's row. |
 | BR-20 | **Copy last week** adds the previous period's rows (work item and tags) that are not already present. Never hours. |
 | BR-21 | **Add row → issue:** search; suggestions are issues assigned to me, then issues I logged time on this period. Only issues I can log time on (module 19 BR-1). |
-| BR-22 | **Add row → activity:** search, grouped by category, with favourites and recents. Only active activities visible to my team. |
+| BR-22 | **Add row → activity:** search, grouped by category, with favourites and recents. Only active activities (and active categories) visible to my team; an activity visible to a team is also visible to its sub-teams (39 BR-6). Tagging an activity row offers Project and, once the organization has an active client, Client (39 BR-16). |
 
 ### Lifecycle (ADR-0059 §4)
 | | |
 |---|---|
 | BR-23 | **DRAFT** — editable by the owner. |
-| BR-24 | **Submit is blocked**, with one problem per item, each linking to its cell or row, when: a required note is missing; an activity row lacks a required project or client; a day totals more than 24h; the week is empty. **Until the Clients admin screen exists (TS-5), a required client is not enforced** (ADR-0059 Q14). |
+| BR-24 | **Submit is blocked**, with one problem per item, each linking to its cell or row, when: a required note is missing; an activity row lacks a required project or client; a day totals more than 24h; the week is empty. **A required client is enforced once the organization has at least one active client** (39 BR-17, ADR-0084 §4.4, pending founder confirmation); before that it can't be met and is not enforced. |
 | BR-25 | **SUBMITTED** — read-only; approvers listed with their status. |
 | BR-26 | **RETURNED** — only the returned rows are editable, each showing its reason; resubmitting opens a new approval round. |
 | BR-27 | **APPROVED** — read-only; approvers shown with date and time; "View approval history" lists every round. |

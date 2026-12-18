@@ -346,6 +346,6 @@ cannot unlock their own week (Q5's rule applies).
 | Q11 | Future days | Not allowed. |
 | Q12 | Late submission | Allowed, marked late. |
 | Q13 | Unlocking | **Now**, not deferred: org admins unlock a locked week with a required reason; audited; owner notified (§6.5). |
-| Q14 | Activities and clients | Seeded, editable default activity list per org; sample clients only in dev/demo seeds; "client required" not enforced until the Clients screen exists (TS-5). |
+| Q14 | Activities and clients | Seeded, editable default activity list per org; sample clients only in dev/demo seeds; "client required" not enforced until the Clients screen exists (TS-5). **Amended by ADR-0084:** the admin screens exist; "client required" is enforced once the organization has an active client. |
 | Q15 | Notifications | In-app on submit, return, approve — plus unlock (Q13) and a LEAD's delete (Q8). Email and reminders later. |
 | Q16 | Week-start change | One shorter or longer transition period is allowed. |

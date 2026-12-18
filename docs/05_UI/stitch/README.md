@@ -23,7 +23,7 @@ docs/05_UI/stitch/
 
 Stitch HTML is not stored here; export it per screen when its build starts, using the ids in `manifest.json`.
 
-**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (module 1 of 24 built).** Screen 29 (timesheet approvals, TS-9) was added and approved 2026-12-17; its build is plan row 25.
+**Design phase finished 2026-12-13: all 28 screens approved. Next: implementation, following [08_Implementation_Plan.md](../08_Implementation_Plan.md) (module 1 of 24 built).** Screen 29 (timesheet approvals, TS-9) was added and approved 2026-12-17; its build is plan row 25. Screen 30 (timesheet admin, TS-5/TS-6) was added and approved 2026-12-18; its build is plan row 26.
 
 ## The loop (one screen at a time)
 
@@ -89,6 +89,7 @@ The shared base (colours, components, sidebar, top bar, loading and error states
 | 27 | Profile | ✅ approved | ✅ built 2026-12-14 (local) | all states: 27b, 27c, 27d, 27e, 27f |
 | 28 | System states | ✅ approved | not started | all states: 28b, 28c, 28d, 28e, 28f |
 | 29 | Timesheet approvals + team timesheets | ✅ approved 2026-12-17 | not started (plan row 25) | all states: 29b, 29c, 29d, 29e, 29f, 29g (v2), 29h; ADR-0083, 38_timesheet_approvals |
+| 30 | Timesheet admin: activities, clients, policy | ✅ approved 2026-12-18 | not started (plan row 26) | all states: 30b, 30c, 30d, 30e, 30f, 30g, 30h, 30i (v2), 30j, 30k; ADR-0084 (Proposed), 39_timesheet_admin |
 
 ## Workflow (agreed 2026-11-13)
 1. **Design in Stitch, one screen at a time.** The Stitch canvas is the source of truth. Every version is logged in `manifest.json` (candidate → rejected or approved).

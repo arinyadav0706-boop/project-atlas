@@ -1,6 +1,6 @@
 # Module: Admin (Platform Control Plane)
 
-**Status:** Accepted v2.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-17 (capability grants, ADR-0083)
+**Status:** Accepted v2.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-18 (Timesheets section, ADR-0084)
 
 ## Overview
 
@@ -67,21 +67,26 @@ land.
   sentence (ADR-0081). `from`/`to` take days (`YYYY-MM-DD`) read in `tz`, and
   `to` covers its whole day.
 
+- `/admin/timesheets/*` — activities, categories, clients and the policy
+  (`MANAGE_TIMESHEETS`); see `39_timesheet_admin.md` §4.
+
 All require the matching `AdminCapability`; non-holders get `403`.
 
 ## UI
 
 `/admin` redirects to the first section the actor's capabilities allow. Each
 section has its own URL (`/admin/organization`, `/admin/users`, `/admin/teams`,
-`/admin/custom-fields`, `/admin/code`, `/admin/feature-flags`,
-`/admin/audit-log`). Non-admins get a 404, not a "denied" page.
+`/admin/timesheets/{activities,clients,policy}`, `/admin/custom-fields`,
+`/admin/code`, `/admin/feature-flags`, `/admin/audit-log`). Non-admins get a
+404, not a "denied" page.
 
 **Frame (Stitch 24, ADR-0080):** the header "Admin" with the lavender
 verified_user tile and "Organization control plane — settings, feature flags,
 and audit trail." To the left is a 240px pill nav built from the section
-registry, in registry order: Organization · Users · Teams · Custom fields ·
-Code · Feature flags · Audit log. Each entry has a Material Symbol; the open
-one is a blue pill with its icon filled.
+registry, in registry order: Organization · Users · Teams · Timesheets ·
+Custom fields · Code · Feature flags · Audit log (Timesheets since ADR-0084,
+capability `MANAGE_TIMESHEETS`, admin-only and not grantable). Each entry
+has a Material Symbol; the open one is a blue pill with its icon filled.
 
 - **Organization (24)** — two setting cards:
   - **Identity:** name, and the one email domain with the helper "Metadata
@@ -92,6 +97,8 @@ one is a blue pill with its icon filled.
     something changes.
 - **Users (24b–24d)** — see `14_user_management.md` UI.
 - **Teams (24e–24g)** — see `20_teams.md` UI.
+- **Timesheets (30–30i)** — tabs Activities · Clients · Policy; see
+  `39_timesheet_admin.md` UI. `/admin/timesheets` opens Activities.
 - **Custom fields (25, 25b)** — see `24_custom_fields.md` UI.
 - **Code (25f–25h)** — see `34_code_integration.md` and `35_code_backfill.md` UI.
 - **Feature flags (25c)** — a search pill and "N overridden of M"; a table of

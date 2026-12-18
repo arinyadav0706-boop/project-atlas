@@ -1746,6 +1746,174 @@
         "29g: the 'Can view time reports' item appears only on active MEMBER rows; Admin rows and your own row (no ⋯, 24d) never show it. A deactivated holder's chip is greyed.",
         "Avatars: Rahul Mehta and Rohit Mehra share the initials RM in the mocks; the build uses real avatars/colours."
       ]
+    },
+    {
+      "name": "Timesheet admin: activities, clients, policy",
+      "number": "30",
+      "brief": "30-timesheet-admin/brief.md",
+      "route": "/admin/timesheets/activities, /admin/timesheets/clients, /admin/timesheets/policy (?view=history for 30g), /projects/{key}/settings/general (30j), /timesheets (30k)",
+      "module": "39_timesheet_admin (ADR-0084)",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-18",
+        "main": {
+          "stitchScreenId": "b3c9c392e6ec4f479dde5bf30bb71e47",
+          "image": "30-activities.png"
+        },
+        "states": {
+          "30b": {
+            "stitchScreenId": "228eda5776ae414ead02d3dfe565746b",
+            "image": "30b-edit-activity.png"
+          },
+          "30c": {
+            "stitchScreenId": "149a7512e88c47068b7d7e2434bb69ce",
+            "image": "30c-clients.png"
+          },
+          "30d": {
+            "stitchScreenId": "86d0563a75b14ea1a39d3b0e408b0c35",
+            "image": "30d-edit-client.png"
+          },
+          "30e": {
+            "stitchScreenId": "306b938a41be47b99e4da03976b550da",
+            "image": "30e-policy.png"
+          },
+          "30f": {
+            "stitchScreenId": "8d09ae7c14a04ebf8094e7bd41e1c8dd",
+            "image": "30f-change-policy.png"
+          },
+          "30g": {
+            "stitchScreenId": "b058f7f93d35488e87e582d4d0ee58a2",
+            "image": "30g-policy-history.png"
+          },
+          "30h": {
+            "stitchScreenId": "b6c53565848a4e2588e83e2b59087212",
+            "image": "30h-archive-activity.png"
+          },
+          "30i": {
+            "stitchScreenId": "722889a2852e4fe8b257d6b670fdf22e",
+            "image": "30i-manage-categories.png"
+          },
+          "30j": {
+            "stitchScreenId": "d65cb1a5cf1a499ea0aefd1d0ca6665c",
+            "image": "30j-project-client.png"
+          },
+          "30k": {
+            "stitchScreenId": "0d5071a5b6cc413aa9df78546ad96acc",
+            "image": "30k-tag-client.png"
+          }
+        },
+        "remaining": []
+      },
+      "versions": [
+        {
+          "state": "30i",
+          "v": 1,
+          "stitchScreenId": "82ab0262f61d4516928af09476468f88",
+          "status": "rejected",
+          "note": "Stitch dropped the whole page behind the dialog (blank dimmed frame). v2 copied 30h's dialog-over-page frame and swapped the dialog. Never placed on the canvas."
+        },
+        {
+          "state": "30i",
+          "v": 2,
+          "stitchScreenId": null,
+          "status": "failed",
+          "note": "First v2 call returned 'service unavailable'; no screen id came back. Retried once (722889a2…), which is the approved one. If the failed call made a screen it is not on the canvas."
+        }
+      ],
+      "review": {
+        "30": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30b": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30c": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30d": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30e": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30f": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30g": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30h": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30i": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30j": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "30k": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        }
+      },
+      "buildNotes": [
+        "Stitch draws no top bar; the build keeps the shared 64px top bar (UI-49), as for every screen.",
+        "Admin nav gains Timesheets (registry order between Teams and Custom fields, MANAGE_TIMESHEETS, ADR-0084 §1); the teal #1A9C95 tile is the section icon only, the header chip stays Admin lavender.",
+        "30: Show archived on lists archived activities greyed with a Restore item in ⋯; Stitch draws only the off state. Group rows carry no actions (locked rule); categories are managed in 30i.",
+        "30/30b: 'Inherit' is plain secondary text, not a chip, so explicit Billable/Non-billable stand out.",
+        "30c: the Archived switch shows Tailspin Travel with Restore; Stitch draws Active only. Clients are keyset-paged 25 a page.",
+        "30e/30f: 'Edit scheduled change' (header) and the banner's Edit open the same 30f panel. With no scheduled change the header button reads 'Change policy' and there is no banner. The effective date is computed server-side (next period start), never entered.",
+        "30e/30f: 'Cancel change' needs the timesheet_policies migration in ADR-0084 §6 (pending the founder); without it the banner has Edit only.",
+        "30f: the Functional-manager and Project-lead counts are live (0 of 497, 9 of 9 in the mock). Custom overtime uses Hours + Minutes inputs (locked rule).",
+        "30h: Archive is the primary blue, not coral: it is reversible (Restore).",
+        "30i: Archive is disabled while a category has active activities; Move up/down are disabled at the ends.",
+        "30j: the Client field and Billable-by-default are LEAD/admin only, like the rest of General (03_projects BR-11). 30j keeps 22's Danger zone unchanged.",
+        "30k: the Client picker appears only for activities with requiresClient (37 BR-24); its list comes from /timesheets/pickers/clients (max 20, active only). The 21g2 page behind it is unchanged, including its existing Billable tile."
+      ]
     }
   ],
   "lessons": [

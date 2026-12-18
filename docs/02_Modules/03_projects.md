@@ -1,6 +1,6 @@
 # Module: Projects
 
-**Status:** v1.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+**Status:** v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-18 (client and billable default, ADR-0084)
 
 ## Overview
 
@@ -40,6 +40,13 @@ membership. Every other module operates inside a project's scope.
 - BR-10: A key stays taken after its project is deleted: the old issue keys
   still appear in history and in the audit log. Both cases are refused with
   `409` and a message that says which one it is.
+- BR-11 (ADR-0084, `39_timesheet_admin.md` BR-15): a project may name its
+  **client** (an active client, or none) and its **billable default** (inherit
+  from the client, billable, non-billable; `Project.defaultBillable`
+  null/true/false). Same edit rule as the rest of General (LEAD or org admin).
+  Timesheets resolve billable through them (37 BR-10). An archived client
+  stays linked and shows "(archived)"; it can be replaced but not chosen anew.
+  `Project.currency` is not exposed (null = the client's).
 
 ## Database
 
@@ -122,7 +129,7 @@ URL under `/projects/{id}/settings/`:
 
 | Section | URL | What it holds |
 |---|---|---|
-| General | `/settings` or `/settings/general` | Name, the locked key ("Issue keys are built from it, so it can't change."), description, Save changes; then the Danger zone for a lead: Archive/Restore (toast + Undo, Design Principles §5) and Delete, behind Stitch 22i's "Delete {KEY}?" confirmation. |
+| General | `/settings` or `/settings/general` | Name, the locked key ("Issue keys are built from it, so it can't change."), description, **Client** and **Billable by default** (BR-11, Stitch 30j; shown once the organization has a client or the project already has one), Save changes; then the Danger zone for a lead: Archive/Restore (toast + Undo, Design Principles §5) and Delete, behind Stitch 22i's "Delete {KEY}?" confirmation. |
 | Members | `/settings/members` | Name / Email / Role table, pages of 25 (25/50/100), search above 5 members; a lead changes roles in place, removes a member (confirmed) and adds one with Stitch 22h's dialog (email + Member/Lead/Viewer cards). |
 | Statuses & workflow | `/settings/statuses` | 30_workflow §5. |
 | Labels | `/settings/labels` | 17_labels UI. |
@@ -175,8 +182,9 @@ the shell's top bar. Archived and view-only badges sit beside the name.
 `CreateProjectInput`: `key` — 2–10 chars, uppercase letters/digits,
 starting with a letter (`^[A-Z][A-Z0-9]{1,9}$`); `name` — 1–100 chars,
 required. `UpdateProjectInput`: `name`/`description` optional,
-`status` enum. Same Zod schema drives both the create form and the
-server-side check (Coding Standards §3).
+`status` enum, `clientId` (cuid of an active client, or null) and
+`defaultBillable` (boolean or null) since ADR-0084. Same Zod schema drives
+both the create form and the server-side check (Coding Standards §3).
 
 ## Future Scope
 
