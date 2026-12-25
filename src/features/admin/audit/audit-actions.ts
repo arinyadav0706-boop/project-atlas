@@ -44,6 +44,7 @@ export const AuditAction = {
   TIMESHEET_POLICY_CREATED: "TIMESHEET_POLICY_CREATED",
   TIMESHEET_POLICY_UPDATED: "TIMESHEET_POLICY_UPDATED",
   TIMESHEET_POLICY_CANCELLED: "TIMESHEET_POLICY_CANCELLED",
+  TIME_EXPORTED: "TIME_EXPORTED",
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -140,6 +141,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   TIMESHEET_POLICY_CREATED: "Timesheet policy change scheduled",
   TIMESHEET_POLICY_UPDATED: "Scheduled policy change edited",
   TIMESHEET_POLICY_CANCELLED: "Scheduled policy change cancelled",
+  TIME_EXPORTED: "Time exported",
 };
 
 /** "TIMESHEET_ROW_ADDED" → "Timesheet row added", for an action not (yet) listed. */

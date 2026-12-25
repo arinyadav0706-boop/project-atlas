@@ -60,7 +60,7 @@ const rowSelect = {
 
 export type TimesheetRowRecord = Prisma.TimesheetRowGetPayload<{ select: typeof rowSelect }>;
 
-const sheetSelect = {
+export const sheetSelect = {
   id: true,
   organizationId: true,
   userId: true,

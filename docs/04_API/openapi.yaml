@@ -6304,13 +6304,27 @@ components:
           properties:
             from: { type: string, format: date }
             to: { type: string, format: date }
-            expectedThrough: { type: string, format: date, description: "The last day counted in Expected — min(to, today in the policy time zone)" }
+            expectedThrough: { type: string, format: date, nullable: true, description: "The last day counted in Expected — min(to, today in the policy time zone); null when the whole period is in the future" }
+            today: { type: string, format: date, description: "Today in the policy time zone, for the period presets (BR-1)" }
         scope:
           type: object
           properties:
             kind: { type: string, enum: [me, team, everyone, person] }
-            label: { type: string, description: "e.g. Product Design, Everyone, Arin Yadav" }
+            label: { type: string, description: "e.g. Product Design · includes Design, Everyone, Arin Yadav" }
             people: { type: integer, description: People in scope }
+            teamId: { type: string, nullable: true, description: "scope=team: the team resolved (the default is the caller's first managed team)" }
+            userId: { type: string, nullable: true, description: "scope=person: the person" }
+        teams:
+          type: array
+          description: "What the scope picker may offer (BR-11): the caller's managed teams and their descendants, or every team for a VIEW_TIME_REPORTS holder; empty for someone who sees only themselves"
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              parentId: { type: string, nullable: true }
+        everyone: { type: boolean, description: "The caller holds VIEW_TIME_REPORTS, so scope=everyone is allowed" }
+        canSeeOthers: { type: boolean, description: "False → own time only; the UI shows \"Your time\" and the 31f note" }
         counts: { type: string, enum: [all, approved] }
         groupBy: { type: string, enum: [person, project, activity, client] }
         filters:
@@ -6324,6 +6338,7 @@ components:
           properties:
             weekStartDay: { type: integer, minimum: 0, maximum: 6 }
             workingDaysPerWeek: { type: integer }
+            workingDays: { type: integer, description: "Working days in the period up to expectedThrough (the chart caption, the Days logged tile)" }
         hrConnected: { type: boolean, description: "False → leave and holidays are not taken off Expected; the UI says so (37 BR-14)" }
         totals: { $ref: "#/components/schemas/TimeReportTotals" }
         series:
@@ -6355,8 +6370,10 @@ components:
           properties:
             id: { type: string }
             name: { type: string }
+            email: { type: string }
             avatarUrl: { type: string, nullable: true }
             team: { type: string, nullable: true }
+            active: { type: boolean, description: False for a deactivated person (listed only with time, BR-7) }
         weeks:
           type: array
           nullable: true
@@ -6389,6 +6406,7 @@ components:
         peopleInScope: { type: integer }
         peopleWithTime: { type: integer }
         daysLogged: { type: integer, description: Distinct dates with time (person scope) }
+        logCount: { type: integer, description: "Work logs behind the totals — the Detailed CSV's row count (BR-15, BR-19)" }
 
     TimeReportGroup:
       type: object
@@ -6397,7 +6415,8 @@ components:
         kind: { type: string, enum: [person, project, activity, client] }
         id: { type: string, nullable: true }
         label: { type: string }
-        sublabel: { type: string, nullable: true, description: "Person: team; project: key and client; activity: category" }
+        sublabel: { type: string, nullable: true, description: "Person: team; project: client; activity: category; client: its projects with time" }
+        code: { type: string, nullable: true, description: "Project rows: the project key" }
         avatarUrl: { type: string, nullable: true }
         archived: { type: boolean }
         loggedMinutes: { type: integer }
@@ -6405,6 +6424,7 @@ components:
         expectedMinutes: { type: integer, nullable: true, description: Person rows only }
         share: { type: number, description: "loggedMinutes ÷ totals.loggedMinutes (project, activity and client rows)" }
         people: { type: integer, description: People with time in this row (project, activity and client rows) }
+        daysLogged: { type: integer, description: Distinct dates with time in this row }
 
     TimeReportItemsPage:
       type: object

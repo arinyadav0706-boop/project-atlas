@@ -224,5 +224,10 @@
  "calendar_month:fill=1",
  "lock:fill=1",
  "how_to_reg:fill=1",
- "event_upcoming:fill=1"
+ "event_upcoming:fill=1",
+ "sell:fill=1",
+ "target:fill=1",
+ "event_available:fill=1",
+ "shield",
+ "category"
 ]

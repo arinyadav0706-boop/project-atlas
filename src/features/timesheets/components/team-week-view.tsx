@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
@@ -21,15 +23,30 @@ import {
 import { useCursorPages } from "@/features/timesheets/hooks/use-cursor-pages";
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
 import { addDays } from "@/features/timesheets/lib/period";
-import { clockLabel, dayColumnLabel, deadlineLabel, hoursLabel, periodLabel } from "@/features/timesheets/lib/format";
+import { teamWeekColumns, teamWeekFileName } from "@/features/timesheets/lib/time-report";
+import { clockLabel, dayColumnLabel, deadlineLabel, hoursLabel, periodLabel, weekRangeLabel } from "@/features/timesheets/lib/format";
 import type { TimesheetTeamPersonDto, TimesheetTeamWeekDto } from "@/features/timesheets/types/timesheet.types";
 
 // Team timesheets, Stitch 29d (a manager) and 29h (a VIEW_TIME_REPORTS
 // holder), 38_timesheet_approvals BR-14–BR-19. Read-only by rule (BR-2): no
-// Approve, Return, Remind or Export anywhere on this page. The week, team,
-// status and search live in the URL; the page and its size are local.
+// Approve, Return or Remind on this page; Export CSV (31g, 36 v2 BR-16) writes
+// nothing but its audit row. The week, team, status and search live in the
+// URL; the page and its size are local.
 
 type Status = "all" | "not_submitted" | "waiting" | "returned" | "approved";
+
+const CsvExportDialog = dynamic(
+  () => import("@/features/timesheets/components/csv-export-dialog").then((m) => m.CsvExportDialog),
+  { ssr: false },
+);
+
+const STATUS_FILTER_LABEL: Record<Status, string> = {
+  all: "All statuses",
+  not_submitted: "Not submitted",
+  waiting: "Waiting for approval",
+  returned: "Returned",
+  approved: "Approved",
+};
 
 export interface TeamFilters {
   period: string;
@@ -64,6 +81,8 @@ export function TeamWeekView({
       }),
   });
   const { period, summary } = initial;
+  const [exporting, setExporting] = useState(false);
+  const scopeLabel = teamScopeLabel(initial, filters.team);
 
   function setParams(next: Partial<Record<keyof TeamFilters, string | undefined>>) {
     const sp = new URLSearchParams(params.toString());
@@ -149,6 +168,7 @@ export function TeamWeekView({
               This week
             </button>
           </div>
+          <div className="flex items-center gap-2">
           <form
             role="search"
             onSubmit={(e) => {
@@ -167,6 +187,16 @@ export function TeamWeekView({
               inputClassName="h-9"
             />
           </form>
+          <button
+            type="button"
+            disabled={initial.total === 0}
+            onClick={() => setExporting(true)}
+            className={cn(PILL, "h-9 px-3.5")}
+          >
+            <MaterialSymbol name="download" size={16} />
+            <span>Export CSV</span>
+          </button>
+          </div>
         </div>
         <p className="flex items-center gap-1.5 pl-0.5 text-xs text-[#5F6672] dark:text-muted-foreground">
           <MaterialSymbol name="schedule" size={15} />
@@ -256,24 +286,58 @@ export function TeamWeekView({
           />
         </div>
       )}
+
+      {exporting && (
+        <CsvExportDialog
+          open={exporting}
+          onOpenChange={setExporting}
+          title="Export team week"
+          summary={`${scopeLabel} · ${weekRangeLabel(period.start, period.end)} · ${initial.total.toLocaleString("en-US")} ${initial.total === 1 ? "person" : "people"} · ${STATUS_FILTER_LABEL[filters.status]}${filters.q ? ` · “${filters.q}”` : ""}`}
+          choices={[
+            {
+              id: "week",
+              title: "Team week",
+              body: "One row per person.",
+              columns: teamWeekColumns(period.days).map((c) => c.replace(/ \d{4}-\d{2}-\d{2}/, "")),
+              href: `/api/timesheets/team/export?${new URLSearchParams(
+                Object.entries({
+                  periodStart: period.start,
+                  teamId: filters.team,
+                  status: filters.status === "all" ? "" : filters.status,
+                  q: filters.q,
+                }).filter(([, v]) => v),
+              ).toString()}`,
+              filename: teamWeekFileName(scopeLabel, period.start),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }
 
-function TeamPicker({ initial, value, onChange }: { initial: TimesheetTeamWeekDto; value: string; onChange: (team: string | undefined) => void }) {
+/** The Team picker's label (29d): one root team reads as itself. */
+function teamScopeLabel(initial: TimesheetTeamWeekDto, value: string): string {
   const { teams, everyone } = initial;
   const ids = new Set(teams.map((t) => t.id));
-  const childrenOf = (id: string) => teams.filter((t) => t.parentId === id);
   const named = (id: string) => {
     const team = teams.find((t) => t.id === id);
     if (!team) return "";
-    const kids = childrenOf(id);
+    const kids = teams.filter((t) => t.parentId === id);
     if (kids.length === 0) return team.name;
     return `${team.name} · includes ${kids.length === 1 ? kids[0]!.name : `${kids.length} teams`}`;
   };
   const roots = teams.filter((t) => !t.parentId || !ids.has(t.parentId));
   const allLabel = everyone ? "Everyone" : roots.length === 1 ? named(roots[0]!.id) : "All my teams";
-  const label = value === "none" ? "No team" : value ? named(value) : allLabel;
+  return value === "none" ? "No team" : value ? named(value) : allLabel;
+}
+
+function TeamPicker({ initial, value, onChange }: { initial: TimesheetTeamWeekDto; value: string; onChange: (team: string | undefined) => void }) {
+  const { teams, everyone } = initial;
+  const ids = new Set(teams.map((t) => t.id));
+  const roots = teams.filter((t) => !t.parentId || !ids.has(t.parentId));
+  const allLabel = teamScopeLabel(initial, "");
+  const label = teamScopeLabel(initial, value);
 
   // Depth-first, so a sub-team sits under its parent in the list.
   const ordered: { id: string; name: string; depth: number }[] = [];
