@@ -2,7 +2,8 @@
 
 - **Status:** PROPOSED — **§4 superseded by ADR-0059 §6.4** (founder decision
   2026-11-12: a dedicated `VIEW_TIME_REPORTS` capability, not `MANAGE_TEAMS`).
-  The rest is to be re-based on activities and billable (backlog TS-13).
+  **§3, §5–§7 superseded by ADR-0085** (2026-12-25: re-based on activities,
+  clients, billable and the ADR-0083 visibility rule; module 36 v2.0).
 - **Date:** 2026-10-11
 - **Module:** `docs/02_Modules/36_time_reports.md`
 - **Related:** ADR-0030 (time tracking), ADR-0034 (workload + the working

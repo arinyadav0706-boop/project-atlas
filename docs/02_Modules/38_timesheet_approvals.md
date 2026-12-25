@@ -58,7 +58,7 @@ to the existing view `/timesheets?timesheet=<id>` (Stitch 21h).
 | BR-17 | **Hours:** minutes per day (seven columns), logged / expected for the week (expected from the same plan as Home's panel, 37 BR-13/14: holidays and leave count only when HR is connected). Over 24h a day cannot exist (37 BR-24). No money anywhere (37 BR-12). |
 | BR-18 | **Summary tiles** count the whole scope for the week, not the page: People · Not submitted (Not started + Draft, with how many of them are overdue) · Waiting for approval · Returned · Approved. Not submitted + Waiting + Returned + Approved = People. Each tile filters the table; People clears it. A Returned row past the deadline carries its own Overdue marker. |
 | BR-19 | Opening a person goes to `/timesheets?timesheet=<id>` (read-only unless I hold a slot). A Not started row has nothing to open and says "No timesheet yet". |
-| BR-20 | **No reminders** (TS-8), **no export** (TS-21). |
+| BR-20 | **No reminders** (TS-8). **Export CSV** of the week on screen is specified by ADR-0085 §5 / 36_time_reports BR-16–BR-21 (TS-21): same scope and filters, streamed, audited `TIME_EXPORTED`. |
 
 ### Navigation
 | | |
@@ -151,7 +151,7 @@ text and Stitch differ in look, Stitch wins; behaviour is as written here.
 ## 8. Future Scope
 
 - Tell the person when they are granted access (TS-20).
-- CSV export of a team week (TS-21).
+- ~~CSV export of a team week (TS-21)~~ — specified in ADR-0085 / 36_time_reports v2.0.
 - Lift the 500-candidate bound on the waiting list (PERF-22).
 - Reminders and overdue nudges (TS-8, needs GL-10).
 - Time reports (36) on BR-1's rule (TS-13).

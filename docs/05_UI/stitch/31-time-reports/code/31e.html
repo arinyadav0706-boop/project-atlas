@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<title>Timesheets — Reports</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
+      colors: {
+        brand: '#2F7EDA',
+        brandTint: '#EAF3FD',
+        brandLink: '#1F63B8',
+        inkDark: '#0B0D12',
+        inkMid: '#2E3440',
+        inkMuted: '#5F6672',
+        cardBorder: '#E8EAED',
+      }
+    }
+  }
+}
+</script>
+<style>
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+</style>
+</head>
+<body class="bg-white text-inkDark font-sans antialiased m-0 p-0 flex justify-center">
+<!-- Root Container: strictly 1280px wide x 1980px tall, overflow hidden -->
+<div class="bg-white flex flex-row relative" style="width: 1280px; height: 2060px; max-width: 1280px; overflow: hidden;">
+<!-- LEFT RAIL: 64px width, docked border-r, 1980px tall -->
+<aside class="border-r border-cardBorder flex flex-col items-center py-4 flex-shrink-0 bg-white select-none" style="width: 64px; height: 2060px;">
+<!-- Brand Eagle Icon (Tile #2F7EDA radius 12) -->
+<div class="flex items-center justify-center text-white shadow-sm mb-6 flex-shrink-0" style="width: 40px; height: 40px; background-color: #2F7EDA; border-radius: 12px;">
+<svg fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2L4 7V17L12 22L20 17V7L12 2Z" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M12 6L7 10L12 14L17 10L12 6Z" fill="white" fill-opacity="0.95"></path>
+<path d="M12 14V21" stroke="white" stroke-linecap="round" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- Navigation Icons -->
+<nav class="flex flex-col gap-3 items-center w-full flex-grow">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Home">
+<span class="material-symbols-outlined text-[20px]">home</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Board &amp; Views"><span class="material-symbols-outlined text-[20px]">view_kanban</span></button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Issues list">
+<span class="material-symbols-outlined text-[20px]">list_alt</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors relative" title="Inbox">
+<span class="material-symbols-outlined text-[20px]">mail</span>
+<span class="w-2 h-2 rounded-full bg-[#E64980] absolute top-2 right-2 border-2 border-white"></span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Completed work">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors" style="background-color: #EAF2FC; color: #276ECA;" title="Timesheets"><span class="material-symbols-outlined filled text-[20px]">schedule</span></button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Reports &amp; Velocity">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="My team"><span class="material-symbols-outlined text-[20px]">account_tree</span></button>
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Workload"><span class="material-symbols-outlined text-[20px]">speed</span></button>
+</nav>
+<!-- Bottom Settings & Profile RM -->
+<div class="flex flex-col gap-3 items-center flex-shrink-0 pt-2 border-t border-cardBorder w-full">
+<button class="w-10 h-10 rounded-xl flex items-center justify-center text-inkMuted hover:text-inkDark hover:bg-[#F8F9FA] transition-colors" title="Settings">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="rounded-full flex items-center justify-center text-white text-[12px] font-semibold select-none cursor-pointer shadow-sm" style="width: 34px; height: 34px; background-color: #2F7EDA;">RM</div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT: fills 1216px (1280 - 64), padding 20px 24px -->
+<main class="flex flex-col flex-shrink-0 overflow-hidden box-border" style="width: 1216px; height: 2060px; padding: 20px 24px;">
+<div style="display: flex; flex-direction: column; gap: 16px; width: 100%;">
+<!-- PAGE HEADER & TABS -->
+<div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+<div style="display: flex; align-items: center; gap: 12px;">
+<div style="width: 40px; height: 40px; border-radius: 12px; background-color: #E6F5F4; color: #1A9C95; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined" style="font-size: 22px;">schedule</span>
+</div>
+<h1 style="font-size: 28px; font-weight: 600; color: #0B0D12; margin: 0; letter-spacing: -0.015em; line-height: 1.2;">Timesheets</h1>
+</div>
+<!-- Tab row -->
+<div style="display: flex; align-items: center; gap: 24px; border-bottom: 1px solid #E8EAED;">
+<button style="padding: 8px 2px 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; flex-shrink: 0;">My timesheet</button>
+<button style="padding: 8px 2px 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;">
+<span>Approvals</span>
+<span style="padding: 1px 7px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;">4</span>
+</button>
+<button style="padding: 8px 2px 10px 2px; font-size: 14px; font-weight: 500; color: #5F6672; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Team</button>
+<button style="padding: 8px 2px 10px 2px; font-size: 14px; font-weight: 600; color: #2F7EDA; background: none; border: none; border-bottom: 2px solid #2F7EDA; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Reports</button>
+<button style="margin-left: auto; height: 36px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;"><span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">download</span><span>Export CSV</span></button></div>
+</div>
+<!-- 1) TOOLBAR ROW (one line, height 40px) -->
+<div style="display: flex; align-items: center; justify-content: space-between; width: 100%; height: 40px; gap: 8px;">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;">
+<button style="height: 36px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">group</span>
+<span>Product &amp; Design · includes Design</span>
+<span style="font-size: 11px; color: #5F6672;">▾</span>
+</button>
+<div style="display: flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">
+<button style="width: 32px; height: 32px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">‹</button>
+<button style="width: 32px; height: 32px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">›</button>
+</div>
+<button style="height: 36px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+<span class="material-symbols-outlined" style="font-size: 16px; color: #5F6672;">calendar_today</span>
+<span>Last month · 1 – 31 Oct 2026</span>
+<span style="font-size: 11px; color: #5F6672;">▾</span>
+</button>
+<!-- Segmented: All logged | Approved only -->
+<div style="height: 36px; padding: 3px; border-radius: 9999px; background-color: #F1F3F5; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; box-sizing: border-box;">
+<button style="height: 30px; padding: 0 12px; border-radius: 9999px; border: none; background-color: #FFFFFF; color: #2F7EDA; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;">All logged</button>
+<button style="height: 30px; padding: 0 12px; border-radius: 9999px; border: none; background-color: transparent; color: #5F6672; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Approved only</button>
+</div>
+<!-- Segmented: Group by: Person | Project | Activity | Client -->
+<div style="height: 36px; padding: 3px 3px 3px 10px; border-radius: 9999px; background-color: #F1F3F5; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; box-sizing: border-box;">
+<span style="font-size: 12px; color: #5F6672; font-weight: 500; margin-right: 4px; white-space: nowrap; flex-shrink: 0;">Group by:</span>
+<button style="height: 30px; padding: 0 10px; border-radius: 9999px; border: none; background-color: #FFFFFF; color: #2F7EDA; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Person</button>
+<button style="height: 30px; padding: 0 10px; border-radius: 9999px; border: none; background-color: transparent; color: #5F6672; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Project</button>
+<button style="height: 30px; padding: 0 10px; border-radius: 9999px; border: none; background-color: transparent; color: #5F6672; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Activity</button>
+<button style="height: 30px; padding: 0 10px; border-radius: 9999px; border: none; background-color: transparent; color: #5F6672; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;">Client</button>
+</div>
+</div>
+<!-- Right end: Export CSV -->
+</div>
+<!-- 2) FOUR KPI TILES -->
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100%;">
+<!-- KPI 1: Logged -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #EAF3FD; color: #2F7EDA; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">schedule</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
+<span style="font-size: 13px; color: #5F6672; font-weight: 500;">Logged</span>
+<span style="font-size: 26px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.15; letter-spacing: -0.015em;">4,923h 30m</span>
+<span style="font-size: 12px; color: #5F6672; font-variant-numeric: tabular-nums;">29 of 30 people logged time</span>
+</div>
+</div>
+<!-- KPI 2: Billable -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #EBF9EE; color: #2F9E44; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">sell</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
+<span style="font-size: 13px; color: #5F6672; font-weight: 500;">Billable</span>
+<span style="font-size: 26px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.15; letter-spacing: -0.015em;">1,870h</span>
+<span style="font-size: 12px; color: #5F6672; font-variant-numeric: tabular-nums;">38% · non-billable 3,053h 30m</span>
+</div>
+</div>
+<!-- KPI 3: Logged vs expected -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #F3F0FF; color: #7950F2; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">target</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
+<span style="font-size: 13px; color: #5F6672; font-weight: 500;">Logged vs expected</span>
+<span style="font-size: 26px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.15; letter-spacing: -0.015em;">93%</span>
+<span style="font-size: 12px; color: #5F6672; font-variant-numeric: tabular-nums;">of 5,280h expected</span>
+<span style="font-size: 11px; color: #5F6672; line-height: 1.3;">Leave and holidays aren't synced from HR (HROne), so they aren't taken off.</span>
+</div>
+</div>
+<!-- KPI 4: People -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; box-sizing: border-box;">
+<div style="width: 40px; height: 40px; border-radius: 10px; background-color: #FFF4E6; color: #E8590C; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+<span class="material-symbols-outlined filled" style="font-size: 20px;">group</span>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0; gap: 2px;">
+<span style="font-size: 13px; color: #5F6672; font-weight: 500;">People</span>
+<span style="font-size: 26px; font-weight: 600; color: #0B0D12; font-variant-numeric: tabular-nums; line-height: 1.15; letter-spacing: -0.015em;">30</span>
+<span style="font-size: 12px; color: #5F6672; font-variant-numeric: tabular-nums;">1 logged nothing</span>
+</div>
+</div>
+</div>
+<!-- 3) CHART CARD -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<h2 style="font-size: 16px; font-weight: 600; color: #0B0D12; margin: 0;">Logged by day</h2>
+<div style="display: flex; align-items: center; gap: 16px; font-size: 12px; color: #5F6672;">
+<div style="display: inline-flex; align-items: center; gap: 6px;">
+<span style="width: 10px; height: 10px; border-radius: 2px; background-color: #2F7EDA; display: inline-block;"></span>
+<span>Billable</span>
+</div>
+<div style="display: inline-flex; align-items: center; gap: 6px;">
+<span style="width: 10px; height: 10px; border-radius: 2px; background-color: #15AABF; display: inline-block;"></span>
+<span>Non-billable</span>
+</div>
+<div style="display: inline-flex; align-items: center; gap: 6px;">
+<span style="width: 16px; height: 0; border-top: 1.5px dashed #5F6672; display: inline-block;"></span>
+<span>Expected</span>
+</div>
+</div>
+</div>
+<!-- Inline SVG Bar Chart: 1100px wide x 220px tall -->
+<div style="width: 100%; overflow: hidden;">
+<svg height="220" style="display: block;" viewbox="0 0 1100 220" width="1100" xmlns="http://www.w3.org/2000/svg">
+<!-- Gridlines: y=188 is 0, y=132 is 100h, y=76 is 200h, y=20 is 300h (scale: 0.56px per hour) -->
+<line stroke="#E8EAED" stroke-width="1" x1="48" x2="1080" y1="188" y2="188"></line>
+<line stroke="#F1F3F5" stroke-width="1" x1="48" x2="1080" y1="132" y2="132"></line>
+<line stroke="#F1F3F5" stroke-width="1" x1="48" x2="1080" y1="76" y2="76"></line>
+<line stroke="#F1F3F5" stroke-width="1" x1="48" x2="1080" y1="20" y2="20"></line>
+<!-- Y-axis labels -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="end" x="40" y="192">0</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="end" x="40" y="136">100h</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="end" x="40" y="80">200h</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="end" x="40" y="24">300h</text>
+<!-- 31 Day Slots (x starts at 56, step 33px, bar width 20px) -->
+<!-- Oct 1 (Thu): billable 86h (48px), non-billable 138h (77px) -->
+<rect fill="#2F7EDA" height="48" width="20" x="56" y="140"></rect>
+<rect fill="#15AABF" height="77" rx="3" ry="3" width="20" x="56" y="63"></rect>
+<rect fill="#15AABF" height="6" width="20" x="56" y="135"></rect>
+<!-- Oct 2 (Fri): billable 82h (46px), non-billable 142h (80px) -->
+<rect fill="#2F7EDA" height="46" width="20" x="89" y="142"></rect>
+<rect fill="#15AABF" height="80" rx="3" ry="3" width="20" x="89" y="62"></rect>
+<rect fill="#15AABF" height="6" width="20" x="89" y="137"></rect>
+<!-- Oct 3 (Sat) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="132" y="184">0</text>
+<!-- Oct 4 (Sun) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="165" y="184">0</text>
+<!-- Oct 5 (Mon): billable 88h (49px), non-billable 144h (81px) -->
+<rect fill="#2F7EDA" height="49" width="20" x="188" y="139"></rect>
+<rect fill="#15AABF" height="81" rx="3" ry="3" width="20" x="188" y="58"></rect>
+<rect fill="#15AABF" height="6" width="20" x="188" y="134"></rect>
+<!-- Oct 6 (Tue): billable 85h (48px), non-billable 139h (78px) -->
+<rect fill="#2F7EDA" height="48" width="20" x="221" y="140"></rect>
+<rect fill="#15AABF" height="78" rx="3" ry="3" width="20" x="221" y="62"></rect>
+<rect fill="#15AABF" height="6" width="20" x="221" y="135"></rect>
+<!-- Oct 7 (Wed): billable 90h (50px), non-billable 140h (78px) -->
+<rect fill="#2F7EDA" height="50" width="20" x="254" y="138"></rect>
+<rect fill="#15AABF" height="78" rx="3" ry="3" width="20" x="254" y="60"></rect>
+<rect fill="#15AABF" height="6" width="20" x="254" y="133"></rect>
+<!-- Oct 8 (Thu): billable 84h (47px), non-billable 136h (76px) -->
+<rect fill="#2F7EDA" height="47" width="20" x="287" y="141"></rect>
+<rect fill="#15AABF" height="76" rx="3" ry="3" width="20" x="287" y="65"></rect>
+<rect fill="#15AABF" height="6" width="20" x="287" y="136"></rect>
+<!-- Oct 9 (Fri): billable 80h (45px), non-billable 134h (75px) -->
+<rect fill="#2F7EDA" height="45" width="20" x="320" y="143"></rect>
+<rect fill="#15AABF" height="75" rx="3" ry="3" width="20" x="320" y="68"></rect>
+<rect fill="#15AABF" height="6" width="20" x="320" y="138"></rect>
+<!-- Oct 10 (Sat) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="363" y="184">0</text>
+<!-- Oct 11 (Sun) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="396" y="184">0</text>
+<!-- Oct 12 (Mon): billable 87h (49px), non-billable 141h (79px) -->
+<rect fill="#2F7EDA" height="49" width="20" x="419" y="139"></rect>
+<rect fill="#15AABF" height="79" rx="3" ry="3" width="20" x="419" y="60"></rect>
+<rect fill="#15AABF" height="6" width="20" x="419" y="134"></rect>
+<!-- Oct 13 (Tue): billable 85h (48px), non-billable 143h (80px) -->
+<rect fill="#2F7EDA" height="48" width="20" x="452" y="140"></rect>
+<rect fill="#15AABF" height="80" rx="3" ry="3" width="20" x="452" y="60"></rect>
+<rect fill="#15AABF" height="6" width="20" x="452" y="135"></rect>
+<!-- Oct 14 (Wed): billable 89h (50px), non-billable 138h (77px) -->
+<rect fill="#2F7EDA" height="50" width="20" x="485" y="138"></rect>
+<rect fill="#15AABF" height="77" rx="3" ry="3" width="20" x="485" y="61"></rect>
+<rect fill="#15AABF" height="6" width="20" x="485" y="133"></rect>
+<!-- Oct 15 (Thu): billable 83h (46px), non-billable 137h (77px) -->
+<rect fill="#2F7EDA" height="46" width="20" x="518" y="142"></rect>
+<rect fill="#15AABF" height="77" rx="3" ry="3" width="20" x="518" y="65"></rect>
+<rect fill="#15AABF" height="6" width="20" x="518" y="137"></rect>
+<!-- Oct 16 (Fri): billable 81h (45px), non-billable 135h (76px) -->
+<rect fill="#2F7EDA" height="45" width="20" x="551" y="143"></rect>
+<rect fill="#15AABF" height="76" rx="3" ry="3" width="20" x="551" y="67"></rect>
+<rect fill="#15AABF" height="6" width="20" x="551" y="138"></rect>
+<!-- Oct 17 (Sat) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="594" y="184">0</text>
+<!-- Oct 18 (Sun) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="627" y="184">0</text>
+<!-- Oct 19 (Mon): billable 86h (48px), non-billable 142h (80px) -->
+<rect fill="#2F7EDA" height="48" width="20" x="650" y="140"></rect>
+<rect fill="#15AABF" height="80" rx="3" ry="3" width="20" x="650" y="60"></rect>
+<rect fill="#15AABF" height="6" width="20" x="650" y="135"></rect>
+<!-- Oct 20 (Tue): billable 88h (49px), non-billable 140h (78px) -->
+<rect fill="#2F7EDA" height="49" width="20" x="683" y="139"></rect>
+<rect fill="#15AABF" height="78" rx="3" ry="3" width="20" x="683" y="61"></rect>
+<rect fill="#15AABF" height="6" width="20" x="683" y="134"></rect>
+<!-- Oct 21 (Wed): billable 84h (47px), non-billable 139h (78px) -->
+<rect fill="#2F7EDA" height="47" width="20" x="716" y="141"></rect>
+<rect fill="#15AABF" height="78" rx="3" ry="3" width="20" x="716" y="63"></rect>
+<rect fill="#15AABF" height="6" width="20" x="716" y="136"></rect>
+<!-- Oct 22 (Thu): billable 85h (48px), non-billable 136h (76px) -->
+<rect fill="#2F7EDA" height="48" width="20" x="749" y="140"></rect>
+<rect fill="#15AABF" height="76" rx="3" ry="3" width="20" x="749" y="64"></rect>
+<rect fill="#15AABF" height="6" width="20" x="749" y="135"></rect>
+<!-- Oct 23 (Fri): billable 82h (46px), non-billable 132h (74px) -->
+<rect fill="#2F7EDA" height="46" width="20" x="782" y="142"></rect>
+<rect fill="#15AABF" height="74" rx="3" ry="3" width="20" x="782" y="68"></rect>
+<rect fill="#15AABF" height="6" width="20" x="782" y="137"></rect>
+<!-- Oct 24 (Sat) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="825" y="184">0</text>
+<!-- Oct 25 (Sun) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="858" y="184">0</text>
+<!-- Oct 26 (Mon): billable 87h (49px), non-billable 141h (79px) -->
+<rect fill="#2F7EDA" height="49" width="20" x="881" y="139"></rect>
+<rect fill="#15AABF" height="79" rx="3" ry="3" width="20" x="881" y="60"></rect>
+<rect fill="#15AABF" height="6" width="20" x="881" y="134"></rect>
+<!-- Oct 27 (Tue): billable 85h (48px), non-billable 140h (78px) -->
+<rect fill="#2F7EDA" height="48" width="20" x="914" y="140"></rect>
+<rect fill="#15AABF" height="78" rx="3" ry="3" width="20" x="914" y="62"></rect>
+<rect fill="#15AABF" height="6" width="20" x="914" y="135"></rect>
+<!-- Oct 28 (Wed): billable 89h (50px), non-billable 137h (77px) -->
+<rect fill="#2F7EDA" height="50" width="20" x="947" y="138"></rect>
+<rect fill="#15AABF" height="77" rx="3" ry="3" width="20" x="947" y="61"></rect>
+<rect fill="#15AABF" height="6" width="20" x="947" y="133"></rect>
+<!-- Oct 29 (Thu): billable 84h (47px), non-billable 138h (77px) -->
+<rect fill="#2F7EDA" height="47" width="20" x="980" y="141"></rect>
+<rect fill="#15AABF" height="77" rx="3" ry="3" width="20" x="980" y="64"></rect>
+<rect fill="#15AABF" height="6" width="20" x="980" y="136"></rect>
+<!-- Oct 30 (Fri): billable 80h (45px), non-billable 133h (74px) -->
+<rect fill="#2F7EDA" height="45" width="20" x="1013" y="143"></rect>
+<rect fill="#15AABF" height="74" rx="3" ry="3" width="20" x="1013" y="69"></rect>
+<rect fill="#15AABF" height="6" width="20" x="1013" y="138"></rect>
+<!-- Oct 31 (Sat) -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="10" text-anchor="middle" x="1056" y="184">0</text>
+<!-- Dashed 240h expected line (y = 188 - 240*0.56 = 53.6 -> 54) -->
+<line stroke="#5F6672" stroke-dasharray="4 4" stroke-width="1.5" x1="48" x2="1080" y1="54" y2="54"></line>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" font-weight="500" text-anchor="end" x="1080" y="50">240h expected</text>
+<!-- X-axis labels -->
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="66" y="208">1 Oct</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="198" y="208">5</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="363" y="208">10</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="528" y="208">15</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="693" y="208">20</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="858" y="208">25</text>
+<text fill="#5F6672" font-family="Inter, sans-serif" font-size="11" text-anchor="middle" x="1056" y="208">31 Oct</text>
+</svg>
+</div>
+<div style="font-size: 12px; color: #5F6672; font-variant-numeric: tabular-nums;">30 people · 22 working days · All logged</div>
+</div>
+<!-- 4) TABLE CARD (no title bar; starts with header row) -->
+<div style="background-color: #FFFFFF; border: 1px solid #E8EAED; border-radius: 14px; overflow: hidden;">
+<table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums;">
+<thead>
+<tr style="height: 40px; background-color: #F8F9FA; border-bottom: 1px solid #E8EAED; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #5F6672;">
+<th style="width: 220px; text-align: left; padding: 0 12px 0 16px;">PERSON</th>
+<th style="width: 165px; text-align: left; padding: 0 10px;">TEAM</th>
+<th style="width: 125px; text-align: right; padding: 0 12px;">LOGGED</th>
+<th style="width: 115px; text-align: right; padding: 0 12px;">EXPECTED</th>
+<th style="width: 125px; text-align: right; padding: 0 12px;">VS EXPECTED</th>
+<th style="width: 125px; text-align: right; padding: 0 12px;">BILLABLE</th>
+<th style="width: 115px; text-align: right; padding: 0 12px;">BILLABLE %</th>
+<th style="width: 125px; text-align: right; padding: 0 12px;">DAYS LOGGED</th>
+<th style="width: 44px; text-align: center; padding: 0 12px 0 4px;"></th>
+</tr>
+</thead>
+<tbody>
+<!-- TOTALS ROW -->
+<tr style="height: 48px; background-color: #F8F9FA; border-bottom: 1px solid #E8EAED; font-weight: 600; font-size: 13px; color: #0B0D12;">
+<td style="padding: 0 12px 0 16px;">All 30 people</td>
+<td style="padding: 0 10px;"></td>
+<td style="text-align: right; padding: 0 12px;">4,923h 30m</td>
+<td style="text-align: right; padding: 0 12px;">5,280h</td>
+<td style="text-align: right; padding: 0 12px;">93%</td>
+<td style="text-align: right; padding: 0 12px;">1,870h</td>
+<td style="text-align: right; padding: 0 12px;">38%</td>
+<td style="text-align: right; padding: 0 12px;">—</td>
+<td style="padding: 0 12px 0 4px;"></td>
+</tr>
+<!-- Row 1 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FDECEA; color: #C0392B; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">DM</span><span style="font-weight: 500; color: #0B0D12;">Dev Malhotra</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">186h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">106%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">130h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">70%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 2 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">KS</span><span style="font-weight: 500; color: #0B0D12;">Kabir Sethi</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">180h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">103%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">86h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">48%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 3 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AY</span><span style="font-weight: 500; color: #0B0D12;">Arin Yadav</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">179h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">102%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">111h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">62%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 4 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF3FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AS</span><span style="font-weight: 500; color: #0B0D12;">Aarav Shah</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">179h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">102%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">53h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">30%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 5 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F3F0FF; color: #5F3DC4; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">LD</span><span style="font-weight: 500; color: #0B0D12;">Leela Das</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">178h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">101%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">27h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">15%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 6 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4E6; color: #D9480F; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">SP</span><span style="font-weight: 500; color: #0B0D12;">Sneha Pillai</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">178h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">101%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">103h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">58%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 7 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E3FAFC; color: #0B7285; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">VD</span><span style="font-weight: 500; color: #0B0D12;">Varun Desai</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">178h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">101%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">71h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">40%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 8 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">SM</span><span style="font-weight: 500; color: #0B0D12;">Siddharth Menon</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">177h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">101%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">44h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">25%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 9 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">MN</span><span style="font-weight: 500; color: #0B0D12;">Meera Nair</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">177h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">101%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">62h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">35%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 10 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4DB; color: #8A5A00; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">OS</span><span style="font-weight: 500; color: #0B0D12;">Omar Siddiqui</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">177h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 600; color: #C0392B;">101%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">97h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">55%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 11 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">DM</span><span style="font-weight: 500; color: #0B0D12;">Diya Menon</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">176h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">100%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">39h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">22%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 12 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F3F0FF; color: #5F3DC4; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">KA</span><span style="font-weight: 500; color: #0B0D12;">Kunal Arora</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">176h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">100%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">44h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">25%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 13 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E3FAFC; color: #0B7285; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">NR</span><span style="font-weight: 500; color: #0B0D12;">Nikhil Rao</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">176h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">100%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">88h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">50%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 14 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4E6; color: #D9480F; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">KB</span><span style="font-weight: 500; color: #0B0D12;">Karan Bhatia</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">175h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">100%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">105h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">60%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 15 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF3FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">IK</span><span style="font-weight: 500; color: #0B0D12;">Ira Kulkarni</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">174h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">99%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">113h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">65%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 16 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E9F7EC; color: #1E7B34; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">RM</span><span style="font-weight: 500; color: #0B0D12;">Rahul Mehta</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">173h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">98%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">34h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">20%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 17 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FDECEA; color: #C0392B; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">IK</span><span style="font-weight: 500; color: #0B0D12;">Ishaan Kapoor</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">171h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">97%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">31h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">18%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">21</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 18 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">MP</span><span style="font-weight: 500; color: #0B0D12;">Mira Pandey</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">170h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">97%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">34h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">20%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 19 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4DB; color: #8A5A00; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">VS</span><span style="font-weight: 500; color: #0B0D12;">Vikram Seth</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">170h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">97%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">47h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">28%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">22</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 20 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #EAF2FD; color: #1C64C8; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">KI</span><span style="font-weight: 500; color: #0B0D12;">Kavya Iyer</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">168h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">96%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">92h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">55%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">21</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 21 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F3F0FF; color: #5F3DC4; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">RS</span><span style="font-weight: 500; color: #0B0D12;">Riya Sen</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">167h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">95%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">50h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">30%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">21</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 22 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #F1F3F5; color: #2E3440; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">NK</span><span style="font-weight: 500; color: #0B0D12;">Neha Kapoor</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">166h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">95%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">75h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">45%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">21</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 23 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #E3FAFC; color: #0B7285; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">YG</span><span style="font-weight: 500; color: #0B0D12;">Yash Gupta</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">162h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">92%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">62h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">38%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">20</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 24 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4E6; color: #D9480F; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">TB</span><span style="font-weight: 500; color: #0B0D12;">Tara Bose</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">159h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">91%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">16h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">10%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">20</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+<!-- Row 25 -->
+<tr style="height: 48px; border-bottom: 1px solid #E8EAED; font-size: 13px;">
+<td style="padding: 0 12px 0 16px;"><div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 9999px; background-color: #FFF4DB; color: #8A5A00; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">AR</span><span style="font-weight: 500; color: #0B0D12;">Ananya Reddy</span></div></td>
+<td style="padding: 0 10px; color: #5F6672;">Product &amp; Design</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">155h 30m</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">176h</td>
+<td style="text-align: right; padding: 0 12px; font-weight: 500; color: #0B0D12;">88%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">81h</td>
+<td style="text-align: right; padding: 0 12px; color: #5F6672;">52%</td>
+<td style="text-align: right; padding: 0 12px; color: #0B0D12;">20</td>
+<td style="text-align: center; padding: 0 12px 0 4px; color: #5F6672;">›</td>
+</tr>
+</tbody>
+</table>
+<!-- Table Footer -->
+<div style="height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background-color: #FFFFFF;">
+<span style="font-size: 13px; color: #5F6672; font-variant-numeric: tabular-nums;">Showing 1–25 of 30</span>
+<div style="display: flex; align-items: center; gap: 12px;">
+<div style="display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums;">
+<button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #5F6672; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">‹</button>
+<button style="width: 30px; height: 30px; border-radius: 9999px; border: none; background-color: #EAF2FD; color: #1C64C8; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">1</button>
+<button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">2</button>
+<button style="width: 30px; height: 30px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; flex-shrink: 0;">›</button>
+</div>
+<button style="height: 32px; padding: 0 12px; border-radius: 9999px; border: 1px solid #E8EAED; background-color: #FFFFFF; color: #2E3440; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
+<span>25 per page</span>
+<span style="font-size: 11px; color: #5F6672;">▾</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(11, 13, 18, 0.32); display: flex; justify-content: center; align-items: flex-start; padding-top: 120px; z-index: 50;"><div style="width: 560px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E8EAED; box-shadow: 0 12px 32px rgba(11, 13, 18, 0.18); padding: 24px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;"><div style="display: flex; align-items: center; justify-content: space-between;"><h2 style="font-size: 18px; font-weight: 600; color: #0B0D12; margin: 0;">Export time report</h2><button style="background: none; border: none; color: #5F6672; font-size: 18px; cursor: pointer; padding: 4px; line-height: 1;">✕</button></div><div style="font-size: 13px; color: #5F6672; margin-top: -6px;">Product &amp; Design · includes Design · 1 – 31 Oct 2026 · All logged</div><div style="display: flex; flex-direction: column; gap: 10px;"><div style="border: 1.5px solid #2F7EDA; background: #EAF2FD; border-radius: 10px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; cursor: pointer;"><div style="width: 18px; height: 18px; border-radius: 9999px; border: 2px solid #2F7EDA; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; background: #FFFFFF;"><div style="width: 8px; height: 8px; border-radius: 9999px; background: #2F7EDA;"></div></div><div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Summary</span><span style="font-size: 13px; color: #5F6672;">The table as on screen, all 30 rows plus totals. Grouped by person.</span></div></div><div style="border: 1px solid #E8EAED; background: #FFFFFF; border-radius: 10px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; cursor: pointer;"><div style="width: 18px; height: 18px; border-radius: 9999px; border: 1.5px solid #C4C9D2; flex-shrink: 0; margin-top: 2px; background: #FFFFFF;"></div><div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 600; color: #0B0D12;">Detailed</span><span style="font-size: 13px; color: #5F6672;">One row per work log — 3,412 rows.</span></div></div></div><div style="display: flex; flex-direction: column; gap: 8px;"><span style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #5F6672; letter-spacing: 0.04em;">Columns</span><div style="display: flex; flex-wrap: wrap; gap: 6px;"><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Person</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Email</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Team</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Logged (h)</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Expected (h)</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Vs expected</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Billable (h)</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Billable %</span><span style="background: #F1F3F5; color: #2E3440; font-size: 12px; padding: 4px 10px; border-radius: 9999px;">Days logged</span></div></div><div style="display: flex; align-items: center; gap: 8px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672;">description</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #2E3440;">eagles-time-product-design-2026-10-01-to-2026-10-31.csv</span></div><div style="background: #F8F9FA; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 10px;"><span class="material-symbols-outlined" style="font-size: 18px; color: #5F6672; flex-shrink: 0;">shield</span><span style="font-size: 13px; color: #2E3440;">This file contains people's time. Each export is recorded in the audit log.</span></div><div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 4px;"><button style="background: none; border: none; color: #2E3440; font-size: 14px; font-weight: 500; cursor: pointer; padding: 8px 12px;">Cancel</button><button style="background: #2F7EDA; color: #FFFFFF; border: none; border-radius: 9999px; padding: 10px 18px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;"><span class="material-symbols-outlined" style="font-size: 18px;">download</span><span>Download CSV</span></button></div></div></div></div>
+</body></html>

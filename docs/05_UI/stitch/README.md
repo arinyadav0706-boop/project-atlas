@@ -90,6 +90,7 @@ The shared base (colours, components, sidebar, top bar, loading and error states
 | 28 | System states | ✅ approved | not started | all states: 28b, 28c, 28d, 28e, 28f |
 | 29 | Timesheet approvals + team timesheets | ✅ approved 2026-12-17 | not started (plan row 25) | all states: 29b, 29c, 29d, 29e, 29f, 29g (v2), 29h; ADR-0083, 38_timesheet_approvals |
 | 30 | Timesheet admin: activities, clients, policy | ✅ approved 2026-12-18 | not started (plan row 26) | all states: 30b, 30c, 30d, 30e, 30f, 30g, 30h, 30i (v2), 30j, 30k; ADR-0084 (Proposed), 39_timesheet_admin |
+| 31 | Time reports + CSV export | ✅ approved 2026-12-25 | not started (plan row 27) | main 31 (v2); states 31b (v3), 31c, 31d, 31e, 31f (v2), 31g (v2); ADR-0085 (Proposed), 36_time_reports v2.0 |
 
 ## Workflow (agreed 2026-11-13)
 1. **Design in Stitch, one screen at a time.** The Stitch canvas is the source of truth. Every version is logged in `manifest.json` (candidate → rejected or approved).

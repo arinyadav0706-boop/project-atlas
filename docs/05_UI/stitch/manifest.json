@@ -1914,6 +1914,146 @@
         "30j: the Client field and Billable-by-default are LEAD/admin only, like the rest of General (03_projects BR-11). 30j keeps 22's Danger zone unchanged.",
         "30k: the Client picker appears only for activities with requiresClient (37 BR-24); its list comes from /timesheets/pickers/clients (max 20, active only). The 21g2 page behind it is unchanged, including its existing Billable tile."
       ]
+    },
+    {
+      "name": "Time reports + CSV export",
+      "number": "31",
+      "brief": "31-time-reports/brief.md",
+      "route": "/timesheets/reports?from&to&scope&team&person&counts&group (31–31f); /timesheets/team with the export dialog (31g)",
+      "module": "36_time_reports v2.0 (ADR-0085); 38_timesheet_approvals (Team export)",
+      "status": "approved",
+      "approved": {
+        "by": "Claude (auto-approval, QUALITY_BAR.md)",
+        "date": "2026-12-25",
+        "main": {
+          "stitchScreenId": "fbbf50bae22f471785ada9dfb03690d4",
+          "image": "31-reports-by-person.png"
+        },
+        "states": {
+          "31b": {
+            "stitchScreenId": "d709e1aa42654421bfd2780abb9edba7",
+            "image": "31b-reports-by-project.png"
+          },
+          "31c": {
+            "stitchScreenId": "2244f8d6a874475b961ec5fd59a31957",
+            "image": "31c-person-drilldown.png"
+          },
+          "31d": {
+            "stitchScreenId": "9ebd8ea20ee942c497170ae0250cf599",
+            "image": "31d-org-wide-by-client.png"
+          },
+          "31e": {
+            "stitchScreenId": "2df7b47942b84aa5b1e42209a9554d9a",
+            "image": "31e-export-report.png"
+          },
+          "31f": {
+            "stitchScreenId": "b820f30b74b7425ba8e8eb65c574d538",
+            "image": "31f-own-time-empty.png"
+          },
+          "31g": {
+            "stitchScreenId": "f4d81f77708245e69d4364dd2412d70d",
+            "image": "31g-team-week-export.png"
+          }
+        },
+        "remaining": []
+      },
+      "versions": [
+        {
+          "state": "31",
+          "v": 1,
+          "stitchScreenId": "0a91c84c13454761860361580fc4397e",
+          "status": "rejected",
+          "note": "Export CSV clipped off the toolbar's right edge; '240h expected' label clipped; over-100% in #E03131 (29d uses #C0392B); 1980px frame cut the table footer. v2 moved Export CSV to the tab row, frame 2060. Never placed on the canvas."
+        },
+        {
+          "state": "31b",
+          "v": 1,
+          "stitchScreenId": "7cf37918d1f144c89b38f5ccf7a23fe1",
+          "status": "rejected",
+          "note": "Same toolbar clipping as 31 v1; No project row sorted above Billing API. Never placed."
+        },
+        {
+          "state": "31b",
+          "v": 2,
+          "stitchScreenId": "7e7cc6ddc78048a3a02fe19e3483b47d",
+          "status": "rejected",
+          "note": "Totals row PEOPLE read 30, but only 29 of 30 logged time (my brief's error, fixed in the brief too). Never placed."
+        },
+        {
+          "state": "31f",
+          "v": 1,
+          "stitchScreenId": "26c3f49d89a84c31959121e7690342b0",
+          "status": "rejected",
+          "note": "Asked for a 900px frame; Stitch renders at least 1024px, so the rail stopped short of the bottom. v2 sets root and rail to 1024px. Never placed."
+        },
+        {
+          "state": "31g",
+          "v": 1,
+          "stitchScreenId": "509c352d40a64b598a7ef7c25879563c",
+          "status": "rejected",
+          "note": "Copied 29d's three tabs (no Reports tab); file name wrapped onto two lines. v2 adds the tab and widens the dialog to 600px. Never placed."
+        }
+      ],
+      "review": {
+        "31": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "31b": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "31c": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "31d": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "31e": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "31f": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        },
+        "31g": {
+          "truth": "pass",
+          "layout": "pass",
+          "polish": "pass",
+          "completeness": "pass",
+          "motion": "recorded in brief"
+        }
+      },
+      "buildNotes": [
+        "Stitch draws no top bar; the build keeps the shared 64px top bar (UI-49).",
+        "Reports is a fourth Timesheets tab everyone sees; Approvals and Team stay conditional (31d has no Approvals, 31f has neither).",
+        "Export CSV sits at the right of the tab row on Reports (Stitch's toolbar could not hold it at 1280px); on Team it sits after the search (31g). Disabled when the report is empty (31f).",
+        "Over-100% values use #C0392B as on 29d. The chart needs an HTML legend (PERF-16 removed the ECharts legend module); weekend zeros are labels, not bars.",
+        "31c's header Export CSV exports the person scope; its weeks open /timesheets?timesheet=<id> (21h), read-only unless the viewer holds a slot.",
+        "Sample data: rows.json-equivalent table in the brief; every grouping reconciles to 4,923h 30m / 1,870h (31–31c) and 80,412h 30m / 21,860h (31d).",
+        "Group 31 sits on the canvas at y 56021 (31, 31b, 31c, 31d) and y 58481 (31e, 31f, 31g)."
+      ]
     }
   ],
   "lessons": [
@@ -1951,7 +2091,9 @@
     "Do not run many generations in parallel: at about 7+ at once every request hung for 15 min (2026-12-13). Batches of 3 are steady; use 3.",
     "Short pages: Stitch's frame is at least 1024px tall, so a 900px root leaves the rail short. Always set root and rail to the exact frame height, and check screenshots by script.",
     "Every fix is an edit that can shift something else (font size, weight): compare the whole screen with its parent after each round.",
-    "Keep one roster for sample people (org role, project role, team) in the bar; state-by-state briefs drifted (Priya/Rahul admin vs member)."
+    "Keep one roster for sample people (org role, project role, team) in the bar; state-by-state briefs drifted (Priya/Rahul admin vs member).",
+    "Stitch renders a desktop frame at least 1024px tall: asking for a shorter root leaves the rail short of the bottom. Use ≥1024px root and rail heights (31f, 2026-12-25).",
+    "A 1280px frame holds at most ~1150px of toolbar: scope pill + arrows + period pill + two segmented controls already fill it. Put a page-level action (Export CSV) at the right of the tab row instead of the toolbar's end (31, 2026-12-25)."
   ],
   "palettes_added": {
     "dashboard_kpis": [

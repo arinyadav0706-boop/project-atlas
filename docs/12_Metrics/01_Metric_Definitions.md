@@ -238,6 +238,45 @@ These terms mean exactly this, everywhere:
 - **Tested:** `work-flow.test.ts`, `report-work-flow.integration.test.ts` ·
   **ADR-0066**
 
+### 10. Time reports (logged, billable, expected)
+
+- **Question:** how many hours did these people log over this period, how much
+  of it was billable, and how does it compare with the hours expected of them?
+- **Scope:** one period `[from, to]` (≤ 366 days) and one set of people — the
+  caller, a team with its descendants, or the whole organization — as the
+  caller's time scope allows (ADR-0083 §2). Organization-scoped data only.
+- **Counts:** *All logged* (every live work log, any week status) or *Approved
+  only* (logs on APPROVED weeks). Every figure states which.
+- **Formulas:**
+  - `logged = Σ WorkLog.minutes` for live logs with `workDate` in the period,
+    the people in scope, filtered by Counts.
+  - `billable = Σ minutes where WorkLog.billable` — the flag stored when the
+    log was written (37 BR-10), never re-resolved from today's defaults.
+  - `billableShare = billable ÷ logged`; `logged = 0` → `null` ("—").
+  - `expected = Σ_person Σ_day planDays(day).expectedMinutes` for every day of
+    the period **up to and including today**, using the timesheet policy in
+    force on that day (week start) and the organization's working week; minus
+    holidays and approved leave **only when HR is connected** (37 BR-13). A
+    deactivated person contributes no expected time.
+  - `loggedVsExpected = logged ÷ expected`; `expected = 0` → `null` ("—").
+    This is the same function My timesheet uses for "Logged / expected"
+    (37 BR-16); v1's name "utilisation" is retired.
+  - `daysLogged` = count of distinct `workDate` with logged minutes > 0.
+- **Exclusions:** soft-deleted logs (rule 6); future days add no expected time.
+  Leave, holidays and part-time contracts are not modelled while HR is not
+  connected (TS-7, WL-1), and every screen showing `expected` says so.
+- **Windows and time zone:** `workDate` is a calendar date (no time). "Today"
+  is the date in the timesheet policy's time zone — the same day My timesheet
+  treats as today (37 BR-6) — a deliberate exception to rule 8, because a
+  person's working day is the unit being compared.
+- **Reconciliation:** grouped by person, project, activity or client, one
+  period's rows sum to the same `logged` and `billable` (the "No project" /
+  "No client" rows carry the rest).
+- **Where (build):** `src/features/timesheets/lib/` (reuses `planDays`) ·
+  **Spec:** `docs/02_Modules/36_time_reports.md` v2.0 · **ADR-0085**
+
+---
+
 ## Planned metrics — definitions agreed up front
 
 Not implemented. Recorded here so the arithmetic is settled before anyone

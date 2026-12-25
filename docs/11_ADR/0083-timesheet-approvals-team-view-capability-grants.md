@@ -148,7 +148,8 @@ on this screen and by the `?timesheet=` view:
   manager or holder who has no slot; a person whose week is NOT_STARTED has
   nothing to open, and their row says so.
 - **No reminders, no export, no money.** Reminders need the scheduler (TS-8,
-  GL-10); export is TS-21; rates are TS-11.
+  GL-10); export is TS-21; rates are TS-11. *(Amended by ADR-0085 §5,
+  2026-12-25: the Team tab gains Export CSV.)*
 - Reads are bounded: one page of people (keyset on name, id); their timesheets
   in one read by `(userId, periodStart)` (existing unique index); their minutes
   per day in one grouped read over `work_logs (userId, workDate)` (existing
