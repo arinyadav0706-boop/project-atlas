@@ -12,20 +12,12 @@ export async function createWorkLogFixture(
     select: { project: { select: { organizationId: true } } },
   });
   const organizationId = issue.project.organizationId;
-  const policy = await prisma.timesheetPolicy.upsert({
-    where: {
-      organizationId_effectiveFrom: {
-        organizationId,
-        effectiveFrom: new Date("2000-01-03T00:00:00.000Z"),
-      },
-    },
-    create: {
-      organizationId,
-      effectiveFrom: new Date("2000-01-03T00:00:00.000Z"),
-      timezone: "UTC",
-    },
-    update: {},
-  });
+  // The (organizationId, effectiveFrom) unique is partial now (ADR-0084 §6),
+  // so this is find-or-create rather than an upsert.
+  const effectiveFrom = new Date("2000-01-03T00:00:00.000Z");
+  const policy =
+    (await prisma.timesheetPolicy.findFirst({ where: { organizationId, effectiveFrom, deletedAt: null } })) ??
+    (await prisma.timesheetPolicy.create({ data: { organizationId, effectiveFrom, timezone: "UTC" } }));
   const d = new Date(input.workDate);
   const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const periodStart = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000);

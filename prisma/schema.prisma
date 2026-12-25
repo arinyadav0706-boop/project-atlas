@@ -1953,10 +1953,16 @@ model TimesheetPolicy {
   approvalMode                 TimesheetApprovalMode @default(PARALLEL)
   timesheets                   Timesheet[]
 
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   createdBy String?
+  updatedAt DateTime  @updatedAt
+  updatedBy String?
+  /// A cancelled scheduled change (ADR-0084 §6). Rows in force or past are
+  /// never deleted; one live row per (organizationId, effectiveFrom) is a
+  /// partial unique index in the migration, which Prisma can't express.
+  deletedAt DateTime?
 
-  @@unique([organizationId, effectiveFrom])
+  @@index([organizationId, effectiveFrom])
   @@map("timesheet_policies")
 }
 

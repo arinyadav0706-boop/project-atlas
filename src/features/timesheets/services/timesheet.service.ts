@@ -643,6 +643,7 @@ export const TimesheetService = {
       label: p.issue ? `${p.issue.key} ${p.issue.title}` : (p.activity?.name ?? ""),
       projectName: p.issue?.project.name ?? p.project?.name ?? null,
       clientName: p.client?.name ?? null,
+      archived: Boolean(p.activity && (p.activity.archivedAt || p.activity.category.archivedAt)),
     }));
   },
 
@@ -823,8 +824,11 @@ export const TimesheetService = {
   async activityOptions(actor: Actor, q?: string, categoryId?: string): Promise<ActivityPickerDto> {
     await loadContext(actor.organizationId);
     const teamId = await TimesheetRepository.teamIdOf(actor.userId);
+    // An activity shown to a team is shown to its sub-teams too (39 BR-6), so
+    // the caller sees it when it names their team or any team above it.
+    const teamIds = teamId ? await TeamService.ancestorTeamIds(actor.organizationId, teamId) : [];
     const [activities, favouriteIds, recentIds] = await Promise.all([
-      ActivityRepository.visible({ organizationId: actor.organizationId, teamId, q, categoryId }),
+      ActivityRepository.visible({ organizationId: actor.organizationId, teamIds, q, categoryId }),
       FavoriteService.starredActivityIds(actor),
       ActivityRepository.recentIds(actor.userId, 10),
     ]);

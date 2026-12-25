@@ -63,7 +63,7 @@ const week = (periodStart: string) => `/timesheets/me/weeks/${periodStart}`;
 export const timesheetApi = {
   getWeek: (periodStart: string) => call<TimesheetWeekDto>(week(periodStart)),
 
-  addRow: (periodStart: string, input: { issueId?: string; activityId?: string; projectId?: string | null }) =>
+  addRow: (periodStart: string, input: { issueId?: string; activityId?: string; projectId?: string | null; clientId?: string | null }) =>
     call<TimesheetRowDto>(`${week(periodStart)}/rows`, "POST", input),
 
   saveCell: (

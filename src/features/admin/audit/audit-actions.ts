@@ -28,6 +28,22 @@ export const AuditAction = {
   CUSTOM_FIELD_CREATED: "CUSTOM_FIELD_CREATED",
   CUSTOM_FIELD_UPDATED: "CUSTOM_FIELD_UPDATED",
   CUSTOM_FIELD_DELETED: "CUSTOM_FIELD_DELETED",
+  // Timesheet admin (39_timesheet_admin.md BR-26, ADR-0084 §7).
+  ACTIVITY_CREATED: "ACTIVITY_CREATED",
+  ACTIVITY_UPDATED: "ACTIVITY_UPDATED",
+  ACTIVITY_ARCHIVED: "ACTIVITY_ARCHIVED",
+  ACTIVITY_RESTORED: "ACTIVITY_RESTORED",
+  ACTIVITY_CATEGORY_CREATED: "ACTIVITY_CATEGORY_CREATED",
+  ACTIVITY_CATEGORY_UPDATED: "ACTIVITY_CATEGORY_UPDATED",
+  ACTIVITY_CATEGORY_ARCHIVED: "ACTIVITY_CATEGORY_ARCHIVED",
+  ACTIVITY_CATEGORY_RESTORED: "ACTIVITY_CATEGORY_RESTORED",
+  CLIENT_CREATED: "CLIENT_CREATED",
+  CLIENT_UPDATED: "CLIENT_UPDATED",
+  CLIENT_ARCHIVED: "CLIENT_ARCHIVED",
+  CLIENT_RESTORED: "CLIENT_RESTORED",
+  TIMESHEET_POLICY_CREATED: "TIMESHEET_POLICY_CREATED",
+  TIMESHEET_POLICY_UPDATED: "TIMESHEET_POLICY_UPDATED",
+  TIMESHEET_POLICY_CANCELLED: "TIMESHEET_POLICY_CANCELLED",
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -61,6 +77,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   TEAM_MEMBER_REMOVED: "Team member removed",
   // Projects
   PROJECT_DELETED: "Project deleted",
+  PROJECT_UPDATED: "Project client or billable changed",
   PROJECT_MEMBER_ADDED: "Project member added",
   PROJECT_MEMBER_REMOVED: "Project member removed",
   ROLE_CHANGED: "Project role changed",
@@ -107,6 +124,22 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   TIMESHEET_ROWS_COPIED: "Timesheet rows copied",
   PINNED_ROW_CREATED: "Timesheet row pinned",
   PINNED_ROW_REMOVED: "Timesheet row unpinned",
+  // Timesheet admin
+  ACTIVITY_CREATED: "Activity created",
+  ACTIVITY_UPDATED: "Activity changed",
+  ACTIVITY_ARCHIVED: "Activity archived",
+  ACTIVITY_RESTORED: "Activity restored",
+  ACTIVITY_CATEGORY_CREATED: "Activity category created",
+  ACTIVITY_CATEGORY_UPDATED: "Activity category changed",
+  ACTIVITY_CATEGORY_ARCHIVED: "Activity category archived",
+  ACTIVITY_CATEGORY_RESTORED: "Activity category restored",
+  CLIENT_CREATED: "Client created",
+  CLIENT_UPDATED: "Client changed",
+  CLIENT_ARCHIVED: "Client archived",
+  CLIENT_RESTORED: "Client restored",
+  TIMESHEET_POLICY_CREATED: "Timesheet policy change scheduled",
+  TIMESHEET_POLICY_UPDATED: "Scheduled policy change edited",
+  TIMESHEET_POLICY_CANCELLED: "Scheduled policy change cancelled",
 };
 
 /** "TIMESHEET_ROW_ADDED" → "Timesheet row added", for an action not (yet) listed. */
@@ -142,6 +175,10 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   WorkLog: "Work log",
   Timesheet: "Timesheet",
   PinnedTimesheetRow: "Pinned row",
+  Activity: "Activity",
+  ActivityCategory: "Activity category",
+  Client: "Client",
+  TimesheetPolicy: "Timesheet policy",
 };
 
 export function auditEntityLabel(entityType: string): string {

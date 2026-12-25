@@ -23,6 +23,9 @@ export const AdminCapability = {
   // level rather than project level because a connection holds a secret and
   // spans every project the organization has.
   MANAGE_CODE_CONNECTIONS: "MANAGE_CODE_CONNECTIONS",
+  // Timesheet admin (module 39, ADR-0084): activities, categories, clients
+  // and the timesheet policy. A console capability, so never grantable.
+  MANAGE_TIMESHEETS: "MANAGE_TIMESHEETS",
   // Not an admin-console capability: read-only sight of everyone's timesheets
   // (ADR-0059 §6.4, ADR-0083 §2). Admins hold it; a MEMBER holds it only by a
   // grant (GRANTABLE_CAPABILITIES).

@@ -214,5 +214,15 @@
  "edit_off:fill=1",
  "undo:fill=1",
  "undo",
- "check:fill=1"
+ "check:fill=1",
+ "list:fill=1",
+ "business_center:fill=1",
+ "inventory_2:fill=1",
+ "inventory_2",
+ "unarchive",
+ "business:fill=1",
+ "calendar_month:fill=1",
+ "lock:fill=1",
+ "how_to_reg:fill=1",
+ "event_upcoming:fill=1"
 ]

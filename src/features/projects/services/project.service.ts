@@ -1,3 +1,4 @@
+import { TimesheetAdminService } from "@/features/timesheets/services/timesheet-admin.service";
 import { ProjectRepository } from "@/features/projects/repositories/project.repository";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
@@ -39,6 +40,8 @@ function toDto(project: ProjectRecord, myRole: ProjectRoleDto | null): ProjectDt
     description: project.description,
     status: project.status,
     createdAt: project.createdAt.toISOString(),
+    clientId: project.clientId,
+    defaultBillable: project.defaultBillable,
     myRole,
   };
 }
@@ -172,9 +175,30 @@ export const ProjectService = {
     projectId: string,
     input: UpdateProjectInput,
   ): Promise<ProjectDto> {
-    await requireProject(projectId, actor);
+    const before = await requireProject(projectId, actor);
     await requireLead(projectId, actor);
+    // An archived client the project already has may stay (39 BR-13); only a
+    // newly chosen one must be active.
+    if (input.clientId && input.clientId !== before.clientId) {
+      await TimesheetAdminService.assertActiveClient(actor.organizationId, input.clientId);
+    }
     const updated = await ProjectRepository.update(projectId, input, actor.userId);
+    // A project's client and billable default decide how time is billed
+    // (39 BR-15), so changing them is part of the audit trail.
+    if (
+      (input.clientId !== undefined && input.clientId !== before.clientId) ||
+      (input.defaultBillable !== undefined && input.defaultBillable !== before.defaultBillable)
+    ) {
+      await AuditLogService.record({
+        organizationId: before.organizationId,
+        actorId: actor.userId,
+        action: "PROJECT_UPDATED",
+        entityType: "Project",
+        entityId: projectId,
+        beforeData: { clientId: before.clientId, defaultBillable: before.defaultBillable },
+        afterData: { clientId: updated.clientId, defaultBillable: updated.defaultBillable },
+      });
+    }
     return toDto(updated, "LEAD");
   },
 

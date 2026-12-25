@@ -122,3 +122,9 @@ export function weekEndOf(start: string): string {
   d.setUTCDate(d.getUTCDate() + 6);
   return d.toISOString().slice(0, 10);
 }
+
+/** "Mon 23 Nov 2026": a policy's effective date (Stitch 30e/30g). */
+export function dateLabel(date: string): string {
+  const p = parts(date);
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
+}

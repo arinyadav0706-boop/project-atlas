@@ -156,6 +156,11 @@ function teamPeopleWhere(input: TeamPeopleFilter): Prisma.UserWhereInput {
   };
 }
 
+// Pins whose activity (and its category) is still live; issue pins always are.
+const LIVE_ACTIVITY_PIN: Prisma.PinnedTimesheetRowWhereInput = {
+  OR: [{ activityId: null }, { activity: { archivedAt: null, category: { archivedAt: null } } }],
+};
+
 export const TimesheetRepository = {
   // ── Organization settings and policy ──────────────────────────────────────
 
@@ -168,7 +173,8 @@ export const TimesheetRepository = {
 
   policies(organizationId: string): Promise<PolicyRecord[]> {
     return prisma.timesheetPolicy.findMany({
-      where: { organizationId },
+      // A cancelled scheduled change never governs a week (ADR-0084 §6).
+      where: { organizationId, deletedAt: null },
       select: policySelect,
       orderBy: { effectiveFrom: "asc" },
     });
@@ -216,7 +222,8 @@ export const TimesheetRepository = {
         select: sheetSelect,
       });
       const pins = await tx.pinnedTimesheetRow.findMany({
-        where: { userId: input.userId, deletedAt: null },
+        // An archived activity's pin is not added to new weeks (39 BR-7).
+        where: { userId: input.userId, deletedAt: null, ...LIVE_ACTIVITY_PIN },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         select: { id: true, issueId: true, activityId: true, projectId: true, clientId: true },
       });
@@ -499,7 +506,15 @@ export const TimesheetRepository = {
         projectId: true,
         clientId: true,
         issue: { select: { key: true, title: true, project: { select: { name: true } } } },
-        activity: { select: { name: true, requiresProject: true, requiresClient: true, category: { select: { name: true } } } },
+        activity: {
+          select: {
+            name: true,
+            requiresProject: true,
+            requiresClient: true,
+            archivedAt: true,
+            category: { select: { name: true, archivedAt: true } },
+          },
+        },
         project: { select: { name: true } },
         client: { select: { name: true } },
       },

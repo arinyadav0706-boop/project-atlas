@@ -178,6 +178,7 @@ export function StatTile({
   tint,
   label,
   value,
+  note,
   className,
   style,
 }: {
@@ -186,6 +187,8 @@ export function StatTile({
   tint: string;
   label: string;
   value: number;
+  /** Stitch 30's small line under the number ("in 4 categories"). */
+  note?: string;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -205,6 +208,9 @@ export function StatTile({
         <span className="block text-[22px] font-semibold leading-[1.2] tabular-nums text-[#0B0D12] dark:text-foreground">
           {value.toLocaleString("en-US")}
         </span>
+        {note && (
+          <span className="mt-0.5 block text-xs text-[#5F6672] dark:text-muted-foreground">{note}</span>
+        )}
       </span>
     </div>
   );

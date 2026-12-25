@@ -77,7 +77,13 @@ export const ProjectRepository = {
 
   update(
     id: string,
-    data: { name?: string; description?: string | null; status?: ProjectStatus },
+    data: {
+      name?: string;
+      description?: string | null;
+      status?: ProjectStatus;
+      clientId?: string | null;
+      defaultBillable?: boolean | null;
+    },
     actorId: string,
   ) {
     return prisma.project.update({

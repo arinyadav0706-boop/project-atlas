@@ -69,6 +69,7 @@ test("the section nav gives every admin area its own URL, and /admin lands on th
     "Organization",
     "Users",
     "Teams",
+    "Timesheets",
     "Custom fields",
     "Code",
     "Feature flags",

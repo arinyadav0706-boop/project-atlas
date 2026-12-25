@@ -11,6 +11,10 @@ export interface ProjectDto {
   description: string | null;
   status: ProjectStatusDto;
   createdAt: string;
+  /** Who the work is for (39 BR-15); null = no client. */
+  clientId: string | null;
+  /** null = the client's default, then the policy's (37 BR-10). */
+  defaultBillable: boolean | null;
   // The requesting user's role in this project; null when they're not a
   // member (all employees can view active projects — 03_projects.md BR-7).
   myRole: ProjectRoleDto | null;

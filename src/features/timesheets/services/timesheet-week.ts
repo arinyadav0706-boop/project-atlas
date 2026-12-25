@@ -20,6 +20,7 @@ import {
   todayIn,
   type IsoDate,
 } from "@/features/timesheets/lib/period";
+import { ClientRepository } from "@/features/timesheets/repositories/client.repository";
 import { findProblems, isOvertime, planDays, resolveBillable, type DayPlan } from "@/features/timesheets/lib/rules";
 import type {
   TimesheetCellDto,
@@ -29,9 +30,6 @@ import type {
   TimesheetWeekDto,
 } from "@/features/timesheets/types/timesheet.types";
 
-// ADR-0059 Q14: "client required" is not enforced until the Clients admin
-// screen exists (TS-5). One switch, so turning it on is a one-line change.
-export const ENFORCE_CLIENT_REQUIREMENT = false;
 
 export interface OrgSettings {
   workingMinutesPerDay: number;
@@ -274,7 +272,8 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
   const problems = canEditWeek
     ? findProblems({
         notesRequired: policy.notesRequired,
-        enforceClientRequirement: ENFORCE_CLIENT_REQUIREMENT,
+        // Enforced once the org has an active client to choose (39 BR-17).
+        enforceClientRequirement: await ClientRepository.hasActive(input.organizationId),
         rows: rows.map((row) => {
           const dto = rowDtos.find((d) => d.id === row.id)!;
           return {
@@ -358,7 +357,9 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
 // The owner's pinned rows, shown in a week that does not exist yet. Their id
 // is `pinned:<id>`; the first write to one creates the week (37 §4).
 async function virtualPinnedRows(ownerId: string, days: IsoDate[], policy: PolicyRecord): Promise<TimesheetRowDto[]> {
-  const pins = await TimesheetRepository.pinnedRows(ownerId);
+  const pins = (await TimesheetRepository.pinnedRows(ownerId)).filter(
+    (p) => !p.activity || (!p.activity.archivedAt && !p.activity.category.archivedAt),
+  );
   return pins.map((p, index) => ({
     id: `pinned:${p.id}`,
     position: index,

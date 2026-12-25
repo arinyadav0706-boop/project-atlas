@@ -67,7 +67,7 @@ export const ActivityRepository = {
 
   // Active activities visible to a team (or to everyone), grouped by the
   // caller. Bounded by the org's catalogue, which is admin-curated.
-  visible(input: { organizationId: string; teamId: string | null; q?: string; categoryId?: string }) {
+  visible(input: { organizationId: string; teamIds: string[]; q?: string; categoryId?: string }) {
     return prisma.activity.findMany({
       where: {
         organizationId: input.organizationId,
@@ -78,7 +78,7 @@ export const ActivityRepository = {
         ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
         OR: [
           { visibleToAllTeams: true },
-          ...(input.teamId ? [{ teams: { some: { teamId: input.teamId } } }] : []),
+          ...(input.teamIds.length ? [{ teams: { some: { teamId: { in: input.teamIds } } } }] : []),
         ],
       },
       select: {

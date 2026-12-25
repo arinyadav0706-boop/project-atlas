@@ -46,6 +46,16 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     order: 18,
   },
   {
+    // Between Teams and Custom fields (Stitch 30, ADR-0084).
+    id: "timesheets",
+    label: "Timesheets",
+    href: "/admin/timesheets",
+    capability: AdminCapability.MANAGE_TIMESHEETS,
+    icon: "schedule",
+    iconFilled: "schedule:fill=1",
+    order: 18.5,
+  },
+  {
     id: "custom-fields",
     label: "Custom fields",
     href: "/admin/custom-fields",

@@ -3912,10 +3912,13 @@ paths:
                     maxItems: 20
                     items:
                       type: object
-                      required: [id, name]
+                      required: [id, name, defaultBillable]
                       properties:
                         id: { type: string }
                         name: { type: string }
+                        defaultBillable:
+                          type: boolean
+                          description: For Project settings' "Inherit from client (Billable)" label (30j)
 
 components:
   securitySchemes:

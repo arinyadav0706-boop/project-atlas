@@ -117,7 +117,7 @@ export interface ProblemRow {
 export interface ProblemInputs {
   rows: ProblemRow[];
   notesRequired: "NONE" | "BILLABLE" | "ALL";
-  // ADR-0059 Q14: off until the Clients admin screen exists (TS-5).
+  // On once the organization has an active client (39 BR-17, ADR-0084 §4.4).
   enforceClientRequirement: boolean;
 }
 

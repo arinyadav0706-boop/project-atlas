@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "@/shared/lib/toast";
@@ -17,6 +17,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/lib/utils";
 import type { ProjectDto } from "@/features/projects/types/project.types";
+import { ClientPicker, type ClientChoice } from "@/features/timesheets/components/client-picker";
 import {
   CardHeader,
   INK,
@@ -32,36 +33,59 @@ import {
 const generalFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
   description: z.string().trim().max(2000),
+  clientId: z.string().nullable(),
+  defaultBillable: z.boolean().nullable(),
 });
 type GeneralFormInput = z.infer<typeof generalFormSchema>;
 
 const LABEL = "mb-1.5 block text-[13px] font-medium text-[#2E3440] dark:text-foreground-soft";
 
-export function GeneralSettings({ project }: { project: ProjectDto }) {
+type ProjectClient = { id: string; name: string; archived: boolean; defaultBillable: boolean } | null;
+
+export function GeneralSettings({ project, client }: { project: ProjectDto; client: ProjectClient }) {
   const isLead = project.myRole === "LEAD";
   return (
     <div className="flex flex-col gap-6">
-      <GeneralCard project={project} isLead={isLead} />
+      <GeneralCard project={project} client={client} isLead={isLead} />
       {isLead && <DangerZone project={project} />}
     </div>
   );
 }
 
-function GeneralCard({ project, isLead }: { project: ProjectDto; isLead: boolean }) {
+function GeneralCard({ project, client, isLead }: { project: ProjectDto; client: ProjectClient; isLead: boolean }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  // The picked client as the picker returned it; its default names "Inherit".
+  const [picked, setPicked] = useState<ClientChoice | null>(client);
   const form = useForm<GeneralFormInput>({
     resolver: zodResolver(generalFormSchema),
-    defaultValues: { name: project.name, description: project.description ?? "" },
+    defaultValues: {
+      name: project.name,
+      description: project.description ?? "",
+      clientId: project.clientId,
+      defaultBillable: project.defaultBillable,
+    },
   });
   const isDirty = form.formState.isDirty;
+  const billable = useWatch({ control: form.control, name: "defaultBillable" });
+  const inherit =
+    picked?.defaultBillable === undefined
+      ? picked
+        ? "Inherit from client"
+        : "Inherit"
+      : `Inherit from client (${picked.defaultBillable ? "Billable" : "Non-billable"})`;
 
   async function onSubmit(input: GeneralFormInput) {
     setSaving(true);
     try {
       await apiRequest(`/api/projects/${project.id}`, {
         method: "PATCH",
-        body: { name: input.name, description: input.description || null },
+        body: {
+          name: input.name,
+          description: input.description || null,
+          clientId: input.clientId,
+          defaultBillable: input.defaultBillable,
+        },
       });
       toast.success("Project updated");
       form.reset(input);
@@ -133,6 +157,68 @@ function GeneralCard({ project, isLead }: { project: ProjectDto; isLead: boolean
               className={cn(TEXT_INPUT, "h-auto resize-y rounded-[14px] px-3.5 py-2.5 font-[inherit]")}
               {...form.register("description")}
             />
+          </div>
+          {/* Stitch 30j: the project's client and billable default (03 BR-11). */}
+          <div>
+            <label htmlFor="project-client" className={LABEL}>
+              Client
+            </label>
+            <ClientPicker
+              id="project-client"
+              className="h-[38px]"
+              allowNone
+              disabled={!isLead}
+              value={picked}
+              describedBy="project-client-hint"
+              onChange={(next) => {
+                setPicked(next);
+                form.setValue("clientId", next?.id ?? null, { shouldDirty: true });
+              }}
+            />
+            <p id="project-client-hint" className={cn("mt-1.5 text-xs", MUTED)}>
+              {client?.archived && picked?.id === client.id
+                ? `${client.name} is archived. It stays until you choose another.`
+                : "Billable time for this project resolves through the client unless you set it here."}
+            </p>
+          </div>
+          <div>
+            <span id="project-billable" className={LABEL}>
+              Billable by default
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="project-billable"
+              className="inline-flex flex-wrap gap-1 rounded-full border border-[#E8EAED] bg-[#F8F9FA] p-[3px] dark:border-border dark:bg-surface-sunken"
+            >
+              {(
+                [
+                  [null, inherit],
+                  [true, "Billable"],
+                  [false, "Non-billable"],
+                ] as const
+              ).map(([value, label]) => {
+                const on = billable === value;
+                return (
+                  <button
+                    key={String(value)}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={!isLead}
+                    onClick={() => form.setValue("defaultBillable", value, { shouldDirty: true })}
+                    className={cn(
+                      "h-[30px] rounded-full border px-3.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed",
+                      // #2F7EDA words on white are 4.0:1 → #1C6EC9.
+                      on
+                        ? "border-[#2F7EDA] bg-surface font-semibold text-[#1C6EC9] dark:border-brand dark:text-primary-ink"
+                        : "border-transparent font-medium text-[#5F6672] hover:text-[#2E3440] dark:text-muted-foreground dark:hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
         {isLead && (

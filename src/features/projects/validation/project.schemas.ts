@@ -19,6 +19,9 @@ export const updateProjectSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   status: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+  // 03_projects BR-11, 39 BR-15: who the work is for, and its billable default.
+  clientId: z.string().min(1).max(64).nullable().optional(),
+  defaultBillable: z.boolean().nullable().optional(),
 });
 
 export const addProjectMemberSchema = z.object({

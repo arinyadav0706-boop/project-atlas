@@ -222,6 +222,8 @@ export interface PinnedTimesheetRowDto {
   label: string;
   projectName: string | null;
   clientName: string | null;
+  /** Its activity was archived: it is no longer added to new weeks (39 BR-7). */
+  archived: boolean;
 }
 
 export interface TimesheetIssueOptionDto {

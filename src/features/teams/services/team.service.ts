@@ -70,6 +70,20 @@ async function requireTeam(id: string, actor: Actor) {
 }
 
 export const TeamService = {
+  // A team and every team above it (ADR-0032), for "visible to a team includes
+  // its sub-teams" checks (39 BR-6). No capability: it reveals no names.
+  async ancestorTeamIds(organizationId: string, teamId: string): Promise<string[]> {
+    const rows = await TeamRepository.hierarchyRows(organizationId);
+    const parentOf = new Map(rows.map((r) => [r.id, r.parentTeamId]));
+    const out: string[] = [];
+    let cur: string | null = teamId;
+    while (cur && !out.includes(cur)) {
+      out.push(cur);
+      cur = parentOf.get(cur) ?? null;
+    }
+    return out;
+  },
+
   async list(actor: Actor): Promise<TeamListItemDto[]> {
     requireCapability(actor, AdminCapability.MANAGE_TEAMS);
     const rows = await TeamRepository.listByOrg(actor.organizationId);

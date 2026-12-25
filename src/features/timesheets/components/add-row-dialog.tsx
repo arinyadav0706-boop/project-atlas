@@ -7,6 +7,8 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { timesheetApi } from "@/features/timesheets/api/timesheet-api";
 import { cn } from "@/shared/lib/utils";
 import { DIALOG, DIALOG_TITLE, type ProjectOption } from "@/features/timesheets/components/timesheet-parts";
+import { ClientPicker, type ClientChoice } from "@/features/timesheets/components/client-picker";
+import { timesheetAdminApi } from "@/features/timesheets/api/timesheet-admin-api";
 import type {
   ActivityOptionDto,
   ActivityPickerDto,
@@ -39,7 +41,7 @@ export function AddRowDialog({
   periodStart: string;
   projects: ProjectOption[];
   onOpenChange: (open: boolean) => void;
-  onAdd: (input: { issueId?: string; activityId?: string; projectId?: string | null }) => Promise<boolean>;
+  onAdd: (input: { issueId?: string; activityId?: string; projectId?: string | null; clientId?: string | null }) => Promise<boolean>;
 }) {
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -47,6 +49,9 @@ export function AddRowDialog({
   const [activities, setActivities] = useState<ActivityPickerDto | null>(null);
   const [chosen, setChosen] = useState<ActivityOptionDto | null>(null);
   const [projectId, setProjectId] = useState("");
+  const [client, setClient] = useState<ClientChoice | null>(null);
+  // BR-24 asks for a client only once the organization has one (ADR-0084).
+  const [hasClients, setHasClients] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Debounced search: one request per pause, not per keystroke.
@@ -62,7 +67,16 @@ export function AddRowDialog({
     return () => clearTimeout(handle);
   }, [open, kind, q, periodStart]);
 
-  async function add(input: { issueId?: string; activityId?: string; projectId?: string | null }) {
+  useEffect(() => {
+    if (!chosen?.requiresClient || hasClients !== null) return;
+    timesheetAdminApi
+      .clientOptions("")
+      .then((list) => setHasClients(list.length > 0))
+      .catch(() => setHasClients(true));
+  }, [chosen, hasClients]);
+  const needsClient = Boolean(chosen?.requiresClient) && hasClients !== false;
+
+  async function add(input: { issueId?: string; activityId?: string; projectId?: string | null; clientId?: string | null }) {
     setBusy(true);
     const ok = await onAdd(input);
     setBusy(false);
@@ -104,11 +118,18 @@ export function AddRowDialog({
           </div>
           <DialogDescription className="mt-0 text-[13px] leading-normal text-muted-foreground">
             <strong className="font-semibold text-foreground">{chosen.name}</strong>
-            {chosen.requiresProject ? " needs a project." : " — tag a project if it was for one (optional)."}
+            {needsClient
+              ? chosen.requiresProject
+                ? " — choose the client and the project."
+                : " — choose the client; tag a project if it was for one."
+              : chosen.requiresProject
+                ? " needs a project."
+                : " — tag a project if it was for one (optional)."}
           </DialogDescription>
           <div className="flex flex-col gap-2">
             <label htmlFor="ts-add-project" className="text-[12px] font-semibold text-foreground-soft">
-              Project
+              Project{" "}
+              {!chosen.requiresProject && <span className="font-normal text-muted-foreground">(optional)</span>}
             </label>
             <div className="relative flex h-10 items-center justify-between rounded-full border border-line bg-background pl-2 pr-3 focus-within:ring-2 focus-within:ring-brand">
               <div className="flex min-w-0 items-center gap-2">
@@ -152,6 +173,20 @@ export function AddRowDialog({
               )}
             </div>
           </div>
+          {needsClient && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <label htmlFor="ts-add-client" className="text-[12px] font-semibold text-foreground-soft">
+                  Client
+                </label>
+                {/* Stitch's #C0392B on #FDECEA is 4.6:1, so it stays. */}
+                <span className="rounded-full bg-[#FDECEA] px-2 py-0.5 text-[11px] font-semibold text-[#C0392B] dark:bg-danger-tint dark:text-danger-text">
+                  Required
+                </span>
+              </div>
+              <ClientPicker id="ts-add-client" value={client} onChange={setClient} />
+            </div>
+          )}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
@@ -162,8 +197,8 @@ export function AddRowDialog({
             </button>
             <button
               type="button"
-              disabled={busy || (chosen.requiresProject && !projectId)}
-              onClick={() => void add({ activityId: chosen.id, projectId: projectId || null })}
+              disabled={busy || (chosen.requiresProject && !projectId) || (needsClient && !client)}
+              onClick={() => void add({ activityId: chosen.id, projectId: projectId || null, clientId: client?.id ?? null })}
               className="h-[38px] rounded-full bg-eagle px-[18px] text-[13px] font-semibold text-white transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add row

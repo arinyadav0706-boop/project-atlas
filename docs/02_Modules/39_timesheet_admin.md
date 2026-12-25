@@ -1,6 +1,6 @@
 # Module 39 — Timesheet admin: activities, clients, policy
 
-**Status:** v1.0 spec (2026-12-18) · **ADR:** 0084 (Proposed) · **Backlog:** TS-5, TS-6, TS-15
+**Status:** v1.0 spec (2026-12-18) · **ADR:** 0084 (Accepted) · **Backlog:** TS-5, TS-6, TS-15
 **Stitch:** 30 group, `docs/05_UI/stitch/30-timesheet-admin/` (plan row 26)
 **Depends on:** Timesheets (37, ADR-0059), Timesheet approvals (38, ADR-0083),
 Admin console (13, ADR-0022, ADR-0080), Teams (20, ADR-0032), Projects (03,
@@ -56,13 +56,13 @@ timesheet.
 | BR-14 | The client list is keyset-paginated (25 per page; 10/25/50/100), searchable by name, filtered Active / Archived, and shows each client's project count. |
 | BR-15 | **Project settings → General** gains *Client* (an active client or None) and *Billable by default* (Inherit from client / Billable / Non-billable). `Project.currency` is not exposed. |
 | BR-16 | **Tagging an activity row** (37 BR-18 Edit, 21g2) shows a *Client* picker once the organization has an active client; it is marked required when the activity requires a client. Search, ≤ 20 results. |
-| BR-17 | **"Client required" is enforced once the organization has at least one active client** (amends 37 BR-24, ADR-0059 Q14). Before that it cannot be met and stays unenforced. Submitted and approved weeks are never re-judged; a returned week is judged on its returned rows only. *(Pending founder confirmation, ADR-0084 §4.4.)* |
+| BR-17 | **"Client required" is enforced once the organization has at least one active client** (amends 37 BR-24, ADR-0059 Q14). Before that it cannot be met and stays unenforced. Submitted and approved weeks are never re-judged; a returned week is judged on its returned rows only. *(Confirmed by Arin 2026-12-18, ADR-0084 §4.4.)* |
 
 ### Policy
 | | |
 |---|---|
 | BR-18 | The Policy tab shows the **policy in force** (the latest row with `effectiveFrom` ≤ today in its time zone) as sentences in four cards — Week and deadline, Locking, Hours and notes, Approvers — and a **scheduled change** banner (each changed value from → to, and the date) when one exists. |
-| BR-19 | **A change never edits the policy in force.** Saving inserts a row effective from the **next period start** under the policy in force, computed by the server in that policy's time zone (37 BR-2). There is at most **one** scheduled change; saving while one exists **replaces** it, and it can be **cancelled** until it takes effect (ADR-0084 §6, pending the migration). |
+| BR-19 | **A change never edits the policy in force.** Saving inserts a row effective from the **next period start** under the policy in force, computed by the server in that policy's time zone (37 BR-2). There is at most **one** scheduled change; saving while one exists **replaces** it, and it can be **cancelled** until it takes effect (ADR-0084 §6, migration `20261218120000_timesheet_policy_soft_delete`). |
 | BR-20 | **Editable:** time zone (IANA); week start (0–6); deadline weekday (0–6) and time (`HH:MM`); lock on approval; lock weeks older than N days (off or 1–365); overtime above the working day or a custom per-day duration (1 min – 24 h, hours + minutes inputs); notes required (none / billable / all); default billable; people may change billable; approver relations (reporting, functional, project; **at least one**); approval order (all at once / one after another — shown only when two or more relations are on). |
 | BR-21 | `reminderHoursBeforeDue` is **not editable** and not shown: nothing sends reminders yet (TS-8). Each new row copies the value in force. |
 | BR-22 | The form shows live counts so a choice is never blind: active people with a functional manager ("0 of 497 … their weeks would go to an org admin instead", 37 BR-30), and projects with at least one LEAD. |
@@ -81,7 +81,7 @@ No new table. Uses `ActivityCategory`, `Activity`, `ActivityTeam`, `Client`,
 `Project.clientId` / `defaultBillable`, `TimesheetPolicy`, `Timesheet.policyId`
 (`docs/03_Database/01_Database_Design.md` §2.22, §2.23, §2.27).
 
-**Proposed migration (ADR-0084 §6, pending the founder):** `timesheet_policies`
+**Migration (ADR-0084 §6, approved 2026-12-18, `20261218120000_timesheet_policy_soft_delete`):** `timesheet_policies`
 gains `updatedAt`, `updatedBy`, `deletedAt`, and its unique
 `(organizationId, effectiveFrom)` becomes partial (`WHERE "deletedAt" IS NULL`),
 so a scheduled change can be replaced and cancelled. Rows in force or past are

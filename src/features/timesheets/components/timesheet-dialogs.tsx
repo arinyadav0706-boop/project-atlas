@@ -176,6 +176,8 @@ export function ManageRecurringDialog({ open, onOpenChange }: { open: boolean; o
                       {p.kind === "ISSUE" ? "Issue" : "Activity"}
                       {p.projectName ? ` · ${p.projectName}` : ""}
                       {p.clientName ? ` · ${p.clientName}` : ""}
+                      {/* An archived activity stays pinned but stops being added (39 BR-7). */}
+                      {p.archived ? " · Archived — not added to new weeks" : ""}
                     </div>
                   </div>
                   <button type="button" className={ICON_BUTTON} aria-label={`Move ${p.label} up`} disabled={index === 0} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index - 1))}>
