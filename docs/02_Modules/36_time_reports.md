@@ -1,6 +1,6 @@
 # Module 36 — Time Reports
 
-**Status:** v2.0 spec (2026-12-25) · **ADR:** 0085 (Proposed; supersedes
+**Status:** v2.0 spec (2026-12-25) · **ADR:** 0085 (Accepted; supersedes
 ADR-0056 §3, §5–§7) · **Design:** Stitch 31 (`docs/05_UI/stitch/31-time-reports/`)
 **Depends on:** Timesheets (37: work logs, weeks, billable, `planDays`),
 Timesheet approvals (38: `timeScope`, the Team tab), Timesheet admin (39:
