@@ -26,9 +26,13 @@ test("top bar Create: a new label inline, Create another, then the error summary
   await page.getByRole("button", { name: `+ Create label "lbl-${tag}"` }).click();
   await expect(dialog.getByRole("button", { name: `Remove lbl-${tag}` })).toBeVisible();
   await expect(dialog.getByText("1 set")).toBeVisible();
-  // The list stays open for another pick; with other labels in the org it
-  // covers the switch below, so close it the way a person would.
-  await dialog.getByLabel("Labels").press("Escape");
+  // With other labels in the org the list stays open for another pick and
+  // covers the switch below; with none it closes. Escape would close the whole
+  // dialog in the second case (it only reached the list while its closing
+  // animation still ran), so click the dialog's own heading: that dismisses
+  // an open list and is harmless otherwise.
+  await dialog.getByRole("heading", { name: "Create issue" }).click();
+  await expect(page.locator("[data-label-option]")).toHaveCount(0);
   await expect(dialog).toBeVisible();
 
   await dialog.getByRole("switch").click();

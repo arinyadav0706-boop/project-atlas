@@ -156,7 +156,7 @@ Server/Client split is correct. Watch items:
 |---|---|
 | List API P95 | < 200 ms |
 | Any single query | bounded (never a full-table scan or unbounded set) |
-| Route First Load JS — Sign in | < 200 kB |
+| Route First Load JS — Sign in | < 205 kB |
 | Route First Load JS — shell pages (Home, Inbox, Workload, My team, Timesheets, Profile, Developer, admin sections but Users) | < 270 kB |
 | Route First Load JS — pages with filters and forms (Projects, Issues workspace, Dashboards, admin Users) | < 310 kB |
 | Route First Load JS — project pages (Issues, Board, Backlog, Timeline, Calendar, Reports, Settings, the issue page) | < 335 kB |
@@ -177,7 +177,16 @@ growth shows up; raise one only with a reason written here.
 202.6 kB (**over**, PERF-23), Home 263.2, Timesheets 269.5, Issues 316.7,
 Board 332.8, Reports 278.8. The framework grew 126→131.9 kB, and zod 4's
 classic API is about twice zod 3's size. Sign in's schema uses `zod/mini` for
-that reason. The budgets are unchanged pending PERF-23.
+that reason. **Sign in's budget was raised 200→205 kB on 2026-12-25**
+(Arin's decision, PERF-23): the growth is framework code from a forced
+security upgrade, not app code, and the alternative — validating Sign in on
+the server only — would lose instant field errors and the shared schema
+(CLAUDE.md rule 7). Measured after GL-14: 202.9 kB.
+
+All of these figures are from a webpack build, which is what Vercel ships
+(`vercel-build` runs `next build --webpack`). Plain `next build` is Turbopack
+in Next 16 and gives different chunks and sizes (Sign in measures 255.2 kB
+there), so never compare across the two (TEST-8).
 
 ### Final pass results (2026-12-16)
 

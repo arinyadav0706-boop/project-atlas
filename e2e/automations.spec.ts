@@ -46,11 +46,17 @@ test("a lead creates a rule in the builder, toggles it, and opens the run log", 
   const issue = (await res.json()) as { key: string };
 
   const toggle = rules.getByRole("switch", { name: "Escalate new bugs: on" });
+  // The switch flips before the save lands (optimistic), so wait for the save
+  // itself: a reload any sooner can beat it and read the old state.
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PATCH" && r.url().includes("/automations/"),
+  );
   await toggle.click();
   await expect(rules.getByRole("switch", { name: "Escalate new bugs: off" })).toHaveAttribute(
     "aria-checked",
     "false",
   );
+  expect((await saved).status()).toBe(200);
   await page.reload();
   await expect(
     main.getByRole("list", { name: "Rules" }).getByRole("switch", { name: "Escalate new bugs: off" }),
@@ -115,6 +121,8 @@ test("a member sees automations read-only (23f)", async ({ browser }) => {
 
   // Recurring work is read-only too.
   await main.getByRole("link", { name: /^Recurring work/ }).click();
+  // A client navigation: wait for it, not just the 5 s heading assertion.
+  await member.waitForURL(/\/settings\/recurring/);
   await expect(main.getByRole("heading", { name: "Stop re-typing the same ticket" })).toBeVisible();
   await expect(main.getByRole("button", { name: "+ New schedule" })).toHaveCount(0);
   await memberCtx.close();

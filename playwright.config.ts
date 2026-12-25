@@ -35,8 +35,10 @@ export default defineConfig({
   ],
   webServer: {
     // Production build, not `next dev` — avoids on-demand route compilation,
-    // which makes the first navigation flaky under a tight timeout.
-    command: "next build && next start -p 3000",
+    // which makes the first navigation flaky under a tight timeout. Webpack,
+    // like `vercel-build`: plain `next build` is Turbopack in Next 16, so e2e
+    // would test a different bundle from the one production ships.
+    command: "next build --webpack && next start -p 3000",
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 180000,

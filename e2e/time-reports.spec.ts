@@ -58,7 +58,7 @@ test("a member sees their own time on Reports, and nobody else's", async ({ brow
   const nav = member.getByRole("navigation", { name: "Timesheets" });
   await expect(nav.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
   await expect(member.getByRole("combobox", { name: "Whose time" })).toHaveCount(0);
-  await expect(member.getByText("You can see your own time.", { exact: false })).toBeVisible();
+  await expect(member.getByRole("main").getByText("You can see your own time.", { exact: false })).toBeVisible();
   await expect(member.getByRole("group", { name: "Group by" }).getByRole("button", { name: "Person" })).toHaveCount(0);
   await expect(member.getByRole("button", { name: "Project", pressed: true })).toBeVisible();
   await expect(member.getByRole("main").getByText("No project (activities)")).toBeVisible();
