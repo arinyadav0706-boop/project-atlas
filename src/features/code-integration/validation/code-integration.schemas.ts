@@ -40,14 +40,15 @@ export const codeLinkPageQuerySchema = z.object({
     .string()
     .trim()
     .max(200)
-    .optional()
-    .transform((v) => (v ? v : undefined)),
+    // zod 4: optional() after the transform keeps the key optional in the output.
+    .transform((v) => (v ? v : undefined))
+    .optional(),
   repository: z
     .string()
     .trim()
     .max(255)
-    .optional()
-    .transform((v) => (v ? v : undefined)),
+    .transform((v) => (v ? v : undefined))
+    .optional(),
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(CODE_LINK_PAGE_SIZE),
 });

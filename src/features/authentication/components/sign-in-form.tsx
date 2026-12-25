@@ -107,8 +107,9 @@ function PasswordForm({ refused }: { refused: boolean }) {
     }
     // Stops the server action too, so nothing is sent.
     event.preventDefault();
-    const { email: [emailError] = [], password: [passwordError] = [] } =
-      parsed.error.flatten().fieldErrors;
+    const firstFor = (field: string) => parsed.error.issues.find((i) => i.path[0] === field)?.message;
+    const emailError = firstFor("email");
+    const passwordError = firstFor("password");
     setErrors({ email: emailError, password: passwordError });
     (emailError ? emailRef : passwordRef).current?.focus();
   }

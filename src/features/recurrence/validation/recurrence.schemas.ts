@@ -26,37 +26,38 @@ const timeZone = z
   .refine(isKnownTimeZone, "That isn't a time zone this server recognises.");
 
 const weekday = z.number().int().min(0).max(6);
+const weekdayList = z.array(weekday).max(7);
+// Deduplicated and sorted here rather than trusted: two Mondays in the list
+// would be harmless to the engine and confusing in the summary.
+const tidyWeekdays = (days: number[]) => [...new Set(days)].sort((a, b) => a - b);
 
-const base = {
+// The fields with no defaults. Update builds on these: in zod 4 a field's
+// `.default()` still fills in a missing key after `.optional()`, so a PATCH
+// of one field would reset every defaulted one (mode, frequency, time…).
+const fields = {
   name: z
     .string()
     .trim()
     .min(1, "Give the recurrence a name.")
     .max(80, "Keep the name under 80 characters."),
-  mode: z.enum(RECURRENCE_MODES).default("FIXED_SCHEDULE"),
-  frequency: z.enum(RECURRENCE_FREQUENCIES).default("WEEKLY"),
-  interval: z.number().int().min(1).max(MAX_INTERVAL).default(1),
+  mode: z.enum(RECURRENCE_MODES),
+  frequency: z.enum(RECURRENCE_FREQUENCIES),
+  interval: z.number().int().min(1).max(MAX_INTERVAL),
   startsOn: z.string().datetime(),
-  // Deduplicated and sorted here rather than trusted: two Mondays in the list
-  // would be harmless to the engine and confusing in the summary.
-  weekdays: z
-    .array(weekday)
-    .max(7)
-    .default([])
-    .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+  weekdays: weekdayList.transform(tidyWeekdays),
   dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
   /** Minutes past local midnight. */
-  timeOfDay: z.number().int().min(0).max(1439).default(540),
-  timeZone: timeZone.default("UTC"),
-  skipWeekends: z.boolean().default(false),
-  skipIfOpen: z.boolean().default(false),
+  timeOfDay: z.number().int().min(0).max(1439),
+  timeZone,
+  skipWeekends: z.boolean(),
+  skipIfOpen: z.boolean(),
   intervalDays: z.number().int().min(1).max(365).nullable().optional(),
 
   // The template.
   title: z.string().trim().min(1, "Give the issue a title.").max(200),
   description: z.string().trim().max(20000).nullable().optional(),
-  type: standaloneIssueType.default("TASK"),
-  priority: issuePriority.default("MEDIUM"),
+  type: standaloneIssueType,
+  priority: issuePriority,
   assigneeId: z.string().trim().min(1).nullable().optional(),
   /** Defaults to the creator (BR-8). */
   reporterId: z.string().trim().min(1).optional(),
@@ -64,6 +65,21 @@ const base = {
 
   endsOn: z.string().datetime().nullable().optional(),
   maxOccurrences: z.number().int().min(1).max(1000).nullable().optional(),
+};
+
+// Create fills in what the form may leave out (32_recurring.md).
+const base = {
+  ...fields,
+  mode: fields.mode.default("FIXED_SCHEDULE"),
+  frequency: fields.frequency.default("WEEKLY"),
+  interval: fields.interval.default(1),
+  weekdays: weekdayList.default([]).transform(tidyWeekdays),
+  timeOfDay: fields.timeOfDay.default(540),
+  timeZone: timeZone.default("UTC"),
+  skipWeekends: fields.skipWeekends.default(false),
+  skipIfOpen: fields.skipIfOpen.default(false),
+  type: fields.type.default("TASK"),
+  priority: fields.priority.default("MEDIUM"),
 };
 
 /**
@@ -93,18 +109,9 @@ const coherent = <T extends z.ZodTypeAny>(schema: T) =>
 
 export const createRecurrenceSchema = coherent(z.object(base).strict());
 
+// Only the keys sent are changed: no defaults here (see `fields`).
 export const updateRecurrenceSchema = coherent(
-  z
-    .object(
-      Object.fromEntries(
-        Object.entries(base).map(([key, schema]) => [
-          key,
-          (schema as z.ZodTypeAny).optional(),
-        ]),
-      ) as { [K in keyof typeof base]: z.ZodOptional<(typeof base)[K]> },
-    )
-    .extend({ active: z.boolean().optional() })
-    .strict(),
+  z.object(fields).partial().extend({ active: z.boolean().optional() }).strict(),
 );
 
 export type CreateRecurrenceInput = z.infer<typeof createRecurrenceSchema>;

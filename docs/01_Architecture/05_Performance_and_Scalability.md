@@ -173,6 +173,12 @@ shell and the page. Each budget is the largest value measured in its group
 after the lazy-load pass below plus 3–4% (Sign in rounded up to 200), so any
 growth shows up; raise one only with a reason written here.
 
+**Re-measured 2026-12-25 after SEC-6** (Next 16.3→16.5.3, zod 3→4): Sign in
+202.6 kB (**over**, PERF-23), Home 263.2, Timesheets 269.5, Issues 316.7,
+Board 332.8, Reports 278.8. The framework grew 126→131.9 kB, and zod 4's
+classic API is about twice zod 3's size. Sign in's schema uses `zod/mini` for
+that reason. The budgets are unchanged pending PERF-23.
+
 ### Final pass results (2026-12-16)
 
 Measured after all 28 Stitch screens shipped (module 24), on a production

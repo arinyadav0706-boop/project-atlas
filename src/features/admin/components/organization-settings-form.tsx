@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { toast } from "@/shared/lib/toast";
 import {
   updateOrganizationSchema,
@@ -23,7 +24,8 @@ import { ADMIN_FIELD, ADMIN_LABEL, FieldError } from "./admin-parts";
 // Stitch 24: Identity and Working week as two setting cards, Save under them.
 export function OrganizationSettingsForm({ settings }: { settings: OrgSettingsDto }) {
   const [submitting, setSubmitting] = useState(false);
-  const form = useForm<UpdateOrganizationInput>({
+  // zod 4: the form holds the schema's input; submit receives its output.
+  const form = useForm<z.input<typeof updateOrganizationSchema>, unknown, UpdateOrganizationInput>({
     resolver: zodResolver(updateOrganizationSchema),
     defaultValues: {
       name: settings.name,

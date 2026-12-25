@@ -6,7 +6,7 @@ import { z } from "zod";
 // A single log is capped at 24h (1440 min) — more in one entry is a data-entry
 // slip, not a real log; split across days instead.
 const minutes = z
-  .number({ invalid_type_error: "Enter a duration." })
+  .number({ error: "Enter a duration." })
   .int("Duration must be whole minutes.")
   .min(1, "Duration must be at least 1 minute.")
   .max(1440, "A single log can't exceed 24 hours (1440 min).");

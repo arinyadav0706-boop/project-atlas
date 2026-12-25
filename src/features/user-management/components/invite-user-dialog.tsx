@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { toast } from "@/shared/lib/toast";
 import {
   inviteUserSchema,
@@ -41,7 +42,7 @@ function isEmailRefusal(error: unknown): error is ApiRequestError {
 export function InviteUserDialog({ onInvited }: { onInvited: () => void }) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const form = useForm<InviteUserInput>({
+  const form = useForm<z.input<typeof inviteUserSchema>, unknown, InviteUserInput>({
     resolver: zodResolver(inviteUserSchema),
     defaultValues: { email: "", name: "", orgRole: "MEMBER" },
   });
