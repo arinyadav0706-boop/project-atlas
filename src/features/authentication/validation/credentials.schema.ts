@@ -6,7 +6,7 @@ import * as z from "zod/mini";
 // Shared between the credentials sign-in form and the Auth.js authorize()
 // callback (Coding Standards §3 — one schema per shape).
 export const credentialsSchema = z.object({
-  email: z.string().check(z.email("Enter a valid work email, like name@company.com.")),
+  email: z.string().check(z.trim(), z.email("Enter a valid work email, like name@company.com.")),
   password: z.string().check(z.minLength(8, "Passwords have at least 8 characters.")),
 });
 

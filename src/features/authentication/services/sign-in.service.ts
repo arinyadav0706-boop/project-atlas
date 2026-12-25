@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { UserRepository } from "@/features/authentication/repositories/user.repository";
+import { resolveEmailMatches } from "@/features/authentication/lib/email";
 import { canAutoProvisionSsoUser } from "@/features/authentication/services/provisioning";
 import type { SignInError } from "@/features/authentication/types/sign-in-errors";
 import { checkRateLimit, RateLimitRules } from "@/shared/lib/rate-limit";
@@ -33,7 +34,28 @@ async function logRefusal(action: string, email: string): Promise<void> {
   });
 }
 
+type UserRow = Awaited<ReturnType<typeof UserRepository.findManyByEmailInsensitive>>[number];
+
+// BR-1a: one account per address whatever its case; twins are refused, and the
+// ids go to the server log so an admin can merge or deactivate one.
+async function findAccount(email: string): Promise<{ user: UserRow | null; ambiguous: boolean }> {
+  const resolution = resolveEmailMatches(await UserRepository.findManyByEmailInsensitive(email));
+  if (resolution.kind === "one") return { user: resolution.user, ambiguous: false };
+  if (resolution.kind === "ambiguous") {
+    console.warn(
+      `[auth] sign-in refused: accounts ${resolution.ids.join(", ")} share one email apart from letter case (BR-1a)`,
+    );
+    return { user: null, ambiguous: true };
+  }
+  return { user: null, ambiguous: false };
+}
+
 export const SignInService = {
+  /** The single account for this email, ignoring case (BR-1a), or null. */
+  async findAccount(email: string): Promise<UserRow | null> {
+    return (await findAccount(email)).user;
+  },
+
   /** The person this email and password belong to, or null. */
   async checkPassword(input: {
     email: string;
@@ -53,7 +75,8 @@ export const SignInService = {
       return null;
     }
 
-    const user = await UserRepository.findByEmail(input.email);
+    // Twins that differ by case get the same answer as a wrong password.
+    const { user } = await findAccount(input.email);
     if (!user?.passwordHash) return null;
     if (!(await bcrypt.compare(input.password, user.passwordHash))) return null;
 
@@ -75,7 +98,12 @@ export const SignInService = {
       return "DomainNotAllowed";
     }
 
-    let user = await UserRepository.findByEmail(email);
+    const found = await findAccount(email);
+    if (found.ambiguous) {
+      await logRefusal("SIGNIN_REJECTED_AMBIGUOUS_EMAIL", email);
+      return "AccessDenied";
+    }
+    let user = found.user;
 
     if (!user && sso) {
       // F6: auto-provision a NEW SSO identity only when its domain is

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Admin → Timesheets: activities, categories and the policy rows (ADR-0084).
 // Prisma only here.
@@ -130,7 +131,7 @@ export const TimesheetAdminRepository = {
 
   findActivityByName(categoryId: string, name: string) {
     return prisma.activity.findFirst({
-      where: { categoryId, deletedAt: null, name: { equals: name, mode: "insensitive" } },
+      where: { categoryId, deletedAt: null, name: insensitiveEquals(name) },
       select: { id: true, name: true, archivedAt: true },
     });
   },
@@ -150,7 +151,7 @@ export const TimesheetAdminRepository = {
 
   findCategoryByName(organizationId: string, name: string) {
     return prisma.activityCategory.findFirst({
-      where: { organizationId, deletedAt: null, name: { equals: name, mode: "insensitive" } },
+      where: { organizationId, deletedAt: null, name: insensitiveEquals(name) },
       select: { id: true, name: true, archivedAt: true },
     });
   },

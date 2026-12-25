@@ -132,6 +132,7 @@ const SIGN_IN_REASON: Record<string, string> = {
   SIGNIN_REJECTED_DOMAIN: "its domain isn't allowed",
   SIGNIN_REJECTED_NO_PROVISIONING: "there's no account",
   SIGNIN_REJECTED_DEACTIVATED: "the account is deactivated",
+  SIGNIN_REJECTED_AMBIGUOUS_EMAIL: "two accounts share this email apart from letter case",
 };
 
 const TIMESHEET_VERB: Record<string, string> = {
@@ -251,6 +252,7 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
     case "SIGNIN_REJECTED_DOMAIN":
     case "SIGNIN_REJECTED_NO_PROVISIONING":
     case "SIGNIN_REJECTED_DEACTIVATED":
+    case "SIGNIN_REJECTED_AMBIGUOUS_EMAIL":
       return summary([t(`refused a sign-in from ${row.entityId}: ${SIGN_IN_REASON[row.action]}`)]);
 
     // ── Teams ─────────────────────────────────────────────────────────────

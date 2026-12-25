@@ -1,4 +1,5 @@
 import { TimesheetAdminService } from "@/features/timesheets/services/timesheet-admin.service";
+import { resolveEmailMatches } from "@/features/authentication/lib/email";
 import { ProjectRepository } from "@/features/projects/repositories/project.repository";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
@@ -243,8 +244,16 @@ export const ProjectService = {
     if (project.status === "ARCHIVED") {
       throw new ConflictError("Archived projects are read-only.");
     }
-    const user = await ProjectRepository.findUserByEmail(input.email);
-    if (!user || user.deletedAt || !user.isActive) {
+    const match = resolveEmailMatches(
+      await ProjectRepository.findUsersByEmail(actor.organizationId, input.email),
+    );
+    if (match.kind === "ambiguous") {
+      throw new ConflictError(
+        "Two accounts share that email apart from letter case. Ask an admin to deactivate one first.",
+      );
+    }
+    const user = match.kind === "one" && match.user.isActive ? match.user : null;
+    if (!user) {
       throw new ValidationError("No active user exists with that email.");
     }
     const existing = await ProjectRepository.findMemberIncludingRemoved(

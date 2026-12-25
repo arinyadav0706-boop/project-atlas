@@ -156,4 +156,19 @@ describe("User Management integration", () => {
       UserManagementService.list(memberActor, { page: 1, pageSize: 25 }),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
+  it("stores an invite in lower case and refuses the same address in another case (BR-1a)", async () => {
+    const a = await seed("case");
+    const invited = await UserManagementService.invite(a.actor, {
+      email: "Mixed.Case@x.com",
+      name: "Mixed",
+      orgRole: "MEMBER",
+    });
+    expect(invited.email).toBe("mixed.case@x.com");
+    await prisma.user.create({
+      data: { organizationId: a.org.id, email: "Legacy.Upper@x.com", name: "Legacy" },
+    });
+    await expect(
+      UserManagementService.invite(a.actor, { email: "legacy.upper@x.com", name: "Dup", orgRole: "MEMBER" }),
+    ).rejects.toThrow(/already exists/);
+  });
 });

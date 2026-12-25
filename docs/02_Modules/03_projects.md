@@ -1,6 +1,6 @@
 # Module: Projects
 
-**Status:** v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-18 (client and billable default, ADR-0084)
+**Status:** v1.4 · **Owner:** Founding CTO · **Last Updated:** 2026-12-25 (BR-6 add-by-email scoped to the org, GL-14)
 
 ## Overview
 
@@ -25,7 +25,11 @@ membership. Every other module operates inside a project's scope.
   history are retained for audit/compliance (BRD BR-5) and excluded from
   active views/search.
 - BR-6: Only org employees can be added as project members in V1 — no
-  external/guest collaborators (Vision §8 A4).
+  external/guest collaborators (Vision §8 A4). "Add by email" looks only in
+  the lead's own organization (an address from another organization reads
+  as "No active user exists with that email"), matches case-insensitively,
+  and refuses two active accounts that differ only by case
+  (01_authentication BR-1a).
 - BR-7: By default, all authenticated employees can view all `ACTIVE`
   projects (internal-tool default, Vision §8 A4); membership governs
   *edit* rights, not *visibility*, in V1.

@@ -1,10 +1,20 @@
 import { prisma } from "@/shared/lib/db";
 import type { AuthProvider, OrgRole } from "@prisma/client";
+import { normalizeEmail } from "@/features/authentication/lib/email";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §2).
 export const UserRepository = {
-  findByEmail(email: string) {
-    return prisma.user.findUnique({ where: { email } });
+  // BR-1a (GL-14): case-insensitive. Up to 3 rows so the service can tell
+  // "one account" from "twins that differ only by case" without guessing.
+  findManyByEmailInsensitive(email: string) {
+    return prisma.user.findMany({
+      where: { email: insensitiveEquals(email.trim()) },
+      // Active first, so one active account is never crowded out of the 3 rows
+      // by older deactivated twins (which would read as ambiguous).
+      orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+      take: 3,
+    });
   },
 
   // Fallback for sessions whose JWT predates organizationId being stored on
@@ -64,7 +74,7 @@ export const UserRepository = {
     return prisma.user.create({
       data: {
         organizationId: input.organizationId,
-        email: input.email,
+        email: normalizeEmail(input.email),
         name: input.name,
         avatarUrl: input.avatarUrl ?? null,
         orgRole: input.orgRole ?? "MEMBER",

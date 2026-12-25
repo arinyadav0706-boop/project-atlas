@@ -47,9 +47,9 @@ async function main() {
 
   console.log("\n=== Application-code floor (local Postgres, warm) ===\n");
 
-  // Login: the credentials authorize() path = findByEmail + bcrypt.compare.
-  await measure("LOGIN: findByEmail", async () => {
-    await UserRepository.findByEmail("perf@perf.test");
+  // Login: the credentials authorize() path = case-insensitive lookup + bcrypt.compare.
+  await measure("LOGIN: findManyByEmailInsensitive", async () => {
+    await UserRepository.findManyByEmailInsensitive("perf@perf.test");
   });
   {
     const start = performance.now();

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import type { StorableValue } from "@/features/custom-fields/lib/coerce-value";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Custom fields (ADR-0042). Prisma lives only in `*.repository.ts`
 // (Feature Architecture §4).
@@ -49,7 +50,7 @@ export const CustomFieldRepository = {
       where: {
         organizationId,
         deletedAt: null,
-        name: { equals: name, mode: "insensitive" },
+        name: insensitiveEquals(name),
         ...(exceptId ? { id: { not: exceptId } } : {}),
       },
       select: { id: true },

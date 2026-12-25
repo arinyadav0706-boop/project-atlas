@@ -17,6 +17,7 @@ import {
   type ProjectIssueSortDto,
 } from "@/features/issues/types/issue-sort.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files. Key generation reads
 // and increments the owning Project row in the same transaction, so keys
@@ -187,7 +188,7 @@ export const IssueRepository = {
   findIdByKey(organizationId: string, key: string) {
     return prisma.issue.findFirst({
       where: {
-        key: { equals: key, mode: "insensitive" },
+        key: insensitiveEquals(key),
         deletedAt: null,
         project: { organizationId },
       },

@@ -1,13 +1,19 @@
 import { prisma } from "@/shared/lib/db";
 import type { ProjectRole, ProjectStatus } from "@prisma/client";
 import { WorkflowRepository } from "@/features/workflow/repositories/workflow.repository";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §2).
 export const ProjectRepository = {
-  findUserByEmail(email: string) {
-    return prisma.user.findUnique({
-      where: { email },
-      select: { id: true, isActive: true, deletedAt: true },
+  // BR-1a (GL-14): letter case doesn't matter. Up to 3 rows, active first, so
+  // the service can refuse twins rather than pick one. Scoped to the org: a
+  // lead can only add people from their own organization (F-1).
+  findUsersByEmail(organizationId: string, email: string) {
+    return prisma.user.findMany({
+      where: { organizationId, deletedAt: null, email: insensitiveEquals(email.trim()) },
+      orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+      take: 3,
+      select: { id: true, isActive: true },
     });
   },
 

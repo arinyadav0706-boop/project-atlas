@@ -1,6 +1,7 @@
 import type { Prisma, StatusCategory } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import { DEFAULT_STATUSES } from "@/features/workflow/lib/defaults";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Workflow statuses and transitions (ADR-0049). Prisma lives only in
 // `*.repository.ts` (Feature Architecture §4).
@@ -82,7 +83,7 @@ export const WorkflowRepository = {
     return prisma.workflowStatus.findFirst({
       // Case-insensitive: "Done" and "done" on one board is a data-entry bug,
       // not a choice (BR-4).
-      where: { projectId, deletedAt: null, name: { equals: name, mode: "insensitive" } },
+      where: { projectId, deletedAt: null, name: insensitiveEquals(name) },
       select: { id: true, name: true },
     });
   },

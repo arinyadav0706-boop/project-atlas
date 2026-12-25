@@ -1,5 +1,7 @@
 import { prisma } from "@/shared/lib/db";
+import { normalizeEmail } from "@/features/authentication/lib/email";
 import type { Prisma, OrgRole } from "@prisma/client";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §2).
 // All queries are org-scoped by the caller (F-1).
@@ -72,8 +74,13 @@ export const UserManagementRepository = {
     return prisma.user.count({ where: whereFor(filters) });
   },
 
+  // BR-1a (GL-14): an invite for an address that exists in any letter case is
+  // a duplicate.
   findByEmail(email: string) {
-    return prisma.user.findUnique({ where: { email }, select: userSelect });
+    return prisma.user.findFirst({
+      where: { email: insensitiveEquals(email.trim()) },
+      select: userSelect,
+    });
   },
 
   // Org-scoped by-id (F-1) — returns null for another tenant's user.
@@ -94,7 +101,7 @@ export const UserManagementRepository = {
     return prisma.user.create({
       data: {
         organizationId: input.organizationId,
-        email: input.email,
+        email: normalizeEmail(input.email),
         name: input.name,
         orgRole: input.orgRole,
         isActive: true,

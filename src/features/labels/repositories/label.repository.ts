@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Labels are org-scoped entities; the issue<->label link lives in `issue_labels`.
@@ -34,7 +35,7 @@ export const LabelRepository = {
       where: {
         organizationId,
         deletedAt: null,
-        name: { equals: name, mode: "insensitive" },
+        name: insensitiveEquals(name),
       },
       select: { ...labelSelect, organizationId: true },
     });

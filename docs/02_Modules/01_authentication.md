@@ -1,6 +1,6 @@
 # Module: Authentication
 
-**Status:** v1.1 · **Owner:** Founding CTO · **Last Updated:** 2026-12-14
+**Status:** v1.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-25 (BR-1a, GL-14)
 
 ## Overview
 
@@ -19,6 +19,24 @@ policy — see ADR-0005 — not enforced at launch.
   rejected (`SIGNIN_REJECTED_NO_PROVISIONING`), never silently added — so a
   missing config fails closed instead of opening public self-registration. The
   `Organization` link is fixed (V1 has one org).
+- BR-1a: **Emails match without regard to case** (GL-14). Sign-in, SSO
+  provisioning, the session's user lookup, admin invite and "add project
+  member by email" all compare case-insensitively, so `Kavya.Iyer@…` typed by
+  hand or sent mixed-case by Microsoft finds `kavya.iyer@…`. Every address
+  stored from now on is trimmed and lower-cased; existing mixed-case rows are
+  not rewritten and keep matching. If **more than one active account** matches
+  an address case-insensitively, sign-in is refused with the generic
+  `AccessDenied` reason and a server warning names the account ids — the
+  system never picks one (an admin merges or deactivates the extra account).
+  One active account plus any number of deactivated twins → the active one.
+  "Add project member by email" refuses the same ambiguity with a conflict
+  ("Two accounts share that email…") instead of adding either.
+  The comparison is **exact apart from case**: `_`, `%` and `\` in an address
+  are literal characters, never wildcards (Prisma's case-insensitive `equals`
+  is an `ILIKE`, so every such lookup goes through `insensitiveEquals`, which
+  escapes them). `k_vya@…` never finds `kavya@…`.
+  One active and one deactivated match → the active one is used. An invite
+  for an address that already exists in any case is refused as a duplicate.
 - BR-2: New users default to `orgRole = MEMBER`. The first `ADMIN` is
   created via a one-time seed/bootstrap script (Phase 3), not through the
   UI (there is no UI path to create the first admin from nothing).

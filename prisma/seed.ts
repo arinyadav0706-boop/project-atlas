@@ -13,6 +13,7 @@ import { PrismaClient, type OrgRole, type ProjectRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { generateKeyBetween } from "fractional-indexing";
 import { DEFAULT_STATUSES } from "../src/features/workflow/lib/defaults";
+import { insensitiveEquals } from "../src/shared/lib/insensitive-equals";
 
 const prisma = new PrismaClient();
 
@@ -20,7 +21,9 @@ const isProd = process.env.NODE_ENV === "production";
 
 // Admin from env only. In non-prod, fall back to a clearly-placeholder local
 // admin (never a real person). In prod, refuse to seed without an explicit email.
-const adminEmail = process.env.SEED_ADMIN_EMAIL ?? (isProd ? null : "admin@eagles.local");
+// Stored lower-case like every other address (01_authentication BR-1a).
+const adminEmail =
+  process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase() ?? (isProd ? null : "admin@eagles.local");
 const adminName = process.env.SEED_ADMIN_NAME ?? "Platform Admin";
 const usingDevFallbackAdmin = !process.env.SEED_ADMIN_EMAIL && !isProd;
 // A password enables the credentials form; omit it for an SSO-only admin.
@@ -74,22 +77,28 @@ async function main() {
   });
 
   const passwordHash = adminPassword ? await bcrypt.hash(adminPassword, 10) : null;
-  const admin = await prisma.user.upsert({
-    where: { email: adminEmail },
-    // Never clobber an existing admin's password with null on re-seed.
-    update: {
-      orgRole: "ADMIN",
-      isActive: true,
-      ...(passwordHash ? { passwordHash } : {}),
-    },
-    create: {
-      organizationId: org.id,
-      email: adminEmail,
-      name: adminName,
-      orgRole: "ADMIN",
-      passwordHash,
-    },
+  // Found whatever its stored case (BR-1a), so a re-seed never adds a lower-case
+  // twin of an admin stored mixed-case.
+  const existingAdmin = await prisma.user.findFirst({
+    where: { email: insensitiveEquals(adminEmail) },
+    orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+    select: { id: true },
   });
+  const admin = existingAdmin
+    ? await prisma.user.update({
+        where: { id: existingAdmin.id },
+        // Never clobber an existing admin's password with null on re-seed.
+        data: { orgRole: "ADMIN", isActive: true, ...(passwordHash ? { passwordHash } : {}) },
+      })
+    : await prisma.user.create({
+        data: {
+          organizationId: org.id,
+          email: adminEmail,
+          name: adminName,
+          orgRole: "ADMIN",
+          passwordHash,
+        },
+      });
 
   console.log(`Seeded organization "${org.name}".`);
   console.log(

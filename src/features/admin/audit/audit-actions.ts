@@ -70,6 +70,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   SIGNIN_REJECTED_DOMAIN: "Sign-in refused: email domain",
   SIGNIN_REJECTED_NO_PROVISIONING: "Sign-in refused: no account",
   SIGNIN_REJECTED_DEACTIVATED: "Sign-in refused: deactivated",
+  SIGNIN_REJECTED_AMBIGUOUS_EMAIL: "Sign-in refused: two accounts share the email",
   // Teams
   TEAM_CREATED: "Team created",
   TEAM_UPDATED: "Team updated",

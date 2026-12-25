@@ -5,7 +5,7 @@ import type { Actor } from "@/shared/types/actor";
 // criteria — repository and audit log are mocked (Coding Standards §8).
 vi.mock("@/features/projects/repositories/project.repository", () => ({
   ProjectRepository: {
-    findUserByEmail: vi.fn(),
+    findUsersByEmail: vi.fn(),
     listActiveWithMembership: vi.fn(),
     findById: vi.fn(),
     findByKey: vi.fn(),
@@ -202,7 +202,7 @@ describe("adding members by email (BR-6, spec change 2026-07-13)", () => {
   it("rejects an email that matches no active user", async () => {
     repo.findById.mockResolvedValue(baseProject);
     repo.findMember.mockResolvedValue(leadMembership);
-    repo.findUserByEmail.mockResolvedValue(null);
+    repo.findUsersByEmail.mockResolvedValue([]);
 
     await expect(
       ProjectService.addMember(actor, "proj-1", {
@@ -212,14 +212,34 @@ describe("adding members by email (BR-6, spec change 2026-07-13)", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("refuses an email two active accounts share apart from case (BR-1a)", async () => {
+    repo.findById.mockResolvedValue(baseProject);
+    repo.findMember.mockResolvedValue(leadMembership);
+    repo.findUsersByEmail.mockResolvedValue([
+      { id: "user-2", isActive: true },
+      { id: "user-3", isActive: true },
+    ]);
+
+    await expect(
+      ProjectService.addMember(actor, "proj-1", { email: "bob@consint.ai", role: "MEMBER" }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect(repo.findUsersByEmail).toHaveBeenCalledWith(actor.organizationId, "bob@consint.ai");
+  });
+
+  it("rejects a deactivated account", async () => {
+    repo.findById.mockResolvedValue(baseProject);
+    repo.findMember.mockResolvedValue(leadMembership);
+    repo.findUsersByEmail.mockResolvedValue([{ id: "user-2", isActive: false }]);
+
+    await expect(
+      ProjectService.addMember(actor, "proj-1", { email: "old@consint.ai", role: "MEMBER" }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it("restores a previously removed member instead of inserting a duplicate", async () => {
     repo.findById.mockResolvedValue(baseProject);
     repo.findMember.mockResolvedValue(leadMembership);
-    repo.findUserByEmail.mockResolvedValue({
-      id: "user-2",
-      isActive: true,
-      deletedAt: null,
-    });
+    repo.findUsersByEmail.mockResolvedValue([{ id: "user-2", isActive: true }]);
     const removedRow = {
       ...leadMembership,
       id: "member-2",

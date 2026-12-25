@@ -301,3 +301,40 @@ describe("keys (BR-10)", () => {
     }
   });
 });
+
+describe("adding members by email (BR-6, 01_authentication BR-1a)", () => {
+  it("never finds someone in another organization", async () => {
+    const { actor } = await seedOrg("home");
+    const project = await ProjectService.create(actor, { key: "OWN", name: "Own" });
+    const other = await seedOrg("away");
+    await other.person("outsider");
+
+    await expect(
+      ProjectService.addMember(actor, project.id, {
+        email: "outsider@away.example.com",
+        role: "MEMBER",
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await prisma.projectMember.count({ where: { projectId: project.id } })).toBe(1);
+  });
+
+  it("finds a colleague whatever the case, and refuses case twins", async () => {
+    const { org, actor, person } = await seedOrg("case");
+    const project = await ProjectService.create(actor, { key: "CAS", name: "Case" });
+    const bob = await person("bob");
+
+    const added = await ProjectService.addMember(actor, project.id, {
+      email: "BOB@case.example.com",
+      role: "MEMBER",
+    });
+    expect(added.userId).toBe(bob.id);
+
+    await person("ann");
+    await prisma.user.create({
+      data: { organizationId: org.id, email: "Ann@case.example.com", name: "Ann twin" },
+    });
+    await expect(
+      ProjectService.addMember(actor, project.id, { email: "ann@case.example.com", role: "MEMBER" }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+});

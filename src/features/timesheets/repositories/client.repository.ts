@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Clients (ADR-0059 §3.1, ADR-0084 §3). Prisma only here.
 
@@ -101,7 +102,7 @@ export const ClientRepository = {
 
   findByName(organizationId: string, name: string) {
     return prisma.client.findFirst({
-      where: { organizationId, deletedAt: null, name: { equals: name, mode: "insensitive" } },
+      where: { organizationId, deletedAt: null, name: insensitiveEquals(name) },
       select: clientSelect,
     });
   },

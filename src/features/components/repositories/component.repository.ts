@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Components are project-scoped; the issue<->component link lives in
@@ -40,7 +41,7 @@ export const ComponentRepository = {
       where: {
         projectId,
         deletedAt: null,
-        name: { equals: name, mode: "insensitive" },
+        name: insensitiveEquals(name),
       },
       select: { id: true, name: true },
     });

@@ -114,3 +114,84 @@ describe("admit", () => {
     expect(await SignInService.admit({ email: null, sso: google }, [])).toBe("AccessDenied");
   });
 });
+
+// BR-1a (GL-14): letter case in an email never makes a different person.
+describe("email case (BR-1a)", () => {
+  it("signs in with a mixed-case email typed by hand", async () => {
+    const user = await makeUser();
+    expect(await check(PASSWORD, "  Kavya@ACME.example.com ")).toMatchObject({ id: user.id });
+    expect(await SignInService.admit({ email: "Kavya@Acme.Example.com" }, [])).toBeNull();
+  });
+
+  it("matches a mixed-case stored SSO account from a lower-case address", async () => {
+    const stored = await prisma.user.create({
+      data: { organizationId, email: "Ravi.Kumar@acme.example.com", name: "Ravi" },
+    });
+    expect(
+      await SignInService.admit({ email: "ravi.kumar@acme.example.com", sso: google }, ["acme.example.com"]),
+    ).toBeNull();
+    expect(await prisma.user.count()).toBe(1);
+    expect(await prisma.authAccount.count({ where: { userId: stored.id } })).toBe(1);
+    expect((await SignInService.findAccount("RAVI.KUMAR@acme.example.com"))?.id).toBe(stored.id);
+  });
+
+  it("refuses two active accounts that differ only by case, and logs it", async () => {
+    await makeUser();
+    await prisma.user.create({
+      data: {
+        organizationId,
+        email: "KAVYA@acme.example.com",
+        name: "Kavya twin",
+        passwordHash: await bcrypt.hash(PASSWORD, 4),
+      },
+    });
+    expect(await check(PASSWORD)).toBeNull();
+    expect(await SignInService.admit({ email: EMAIL, sso: google }, [])).toBe("AccessDenied");
+    expect(await prisma.authAccount.count()).toBe(0);
+    expect(await loggedActions()).toEqual(["SIGNIN_REJECTED_AMBIGUOUS_EMAIL"]);
+  });
+
+  it("uses the active account when its twin is deactivated", async () => {
+    const active = await makeUser();
+    await prisma.user.create({
+      data: { organizationId, email: "KAVYA@acme.example.com", name: "Old", isActive: false },
+    });
+    expect(await check(PASSWORD, "kavya@ACME.example.com")).toMatchObject({ id: active.id });
+  });
+
+  it("still finds the active account behind three older deactivated twins", async () => {
+    for (const email of ["KAVYA@acme.example.com", "Kavya@acme.example.com", "kAvya@acme.example.com"]) {
+      await prisma.user.create({ data: { organizationId, email, name: "Old", isActive: false } });
+    }
+    const active = await makeUser();
+    expect(await check(PASSWORD)).toMatchObject({ id: active.id });
+  });
+
+  it("stores a newly provisioned SSO account in lower case", async () => {
+    const identity = { email: "New.Person@Acme.Example.com", name: "New", sso: google };
+    expect(await SignInService.admit(identity, ["acme.example.com"])).toBeNull();
+    const user = await prisma.user.findFirstOrThrow();
+    expect(user.email).toBe("new.person@acme.example.com");
+  });
+
+  it("treats _ and % in an email literally, never as wildcards", async () => {
+    const kavya = await makeUser();
+    // Unescaped, ILIKE would let `k_vya` and `%` both match kavya@….
+    expect(await check(PASSWORD, "k_vya@acme.example.com")).toBeNull();
+    expect(await check(PASSWORD, "%@acme.example.com")).toBeNull();
+    expect(await SignInService.findAccount("k_vya@acme.example.com")).toBeNull();
+    expect(await SignInService.findAccount("kav%")).toBeNull();
+    // An SSO identity that differs by a wildcard character is a new person,
+    // not kavya's account.
+    expect(
+      await SignInService.admit({ email: "k_vya@acme.example.com", name: "Other", sso: google }, ["acme.example.com"]),
+    ).toBeNull();
+    expect(await prisma.authAccount.count({ where: { userId: kavya.id } })).toBe(0);
+    expect(await prisma.user.count()).toBe(2);
+  });
+
+  it("checks the domain allow-list without regard to case", async () => {
+    await makeUser();
+    expect(await SignInService.admit({ email: "kavya@ACME.EXAMPLE.COM" }, ["acme.example.com"])).toBeNull();
+  });
+});
