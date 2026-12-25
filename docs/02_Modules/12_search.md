@@ -1,6 +1,6 @@
 # Module: Search
 
-**Status:** Accepted v3.0 (Stitch 03, ADR-0077) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
+**Status:** Accepted v3.0 (Stitch 03, ADR-0077) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26 (BR-10 issue-page ordering)
 
 ## Overview
 
@@ -42,7 +42,12 @@ rewrite (**ADR-0021**).
   person opens the Issues workspace filtered to their issues.
 - BR-10 (ADR-0077): with an empty query the palette shows the caller's
   recent issues and projects (`recent_items`, newest first, at most five)
-  and the quick actions.
+  and the quick actions. Opening an issue page also counts as opening its
+  project (02_home BR-5), and the issue always comes out newer: the server
+  writes both rows together, the project stamped a millisecond earlier, and
+  the project layout's browser-side visit skips the issue page and its
+  Development tab (it used to land after the render and put the project on
+  top at random).
 - BR-11 (ADR-0077): actions are matched on the client by name: Create
   issue, Go to Board (the current or most recent project), Open my
   timesheet, Switch project; with no results, Search all issues and Create

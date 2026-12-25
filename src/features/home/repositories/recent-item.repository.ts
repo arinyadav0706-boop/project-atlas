@@ -10,12 +10,16 @@ export const RecentItemRepository = {
     entityType: RecentEntityType;
     entityId: string;
     interactionType: InteractionType;
+    /** Lets one action stamp two rows in a fixed order (recordIssuePage). */
+    at?: Date;
   }) {
     const { userId, entityType, entityId, interactionType } = input;
+    // One clock for insert and update, so a new row and a bumped row compare.
+    const at = input.at ?? new Date();
     return prisma.recentItem.upsert({
       where: { userId_entityType_entityId: { userId, entityType, entityId } },
-      create: { userId, entityType, entityId, interactionType },
-      update: { interactionType, lastInteractedAt: new Date() },
+      create: { userId, entityType, entityId, interactionType, lastInteractedAt: at },
+      update: { interactionType, lastInteractedAt: at },
     });
   },
 

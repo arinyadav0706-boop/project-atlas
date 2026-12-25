@@ -1,6 +1,6 @@
 # Module: Home
 
-**Status:** v4.0 (Stitch 02 panel set, ADR-0067) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
+**Status:** v4.0 (Stitch 02 panel set, ADR-0067) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26 (BR-5 issue-page visit)
 · **Decisions:** ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
@@ -109,7 +109,8 @@ never by adding a box.
   rolling window (default 7 days, plus overdue), soonest first. Bounded.
 - **BR-5 (Projects strip):** the projects I am working in now — at most **4**,
   drawn only from projects I **opened in the last 30 days** (`RecentItem`,
-  entityType PROJECT; opening any page under a project counts). Among those,
+  entityType PROJECT; opening any page under a project counts — the issue
+  page records it on the server, every other page from the browser). Among those,
   **starred** ones (`Favorite`) come first, then the rest by most recent visit.
   `ACTIVE` only, deduped. A project I have not opened for 30 days is **stale**
   and does not show — starred or not (decided 2026-10-26). The cards share the

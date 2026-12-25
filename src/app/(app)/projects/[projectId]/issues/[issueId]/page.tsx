@@ -64,7 +64,7 @@ export default async function IssueDetailPage(props: {
     development,
   ] = await loadPageData(() =>
     Promise.all([
-      IssueService.get(actor, params.issueId),
+      IssueService.get(actor, params.issueId, { asPage: true }),
       ProjectService.get(actor, params.projectId),
       ProjectService.listMembers(actor, params.projectId),
       SprintService.list(actor, params.projectId),

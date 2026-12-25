@@ -539,7 +539,11 @@ export const IssueService = {
     return { projectId: row.projectId, role };
   },
 
-  async get(actor: Actor, issueId: string): Promise<IssueDetailDto> {
+  async get(
+    actor: Actor,
+    issueId: string,
+    options: { asPage?: boolean } = {},
+  ): Promise<IssueDetailDto> {
     const row = await IssueRepository.findDetail(issueId);
     if (!row) throw new NotFoundError("Issue not found.");
     // resolve() enforces the tenant scope (F-1) and yields the caller's role.
@@ -560,7 +564,10 @@ export const IssueService = {
       DependencyService.list(actor, row.id),
     ]);
     // Best-effort engagement signal for Home's "Continue working" (ADR-0012).
-    await RecentItemService.record(actor, "ISSUE", issueId, "VIEWED");
+    // The issue page also counts as opening the project (recordIssuePage).
+    await (options.asPage
+      ? RecentItemService.recordIssuePage(actor, row.projectId, issueId)
+      : RecentItemService.record(actor, "ISSUE", issueId, "VIEWED"));
     return await toDetailDto(
       row,
       actor,

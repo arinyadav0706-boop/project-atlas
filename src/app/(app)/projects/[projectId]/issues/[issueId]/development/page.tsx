@@ -23,7 +23,7 @@ export default async function IssueDevelopmentPage(props: {
 
   const [issue, project, summary] = await loadPageData(() =>
     Promise.all([
-      IssueService.get(actor, params.issueId),
+      IssueService.get(actor, params.issueId, { asPage: true }),
       ProjectService.get(actor, params.projectId),
       CodeIntegrationService.summaryForIssue(actor, params.issueId),
     ]),

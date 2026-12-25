@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { SearchService } from "@/features/search/services/search.service";
+import { IssueService } from "@/features/issues/services/issue.service";
+import { RecentItemService } from "@/features/home/services/recent-item.service";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
@@ -230,5 +232,29 @@ describe("Stitch 03 palette data (ADR-0077)", () => {
     });
     const { items } = await SearchService.recent(actor);
     expect(items.map((i) => (i.kind === "issue" ? i.key : i.key))).toEqual(["REC-3", project.key, "REC-1"]);
+  });
+});
+
+describe("opening the issue page (12_search BR-10, 02_home BR-5)", () => {
+  it("counts the project as opened, and the issue still leads Recent", async () => {
+    const { project, user, actor } = await seed("page");
+    const issue = await makeIssue(project.id, user.id, { key: "PAGE-1", title: "Open me" });
+    // A project page opened earlier, then the issue page — repeated, because
+    // two writes in the same millisecond were the original failure.
+    for (let i = 0; i < 5; i++) {
+      await RecentItemService.recordProjectVisit(actor, project.id);
+      await IssueService.get(actor, issue.id, { asPage: true });
+      const { items } = await SearchService.recent(actor);
+      expect(items.map((item) => item.kind)).toEqual(["issue", "project"]);
+      expect(items[0]).toMatchObject({ id: issue.id });
+    }
+  });
+
+  it("records only the issue when read through the API", async () => {
+    const { project, user, actor } = await seed("api");
+    const issue = await makeIssue(project.id, user.id, { key: "API-1", title: "Read me" });
+    await IssueService.get(actor, issue.id);
+    const rows = await prisma.recentItem.findMany({ where: { userId: user.id } });
+    expect(rows.map((row) => row.entityType)).toEqual(["ISSUE"]);
   });
 });

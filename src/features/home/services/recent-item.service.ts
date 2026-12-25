@@ -35,6 +35,31 @@ export const RecentItemService = {
     }
   },
 
+  /**
+   * Opening the issue page opens its project too (02_home BR-5). Both rows are
+   * written here, the project a millisecond before the issue, so the issue
+   * just opened always leads the palette's Recent (12_search BR-10). The
+   * project layout's browser-side visit skips these pages: it lands after
+   * the server render and would put the project on top at random.
+   */
+  async recordIssuePage(actor: Actor, projectId: string, issueId: string): Promise<void> {
+    if (actor.automation) return;
+    const now = Date.now();
+    const row = (entityType: RecentEntityTypeDto, entityId: string, at: number) =>
+      RecentItemRepository.record({
+        userId: actor.userId,
+        entityType,
+        entityId,
+        interactionType: "VIEWED",
+        at: new Date(at),
+      });
+    try {
+      await Promise.all([row("PROJECT", projectId, now - 1), row("ISSUE", issueId, now)]);
+    } catch {
+      // personalization is best-effort — never surface to the caller
+    }
+  },
+
   /** 02_home BR-5. Scoped to what the caller can see, like starring (F-1). */
   async recordProjectVisit(actor: Actor, projectId: string): Promise<void> {
     const context = await ProjectService.getContext(projectId);
