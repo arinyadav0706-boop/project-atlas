@@ -44,6 +44,14 @@ land.
   deleted rows, but a link to a deleted issue (or anything in a deleted project)
   would open a 404. The actor's name filters the trail to that actor
   (`actorId`, shown as a removable "Who:" chip).
+- BR-2b (2026-12-27, ADR-0096 §4): **management reads are on the trail.**
+  `MANAGEMENT_VIEW` ("Someone's work viewed") is written when a manager or
+  org-wide viewer opens another person's Workload drill-in, timesheet week,
+  person time report, or issue list filtered to them — at most once per
+  viewer, person, surface and UTC day. It reads "viewed Priya Sharma's
+  timesheet for the week of 21 Dec 2026" and links to the timesheet, the
+  person's time report or their issues (a Workload drill-in links to the
+  person).
 - BR-3: Sensitive admin actions are themselves audited: organization settings
   changes (`ORG_SETTINGS_CHANGED`) and feature-flag changes
   (`FEATURE_FLAG_CHANGED`), each with before/after (ADR-0022 §2).

@@ -79,6 +79,28 @@ export const SavedViewRepository = {
     });
   },
 
+  /**
+   * Active projects one person — or the direct members of one team — works
+   * in: a project membership, or live work assigned to them there (BR-2a).
+   * Assigned work counts on its own because Workload counts it on its own: an
+   * issue still assigned to someone who has left the project is still theirs.
+   */
+  projectIdsWorkedIn(organizationId: string, who: { userId: string } | { teamId: string }) {
+    const person = "userId" in who ? { id: who.userId } : { teamMemberships: { some: { teamId: who.teamId } } };
+    return prisma.project.findMany({
+      where: {
+        organizationId,
+        status: "ACTIVE",
+        deletedAt: null,
+        OR: [
+          { members: { some: { deletedAt: null, user: person } } },
+          { issues: { some: { deletedAt: null, assignee: person } } },
+        ],
+      },
+      select: { id: true },
+    });
+  },
+
   /** Every active project in the org — the org-admin path (BR-2). */
   allProjectIds(organizationId: string) {
     return prisma.project.findMany({
@@ -161,10 +183,12 @@ export const SavedViewRepository = {
 
   /**
    * People the Assignee picker may offer (22_saved_views BR-18): active
-   * members of the given projects, or, for an org admin, everyone active in
-   * the org. Bounded by the organisation's size.
+   * members of the given projects plus `alsoUserIds` (the people a manager
+   * manages), or, for an org admin, everyone active in the org. Bounded by
+   * the organisation's size.
    */
-  assigneeOptions(organizationId: string, projectIds: string[] | "ALL") {
+  assigneeOptions(organizationId: string, projectIds: string[] | "ALL", alsoUserIds: string[] = []) {
+    const inProjects = { projectMemberships: { some: { projectId: { in: projectIds === "ALL" ? [] : projectIds }, deletedAt: null } } };
     return prisma.user.findMany({
       where: {
         organizationId,
@@ -172,11 +196,9 @@ export const SavedViewRepository = {
         deletedAt: null,
         ...(projectIds === "ALL"
           ? {}
-          : {
-              projectMemberships: {
-                some: { projectId: { in: projectIds }, deletedAt: null },
-              },
-            }),
+          : alsoUserIds.length
+            ? { OR: [inProjects, { id: { in: alsoUserIds } }] }
+            : inProjects),
       },
       select: { id: true, name: true, avatarUrl: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],

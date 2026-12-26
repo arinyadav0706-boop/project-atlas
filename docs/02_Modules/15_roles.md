@@ -28,6 +28,15 @@ assigned through the modules that own them.
   membership *fact*, and never crosses tenants (F-1).
   *History: the original 2026-07-12 rule ("admins hold no implicit project
   powers") was reversed by ADR-0024 on 2026-07-23.*
+- **BR-2a (the third axis: people visibility — ADR-0032, ADR-0096):** who may
+  see another person's work is a management relationship, not a role: their
+  manager up the nested-team chain, or a holder of the surface's org-wide
+  capability (`MANAGE_TEAMS` for Workload, Home's team panels and the issue
+  list's person filter; `VIEW_TIME_REPORTS` for time). It lives in exactly one
+  place — `PeopleVisibility` (`src/features/authorization/services/
+  people-visibility.service.ts`) — is read-only, never crosses tenants, and
+  person-level reads through it are audited `MANAGEMENT_VIEW`. ADR-0096 §2 is
+  the access matrix.
 - **BR-3 (enforced in the service layer, always):** every service method that
   mutates data resolves the caller's **effective** role and gates on it before
   proceeding — this is the enforcement reference, not aspirational documentation

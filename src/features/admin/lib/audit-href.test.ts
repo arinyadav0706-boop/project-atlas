@@ -36,6 +36,18 @@ describe("auditEntityHref", () => {
     expect(auditEntityHref(row("Timesheet", "ts1"), r)).toBe("/timesheets?timesheet=ts1");
   });
 
+  it("links a management read to what was opened (ADR-0096 §4)", () => {
+    const r = refs();
+    const view = (after: Record<string, unknown>) => auditEntityHref(row("User", "u1", { after }), r);
+    expect(view({ surface: "TIMESHEET", timesheetId: "ts1" })).toBe("/timesheets?timesheet=ts1");
+    expect(view({ surface: "TIME_REPORT" })).toBe("/timesheets/reports?scope=person&userId=u1");
+    expect(view({ surface: "ISSUES" })).toBe("/issues?assigneeId=u1");
+    // The drill-in opens inside a team the row doesn't name: the person, then.
+    expect(view({ surface: "WORKLOAD" })).toBe("/admin/users?q=Diya+Nair");
+    // A removed person has nowhere to go, whatever was opened.
+    expect(auditEntityHref(row("User", "gone", { after: { surface: "ISSUES" } }), r)).toBeNull();
+  });
+
   it("gives no link for anything the batched read didn't find (deleted, or not an id)", () => {
     const r = refs();
     expect(auditEntityHref(row("Issue", "gone"), r)).toBeNull();

@@ -117,6 +117,11 @@ export const AuditLogService = {
     if (inputs.length > 0) await AuditLogRepository.createMany(inputs.map(withIssue));
   },
 
+  /** Has this actor already recorded this about this entity since `since`? (ADR-0096 §4) */
+  existsSince(q: Parameters<typeof AuditLogRepository.existsSince>[0]): Promise<boolean> {
+    return AuditLogRepository.existsSince(q);
+  },
+
   // The read path (13_admin.md BR-2, VIEW_AUDIT_LOG). Org-scoped (F-1),
   // filterable, paginated — never loads the whole trail at once.
   async list(actor: Actor, query: AuditLogQuery): Promise<AuditLogPageDto> {

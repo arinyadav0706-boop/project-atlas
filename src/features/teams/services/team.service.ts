@@ -4,6 +4,7 @@ import { AdminCapability, requireCapability } from "@/features/admin/authz/capab
 import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { TeamRepository } from "@/features/teams/repositories/team.repository";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import type {
   AssignableUserDto,
   MyTeamDto,
@@ -19,27 +20,6 @@ import type {
 // the MANAGE_TEAMS capability; hierarchy integrity + tenant scope enforced here.
 
 type HierRow = { id: string; parentTeamId: string | null; managerId: string | null };
-
-// Team ids reachable downward from `roots` following parentTeamId (inclusive).
-function descendants(roots: string[], rows: HierRow[]): Set<string> {
-  const childrenOf = new Map<string, string[]>();
-  for (const r of rows) {
-    if (r.parentTeamId) {
-      const arr = childrenOf.get(r.parentTeamId) ?? [];
-      arr.push(r.id);
-      childrenOf.set(r.parentTeamId, arr);
-    }
-  }
-  const out = new Set<string>();
-  const queue = [...roots];
-  while (queue.length) {
-    const id = queue.shift()!;
-    if (out.has(id)) continue;
-    out.add(id);
-    for (const child of childrenOf.get(id) ?? []) queue.push(child);
-  }
-  return out;
-}
 
 // Would setting team `teamId`'s parent to `parentId` create a cycle? True if
 // teamId is an ancestor-or-self of parentId (walking parentId upward).
@@ -236,65 +216,11 @@ export const TeamService = {
     });
   },
 
-  // The teams the actor manages: those they manage directly plus every
-  // descendant (ADR-0032). Org-scoped (F-1); O(teams). Workload (module 21)
-  // uses this as its team scope, so the hierarchy rule lives in one place.
-  async getManagedTeamIds(actor: Actor): Promise<string[]> {
-    const rows = await TeamRepository.hierarchyRows(actor.organizationId);
-    const roots = rows.filter((r) => r.managerId === actor.userId).map((r) => r.id);
-    if (roots.length === 0) return [];
-    return [...descendants(roots, rows)];
-  },
-
-  /**
-   * The team picker of the Team timesheets page (38_timesheet_approvals
-   * BR-15): every team for an org-wide viewer, otherwise the teams the actor
-   * manages and their descendants. Name order.
-   */
-  async timeScopeTeams(
-    actor: Actor,
-    everyone: boolean,
-  ): Promise<{ id: string; name: string; parentId: string | null }[]> {
-    const rows = await TeamRepository.hierarchyRows(actor.organizationId);
-    let keep: Set<string> | null = null;
-    if (!everyone) {
-      const roots = rows.filter((r) => r.managerId === actor.userId).map((r) => r.id);
-      keep = descendants(roots, rows);
-    }
-    return rows
-      .filter((r) => !keep || keep.has(r.id))
-      .map((r) => ({ id: r.id, name: r.name, parentId: r.parentTeamId }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  },
-
-  /**
-   * Members of a team and every team below it (a team includes its
-   * descendants, BR-15). Null when the team is not in the actor's org.
-   */
-  async memberIdsOfTeamTree(actor: Actor, teamId: string): Promise<Set<string> | null> {
-    const rows = await TeamRepository.hierarchyRows(actor.organizationId);
-    if (!rows.some((r) => r.id === teamId)) return null;
-    const teamIds = [...descendants([teamId], rows)];
-    const memberships = await TeamRepository.membershipsByTeamIds(teamIds);
-    return new Set(memberships.map((m) => m.userId));
-  },
-
   /** The team each person is in, for rows that name it (approvals inbox). */
   async teamNamesOf(userIds: string[]): Promise<Map<string, string>> {
     if (userIds.length === 0) return new Map();
     const rows = await TeamRepository.teamNamesByUserIds(userIds);
     return new Map(rows.map((r) => [r.userId, r.team.name]));
-  },
-
-  // Manager visibility (ADR-0032): the set of user ids the actor manages —
-  // members of every team they manage plus all descendant teams, plus the actor.
-  async getManagedUserIds(actor: Actor): Promise<Set<string>> {
-    const managedTeamIds = await this.getManagedTeamIds(actor);
-    const result = new Set<string>([actor.userId]);
-    if (managedTeamIds.length === 0) return result;
-    const memberships = await TeamRepository.membershipsByTeamIds(managedTeamIds);
-    for (const m of memberships) result.add(m.userId);
-    return result;
   },
 
   // The "My Team" view: the actor's reports (managed users excluding themselves)
@@ -303,8 +229,8 @@ export const TeamService = {
     // Asked of the teams, not of the people in them: a manager of a team nobody
     // has joined yet still manages it, and the nav already says so.
     if (!(await this.managesAnyTeam(actor))) return { manages: false, reports: [] };
-    const managed = await this.getManagedUserIds(actor);
-    managed.delete(actor.userId);
+    // The people-visibility rule decides who is a report (ADR-0096).
+    const managed = await PeopleVisibility.reports(actor);
     if (managed.size === 0) return { manages: true, reports: [] };
     const rows = await TeamRepository.reportsByUserIds([...managed]);
     return {

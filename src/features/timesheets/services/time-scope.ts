@@ -1,10 +1,10 @@
-import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
-import { TeamService } from "@/features/teams/services/team.service";
+import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import type { Actor } from "@/shared/types/actor";
 
 /**
  * Who sees whose time (ADR-0083 §2, 38_timesheet_approvals BR-1): one rule for
- * every timesheet read beyond your own week.
+ * every timesheet read beyond your own week — the people-visibility rule
+ * (ADR-0096) with VIEW_TIME_REPORTS as its org-wide capability.
  *
  * - `orgWide`: a holder of VIEW_TIME_REPORTS — every org admin, and members
  *   granted it — sees everyone in the organization.
@@ -21,11 +21,8 @@ export interface TimeScope {
 }
 
 export async function timeScope(actor: Actor): Promise<TimeScope> {
-  const orgWide = hasCapability(actor, AdminCapability.VIEW_TIME_REPORTS);
-  if (orgWide) return { orgWide, managed: new Set() };
-  const managed = await TeamService.getManagedUserIds(actor);
-  managed.delete(actor.userId);
-  return { orgWide, managed };
+  const scope = await PeopleVisibility.scope(actor, OrgWide.TIME);
+  return { orgWide: scope.orgWide, managed: scope.reports };
 }
 
 /** Whether the scope covers someone else's whole week (not via a slot). */

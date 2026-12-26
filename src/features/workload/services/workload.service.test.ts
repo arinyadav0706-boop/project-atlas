@@ -7,25 +7,35 @@ vi.mock("@/features/workload/repositories/workload.repository", () => ({
     teamsWithCounts: vi.fn(),
     findTeam: vi.fn(),
     teamMembers: vi.fn(),
-    memberUserIdsByTeams: vi.fn(),
-    userInOrg: vi.fn(),
     openIssuesForUsers: vi.fn(),
     loggedByIssue: vi.fn(),
     openIssuesForUserDetailed: vi.fn(),
     openEstimatesForUser: vi.fn(),
   },
 }));
-vi.mock("@/features/teams/services/team.service", () => ({
-  TeamService: { getManagedTeamIds: vi.fn() },
+// The real people-visibility rule runs (ADR-0096); only its reads are faked.
+vi.mock("@/features/authorization/repositories/people-visibility.repository", () => ({
+  PeopleVisibilityRepository: { hierarchyRows: vi.fn(), memberIdsOfTeams: vi.fn(), userInOrg: vi.fn() },
+}));
+vi.mock("@/features/authorization/services/management-view-audit.service", () => ({
+  ManagementViewAudit: { record: vi.fn() },
 }));
 
 import { WorkloadRepository } from "@/features/workload/repositories/workload.repository";
-import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibilityRepository } from "@/features/authorization/repositories/people-visibility.repository";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { WorkloadService } from "./workload.service";
 import { NotFoundError } from "@/shared/lib/errors";
 
 const repo = vi.mocked(WorkloadRepository);
-const teams = vi.mocked(TeamService);
+const vis = vi.mocked(PeopleVisibilityRepository);
+const audit = vi.mocked(ManagementViewAudit);
+
+// The teams mgr-1 manages, as hierarchy rows the rule walks.
+const managesTeams = (...ids: string[]) =>
+  vis.hierarchyRows.mockResolvedValue(
+    ids.map((id) => ({ id, name: id, parentTeamId: null, managerId: "mgr-1" })) as never,
+  );
 
 const admin: Actor = { userId: "admin-1", orgRole: "ADMIN", organizationId: "org-1" };
 const manager: Actor = { userId: "mgr-1", orgRole: "MEMBER", organizationId: "org-1" };
@@ -49,12 +59,14 @@ beforeEach(() => {
   repo.teamMembers.mockResolvedValue([] as never);
   repo.openIssuesForUsers.mockResolvedValue([] as never);
   repo.loggedByIssue.mockResolvedValue([] as never);
-  teams.getManagedTeamIds.mockResolvedValue(["t1"]);
+  managesTeams("t1");
+  vis.memberIdsOfTeams.mockResolvedValue([] as never);
+  vis.userInOrg.mockResolvedValue({ id: "u1" } as never);
 });
 
 describe("scope (BR-8)", () => {
   it("gives a non-manager, non-admin an empty scope rather than an error", async () => {
-    teams.getManagedTeamIds.mockResolvedValue([]);
+    managesTeams();
     const res = await WorkloadService.getWorkload(member);
     expect(res.teams).toEqual([]);
     expect(res.rows).toEqual([]);
@@ -63,7 +75,7 @@ describe("scope (BR-8)", () => {
   });
 
   it("scopes a manager to the teams they manage", async () => {
-    teams.getManagedTeamIds.mockResolvedValue(["t1", "t2"]);
+    managesTeams("t1", "t2");
     await WorkloadService.getWorkload(manager);
     expect(repo.teamsWithCounts).toHaveBeenCalledWith("org-1", ["t1", "t2"]);
   });
@@ -71,7 +83,7 @@ describe("scope (BR-8)", () => {
   it("gives an org admin every team in the org (no team filter)", async () => {
     await WorkloadService.getWorkload(admin);
     expect(repo.teamsWithCounts).toHaveBeenCalledWith("org-1", undefined);
-    expect(teams.getManagedTeamIds).not.toHaveBeenCalled();
+    expect(vis.hierarchyRows).not.toHaveBeenCalled();
   });
 
   it("404s a team outside the caller's scope (BR-9)", async () => {
@@ -319,34 +331,46 @@ describe("the organization's working week drives the bands (ADR-0034 amendment)"
 
 describe("drill-in scope (BR-11)", () => {
   beforeEach(() => {
-    repo.userInOrg.mockResolvedValue({ id: "u1" } as never);
-    repo.memberUserIdsByTeams.mockResolvedValue([{ userId: "u1" }] as never);
+    vis.userInOrg.mockResolvedValue({ id: "u1" } as never);
+    vis.memberIdsOfTeams.mockResolvedValue([{ userId: "u1" }] as never);
     repo.openEstimatesForUser.mockResolvedValue([] as never);
     repo.openIssuesForUserDetailed.mockResolvedValue([] as never);
   });
 
-  it("allows a manager to see a person inside their scope", async () => {
+  it("allows a manager to see a person inside their scope, and audits it (ADR-0096 §4)", async () => {
     await expect(WorkloadService.getUserIssues(manager, "u1")).resolves.toEqual([]);
+    expect(audit.record).toHaveBeenCalledWith(manager, "u1", "WORKLOAD");
+  });
+
+  it("lets a manager see a person in a team below theirs (ADR-0032)", async () => {
+    vis.hierarchyRows.mockResolvedValue([
+      { id: "t1", name: "Eng", parentTeamId: null, managerId: "mgr-1" },
+      { id: "t2", name: "Payments", parentTeamId: "t1", managerId: "other" },
+    ] as never);
+    vis.memberIdsOfTeams.mockResolvedValue([{ userId: "u1" }] as never);
+    await expect(WorkloadService.getUserIssues(manager, "u1")).resolves.toEqual([]);
+    expect(vis.memberIdsOfTeams).toHaveBeenCalledWith(["t1", "t2"]);
   });
 
   it("404s a person outside the manager's scope", async () => {
-    repo.memberUserIdsByTeams.mockResolvedValue([{ userId: "someone-else" }] as never);
+    vis.memberIdsOfTeams.mockResolvedValue([{ userId: "someone-else" }] as never);
     await expect(WorkloadService.getUserIssues(manager, "u1")).rejects.toBeInstanceOf(
       NotFoundError,
     );
+    expect(audit.record).not.toHaveBeenCalled();
   });
 
   it("404s a person in another organization even for an admin (F-1)", async () => {
-    repo.userInOrg.mockResolvedValue(null as never);
+    vis.userInOrg.mockResolvedValue(null as never);
     await expect(WorkloadService.getUserIssues(admin, "outsider")).rejects.toBeInstanceOf(
       NotFoundError,
     );
   });
 
   it("lets anyone see their own work without a team", async () => {
-    teams.getManagedTeamIds.mockResolvedValue([]);
+    managesTeams();
     await expect(WorkloadService.getUserIssues(member, member.userId)).resolves.toEqual([]);
-    expect(repo.userInOrg).not.toHaveBeenCalled();
+    expect(vis.userInOrg).not.toHaveBeenCalled();
   });
 
   it("orders issues by remaining effort, most first", async () => {
@@ -596,7 +620,7 @@ describe("getMyQueue (Home, 02_home.md BR-17)", () => {
       { id: "i3", estimateMinutes: null },
     ] as never);
     repo.loggedByIssue.mockResolvedValue([{ issueId: "i2", _sum: { minutes: 10 * 60 } }] as never);
-    teams.getManagedTeamIds.mockResolvedValue([]);
+    managesTeams();
 
     const q = await WorkloadService.getMyQueue(member);
     expect(q).toMatchObject({

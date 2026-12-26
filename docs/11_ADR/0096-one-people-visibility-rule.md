@@ -1,0 +1,167 @@
+# ADR-0096: One people-visibility rule, audited management reads, and a My team link that counts what Workload counts
+
+**Status:** Accepted
+**Date:** 2026-12-27
+**Deciders:** Founding CTO
+**Relates to:** ADR-0032 (manager visibility; this ADR carries out what it
+promised), ADR-0024 (permission engine), ADR-0083 §2 (time scope), ADR-0040 §1
+(saved-view scope), ADR-0073 §1 (team filter). Amends `20_teams` BR-5,
+`21_workload` BR-8/BR-11, `02_home` BR-22, `22_saved_views` BR-2/BR-14a/BR-18,
+`36_time_reports` BR-11, `38_timesheet_approvals` BR-1, `13_admin` BR-2.
+
+## Context
+
+V2 §1 and §5 and ADR-0032 say the management-visibility predicate — who may
+see a person's work — lives in **one place**, the permission engine, and that
+management reads are **audited**. An audit on 2026-12-26 found neither:
+
+1. **No predicate.** `permission.ts` had no `canViewUserWork`. The nested-team
+   walk lived in `TeamService` (`getManagedTeamIds`, `getManagedUserIds`,
+   `timeScopeTeams`, `memberIdsOfTeamTree`), and each surface wired its own
+   "who sees the whole org": Workload asked `MANAGE_TEAMS`, Timesheets asked
+   `VIEW_TIME_REPORTS` (`time-scope.ts`), Home asked `MANAGE_TEAMS` beside its
+   own `getManagedUserIds` calls.
+2. **Not audited.** No management read wrote anything.
+3. **The My team link undercounted.** My team links a report's name to
+   `/issues?assigneeId=<report>&openOnly=true`, but the issue list's scope was
+   the viewer's project memberships only. A manager who is not on project Z
+   saw 0 of the report's issues there while Workload counted 2. Workload's
+   "View unestimated" link (`?teamId=`) had the same gap.
+
+## Decision
+
+### §1 One rule, in the authorization feature
+
+`src/features/authorization/services/people-visibility.service.ts`
+(`PeopleVisibility`) is the only place the rule is computed:
+
+- **Self:** everyone sees their own work.
+- **Management chain:** a manager sees the members of every team they manage
+  and of every team below those (`parentTeamId`, walked in memory —
+  `authorization/lib/team-tree.ts`, ADR-0032's computation unchanged). Never
+  themselves as a "report".
+- **Org-wide:** a holder of the **surface's** org-wide capability sees everyone
+  in the organization.
+- **Never across organizations (F-1):** `canViewUserWork` org-checks the target
+  first, so a cross-tenant id reads as missing, admin or not.
+- **Read-only.** Nothing here grants an edit.
+
+API: `scope(actor, orgWide)` → `{ orgWide, teamIds, reports }`;
+`canViewUserWork(actor, userId, orgWide)`; `reports(actor)` (the chain alone);
+`teamsInScope(actor, orgWide)` and `memberIdsOfTeamTree(actor, teamId)` for
+the timesheet team pickers. Its reads are its own repository
+(`people-visibility.repository.ts`), the way Workload's repository already
+reads the team tables — going through `TeamService` would make `TeamService`
+(My team) and the rule depend on each other. `TeamService` keeps team
+administration, `managesAnyTeam` (the nav gate) and My team, which now asks
+the rule for its reports.
+
+### §2 Each surface keeps its own org-wide capability — passed, never inferred
+
+`OrgWide.WORK = MANAGE_TEAMS` and `OrgWide.TIME = VIEW_TIME_REPORTS`, or `null`
+for a surface only managers get. This preserves today's access exactly: nobody
+gains or loses anything by this change except where §3 says so.
+
+**The access matrix** (who sees *another* person's work; everyone sees their own):
+
+| Surface | Manager chain | Org-wide | Approver | Audited (§4) |
+|---|---|---|---|---|
+| Workload — team list, grid, project balance | teams they manage + descendants | `MANAGE_TEAMS` (org admins) → every team | — | no (roll-up) |
+| Workload — person drill-in | yes | `MANAGE_TEAMS` | — | **yes** `WORKLOAD` |
+| Home — Completed by assignee | reports' bars (+ own) | `MANAGE_TEAMS` → every bar | — | no (roll-up) |
+| Home — Team timesheets | reports | none — managers only (02_home BR-24) | — | no (roll-up) |
+| My team | reports | none — managers only | — | no (a list of names) |
+| Issue list filtered to a person (22 BR-2a) | report's projects added | `MANAGE_TEAMS`† | — | **yes** `ISSUES` |
+| Issue list filtered to a team (22 BR-14a) | managed team's projects added | `MANAGE_TEAMS`† | — | no (roll-up) |
+| A person's timesheet week (view, history) | whole week, read-only | `VIEW_TIME_REPORTS` (admins + members granted it) | their slots' lines (38 BR-31) | **yes** `TIMESHEET`, when granted by the rule, not by a slot |
+| Team timesheets page | reports; picker = managed teams + descendants | `VIEW_TIME_REPORTS` → everyone, "No team" | — | no (roll-up) |
+| Time reports — team | managed teams (self excluded) | `VIEW_TIME_REPORTS` → any team | — | no (roll-up) |
+| Time reports — person | yes | `VIEW_TIME_REPORTS` | — | **yes** `TIME_REPORT` |
+| Time reports — everyone | no | `VIEW_TIME_REPORTS` | — | no (roll-up) |
+
+† An org admin's issue-list scope is already every active project (ADR-0024
+`elevate`, 22 BR-2), so the reach adds nothing for them and their filtered
+list is not a management read. `MANAGE_TEAMS` is not grantable today, so in
+practice the reach is the management chain.
+
+Deciding a timesheet (`requireDecider`, org admin or approver) and the
+approvals inbox are approval rules, not visibility, and stay in timesheets.
+
+### §3 The issue list's manager reach (22_saved_views BR-2a)
+
+BR-2 stays: the general cross-project list reads the viewer's project
+memberships (all active projects for an org admin). That is intended: it is a
+lens over "my projects", not a security boundary — 03_projects BR-7 already
+lets every employee read every active project — and widening everyone's
+unfiltered list to the whole organization would change what 500 people see by
+default for no request of theirs.
+
+One addition: when the filter names **a person the viewer may see by §1** (not
+themselves), or **a team in the viewer's managed scope**, the scope also
+includes every active project that person (or that team's direct members)
+works in — a live project membership, or live work assigned to them there.
+The assignee or team term still narrows the rows to that work, so nothing
+else in those projects enters the list; `projectIds` still narrows. The view
+panel's counts use the same reach, so a count matches the rows it opens. The
+Assignee picker also offers the viewer's reports (BR-18), so the chip reads
+"Assignee: Ananya Reddy" rather than "One person".
+
+Result: `/issues?assigneeId=<report>&openOnly=true` from My team, and
+`/issues?teamId=<team>…` from Workload, count what Workload counts. The list
+reads active projects only; Workload is dropping archived projects from load
+(the 2026-12-26 metric decision, 12_Metrics) — until that lands, open work in
+an archived project is counted by Workload and not listed.
+
+### §4 Management reads are audited, once a day
+
+A person-level open of someone else's work granted by §1 writes
+`MANAGEMENT_VIEW` (`ManagementViewAudit.record`): `entityType "User"`,
+`entityId` = the person, `afterData.surface` ∈ `WORKLOAD | TIMESHEET |
+TIME_REPORT | ISSUES` (a timesheet adds `timesheetId`, `periodStart`).
+
+- **Which reads:** the rows marked "yes" in §2. Roll-ups (team lists, grids,
+  totals) are not audited: they are aggregates, and one row per team member
+  per page load would bury the log. A timesheet week opened through an
+  approval slot is not audited either: that is the approval itself, already on
+  the trail.
+- **Dedupe:** at most one row per viewer, person, surface and **UTC day** —
+  checked against the log itself (`AuditLogService.existsSince`, served by the
+  `(entityType, entityId, createdAt)` index), so it holds across server
+  instances. UTC rather than the org's zone because the day only bounds the
+  rate; each row keeps its own timestamp. Two simultaneous first opens can
+  both write; a rare duplicate is cheaper than a lock on every read. Viewing a
+  second week of the same person's timesheet that day writes nothing new.
+- **Fail closed:** the write is awaited; a read the trail cannot record fails,
+  the same posture as `TIME_EXPORTED`.
+- **Readable:** Admin → Audit log lists it as "Someone's work viewed" and
+  reads "viewed Priya Sharma's timesheet for the week of 21 Dec 2026"; the row
+  links to the timesheet, the person's time report or their issues (the
+  Workload drill-in opens inside a team the row doesn't name, so it links to
+  the person).
+
+No schema change: the rows use the existing `audit_logs` table and index.
+
+## Alternatives Considered
+
+| Option | Rejected because |
+|---|---|
+| Keep the walk in `TeamService`, add a thin predicate in `permission.ts` that takes a precomputed managed set (ADR-0032's sketch) | Every caller would still fetch the set its own way — the drift this ADR exists to end. |
+| One org-wide capability for every surface | `VIEW_TIME_REPORTS` is granted to people (e.g. HR) who should see hours, not everyone's issue queue; merging would widen or narrow someone. |
+| Widen the general issue list to every active project (BR-7) | Changes every employee's default list; not asked for. The manager case is fixed without it. |
+| Give managers project VIEWER on their reports' projects | Rejected in ADR-0032: leaks whole projects, explodes membership rows. |
+| Audit every management read, no dedupe | A manager paging a report's issues writes a row per page; the log becomes noise. |
+| An in-process "already logged today" cache | Wrong across instances and restarts; the indexed lookup is cheap. |
+
+## Consequences
+
+- **Positive:** one rule and one walk; each surface states its org-wide
+  capability in one word; the matrix above is the whole truth, and
+  `people-visibility.service.test.ts` pins each of its axes (self, chain at
+  depth, org-wide per capability, manager-only, other organization). My team's and Workload's
+  links agree with Workload. Management reads are on the trail.
+- **Negative / trade-offs accepted:** a person-filtered issue list costs one
+  more indexed project query for managers. Roll-up reads are not audited
+  (RBAC-10). Dashboards and dependency pickers still compute their own
+  membership scope without the manager reach (RBAC-11). Dedupe granularity is
+  per surface, not per week (RBAC-12).
+- **Follow-up:** RBAC-10, RBAC-11, RBAC-12 in the backlog.

@@ -37,8 +37,12 @@ vi.mock("@/features/reports/services/report.service", () => ({
   ReportService: { sprintReplay: vi.fn(), previousSprintId: vi.fn() },
 }));
 vi.mock("@/features/teams/services/team.service", () => ({
-  TeamService: { managesAnyTeam: vi.fn(), getManagedUserIds: vi.fn() },
+  TeamService: { managesAnyTeam: vi.fn() },
+}));vi.mock("@/features/authorization/services/people-visibility.service", async (orig) => ({
+  ...(await orig<typeof import("@/features/authorization/services/people-visibility.service")>()),
+  PeopleVisibility: { scope: vi.fn(), reports: vi.fn() },
 }));
+
 vi.mock("@/features/timesheets/services/timesheet.service", () => ({
   TimesheetService: { teamPeriod: vi.fn(), currentPeriodStart: vi.fn(), getWeek: vi.fn() },
 }));
@@ -52,6 +56,7 @@ import { FavoriteRepository } from "@/features/home/repositories/favorite.reposi
 import { AttentionComposer } from "@/features/home/services/attention";
 import { ReportService } from "@/features/reports/services/report.service";
 import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { HomeService } from "./home.service";
 
@@ -61,6 +66,7 @@ const favorite = vi.mocked(FavoriteRepository);
 const attention = vi.mocked(AttentionComposer);
 const reports = vi.mocked(ReportService);
 const teams = vi.mocked(TeamService);
+const visibility = vi.mocked(PeopleVisibility);
 const timesheets = vi.mocked(TimesheetService);
 
 const actor: Actor = { userId: "u1", orgRole: "MEMBER", organizationId: "org-1" };
@@ -232,7 +238,7 @@ describe("team panels are built only for those allowed (BR-22)", () => {
 
   it("shows a manager only the people they manage, with the whole sprint's total", async () => {
     teams.managesAnyTeam.mockResolvedValue(true);
-    teams.getManagedUserIds.mockResolvedValue(new Set(["u1", "managed"]));
+    visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(["t1"]), reports: new Set(["managed"]) });
     reports.sprintReplay.mockResolvedValue(replay);
     home.usersByIds.mockImplementation(((ids: string[]) =>
       Promise.resolve(ids.map((id) => ({ id, name: id, avatarUrl: null })))) as never);

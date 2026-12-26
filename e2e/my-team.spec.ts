@@ -66,6 +66,21 @@ test("a manager sees their reports with email and team, and can search them", as
   await expect(main.getByText(/No team members match/)).toBeVisible();
 });
 
+// ADR-0096 §3: a report's name opens their open work across every project
+// they work in, named in the filter rather than "One person".
+test("a report's name opens their open work, filtered to them by name", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  await makeManagedTeam(page);
+
+  await signInAs(page, DEMO_USERS.lead);
+  await page.goto("/my-team");
+  const main = page.locator("#main");
+  await main.getByRole("link", { name: "Ananya Reddy" }).click();
+  await expect(page).toHaveURL(/\/issues\?assigneeId=[^&]+&openOnly=true/, { timeout: 15000 });
+  await expect(page.locator("#main").getByText(/Ananya Reddy/).first()).toBeVisible();
+  await expect(page.locator("#main").getByText("One person")).toHaveCount(0);
+});
+
 test("someone who manages no team is told so", async ({ page }) => {
   await signInAs(page, DEMO_USERS.member);
   await page.goto("/my-team");

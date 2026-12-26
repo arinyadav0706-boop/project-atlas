@@ -276,8 +276,10 @@ never by adding a box.
   stay reserved. No "Dismiss all" (UI-31).
 - **BR-22 (Team panels follow Workload BR-8, server-side):** a *team manager*
   manages at least one team, directly or through a parent team
-  (`managesAnyTeam`, ADR-0032) and sees the people `getManagedUserIds`
-  returns; an *org admin* here holds `MANAGE_TEAMS` and sees everyone.
+  (`managesAnyTeam`, ADR-0032) and sees the people the people-visibility rule
+  returns (`PeopleVisibility`, ADR-0096); an *org admin* here holds
+  `MANAGE_TEAMS` — the rule's org-wide capability for this panel, as for
+  Workload — and sees everyone.
   Completed by assignee is built for both; Team timesheets for team managers
   only. For anyone else the service never computes the panel and the response
   has no field for it. A saved layout (9b) is filtered by the same check.

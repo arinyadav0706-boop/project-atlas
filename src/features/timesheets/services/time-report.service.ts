@@ -1,6 +1,8 @@
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import {
   TimeReportRepository,
   type GroupRow,
@@ -95,7 +97,7 @@ async function resolveScope(
 ): Promise<ResolvedScope> {
   const scope = await timeScope(actor);
   const canSeeOthers = !scopeIsEmpty(scope);
-  const teams = canSeeOthers ? await TeamService.timeScopeTeams(actor, scope.orgWide) : [];
+  const teams = canSeeOthers ? await PeopleVisibility.teamsInScope(actor, scope.orgWide) : [];
   const ids = new Set(teams.map((t) => t.id));
   const roots = teams.filter((t) => !t.parentId || !ids.has(t.parentId));
 
@@ -111,7 +113,7 @@ async function resolveScope(
   if (kind === "team") {
     const team = teams.find((t) => t.id === (q.teamId ?? roots[0]?.id));
     if (!team) throw new NotFoundError("Team not found.");
-    const members = (await TeamService.memberIdsOfTeamTree(actor, team.id)) ?? new Set<string>();
+    const members = (await PeopleVisibility.memberIdsOfTeamTree(actor, team.id)) ?? new Set<string>();
     // Team scopes never include the viewer (ADR-0083 §2).
     const userIds = [...members].filter((id) => id !== actor.userId && (scope.orgWide || scope.managed.has(id)));
     return { ...base, label: teamLabel(team, teams), userIds, teamId: team.id };
@@ -120,6 +122,9 @@ async function resolveScope(
   if (userId !== actor.userId && !scopeCovers(scope, userId)) throw new NotFoundError("Person not found.");
   const person = await TimeReportRepository.userInOrg(actor.organizationId, userId);
   if (!person) throw new NotFoundError("Person not found.");
+  // One person's time is a management read (ADR-0096 §4); a team or everyone
+  // is a roll-up and is not. Self writes nothing.
+  await ManagementViewAudit.record(actor, userId, "TIME_REPORT");
   return { ...base, label: person.name, userIds: [userId], userId };
 }
 

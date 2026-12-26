@@ -77,6 +77,25 @@ function list(words: string[]): string {
   return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
+/** What a management read opened (ADR-0096 §4), by the row's `surface`. */
+const MANAGEMENT_SURFACE: Record<string, string> = {
+  WORKLOAD: "workload",
+  TIMESHEET: "timesheet",
+  TIME_REPORT: "time report",
+  ISSUES: "issues",
+};
+
+/** "2026-12-21" → "21 Dec 2026"; anything else as stored. */
+function isoDay(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 const t = (text: string): AuditSummaryPart => ({ text });
 const code = (text: string): AuditSummaryPart => ({ text, mono: true });
 
@@ -248,6 +267,11 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
       return summary([t(`gave ${named("a removed user")} access to time reports`)]);
     case "CAPABILITY_REVOKED":
       return summary([t(`removed ${named("a removed user")}'s access to time reports`)]);
+    case "MANAGEMENT_VIEW": {
+      const what = MANAGEMENT_SURFACE[str(after.surface) ?? ""] ?? "work";
+      const week = str(after.periodStart);
+      return summary([t(`viewed ${named("a removed user")}'s ${what}${week ? ` for the week of ${isoDay(week)}` : ""}`)]);
+    }
     case "SIGNIN_RATE_LIMITED":
       return summary([t(`slowed down repeated sign-ins for ${row.entityId}`)]);
     case "SIGNIN_REJECTED_DOMAIN":

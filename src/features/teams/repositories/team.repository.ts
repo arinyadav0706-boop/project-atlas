@@ -99,13 +99,6 @@ export const TeamRepository = {
     ]);
   },
 
-  membershipsByTeamIds(teamIds: string[]) {
-    return prisma.teamMembership.findMany({
-      where: { teamId: { in: teamIds } },
-      select: { userId: true },
-    });
-  },
-
   // Add a user to a team; because a user has at most one team (unique userId),
   // this MOVES them if already teamed (upsert on userId).
   addMember(teamId: string, userId: string, actorId: string) {
