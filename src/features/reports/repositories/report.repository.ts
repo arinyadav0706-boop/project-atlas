@@ -1,6 +1,5 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
-import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import type { IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
@@ -209,55 +208,5 @@ export const ReportRepository = {
       select: { entityId: true, beforeData: true, afterData: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     });
-  },
-
-  // Cycle time (BR-3): the ISSUE_STATUS_CHANGED transitions for issues that
-  // reached DONE within the window. Audit logs aren't project-scoped, so we
-  // first resolve the project's issue ids, then read their transition history
-  // (the IN_PROGRESS entry may pre-date the window, so full history is needed).
-  async cycleTimeTransitions(projectId: string, since: Date) {
-    const issues = await prisma.issue.findMany({
-      where: { projectId, deletedAt: null },
-      select: { id: true },
-    });
-    const issueIds = issues.map((i) => i.id);
-    if (issueIds.length === 0) return [];
-
-    const doneRecent = await prisma.auditLog.findMany({
-      where: {
-        entityType: "Issue",
-        action: "ISSUE_STATUS_CHANGED",
-        entityId: { in: issueIds },
-        createdAt: { gte: since },
-        // Both row shapes. The second arm also matches a status merely NAMED
-        // "DONE", so statusCategoryOf has the last word below.
-        OR: [
-          { afterData: { path: ["category"], equals: "DONE" } },
-          { afterData: { path: ["status"], equals: "DONE" } },
-        ],
-      },
-      select: { entityId: true, afterData: true },
-    });
-    const doneIds = [
-      ...new Set(
-        doneRecent.filter((d) => statusCategoryOf(d.afterData) === "DONE").map((d) => d.entityId),
-      ),
-    ];
-    if (doneIds.length === 0) return [];
-
-    const logs = await prisma.auditLog.findMany({
-      where: {
-        entityType: "Issue",
-        action: "ISSUE_STATUS_CHANGED",
-        entityId: { in: doneIds },
-      },
-      select: { entityId: true, afterData: true, createdAt: true },
-      orderBy: { createdAt: "asc" },
-    });
-    return logs.map((l) => ({
-      entityId: l.entityId,
-      status: statusCategoryOf(l.afterData),
-      createdAt: l.createdAt,
-    }));
   },
 };

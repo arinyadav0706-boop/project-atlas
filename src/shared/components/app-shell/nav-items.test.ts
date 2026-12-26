@@ -4,7 +4,7 @@ import { isActivePath, navItems } from "./nav-items";
 const labels = (isOrgAdmin: boolean, managesTeam: boolean) =>
   navItems({ isOrgAdmin, managesTeam }).map((item) => item.label);
 
-const EVERYONE = ["Home", "Projects", "Issues", "Inbox", "Dashboards", "Timesheets"];
+const EVERYONE = ["Home", "Projects", "Issues", "Inbox", "Dashboards", "Delivery", "Timesheets"];
 
 describe("navItems", () => {
   it.each([

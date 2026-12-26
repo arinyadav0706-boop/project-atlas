@@ -63,3 +63,17 @@ export {
   type SankeyLink,
   type SankeyNode,
 } from "./options/sankey-layout";
+export {
+  throughputOption,
+  throughputSummary,
+  throughputAverage,
+  formatPerWeek,
+  type ThroughputWeek,
+} from "./options/throughput-option";
+export {
+  cycleTrendOption,
+  cycleTrendSummary,
+  formatDays,
+  CYCLE_LABELS_UP_TO,
+  type CycleTrendWeek,
+} from "./options/cycle-trend-option";

@@ -2,6 +2,9 @@ import { ReportRepository } from "@/features/reports/repositories/report.reposit
 import { buildBurndown, drawnPoints, type BurndownUnit } from "@/features/reports/lib/burndown";
 import { buildWorkFlow } from "@/features/reports/lib/work-flow";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
+import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
+import { cycleTimeOf } from "@/features/reports/lib/delivery";
+import { addDays, startOfDay, toDayString } from "@/shared/lib/day";
 import type {
   BurndownReasonCode,
   ReportCategory,
@@ -84,47 +87,32 @@ const statusBreakdown: ReportDefinition = {
 const cycleTime: ReportDefinition = {
   id: "cycle-time",
   name: "Cycle time",
-  description: "Average time from In Progress to Done for recently completed issues.",
+  description: "Time from first In Progress to the last move into Done, for issues finished recently.",
   category: "flow",
   chartType: "kpi",
+  // 12_Metrics §5 (ADR-0092): the sample is the issues Done now whose Resolved
+  // at falls on one of the last `windowDays` UTC days, today included — the
+  // same days as the list the card's ⋯ opens.
   async compute(projectId, params) {
     const windowDays = clampInt(params.windowDays, 30, 1, 365);
-    const since = new Date(Date.now() - windowDays * 86_400_000);
-    const logs = await ReportRepository.cycleTimeTransitions(projectId, since);
-
-    const firstInProgress = new Map<string, Date>();
-    const firstDone = new Map<string, Date>();
-    for (const log of logs) {
-      // logs are createdAt-ascending, so the first seen is the earliest.
-      if (log.status === "IN_PROGRESS" && !firstInProgress.has(log.entityId)) {
-        firstInProgress.set(log.entityId, log.createdAt);
-      }
-      if (log.status === "DONE" && !firstDone.has(log.entityId)) {
-        firstDone.set(log.entityId, log.createdAt);
-      }
-    }
-
-    const durationsMs: number[] = [];
-    for (const [entityId, done] of firstDone) {
-      const started = firstInProgress.get(entityId);
-      if (started && done.getTime() > started.getTime()) {
-        durationsMs.push(done.getTime() - started.getTime());
-      }
-    }
-    const sampleSize = durationsMs.length;
-    const days = (ms: number) => Math.round((ms / 86_400_000) * 10) / 10;
-    const averageDays =
-      sampleSize === 0 ? null : days(durationsMs.reduce((a, b) => a + b, 0) / sampleSize);
-    const sorted = [...durationsMs].sort((a, b) => a - b);
-    const mid = Math.floor(sampleSize / 2);
-    const medianDays =
-      sampleSize === 0
-        ? null
-        : days(sampleSize % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
-    // Every issue the repository returned reached Done in the window.
-    const doneCount = new Set(logs.map((l) => l.entityId)).size;
-
-    return envelope(cycleTime, { averageDays, medianDays, sampleSize, doneCount, windowDays });
+    const today = startOfDay(new Date());
+    const from = addDays(today, -(windowDays - 1));
+    const finished = await DeliveryRepository.finishedIssues(
+      { kind: "project", projectId },
+      from,
+      addDays(today, 1),
+    );
+    const stats = cycleTimeOf(finished);
+    return envelope(cycleTime, {
+      averageDays: stats.meanDays,
+      medianDays: stats.medianDays,
+      p85Days: stats.p85Days,
+      sampleSize: stats.sampleSize,
+      doneCount: stats.doneCount,
+      windowDays,
+      completedFrom: toDayString(from),
+      completedTo: toDayString(today),
+    });
   },
 };
 

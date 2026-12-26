@@ -50,6 +50,7 @@ graph TB
 | 10 | Attachments (panel section) | within Issue detail | `09_attachments.md` |
 | 11 | Notifications panel | top-bar dropdown + `/notifications` | `10_notifications.md` |
 | 12 | Reports | `/projects/:id/reports` | `11_reports.md` |
+| 12b | Delivery — throughput, cycle time and status rollup across every active project, for everyone; sidebar "Delivery" after Dashboards; `/reports` redirects here (ADR-0092) | `/reports/delivery` | `11_reports.md` BR-10 |
 | 13 | Global search results | top-bar overlay + `/search` | `12_search.md` |
 | 14 | Admin — org settings | `/admin` | `13_admin.md` |
 | 15 | Admin — user management | `/admin/users` | `14_user_management.md` |

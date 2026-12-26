@@ -29,6 +29,8 @@ export function navItems({ isOrgAdmin, managesTeam }: NavAccess): NavItem[] {
     { href: "/issues", label: "Issues", icon: "list_alt", activeIcon: "list_alt:fill=1,opsz=20" },
     { href: "/notifications", label: "Inbox", icon: "mail", activeIcon: "mail:fill=1,opsz=20" },
     { href: "/dashboards", label: "Dashboards", icon: "trending_up", activeIcon: "trending_up:fill=1,opsz=20" },
+    // Everyone, every active project (11_reports BR-10, ADR-0092).
+    { href: "/reports/delivery", label: "Delivery", icon: "bar_chart", activeIcon: "bar_chart" },
     { href: "/timesheets", label: "Timesheets", icon: "schedule", activeIcon: "schedule:fill=1,opsz=20" },
     // ADR-0032, and 21_workload.md BR-8.
     ...(managesTeam

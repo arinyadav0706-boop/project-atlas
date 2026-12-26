@@ -86,6 +86,7 @@ migration `20260715000000_perf_indexes`):
 | Per-entity activity timeline: `WHERE entityType,entityId ORDER BY createdAt` | `audit_logs(entityType, entityId, createdAt)` |
 | Org activity feed | `audit_logs(organizationId, createdAt)` |
 | Audit log filtered by actor (13_admin BR-2a) | `audit_logs(organizationId, actorId, createdAt)` (PERF-24) |
+| Finished in a window — Completed filter, cycle time, Delivery throughput: `WHERE projectId, resolvedAt ≥ … < …` | `issues(projectId, resolvedAt)` (ADR-0088). Delivery joins active projects first, so it is one range per project; each finished issue's start is one probe into `audit_logs(entityType, entityId, createdAt)` (ADR-0092, RP-24) |
 
 **Future:** a partial index `WHERE deletedAt IS NULL` on issues (Prisma's
 schema DSL can't express partial indexes, so add it as raw SQL in a
