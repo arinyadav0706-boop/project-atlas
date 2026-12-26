@@ -130,7 +130,11 @@ test("each My work row opens its own issue, and the tabs never open one", async 
 
   // What a pointer at each tab actually hits is the tab itself.
   for (const name of [/Assigned to me/, /Reported by me/, /Mentioned/]) {
-    const box = (await myWork.getByRole("tab", { name }).boundingBox())!;
+    // My Day sits above My work (02_home v4.2), so the tabs can start below
+    // the fold, where elementFromPoint returns nothing.
+    const tab = myWork.getByRole("tab", { name });
+    await tab.scrollIntoViewIfNeeded();
+    const box = (await tab.boundingBox())!;
     const hit = await page.evaluate(
       ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="tab"], a')?.getAttribute("role") ?? "none",
       [box.x + box.width / 2, box.y + box.height / 2],

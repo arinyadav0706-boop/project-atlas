@@ -76,8 +76,18 @@ test("items reorder by keyboard, and the order survives a reload", async ({ page
     await handle.focus();
     // The panel writes to the day it shows: /api/my-day/<date>/order.
     const saved = page.waitForResponse((r) => r.url().includes("/api/my-day/") && r.url().endsWith("/order"));
+    // Each key waits for dnd-kit's announcement: an arrow pressed before the
+    // list is measured does nothing, and the item drops back where it was.
+    const said = page.getByRole("status").filter({ hasText: second.key });
     await page.keyboard.press("Space");
-    await page.keyboard.press("ArrowUp");
+    // "Picked up" is replaced by the first "is at position" almost at once.
+    await expect(said).toContainText(new RegExp(`Picked up ${second.key}|${second.key} is at position 2 of 2`));
+    // dnd-kit measures the droppables asynchronously after pick-up, so the
+    // first arrow can land before they exist; press again as a person would.
+    await expect(async () => {
+      await page.keyboard.press("ArrowUp");
+      await expect(said).toContainText(`${second.key} is at position 1 of 2`, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
     await page.keyboard.press("Space");
     expect((await saved).status()).toBe(200);
 

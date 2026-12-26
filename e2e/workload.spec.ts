@@ -88,7 +88,15 @@ test("All people lists every member and a person's link opens their row", async 
 });
 
 test("someone who manages no team and leads no project is told so", async ({ page }) => {
-  await signInAs(page, DEMO_USERS.member);
+  // The outsider: other specs create projects as the member, which makes them
+  // a lead with a project view (BR-17), so the member is not "nobody" here.
+  await signInAs(page, DEMO_USERS.outsider);
+  const api = (await (await page.request.get("/api/workload")).json()) as {
+    teams: unknown[];
+    ledProjects: unknown[];
+  };
+  expect(api.teams).toHaveLength(0);
+  expect(api.ledProjects).toHaveLength(0);
   await page.goto("/workload");
   // Scoped to #main: during streaming a second copy can briefly sit outside it.
   await expect(
@@ -106,13 +114,16 @@ test("a project lead with no team sees their project's workload, labelled as tha
   };
   test.skip(api.teams.length > 0, "the lead manages a team in this database");
   expect(api.ledProjects.length).toBeGreaterThan(0);
-  expect(api.selectedProjectId).toBe(api.ledProjects[0]!.id);
+  // Other specs create projects as the lead; the default is the largest led
+  // project (BR-17), so name whichever was selected.
+  const selected = api.ledProjects.find((p) => p.id === api.selectedProjectId);
+  expect(selected).toBeDefined();
 
   await page.goto("/workload");
   await expect(
     page.locator("#main").getByText("Open work in this project only; their total across projects may be higher."),
   ).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText(`${api.ledProjects[0]!.name} (project)`).first()).toBeVisible();
+  await expect(page.getByText(`${selected!.name} (project)`).first()).toBeVisible();
   // Their own sidebar now offers the page.
   await expect(page.getByRole("link", { name: "Workload" }).first()).toBeVisible();
 });

@@ -55,9 +55,12 @@ test("add with Enter, tick, edit, reorder, delete with Undo, and progress on the
   });
 
   // Keyboard reorder: the handle's ↑ moves "Ping security" above the runbook.
+  // The order shows at once (optimistic); reload only after the move is saved.
+  const moved = page.waitForResponse((r) => r.url().endsWith("/move") && r.request().method() === "POST");
   await section.getByRole("button", { name: /^Reorder "Ping security"/ }).press("ArrowUp");
   const rows = section.getByRole("list", { name: "Checklist items" }).getByRole("listitem");
   await expect(rows.nth(1)).toContainText("Ping security", { timeout: 15000 });
+  expect((await moved).ok()).toBe(true);
   await page.reload();
   await expect(
     checklist(page).getByRole("list", { name: "Checklist items" }).getByRole("listitem").nth(1),
