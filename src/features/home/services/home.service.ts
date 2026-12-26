@@ -372,6 +372,7 @@ export const HomeService = {
                 title: i.title,
                 context: i.key,
                 href: `/projects/${i.projectId}/issues/${i.id}`,
+                issueId: i.id,
               },
             ]
           : [],

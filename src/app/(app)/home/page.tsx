@@ -20,6 +20,7 @@ import { ProjectStripSection } from "@/features/home/components/sections/project
 import { UpcomingSection } from "@/features/home/components/sections/upcoming-section";
 import { ActivitySection } from "@/features/home/components/sections/activity-section";
 import { ApprovalsCard } from "@/features/home/components/approvals-card";
+import { MyDaySection } from "@/features/home/components/sections/my-day-section";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeActivityTab, HomeWorkTab } from "@/features/home/types/home.types";
 import type { HomePanelId, HomeRowId } from "@/features/home/lib/home-layout";
@@ -35,6 +36,8 @@ export const metadata: Metadata = { title: "Home · EAGLES" };
 // From lg up each row has Stitch's fixed height and a long list scrolls inside
 // its panel; below lg the panels stack at their natural height.
 const ROW = {
+  // My Day: the plan and "Add to today" side by side, each scrolling inside.
+  day: "lg:h-[360px]",
   a: "lg:h-[340px]",
   b: "lg:h-[400px]",
   c: "lg:h-[320px]",
@@ -118,6 +121,12 @@ function HomeRow({ row, ctx }: { row: HomeRowId; ctx: RowContext }) {
             <SummarySection actor={actor} projectIds={projectIds} period={period} sprint={sprint} />
           </Suspense>
         </div>
+      ) : null;
+    case "day":
+      return shown("myDay") ? (
+        <Cell className={cn("lg:col-span-3", ROW.day)}>
+          <MyDaySection actor={actor} />
+        </Cell>
       ) : null;
     case "sprint":
       return (

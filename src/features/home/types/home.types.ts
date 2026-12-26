@@ -133,6 +133,8 @@ export interface UpcomingItemDto {
   /** Issue key or project name — what the date belongs to. */
   context: string;
   href: string;
+  /** DUE items only: the issue, for "Add to My Day" (40_my_day UI). */
+  issueId?: string;
 }
 
 /**

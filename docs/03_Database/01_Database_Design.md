@@ -634,6 +634,32 @@ organization keeps today's behaviour (03_projects BR-14).
   (`"ProjectRequester"`), `User.decidedRequests`
   (`"ProjectRequestDecider"`), `Project.request`.
 
+### 2.35 `DayPlanItem` (ADR-0093)
+
+`day_plan_items` — one issue in one person's plan for one organization day
+(40_my_day, My Day).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String (PK) | |
+| organizationId | String FK → Organization | tenant scope (F-1); the teardown deletes by it |
+| userId | String FK → User | the owner; every read and write is scoped to it (BR-12) |
+| date | Date | the calendar date in the organization's time zone (BR-2) |
+| issueId | String FK → Issue | shown only while the issue and its project are live and in the org (BR-9) |
+| position | Int | 0..n−1 after a reorder; new items go last |
+| doneAt | DateTime? | ticked in My Day; independent of the issue's status (BR-6) |
+| createdAt, updatedAt, createdBy, updatedBy | | |
+| deletedAt | DateTime? | removed; adding the issue again that day revives the row |
+
+- **Unique** `(userId, date, issueId)`: one row per issue per person per day.
+  It is also the index for "my plan for a day" and "my most recent earlier
+  plan" (prefix `(userId, date)`).
+- Back-relations: `User.dayPlanItems`, `Organization.dayPlanItems`,
+  `Issue.dayPlanItems`. All FKs RESTRICT (no hard deletes, rule 9).
+- Not mirrored to `audit_logs`: a personal plan, like `home_layouts`.
+- Growth: about one row per person per planned issue per day; a retention
+  purge is HOME-26.
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,

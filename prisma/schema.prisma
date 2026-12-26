@@ -239,6 +239,7 @@ model Organization {
   pinnedRows         PinnedTimesheetRow[]
   capabilityGrants   UserCapabilityGrant[]
   projectRequests    ProjectRequest[]
+  dayPlanItems       DayPlanItem[]
 
   @@map("organizations")
 }
@@ -329,6 +330,7 @@ model User {
   teamMemberships    TeamMembership[]      @relation("TeamMembershipUser")
   issueWatches       IssueWatcher[]
   homeLayout         HomeLayout?
+  dayPlanItems       DayPlanItem[]
   recurrences        RecurringIssue[]      @relation("RecurrenceReporter")
   apiTokens          ApiToken[]            @relation("ApiTokenOwner")
   recurrenceTargets  RecurringIssue[]      @relation("RecurrenceAssignee")
@@ -1153,6 +1155,7 @@ model Issue {
   comments          Comment[]
   attachments       Attachment[]
   watchers          IssueWatcher[]
+  dayPlanItems      DayPlanItem[]
   labels            IssueLabel[]
   components        IssueComponent[]
   workLogs          WorkLog[]
@@ -1231,6 +1234,35 @@ model HomeLayout {
   deletedAt DateTime?
 
   @@map("home_layouts")
+}
+
+/// One issue in one person's plan for one organization day (ADR-0093,
+/// 40_my_day). Private to `userId`: every read and write is scoped to the
+/// signed-in person. `date` is the calendar date in the organization's time
+/// zone. Removal is a soft delete; adding the same issue again that day
+/// revives the row.
+model DayPlanItem {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  date           DateTime     @db.Date
+  issueId        String
+  issue          Issue        @relation(fields: [issueId], references: [id])
+  position       Int
+  /// Ticked in My Day. Independent of the issue's status (40_my_day BR-6).
+  doneAt         DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?
+  updatedBy String?
+  deletedAt DateTime?
+
+  // Also serves "my plan for a day" and "my most recent earlier plan".
+  @@unique([userId, date, issueId])
+  @@map("day_plan_items")
 }
 
 /// The ORDERING relationship between issues (ADR-0046), as opposed to the two

@@ -3,6 +3,8 @@ import { HomeService } from "@/features/home/services/home.service";
 import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import type { Actor } from "@/shared/types/actor";
 import type { UpcomingItemDto } from "@/features/home/types/home.types";
+import { MyDayService } from "@/features/my-day/services/my-day.service";
+import { AddToMyDayRowButton } from "@/features/my-day/components/add-to-my-day-button";
 
 const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
   DUE: "Due",
@@ -14,7 +16,10 @@ const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
 // and no "Sync calendar": there is no calendar source (BR-12). Up to six; the
 // fixed-height panel scrolls past what fits.
 export async function UpcomingSection({ actor, projectIds }: { actor: Actor; projectIds: string[] }) {
-  const items = await HomeService.upcoming(actor, projectIds);
+  const [items, inMyDay] = await Promise.all([
+    HomeService.upcoming(actor, projectIds),
+    MyDayService.todayIssueIds(actor).then((ids) => new Set(ids)),
+  ]);
   return (
     <HomePanel id="home-upcoming" title="Upcoming · 14 days" className="h-full" hide="upcoming">
       {items.length === 0 ? (
@@ -28,10 +33,10 @@ export async function UpcomingSection({ actor, projectIds }: { actor: Actor; pro
             // A due date is a day, not an instant: label it in UTC.
             const date = new Date(item.date);
             return (
-              <li key={item.id}>
+              <li key={item.id} className="group flex items-center gap-1">
                 <Link
                   href={item.href}
-                  className="flex items-center gap-3 rounded-lg transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-lg transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
                 >
                   <time
                     dateTime={item.date.slice(0, 10)}
@@ -51,6 +56,10 @@ export async function UpcomingSection({ actor, projectIds }: { actor: Actor; pro
                     </span>
                   </span>
                 </Link>
+                {/* Due dates are issues; sprint dates are not (40_my_day UI). */}
+                {item.issueId && (
+                  <AddToMyDayRowButton issueId={item.issueId} issueKey={item.context} planned={inMyDay.has(item.issueId)} />
+                )}
               </li>
             );
           })}

@@ -557,6 +557,9 @@ describe("upcoming (BR-16)", () => {
     const from = home.upcomingDue.mock.calls[0]![2] as Date;
     expect(from.toISOString().slice(11)).toBe("00:00:00.000Z");
     expect(items[1]!.context).toBe("ENG-1");
+    // Due dates name their issue for "Add to My Day"; sprint dates don't (ADR-0093).
+    expect(items[1]!.issueId).toBe("i1");
+    expect(items[0]!.issueId).toBeUndefined();
   });
 
   it("is capped at six", async () => {
