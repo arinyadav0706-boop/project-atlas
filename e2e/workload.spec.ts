@@ -139,7 +139,10 @@ test("the Active sprints filter narrows the page and says so", async ({ page }) 
 
   await page.goto(`/workload?teamId=${team.id}&sprint=active`);
   await expect(page.getByRole("heading", { name: "Workload", level: 1 })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText("Counting only work in active sprints.", { exact: false })).toBeVisible();
+  // Scoped to #main: during streaming a second copy can briefly sit outside it.
+  await expect(
+    page.locator("#main").getByText("Counting only work in active sprints.", { exact: false }).first(),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Work: Active sprints" })).toBeVisible();
 });
 
