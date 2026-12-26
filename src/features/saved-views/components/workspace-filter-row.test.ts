@@ -43,3 +43,11 @@ describe("filterChips names what a link carries (audit I-19)", () => {
     expect(labels({ teamId: "t1" })).toEqual(["One team"]);
   });
 });
+
+describe("the report scope chip (ADR-0098)", () => {
+  it("says the list reads every active project, first, and clears back to the viewer's own", () => {
+    const chips = filterChips({ scope: "all", openOnly: true }, [], "me");
+    expect(chips.map((c) => c.label)).toEqual(["All active projects", "Open only"]);
+    expect(chips[0]!.clear({ scope: "all", openOnly: true })).toEqual({ openOnly: true });
+  });
+});

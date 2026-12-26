@@ -38,7 +38,6 @@ function report(over: Partial<DeliveryDto> = {}): DeliveryDto {
     byProject: [{ id: "p1", key: "WEB", name: "Web", ...counts }],
     byTeam: [{ id: "t1", kind: "TEAM", name: "Mobile", depth: 0, ...counts }],
     totals: counts,
-    listScope: { counted: 2, listed: 1 },
     ...over,
   };
 }
@@ -83,7 +82,7 @@ describe("the report → a card", () => {
       range: r.range,
       filters: r.filters,
       scope: { project: null, team: null },
-      listScope: r.listScope,
+      projectsCounted: 2,
       weeks: r.weeks,
       throughput: r.throughput,
     });
@@ -142,7 +141,7 @@ describe("a delivery card's footer", () => {
     expect(describeDeliveryWidget(delivered("w", "DELIVERY_ROLLUP", opts({ groupBy: "TEAM" }), r))).toBe(
       "open by status · done in range · by team · last 4 weeks · all 2 active projects",
     );
-    const narrowed = report({ filters: { projectId: "p1", teamId: "t1" }, listScope: { counted: 1, listed: 1 } });
+    const narrowed = report({ filters: { projectId: "p1", teamId: "t1" } });
     expect(
       describeDeliveryWidget(delivered("w", "CYCLE_TIME", opts({ projectId: "p1", teamId: "t1" }), narrowed)),
     ).toBe("median and 85th percentile by week finished · last 4 weeks · WEB · team Mobile");

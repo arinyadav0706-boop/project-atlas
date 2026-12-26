@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { MAX_KEYED_GROUPS, capKeyedGroups, narrowToGroup, orderKeyedGroups } from "./issue-grouping";
+
+// Shared by the project Issues page and the workspace (04_issues BR-19, ADR-0099).
+
+describe("orderKeyedGroups", () => {
+  it("puts the most-loaded person first, ties by id, Unassigned last", () => {
+    const ordered = orderKeyedGroups("assignee", [
+      { key: null, total: 9 },
+      { key: "b", total: 2 },
+      { key: "a", total: 2 },
+      { key: "c", total: 5 },
+    ]);
+    expect(ordered.map((g) => g.key)).toEqual(["c", "a", "b", null]);
+  });
+
+  it("orders priorities most urgent first, whatever the totals", () => {
+    const ordered = orderKeyedGroups("priority", [
+      { key: "LOW", total: 9 },
+      { key: "HIGHEST", total: 1 },
+      { key: "MEDIUM", total: 3 },
+    ]);
+    expect(ordered.map((g) => g.key)).toEqual(["HIGHEST", "MEDIUM", "LOW"]);
+  });
+});
+
+describe("capKeyedGroups (FILT-14)", () => {
+  it("reads the first MAX_KEYED_GROUPS and counts the rest", () => {
+    const groups = Array.from({ length: MAX_KEYED_GROUPS + 2 }, (_, i) => ({ key: `u${i}`, total: 1 }));
+    const { read, more } = capKeyedGroups(groups);
+    expect(read).toHaveLength(MAX_KEYED_GROUPS);
+    expect(more).toBe(2);
+  });
+});
+
+describe("narrowToGroup", () => {
+  it("names the person, replacing any Unassigned term", () => {
+    expect(narrowToGroup("assignee", { unassigned: true, due: "TODAY" }, "u1")).toEqual({
+      due: "TODAY",
+      assigneeId: "u1",
+      unassigned: undefined,
+    });
+  });
+
+  it("turns the null key into Unassigned", () => {
+    expect(narrowToGroup("assignee", { assigneeId: "u1" }, null)).toEqual({ assigneeId: undefined, unassigned: true });
+  });
+
+  it("sets the priority", () => {
+    expect(narrowToGroup("priority", { openOnly: true }, "HIGH")).toEqual({ openOnly: true, priority: "HIGH" });
+  });
+});

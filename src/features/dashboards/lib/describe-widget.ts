@@ -117,7 +117,7 @@ export function describeDeliveryWidget(data: DeliveryWidgetDataDto): string {
   else parts.push("open by status · done in range", data.groupBy === "TEAM" ? "by team" : "by project");
   parts.push(`last ${data.range.weeks} weeks`);
   if (data.scope.project) parts.push(data.scope.project.key);
-  else parts.push(`all ${plural(data.listScope.counted, "active project")}`);
+  else parts.push(`all ${plural(data.projectsCounted, "active project")}`);
   if (data.scope.team) parts.push(`team ${data.scope.team}`);
   return parts.join(" · ");
 }

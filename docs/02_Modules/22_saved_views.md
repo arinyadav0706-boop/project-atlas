@@ -1,7 +1,7 @@
 # 22 — Saved Views
 
-- **Status:** v2.0 — Stitch 13 workspace (module 10, 2026-12-16)
-- **ADR:** `docs/11_ADR/0040-saved-views-and-cross-project-queries.md`, `docs/11_ADR/0069-issues-workspace-view-panel.md`, `docs/11_ADR/0073-workload-stitch-18-19.md` (teamId)
+- **Status:** v2.1 — report scope and grouping (2026-12-27); v2.0 Stitch 13 workspace (module 10, 2026-12-16)
+- **ADR:** `docs/11_ADR/0040-saved-views-and-cross-project-queries.md`, `docs/11_ADR/0069-issues-workspace-view-panel.md`, `docs/11_ADR/0073-workload-stitch-18-19.md` (teamId), `docs/11_ADR/0098-report-links-read-every-active-project.md` (`scope=all`), `docs/11_ADR/0099-saved-view-grouping.md` (grouping)
 - **Depends on:** 04_issues (IssueFilter, ADR-0008), 03_projects (membership),
   15_roles (org role)
 
@@ -22,13 +22,15 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 
 | # | Rule |
 |---|---|
-| BR-1 | The result set is always the intersection of (a) the projects the viewer may see and (b) the view's `projectIds`, if it has any. A view is a lens over the viewer's own access, never a grant of access. |
+| BR-1 | The result set is always the intersection of (a) the projects the viewer may see (BR-2, or every active project under `scope=all`, BR-2b) and (b) the view's `projectIds`, if it has any. A view is a lens over the viewer's own access, never a grant of access. |
 | BR-2 | A viewer "may see" a project if they hold any project role on it, or they are an org `ADMIN`. Same rule the project pages already apply — resolved server-side, per request. |
 | BR-2a | **A manager's person or team filter reaches their people's projects** (ADR-0096 §3). When the filter names a person the viewer may see by the people-visibility rule (their report, at any depth; not themselves), or a team in the viewer's managed scope, the projects in scope also include every **active** project that person — or that team's direct members — works in: a live project membership, or live work assigned to them there. The assignee or team term still narrows the rows to that work; `projectIds` still narrows; the general, unfiltered list stays BR-2. The view panel's counts use the same reach (BR-16). Opening a report's work this way is audited `MANAGEMENT_VIEW` (ADR-0096 §4). Why only this case: 03_projects BR-7 already lets everyone read every active project, so BR-2 is a lens over "my projects", not a security boundary; widening everyone's default list was not asked for, while a manager's link to a report's work must count what Workload counts. An org admin's scope is already every active project, so nothing changes for them. |
+| BR-2b | **A report's link reads every active project** (ADR-0098, RP-21). A filter with `scope=all` reads every **ACTIVE** project in the viewer's organization — the reach 03_projects BR-7 gives everyone, and the set Delivery counts — instead of BR-2's. Cross-project reports put it on their links (Delivery: every link that opens `/issues`), so a list holds exactly what its number counted, for a member of every project or of none. It shows as a chip, **"All active projects"**, whose × returns to BR-2. A saved view keeps it in its filter; the panel's counts (BR-16), the total (BR-9a) and chip names (BR-14c) read the same scope. Archived projects never come in. Without it, the daily list stays BR-2. |
+| BR-2c | **Reading is not writing** (ADR-0098 §4). A row in a project the viewer isn't a LEAD or MEMBER of (not a member, or a VIEWER) is `readOnly`: its checkbox is disabled ("View only: you're not a member of …"), and select-all and shift-ranges skip it. The server still refuses the write: 403 on an edit or move, a failed row in a bulk edit. |
 | BR-3 | `projectIds` naming a project the viewer cannot see is **silently dropped**, not an error. A shared view must open for everyone it was shared with, showing each person their own slice. |
 | BR-4 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). No other level exists in V1. |
 | BR-5 | Only the owner or an org `ADMIN` may rename, edit, or delete a view. Sharing does not confer write. |
-| BR-6 | A view stores a filter and a sort. Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). |
+| BR-6 | A view stores a filter, a sort and a grouping (BR-21). Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). |
 | BR-7 | The stored filter is validated with the same schema as the query string, on write and on read. Unknown keys are stripped. |
 | BR-8 | A stored filter that fails validation resolves to the empty filter, and the view renders with a visible warning. It must never 500 — a rotted view still has to open so its owner can fix it. |
 | BR-9 | Results are keyset-paginated with the same page cap as every other list (`DEFAULT_PAGE_SIZE` 50, `MAX_PAGE_SIZE` 100). A cross-project query is not exempt. |
@@ -47,7 +49,8 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-17 | **A view's icon comes from its filter** (ADR-0069 §3), first match wins: Bug only → bug; a due filter → calendar; blocked → block; no estimate → hourglass; assigned to me → person; else a filter icon. Shared views show the owner's avatar. |
 | BR-18 | **The Assignee picker offers only people the viewer may see** (ADR-0069 §4): active members of a project in the viewer's scope, plus the people the viewer manages (BR-2a, ADR-0096); for an org admin, every active person in the org. So a link from My team shows "Assignee: <name>", not "One person". |
 | BR-19 | **A bad value in a link drops only itself** (ADR-0069 §5). The page leaves out each query value that fails validation and says which. The API still answers a bad value with 422. |
-| BR-20 | **Save writes into the view; Save as new makes another** (ADR-0069 §7). Save is offered only to the view's owner or an org admin (BR-5). Discard returns to the view's stored filter and sort. |
+| BR-20 | **Save writes into the view; Save as new makes another** (ADR-0069 §7). Save is offered only to the view's owner or an org admin (BR-5). Discard returns to the view's stored filter, sort and grouping. |
+| BR-21 | **Group by assignee or priority** (ADR-0099, FILT-12). The Group pill offers None, Assignee and Priority — the project Issues page's groupings less status, which means nothing across workflows. Groups are ordered, capped and narrowed by the project page's own code (04_issues BR-19): people most-loaded first and Unassigned last, priorities most urgent first, at most 30 groups read (the rest named, FILT-14), each with its first page and "Show N more". The count line is the flat list's. Grouping needs at most 10,000 matches (BR-9a's cap); past that the list is shown flat with "Too many issues to group" (FILT-23). `group=assignee|priority` is in the URL; a saved view stores it (null = flat) and opening it restores it. Home's Upcoming links "Due today by assignee" here (02_home BR-16a). |
 
 ## 3. Database
 
@@ -64,6 +67,8 @@ model SavedView {
   filter         Json
   sort           SavedViewSort      @default(UPDATED_DESC)
   visibility     SavedViewVisibility @default(PRIVATE)
+  /// ADR-0099: ASSIGNEE | PRIORITY; null is the flat list.
+  group          SavedViewGroup?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -80,11 +85,18 @@ model SavedView {
 `@@unique([ownerId, name])` enforces BR-10 in the database rather than in a
 check-then-insert, which races.
 
+`group` (ADR-0099, migration `20261227180000_saved_view_grouping`): enum
+`SavedViewGroup { ASSIGNEE, PRIORITY }`, nullable, no default, not
+backfilled — null is what every older view shows. No `NONE`: one spelling of
+"ungrouped". `scope=all` (BR-2b) lives in `filter`, needing no column.
+
 ## 4. API
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/issues?<IssueFilter>&sort=&cursor=&take=` | The cross-project list. No view needed — this is the ad-hoc query. |
+| `GET` | `/api/issues/groups?<IssueFilter>&by=assignee\|priority&sort=&take=` | The list grouped (BR-21): totals, the first ≤ 30 groups with a page each, `more`, `tooMany`. |
+| `GET` | `/api/issues/groups/page?<IssueFilter>&by=&key=&sort=&cursor=&take=` | The next page of one group (`key` = user id, priority, or `none` for Unassigned), over the unnarrowed filter's scope. |
 | `GET` | `/api/saved-views` | Views the caller may see: their own, plus shared. |
 | `POST` | `/api/saved-views` | Create. |
 | `PATCH` | `/api/saved-views/{id}` | Rename / re-filter / re-share. Owner or org admin (BR-5). |
@@ -108,7 +120,13 @@ Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
   estimate, custom fields), and a Sort pill. Each active filter is a
   removable chip. Sprint, epic, labels, components and parent arrive only by
   link or a saved view, and show as chips. A link value that was left out is
-  named in a notice (BR-19).
+  named in a notice (BR-19). A report's link shows **All active projects**
+  first (BR-2b). Before Sort sits **Group: None · Assignee · Priority**
+  (BR-21).
+- **Grouped table** (BR-21): one column header, then per group the project
+  Issues page's 40px sunken bar (▸/▾, avatar and name, or the priority mark,
+  and the count), its rows, and "Show N more". "N more groups aren't shown"
+  below the last. No footer paging while grouped.
 - **Count line**: "312 issues · 5 projects" (projects with a matching issue).
 - **Table**: checkbox · Type · Key · Title (+ Blocked) · Project · Status ·
   Priority · Assignee · Due. No story points. A row opens the issue page.
@@ -116,7 +134,7 @@ Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
   Next. No page numbers (keyset paging, BR-9).
 - **Save dialog (13b)**: name with a count of 80, the duplicate-name error under
   the field (BR-10), Private or Shared as two cards, and a summary of what is
-  saved.
+  saved (the grouping included: "Grouped by assignee").
 - **No results (13c)**: says what was searched, with Clear search and Clear all
   filters. A broken view (BR-8) shows a warning with Edit filters.
 
@@ -152,11 +170,23 @@ link that was shipped without.
     field, and keeps the dialog open (BR-10).
 14. `teamId=T` returns only issues assigned to T's direct members, within the
     caller's projects; a team id from another org returns nothing (BR-14a).
+15. A member of one of two active projects opens a Delivery number: the list
+    (`scope=all`) holds exactly that many issues, the other project's rows
+    read-only; an archived project's never (BR-2b).
+16. That member's inline edit or status move on the other project's issue is
+    refused with 403, and a bulk edit fails the row unchanged (BR-2c).
+17. `/issues?due=TODAY&openOnly=true&group=assignee` shows one group per
+    person, most-loaded first and Unassigned last, totals summing to the count;
+    saving it and reopening the view restores the grouping (BR-21).
 
 ## 7. Validation
 
 `savedViewSchema`: `name` trimmed 1–80; `filter` the existing
-`issueFilterSchema`; `sort` the enum; `visibility` the enum. The filter parser is
+`issueFilterSchema` (its `scope` is the literal `all` or absent); `sort` the
+enum; `group` `assignee` | `priority` | null (create defaults to null, update
+may clear it); `visibility` the enum. `issueGroupsQuerySchema`: `by` required,
+`key` 1–64 characters; a priority key that names no priority is an empty
+group. `?group=` on the page reads only the two words; anything else is flat. The filter parser is
 shared with the query string, so the two cannot disagree (BR-7).
 
 ## 8. Future Scope

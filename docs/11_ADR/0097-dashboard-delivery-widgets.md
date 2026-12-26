@@ -84,7 +84,9 @@ payload without arithmetic (`dashboards/lib/delivery-widget.ts`):
 - `rollup` → `byProject` or `byTeam` (by `groupBy`) and `totals`.
 
 Each carries the report's `range`, `filters` and `listScope`, plus the
-filters' names for the footer. Cards asking the same question (same weeks,
+filters' names for the footer. *(ADR-0098: `listScope` is replaced by
+`projectsCounted`, and the cards' cross-project links open every active
+project.)* Cards asking the same question (same weeks,
 project and team) share one report per dashboard load, all at one `now`, so a
 throughput card and a cycle-time card over the same weeks are one read and
 cannot straddle a week boundary. `DeliveryService.choices(actor)` (every
@@ -123,7 +125,8 @@ range's finished issues, a bar or point opens its week, each rollup count
 opens its status/open/done list, a project row opens the project's Reports.
 When RP-21 changes how the page links, the cards change with it. Like the
 page, a card shows the list-scope note when the viewer's Issues list holds
-fewer projects than were counted. A "Delivery ›" link opens the page with the
+fewer projects than were counted. *(Superseded by ADR-0098: the links carry
+`scope=all` and the note is gone, on the page and the cards alike.)* A "Delivery ›" link opens the page with the
 card's filters, where the weeks table gives keyboard users every week.
 
 ### 6. UI and performance

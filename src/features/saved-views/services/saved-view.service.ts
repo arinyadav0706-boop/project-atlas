@@ -13,6 +13,13 @@ import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
+import { canWriteContent } from "@/features/authorization/permission";
+import {
+  PRIORITY_ORDER,
+  capKeyedGroups,
+  narrowToGroup,
+  orderKeyedGroups,
+} from "@/features/issues/lib/issue-grouping";
 import type {
   CreateSavedViewInput,
   UpdateSavedViewInput,
@@ -22,9 +29,13 @@ import {
   DEFAULT_SORT,
   type CrossProjectIssueDto,
   type FilterNamesDto,
+  type IssueGroupedQueryResultDto,
+  type IssueGroupPageDto,
   type IssueQueryResultDto,
   type SavedViewDto,
+  type SavedViewGroupDto,
   type SavedViewSortDto,
+  UNASSIGNED_GROUP_KEY,
 } from "@/features/saved-views/types/saved-view.types";
 
 // Business rules: docs/02_Modules/22_saved_views.md (ADR-0040). RBAC is enforced
@@ -56,6 +67,34 @@ async function viewerProjectIds(actor: Actor): Promise<string[]> {
     : (await SavedViewRepository.memberProjectIds(actor.organizationId, actor.userId)).map(
         (m) => m.projectId,
       );
+}
+
+/**
+ * The projects a list reads before any narrowing. `scope=all` (BR-2b,
+ * ADR-0098) is every active project in the organization — what 03_projects
+ * BR-7 lets everyone read, and what Delivery counts — so a report's link
+ * lists what its number counted. Otherwise the viewer's own (BR-2).
+ */
+async function readableProjectIds(actor: Actor, filter: IssueFilter): Promise<string[]> {
+  return filter.scope === "all"
+    ? (await SavedViewRepository.allProjectIds(actor.organizationId)).map((p) => p.id)
+    : viewerProjectIds(actor);
+}
+
+/**
+ * The projects whose rows the caller may edit, or null for "all of them" (an
+ * org admin). Reading a project is not writing to it (ADR-0098 §4): rows
+ * outside this set are marked read-only, and the write paths refuse them.
+ */
+async function writableProjectIds(actor: Actor): Promise<Set<string> | null> {
+  if (actor.orgRole === "ADMIN") return null;
+  const roles = await SavedViewRepository.memberRoles(actor.organizationId, actor.userId);
+  return new Set(roles.filter((r) => canWriteContent(r.role)).map((r) => r.projectId));
+}
+
+function markReadOnly(items: CrossProjectIssueDto[], writable: Set<string> | null): CrossProjectIssueDto[] {
+  if (!writable) return items;
+  return items.map((item) => (writable.has(item.projectId) ? item : { ...item, readOnly: true }));
 }
 
 /**
@@ -98,7 +137,7 @@ async function resolveProjectScope(
   actor: Actor,
   filter: IssueFilter,
 ): Promise<{ projectIds: string[]; subjectUserId: string | null }> {
-  const [own, reach] = await Promise.all([viewerProjectIds(actor), managerReach(actor, filter)]);
+  const [own, reach] = await Promise.all([readableProjectIds(actor, filter), managerReach(actor, filter)]);
   return { projectIds: narrow(union(own, reach.projectIds), filter), subjectUserId: reach.subjectUserId };
 }
 
@@ -111,6 +150,7 @@ function toViewDto(row: NonNullable<ViewRow>, actor: Actor): SavedViewDto {
     name: row.name,
     filter,
     sort: row.sort as SavedViewSortDto,
+    group: row.group === "ASSIGNEE" ? "assignee" : row.group === "PRIORITY" ? "priority" : null,
     visibility: row.visibility,
     owner: row.owner,
     canEdit: row.ownerId === actor.userId || actor.orgRole === "ADMIN",
@@ -206,19 +246,23 @@ export const SavedViewService = {
     // Both queries, one round trip's worth of latency. The count is a
     // denominator only — retrieval stays keyset (ADR-0040 §6), so this adds a
     // bounded aggregate and no OFFSET anywhere.
-    const [rows, counted, projectsMatched] = await Promise.all([
+    const [rows, counted, projectsMatched, writable] = await Promise.all([
       SavedViewRepository.listIssues(projectIds, filter, sort, {
         cursor: page.cursor,
         take,
       }, predicates),
       SavedViewRepository.countIssues(projectIds, filter, COUNT_CAP, predicates),
       SavedViewRepository.matchedProjectCount(projectIds, filter, predicates),
+      writableProjectIds(actor),
     ]);
 
     // The repository fetched take+1 purely to answer "is there more".
     const hasMore = rows.length > take;
     const today = dayFromIso(filter.today);
-    const items = (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today));
+    const items = markReadOnly(
+      (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)),
+      writable,
+    );
     // The count query took cap+1, so anything above the cap means "more than
     // this" and the exact figure is deliberately unknown.
     const totalCountCapped = counted > COUNT_CAP;
@@ -232,6 +276,104 @@ export const SavedViewService = {
     };
   },
 
+  /**
+   * The list grouped by assignee or priority (ADR-0099, 04_issues BR-19):
+   * the list's own scope, count and where, then one groupBy and one bounded
+   * page per group, ordered and capped as the project Issues page does.
+   * The groupBy runs only when at most `COUNT_CAP` issues match, so it never
+   * aggregates an unbounded set; past that the caller shows the flat list.
+   */
+  async queryGroups(
+    actor: Actor,
+    applied: IssueFilter,
+    by: SavedViewGroupDto,
+    sort: SavedViewSortDto = DEFAULT_SORT,
+    page: { take?: number } = {},
+  ): Promise<IssueGroupedQueryResultDto> {
+    // Due today and overdue on the organization's clock, as the flat list (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
+    const { projectIds, subjectUserId } = await resolveProjectScope(actor, filter);
+    if (subjectUserId) await ManagementViewAudit.record(actor, subjectUserId, "ISSUES");
+    const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const empty: IssueGroupedQueryResultDto = {
+      by,
+      groups: [],
+      more: 0,
+      tooMany: false,
+      totalCount: 0,
+      totalCountCapped: false,
+      projectsInScope: projectIds.length,
+      projectsMatched: 0,
+    };
+    if (projectIds.length === 0) return empty;
+
+    const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
+    const [counted, projectsMatched] = await Promise.all([
+      SavedViewRepository.countIssues(projectIds, filter, COUNT_CAP, predicates),
+      SavedViewRepository.matchedProjectCount(projectIds, filter, predicates),
+    ]);
+    const totals = {
+      totalCount: Math.min(counted, COUNT_CAP),
+      totalCountCapped: counted > COUNT_CAP,
+      projectsMatched,
+    };
+    if (counted > COUNT_CAP) return { ...empty, ...totals, tooMany: true };
+
+    const [keyed, writable] = await Promise.all([
+      by === "assignee"
+        ? SavedViewRepository.countByAssignee(projectIds, filter, predicates).then((rows) =>
+            rows.map((r) => ({ key: r.assigneeId, total: r._count._all })),
+          )
+        : SavedViewRepository.countByPriority(projectIds, filter, predicates).then((rows) =>
+            rows.map((r) => ({ key: r.priority as string, total: r._count._all })),
+          ),
+      writableProjectIds(actor),
+    ]);
+    const { read, more } = capKeyedGroups(orderKeyedGroups(by, keyed));
+    const today = dayFromIso(filter.today);
+    const groups = await Promise.all(
+      read.map(async ({ key, total }) => {
+        const rows = await SavedViewRepository.listIssues(projectIds, narrowToGroup(by, filter, key), sort, { take }, predicates);
+        const hasMore = rows.length > take;
+        const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)), writable);
+        return { key, total, items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+      }),
+    );
+    return { ...empty, ...totals, groups, more };
+  },
+
+  /**
+   * A further page of one group (ADR-0099). Read over the scope of the
+   * UNNARROWED filter, so a manager's person group pages through exactly the
+   * rows its count covered — narrowing first would add that person's projects
+   * (BR-2a) and page past the total.
+   */
+  async queryGroupPage(
+    actor: Actor,
+    applied: IssueFilter,
+    by: SavedViewGroupDto,
+    key: string,
+    sort: SavedViewSortDto = DEFAULT_SORT,
+    page: { cursor?: string; take?: number } = {},
+  ): Promise<IssueGroupPageDto> {
+    // A key that names no group of this kind is an empty group, like any lens.
+    if (by === "priority" && !(PRIORITY_ORDER as readonly string[]).includes(key)) return { items: [], nextCursor: null };
+    const filter = await withOrgToday(actor.organizationId, applied);
+    const { projectIds } = await resolveProjectScope(actor, filter);
+    const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    if (projectIds.length === 0) return { items: [], nextCursor: null };
+    const groupKey = by === "assignee" && key === UNASSIGNED_GROUP_KEY ? null : key;
+    const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
+    const [rows, writable] = await Promise.all([
+      SavedViewRepository.listIssues(projectIds, narrowToGroup(by, filter, groupKey), sort, { cursor: page.cursor, take }, predicates),
+      writableProjectIds(actor),
+    ]);
+    const hasMore = rows.length > take;
+    const today = dayFromIso(filter.today);
+    const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)), writable);
+    return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+  },
+
   /** Run a stored view (BR-1, BR-3, BR-8). */
   /**
    * Capped counts for the view panel (BR-16): one per filter, in the order
@@ -243,15 +385,19 @@ export const SavedViewService = {
     filters: IssueFilter[],
   ): Promise<{ count: number; capped: boolean }[]> {
     if (filters.length === 0) return [];
-    const own = await viewerProjectIds(actor);
-    const clock = await orgClock(actor.organizationId);
+    // Each scope read once for the lot (BR-2, BR-2b).
+    const [own, all, clock] = await Promise.all([
+      viewerProjectIds(actor),
+      filters.some((f) => f.scope === "all") ? readableProjectIds(actor, { scope: "all" }) : Promise.resolve([]),
+      orgClock(actor.organizationId),
+    ]);
     return Promise.all(
       filters.map(async (stored) => {
         const filter: IssueFilter = { ...stored, today: clock.todayIso, timeZone: clock.timeZone };
         // Same scope as the list, manager reach included (BR-2a), so a view's
         // count matches the rows it opens.
         const reach = await managerReach(actor, filter);
-        const projectIds = narrow(union(own, reach.projectIds), filter);
+        const projectIds = narrow(union(filter.scope === "all" ? all : own, reach.projectIds), filter);
         if (projectIds.length === 0) return { count: 0, capped: false };
         const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
         const counted = await SavedViewRepository.countIssues(
@@ -291,7 +437,8 @@ export const SavedViewService = {
     };
     const empty: FilterNamesDto = { sprints: {}, teams: {}, issues: {}, labels: {}, components: {} };
     if (Object.values(ids).every((list) => list.length === 0)) return empty;
-    const projectIds = await viewerProjectIds(actor);
+    // A filter reading every active project names what it reads (BR-2b).
+    const projectIds = await readableProjectIds(actor, filters.some((f) => f.scope === "all") ? { scope: "all" } : {});
     const rows = await SavedViewRepository.filterNames(actor.organizationId, projectIds, ids);
     const byId = (list: { id: string; name: string }[]) =>
       Object.fromEntries(list.map((r) => [r.id, r.name]));
@@ -348,6 +495,7 @@ export const SavedViewService = {
         name: input.name,
         filter: input.filter,
         sort: input.sort,
+        group: input.group ?? null,
         visibility: input.visibility,
         actorId: actor.userId,
       });

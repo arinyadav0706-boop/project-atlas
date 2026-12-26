@@ -5,6 +5,7 @@ import type { Actor } from "@/shared/types/actor";
 import type { UpcomingItemDto } from "@/features/home/types/home.types";
 import { MyDayService } from "@/features/my-day/services/my-day.service";
 import { AddToMyDayRowButton } from "@/features/my-day/components/add-to-my-day-button";
+import { DUE_TODAY_BY_ASSIGNEE_HREF } from "@/features/home/lib/home-links";
 
 const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
   DUE: "Due",
@@ -14,14 +15,21 @@ const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
 
 // Upcoming · 14 days (BR-16): my due dates and sprint boundaries. No meetings
 // and no "Sync calendar": there is no calendar source (BR-12). Up to six; the
-// fixed-height panel scrolls past what fits.
+// fixed-height panel scrolls past what fits. Its header links to what's due
+// today across my projects, by person (BR-16a).
 export async function UpcomingSection({ actor, projectIds }: { actor: Actor; projectIds: string[] }) {
   const [items, inMyDay] = await Promise.all([
     HomeService.upcoming(actor, projectIds),
     MyDayService.todayIssueIds(actor).then((ids) => new Set(ids)),
   ]);
   return (
-    <HomePanel id="home-upcoming" title="Upcoming · 14 days" className="h-full" hide="upcoming">
+    <HomePanel
+      id="home-upcoming"
+      title="Upcoming · 14 days"
+      className="h-full"
+      hide="upcoming"
+      link={{ href: DUE_TODAY_BY_ASSIGNEE_HREF, label: "Due today by assignee" }}
+    >
       {items.length === 0 ? (
         <HomeEmpty icon="calendar_today" tone="blue" title="Nothing in the next two weeks">
           Your due dates and sprint starts and ends show up here.

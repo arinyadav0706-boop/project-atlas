@@ -19,7 +19,7 @@ import { MAX_ISSUE_SEARCH_LENGTH, type IssueFilter } from "@/features/issues/typ
 import { QuickDueFilters, hasQuickDue } from "@/features/issues/components/quick-due-filters";
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { ISSUE_TYPES, TYPE_META, TypeIcon } from "@/features/issues/components/issue-list-parts";
-import type { SavedViewSortDto } from "@/features/saved-views/types/saved-view.types";
+import type { SavedViewGroupDto, SavedViewSortDto } from "@/features/saved-views/types/saved-view.types";
 
 // Stitch 13's filter row (ADR-0069 §4, §7): search, Project, Type and Assignee
 // pills, a blue chip with × for every other filter in force, "+ More filters"
@@ -112,6 +112,13 @@ const SORT_LONG: Record<SavedViewSortDto, string> = {
   KEY_DESC: "Key, Z to A",
 };
 
+/** The workspace's Group pill (ADR-0099), the project page's words. */
+const GROUP_TEXT: Record<SavedViewGroupDto | "none", string> = {
+  none: "None",
+  assignee: "Assignee",
+  priority: "Priority",
+};
+
 const STATUS_TEXT = {
   TODO: "To Do",
   IN_PROGRESS: "In Progress",
@@ -162,6 +169,9 @@ export function filterChips(
   names?: FilterNamesDto,
 ): FilterChipSpec[] {
   const chips: FilterChipSpec[] = [];
+  // A report's link reads every active project (BR-2b, ADR-0098); clearing it
+  // returns to the viewer's own projects.
+  if (filter.scope === "all") chips.push({ id: "scope", label: "All active projects", clear: (f) => without(f, "scope") });
   if (filter.type) chips.push({ id: "type", label: `Type: ${TYPE_META[filter.type].label}`, clear: (f) => without(f, "type") });
   if (filter.subtask === "only") chips.push({ id: "subtask", label: "Subtasks only", clear: (f) => without(f, "subtask") });
   if (filter.subtask === "exclude") chips.push({ id: "subtask", label: "No subtasks", clear: (f) => without(f, "subtask") });
@@ -284,6 +294,8 @@ export function WorkspaceFilterRow({
   currentUserId,
   onChange,
   onSort,
+  group,
+  onGroup,
   moreFilters,
   moreOpen,
   onMoreOpenChange,
@@ -304,6 +316,9 @@ export function WorkspaceFilterRow({
   currentUserId: string;
   onChange: (next: IssueFilter) => void;
   onSort?: (next: SavedViewSortDto) => void;
+  /** Omitted where the list can't be grouped: no Group pill (ADR-0099). */
+  group?: SavedViewGroupDto | null;
+  onGroup?: (next: SavedViewGroupDto | null) => void;
   /** The panel behind "+ More filters". */
   moreFilters: React.ReactNode;
   moreOpen: boolean;
@@ -387,6 +402,28 @@ export function WorkspaceFilterRow({
       {quickDue && <QuickDueFilters filter={filter} onChange={onChange} pill={PILL} on={CHIP} />}
 
       {look !== "calendar" && <div className="flex-1" />}
+
+      {group !== undefined && onGroup && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className={PILL}>
+              Group: {GROUP_TEXT[group ?? "none"]}
+              <Caret size={style.caret} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {(["none", "assignee", "priority"] as const).map((value) => (
+              <DropdownMenuItem
+                key={value}
+                onSelect={() => onGroup(value === "none" ? null : value)}
+                className={cn(value === (group ?? "none") && "font-semibold")}
+              >
+                {GROUP_TEXT[value]}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
       {sort && onSort && (
         <DropdownMenu>

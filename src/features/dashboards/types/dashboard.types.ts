@@ -120,9 +120,10 @@ export type WidgetDataDto =
   | { widgetId: string; kind: "unavailable"; reason: string };
 
 /**
- * What every delivery card carries: the Delivery report's own range, filters
- * and list scope, so the card links exactly as the page does
- * (`deliveryIssuesHref(filters, …)`) and says what it counted.
+ * What every delivery card carries: the Delivery report's own range and
+ * filters, so the card links exactly as the page does
+ * (`deliveryIssuesHref(filters, …)`, every active project, ADR-0098) and says
+ * what it counted.
  */
 interface DeliveryWidgetBase {
   widgetId: string;
@@ -130,7 +131,8 @@ interface DeliveryWidgetBase {
   filters: DeliveryDto["filters"];
   /** The filters as names, for the footer: the project's key and name, the team's name. */
   scope: { project: { key: string; name: string } | null; team: string | null };
-  listScope: DeliveryDto["listScope"];
+  /** Active projects counted: 1 with a project filter, else every active one. */
+  projectsCounted: number;
 }
 
 /**

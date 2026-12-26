@@ -39,7 +39,7 @@ not scheduled digests, not free pixel layout.
 | BR-15 | **Delivery cards** (ADR-0097): `THROUGHPUT` (issues finished per week, 12_Metrics §13), `CYCLE_TIME` (median and 85th percentile per week, §5) and `DELIVERY_ROLLUP` (open by status now + done in the range, by project or by team, §14). Their data is the Delivery page's (`DeliveryService.get` with the card's options), unchanged, so a card and the page agree for the same weeks, project, team and grouping. They read **every active project in the organization for every viewer** — Arin's decision for delivery (ADR-0092 §3) — an exception to BR-3. Anyone who can open the dashboard (BR-2) sees them; who may edit is unchanged. |
 | BR-16 | **Delivery options** live in the widget's `filter` JSON: `weeks` 4, 12 or 26 (default 12), `projectId` and `teamId` (default null = all), and for the rollup `groupBy` `PROJECT` (default) or `TEAM`. One strict shape per type: an unknown key, a `groupBy` on a trend, an issue filter, saved view, breakdown or sort on a delivery card, or `options` on an issue card is a 422. The project must be an active project and the team a live team of the organization when set (422); a card left unchanged on a project archived since still saves, so it never blocks editing the cards beside it (it renders per BR-17). A stored option set that fails validation opens on the defaults with the BR-12 warning. |
 | BR-17 | **A delivery card never widens.** If its project is archived or deleted, or its team deleted, the card renders "Unavailable" with the reason, never the whole organization (BR-5's posture). The rollup is not capped at BR-10's 12 rows — its rows and totals must equal the page's; the table scrolls inside the card. |
-| BR-18 | **Delivery cards link as the Delivery page does** (ADR-0092 §4, via its `deliveryIssuesHref`): the headline number opens the range's finished issues, a bar or point its week, each rollup count its status, open or done list, a project row the project's Reports. "Delivery ›" opens the page with the card's filters. When the viewer's Issues list holds fewer projects than were counted, the card says so as the page does (RP-21). |
+| BR-18 | **Delivery cards link as the Delivery page does** (ADR-0092 §4, via its `deliveryIssuesHref`): the headline number opens the range's finished issues, a bar or point its week, each rollup count its status, open or done list, a project row the project's Reports. "Delivery ›" opens the page with the card's filters. Cross-project links carry `scope=all`, so the list holds the number for every viewer (ADR-0098; RP-21 closed, no list-scope note). |
 
 ## 3. Database
 
@@ -107,8 +107,9 @@ sends `filter`, `savedViewId`, `breakdownBy`, `sort`; a delivery card sends
 {}` on delivery cards. The data endpoint returns, per delivery card, kind
 `throughput` (`weeks`, `throughput`), `cycleTime` (`weeks`, `cycleTime`) or
 `rollup` (`groupBy`, `rows` = the report's `byProject` or `byTeam`, `totals`),
-each with the report's `range`, `filters`, `listScope` and the filters' names
-(`scope`). Cards with the same weeks, project and team share one report per
+each with the report's `range`, `filters`, the filters' names (`scope`) and
+`projectsCounted` (1 with a project filter, else every active project; replaced
+`listScope`, ADR-0098). Cards with the same weeks, project and team share one report per
 load.
 
 ## 5. UI

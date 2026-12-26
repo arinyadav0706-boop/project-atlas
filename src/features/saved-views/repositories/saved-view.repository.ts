@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, SavedViewGroup } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import {
   issueFilterWhere,
@@ -8,6 +8,7 @@ import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  type SavedViewGroupDto,
   type SavedViewSortDto,
 } from "@/features/saved-views/types/saved-view.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
@@ -19,6 +20,11 @@ import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predi
 // module (client components need them too).
 export { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE };
 
+// The column spells the DTO's words in capitals (ADR-0099).
+function toGroupColumn(group: SavedViewGroupDto | null): SavedViewGroup | null {
+  return group === null ? null : group === "assignee" ? "ASSIGNEE" : "PRIORITY";
+}
+
 const ownerSelect = { select: { id: true, name: true, avatarUrl: true } } as const;
 
 const viewSelect = {
@@ -26,6 +32,7 @@ const viewSelect = {
   name: true,
   filter: true,
   sort: true,
+  group: true,
   visibility: true,
   ownerId: true,
   owner: ownerSelect,
@@ -101,7 +108,25 @@ export const SavedViewRepository = {
     });
   },
 
-  /** Every active project in the org — the org-admin path (BR-2). */
+  /**
+   * The caller's project roles, for which rows they may edit (ADR-0098 §4).
+   * Active projects only: the list never reads another kind.
+   */
+  memberRoles(organizationId: string, userId: string) {
+    return prisma.projectMember.findMany({
+      where: {
+        userId,
+        deletedAt: null,
+        project: { organizationId, status: "ACTIVE", deletedAt: null },
+      },
+      select: { projectId: true, role: true },
+    });
+  },
+
+  /**
+   * Every active project in the org — the org-admin path (BR-2), and anyone's
+   * under `scope=all` (BR-2b, ADR-0098): the set Delivery counts.
+   */
   allProjectIds(organizationId: string) {
     return prisma.project.findMany({
       where: { organizationId, status: "ACTIVE", deletedAt: null },
@@ -158,6 +183,27 @@ export const SavedViewRepository = {
       // cap + 1 so the service can tell "exactly at the cap" from "more than
       // the cap" — the difference between "10,000" and "10,000+".
       take: cap + 1,
+    });
+  },
+
+  /**
+   * Totals per assignee (`null` is Unassigned) or per priority under the same
+   * where as the list (ADR-0099). The service only asks once it has counted
+   * at most `COUNT_CAP` matches, so the aggregate is bounded.
+   */
+  countByAssignee(projectIds: string[], filter: IssueFilter, customFields: ResolvedPredicate[] = []) {
+    return prisma.issue.groupBy({
+      by: ["assigneeId"],
+      where: issueFilterWhere({ projectIds }, filter, customFields),
+      _count: { _all: true },
+    });
+  },
+
+  countByPriority(projectIds: string[], filter: IssueFilter, customFields: ResolvedPredicate[] = []) {
+    return prisma.issue.groupBy({
+      by: ["priority"],
+      where: issueFilterWhere({ projectIds }, filter, customFields),
+      _count: { _all: true },
     });
   },
 
@@ -280,6 +326,7 @@ export const SavedViewRepository = {
     name: string;
     filter: IssueFilter;
     sort: SavedViewSortDto;
+    group: SavedViewGroupDto | null;
     visibility: "PRIVATE" | "SHARED";
     actorId: string;
   }) {
@@ -290,6 +337,7 @@ export const SavedViewRepository = {
         name: data.name,
         filter: data.filter as Prisma.InputJsonValue,
         sort: data.sort,
+        group: toGroupColumn(data.group),
         visibility: data.visibility,
         createdBy: data.actorId,
         updatedBy: data.actorId,
@@ -304,6 +352,7 @@ export const SavedViewRepository = {
       name?: string;
       filter?: IssueFilter;
       sort?: SavedViewSortDto;
+      group?: SavedViewGroupDto | null;
       visibility?: "PRIVATE" | "SHARED";
       actorId: string;
     },
@@ -316,6 +365,7 @@ export const SavedViewRepository = {
           ? { filter: data.filter as Prisma.InputJsonValue }
           : {}),
         ...(data.sort !== undefined ? { sort: data.sort } : {}),
+        ...(data.group !== undefined ? { group: toGroupColumn(data.group) } : {}),
         ...(data.visibility !== undefined ? { visibility: data.visibility } : {}),
         updatedBy: data.actorId,
       },

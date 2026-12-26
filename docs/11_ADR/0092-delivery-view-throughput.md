@@ -101,6 +101,10 @@ actor's organization, never from the request.
 
 ### 4. Every number opens its list, and says when the list is narrower
 
+> **Superseded 2026-12-27 by ADR-0098 (RP-21):** cross-project links carry
+> `scope=all`, so the Issues workspace reads every active project and the list
+> holds the number for everyone. `listScope` and the note are gone.
+
 Each figure links to the issue list under the same filter (`status`,
 `openOnly`, `completedFrom/To`, with `teamId` or `unassigned`). Inside one
 project (the project filter or a project row) the link is the project's

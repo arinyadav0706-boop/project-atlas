@@ -364,7 +364,6 @@ describe("delivery cards", () => {
       byProject: [],
       byTeam: [],
       totals: zero,
-      listScope: { counted: 1, listed: 0 },
       ...over,
     };
   }

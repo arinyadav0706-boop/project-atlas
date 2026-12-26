@@ -46,10 +46,4 @@ export interface DeliveryDto {
   byProject: DeliveryProjectRowDto[];
   byTeam: DeliveryTeamRowDto[];
   totals: RollupCounts;
-  /**
-   * How many of the projects counted here the caller's Issues workspace
-   * lists (ADR-0040 membership). Below `counted`, a cross-project list holds
-   * only part of the number it was opened from, and the page says so (RP-21).
-   */
-  listScope: { counted: number; listed: number };
 }

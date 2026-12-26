@@ -261,6 +261,10 @@ and Sprint are all views over `Issue`.
     (narrow the filter to see them). Create issue is offered only in status
     groups. The issue page's previous/next arrows walk the flat sorted list
     when the list is grouped by assignee or priority (FILT-11).
+  - The cross-project Issues page groups the same way, by the same code
+    (`issues/lib/issue-grouping.ts`, `group-heading.tsx`; 22_saved_views
+    BR-21, ADR-0099), and a saved view keeps its grouping. Home's Upcoming
+    links "Due today by assignee" to it (02_home BR-16a).
   - "Due today by assignee" beside Group opens exactly that: open issues due
     today, grouped by assignee, with every other filter cleared.
 - BR-20 (the start date is visible): the create dialog has a Start date

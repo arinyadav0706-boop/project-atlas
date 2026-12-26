@@ -159,10 +159,6 @@ function card<K extends WidgetDataDto["kind"]>(data: WidgetDataDto | undefined, 
   return data as Extract<WidgetDataDto, { kind: K }>;
 }
 
-/** Everything but `listScope`, which is per viewer as on the Delivery page. */
-function sameForEveryone(data: WidgetDataDto): unknown {
-  return "listScope" in data ? { ...data, listScope: null } : data;
-}
 
 describe("delivery cards: stored in the existing enum and filter column", () => {
   it("creates and lists the three types with their options", async () => {
@@ -245,7 +241,7 @@ describe("delivery cards equal the Delivery page", () => {
     const mobile = await page(`weeks=26&teamId=${w.team.id}`);
 
     const [throughput, , byProject, byTeam] = cards;
-    expect(throughput).toMatchObject({ kind: "throughput", weeks: twelve.weeks, throughput: twelve.throughput, listScope: twelve.listScope });
+    expect(throughput).toMatchObject({ kind: "throughput", weeks: twelve.weeks, throughput: twelve.throughput, projectsCounted: twelve.projects.length });
     expect(byProject).toMatchObject({ kind: "rollup", groupBy: "PROJECT", rows: twelve.byProject, totals: twelve.totals });
     expect(byTeam).toMatchObject({ kind: "rollup", groupBy: "TEAM", rows: mobile.byTeam, totals: mobile.totals, filters: mobile.filters });
   });
@@ -276,10 +272,9 @@ describe("who sees delivery cards (BR-15)", () => {
     const mine = await DashboardService.data(w.ownerActor, w.dashboard.id, now);
     // In no project at all, yet the delivery cards read the whole organization.
     const theirs = await DashboardService.data(w.outsiderActor, w.dashboard.id, now);
-    expect(theirs.slice(0, 4).map(sameForEveryone)).toEqual(mine.slice(0, 4).map(sameForEveryone));
-    expect(theirs[0]).toMatchObject({ kind: "throughput", throughput: { total: 3 } });
-    // listScope differs as on the Delivery page: what each one's Issues list holds.
-    expect(theirs[0]).toMatchObject({ listScope: { counted: 2, listed: 0 } });
+    // Identical, links included: they open every active project (ADR-0098).
+    expect(theirs.slice(0, 4)).toEqual(mine.slice(0, 4));
+    expect(theirs[0]).toMatchObject({ kind: "throughput", throughput: { total: 3 }, projectsCounted: 2 });
     // The issue card beside them keeps BR-3: the outsider sees none of it.
     expect(theirs[4]).toMatchObject({ kind: "stat", count: 0, projectsInScope: 0 });
     expect(card(mine[4], "stat").projectsInScope).toBeGreaterThan(0);

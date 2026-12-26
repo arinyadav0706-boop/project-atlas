@@ -17,6 +17,7 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
     ...actual,
     SavedViewRepository: {
       memberProjectIds: vi.fn(),
+      memberRoles: vi.fn(),
       allProjectIds: vi.fn(),
       listIssues: vi.fn(),
       countIssues: vi.fn(),
@@ -66,6 +67,10 @@ beforeEach(() => {
     { id: "p1" },
     { id: "p2" },
     { id: "p3" },
+  ] as never);
+  repo.memberRoles.mockResolvedValue([
+    { projectId: "p1", role: "MEMBER" },
+    { projectId: "p2", role: "LEAD" },
   ] as never);
   repo.listIssues.mockResolvedValue([] as never);
   repo.countIssues.mockResolvedValue(0 as never);

@@ -62,8 +62,10 @@ export function readListQuery(q: URLSearchParams): IssueListQuery {
 /** The query string for a state; defaults are left out so URLs stay short. */
 export function issueListSearch(query: IssueListQuery): string {
   const q = issueFilterToQuery(query.filter);
-  // The page is already one project; a `projectIds` here would mean nothing.
+  // The page is already one project; a `projectIds` or `scope` here would
+  // mean nothing.
   q.delete("projectIds");
+  q.delete("scope");
   if (query.statusId) q.set("statusId", query.statusId);
   if (query.sort !== DEFAULT_PROJECT_ISSUE_SORT) q.set("sort", query.sort);
   if (query.group !== "status") q.set("group", query.group);
@@ -76,5 +78,6 @@ export function issueListSearch(query: IssueListQuery): string {
 export function isNarrowed(query: IssueListQuery): boolean {
   const q = issueFilterToQuery(query.filter);
   q.delete("projectIds");
+  q.delete("scope");
   return [...q.keys()].length > 0 || Boolean(query.statusId);
 }

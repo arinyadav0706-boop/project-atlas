@@ -74,7 +74,7 @@ export function toDeliveryWidgetData(
     range: report.range,
     filters: report.filters,
     scope: { project: project ? { key: project.key, name: project.name } : null, team: team?.name ?? null },
-    listScope: report.listScope,
+    projectsCounted: report.filters.projectId ? 1 : report.projects.length,
   };
   switch (type) {
     case "THROUGHPUT":

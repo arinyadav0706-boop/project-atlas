@@ -98,7 +98,6 @@ export default function DeliveryWidgetBody({
 }) {
   const scope: DeliveryLinkScope = useMemo(() => ({ ...data.filters }), [data.filters]);
   const pageHref = deliveryPageHref({ weeks: data.range.weeks, ...data.filters });
-  const { counted, listed } = data.listScope;
   return (
     <>
       {data.kind === "throughput" ? (
@@ -107,13 +106,6 @@ export default function DeliveryWidgetBody({
         <CycleTime data={data} scope={scope} pageHref={pageHref} />
       ) : (
         <Rollup data={data} scope={scope} compact={widget.width === "SMALL"} />
-      )}
-      {listed < counted && (
-        // As the Delivery page says it (ADR-0092 §4, RP-21): a cross-project
-        // number can open a list holding fewer issues.
-        <p role="note" className="mt-1.5 text-[11px] leading-[1.4] text-muted-foreground">
-          Counts all {counted} active projects; a number opens the Issues list, which shows the {listed} you belong to.
-        </p>
       )}
     </>
   );

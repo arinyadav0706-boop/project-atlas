@@ -226,7 +226,9 @@ export interface DeliveryRowScope {
  * when no list can say it ("no team" has no filter yet, RP-22).
  *
  * Inside one project it is that project's Issues page, which everyone can
- * read; across projects it is the Issues workspace.
+ * read; across projects it is the Issues workspace over every active project
+ * (`scope=all`, ADR-0098), the reach this page counts with, so the list holds
+ * the number for everyone and not only for members of every project.
  */
 export function deliveryIssuesHref(
   scope: DeliveryLinkScope,
@@ -250,5 +252,6 @@ export function deliveryIssuesHref(
     if (question.kind === "completed") q.set("group", "none");
     return `/projects/${projectId}/issues?${q.toString()}`;
   }
+  q.set("scope", "all");
   return `/issues?${q.toString()}`;
 }

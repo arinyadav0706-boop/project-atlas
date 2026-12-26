@@ -170,7 +170,7 @@ describe("the Delivery page (11_reports BR-10)", () => {
     return { o, actor, parent, child, mine, other, archived };
   }
 
-  it("counts every active project for any member, and says how much of it their Issues list holds", async () => {
+  it("counts every active project for any member", async () => {
     const { actor, mine, other } = await world();
     const data = await DeliveryService.get(actor, { weeks: 4 });
     expect(data.projects.map((p) => p.key).sort()).toEqual(["MINE", "OTHER"]);
@@ -179,10 +179,9 @@ describe("the Delivery page (11_reports BR-10)", () => {
       [mine.id, 2, 0],
       [other.id, 2, 1],
     ].sort((a, b) => (b[1] as number) - (a[1] as number) || (b[2] as number) - (a[2] as number)));
-    // A member of one of the two projects (ADR-0040 membership for /issues).
-    expect(data.listScope).toEqual({ counted: 2, listed: 1 });
+    // The same numbers for an org admin: the scope is the organization's, not the caller's.
     const admin = await DeliveryService.get({ ...actor, orgRole: "ADMIN" }, { weeks: 4 });
-    expect(admin.listScope).toEqual({ counted: 2, listed: 2 });
+    expect(admin.totals).toEqual(data.totals);
   });
 
   it("rolls up by the assignee's team, sub-teams under their parent, with No team and Unassigned rows", async () => {
@@ -207,22 +206,30 @@ describe("the Delivery page (11_reports BR-10)", () => {
     expect(mobile.throughput.total).toBe(1);
   });
 
-  it("every number opens a list holding exactly what it counts", async () => {
+  // RP-21 (ADR-0098): the viewer is a member of MINE only, not of OTHER, and
+  // every cross-project list still holds exactly its number.
+  it("every number opens a list holding exactly what it counts, for a member of only some projects", async () => {
     const { actor, other, child } = await world();
-    const admin: Actor = { ...actor, orgRole: "ADMIN" };
-    const data = await DeliveryService.get(admin, { weeks: 4 });
+    const viewer: Actor = actor;
+    const data = await DeliveryService.get(viewer, { weeks: 4 });
     const scope = data.filters;
     const range = { kind: "completed" as const, from: data.range.from, to: data.range.to };
 
     // A project row's cells open that project's own list.
     const row = data.byProject.find((p) => p.id === other.id)!;
-    expect(await projectListCount(admin, deliveryIssuesHref(scope, { kind: "status", status: "TODO" }, { projectId: other.id })!)).toBe(row.TODO);
-    expect(await projectListCount(admin, deliveryIssuesHref(scope, range, { projectId: other.id })!)).toBe(row.done);
+    expect(await projectListCount(viewer, deliveryIssuesHref(scope, { kind: "status", status: "TODO" }, { projectId: other.id })!)).toBe(row.TODO);
+    expect(await projectListCount(viewer, deliveryIssuesHref(scope, range, { projectId: other.id })!)).toBe(row.done);
 
-    // Across projects: the Issues workspace, under the same filter.
+    // Across projects: the Issues workspace, under the same filter — the
+    // list's own total and the view panel's count both.
     const count = async (href: string) => {
       const filter = parseIssueFilter(new URL(href, "http://x").searchParams);
-      return (await SavedViewService.countFilters(admin, [filter]))[0]!.count;
+      expect(filter.scope).toBe("all");
+      const [panel] = await SavedViewService.countFilters(viewer, [filter]);
+      const list = await SavedViewService.queryIssues(viewer, filter, undefined, { take: 100 });
+      expect(list.items).toHaveLength(list.totalCount);
+      expect(panel!.count).toBe(list.totalCount);
+      return list.totalCount;
     };
     expect(await count(deliveryIssuesHref(scope, range)!)).toBe(data.throughput.total);
     expect(await count(deliveryIssuesHref(scope, { kind: "open" })!)).toBe(data.totals.open);
@@ -250,6 +257,5 @@ describe("the Delivery page (11_reports BR-10)", () => {
     const data = await DeliveryService.get(actor, { weeks: 4, projectId: mine.id });
     expect(data.filters.projectId).toBe(mine.id);
     expect(data.totals).toMatchObject({ open: 2, done: 0 });
-    expect(data.listScope).toEqual({ counted: 1, listed: 1 });
   });
 });

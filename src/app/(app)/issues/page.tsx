@@ -15,7 +15,7 @@ import {
   DEFAULT_SORT,
   type SavedViewSortDto,
 } from "@/features/saved-views/types/saved-view.types";
-import { savedViewSort } from "@/features/saved-views/validation/saved-view.schemas";
+import { parseGroupParam, savedViewSort } from "@/features/saved-views/validation/saved-view.schemas";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { ALL_ISSUES, panelLists } from "@/features/saved-views/lib/panel-lists";
 import type { PanelCount } from "@/features/saved-views/components/view-panel";
@@ -67,6 +67,7 @@ export default async function IssuesPage({
       initialView={view}
       initialFilter={useView ? view.filter : (linkFilter as IssueFilter)}
       initialSort={useView ? view.sort : parseSort(params.sort)}
+      initialGroup={useView ? view.group : parseGroupParam(first(params.group))}
       initialPageSize={parsePageSize(params.take)}
       droppedParams={dropped}
       linkKey={normalizeLinkQuery(query.toString())}
@@ -80,6 +81,8 @@ const FILTER_OR_SORT = [
   "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
   "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "teamId", "due", "dueFrom",
   "dueTo", "startFrom", "startTo", "completedFrom", "completedTo", "parentId", "type", "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
+  // ADR-0098, ADR-0099: a report's scope and a grouping are the link's own too.
+  "scope", "group",
 ];
 
 /** All issues and each view the panel shows; a broken view is not counted (BR-16). */

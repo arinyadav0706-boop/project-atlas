@@ -1,5 +1,4 @@
 import type { Actor } from "@/shared/types/actor";
-import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { treeRows } from "@/features/teams/lib/team-tree";
 import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
 import {
@@ -62,10 +61,9 @@ export const DeliveryService = {
     const weeks = deliveryWeeks(clock.today, query.weeks);
     const window = weeksWindow(weeks, clock.timeZone)!;
     const scope = { kind: "organization" as const, organizationId, projectId, teamId };
-    const [finished, open, listed] = await Promise.all([
+    const [finished, open] = await Promise.all([
       DeliveryRepository.finishedIssues(scope, window.from, window.to),
       DeliveryRepository.openCells(scope),
-      projectId ? Promise.resolve(null) : SavedViewService.projectScope(actor),
     ]);
 
     const weekly = weeklyDelivery(finished, weeks, clock.timeZone);
@@ -108,8 +106,6 @@ export const DeliveryService = {
       if (counts) byTeam.push({ id: null, kind, name: kind === "NO_TEAM" ? "No team" : "Unassigned", depth: 0, ...counts });
     }
 
-    const counted = projectId ? 1 : projects.length;
-    const visible = listed ? new Set(listed) : null;
     return {
       generatedAt: now.toISOString(),
       range: { weeks: query.weeks, from: weeks[0]!.start, to: weeks.at(-1)!.end },
@@ -125,10 +121,6 @@ export const DeliveryService = {
       byProject,
       byTeam,
       totals: totalOf(byProjectId.values()),
-      listScope: {
-        counted,
-        listed: visible ? projects.filter((p) => visible.has(p.id)).length : counted,
-      },
     };
   },
 };

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Checkbox } from "@/shared/components/ui/checkbox";
+import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
 import { cn } from "@/shared/lib/utils";
@@ -34,15 +35,36 @@ const CATEGORY_COLOR = {
   DONE: "emerald",
 } as const;
 
+/**
+ * One assignee or priority group (ADR-0099): the project Issues page's header
+ * grammar (`groupHeading`, the sunken 40px bar) over this table's rows.
+ */
+export interface TableGroup {
+  id: string;
+  heading: { label: string; node: React.ReactNode };
+  total: number;
+  rows: CrossProjectIssueDto[];
+  collapsed: boolean;
+  onToggle: () => void;
+  /** "Show N more", when the group has more rows than it holds. */
+  footer?: React.ReactNode;
+}
+
+const NUMBERS = new Intl.NumberFormat("en-US");
+
 export function IssueTable({
   rows,
+  groups,
   loading,
   selected,
   onToggle,
   onToggleAll,
   empty,
 }: {
+  /** Every row on screen; with `groups`, theirs in order. */
   rows: CrossProjectIssueDto[];
+  /** Set when the list is grouped; the rows are drawn under their group. */
+  groups?: TableGroup[];
   loading: boolean;
   selected: ReadonlySet<string>;
   onToggle: (id: string, shiftKey: boolean) => void;
@@ -50,8 +72,11 @@ export function IssueTable({
   empty: React.ReactNode;
 }) {
   const thisYear = new Date().getUTCFullYear();
-  const allOn = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const someOn = !allOn && rows.some((r) => selected.has(r.id));
+  // Read-only rows can't be picked (ADR-0098 §4), so "all" means every row
+  // the caller may edit.
+  const pickable = rows.filter((r) => !r.readOnly);
+  const allOn = pickable.length > 0 && pickable.every((r) => selected.has(r.id));
+  const someOn = !allOn && pickable.some((r) => selected.has(r.id));
 
   if (!loading && rows.length === 0) return <>{empty}</>;
 
@@ -70,7 +95,7 @@ export function IssueTable({
               aria-label="Select all issues on this page"
               checked={allOn ? true : someOn ? "indeterminate" : false}
               onCheckedChange={onToggleAll}
-              disabled={rows.length === 0}
+              disabled={pickable.length === 0}
               className="size-[15px]"
             />
           </div>
@@ -94,15 +119,58 @@ export function IssueTable({
                   <span className="h-3 w-3/5 animate-pulse rounded bg-muted" />
                 </div>
               ))
-            : rows.map((row) => (
-                <Row
-                  key={row.id}
-                  row={row}
-                  thisYear={thisYear}
-                  checked={selected.has(row.id)}
-                  onToggle={onToggle}
-                />
-              ))}
+            : groups
+              ? groups.map((group) => (
+                  <section
+                    key={group.id}
+                    role="rowgroup"
+                    aria-label={`${group.heading.label}, ${group.total} ${group.total === 1 ? "issue" : "issues"}`}
+                    className="border-b border-border last:border-b-0"
+                  >
+                    <div role="row" className={cn("flex h-10 items-center bg-surface-sunken px-4", !group.collapsed && "border-b border-border")}>
+                      <span role="cell" className="flex">
+                        <button
+                          type="button"
+                          onClick={group.onToggle}
+                          aria-expanded={!group.collapsed}
+                          className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        >
+                          <span className="text-muted-foreground">
+                            <MaterialSymbol
+                              name={group.collapsed ? "arrow_right:opsz=24" : "arrow_drop_down:opsz=24"}
+                              size={16}
+                            />
+                          </span>
+                          {group.heading.node}
+                          <span className="font-mono text-xs text-muted-foreground">{NUMBERS.format(group.total)}</span>
+                        </button>
+                      </span>
+                    </div>
+                    {!group.collapsed && (
+                      <>
+                        {group.rows.map((row) => (
+                          <Row
+                            key={row.id}
+                            row={row}
+                            thisYear={thisYear}
+                            checked={selected.has(row.id)}
+                            onToggle={onToggle}
+                          />
+                        ))}
+                        {group.footer}
+                      </>
+                    )}
+                  </section>
+                ))
+              : rows.map((row) => (
+                  <Row
+                    key={row.id}
+                    row={row}
+                    thisYear={thisYear}
+                    checked={selected.has(row.id)}
+                    onToggle={onToggle}
+                  />
+                ))}
         </div>
       </div>
     </div>
@@ -137,15 +205,22 @@ function Row({
       )}
     >
       <div role="cell" className="relative z-10 flex justify-center">
-        <Checkbox
-          aria-label={`Select ${row.key}`}
-          className="size-[15px]"
-          checked={checked}
-          onClick={(event) => {
-            event.preventDefault();
-            onToggle(row.id, event.shiftKey);
-          }}
-        />
+        {row.readOnly ? (
+          // Read, not edit (ADR-0098 §4): a project the caller isn't a member of.
+          <span title={`View only: you're not a member of ${row.projectName}`} className="flex">
+            <Checkbox aria-label={`${row.key} is view only`} className="size-[15px]" checked={false} disabled />
+          </span>
+        ) : (
+          <Checkbox
+            aria-label={`Select ${row.key}`}
+            className="size-[15px]"
+            checked={checked}
+            onClick={(event) => {
+              event.preventDefault();
+              onToggle(row.id, event.shiftKey);
+            }}
+          />
+        )}
       </div>
       <div role="cell" className="flex justify-center">
         <TypeIcon type={row.type} size={18} opsz={20} />

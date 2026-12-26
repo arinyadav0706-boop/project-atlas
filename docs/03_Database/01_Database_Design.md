@@ -707,6 +707,23 @@ per issue, so there is no checklist table: items hang off the issue.
 - Back-relations: `Issue.checklistItems`, `User.checkedItems`.
 - Migration `20261227160000_issue_checklists`.
 
+### 2.37 `SavedView.group` (ADR-0099)
+
+`saved_views.group` — how a saved view groups the cross-project Issues list
+(22_saved_views BR-21).
+
+| Column | Type | Notes |
+|---|---|---|
+| group | `SavedViewGroup?` | `ASSIGNEE` \| `PRIORITY`; **null is the flat list** — what every view saved before this shows, so no default and no backfill |
+
+- New enum `SavedViewGroup { ASSIGNEE, PRIORITY }`. No `NONE`: "ungrouped"
+  has one spelling (null). Status grouping isn't offered across projects
+  (statuses are per project).
+- No index: never filtered on; read with its row.
+- `scope=all` (ADR-0098) is not a column: it is a filter term, kept in
+  `saved_views.filter` (JSON, validated by `issueFilterSchema`).
+- Migration `20261227180000_saved_view_grouping`.
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,
@@ -726,6 +743,8 @@ ADR-0097: `DashboardWidgetType` + `THROUGHPUT`, `CYCLE_TIME`,
 VALUE`). No column: a delivery card's options (`weeks`, `projectId`,
 `teamId`, and the rollup's `groupBy`) are stored in the existing
 `dashboard_widgets.filter` JSON and validated per type by the application.
+ADR-0099: new enum `SavedViewGroup` (`ASSIGNEE`, `PRIORITY`) on
+`saved_views.group` (§2.37).
 
 ## 3. Enums Reference
 

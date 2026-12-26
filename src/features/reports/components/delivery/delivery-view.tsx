@@ -88,7 +88,7 @@ export function DeliveryView({ data }: { data: DeliveryDto }) {
   ];
   const teamOptions = [{ value: ALL, label: "All teams" }, ...data.teams.map((t) => ({ value: t.id, label: t.name }))];
   const rangeLink = { kind: "completed" as const, from: data.range.from, to: data.range.to };
-  const { throughput, cycleTime, totals, listScope } = data;
+  const { throughput, cycleTime, totals } = data;
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 tabular-nums">
@@ -127,17 +127,6 @@ export function DeliveryView({ data }: { data: DeliveryDto }) {
           />
         </div>
       </div>
-
-      {listScope.listed < listScope.counted && (
-        // ADR-0092 §4: the numbers count every active project; the Issues
-        // workspace lists the ones you belong to (ADR-0040), so a list opened
-        // across projects can hold fewer issues than its number (RP-21).
-        <p role="note" className="rounded-card border border-border bg-muted/50 px-4 py-2.5 text-[12px] text-foreground-soft">
-          These figures count all {listScope.counted} active projects. A number opens the Issues list, which shows the{" "}
-          {listScope.listed} {listScope.listed === 1 ? "project" : "projects"} you belong to, so it can list fewer. Pick a
-          project, or use the By project rows, to open its exact list.
-        </p>
-      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Kpi

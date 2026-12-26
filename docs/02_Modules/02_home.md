@@ -1,6 +1,6 @@
 # Module: Home
 
-**Status:** v4.2 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
+**Status:** v4.2 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (Upcoming's "Due today by assignee", BR-16a, ADR-0099; v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
 · **Decisions:** ADR-0093 (My Day: a thirteenth panel in a seventh row; amends ADR-0067 and ADR-0068), ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
@@ -217,6 +217,15 @@ never by adding a box.
   listed (audit H-10). A due date
   opens the issue, a sprint start the project's Backlog (where it is planned),
   a sprint end its Board (where it is run, H-11). No meetings (BR-12).
+- **BR-16a (Due today by assignee, ADR-0099):** Upcoming's header links
+  **"Due today by assignee"** to `/issues?due=TODAY&openOnly=true&group=assignee`:
+  open work due today in the viewer's projects (22_saved_views BR-2), one
+  group per person, most-loaded first, Unassigned last (22_saved_views BR-21).
+  It sits on Upcoming because Upcoming is the due-date panel and its header had
+  no link; Summary's Due card and My work count my own issues and open those,
+  and this link is about everyone's work. `openOnly` matches the project Issues
+  page's one-click view (04_issues BR-19). No Home number counts it, so it
+  carries no project list (BR-9's admin scoping doesn't apply).
 - **BR-17 (Workload by status, v4.0):** my **open** issues (BR-10's scope)
   split into To do, In progress and In review, with the total in the donut's
   hole and "N blocked" as a note, since blocked cuts across the three. Done is
@@ -458,7 +467,8 @@ Port of the approved v14 screen (`docs/05_UI/stitch/02-home/`):
 - **Row 3:** My work beside Needs your attention.
 - **Row 4:** Workload by status, Completed by assignee and Team timesheets in
   thirds. Without the team panels, Workload by status takes their room.
-- **Row 5:** Projects beside Upcoming. **Row 6:** Recent activity beside
+- **Row 5:** Projects beside Upcoming (its header: "Due today by assignee",
+  BR-16a). **Row 6:** Recent activity beside
   Timesheet approvals (Recent activity spans the row when there are none).
 - Issue types use the type tokens (plan §2), not Stitch's sample colours.
 

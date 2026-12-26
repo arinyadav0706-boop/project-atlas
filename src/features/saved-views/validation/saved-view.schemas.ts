@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { issueFilterSchema } from "@/features/issues/validation/issue-filter.schemas";
+import { SAVED_VIEW_GROUPS } from "@/features/saved-views/types/saved-view.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/22_saved_views.md §7.
@@ -8,6 +9,9 @@ import { issueFilterSchema } from "@/features/issues/validation/issue-filter.sch
 export const savedViewSort = z.enum(ISSUE_SORTS);
 
 export const savedViewVisibility = z.enum(["PRIVATE", "SHARED"]);
+
+/** Null is the flat list (ADR-0099). */
+export const savedViewGroup = z.enum(SAVED_VIEW_GROUPS);
 
 export const MAX_VIEW_NAME_LENGTH = 80;
 
@@ -17,6 +21,7 @@ export const createSavedViewSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(MAX_VIEW_NAME_LENGTH),
   filter: issueFilterSchema,
   sort: savedViewSort.default("UPDATED_DESC"),
+  group: savedViewGroup.nullable().default(null),
   visibility: savedViewVisibility.default("PRIVATE"),
 });
 
@@ -24,10 +29,14 @@ export const updateSavedViewSchema = z.object({
   name: z.string().trim().min(1).max(MAX_VIEW_NAME_LENGTH).optional(),
   filter: issueFilterSchema.optional(),
   sort: savedViewSort.optional(),
+  group: savedViewGroup.nullable().optional(),
   visibility: savedViewVisibility.optional(),
 });
 
-export type CreateSavedViewInput = z.infer<typeof createSavedViewSchema>;
+// `group` may be left out by in-process callers; the schema defaults it to null.
+export type CreateSavedViewInput = Omit<z.infer<typeof createSavedViewSchema>, "group"> & {
+  group?: z.infer<typeof savedViewGroup> | null;
+};
 export type UpdateSavedViewInput = z.infer<typeof updateSavedViewSchema>;
 
 /**
@@ -51,4 +60,19 @@ export function parseStoredFilter(value: unknown): {
   return result.success
     ? { filter: result.data, corrupt: false }
     : { filter: {}, corrupt: true };
+}
+
+/**
+ * The workspace's grouped read (ADR-0099): `by` is required; `key` names one
+ * group to page through (a user id, a priority, or "none" for Unassigned).
+ */
+export const issueGroupsQuerySchema = z.object({
+  by: savedViewGroup,
+  key: z.string().trim().min(1).max(64).optional(),
+});
+
+/** `?group=` on the workspace's address: anything but the two words is flat. */
+export function parseGroupParam(raw: string | null | undefined): z.infer<typeof savedViewGroup> | null {
+  const parsed = savedViewGroup.safeParse(raw);
+  return parsed.success ? parsed.data : null;
 }

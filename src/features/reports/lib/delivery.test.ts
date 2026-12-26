@@ -163,7 +163,7 @@ describe("deliveryIssuesHref (a number opens what it counts)", () => {
 
   it("opens a week's finished issues across projects in the Issues workspace", () => {
     expect(deliveryIssuesHref(all, { kind: "completed", from: "2026-12-14", to: "2026-12-20" })).toBe(
-      "/issues?completedFrom=2026-12-14&completedTo=2026-12-20",
+      "/issues?completedFrom=2026-12-14&completedTo=2026-12-20&scope=all",
     );
   });
 
@@ -180,8 +180,8 @@ describe("deliveryIssuesHref (a number opens what it counts)", () => {
   });
 
   it("opens a team row's or the Unassigned row's open issues", () => {
-    expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "TEAM", teamId: "t9" } })).toBe("/issues?openOnly=true&teamId=t9");
-    expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "UNASSIGNED" } })).toBe("/issues?openOnly=true&unassigned=true");
+    expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "TEAM", teamId: "t9" } })).toBe("/issues?openOnly=true&teamId=t9&scope=all");
+    expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "UNASSIGNED" } })).toBe("/issues?openOnly=true&unassigned=true&scope=all");
   });
 
   it("has no list for No team (no filter says it, RP-22)", () => {

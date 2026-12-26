@@ -8,6 +8,7 @@ function view(id: string, ownerId: string): SavedViewDto {
     name: id,
     filter: {},
     sort: "UPDATED_DESC",
+    group: null,
     visibility: ownerId === "me" ? "PRIVATE" : "SHARED",
     owner: { id: ownerId, name: ownerId, avatarUrl: null },
     canEdit: ownerId === "me",
