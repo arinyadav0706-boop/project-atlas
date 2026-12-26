@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession, getActor } from "@/features/authentication/services/actor.service";
 import { FeatureFlagService } from "@/features/admin/services/feature-flag.service";
 import { TeamService } from "@/features/teams/services/team.service";
+import { WorkloadService } from "@/features/workload/services/workload.service";
 import { Sidebar } from "@/shared/components/app-shell/sidebar";
 import { TopBar } from "@/shared/components/app-shell/top-bar";
 import { RouteFont } from "@/shared/components/app-shell/route-font";
@@ -21,9 +22,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // The command palette is gated by a feature flag (ADR-0023) — evaluated
   // server-side here (flags are never a client boundary) and passed down. This
   // is the end-to-end proof that the flag platform gates real features.
-  const [searchEnabled, managesTeam] = await Promise.all([
+  const [searchEnabled, managesTeam, hasWorkload] = await Promise.all([
     FeatureFlagService.isEnabled(actor, "platform.commandPalette"),
     TeamService.managesAnyTeam(actor),
+    WorkloadService.hasScope(actor),
   ]);
 
   return (
@@ -39,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Sidebar
           isOrgAdmin={actor.orgRole === "ADMIN"}
           managesTeam={managesTeam}
+          hasWorkloadScope={hasWorkload}
           user={{
             name: session.user.name ?? session.user.email ?? "User",
             email: session.user.email ?? "",

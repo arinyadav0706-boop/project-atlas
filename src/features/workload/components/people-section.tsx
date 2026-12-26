@@ -16,17 +16,21 @@ import {
   weeksLabel,
 } from "@/features/workload/components/status-meta";
 import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
+import { personUnestimatedHref } from "@/features/workload/lib/workload-links";
+import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/workload-query";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import type { IssuePriorityDto, IssueStatusDto } from "@/features/issues/types/issue.types";
 import type {
   WorkloadIssueDto,
   WorkloadRowDto,
+  WorkloadSprintFilter,
   WorkloadStatus,
 } from "@/features/workload/types/workload.types";
 
 const DEFAULT_PAGE_SIZE = 25;
-// KEY · TITLE · PROJECT · STATUS · PRIORITY · REMAINING, as Stitch 19 sizes them.
-const ISSUE_COLS = "grid-cols-[100px_1fr_90px_120px_110px_100px]";
+// KEY · TITLE · PROJECT · STATUS · PRIORITY, as Stitch 19 sizes them, then
+// ESTIMATE · LOGGED · REMAINING (BR-20) at the width Stitch gives REMAINING.
+const ISSUE_COLS = "grid-cols-[100px_1fr_90px_120px_110px_80px_80px_100px]";
 
 // Stitch 19's own status pills. Blue and violet words on their tints take
 // the -ink shade at 11px (UI-48); Stitch draws no Done, so it follows suit.
@@ -65,11 +69,17 @@ export function PeopleSection({
   focusUserId,
   teamName,
   backHref,
+  projectId = null,
+  sprint = null,
 }: {
   rows: WorkloadRowDto[];
   focusUserId?: string;
   teamName?: string;
   backHref: string;
+  /** A lead's project scope (BR-17): the drill-in is narrowed to it. */
+  projectId?: string | null;
+  /** The Active sprints filter (BR-18): the drill-in is narrowed to it. */
+  sprint?: WorkloadSprintFilter | null;
 }) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<WorkloadStatus>>(() => new Set());
@@ -205,6 +215,8 @@ export function PeopleSection({
                     row={row}
                     open={expanded.has(row.userId)}
                     onToggle={() => toggle(row.userId)}
+                    projectId={projectId}
+                    sprint={sprint}
                   />
                 ))}
             </section>
@@ -228,6 +240,28 @@ export function PeopleSection({
   );
 }
 
+/**
+ * "Estimated 40h · logged 12h, on estimated issues" (BR-20): logs on an
+ * unestimated issue have nothing to compare with, so they stay out of both.
+ */
+function estimateVsLogged(issues: WorkloadIssueDto[]): string {
+  let estimated = 0;
+  let logged = 0;
+  for (const issue of issues) {
+    if (issue.estimateMinutes === null) continue;
+    estimated += issue.estimateMinutes;
+    logged += issue.loggedMinutes;
+  }
+  if (estimated === 0) return "";
+  return `Estimated ${hours(estimated)} · logged ${hours(logged)}, on estimated issues`;
+}
+
+/** "est. 40h · logged 12h" for a person row; blank when nothing is estimated. */
+function rowEstimateVsLogged(row: WorkloadRowDto): string {
+  if (row.estimatedMinutes === 0) return "";
+  return `est. ${hours(row.estimatedMinutes)} · logged ${hours(row.loggedMinutes)}`;
+}
+
 /** "PL 64h · BA 40h · 2 unestimated" — where this person's queue sits. */
 function projectSplit(issues: WorkloadIssueDto[]): string {
   const byProject = new Map<string, number>();
@@ -248,10 +282,14 @@ function PersonRow({
   row,
   open,
   onToggle,
+  projectId,
+  sprint,
 }: {
   row: WorkloadRowDto;
   open: boolean;
   onToggle: () => void;
+  projectId: string | null;
+  sprint: WorkloadSprintFilter | null;
 }) {
   const [issues, setIssues] = useState<WorkloadIssueDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -263,7 +301,9 @@ function PersonRow({
   useEffect(() => {
     if (!open || issues !== null || error !== null) return;
     let cancelled = false;
-    apiRequest<WorkloadIssueDto[]>(`/api/workload/users/${row.userId}`)
+    apiRequest<WorkloadIssueDto[]>(
+      withWorkloadQuery(`/api/workload/users/${row.userId}`, workloadQuery({ projectId, sprint })),
+    )
       .then((data) => {
         if (!cancelled) setIssues(data);
       })
@@ -273,7 +313,7 @@ function PersonRow({
     return () => {
       cancelled = true;
     };
-  }, [open, issues, error, row.userId]);
+  }, [open, issues, error, row.userId, projectId, sprint]);
 
   const summary = (
     <button
@@ -308,9 +348,19 @@ function PersonRow({
       {row.openIssues === 0 ? (
         <span className="shrink-0 text-[13px] text-muted-foreground">no open work</span>
       ) : (
-        <span className="flex shrink-0 flex-col items-end">
-          <span className="text-[14px] font-semibold text-foreground">{weeksLabel(row)}</span>
-          <span className="text-[12px] text-muted-foreground">{rowCaption(row)}</span>
+        <span className="flex shrink-0 items-center gap-5">
+          {rowEstimateVsLogged(row) && (
+            <span className="hidden text-[12px] text-muted-foreground md:inline">
+              {rowEstimateVsLogged(row)}
+            </span>
+          )}
+          <span className="flex flex-col items-end">
+            <span className="text-[14px] font-semibold text-foreground">{weeksLabel(row)}</span>
+            <span className="text-[12px] text-muted-foreground">
+              {rowCaption(row)}
+              {row.points > 0 ? ` · ${row.points} ${row.points === 1 ? "pt" : "pts"}` : ""}
+            </span>
+          </span>
         </span>
       )}
     </button>
@@ -338,7 +388,7 @@ function PersonRow({
         <p className="px-4 py-3 pl-14 text-[13px] text-muted-foreground">No open issues.</p>
       ) : (
         <div className="overflow-x-auto">
-          <div role="table" aria-label={`${row.name}'s open issues`} className="min-w-[720px]">
+          <div role="table" aria-label={`${row.name}'s open issues`} className="min-w-[880px]">
             <div role="rowgroup">
               <div
                 role="row"
@@ -352,9 +402,11 @@ function PersonRow({
                     {h}
                   </span>
                 ))}
-                <span role="columnheader" className="text-right">
-                  Remaining
-                </span>
+                {["Estimate", "Logged", "Remaining"].map((h) => (
+                  <span key={h} role="columnheader" className="text-right">
+                    {h}
+                  </span>
+                ))}
               </div>
             </div>
             <div role="rowgroup">
@@ -407,6 +459,24 @@ function PersonRow({
                     />
                     {PRIORITY_MARK[issue.priority].label}
                   </span>
+                  <span role="cell" className="text-right text-foreground-soft">
+                    {issue.estimateMinutes === null ? (
+                      <span className="text-muted-foreground">no est.</span>
+                    ) : (
+                      hours(issue.estimateMinutes)
+                    )}
+                  </span>
+                  {/* Muted on an unestimated row: shown, but outside the
+                      footer's estimated-vs-logged sum (BR-20). */}
+                  <span
+                    role="cell"
+                    className={cn(
+                      "text-right",
+                      issue.estimateMinutes === null ? "text-muted-foreground" : "text-foreground-soft",
+                    )}
+                  >
+                    {hours(issue.loggedMinutes)}
+                  </span>
                   <span
                     role="cell"
                     className={cn(
@@ -420,9 +490,20 @@ function PersonRow({
               ))}
             </div>
           </div>
-          <p className="flex h-9 items-center bg-surface-sunken pl-14 pr-4 text-[12px] text-muted-foreground">
-            {projectSplit(issues)}
-          </p>
+          <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-surface-sunken py-2 pl-14 pr-4 text-[12px] text-muted-foreground">
+            <span>{projectSplit(issues)}</span>
+            <span className="flex flex-wrap items-center gap-x-4">
+              {estimateVsLogged(issues) && <span>{estimateVsLogged(issues)}</span>}
+              {row.unestimated > 0 && (
+                <Link
+                  href={personUnestimatedHref(row.userId, projectId)}
+                  className="font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  {sprint ? "View all their unestimated →" : "View their unestimated →"}
+                </Link>
+              )}
+            </span>
+          </div>
         </div>
       )}
     </div>

@@ -42,7 +42,7 @@ These terms mean exactly this, everywhere:
 
 | Term | Definition |
 |---|---|
-| **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. |
+| **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. **For workload (§2, Home's personal queue) the project must also not be `ARCHIVED`** (decided by Arin 2026-12-27): work left open in an archived project is not going to be done, so it is not anyone's load. The cross-project Issues list already reads active projects only, so Workload's links agree with it. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
 | **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. Days are UTC days, as on the Timeline and Calendar (ADR-0048 §1). |
 | **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday (UTC days). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
@@ -78,15 +78,39 @@ These terms mean exactly this, everywhere:
 - **Formulas:**
   - `remainingMinutes = Σ remaining(open issues assigned to them)`
   - `weeksOfWork = round(remainingMinutes ÷ weeklyCapacity, 1 dp)`, where
-    `weeklyCapacity` is the organization's configured week
+    `weeklyCapacity` is the organization's configured week — **display only**
   - `unestimated = count(open issues with estimate = null)`
   - bands: `IDLE` (no open issues) · `LIGHT` (< 0.5 wk) · `BALANCED`
-    (0.5–2 wk inclusive) · `OVERLOADED` (> 2 wk)
+    (0.5–2 wk inclusive) · `OVERLOADED` (> 2 wk), judged on the **unrounded**
+    `remainingMinutes ÷ weeklyCapacity` (2026-12-27; banding the rounded value
+    put the Overloaded line near 82 h of a 40 h week). 80.5 h shows "2.0 wk"
+    and is Overloaded.
+  - `estimatedMinutes = Σ estimate` and `loggedMinutes = Σ logged`, both over
+    the person's **open estimated** issues only (2026-12-27). Time logged on an
+    unestimated issue has nothing to be compared with and is in neither, so
+    the pair is like for like. `remaining ≠ estimated − logged` whenever an
+    issue has overrun: that issue adds 0 to remaining and its whole log to
+    logged.
+  - `points = Σ storyPoints` over the person's open issues (`null` = 0); the
+    team's points are the sum of its rows.
+  - `unassigned = count(open issues with no assignee)` in the projects the
+    team has open work in (at most the 50 with the most remaining), or in the
+    lead's project — nobody's load, so in no row (21_workload BR-19).
+- **Scopes:** a team's direct members across every project (default); or, for
+  a project lead, one project they lead — its active members and anyone
+  else assigned open work there, counting **that project's work only**
+  (21_workload BR-17). The picker's member counts count active accounts only.
+- **Active sprints filter** (21_workload BR-18): when on, only open issues in
+  a sprint whose status is `ACTIVE` count, in every figure above.
 - **The time-phased grid's current week** is measured against the working
   days left in it, today included, not a whole week: effort is spread from
   today, so that column cannot hold more (21_workload BR-13a, audit A-16).
+  A column with no working days left has capacity 0: its percentage is
+  undefined ("no days left") and any minutes in it are **over capacity**.
+  `overCapacity = minutes > capacity` for every cell, decided before any
+  rounding.
 - **Excludes:** Done issues, soft-deleted issues and work logs, deactivated
-  accounts, and issues in other organizations.
+  accounts, issues in archived projects, and issues in other organizations.
 - **Deliberately not counted:** unestimated issues contribute **no** effort, so
   a team that does not estimate reads as light. The UI states this explicitly
   rather than inflating the number.

@@ -5,7 +5,9 @@ import { getActor } from "@/features/authentication/services/actor.service";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { WorkloadService } from "@/features/workload/services/workload.service";
 import { ProjectBalanceTable } from "@/features/workload/components/project-balance-table";
-import { teamLabel } from "@/features/workload/lib/team-label";
+import { scopeLabel } from "@/features/workload/lib/team-label";
+import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/workload-query";
+import { workloadQueryFromSearchParams } from "@/features/workload/validation/workload.schemas";
 import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
 
 // Every project this team has open work in — the complete list the dashboard
@@ -18,23 +20,25 @@ import { WorkloadDetailShell } from "@/features/workload/components/workload-det
 export default async function WorkloadProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ teamId?: string }>;
+  searchParams: Promise<{ teamId?: string; projectId?: string; sprint?: string }>;
 }) {
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const { teamId } = await searchParams;
-  const data = await loadPageData(() => WorkloadService.getWorkload(actor, teamId));
-
-  const team = data.teams.find((t) => t.id === data.selectedTeamId);
-  const backHref = `/workload${data.selectedTeamId ? `?teamId=${data.selectedTeamId}` : ""}`;
+  const data = await loadPageData(async () =>
+    WorkloadService.getWorkload(actor, workloadQueryFromSearchParams(await searchParams)),
+  );
+  const backHref = withWorkloadQuery(
+    "/workload",
+    workloadQuery({ teamId: data.selectedTeamId, projectId: data.selectedProjectId, sprint: data.sprint }),
+  );
 
   return (
     <WorkloadDetailShell
       icon="layers:fill=1"
       title="Project balance"
       subtitle="Every project the team has open work in, most remaining first."
-      teamName={team ? teamLabel(team) : undefined}
+      teamName={scopeLabel(data)}
       backHref={backHref}
     >
       <ProjectBalanceTable projects={data.projects} teamId={data.selectedTeamId} />

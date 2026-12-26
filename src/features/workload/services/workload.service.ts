@@ -6,6 +6,7 @@ import { WorkloadRepository } from "@/features/workload/repositories/workload.re
 import {
   DEFAULT_WORKING_WEEK,
   describeWorkingWeek,
+  exactWeeks,
   remainingMinutes,
   weeklyCapacityMinutes,
   weeksOfWork,
@@ -25,6 +26,9 @@ import {
 import type {
   PersonalWorkloadDto,
   WorkloadDto,
+  WorkloadLedProjectDto,
+  WorkloadSelection,
+  WorkloadUnassignedDto,
   WorkloadGridCellDto,
   WorkloadGridDto,
   WorkloadGridRowDto,
@@ -34,6 +38,7 @@ import type {
   WorkloadTotalsDto,
   WorkingWeekDto,
 } from "@/features/workload/types/workload.types";
+import type { WorkloadUserQuery } from "@/features/workload/validation/workload.schemas";
 
 // Business rules: docs/02_Modules/21_workload.md (ADR-0034, ADR-0035). RBAC is
 // enforced here, server-side, on every call — the client never decides scope
@@ -48,14 +53,53 @@ const PERSON_QUEUE_CAP = 500;
 // nobody has asked for, on a page that is already dense.
 const HORIZON_WEEKS = 4;
 
+// The Issues filter's own bound on `projectIds` (issue-filter.schemas.ts), so
+// the Unassigned link can always carry every project it was counted in.
+const UNASSIGNED_PROJECT_CAP = 50;
+
 const EMPTY_TOTALS = {
   people: 0,
   openIssues: 0,
   unestimated: 0,
+  points: 0,
   remainingMinutes: 0,
   overloaded: 0,
   idle: 0,
 } as const;
+
+const EMPTY_UNASSIGNED: WorkloadUnassignedDto = { openIssues: 0, projectIds: [], sprintId: null };
+
+// What the aggregation reads per issue and per person. Not the Prisma types:
+// the repository's selects satisfy these, and the arithmetic stays testable.
+interface AggregationIssue {
+  id: string;
+  assigneeId: string | null;
+  estimateMinutes: number | null;
+  storyPoints: number | null;
+  dueDate: Date | null;
+  project: { id: string; key: string; name: string };
+  sprint: { id: string; startDate: Date | null; endDate: Date | null } | null;
+}
+
+interface Person {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
+interface Aggregate {
+  rows: WorkloadRowDto[];
+  grid: WorkloadGridDto;
+  projects: WorkloadProjectDto[];
+  // Sprints the counted unestimated work sits in (BR-18's link).
+  unestimatedSprintIds: Set<string>;
+}
+
+/** The one element of a set, or null when it holds none or several. */
+function only(ids: Set<string>): string | null {
+  return ids.size === 1 ? [...ids][0]! : null;
+}
 
 // The team ids the caller may inspect. `null` means "every team in the org"
 // (an admin holding MANAGE_TEAMS); an array means exactly those teams; an empty
@@ -63,6 +107,19 @@ const EMPTY_TOTALS = {
 async function resolveScope(actor: Actor): Promise<string[] | null> {
   if (hasCapability(actor, AdminCapability.MANAGE_TEAMS)) return null;
   return TeamService.getManagedTeamIds(actor);
+}
+
+// The projects the caller leads, each a scope of its own (BR-17). Explicit
+// LEAD memberships only: an admin's implied lead rights would list every
+// project, and admins already see every team.
+async function ledProjectsFor(actor: Actor): Promise<WorkloadLedProjectDto[]> {
+  const rows = await WorkloadRepository.ledProjects(actor.userId, actor.organizationId);
+  return rows.map((p) => ({ id: p.id, key: p.key, name: p.name, memberCount: p._count.members }));
+}
+
+// Most people wins; the input is name-ordered, so a tie goes to the first name.
+function largest<T extends { memberCount: number }>(items: T[]): T {
+  return items.reduce((best, t) => (t.memberCount > best.memberCount ? t : best), items[0]!);
 }
 
 // The org's configured week, falling back rather than failing if the row is
@@ -118,8 +175,12 @@ function emptyGrid(now: Date, week: WorkingWeek): WorkloadGridDto {
 function cell(minutes: number, inferred: boolean, capacity: number): WorkloadGridCellDto {
   return {
     minutes,
-    // No working day left (a weekend) holds no effort; never divide by zero.
-    percentOfCapacity: capacity > 0 ? Math.round((minutes / capacity) * 100) : minutes > 0 ? 100 : 0,
+    // A column with no working day left (a weekend) has no percentage: it used
+    // to print "100%" with no flag for 8 h due today (BR-13a).
+    percentOfCapacity: capacity > 0 ? Math.round((minutes / capacity) * 100) : null,
+    // Decided on minutes, not on the rounded percentage, so any minutes
+    // against zero capacity are over it.
+    overCapacity: minutes > capacity,
     inferred: inferred && minutes > 0,
   };
 }
@@ -137,12 +198,9 @@ interface Phasing {
   unscheduled: number;
 }
 
-// The date-bearing shape the repository returns. Not the Prisma type: the
-// scheduling module must stay independent of the schema.
-interface DatedIssue {
-  dueDate: Date | null;
-  sprint: { startDate: Date | null; endDate: Date | null } | null;
-}
+// The date-bearing part of an issue. Not the Prisma type: the scheduling
+// module must stay independent of the schema.
+type DatedIssue = Pick<AggregationIssue, "dueDate" | "sprint">;
 
 // One project's slice of the team's open work, accumulated during the same
 // pass that builds the rows (BR-16). Kept as a mutable accumulator rather than
@@ -150,6 +208,8 @@ interface DatedIssue {
 interface ProjectAccumulator {
   key: string;
   name: string;
+  // Under the Active sprints filter, the sprints its counted work sits in.
+  sprintIds: Set<string>;
   openIssues: number;
   unestimated: number;
   remainingMinutes: number;
@@ -204,56 +264,274 @@ function placeIssue(
   }
 }
 
+// The arithmetic for one scope's people and their open issues (BR-1..BR-6,
+// BR-13, BR-16, BR-20). The list rows, the time-phased grid and Project
+// balance come out of the SAME pass over the same issues — that is what makes
+// the three agree by construction rather than by three implementations
+// agreeing (ADR-0035 §3).
+async function aggregatePeople(
+  people: Person[],
+  issues: AggregationIssue[],
+  week: WorkingWeek,
+  now: Date,
+  activeSprintOnly: boolean,
+): Promise<Aggregate> {
+  const weeklyCapacity = weeklyCapacityMinutes(week);
+
+  const loggedByIssue = new Map<string, number>();
+  if (issues.length > 0) {
+    const grouped = await WorkloadRepository.loggedByIssue(issues.map((i) => i.id));
+    // Grouped by issue, filtered to these issues — activity time (no issue)
+    // never reaches remaining-effort maths (ADR-0059 §3.2).
+    for (const g of grouped) if (g.issueId) loggedByIssue.set(g.issueId, g._sum.minutes ?? 0);
+  }
+
+  const horizon = buildHorizon(now, HORIZON_WEEKS);
+  const blankPhasing = (): Phasing => ({
+    overdue: 0,
+    overdueInferred: false,
+    weeks: horizon.map(() => 0),
+    weeksInferred: horizon.map(() => false),
+    later: 0,
+    laterInferred: false,
+    unscheduled: 0,
+  });
+
+  const byUser = new Map(
+    people.map((m) => [
+      m.id,
+      {
+        openIssues: 0,
+        unestimated: 0,
+        points: 0,
+        estimated: 0,
+        logged: 0,
+        remaining: 0,
+        phasing: blankPhasing(),
+      },
+    ]),
+  );
+
+  const byProject = new Map<string, ProjectAccumulator>();
+  const unestimatedSprintIds = new Set<string>();
+
+  for (const issue of issues) {
+    // assigneeId is non-null by the query, but the column is nullable.
+    const bucket = issue.assigneeId ? byUser.get(issue.assigneeId) : undefined;
+    if (!bucket) continue;
+    const logged = loggedByIssue.get(issue.id) ?? 0;
+    bucket.openIssues += 1;
+    bucket.points += issue.storyPoints ?? 0;
+    if (issue.estimateMinutes === null) {
+      bucket.unestimated += 1;
+      if (activeSprintOnly && issue.sprint) unestimatedSprintIds.add(issue.sprint.id);
+    } else {
+      // Logged counts only beside an estimate (BR-20): time on an unestimated
+      // issue has nothing to be compared with.
+      bucket.estimated += issue.estimateMinutes;
+      bucket.logged += logged;
+      bucket.remaining += remainingMinutes(issue.estimateMinutes, logged);
+    }
+
+    // Same issue, second grouping (BR-16). Counts mirror the person bucket
+    // exactly, so the two views are one arithmetic.
+    let project = byProject.get(issue.project.id);
+    if (!project) {
+      project = {
+        key: issue.project.key,
+        name: issue.project.name,
+        sprintIds: new Set(),
+        openIssues: 0,
+        unestimated: 0,
+        remainingMinutes: 0,
+        byUser: new Map(),
+      };
+      byProject.set(issue.project.id, project);
+    }
+    if (activeSprintOnly && issue.sprint) project.sprintIds.add(issue.sprint.id);
+    project.openIssues += 1;
+    if (issue.estimateMinutes === null) project.unestimated += 1;
+    const projectRemaining = remainingMinutes(issue.estimateMinutes, logged);
+    project.remainingMinutes += projectRemaining;
+    project.byUser.set(
+      issue.assigneeId!,
+      (project.byUser.get(issue.assigneeId!) ?? 0) + projectRemaining,
+    );
+
+    // Unestimated work contributes 0 minutes (BR-4), so it cannot move a cell
+    // and there is nothing to place.
+    if (projectRemaining === 0) continue;
+    placeIssue(bucket.phasing, issue, projectRemaining, horizon, now, week.daysPerWeek);
+  }
+
+  const rows: WorkloadRowDto[] = people.map((m) => {
+    const b = byUser.get(m.id)!;
+    return {
+      userId: m.id,
+      name: m.name,
+      email: m.email,
+      avatarUrl: m.avatarUrl,
+      openIssues: b.openIssues,
+      unestimated: b.unestimated,
+      points: b.points,
+      estimatedMinutes: b.estimated,
+      loggedMinutes: b.logged,
+      remainingMinutes: b.remaining,
+      weeksOfWork: weeksOfWork(b.remaining, weeklyCapacity),
+      // The band from the unrounded weeks; the rounded figure is display only
+      // (BR-6).
+      status: workloadStatus(exactWeeks(b.remaining, weeklyCapacity), b.openIssues),
+    };
+  });
+
+  // Most loaded first; name breaks ties so the order is stable (BR-10).
+  rows.sort((a, b) =>
+    b.remainingMinutes !== a.remainingMinutes
+      ? b.remainingMinutes - a.remainingMinutes
+      : a.name.localeCompare(b.name),
+  );
+
+  // The grid follows the list's order, so a person occupies the same position
+  // in both views and the toggle doesn't shuffle the team.
+  const columns = weekColumns(now, week);
+  const gridRows: WorkloadGridRowDto[] = rows.map((r) => {
+    const p = byUser.get(r.userId)!.phasing;
+    return {
+      userId: r.userId,
+      name: r.name,
+      avatarUrl: r.avatarUrl,
+      overdue: cell(p.overdue, p.overdueInferred, weeklyCapacity),
+      weeks: p.weeks.map((m, i) => cell(m, p.weeksInferred[i]!, columns[i]?.capacityMinutes ?? weeklyCapacity)),
+      later: cell(p.later, p.laterInferred, weeklyCapacity),
+      unscheduledMinutes: p.unscheduled,
+      totalMinutes: r.remainingMinutes,
+    };
+  });
+
+  // Built after `rows` because a segment carries the person's status band,
+  // which is only known once their whole load is summed.
+  const bandByUser = new Map(rows.map((r) => [r.userId, r]));
+  const projects: WorkloadProjectDto[] = [...byProject.entries()]
+    .map(([projectId, p]) => {
+      const segments = [...p.byUser.entries()]
+        .map(([userId, minutes]) => {
+          const person = bandByUser.get(userId)!;
+          return { userId, name: person.name, minutes, status: person.status };
+        })
+        .sort((a, b) =>
+          b.minutes !== a.minutes ? b.minutes - a.minutes : a.name.localeCompare(b.name),
+        );
+      const peopleOnIt = segments.length;
+      return {
+        projectId,
+        key: p.key,
+        name: p.name,
+        sprintId: only(p.sprintIds),
+        openIssues: p.openIssues,
+        unestimated: p.unestimated,
+        remainingMinutes: p.remainingMinutes,
+        people: peopleOnIt,
+        // `people` cannot be 0 — a project only exists here because an issue
+        // put someone in it — but dividing by a map size deserves the guard.
+        weeksPerPerson:
+          peopleOnIt === 0 ? 0 : weeksOfWork(p.remainingMinutes / peopleOnIt, weeklyCapacity),
+        segments,
+      };
+    })
+    .sort((a, b) =>
+      b.remainingMinutes !== a.remainingMinutes
+        ? b.remainingMinutes - a.remainingMinutes
+        : a.name.localeCompare(b.name),
+    );
+
+  return {
+    rows,
+    projects,
+    unestimatedSprintIds,
+    grid: {
+      weeks: columns,
+      rows: gridRows,
+      hasOverdue: gridRows.some((r) => r.overdue.minutes > 0),
+      hasLater: gridRows.some((r) => r.later.minutes > 0),
+      hasInferred: gridRows.some(
+        (r) => r.overdue.inferred || r.later.inferred || r.weeks.some((w) => w.inferred),
+      ),
+      weeklyCapacityMinutes: weeklyCapacity,
+    },
+  };
+}
+
 export const WorkloadService = {
   // `now` is injectable so the grid's week boundaries are testable; production
   // callers never pass it.
-  async getWorkload(actor: Actor, teamId?: string, now: Date = new Date()): Promise<WorkloadDto> {
-    const [scope, week] = await Promise.all([
+  async getWorkload(
+    actor: Actor,
+    selection: WorkloadSelection = {},
+    now: Date = new Date(),
+  ): Promise<WorkloadDto> {
+    const [scope, week, ledProjects] = await Promise.all([
       resolveScope(actor),
       workingWeekFor(actor.organizationId),
+      ledProjectsFor(actor),
     ]);
-    const workingWeek = toWorkingWeekDto(week);
+    const sprint = selection.sprint ?? null;
+    const activeSprintOnly = sprint === "active";
+
+    const teams =
+      scope !== null && scope.length === 0
+        ? []
+        : (await WorkloadRepository.teamsWithCounts(actor.organizationId, scope ?? undefined)).map(
+            (t) => ({ id: t.id, name: t.name, memberCount: t._count.memberships }),
+          );
+
     const blank = {
+      teams,
+      ledProjects,
+      selectedTeamId: null,
+      selectedProjectId: null,
+      sprint,
+      unestimatedSprintId: null,
       rows: [],
       grid: emptyGrid(now, week),
       projects: [],
       totals: { ...EMPTY_TOTALS },
-      workingWeek,
+      unassigned: EMPTY_UNASSIGNED,
+      workingWeek: toWorkingWeekDto(week),
     };
-    if (scope !== null && scope.length === 0) {
-      return { teams: [], selectedTeamId: null, ...blank };
+    // No team and no led project: the empty state, never an error (BR-8).
+    if (teams.length === 0 && ledProjects.length === 0) return blank;
+
+    // A team or project outside the caller's scope (or org) is
+    // indistinguishable from one that doesn't exist (BR-9, F-1).
+    let selectedTeamId: string | null = null;
+    let selectedProjectId: string | null = null;
+    if (selection.projectId) {
+      if (!ledProjects.some((p) => p.id === selection.projectId)) {
+        throw new NotFoundError("Project not found.");
+      }
+      selectedProjectId = selection.projectId;
+    } else if (selection.teamId) {
+      if (!teams.some((t) => t.id === selection.teamId)) throw new NotFoundError("Team not found.");
+      selectedTeamId = selection.teamId;
+    } else if (teams.length > 0) {
+      // Default to the biggest team in scope: an org chart has thin parent
+      // teams ("Engineering · 1 person") that would otherwise be the landing
+      // view purely because they sort first alphabetically (BR-12).
+      selectedTeamId = largest(teams).id;
+    } else {
+      selectedProjectId = largest(ledProjects).id;
     }
 
-    const teamRows = await WorkloadRepository.teamsWithCounts(
-      actor.organizationId,
-      scope ?? undefined,
-    );
-    const teams = teamRows.map((t) => ({
-      id: t.id,
-      name: t.name,
-      memberCount: t._count.memberships,
-    }));
-    if (teams.length === 0) {
-      return { teams, selectedTeamId: null, ...blank };
-    }
+    const { rows, grid, projects, unestimatedSprintIds } = selectedTeamId
+      ? await this.aggregateTeam(actor, selectedTeamId, week, now, activeSprintOnly)
+      : await this.aggregateProject(actor, selectedProjectId!, week, now, activeSprintOnly);
 
-    // Default to the biggest team in scope: an org chart has thin parent teams
-    // ("Engineering · 1 person") that would otherwise be the landing view purely
-    // because they sort first alphabetically (BR-12).
-    const largest = teams.reduce((best, t) => (t.memberCount > best.memberCount ? t : best), teams[0]!);
-    // A team outside the caller's scope (or org) is indistinguishable from one
-    // that doesn't exist (BR-9, F-1).
-    const selectedTeamId = teamId ?? largest.id;
-    if (!teams.some((t) => t.id === selectedTeamId)) {
-      throw new NotFoundError("Team not found.");
-    }
-
-    const { rows, grid, projects } = await this.aggregateTeam(actor, selectedTeamId, week, now);
     const totals = rows.reduce<WorkloadTotalsDto>(
       (acc, r) => ({
         people: acc.people + 1,
         openIssues: acc.openIssues + r.openIssues,
         unestimated: acc.unestimated + r.unestimated,
+        points: acc.points + r.points,
         remainingMinutes: acc.remainingMinutes + r.remainingMinutes,
         overloaded: acc.overloaded + (r.status === "OVERLOADED" ? 1 : 0),
         idle: acc.idle + (r.status === "IDLE" ? 1 : 0),
@@ -261,211 +539,104 @@ export const WorkloadService = {
       { ...EMPTY_TOTALS },
     );
 
-    return { teams, selectedTeamId, rows, grid, projects, totals, workingWeek };
+    // Unassigned work is in no row (BR-19). A team's projects are the ones it
+    // has open work in, most remaining first, as many as the link can carry.
+    const unassignedProjectIds = selectedProjectId
+      ? [selectedProjectId]
+      : projects.slice(0, UNASSIGNED_PROJECT_CAP).map((p) => p.projectId);
+    const unassigned = await this.unassigned(actor, unassignedProjectIds, activeSprintOnly);
+
+    return {
+      ...blank,
+      selectedTeamId,
+      selectedProjectId,
+      unestimatedSprintId: only(unestimatedSprintIds),
+      rows,
+      grid,
+      projects,
+      totals,
+      unassigned,
+    };
   },
 
-  // Aggregation for one team's direct members (BR-1..BR-7, BR-13). Two bounded
-  // reads: the team's open issues, then their work logs grouped by issue.
-  //
-  // The list rows and the time-phased grid come out of the SAME pass over the
-  // same issues — that is what makes the grid's totals equal the list's numbers
-  // by construction rather than by two implementations agreeing (ADR-0035 §3).
+  // One team's direct members (BR-7), across every project (BR-3).
   async aggregateTeam(
     actor: Actor,
     teamId: string,
     week: WorkingWeek = DEFAULT_WORKING_WEEK,
     now: Date = new Date(),
-  ): Promise<{
-    rows: WorkloadRowDto[];
-    grid: WorkloadGridDto;
-    projects: WorkloadProjectDto[];
-  }> {
-    const weeklyCapacity = weeklyCapacityMinutes(week);
+    activeSprintOnly = false,
+  ): Promise<Aggregate> {
     const members = (await WorkloadRepository.teamMembers(teamId)).map((m) => m.user);
-    if (members.length === 0) return { rows: [], grid: emptyGrid(now, week), projects: [] };
-
+    if (members.length === 0) {
+      return { rows: [], grid: emptyGrid(now, week), projects: [], unestimatedSprintIds: new Set() };
+    }
     const issues = await WorkloadRepository.openIssuesForUsers(
       members.map((m) => m.id),
       actor.organizationId,
+      { activeSprintOnly },
     );
+    return aggregatePeople(members, issues, week, now, activeSprintOnly);
+  },
 
-    const loggedByIssue = new Map<string, number>();
-    if (issues.length > 0) {
-      const grouped = await WorkloadRepository.loggedByIssue(issues.map((i) => i.id));
-      // Grouped by issue, filtered to these issues — activity time (no issue)
-      // never reaches remaining-effort maths (ADR-0059 §3.2).
-      for (const g of grouped) if (g.issueId) loggedByIssue.set(g.issueId, g._sum.minutes ?? 0);
+  // A lead's project (BR-17): its active members, plus anyone else still
+  // assigned open work there, counting that project's work only. Scope was
+  // checked by the caller.
+  async aggregateProject(
+    actor: Actor,
+    projectId: string,
+    week: WorkingWeek = DEFAULT_WORKING_WEEK,
+    now: Date = new Date(),
+    activeSprintOnly = false,
+  ): Promise<Aggregate> {
+    const [members, issues] = await Promise.all([
+      WorkloadRepository.projectMembers(projectId),
+      WorkloadRepository.openAssignedIssuesInProject(projectId, actor.organizationId, activeSprintOnly),
+    ]);
+    const people: Person[] = members.map((m) => m.user);
+    const known = new Set(people.map((p) => p.id));
+    const others = [
+      ...new Set(
+        issues
+          .map((i) => i.assigneeId)
+          .filter((id): id is string => id !== null && !known.has(id)),
+      ),
+    ];
+    if (others.length > 0) {
+      people.push(...(await WorkloadRepository.activeUsersByIds(others, actor.organizationId)));
     }
+    return aggregatePeople(people, issues, week, now, activeSprintOnly);
+  },
 
-    const horizon = buildHorizon(now, HORIZON_WEEKS);
-    const blankPhasing = (): Phasing => ({
-      overdue: 0,
-      overdueInferred: false,
-      weeks: horizon.map(() => 0),
-      weeksInferred: horizon.map(() => false),
-      later: 0,
-      laterInferred: false,
-      unscheduled: 0,
-    });
-
-    const byUser = new Map(
-      members.map((m) => [
-        m.id,
-        {
-          openIssues: 0,
-          unestimated: 0,
-          estimated: 0,
-          logged: 0,
-          remaining: 0,
-          phasing: blankPhasing(),
-        },
-      ]),
+  async unassigned(
+    actor: Actor,
+    projectIds: string[],
+    activeSprintOnly: boolean,
+  ): Promise<WorkloadUnassignedDto> {
+    if (projectIds.length === 0) return EMPTY_UNASSIGNED;
+    const groups = await WorkloadRepository.unassignedBySprint(
+      projectIds,
+      actor.organizationId,
+      activeSprintOnly,
     );
-
-    const byProject = new Map<string, ProjectAccumulator>();
-
-    for (const issue of issues) {
-      // assigneeId is non-null by the query, but the column is nullable.
-      const bucket = issue.assigneeId ? byUser.get(issue.assigneeId) : undefined;
-      if (!bucket) continue;
-      const logged = loggedByIssue.get(issue.id) ?? 0;
-      bucket.openIssues += 1;
-      bucket.logged += logged;
-      if (issue.estimateMinutes === null) {
-        bucket.unestimated += 1;
-      } else {
-        bucket.estimated += issue.estimateMinutes;
-        bucket.remaining += remainingMinutes(issue.estimateMinutes, logged);
-      }
-
-      // Same issue, second grouping (BR-16). Counts mirror the person bucket
-      // exactly, so the two views are one arithmetic.
-      let project = byProject.get(issue.project.id);
-      if (!project) {
-        project = {
-          key: issue.project.key,
-          name: issue.project.name,
-          openIssues: 0,
-          unestimated: 0,
-          remainingMinutes: 0,
-          byUser: new Map(),
-        };
-        byProject.set(issue.project.id, project);
-      }
-      project.openIssues += 1;
-      if (issue.estimateMinutes === null) project.unestimated += 1;
-      const projectRemaining = remainingMinutes(issue.estimateMinutes, logged);
-      project.remainingMinutes += projectRemaining;
-      project.byUser.set(
-        issue.assigneeId!,
-        (project.byUser.get(issue.assigneeId!) ?? 0) + projectRemaining,
-      );
-
-      // Unestimated work contributes 0 minutes (BR-4), so it cannot move a cell
-      // and there is nothing to place.
-      const remaining = remainingMinutes(issue.estimateMinutes, logged);
-      if (remaining === 0) continue;
-      placeIssue(bucket.phasing, issue, remaining, horizon, now, week.daysPerWeek);
-    }
-
-    const rows: WorkloadRowDto[] = members.map((m) => {
-      const b = byUser.get(m.id)!;
-      const weeks = weeksOfWork(b.remaining, weeklyCapacity);
-      return {
-        userId: m.id,
-        name: m.name,
-        email: m.email,
-        avatarUrl: m.avatarUrl,
-        openIssues: b.openIssues,
-        unestimated: b.unestimated,
-        estimatedMinutes: b.estimated,
-        loggedMinutes: b.logged,
-        remainingMinutes: b.remaining,
-        weeksOfWork: weeks,
-        status: workloadStatus(weeks, b.openIssues),
-      };
-    });
-
-    // Most loaded first; name breaks ties so the order is stable (BR-10).
-    rows.sort((a, b) =>
-      b.remainingMinutes !== a.remainingMinutes
-        ? b.remainingMinutes - a.remainingMinutes
-        : a.name.localeCompare(b.name),
-    );
-
-    // The grid follows the list's order, so a person occupies the same position
-    // in both views and the toggle doesn't shuffle the team.
-    const columns = weekColumns(now, week);
-    const gridRows: WorkloadGridRowDto[] = rows.map((r) => {
-      const p = byUser.get(r.userId)!.phasing;
-      return {
-        userId: r.userId,
-        name: r.name,
-        avatarUrl: r.avatarUrl,
-        overdue: cell(p.overdue, p.overdueInferred, weeklyCapacity),
-        weeks: p.weeks.map((m, i) => cell(m, p.weeksInferred[i]!, columns[i]?.capacityMinutes ?? weeklyCapacity)),
-        later: cell(p.later, p.laterInferred, weeklyCapacity),
-        unscheduledMinutes: p.unscheduled,
-        totalMinutes: r.remainingMinutes,
-      };
-    });
-
-    // Built after `rows` because a segment carries the person's status band,
-    // which is only known once their whole load is summed.
-    const bandByUser = new Map(rows.map((r) => [r.userId, r]));
-    const projects: WorkloadProjectDto[] = [...byProject.entries()]
-      .map(([projectId, p]) => {
-        const segments = [...p.byUser.entries()]
-          .map(([userId, minutes]) => {
-            const person = bandByUser.get(userId)!;
-            return { userId, name: person.name, minutes, status: person.status };
-          })
-          .sort((a, b) =>
-            b.minutes !== a.minutes ? b.minutes - a.minutes : a.name.localeCompare(b.name),
-          );
-        const people = segments.length;
-        return {
-          projectId,
-          key: p.key,
-          name: p.name,
-          openIssues: p.openIssues,
-          unestimated: p.unestimated,
-          remainingMinutes: p.remainingMinutes,
-          people,
-          // `people` cannot be 0 — a project only exists here because an issue
-          // put someone in it — but dividing by a map size deserves the guard.
-          weeksPerPerson:
-            people === 0 ? 0 : weeksOfWork(p.remainingMinutes / people, weeklyCapacity),
-          segments,
-        };
-      })
-      .sort((a, b) =>
-        b.remainingMinutes !== a.remainingMinutes
-          ? b.remainingMinutes - a.remainingMinutes
-          : a.name.localeCompare(b.name),
-      );
-
+    const openIssues = groups.reduce((n, g) => n + g._count._all, 0);
+    const sprintIds = new Set(groups.flatMap((g) => (g.sprintId ? [g.sprintId] : [])));
     return {
-      rows,
-      projects,
-      grid: {
-        weeks: columns,
-        rows: gridRows,
-        hasOverdue: gridRows.some((r) => r.overdue.minutes > 0),
-        hasLater: gridRows.some((r) => r.later.minutes > 0),
-        hasInferred: gridRows.some(
-          (r) => r.overdue.inferred || r.later.inferred || r.weeks.some((w) => w.inferred),
-        ),
-        weeklyCapacityMinutes: weeklyCapacity,
-      },
+      openIssues,
+      projectIds: openIssues > 0 ? projectIds : [],
+      sprintId: activeSprintOnly ? only(sprintIds) : null,
     };
   },
 
   // Drill-in (BR-11): one person's open issues, scope-checked exactly like the
   // summary — being able to see a number never implies being able to see the
-  // work behind it.
-  async getUserIssues(actor: Actor, userId: string): Promise<WorkloadIssueDto[]> {
-    await this.assertCanSeeUser(actor, userId);
+  // work behind it — and narrowed like the page it was opened from.
+  async getUserIssues(
+    actor: Actor,
+    userId: string,
+    selection: WorkloadUserQuery = {},
+  ): Promise<WorkloadIssueDto[]> {
+    await this.assertCanSeeUser(actor, userId, selection.projectId);
 
     // Rank first, cut second. Remaining effort needs logged time, which the
     // issue query can't sort by, so taking 50 there by priority could leave out
@@ -474,6 +645,7 @@ export const WorkloadService = {
       userId,
       actor.organizationId,
       PERSON_QUEUE_CAP,
+      { projectId: selection.projectId, activeSprintOnly: selection.sprint === "active" },
     );
     if (open.length === 0) return [];
     const grouped = await WorkloadRepository.loggedByIssue(open.map((i) => i.id));
@@ -518,10 +690,10 @@ export const WorkloadService = {
   // The caller's own queue, for Home (02_home.md BR-17). Always allowed — it is
   // their own work — and never includes anyone else, so it needs no scope check.
   async getMyQueue(actor: Actor): Promise<PersonalWorkloadDto> {
-    const [week, issues, scope] = await Promise.all([
+    const [week, issues, canViewTeam] = await Promise.all([
       workingWeekFor(actor.organizationId),
       WorkloadRepository.openEstimatesForUser(actor.userId, actor.organizationId, PERSON_QUEUE_CAP + 1),
-      resolveScope(actor),
+      this.hasScope(actor),
     ]);
     const counted = issues.slice(0, PERSON_QUEUE_CAP);
     const grouped = counted.length
@@ -532,23 +704,47 @@ export const WorkloadService = {
       (sum, i) => sum + remainingMinutes(i.estimateMinutes, logged.get(i.id) ?? 0),
       0,
     );
-    const weeks = weeksOfWork(remaining, weeklyCapacityMinutes(week));
+    const capacity = weeklyCapacityMinutes(week);
     return {
       openIssues: counted.length,
       unestimated: counted.filter((i) => i.estimateMinutes === null).length,
       remainingMinutes: remaining,
-      weeksOfWork: weeks,
-      status: workloadStatus(weeks, counted.length),
+      weeksOfWork: weeksOfWork(remaining, capacity),
+      status: workloadStatus(exactWeeks(remaining, capacity), counted.length),
       workingWeek: toWorkingWeekDto(week),
       truncated: issues.length > PERSON_QUEUE_CAP,
-      canViewTeam: scope === null || scope.length > 0,
+      canViewTeam,
     };
+  },
+
+  // Whether the Workload page has anything to show this caller: a team in
+  // scope, or a project they lead (BR-8). Drives the sidebar link and Home's;
+  // the page itself re-resolves scope on every request.
+  async hasScope(actor: Actor): Promise<boolean> {
+    const scope = await resolveScope(actor);
+    if (scope === null || scope.length > 0) return true;
+    return (await WorkloadRepository.leadsAnyProject(actor.userId, actor.organizationId)) !== null;
   },
 
   // A caller may see a person only if that person is a direct member of a team
   // in their scope. Admins with MANAGE_TEAMS may see anyone in their own org —
   // still org-checked, so a cross-tenant id 404s rather than returning empty.
-  async assertCanSeeUser(actor: Actor, userId: string): Promise<void> {
+  // With a project (BR-17), the caller must lead it and the person must be in
+  // it; the issues returned are then that project's only.
+  async assertCanSeeUser(actor: Actor, userId: string, projectId?: string): Promise<void> {
+    if (projectId) {
+      const led = await ledProjectsFor(actor);
+      if (!led.some((p) => p.id === projectId)) throw new NotFoundError("Project not found.");
+      if (userId === actor.userId) return;
+      const inProject = await WorkloadRepository.personInProject(
+        userId,
+        projectId,
+        actor.organizationId,
+      );
+      if (!inProject) throw new NotFoundError("Person not found.");
+      return;
+    }
+
     if (userId === actor.userId) return;
 
     const inOrg = await WorkloadRepository.userInOrg(userId, actor.organizationId);

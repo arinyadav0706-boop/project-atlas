@@ -87,13 +87,49 @@ test("All people lists every member and a person's link opens their row", async 
   ).toBeVisible({ timeout: 15000 });
 });
 
-test("someone who manages no team is told so", async ({ page }) => {
+test("someone who manages no team and leads no project is told so", async ({ page }) => {
   await signInAs(page, DEMO_USERS.member);
   await page.goto("/workload");
   // Scoped to #main: during streaming a second copy can briefly sit outside it.
-  await expect(page.locator("#main").getByText("You don't manage a team yet")).toBeVisible({
-    timeout: 15000,
-  });
+  await expect(
+    page.locator("#main").getByText("You don't manage a team or lead a project yet"),
+  ).toBeVisible({ timeout: 15000 });
+});
+
+// 21_workload BR-17: a project lead without a team gets their project's view.
+test("a project lead with no team sees their project's workload, labelled as that project's", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const api = (await (await page.request.get("/api/workload")).json()) as {
+    teams: unknown[];
+    ledProjects: { id: string; name: string }[];
+    selectedProjectId: string | null;
+  };
+  test.skip(api.teams.length > 0, "the lead manages a team in this database");
+  expect(api.ledProjects.length).toBeGreaterThan(0);
+  expect(api.selectedProjectId).toBe(api.ledProjects[0]!.id);
+
+  await page.goto("/workload");
+  await expect(
+    page.locator("#main").getByText("Open work in this project only; their total across projects may be higher."),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(`${api.ledProjects[0]!.name} (project)`).first()).toBeVisible();
+  // Their own sidebar now offers the page.
+  await expect(page.getByRole("link", { name: "Workload" }).first()).toBeVisible();
+});
+
+// 21_workload BR-18: the work filter narrows to active sprints and says so.
+test("the Active sprints filter narrows the page and says so", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const team = await makeTeam(page);
+  const res = await page.request.get(`/api/workload?teamId=${team.id}&sprint=active`);
+  expect(res.ok()).toBe(true);
+  expect(((await res.json()) as { sprint: string | null }).sprint).toBe("active");
+  expect((await page.request.get(`/api/workload?teamId=${team.id}&projectId=x`)).status()).toBe(422);
+
+  await page.goto(`/workload?teamId=${team.id}&sprint=active`);
+  await expect(page.getByRole("heading", { name: "Workload", level: 1 })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Counting only work in active sprints.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Work: Active sprints" })).toBeVisible();
 });
 
 // Audit A-15: a project row opens what it counts — the team's open work there.

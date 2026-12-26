@@ -139,3 +139,52 @@ additive with defaults, so existing rows keep today's behaviour exactly.
   leave remain WL-1.
 - Changing the setting re-bands everyone immediately — intended, and the change
   is written to the audit log like any other org setting.
+
+
+---
+
+## Amendment (2026-12-27): audit fixes — scope, filters, and what counts
+
+**Status:** Accepted · Arin decided the archived-project rule on 2026-12-27; the
+rest follows from the V2 plan's Epic 3 wording and an audit of the shipped page.
+No schema change.
+
+### Decision
+
+1. **Archived projects do not count.** Decision §1's "open issue" now also
+   requires the project's status not to be `ARCHIVED`, in every workload read
+   (summary, drill-in, Home's personal queue). 12_Metrics "Live issue" carries
+   the workload clause.
+2. **Bands from unrounded weeks.** Decision §3's bands are judged on
+   `remaining ÷ weeklyCapacity` before rounding; rounding to one decimal is
+   for display. The original text tied the band to the rounded number "so the
+   label agrees with the number"; that moved the Overloaded line to about 82 h
+   of a 40 h week, and a band that is wrong by two hours is worse than a
+   "2.0 wk" that is over by less than the rounding.
+3. **Third visibility path: project leads.** Decision §6 gains: a caller holding
+   an explicit `LEAD` membership in an active project may view that project's
+   workload — its active members plus anyone assigned open work there —
+   counting that project's work only, and labelled as such. This is V2 Slice A
+   ("workload by assignee, single project"), and it is a permission boundary,
+   not a filter: a lead is not entitled to what their people owe in projects
+   they do not lead. Org admins' implied lead rights (ADR-0024) do not list
+   every project; admins already have every team.
+4. **Still no project filter on a team.** Re-examined against the V2 plan's
+   "filter by team/project/sprint": capacity is the person's, so a project
+   slice measured against a whole week re-bands an overloaded person as having
+   room. Project balance (BR-16) answers the project question without
+   re-banding. An **Active sprints** filter is added instead — it narrows by
+   time, which keeps the comparison with capacity meaningful.
+5. **Over capacity is decided on the server**, as `minutes > capacity`, so a
+   week column with no working days left flags any minutes in it rather than
+   printing "100%".
+
+### Consequences
+
+- The picker can list projects as well as teams; links out carry either
+  `teamId` or `projectId`, and `sprint=active`.
+- A lead sees a smaller number than that person's manager does — by design,
+  and stated on screen.
+- The Issues list has one `sprintId` and no multi-assignee key, so a few links
+  can only approximate the page's scope; those cases are labelled (21_workload
+  BR-18) and logged (backlog WL-10, WL-11).

@@ -99,7 +99,7 @@ function ProjectRow({
       {/* The team's open work in this project — what the row counts (audit
           A-15) — not every issue in the project. */}
       <Link
-        href={projectWorkHref(project.projectId, teamId)}
+        href={projectWorkHref(project.projectId, teamId, undefined, project.sprintId)}
         className="group flex min-w-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <span
