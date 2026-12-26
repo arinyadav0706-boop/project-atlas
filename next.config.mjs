@@ -21,6 +21,13 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      {
+        // The attachment viewer frames a PDF preview from our own origin
+        // (ADR-0089). Later rules win, so only this path relaxes DENY; its CSP
+        // frame-ancestors 'self' says the same to browsers that read CSP.
+        source: "/api/attachments/:attachmentId/preview",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
     ];
   },
 };

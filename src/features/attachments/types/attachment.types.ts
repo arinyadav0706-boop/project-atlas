@@ -21,6 +21,11 @@ export interface AttachmentDto {
   createdAt: string;
   // Download is always via the RBAC-gated route (never a public URL).
   downloadUrl: string;
+  // Set when the name and stored type say the browser may show it (a raster
+  // image or a PDF, 09_attachments BR-8). The preview route re-checks the
+  // bytes, so this is an offer, not a promise: null means "no preview".
+  previewKind: "image" | "pdf" | null;
+  previewUrl: string | null;
   // The viewer's rights on this attachment, resolved server-side.
   canDelete: boolean;
 }
