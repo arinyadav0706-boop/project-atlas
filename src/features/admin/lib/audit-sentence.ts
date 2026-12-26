@@ -241,6 +241,22 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
       return summary(keyParts(`uploaded ${str(after.fileName) ?? "a file"} to`, issueOfRow()));
     case "ATTACHMENT_DELETED":
       return summary(keyParts(`deleted ${str(after.fileName) ?? "a file"} from`, issueOfRow()));
+    case "CHECKLIST_ITEM_ADDED":
+      return summary(keyParts("added a checklist item to", issueOfRow()));
+    case "CHECKLIST_ITEM_UPDATED":
+      return summary(keyParts("edited a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_CHECKED":
+      return summary(keyParts("checked a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_UNCHECKED":
+      return summary(keyParts("unchecked a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_DELETED":
+      return summary(keyParts("deleted a checklist item from", issueOfRow()));
+    case "CHECKLIST_ITEM_RESTORED":
+      return summary(keyParts("restored a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_CONVERTED": {
+      const key = str(after.subtaskKey);
+      return summary(keyParts("turned a checklist item on", issueOfRow(), key ? `into subtask ${key}` : "into a subtask"));
+    }
     case "WORKLOG_CREATED": {
       const h = hours(num(after.minutes));
       return summary(keyParts(h ? `logged ${h} on` : "logged time on", issueOfRow()));

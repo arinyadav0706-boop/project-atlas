@@ -69,6 +69,7 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   await prisma.activity.deleteMany({ where: { organizationId: orgId } });
   await prisma.activityCategory.deleteMany({ where: { organizationId: orgId } });
   await prisma.attachment.deleteMany({ where: inOrgIssue });
+  await prisma.issueChecklistItem.deleteMany({ where: inOrgIssue });
   await prisma.issueComponent.deleteMany({ where: inOrgIssue });
   await prisma.issueLabel.deleteMany({ where: inOrgIssue });
   // ── Everything added AFTER this teardown was first written ───────────────

@@ -660,6 +660,30 @@ organization keeps today's behaviour (03_projects BR-14).
 - Growth: about one row per person per planned issue per day; a retention
   purge is HOME-26.
 
+### 2.36 `IssueChecklistItem` (ADR-0094)
+
+`issue_checklist_items` — one step inside an issue (41_checklists). One list
+per issue, so there is no checklist table: items hang off the issue.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String (PK) | |
+| issueId | String FK → Issue | the issue; tenant reached through its project |
+| text | VARCHAR(500) | plain text, one line, trimmed (BR-4); `CHECK (char_length(btrim(text)) > 0)` |
+| done | Boolean | default false |
+| position | Int | dense 0-based order among live items; renumbered on move (BR-7) |
+| doneById | String? FK → User | who ticked it; `SET NULL` on user delete |
+| doneAt | DateTime? | when; `CHECK ("done" = ("doneAt" IS NOT NULL))` (BR-6) |
+| createdAt, updatedAt, createdBy, updatedBy | | |
+| deletedAt | DateTime? | soft delete; Undo clears it (BR-8) |
+
+- Indexes `(issueId, position)` (the panel, and every card's `3/7`) and
+  `(doneById)` (the FK).
+- At most 100 live rows per issue, enforced in the service under
+  `SELECT … FOR UPDATE` on the issue row (BR-3).
+- Back-relations: `Issue.checklistItems`, `User.checkedItems`.
+- Migration `20261227160000_issue_checklists`.
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,

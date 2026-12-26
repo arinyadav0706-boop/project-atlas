@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import { handleRoute } from "@/shared/lib/api";
+import {
+  requireActor,
+  requireMutationActor,
+} from "@/features/authentication/services/actor.service";
+import { ChecklistService } from "@/features/checklists/services/checklist.service";
+import { createChecklistItemSchema } from "@/features/checklists/validation/checklist.schemas";
+
+// One issue's checklist (41_checklists.md §4, ADR-0094).
+
+type Params = { params: Promise<{ issueId: string }> };
+
+export async function GET(_request: NextRequest, props: Params) {
+  const params = await props.params;
+  return handleRoute(async () => {
+    const actor = await requireActor();
+    return NextResponse.json(await ChecklistService.get(actor, params.issueId));
+  });
+}
+
+export async function POST(request: NextRequest, props: Params) {
+  const params = await props.params;
+  return handleRoute(async () => {
+    const actor = await requireMutationActor();
+    const input = createChecklistItemSchema.parse(await request.json());
+    return NextResponse.json(await ChecklistService.add(actor, params.issueId, input), {
+      status: 201,
+    });
+  });
+}

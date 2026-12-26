@@ -89,6 +89,16 @@ describe("what a card says about dates and subtasks", () => {
     expect(dto.subtaskProgress).toEqual({ done: 2, total: 3 });
     expect(toIssueCardDto(row({ subtasks: [] }), NOW).subtaskProgress).toBeUndefined();
   });
+
+  it("counts ticked checklist items, and says nothing when there are none (41_checklists BR-12)", () => {
+    const dto = toIssueCardDto(
+      row({ checklistItems: [{ done: true }, { done: false }, { done: false }] }),
+      NOW,
+    );
+    expect(dto.checklistProgress).toEqual({ done: 1, total: 3 });
+    expect(toIssueCardDto(row({ checklistItems: [] }), NOW).checklistProgress).toBeUndefined();
+    expect(toIssueCardDto(row(), NOW).checklistProgress).toBeUndefined();
+  });
 });
 
 describe("issueCardSelect is the single source of the card's shape", () => {
@@ -104,5 +114,6 @@ describe("issueCardSelect is the single source of the card's shape", () => {
     expect(issueCardSelect.labels.where).toEqual({ label: { deletedAt: null } });
     expect(issueCardSelect.components.where).toEqual({ component: { deletedAt: null } });
     expect(issueCardSelect.subtasks.where).toEqual({ deletedAt: null });
+    expect(issueCardSelect.checklistItems.where).toEqual({ deletedAt: null });
   });
 });

@@ -63,8 +63,8 @@ and Sprint are all views over `Issue`.
   project's issue list all read the same card (`issueCardSelect`,
   `toIssueCardDto`; `IssueCard` in the API doc). It carries the project's own
   status name, the due date and whether it is overdue, the epic's key and
-  title, subtask progress (done of total), open blockers, labels and
-  components. A field added to the card reaches all four at once. Overdue is
+  title, subtask progress (done of total), checklist progress (done of
+  total, `41_checklists` BR-12), open blockers, labels and components. A field added to the card reaches all four at once. Overdue is
   decided on the server, once per request (definition: `12_Metrics`).
 
 - BR-10 (the project's Issues page, Stitch 06/06b/06c): the list is grouped
@@ -150,8 +150,9 @@ and Sprint are all views over `Issue`.
   longer matches the list (edited since it was opened) shows no arrows or
   count rather than wrong ones.
 - BR-15 (the issue page and side drawer, Stitch 10 and 11): both show the same
-  sections from the same components: description, subtasks, linked issues,
-  development, attachments, then Comments, Activity and Time.
+  sections from the same components: description, checklist
+  (`41_checklists`), subtasks, linked issues, development, attachments, then
+  Comments, Activity and Time. The title row carries the checklist's `3/7`.
   - The detail now includes the sprint (name and status) and the start date.
   - Every section that can grow shows a bounded part and a "View all" link:
     at most 5 subtasks and 5 linked issues, 4 files, and for development 2
@@ -332,8 +333,8 @@ nothing on the page said so, which made an editable field look like a dead end
 tile, name, star, description and lead, member stack, "Create issue"),
 underline tabs, a row of filter pills with Group and Sort on the right, then
 one card holding the column header row and the status groups (BR-10). Rows are
-44px: checkbox, type icon, key, title, then Blocked-by, label, epic and subtask
-chips; on the right status, priority, assignee and due date (red when
+44px: checkbox, type icon, key, title, then Blocked-by, label, epic, subtask
+and checklist chips; on the right status, priority, assignee and due date (red when
 overdue). Selecting rows raises the floating bulk bar (06b). When filters match
 nothing the card shows "No issues match these filters" with Clear filters
 (06c); a project with no issues at all offers Create issue instead.
@@ -363,7 +364,7 @@ focuses Title.
 
 **Issue page and drawer (v1.3, Stitch 10, 10b, 10c, 10d, 11, 11b):** BR-15.
 The page is two columns: the main column (title with its type icon,
-description, subtasks table, linked issues, development, attachments, then the
+description, checklist, subtasks table, linked issues, development, attachments, then the
 Comments · Activity · Time tabs) and a 320px sidebar with Details (status,
 assignee, reporter, priority, sprint, epic, labels, components, start and due
 dates, custom fields), Time tracking (estimate, logged, remaining and a bar,

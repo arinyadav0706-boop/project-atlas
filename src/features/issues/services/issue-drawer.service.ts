@@ -10,6 +10,7 @@ import { ComponentService } from "@/features/components/services/component.servi
 import { WorkLogService } from "@/features/time-tracking/services/work-log.service";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { CodeIntegrationService } from "@/features/code-integration/services/code-integration.service";
+import { ChecklistService } from "@/features/checklists/services/checklist.service";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { IssueDrawerDto } from "@/features/issues/types/issue-drawer.types";
 
@@ -40,6 +41,7 @@ export const IssueDrawerService = {
       timeTracking,
       customFields,
       development,
+      checklist,
     ] = await Promise.all([
       ProjectService.listMembers(actor, projectId),
       SprintService.list(actor, projectId),
@@ -52,6 +54,7 @@ export const IssueDrawerService = {
       WorkLogService.list(actor, issue.id, {}),
       CustomFieldService.forIssue(projectId, issue.id),
       CodeIntegrationService.summaryForIssue(actor, issue.id),
+      ChecklistService.get(actor, issue.id),
     ]);
 
     return {
@@ -65,6 +68,7 @@ export const IssueDrawerService = {
       timeTracking,
       customFields,
       development,
+      checklist,
       members: members.map((m) => ({
         userId: m.userId,
         name: m.name,

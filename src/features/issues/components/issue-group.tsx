@@ -21,6 +21,7 @@ import {
 } from "./issue-list-parts";
 import { AssigneeCell, DueCell, PriorityCell, StatusCell, useRowEditing } from "./issue-row-cells";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import { ChecklistProgressChip } from "@/features/checklists/components/checklist-progress-chip";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
 // One status group of the Issues page (Stitch 06): header, rows, the inline
@@ -567,6 +568,13 @@ export function IssueRow({
           <MaterialSymbol name="check_box:opsz=24" size={13} />
           {item.subtaskProgress.done}/{item.subtaskProgress.total}
         </span>
+      )}
+      {item.checklistProgress && (
+        <ChecklistProgressChip
+          done={item.checklistProgress.done}
+          total={item.checklistProgress.total}
+          className="text-muted-foreground"
+        />
       )}
     </>
   );

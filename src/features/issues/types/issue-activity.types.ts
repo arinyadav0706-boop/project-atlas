@@ -22,6 +22,14 @@ export const ACTIVITY_ACTIONS = {
     "ISSUE_SPRINT_CHANGED",
     "ISSUE_LABELS_SET",
     "ISSUE_COMPONENTS_SET",
+    // Checklists (41_checklists BR-10). Reorders are never written, so never shown.
+    "CHECKLIST_ITEM_ADDED",
+    "CHECKLIST_ITEM_UPDATED",
+    "CHECKLIST_ITEM_CHECKED",
+    "CHECKLIST_ITEM_UNCHECKED",
+    "CHECKLIST_ITEM_DELETED",
+    "CHECKLIST_ITEM_RESTORED",
+    "CHECKLIST_ITEM_CONVERTED",
   ],
 } as const satisfies Record<ActivityCategory, readonly string[]>;
 

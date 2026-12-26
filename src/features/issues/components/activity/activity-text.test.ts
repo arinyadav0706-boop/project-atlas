@@ -265,3 +265,45 @@ describe("days and times", () => {
     expect(groupByDay([], NOW)).toEqual([]);
   });
 });
+
+describe("checklist lines (41_checklists BR-10)", () => {
+  const item = (text: string | null, from: string | null = null) => [
+    { field: "checklistItem", from, to: text },
+  ];
+  const line = (e: IssueActivityDto) => activityText(describeActivity(e, NOW).segments);
+
+  it("reads each change with the item's text", () => {
+    expect(line(event("CHECKLIST_ITEM_ADDED", { changes: item("Write tests") }))).toBe(
+      "added checklist item Write tests",
+    );
+    expect(line(event("CHECKLIST_ITEM_CHECKED", { changes: item("Write tests") }))).toBe(
+      "checked Write tests",
+    );
+    expect(line(event("CHECKLIST_ITEM_UNCHECKED", { changes: item("Write tests") }))).toBe(
+      "unchecked Write tests",
+    );
+    expect(
+      line(event("CHECKLIST_ITEM_UPDATED", { changes: item("Write unit tests", "Write tests") })),
+    ).toBe("changed checklist item Write tests to Write unit tests");
+    expect(line(event("CHECKLIST_ITEM_RESTORED", { changes: item("Write tests") }))).toBe(
+      "restored checklist item Write tests",
+    );
+    expect(
+      line(
+        event("CHECKLIST_ITEM_CONVERTED", {
+          changes: [...item("Ping security"), { field: "subtask", from: null, to: "VWP-9" }],
+        }),
+      ),
+    ).toBe("turned Ping security into subtask VWP-9");
+  });
+
+  it("marks a delete with the delete icon, and survives a row with no text", () => {
+    const deleted = describeActivity(
+      event("CHECKLIST_ITEM_DELETED", { changes: item("Write tests") }),
+      NOW,
+    );
+    expect(deleted.icon).toBe("delete");
+    expect(activityText(deleted.segments)).toBe("deleted checklist item Write tests");
+    expect(line(event("CHECKLIST_ITEM_CHECKED"))).toBe("checked a checklist item");
+  });
+});

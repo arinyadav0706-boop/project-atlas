@@ -284,6 +284,20 @@ export const IssueActivityService = {
           const from = personName(after.removedFrom);
           return from ? [{ field: "removedFrom", from, to: null }] : [];
         }
+        // The item's text as it was when the change happened (41_checklists
+        // BR-10), so the line survives later edits and deletes.
+        case "CHECKLIST_ITEM_ADDED":
+        case "CHECKLIST_ITEM_UPDATED":
+        case "CHECKLIST_ITEM_CHECKED":
+        case "CHECKLIST_ITEM_UNCHECKED":
+        case "CHECKLIST_ITEM_DELETED":
+        case "CHECKLIST_ITEM_RESTORED":
+          return [{ field: "checklistItem", from: str(before.text), to: str(after.text) }];
+        case "CHECKLIST_ITEM_CONVERTED":
+          return [
+            { field: "checklistItem", from: null, to: str(after.text) },
+            { field: "subtask", from: null, to: str(after.subtaskKey) },
+          ];
         default:
           return [];
       }
