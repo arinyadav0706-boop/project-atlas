@@ -120,6 +120,9 @@ test("restricted: an admin declines with a reason; a member cancels their own re
     const dialog = admin.getByRole("dialog", { name: /^Decline / });
     await dialog.getByLabel("Reason (optional)").fill("Use the existing Mobile project.");
     await dialog.getByRole("button", { name: "Decline" }).click();
+    // While the modal is open the rows are aria-hidden, so wait for it to close
+    // (the decline has landed) before reading the list.
+    await expect(dialog).toBeHidden();
     await expect(admin.getByRole("row").filter({ hasText: `Declined ${tag}` })).toHaveCount(0);
 
     // The member sees the reason under Your requests …
