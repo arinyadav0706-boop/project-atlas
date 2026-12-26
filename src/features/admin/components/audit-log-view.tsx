@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
@@ -21,7 +22,7 @@ import type { AuditLogEntryDto, AuditLogPageDto } from "@/features/admin/types/a
 // Admin → Audit log (Stitch 25d/25e, ADR-0081, 13_admin BR-2). Append-only and
 // read-only: rows open to their before/after, nothing here writes.
 
-type Filters = { action: string; entityType: string; from: string; to: string };
+type Filters = { action: string; entityType: string; actorId: string; from: string; to: string };
 
 const GRID = "grid grid-cols-[112px_190px_minmax(0,1fr)_130px_40px] items-center gap-4 px-5";
 
@@ -51,6 +52,8 @@ export function AuditLogView({ page, filters }: { page: AuditLogPageDto; filters
   const from = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
   const to = Math.min(pagination.total, pagination.page * pagination.pageSize);
   const now = new Date();
+  // The actor filter's chip names them from any row they appear on (S-10).
+  const actorName = filters.actorId ? (data.find((e) => e.actor.id === filters.actorId)?.actor.name ?? "One actor") : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,6 +73,19 @@ export function AuditLogView({ page, filters }: { page: AuditLogPageDto; filters
             options={withCurrent(AUDIT_ENTITY_OPTIONS, filters.entityType, auditEntityLabel)}
             onChange={(v) => setParams({ entityType: v, page: undefined })}
           />
+          {actorName && (
+            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#EAF2FD] pl-3 pr-1 text-xs font-semibold text-[#1C64C8] dark:bg-accent-tint dark:text-primary-ink">
+              <span>Who: {actorName}</span>
+              <button
+                type="button"
+                aria-label={`Remove filter Who: ${actorName}`}
+                onClick={() => setParams({ actorId: undefined, page: undefined })}
+                className="flex size-6 items-center justify-center rounded-full hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:bg-white/10"
+              >
+                ✕
+              </button>
+            </span>
+          )}
           <DateRangePill
             from={filters.from}
             to={filters.to}
@@ -125,6 +141,11 @@ export function AuditLogView({ page, filters }: { page: AuditLogPageDto; filters
                     when={isClient ? auditWhen(entry.createdAt, now) : ""}
                     open={open === entry.id}
                     onToggle={() => setOpen((cur) => (cur === entry.id ? null : entry.id))}
+                    onActor={
+                      entry.actor.id && entry.actor.id !== filters.actorId
+                        ? () => setParams({ actorId: entry.actor.id ?? undefined, page: undefined })
+                        : undefined
+                    }
                   />
                 ))
               )}
@@ -222,48 +243,81 @@ function What({ summary }: { summary: AuditLogEntryDto["summary"] }) {
   );
 }
 
+// The row toggles its before/after; the actor filters by them (S-10) and the
+// entity opens what the row is about (S-9). The toggle is stretched over the
+// row, and the two controls sit above it, so none is nested in another.
+const ABOVE = "relative z-[1]";
+
 function AuditRow({
   entry,
   when,
   open,
   onToggle,
+  onActor,
 }: {
   entry: AuditLogEntryDto;
   when: string;
   open: boolean;
   onToggle: () => void;
+  onActor?: () => void;
 }) {
   const diff = auditDiff(entry.beforeData, entry.afterData);
   const detailsId = `audit-${entry.id}`;
+  const pill =
+    "inline-block max-w-full truncate rounded-full bg-[#F1F3F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#5F6672] dark:bg-muted dark:text-muted-foreground";
   return (
     <li className="border-b border-[#F1F3F5] last:border-b-0 dark:border-border">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={detailsId}
-        onClick={onToggle}
+      <div
         className={cn(
           GRID,
-          "h-[52px] w-full text-left text-[13px] text-[#0B0D12] transition-colors hover:bg-[#F8F9FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus dark:text-foreground dark:hover:bg-muted/50",
+          "relative h-[52px] w-full text-left text-[13px] text-[#0B0D12] transition-colors hover:bg-[#F8F9FA] dark:text-foreground dark:hover:bg-muted/50",
         )}
       >
         <time dateTime={entry.createdAt} className="text-xs tabular-nums text-[#5F6672] dark:text-muted-foreground">
           {when}
         </time>
-        <Who actor={entry.actor} />
-        <What summary={entry.summary} />
-        <span className="flex min-w-0 items-center">
-          <span
-            title={entry.entity.name ?? undefined}
-            className="inline-block max-w-full truncate rounded-full bg-[#F1F3F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#5F6672] dark:bg-muted dark:text-muted-foreground"
+        {onActor ? (
+          <button
+            type="button"
+            onClick={onActor}
+            title={`Show only ${entry.actor.name}'s entries`}
+            aria-label={`Show only entries by ${entry.actor.name}`}
+            className={cn(ABOVE, "min-w-0 rounded-lg text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}
           >
-            {entry.entity.label}
-          </span>
+            <Who actor={entry.actor} />
+          </button>
+        ) : (
+          <Who actor={entry.actor} />
+        )}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={detailsId}
+          onClick={onToggle}
+          className="min-w-0 text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
+        >
+          <What summary={entry.summary} />
+        </button>
+        <span className="flex min-w-0 items-center">
+          {entry.entity.href ? (
+            <Link
+              href={entry.entity.href}
+              title={entry.entity.name ? `Open ${entry.entity.name}` : `Open this ${entry.entity.label.toLowerCase()}`}
+              className={cn(ABOVE, pill, "hover:bg-[#E8EAED] hover:text-[#0B0D12] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:text-foreground")}
+            >
+              {entry.entity.label}
+              {entry.entity.name && <span className="sr-only">: {entry.entity.name}</span>}
+            </Link>
+          ) : (
+            <span title={entry.entity.name ?? undefined} className={pill}>
+              {entry.entity.label}
+            </span>
+          )}
         </span>
-        <span className="flex justify-end text-[#5F6672] dark:text-muted-foreground">
+        <span aria-hidden className="flex justify-end text-[#5F6672] dark:text-muted-foreground">
           <MaterialSymbol name={open ? "expand_less" : "chevron_right"} size={18} />
         </span>
-      </button>
+      </div>
       {open && (
         <div
           id={detailsId}

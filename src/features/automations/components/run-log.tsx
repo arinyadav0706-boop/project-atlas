@@ -38,15 +38,18 @@ export function RunLog({
   now,
   onBack,
   onEditRule,
+  initialRuleId = "",
 }: {
   projectId: string;
+  /** Opened from a rule's last-run pill: the log starts on that rule (audit S-6). */
+  initialRuleId?: string;
   rules: AutomationRuleDto[];
   canManage: boolean;
   now: number;
   onBack: () => void;
   onEditRule: (ruleId: string) => void;
 }) {
-  const [ruleId, setRuleId] = useState("");
+  const [ruleId, setRuleId] = useState(initialRuleId);
   const [runs, setRuns] = useState<AutomationRunDto[] | null>(null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<number>(25);

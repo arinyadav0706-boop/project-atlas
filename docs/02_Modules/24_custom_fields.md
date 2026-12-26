@@ -181,7 +181,8 @@ language, not two.
 | BR-19 | `is_empty` is `none` — correct only because clearing deletes the row (BR-10). |
 | BR-20 | `eq` on a DATE means that **day** (a half-open range), not that instant; a stored timestamp is almost never midnight. |
 | BR-21 | At most 10 predicates per query — each is an EAV join. |
-| BR-22 | Filterable fields are those at least one project enables. Not gated on `MANAGE_CUSTOM_FIELDS`: that governs *defining* a field, not filtering by one. |
+| BR-22 | Filterable fields are those at least one **live** project enables. Not gated on `MANAGE_CUSTOM_FIELDS`: that governs *defining* a field, not filtering by one. |
+| BR-23 | **A field's project count ignores deleted projects**; an archived project still counts, since its issues still carry the values. The Admin tiles filter the table by the same tests they count (All / Required / Unused), a search narrows by name, and a field's name opens its editor. In a project's Settings → Fields, an admin's description links to Admin → Custom fields; a lead's doesn't, since they can't define fields (2026-12-26, audit S-5, S-11, S-12). |
 
 **Operators by type**
 

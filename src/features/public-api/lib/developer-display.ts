@@ -47,17 +47,22 @@ export function stamp(iso: string, now: Date): string {
   return `${day} ${clock(iso)}`;
 }
 
+/** Past its expiry: it no longer authenticates, so it is neither active nor revocable (S-17). */
+export function isExpired(token: { expiresAt: string | null }, now: Date | null): boolean {
+  return token.expiresAt !== null && now !== null && new Date(token.expiresAt).getTime() <= now.getTime();
+}
+
 export interface DeveloperCounts {
-  /** Not revoked — what the 20-token cap counts (BR-2). */
+  /** Neither revoked nor expired — what the 20-token cap counts. */
   activeTokens: number;
   webhooks: number;
   /** Webhooks switched off automatically after repeated failures (BR-10). */
   needsAttention: number;
 }
 
-export function developerCounts(data: DeveloperSettingsDto): DeveloperCounts {
+export function developerCounts(data: DeveloperSettingsDto, now: Date | null): DeveloperCounts {
   return {
-    activeTokens: data.tokens.filter((t) => t.revokedAt === null).length,
+    activeTokens: data.tokens.filter((t) => t.revokedAt === null && !isExpired(t, now)).length,
     webhooks: data.webhooks.length,
     needsAttention: data.webhooks.filter((w) => !w.active && w.disabledReason !== null).length,
   };

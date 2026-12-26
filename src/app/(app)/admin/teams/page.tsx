@@ -7,7 +7,10 @@ import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilit
 import { TeamService } from "@/features/teams/services/team.service";
 import { TeamsView } from "@/features/teams/components/teams-view";
 
-export default async function AdminTeamsPage() {
+export default async function AdminTeamsPage(props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const team = (await props.searchParams).team;
   const actor = await getActor();
   if (!actor || !hasCapability(actor, AdminCapability.MANAGE_TEAMS)) notFound();
 
@@ -16,5 +19,5 @@ export default async function AdminTeamsPage() {
     TeamService.listAssignableUsers(actor),
   ]);
 
-  return <TeamsView teams={teams} users={users} />;
+  return <TeamsView teams={teams} users={users} initialTeamId={typeof team === "string" ? team : null} />;
 }

@@ -29,7 +29,8 @@ export const userListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   q: z.string().trim().min(1).max(100).optional(),
   role: orgRole.optional(),
-  status: z.enum(["active", "inactive"]).optional(),
+  /** invited: active and never signed in — the rows with the Invited pill (audit S-15). */
+  status: z.enum(["active", "invited", "inactive"]).optional(),
   capability: z.enum(GRANTABLE_CAPABILITIES).optional(),
 });
 export type UserListQuery = z.infer<typeof userListQuerySchema>;

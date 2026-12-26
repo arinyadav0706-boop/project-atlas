@@ -33,6 +33,7 @@ limits.
 | BR-11 | A status change is version-checked like any issue edit (ADR-0011) and needs the same write access. |
 | BR-12 | Deleting a status deletes its transition rows; a transition may never point at a soft-deleted status. |
 | BR-13 | Statuses are soft-deleted like every other entity (audit fields, `deletedAt`), so an issue's history still resolves a name that no longer exists. |
+| BR-14 | A status's issue count in Settings opens the Board narrowed to that column (`/projects/{id}/board?statusId=<id>`): the Issues list filters by category, not by status. A count of 0 is plain text (2026-12-26, audit S-3). |
 
 ## 3. Database
 

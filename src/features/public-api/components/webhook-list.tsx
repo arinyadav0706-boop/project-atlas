@@ -70,6 +70,7 @@ export function WebhooksCard({
   onNew,
   onToggleActive,
   onOpenDeliveries,
+  onEdit,
   onDelete,
   style,
 }: {
@@ -78,6 +79,8 @@ export function WebhooksCard({
   onNew: () => void;
   onToggleActive: (hook: WebhookDto, active: boolean) => void;
   onOpenDeliveries: (hook: WebhookDto) => void;
+  /** URL and events; the signing secret stays the same (S-19). */
+  onEdit: (hook: WebhookDto) => void;
   onDelete: (hook: WebhookDto) => void;
   style?: React.CSSProperties;
 }) {
@@ -197,6 +200,16 @@ export function WebhooksCard({
                                 className="h-[30px] rounded-full border border-[#E8EAED] bg-surface px-3 text-xs font-medium text-[#2E3440] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:hover:bg-muted"
                               >
                                 Deliveries
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Edit ${hook.url}`}
+                                title="Edit"
+                                disabled={busy}
+                                onClick={() => onEdit(hook)}
+                                className="flex size-[30px] items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
+                              >
+                                <MaterialSymbol name="edit" size={18} />
                               </button>
                               <button
                                 type="button"

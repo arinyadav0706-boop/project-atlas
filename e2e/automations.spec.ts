@@ -75,6 +75,36 @@ test("a lead creates a rule in the builder, toggles it, and opens the run log", 
   await expect(main.getByRole("list", { name: "Rules" })).toBeVisible();
 });
 
+test("an empty project offers a working example, and a rule's last run opens its runs (S-6, S-7)", async ({
+  page,
+}) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const projectId = await createProject(page, `Automation example ${Date.now()}`);
+  await page.goto(`/projects/${projectId}/settings/automations`);
+  const main = page.locator("#main");
+
+  await main.getByRole("button", { name: "Start from this example" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "New rule" })).toBeVisible();
+  await expect(dialog.getByLabel("Rule name")).toHaveValue("Triage new Highest bugs");
+  await dialog.getByRole("button", { name: "Create rule" }).click();
+  await expect(dialog).toBeHidden();
+  const rules = main.getByRole("list", { name: "Rules" });
+  await expect(rules.getByText("Triage new Highest bugs")).toBeVisible();
+  await expect(rules.getByText("Not run yet")).toBeVisible();
+
+  const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "BUG", title: "Payments down", priority: "HIGHEST" },
+  });
+  expect(res.status()).toBe(201);
+  const issue = (await res.json()) as { key: string };
+  await page.reload();
+
+  await main.getByRole("button", { name: /^Runs of Triage new Highest bugs — last: / }).click();
+  await expect(main.getByRole("heading", { name: "Run log" })).toBeVisible();
+  await expect(main.getByRole("table", { name: "Runs" }).getByRole("link", { name: issue.key })).toBeVisible();
+});
+
 test("a member sees automations read-only (23f)", async ({ browser }) => {
   const leadCtx = await browser.newContext();
   const lead = await leadCtx.newPage();

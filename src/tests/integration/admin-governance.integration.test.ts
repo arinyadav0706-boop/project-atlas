@@ -87,7 +87,12 @@ describe("the audit log names what it shows (ADR-0081 §2)", () => {
     expect(byAction.ISSUE_ASSIGNEE_CHANGED!.summary.parts.map((p) => p.text).join(" ")).toBe(
       `assigned ${issue.key} to Priya Sharma`,
     );
-    expect(byAction.ISSUE_ASSIGNEE_CHANGED!.entity).toEqual({ type: "Issue", label: "Issue", name: issue.key });
+    expect(byAction.ISSUE_ASSIGNEE_CHANGED!.entity).toEqual({
+      type: "Issue",
+      label: "Issue",
+      name: issue.key,
+      href: `/projects/${project.id}/issues/${issue.id}`,
+    });
 
     expect(byAction.ISSUE_STATUS_CHANGED!.actor).toMatchObject({ kind: "CONNECTION", name: "GitLab (self-managed)" });
     expect(byAction.ISSUE_STATUS_CHANGED!.summary).toMatchObject({ from: "In Review", to: "Done" });
@@ -96,7 +101,77 @@ describe("the audit log names what it shows (ADR-0081 §2)", () => {
     expect(promoted.actor).toMatchObject({ kind: "USER", name: "Arin Yadav" });
     expect(promoted.summary).toMatchObject({ from: "Member", to: "Admin", toTone: "violet" });
     expect(promoted.summary.parts[0]!.text).toBe("changed Rahul Mehta's role");
-    expect(promoted.entity).toEqual({ type: "User", label: "User", name: "Rahul Mehta" });
+    expect(promoted.entity).toEqual({
+      type: "User",
+      label: "User",
+      name: "Rahul Mehta",
+      href: "/admin/users?q=Rahul+Mehta",
+    });
+  });
+
+  it("links only what still exists: a deleted issue keeps its name but loses its link (BR-2a)", async () => {
+    const s = await seed("live");
+    const project = await ProjectService.create(s.admin, { key: "LV", name: "Live" });
+    const kept = await IssueService.create(s.admin, project.id, { type: "TASK", title: "Kept", priority: "MEDIUM" });
+    const gone = await IssueService.create(s.admin, project.id, { type: "TASK", title: "Gone", priority: "MEDIUM" });
+    await prisma.issue.update({ where: { id: gone.id }, data: { deletedAt: new Date() } });
+    for (const issue of [kept, gone]) {
+      await AuditLogService.record({
+        organizationId: s.org.id,
+        actorId: s.arin.id,
+        action: "ISSUE_UPDATED",
+        entityType: "Issue",
+        entityId: issue.id,
+        afterData: { title: "x" },
+      });
+    }
+    // A comment row links to the issue it names.
+    await AuditLogService.record({
+      organizationId: s.org.id,
+      actorId: s.arin.id,
+      action: "COMMENT_CREATED",
+      entityType: "Comment",
+      entityId: "c-1",
+      afterData: { issueId: kept.id },
+    });
+
+    const { data } = await AuditLogService.list(s.admin, { page: 1, pageSize: 25 });
+    const of = (entityId: string) => data.find((d) => d.entityId === entityId)!.entity;
+    expect(of(kept.id)).toMatchObject({ name: kept.key, href: `/projects/${project.id}/issues/${kept.id}` });
+    expect(of(gone.id)).toMatchObject({ name: gone.key, href: null });
+    expect(of("c-1").href).toBe(`/projects/${project.id}/issues/${kept.id}`);
+
+    // Everything in a deleted project loses its link too.
+    await prisma.project.update({ where: { id: project.id }, data: { deletedAt: new Date() } });
+    const after = await AuditLogService.list(s.admin, { page: 1, pageSize: 25 });
+    expect(after.data.every((d) => d.entity.href === null || !d.entity.href.startsWith("/projects/"))).toBe(true);
+  });
+
+  it("filters to one actor (S-10)", async () => {
+    const s = await seed("who");
+    for (const [actorId, entityId] of [
+      [s.arin.id, s.rahul.id],
+      [s.priya.id, s.rahul.id],
+      [s.arin.id, s.priya.id],
+    ] as const) {
+      await AuditLogService.record({
+        organizationId: s.org.id,
+        actorId,
+        action: "USER_STATUS_CHANGED",
+        entityType: "User",
+        entityId,
+        afterData: { isActive: true },
+      });
+    }
+    const all = await AuditLogService.list(s.admin, { page: 1, pageSize: 25 });
+    expect(all.pagination.total).toBe(3);
+    const arins = await AuditLogService.list(s.admin, { page: 1, pageSize: 25, actorId: s.arin.id });
+    expect(arins.pagination.total).toBe(2);
+    expect(arins.data.every((d) => d.actor.id === s.arin.id)).toBe(true);
+    // Another organization's id matches nothing here (F-1).
+    const other = await seed("who2");
+    const none = await AuditLogService.list(s.admin, { page: 1, pageSize: 25, actorId: other.arin.id });
+    expect(none.pagination.total).toBe(0);
   });
 
   it("never names another organization's people", async () => {
@@ -114,6 +189,7 @@ describe("the audit log names what it shows (ADR-0081 §2)", () => {
     const { data } = await AuditLogService.list(a.admin, { page: 1, pageSize: 25 });
     expect(data[0]!.actor.name).toBe("a removed user");
     expect(data[0]!.summary.parts[0]!.text).toBe("deactivated a removed user");
+    expect(data[0]!.entity.href).toBeNull();
   });
 });
 

@@ -55,6 +55,23 @@ describe("User Management integration", () => {
     expect(search.data[0]?.email).toBe("alice@x.com");
   });
 
+  it("Invited means active and never signed in — by SSO or password (S-15)", async () => {
+    const a = await seed("invd");
+    await prisma.user.update({ where: { id: a.admin.id }, data: { lastLoginAt: new Date() } });
+    const waiting = await UserManagementService.invite(a.actor, { email: "w@x.com", name: "Waiting", orgRole: "MEMBER" });
+    const sso = await UserManagementService.invite(a.actor, { email: "s@x.com", name: "Sso", orgRole: "MEMBER" });
+    const pw = await UserManagementService.invite(a.actor, { email: "p@x.com", name: "Pw", orgRole: "MEMBER" });
+    const off = await UserManagementService.invite(a.actor, { email: "o@x.com", name: "Off", orgRole: "MEMBER" });
+    await prisma.user.update({ where: { id: sso.id }, data: { lastLoginAt: new Date() } });
+    await prisma.user.update({ where: { id: pw.id }, data: { passwordHash: "x" } });
+    await UserManagementService.update(a.actor, off.id, { isActive: false });
+
+    const invited = await UserManagementService.list(a.actor, { page: 1, pageSize: 25, status: "invited" });
+    expect(invited.data.map((u) => u.id)).toEqual([waiting.id]);
+    expect(invited.pagination.total).toBe(1);
+    expect(invited.data[0]!.hasSignedIn).toBe(false);
+  });
+
   it("deactivation flips isActive but keeps the row (BR-4), and reactivation restores it", async () => {
     const a = await seed("deact");
     const member = await UserManagementService.invite(a.actor, {

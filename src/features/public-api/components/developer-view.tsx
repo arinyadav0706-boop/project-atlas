@@ -22,9 +22,11 @@ import { DeliveriesDialog } from "@/features/public-api/components/deliveries-di
 import { NewTokenDialog, type NewTokenInput } from "@/features/public-api/components/new-token-dialog";
 import { NewWebhookDialog } from "@/features/public-api/components/new-webhook-dialog";
 import { developerCounts } from "@/features/public-api/lib/developer-display";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import {
   MAX_TOKENS_PER_USER,
   MAX_WEBHOOKS_PER_ORG,
+  type ApiTokenDto,
   type CreatedApiTokenDto,
   type DeveloperSettingsDto,
   type WebhookDeliveryDto,
@@ -45,6 +47,10 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
   const [busy, setBusy] = useState(false);
   const [creatingToken, setCreatingToken] = useState(false);
   const [creatingWebhook, setCreatingWebhook] = useState(false);
+  const [editingHook, setEditingHook] = useState<WebhookDto | null>(null);
+  // Both are irreversible, so each asks first (audit S-18).
+  const [revoking, setRevoking] = useState<ApiTokenDto | null>(null);
+  const [deletingHook, setDeletingHook] = useState<WebhookDto | null>(null);
   const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
   const [deliveries, setDeliveries] = useState<{
     webhook: WebhookDto;
@@ -124,7 +130,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
   }
 
   const admin = data.canManageWebhooks;
-  const counts = developerCounts(data);
+  const counts = developerCounts(data, now);
   const curl = `curl -H "Authorization: Bearer eag_…" ${baseUrl}/api/v1/me`;
 
   return (
@@ -214,12 +220,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
         busy={busy}
         now={now}
         onNew={() => setCreatingToken(true)}
-        onRevoke={(token) =>
-          void mutate(
-            () => apiRequest(`/api/developer/tokens/${token.id}`, { method: "DELETE" }),
-            "Token revoked.",
-          )
-        }
+        onRevoke={setRevoking}
         style={stagger(2)}
       />
 
@@ -239,12 +240,8 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
             )
           }
           onOpenDeliveries={(hook) => void openDeliveries(hook)}
-          onDelete={(hook) =>
-            void mutate(
-              () => apiRequest(`/api/developer/webhooks/${hook.id}`, { method: "DELETE" }),
-              "Webhook deleted.",
-            )
-          }
+          onEdit={setEditingHook}
+          onDelete={setDeletingHook}
           style={stagger(3)}
         />
       )}
@@ -263,6 +260,66 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
           onCreate={createWebhook}
         />
       )}
+      {admin && editingHook && (
+        <NewWebhookDialog
+          key={editingHook.id}
+          open
+          busy={busy}
+          initial={{ url: editingHook.url, events: editingHook.events }}
+          onClose={() => setEditingHook(null)}
+          onCreate={async (input) => {
+            const saved = await mutate(
+              () =>
+                apiRequest(`/api/developer/webhooks/${editingHook.id}`, { method: "PATCH", body: input }),
+              "Webhook saved.",
+            );
+            if (saved === null) return false;
+            setEditingHook(null);
+            return true;
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={revoking !== null}
+        title={revoking ? `Revoke “${revoking.name}”?` : ""}
+        description="Anything still using it stops working at once. This can't be undone — you'd create a new token instead."
+        confirmLabel="Revoke token"
+        busyLabel="Revoking…"
+        onConfirm={async () => {
+          if (!revoking) return true;
+          const token = revoking;
+          return (
+            (await mutate(
+              () => apiRequest(`/api/developer/tokens/${token.id}`, { method: "DELETE" }),
+              "Token revoked.",
+            )) !== null
+          );
+        }}
+        onOpenChange={(open) => !open && setRevoking(null)}
+      />
+      <ConfirmDialog
+        open={deletingHook !== null}
+        title="Delete this webhook?"
+        description={
+          <>
+            <span className="break-all font-mono text-xs">{deletingHook?.url}</span> stops receiving
+            events and its delivery history goes with it. To pause it instead, switch it off.
+          </>
+        }
+        confirmLabel="Delete webhook"
+        busyLabel="Deleting…"
+        onConfirm={async () => {
+          if (!deletingHook) return true;
+          const hook = deletingHook;
+          return (
+            (await mutate(
+              () => apiRequest(`/api/developer/webhooks/${hook.id}`, { method: "DELETE" }),
+              "Webhook deleted.",
+            )) !== null
+          );
+        }}
+        onOpenChange={(open) => !open && setDeletingHook(null)}
+      />
       {revealed && <SecretOnce revealed={revealed} onClose={() => setRevealed(null)} />}
       {deliveries && (
         <DeliveriesDialog deliveries={deliveries} now={now} onClose={() => setDeliveries(null)} />

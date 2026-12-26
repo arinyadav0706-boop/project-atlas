@@ -32,16 +32,21 @@ const MUTED = "text-[#5F6672] dark:text-muted-foreground";
 export function TeamsView({
   teams,
   users,
+  initialTeamId = null,
 }: {
   teams: TeamListItemDto[];
   users: AssignableUserDto[];
+  /** `?team=<id>` — an audit row's link opens that team (13_admin BR-2a). */
+  initialTeamId?: string | null;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [panel, setPanel] = useState<PanelTarget | null>(null);
+  const [panel, setPanel] = useState<PanelTarget | null>(
+    initialTeamId && teams.some((t) => t.id === initialTeamId) ? { mode: "edit", teamId: initialTeamId } : null,
+  );
   const [deleting, setDeleting] = useState<TeamListItemDto | null>(null);
 
   // A search shows the matches flat; otherwise the tree.
@@ -133,6 +138,7 @@ export function TeamsView({
                     open={!collapsed.has(row.team.id)}
                     onToggle={() => toggle(row.team.id)}
                     onEdit={() => setPanel({ mode: "edit", teamId: row.team.id })}
+                    onOpenTeam={(teamId) => setPanel({ mode: "edit", teamId })}
                     onDelete={() => setDeleting(row.team)}
                   />
                 ))
@@ -194,12 +200,15 @@ function TeamRow({
   onToggle,
   onEdit,
   onDelete,
+  onOpenTeam,
 }: {
   row: TreeRow<TeamListItemDto>;
   index: number;
   open: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  /** The parent's name opens the parent (audit S-16). */
+  onOpenTeam: (teamId: string) => void;
   onDelete: () => void;
 }) {
   const { team, depth, hasChildren } = row;
@@ -269,9 +278,30 @@ function TeamRow({
           <span className={cn("text-[13px]", MUTED)}>No manager</span>
         )}
       </td>
-      <td className={cn("truncate px-4 text-[13px]", MUTED)}>{team.parentTeamName ?? "—"}</td>
+      <td className={cn("truncate px-4 text-[13px]", MUTED)}>
+        {team.parentTeamId && team.parentTeamName ? (
+          <button
+            type="button"
+            onClick={() => onOpenTeam(team.parentTeamId!)}
+            title={`Open ${team.parentTeamName}`}
+            className="max-w-full truncate rounded text-left hover:text-[#0B0D12] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:text-foreground"
+          >
+            {team.parentTeamName}
+          </button>
+        ) : (
+          "—"
+        )}
+      </td>
       <td className="px-4 text-right text-[13px] font-medium tabular-nums text-[#2E3440] dark:text-foreground-soft">
-        {team.memberCount}
+        {/* The count opens the team's panel, where its members are listed (S-16). */}
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`${team.memberCount} ${team.memberCount === 1 ? "member" : "members"} of ${team.name}`}
+          className="rounded px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {team.memberCount}
+        </button>
       </td>
       <td className="pr-5 text-right">
         <DropdownMenu>

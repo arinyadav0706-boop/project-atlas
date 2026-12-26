@@ -37,6 +37,7 @@ cannot.
 | BR-12 | Tokens are **personal**; webhooks are **per organization**, managed by an org ADMIN. A webhook fires only for events its owner's organization can see. |
 | BR-13 | Every write goes through the **same service** the UI calls, so required custom fields, transition rules, the subtask-done guard and every notification still apply. |
 | BR-14 | `lastUsedAt` is recorded per token. An API surface with no way to answer "is this token still in use" cannot be safely cleaned up. |
+| BR-15 | **An expired token is not active**: it isn't counted in "Active tokens" or under the 20-token cap, and shows an Expired pill with no Revoke (it already can't authenticate). Revoking a token and deleting a webhook each ask first. A webhook's URL and events can be edited (`PATCH`); its signing secret stays the same (2026-12-26, audit S-17–S-19). |
 
 ## 3. Database
 
@@ -148,7 +149,7 @@ personal, so it sits with a person's own settings, not the admin console).
 Stitch 26–26g, ADR-0082. One page, no tabs:
 
 - **Header** — "‹ Profile", the title and the periwinkle `code` tile.
-- **KPI tiles** — Active tokens "n of 20" (unrevoked, what the cap counts);
+- **KPI tiles** — Active tokens "n of 20" (neither revoked nor expired, what the cap counts, BR-15);
   for an org admin also Webhooks "n of 10" and Needs attention (webhooks
   switched off automatically, BR-10). The numbers come from the lists below.
 - **Getting started** — the `curl … /api/v1/me` example on a dark block with

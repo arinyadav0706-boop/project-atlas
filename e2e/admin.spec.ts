@@ -152,6 +152,39 @@ test("Teams: the edit panel opens with the team, and delete says what happens", 
   }
 });
 
+test("Teams: ?team= opens that team, and a parent's name opens the parent (S-16)", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  const tag = Date.now().toString(36);
+  const parentRes = await page.request.post("/api/admin/teams", { data: { name: `E2E Parent ${tag}` } });
+  const parent = (await parentRes.json()) as { id: string };
+  const childRes = await page.request.post("/api/admin/teams", {
+    data: { name: `E2E Child ${tag}`, parentTeamId: parent.id },
+  });
+  const child = (await childRes.json()) as { id: string };
+  try {
+    // The audit log's Team links land here.
+    await page.goto(`/admin/teams?team=${child.id}`);
+    const panel = page.getByRole("dialog", { name: "Edit team" });
+    await expect(panel.getByLabel("Name")).toHaveValue(`E2E Child ${tag}`);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+
+    const main = page.locator("#main");
+    await main.getByRole("textbox", { name: "Search teams" }).fill(`E2E Child ${tag}`);
+    const row = main.getByRole("row", { name: new RegExp(`E2E Child ${tag}`) });
+    await row.getByRole("button", { name: `E2E Parent ${tag}` }).click();
+    await expect(panel.getByLabel("Name")).toHaveValue(`E2E Parent ${tag}`);
+    await page.keyboard.press("Escape");
+
+    // The member count opens the team, where its members are listed.
+    await row.getByRole("button", { name: `0 members of E2E Child ${tag}` }).click();
+    await expect(panel.getByText("No members yet. Search above to add someone.")).toBeVisible();
+  } finally {
+    await page.request.delete(`/api/admin/teams/${child.id}`);
+    await page.request.delete(`/api/admin/teams/${parent.id}`);
+  }
+});
+
 // Stitch 25 (ADR-0081): Custom fields, the Audit log's sentences and filters,
 // and Code's one-time secret.
 test("Custom fields: the edit dialog locks the type, and delete keeps the values", async ({ page }) => {
@@ -212,6 +245,18 @@ test("Audit log: a sentence per row, an Action filter, a row's diff, and days th
     await row.click();
     await expect(row).toHaveAttribute("aria-expanded", "true");
     await expect(main.getByText(`+ "name": "${name}"`)).toBeVisible();
+
+    // The row's subject opens where it lives, and its actor narrows the trail (S-9, S-10).
+    const entry = main.getByRole("listitem").filter({
+      has: page.getByRole("button", { name: new RegExp(`created the custom field ${name}`) }),
+    });
+    await expect(entry.getByRole("link", { name: new RegExp(`: ${name}$`) })).toHaveAttribute("href", "/admin/custom-fields");
+    await entry.getByRole("button", { name: "Show only entries by Aditi Sharma" }).click();
+    await page.waitForURL(/actorId=/);
+    await expect(main.getByText("Who: Aditi Sharma")).toBeVisible();
+    await expect(main.getByRole("button", { name: new RegExp(`created the custom field ${name}`) })).toBeVisible();
+    await main.getByRole("button", { name: "Remove filter Who: Aditi Sharma" }).click();
+    await page.waitForURL((url) => !url.search.includes("actorId="));
 
     // Today to today still has today's row: `to` is a whole day.
     const today = await page.evaluate(() => {

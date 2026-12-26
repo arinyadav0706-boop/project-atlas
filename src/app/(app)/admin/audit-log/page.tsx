@@ -27,6 +27,7 @@ export default async function AdminAuditLogPage(props: {
       filters={{
         action: query.action ?? "",
         entityType: query.entityType ?? "",
+        actorId: query.actorId ?? "",
         // The pill shows days; a date-time from an API-style URL shows its day.
         from: query.from?.slice(0, 10) ?? "",
         to: query.to?.slice(0, 10) ?? "",

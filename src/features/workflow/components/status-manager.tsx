@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -159,7 +160,9 @@ export function StatusManager({
                 <td className={cn("px-3 text-xs font-medium", "text-[#2E3440] dark:text-foreground-soft")}>
                   {CATEGORY_LABEL[s.category]}
                 </td>
-                <td className={cn("px-3 text-right tabular-nums", MUTED)}>{s.issueCount}</td>
+                <td className={cn("px-3 text-right tabular-nums", MUTED)}>
+                  <StatusCount projectId={projectId} statusId={s.id} name={s.name} count={s.issueCount} />
+                </td>
                 <td className="px-3 text-center">
                   {s.isDefault && (
                     <span className="inline-flex" title="New issues start here">
@@ -318,8 +321,7 @@ export function StatusManager({
                     />
                   </td>
                   <td className={cn("px-3 text-right tabular-nums", MUTED)}>
-                    {status.issueCount}
-                    <span className="sr-only"> {status.issueCount === 1 ? "issue" : "issues"}</span>
+                    <StatusCount projectId={projectId} statusId={status.id} name={status.name} count={status.issueCount} />
                   </td>
                   <td className="px-3 text-center">
                     <button
@@ -834,5 +836,28 @@ function TransitionSection({
         </div>
       )}
     </SettingsCard>
+  );
+}
+
+// A status's count opens the Board narrowed to that column — the place that
+// lists exactly the issues it counts (audit S-3).
+function StatusCount({ projectId, statusId, name, count }: { projectId: string; statusId: string; name: string; count: number }) {
+  const noun = count === 1 ? "issue" : "issues";
+  if (count === 0) {
+    return (
+      <>
+        0<span className="sr-only"> {noun}</span>
+      </>
+    );
+  }
+  return (
+    <Link
+      href={`/projects/${projectId}/board?${new URLSearchParams({ statusId }).toString()}`}
+      title={`Open the ${count.toLocaleString("en-US")} ${noun} in ${name} on the board`}
+      className="rounded hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+    >
+      {count.toLocaleString("en-US")}
+      <span className="sr-only"> {noun} in {name}</span>
+    </Link>
   );
 }

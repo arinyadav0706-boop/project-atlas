@@ -9,6 +9,8 @@ export interface AuditLogListFilters {
   organizationId: string;
   action?: string;
   entityType?: string;
+  /** Who did it: a user, rule or connection id (audit S-10). */
+  actorId?: string;
   from?: Date;
   /** Inclusive (a date-time `to`). */
   to?: Date;
@@ -57,6 +59,7 @@ export const AuditLogRepository = {
       organizationId: filters.organizationId,
       ...(filters.action ? { action: filters.action } : {}),
       ...(filters.entityType ? { entityType: filters.entityType } : {}),
+      ...(filters.actorId ? { actorId: filters.actorId } : {}),
       ...(filters.from || filters.to || filters.before
         ? {
             createdAt: {
@@ -85,6 +88,8 @@ export const AuditLogRepository = {
    * Deleted rows included on purpose: the trail outlives what it describes,
    * and "deleted the team Platform" needs Platform's name after the delete.
    * Every read is scoped to the organization, directly or through its project.
+   * `deletedAt` (and the project's) come back so only live things get a link
+   * (BR-2a): a link to a deleted issue would open a 404.
    */
   async names(organizationId: string, ids: AuditNameIds) {
     const some = <T>(list: string[], read: (ids: string[]) => Promise<T[]>) =>
@@ -96,7 +101,7 @@ export const AuditLogRepository = {
         some(ids.users, (inIds) =>
           prisma.user.findMany({
             where: { organizationId, id: { in: inIds } },
-            select: { id: true, name: true, avatarUrl: true },
+            select: { id: true, name: true, avatarUrl: true, deletedAt: true },
           }),
         ),
         some(ids.actors, (inIds) =>
@@ -114,49 +119,49 @@ export const AuditLogRepository = {
         some(ids.issues, (inIds) =>
           prisma.issue.findMany({
             where: { id: { in: inIds }, ...inOrgProject },
-            select: { id: true, key: true },
+            select: { id: true, key: true, projectId: true, deletedAt: true, project: { select: { deletedAt: true } } },
           }),
         ),
         some(ids.projects, (inIds) =>
           prisma.project.findMany({
             where: { organizationId, id: { in: inIds } },
-            select: { id: true, name: true },
+            select: { id: true, name: true, deletedAt: true },
           }),
         ),
         some(ids.members, (inIds) =>
           prisma.projectMember.findMany({
             where: { id: { in: inIds }, ...inOrgProject },
-            select: { id: true, userId: true, projectId: true },
+            select: { id: true, userId: true, projectId: true, deletedAt: true, project: { select: { deletedAt: true } } },
           }),
         ),
         some(ids.teams, (inIds) =>
           prisma.team.findMany({
             where: { organizationId, id: { in: inIds } },
-            select: { id: true, name: true },
+            select: { id: true, name: true, deletedAt: true },
           }),
         ),
         some(ids.sprints, (inIds) =>
           prisma.sprint.findMany({
             where: { id: { in: inIds }, ...inOrgProject },
-            select: { id: true, name: true },
+            select: { id: true, name: true, projectId: true, deletedAt: true, project: { select: { deletedAt: true } } },
           }),
         ),
         some(ids.labels, (inIds) =>
           prisma.label.findMany({
             where: { organizationId, id: { in: inIds } },
-            select: { id: true, name: true },
+            select: { id: true, name: true, deletedAt: true },
           }),
         ),
         some(ids.components, (inIds) =>
           prisma.component.findMany({
             where: { id: { in: inIds }, ...inOrgProject },
-            select: { id: true, name: true },
+            select: { id: true, name: true, projectId: true, deletedAt: true, project: { select: { deletedAt: true } } },
           }),
         ),
         some(ids.fields, (inIds) =>
           prisma.customFieldDefinition.findMany({
             where: { organizationId, id: { in: inIds } },
-            select: { id: true, name: true },
+            select: { id: true, name: true, deletedAt: true },
           }),
         ),
         ids.organization

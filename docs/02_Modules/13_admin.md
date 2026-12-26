@@ -35,6 +35,15 @@ land.
   that decides, reading the grants loaded with the actor.
 - BR-2: `AuditLog` is **append-only** — this module exposes read (`list`, with
   filters) and the shared write (`record`), never update or delete (Security §5).
+- BR-2a (2026-12-26, audit S-9, S-10): each row's subject links to where it lives
+  (`entity.href`): an issue, project, project members, a sprint's backlog, a
+  project's components, a label's issues, a person (Users, searched by name),
+  a team (`/admin/teams?team=<id>`, which opens it), Custom fields, a timesheet
+  week, or the admin page of an org setting; a comment or work log links to the
+  issue it names. **Only live things get a link** — names still resolve for
+  deleted rows, but a link to a deleted issue (or anything in a deleted project)
+  would open a 404. The actor's name filters the trail to that actor
+  (`actorId`, shown as a removable "Who:" chip).
 - BR-3: Sensitive admin actions are themselves audited: organization settings
   changes (`ORG_SETTINGS_CHANGED`) and feature-flag changes
   (`FEATURE_FLAG_CHANGED`), each with before/after (ADR-0022 §2).

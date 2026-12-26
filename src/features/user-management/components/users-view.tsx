@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
@@ -115,6 +116,11 @@ export function UsersView({
   const { data, pagination } = page;
   const [pending, setPending] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  // A role change or a deactivation changes what someone can do across the
+  // organization, so each asks first (audit S-14). Reactivating doesn't.
+  const [confirming, setConfirming] = useState<
+    { user: ManagedUserPageDto["data"][number]; change: { orgRole: OrgRoleDto } | { isActive: false } } | null
+  >(null);
 
   function setParams(next: Record<string, string | number | undefined>) {
     const sp = new URLSearchParams(params.toString());
@@ -141,14 +147,16 @@ export function UsersView({
     }
   }
 
-  async function mutate(userId: string, body: { orgRole?: OrgRoleDto; isActive?: boolean }) {
+  async function mutate(userId: string, body: { orgRole?: OrgRoleDto; isActive?: boolean }): Promise<boolean> {
     setPending(userId);
     try {
       await apiRequest(`/api/admin/users/${userId}`, { method: "PATCH", body });
       router.refresh();
+      return true;
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 409) setRefused(userId);
       toast.error(error instanceof Error ? error.message : "Could not update the user.");
+      return false;
     } finally {
       setPending(null);
     }
@@ -241,6 +249,7 @@ export function UsersView({
             value={filters.status}
             options={[
               { value: "active", label: "Active" },
+              { value: "invited", label: "Invited" },
               { value: "inactive", label: "Deactivated" },
             ]}
             onChange={(v) => setParams({ status: v, page: undefined })}
@@ -286,8 +295,10 @@ export function UsersView({
                   shaking={refused === user.id}
                   onShaken={() => setRefused(null)}
                   lastLogin={isClient ? lastLoginLabel(user.lastLoginAt, now) : ""}
-                  onRole={(role) => mutate(user.id, { orgRole: role })}
-                  onActive={(isActive) => mutate(user.id, { isActive })}
+                  onRole={(role) => setConfirming({ user, change: { orgRole: role } })}
+                  onActive={(isActive) =>
+                    isActive ? void mutate(user.id, { isActive }) : setConfirming({ user, change: { isActive: false } })
+                  }
                   onGrant={(on) => setGrant(user.id, on)}
                 />
               ))
@@ -310,8 +321,44 @@ export function UsersView({
           className="border-t border-[#E8EAED] px-5 dark:border-border"
         />
       </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        {...confirmCopy(confirming)}
+        onConfirm={() => (confirming ? mutate(confirming.user.id, confirming.change) : Promise.resolve(true))}
+        onOpenChange={(open) => !open && setConfirming(null)}
+      />
     </div>
   );
+}
+
+function confirmCopy(
+  c: { user: { name: string }; change: { orgRole: OrgRoleDto } | { isActive: false } } | null,
+): { title: string; description: string; confirmLabel: string; tone: "danger" | "primary" } {
+  const name = c?.user.name ?? "";
+  if (c && "isActive" in c.change) {
+    return {
+      title: `Deactivate ${name}?`,
+      description:
+        "They can't sign in or be assigned work. Their issues, comments and time stay attributed to them, and you can reactivate them anytime.",
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    };
+  }
+  if (c && "orgRole" in c.change && c.change.orgRole === "ADMIN") {
+    return {
+      title: `Make ${name} an admin?`,
+      description:
+        "Admins manage the organization: its users, teams, custom fields, timesheet policy and audit log, and every project.",
+      confirmLabel: "Make admin",
+      tone: "primary",
+    };
+  }
+  return {
+    title: `Make ${name} a member?`,
+    description: "They lose the organization's admin pages. Their project roles stay as they are.",
+    confirmLabel: "Make member",
+    tone: "primary",
+  };
 }
 
 function UserRow({

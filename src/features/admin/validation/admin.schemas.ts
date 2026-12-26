@@ -55,6 +55,8 @@ export const auditLogQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   action: z.string().trim().min(1).max(100).optional(),
   entityType: z.string().trim().min(1).max(100).optional(),
+  /** Only this actor's entries — a user, an automation rule or a code connection (13_admin BR-2a). */
+  actorId: z.string().trim().min(1).max(64).optional(),
   from: dayOrDateTime.optional(),
   to: dayOrDateTime.optional(),
   tz: z.string().trim().max(64).refine(isTimeZone, "Unknown time zone.").optional(),

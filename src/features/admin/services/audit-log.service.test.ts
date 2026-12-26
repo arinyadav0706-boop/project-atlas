@@ -47,10 +47,10 @@ describe("names on the page (ADR-0081 §2)", () => {
     } as never);
     repo.names.mockResolvedValue({
       ...noNames,
-      users: [{ id: "u-priya", name: "Priya Sharma", avatarUrl: "/p.png" }],
+      users: [{ id: "u-priya", name: "Priya Sharma", avatarUrl: "/p.png", deletedAt: null }],
       rules: [{ id: "rule-1", name: "Route new bugs to triage" }],
       connections: [{ id: "conn-1", name: "GitLab (self-managed)" }],
-      issues: [{ id: "i-1", key: "PL-163" }],
+      issues: [{ id: "i-1", key: "PL-163", projectId: "p-1", deletedAt: null, project: { deletedAt: null } }],
     } as never);
 
     const { data } = await AuditLogService.list(admin, { page: 1, pageSize: 25 });
@@ -71,7 +71,7 @@ describe("names on the page (ADR-0081 §2)", () => {
       { kind: "USER", id: "u-gone", name: "a removed user", avatarUrl: null },
     ]);
     expect(data[1]!.summary.parts.map((p) => p.text).join(" ")).toBe("assigned PL-163 to Priya Sharma");
-    expect(data[0]!.entity).toEqual({ type: "Issue", label: "Issue", name: "PL-163" });
+    expect(data[0]!.entity).toEqual({ type: "Issue", label: "Issue", name: "PL-163", href: "/projects/p-1/issues/i-1" });
   });
 
   it("passes a day `to` on as the start of the next day in the viewer's zone", async () => {

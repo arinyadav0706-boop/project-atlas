@@ -31,9 +31,22 @@ test("an ADMIN can invite a user and deactivate them", async ({ page }) => {
   await expect(row).toBeVisible({ timeout: 15000 });
   await expect(row.getByText("Invited")).toBeVisible();
 
-  // Deactivate them from the row's ⋯ (Stitch 24b); the row flips to Deactivated.
+  // Audit S-15: the Status filter has the rows the Invited pill marks. (The
+  // search keeps the list to this run's invitee, whatever earlier runs left.)
+  await page.goto(`/admin/users?${new URLSearchParams({ q: email }).toString()}`);
+  await page.locator("#main").getByRole("combobox", { name: "Status" }).selectOption("invited");
+  await page.waitForURL(/status=invited/);
+  await expect(row).toBeVisible({ timeout: 15000 });
+
+  // Deactivate them from the row's ⋯ (Stitch 24b), confirming first (S-14);
+  // they leave the Invited list, which holds active people only.
   await row.getByRole("button", { name: /^Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Deactivate" }).click();
+  const confirm = page.getByRole("dialog", { name: /^Deactivate / });
+  await confirm.getByRole("button", { name: "Deactivate" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(row).toHaveCount(0, { timeout: 15000 });
+  await page.locator("#main").getByRole("combobox", { name: "Status" }).selectOption("inactive");
   await expect(row.getByText("Deactivated")).toBeVisible({ timeout: 15000 });
 });
 

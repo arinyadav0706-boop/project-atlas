@@ -10,7 +10,7 @@ export interface UserListFilters {
   organizationId: string;
   q?: string;
   role?: OrgRole;
-  status?: "active" | "inactive";
+  status?: "active" | "invited" | "inactive";
   // Holders of a granted capability (ADR-0083, the "Time reports" filter).
   capability?: string;
   skip: number;
@@ -39,7 +39,12 @@ function whereFor(filters: UserCountFilters): Prisma.UserWhereInput {
     organizationId: filters.organizationId,
     deletedAt: null,
     ...(filters.role ? { orgRole: filters.role } : {}),
-    ...(filters.status ? { isActive: filters.status === "active" } : {}),
+    ...(filters.status === "invited"
+      ? // The same test as the Invited pill (hasSignedIn), on active users.
+        { isActive: true, lastLoginAt: null, passwordHash: null }
+      : filters.status
+        ? { isActive: filters.status === "active" }
+        : {}),
     ...(filters.capability
       ? { capabilityGrants: { some: { capability: filters.capability, deletedAt: null } } }
       : {}),

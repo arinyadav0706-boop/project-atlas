@@ -3,6 +3,7 @@ import {
   ago,
   clock,
   developerCounts,
+  isExpired,
   fullDate,
   scopeTone,
   stamp,
@@ -79,7 +80,31 @@ describe("developerCounts", () => {
       webhooks: [hook(true, null), hook(false, null), hook(false, "Disabled automatically…")],
       canManageWebhooks: true,
     };
-    expect(developerCounts(data)).toEqual({ activeTokens: 3, webhooks: 3, needsAttention: 1 });
+    expect(developerCounts(data, now)).toEqual({ activeTokens: 3, webhooks: 3, needsAttention: 1 });
+  });
+
+  it("does not count a token past its expiry as active (S-17)", () => {
+    const at = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
+    const data: DeveloperSettingsDto = {
+      tokens: [
+        { ...token(null), expiresAt: at(-1000) },
+        { ...token(null), expiresAt: at(0) },
+        { ...token(null), expiresAt: at(60_000) },
+        token(null),
+      ],
+      webhooks: [],
+      canManageWebhooks: false,
+    };
+    expect(developerCounts(data, now).activeTokens).toBe(2);
+  });
+});
+
+describe("isExpired", () => {
+  it("is false with no expiry or no clock yet, true at and after the instant", () => {
+    expect(isExpired({ expiresAt: null }, now)).toBe(false);
+    expect(isExpired({ expiresAt: now.toISOString() }, null)).toBe(false);
+    expect(isExpired({ expiresAt: now.toISOString() }, now)).toBe(true);
+    expect(isExpired({ expiresAt: new Date(now.getTime() + 1).toISOString() }, now)).toBe(false);
   });
 });
 

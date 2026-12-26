@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -83,6 +86,9 @@ export function ComponentsManager({
   /** Server-loaded, so the table draws with the page instead of after it. */
   initial?: ComponentListDto;
 }) {
+  // The settings nav counts components; refresh it after a create or delete (audit S-1).
+  const router = useRouter();
+  const [deleting, setDeleting] = useState<ComponentDto | null>(null);
   const [items, setItems] = useState<ComponentDto[]>(initial?.items ?? []);
   const [canManage, setCanManage] = useState(initial?.canManage ?? false);
   const [loading, setLoading] = useState(!initial);
@@ -112,6 +118,7 @@ export function ComponentsManager({
         { method: "POST", body: { name: trimmed, ownerId: ownerId === NO_OWNER ? null : ownerId } },
       );
       setItems((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      router.refresh();
       setName("");
       setOwnerId(NO_OWNER);
     } catch (error) {
@@ -121,12 +128,16 @@ export function ComponentsManager({
     }
   }
 
-  async function remove(id: string) {
+  // Deleting takes the component off every issue in the project, so it asks first (S-2).
+  async function remove(id: string): Promise<boolean> {
     try {
       await apiRequest(`/api/components/${id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((c) => c.id !== id));
+      router.refresh();
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't delete the component.");
+      return false;
     }
   }
 
@@ -229,7 +240,8 @@ export function ComponentsManager({
                     members={members}
                     canManage={canManage}
                     onSaved={onSaved}
-                    onRemove={() => remove(component.id)}
+                    href={`/projects/${projectId}/issues?${new URLSearchParams({ componentIds: component.id, group: "none" }).toString()}`}
+                    onRemove={() => setDeleting(component)}
                   />
                 ))}
               </tbody>
@@ -254,6 +266,15 @@ export function ComponentsManager({
           )}
         </>
       )}
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Delete the component “${deleting?.name ?? ""}”?`}
+        description="It comes off every issue in this project that has it. The issues themselves stay as they are."
+        confirmLabel="Delete component"
+        busyLabel="Deleting…"
+        onConfirm={() => (deleting ? remove(deleting.id) : Promise.resolve(true))}
+        onOpenChange={(open) => !open && setDeleting(null)}
+      />
     </SettingsCard>
   );
 }
@@ -264,8 +285,11 @@ function ComponentRow({
   canManage,
   onSaved,
   onRemove,
+  href,
 }: {
   component: ComponentDto;
+  /** The project's issues in this component (audit S-4). */
+  href: string;
   members: Member[];
   canManage: boolean;
   onSaved: (c: ComponentDto) => void;
@@ -341,7 +365,15 @@ function ComponentRow({
 
   return (
     <tr className="h-[52px] border-b border-[#E8EAED] dark:border-border">
-      <td className={cn("pr-3 text-[13px] font-medium", INK)}>{component.name}</td>
+      <td className={cn("pr-3 text-[13px] font-medium", INK)}>
+        <Link
+          href={href}
+          title={`Issues in ${component.name}`}
+          className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {component.name}
+        </Link>
+      </td>
       <td className="pr-3">
         {component.owner ? (
           <div className="flex items-center gap-2.5">

@@ -44,6 +44,7 @@ backfilling history.
 | BR-16 | **The Development panel is bounded; the full list is paged** (Stitch 11, 11b). The panel reads a summary: the count per kind, the 2 newest merge requests, the newest branch and the 3 newest commits, each kind newest first by `occurredAt`. "View all development" opens a page with a tab per kind, a search on title or external id (branch name, sha or MR number), a repository filter, and 10 rows a page (keyset by `occurredAt`, then id). An issue with 400 commits costs the same to open as one with 3. |
 | BR-17 | **A pipeline result reaches every link it is about.** Besides the branch it ran on, it updates the merge request the provider names in the event (GitLab `merge_request.iid`, GitHub `check_suite.pull_requests[].number`) and the commit it ran for (its sha). Only links in the same connection and repository are touched. A merge request or commit no event has named shows no pipeline chip, rather than a guess. |
 | BR-18 | **Reading code links is not viewing the issue.** The visibility check behind `/code-links` doesn't touch "recently viewed" (02_home); only opening the issue does. |
+| BR-19 | A connection's name and host can be edited from its menu ("Edit name and host", `PATCH /admin/code-connections/{connectionId}`); the webhook URL and secret stay the same (2026-12-26, audit S-13). |
 
 ## 3. Database
 

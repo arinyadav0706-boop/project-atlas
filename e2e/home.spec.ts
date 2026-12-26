@@ -199,7 +199,7 @@ test("looking at the Projects page does not count as opening them", async ({ pag
     );
     await page.goto("/projects");
     await page.getByRole("textbox", { name: "Filter projects" }).fill(name);
-    await page.getByRole("main").getByRole("link", { name }).hover();
+    await page.getByRole("main").getByRole("link", { name, exact: true }).hover();
     await loadedEarly;
     // Next.js drops the rest of an early response, so it never reports as
     // finished. Give the server time to have done whatever it was going to do.

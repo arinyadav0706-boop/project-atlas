@@ -31,6 +31,10 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   is not shown as a report, the same rule Workload already applies
   (21_workload). If every member is inactive the manager sees "Your team has no
   members yet".
+- **BR-9** (2026-12-26, audit S-16): in Admin → Teams, a parent's name opens the
+  parent team and the member count opens the team, whose panel lists its
+  members. `/admin/teams?team=<id>` opens that team on arrival (the audit log
+  links here); an unknown id opens nothing.
 
 ## Database (ADR-0031, DB design §2.19)
 - `Team { id, organizationId, name, managerId?, parentTeamId?, +audit, deletedAt }`

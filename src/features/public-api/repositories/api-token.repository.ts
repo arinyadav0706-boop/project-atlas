@@ -85,7 +85,14 @@ export const ApiTokenRepository = {
 
   countLiveForUser(userId: string) {
     return prisma.apiToken.count({
-      where: { userId, deletedAt: null, revokedAt: null },
+      // An expired token can't authenticate, so it doesn't hold a place
+      // under the cap (audit S-17).
+      where: {
+        userId,
+        deletedAt: null,
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
     });
   },
 

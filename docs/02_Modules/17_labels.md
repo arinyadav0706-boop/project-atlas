@@ -33,6 +33,12 @@ filter for it is reliable — the property free-text tags can't guarantee.
   history (a future merge/cleanup tool reconciles — ADR-0018).
 - **BR-7 (audit)**: create/rename/recolor/delete are recorded via
   `AuditLogService`.
+- **BR-8 (settings list)**: a label's chip opens the issues that carry it —
+  inside a project's settings that project's list
+  (`/projects/{id}/issues?labelIds=<id>&group=none`), elsewhere the
+  cross-project list (`/issues?labelIds=<id>`). Delete asks first ("It comes off
+  every issue that has it, in every project"), since a label is org-wide. Every
+  change refreshes the page so counts and pickers agree (2026-12-26, audit S-1, S-2, S-4).
 
 ## Data
 

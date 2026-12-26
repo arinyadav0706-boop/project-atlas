@@ -72,6 +72,9 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
   const [baseUrl, setBaseUrl] = useState(PROVIDER_LIST[0]!.defaultBaseUrl);
   const [revealed, setRevealed] = useState<(CodeConnectionDto & { secret: string }) | null>(null);
   const [deleting, setDeleting] = useState<CodeConnectionDto | null>(null);
+  // Rename or move host without recreating — the webhook URL and secret stay
+  // (audit S-13; PATCH has always taken name and baseUrl).
+  const [editing, setEditing] = useState<{ id: string; name: string; baseUrl: string; hint: string } | null>(null);
 
   const setup = providerSetup(provider);
 
@@ -200,6 +203,18 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
+                        onSelect={() =>
+                          setEditing({
+                            id: connection.id,
+                            name: connection.name,
+                            baseUrl: connection.baseUrl,
+                            hint: provided.baseUrlHint,
+                          })
+                        }
+                      >
+                        Edit name and host
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         className="text-[#C2413F] focus:text-[#C2413F] dark:text-danger-text"
                         onSelect={() => setDeleting(connection)}
                       >
@@ -282,6 +297,70 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
           );
         })
       )}
+
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent closeButton={false} overlayClassName="bg-[rgba(16,24,40,0.24)]" className={DIALOG}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <DialogTitle className="text-lg font-semibold leading-[1.3] text-[#0B0D12] dark:text-foreground">
+                Edit connection
+              </DialogTitle>
+              <DialogDescription className="mt-1 text-[13px] text-[#5F6672] dark:text-muted-foreground">
+                The webhook URL and secret stay the same.
+              </DialogDescription>
+            </div>
+            <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
+              <MaterialSymbol name="close" size={20} />
+            </DialogClose>
+          </div>
+          {editing && (
+            <div className="mt-5 flex flex-col gap-4">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#16181D] dark:text-foreground">
+                Name
+                <input
+                  value={editing.name}
+                  maxLength={60}
+                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                  className="h-10 rounded-xl border border-[#E3E5E9] bg-surface px-3.5 text-sm font-normal text-[#16181D] outline-none focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#16181D] dark:text-foreground">
+                Host URL
+                <input
+                  value={editing.baseUrl}
+                  onChange={(e) => setEditing({ ...editing, baseUrl: e.target.value })}
+                  className="h-10 rounded-xl border border-[#E3E5E9] bg-surface px-3.5 font-normal text-[#16181D] outline-none focus-visible:border-[#2F7EDA] focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground font-mono text-[13px]"
+                />
+                <span className="text-xs font-normal text-[#5F6672] dark:text-muted-foreground">{editing.hint}</span>
+              </label>
+            </div>
+          )}
+          <div className="mt-6 flex justify-end gap-2.5">
+            <DialogClose className="h-9 rounded-full border border-[#E3E5E9] bg-surface px-4 text-[13px] font-medium text-[#2E3440] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:hover:bg-muted">
+              Cancel
+            </DialogClose>
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
+              disabled={busy || !editing?.name.trim() || !editing.baseUrl.trim()}
+              onClick={async () => {
+                if (!editing) return;
+                const result = await mutate(
+                  () =>
+                    apiRequest(`/api/admin/code-connections/${editing.id}`, {
+                      method: "PATCH",
+                      body: { name: editing.name.trim(), baseUrl: editing.baseUrl.trim() },
+                    }),
+                  "Connection saved.",
+                );
+                if (result !== null) setEditing(null);
+              }}
+            >
+              Save
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={creating} onOpenChange={(o) => !o && setCreating(false)}>
         <DialogContent closeButton={false} overlayClassName="bg-[rgba(16,24,40,0.24)]" className={DIALOG}>

@@ -105,9 +105,11 @@ test("a granted member sees everyone on Team; promotion removes the grant", asyn
     // 14 BR-13: making them an admin revokes the grant; demoting restores nothing.
     await admin.getByRole("button", { name: "Actions for Diya Nair" }).click();
     await admin.getByRole("menuitem", { name: "Make admin" }).click();
+    await admin.getByRole("dialog", { name: "Make Diya Nair an admin?" }).getByRole("button", { name: "Make admin" }).click();
     await expect(admin.getByRole("main").getByText("Admin", { exact: true }).last()).toBeVisible();
     await admin.getByRole("button", { name: "Actions for Diya Nair" }).click();
     await admin.getByRole("menuitem", { name: "Make member" }).click();
+    await admin.getByRole("dialog", { name: "Make Diya Nair a member?" }).getByRole("button", { name: "Make member" }).click();
     await expect(admin.getByRole("main").getByText("Member", { exact: true }).last()).toBeVisible();
     await expect(admin.getByText("Time reports", { exact: true })).toHaveCount(0);
   } finally {

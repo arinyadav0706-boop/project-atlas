@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Switch } from "@/shared/components/ui/switch";
@@ -67,7 +68,11 @@ export function AutomationsManager({
 }) {
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ rule: AutomationRuleDto | null } | null>(null);
+  // The settings nav counts these; a create or delete refreshes it (audit S-1).
+  const router = useRouter();
+  const [editing, setEditing] = useState<{ rule: AutomationRuleDto | null; draft?: typeof EXAMPLE_RULE } | null>(null);
+  // A rule's last-run pill opens the log on that rule (audit S-6).
+  const [logRuleId, setLogRuleId] = useState("");
   const [deleting, setDeleting] = useState<AutomationRuleDto | null>(null);
   const [view, setView] = useState<"rules" | "log">("rules");
   const [search, setSearch] = useState("");
@@ -97,6 +102,7 @@ export function AutomationsManager({
       try {
         await fn();
         await load();
+        router.refresh();
         toast.success(success);
         return true;
       } catch (error) {
@@ -106,7 +112,7 @@ export function AutomationsManager({
         setBusy(false);
       }
     },
-    [load],
+    [load, router],
   );
 
   // Optimistic, so the thumb slides and the row dims as it's clicked.
@@ -145,7 +151,9 @@ export function AutomationsManager({
   if (view === "log") {
     return (
       <RunLog
+        key={logRuleId}
         projectId={projectId}
+        initialRuleId={logRuleId}
         rules={rules}
         canManage={canManage}
         now={now}
@@ -176,7 +184,14 @@ export function AutomationsManager({
         action={
           <div className="flex shrink-0 items-center gap-2">
             {rules.length > 0 && (
-              <button type="button" className={SECONDARY_BUTTON} onClick={() => setView("log")}>
+              <button
+                type="button"
+                className={SECONDARY_BUTTON}
+                onClick={() => {
+                  setLogRuleId("");
+                  setView("log");
+                }}
+              >
                 Run log
               </button>
             )}
@@ -200,7 +215,7 @@ export function AutomationsManager({
       />
 
       {rules.length === 0 ? (
-        <EmptyRules />
+        <EmptyRules onStart={canManage ? () => setEditing({ rule: null, draft: EXAMPLE_RULE }) : undefined} />
       ) : (
         <>
           {rules.length >= FILTER_FROM && (
@@ -260,21 +275,34 @@ export function AutomationsManager({
                   </div>
                 </div>
                 <div className="flex w-[260px] shrink-0 items-center gap-3">
-                  <div className="flex w-[76px] justify-start">
-                    {rule.lastRun && (
-                      <TonePill tone={OUTCOME[rule.lastRun.outcome].tone}>
-                        {OUTCOME[rule.lastRun.outcome].label}
-                      </TonePill>
-                    )}
-                  </div>
-                  <span
-                    className={cn("flex-1 whitespace-nowrap text-right text-xs tabular-nums", MUTED)}
-                    title={rule.lastRun ? new Date(rule.lastRun.createdAt).toLocaleString() : undefined}
-                    // The server and the browser read the clock a moment apart.
-                    suppressHydrationWarning
-                  >
-                    {rule.lastRun ? runTime(rule.lastRun.createdAt, now, "list") : "Not run yet"}
-                  </span>
+                  {rule.lastRun ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogRuleId(rule.id);
+                        setView("log");
+                      }}
+                      title={`${new Date(rule.lastRun.createdAt).toLocaleString()} — open this rule's runs`}
+                      aria-label={`Runs of ${rule.name} — last: ${OUTCOME[rule.lastRun.outcome].label}`}
+                      className="flex flex-1 items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&:hover_.when]:underline"
+                    >
+                      <span className="flex w-[76px] justify-start">
+                        <TonePill tone={OUTCOME[rule.lastRun.outcome].tone}>{OUTCOME[rule.lastRun.outcome].label}</TonePill>
+                      </span>
+                      <span
+                        className={cn("when flex-1 whitespace-nowrap text-right text-xs tabular-nums", MUTED)}
+                        // The server and the browser read the clock a moment apart.
+                        suppressHydrationWarning
+                      >
+                        {runTime(rule.lastRun.createdAt, now, "list")}
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      <span className="w-[76px]" />
+                      <span className={cn("flex-1 whitespace-nowrap text-right text-xs tabular-nums", MUTED)}>Not run yet</span>
+                    </>
+                  )}
                   {canManage && (
                     <>
                       <button
@@ -315,9 +343,10 @@ export function AutomationsManager({
 
       {editing && (
         <RuleBuilder
-          key={editing.rule?.id ?? "new"}
+          key={editing.rule?.id ?? (editing.draft ? "example" : "new")}
           open
           rule={editing.rule}
+          draft={editing.draft}
           options={options}
           saving={busy}
           onClose={() => setEditing(null)}
@@ -376,7 +405,25 @@ export function AutomationsManager({
 }
 
 /** Stitch 23g. */
-function EmptyRules() {
+// The empty state's example, as a rule the builder can open (audit S-7):
+// every part of the sentence is something a rule can do.
+const EXAMPLE_RULE: Pick<AutomationRuleDto, "name" | "trigger" | "conditions" | "actions"> = {
+  name: "Triage new Highest bugs",
+  trigger: "ISSUE_CREATED",
+  conditions: [
+    { kind: "TYPE_IS", types: ["BUG"] },
+    { kind: "PRIORITY_IS", priorities: ["HIGHEST"] },
+  ],
+  actions: [
+    {
+      kind: "ADD_COMMENT",
+      body: "Triage checklist:\n- Reproduce it and note the steps\n- Note the affected version\n- Link any related issues",
+    },
+    { kind: "NOTIFY", target: "REPORTER" },
+  ],
+};
+
+function EmptyRules({ onStart }: { onStart?: () => void }) {
   return (
     <div className="flex h-60 flex-col items-center justify-center border-t border-[#E8EAED] px-4 py-6 text-center dark:border-border">
       <div className="mb-3.5 flex size-14 items-center justify-center rounded-[14px] bg-[#EEF0FB] text-[#637AD5] dark:bg-cat-violet-tint dark:text-cat-violet-ink">
@@ -393,8 +440,13 @@ function EmptyRules() {
         <SentencePill word="If" />
         <span>priority is Highest,</span>
         <SentencePill word="Then" />
-        <span>assign the on-call lead and post the checklist.</span>
+        <span>post the triage checklist and notify the reporter.</span>
       </p>
+      {onStart && (
+        <button type="button" className={cn(SECONDARY_BUTTON, "mt-3.5")} onClick={onStart}>
+          Start from this example
+        </button>
+      )}
     </div>
   );
 }

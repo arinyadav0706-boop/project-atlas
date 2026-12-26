@@ -93,12 +93,22 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  // The Required and Not-enabled tiles filter by what they count, and a
+  // search narrows by name (audit S-12).
+  const [tile, setTile] = useState<"all" | "required" | "unused">("all");
+  const [query, setQuery] = useState("");
 
-  const pages = Math.max(1, Math.ceil(fields.length / pageSize));
+  const q = query.trim().toLowerCase();
+  const matching = fields.filter(
+    (f) =>
+      (tile === "all" || (tile === "required" ? f.required : f.projectCount === 0)) &&
+      (!q || f.name.toLowerCase().includes(q)),
+  );
+  const pages = Math.max(1, Math.ceil(matching.length / pageSize));
   const current = Math.min(page, pages);
-  const shown = fields.slice((current - 1) * pageSize, current * pageSize);
-  const from = fields.length === 0 ? 0 : (current - 1) * pageSize + 1;
-  const to = Math.min(fields.length, current * pageSize);
+  const shown = matching.slice((current - 1) * pageSize, current * pageSize);
+  const from = matching.length === 0 ? 0 : (current - 1) * pageSize + 1;
+  const to = Math.min(matching.length, current * pageSize);
 
   const open = (field: CustomFieldDefinitionDto) =>
     setDraft({
@@ -167,16 +177,46 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          { label: "Fields", value: fields.length, icon: "tune:fill=1" as const, tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink" },
-          { label: "Required", value: required, icon: "error:fill=1" as const, tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink" },
-          { label: "Not enabled anywhere", value: unused, icon: "visibility_off:fill=1" as const, tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground" },
-        ].map((tile, i) => (
-          <StatTile key={tile.label} {...tile} className={RISE} style={stagger(i, 60)} />
+        {(
+          [
+            { id: "all", label: "Fields", value: fields.length, icon: "tune:fill=1" as const, tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink" },
+            { id: "required", label: "Required", value: required, icon: "error:fill=1" as const, tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink" },
+            { id: "unused", label: "Not enabled anywhere", value: unused, icon: "visibility_off:fill=1" as const, tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground" },
+          ] as const
+        ).map(({ id, ...t }, i) => (
+          <StatTile
+            key={t.label}
+            {...t}
+            pressed={tile === id}
+            onClick={() => {
+              setTile(tile === id ? "all" : id);
+              setPage(1);
+            }}
+            className={RISE}
+            style={stagger(i, 60)}
+          />
         ))}
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <div className="relative w-full max-w-xs">
+          <MaterialSymbol
+            name="search"
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5F6672] dark:text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search fields"
+            aria-label="Search fields"
+            className="h-9 w-full rounded-full border border-[#E8EAED] bg-surface pl-9 pr-3 text-[13px] text-[#0B0D12] outline-none placeholder:text-[#5F6672] focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground"
+          />
+        </div>
         <button
           type="button"
           className={PRIMARY_BUTTON}
@@ -218,13 +258,38 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
                   version.
                 </td>
               </tr>
+            ) : shown.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="h-28 px-4 text-center text-[#5F6672] dark:text-muted-foreground">
+                  No field matches.{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-[#1F63B8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink"
+                    onClick={() => {
+                      setTile("all");
+                      setQuery("");
+                    }}
+                  >
+                    Show all fields
+                  </button>
+                </td>
+              </tr>
             ) : (
               shown.map((field) => {
                 const type = TYPE[field.type];
                 const extra = field.options.length - 3;
                 return (
                   <tr key={field.id} className={cn(BODY_ROW, "h-[52px]")}>
-                    <td className="truncate px-4 font-medium">{field.name}</td>
+                    <td className="truncate px-4 font-medium">
+                      {/* The name opens the editor, as Edit in the menu does (S-12). */}
+                      <button
+                        type="button"
+                        onClick={() => open(field)}
+                        className="max-w-full truncate rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      >
+                        {field.name}
+                      </button>
+                    </td>
                     <td className="px-4">
                       <span className="inline-flex items-center gap-2 text-[#2E3440] dark:text-foreground-soft">
                         <MaterialSymbol name={type.icon} size={16} className={type.ink} />
@@ -304,7 +369,7 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
           pages={pages}
           from={from}
           to={to}
-          total={fields.length}
+          total={matching.length}
           pageSize={pageSize}
           onPage={setPage}
           onPageSize={(size) => {

@@ -14,6 +14,8 @@ async function addProject(request: APIRequestContext, name: string, key: string)
 
 const filter = (page: Page) => page.getByRole("textbox", { name: "Filter projects" });
 const table = (page: Page) => page.getByRole("main").getByRole("table");
+// Each row's name link; the row's open-issue count is a link too (audit S-8).
+const nameLinks = (page: Page) => table(page).getByRole("link").filter({ hasNotText: "open issues in" });
 const starredCards = (page: Page) => page.getByRole("region", { name: "Starred" });
 const showing = (page: Page, status: "Active" | "Archived") =>
   page.getByRole("radio", { name: new RegExp(`^${status}`) });
@@ -64,7 +66,7 @@ test("a starred project comes first and is still starred after a reload", async 
   const newer = await addProject(page.request, `Newer ${tag}`, `N${tag}`);
   try {
     await page.goto(`/projects?q=${tag}`);
-    const names = table(page).getByRole("link");
+    const names = nameLinks(page);
     await expect(names).toHaveText([`Newer ${tag}`, `Older ${tag}`]);
 
     const star = table(page).getByRole("button", { name: `Star Older ${tag}` });
@@ -143,6 +145,25 @@ test("the filter and the layout are in the address and survive opening a project
   }
 });
 
+test("a row's open-issue count opens exactly those issues (S-8)", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const tag = stamp();
+  const id = await addProject(page.request, `Counted ${tag}`, `C${tag}`);
+  try {
+    for (const title of ["One", "Two"]) {
+      const res = await page.request.post(`/api/projects/${id}/issues`, {
+        data: { type: "TASK", title, priority: "MEDIUM" },
+      });
+      expect(res.status()).toBe(201);
+    }
+    await page.goto(`/projects?q=${tag}`);
+    await table(page).getByRole("link", { name: `2 open issues in Counted ${tag}` }).click();
+    await page.waitForURL(`**/projects/${id}/issues?openOnly=true&group=none`);
+  } finally {
+    await page.request.delete(`/api/projects/${id}`);
+  }
+});
+
 test("a lead archives a project, and can undo it or restore it", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   const tag = stamp();
@@ -160,7 +181,7 @@ test("a lead archives a project, and can undo it or restore it", async ({ page }
     await expect(page.getByText("1 archived project does.")).toBeVisible();
 
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(table(page).getByRole("link", { name })).toBeVisible();
+    await expect(table(page).getByRole("link", { name, exact: true })).toBeVisible();
 
     await menu("Archive");
     await page.getByRole("button", { name: "Show archived projects" }).click();
@@ -168,7 +189,7 @@ test("a lead archives a project, and can undo it or restore it", async ({ page }
     await menu("Restore");
     await expect(page.getByText(`${name} restored`)).toBeVisible();
     await showing(page, "Active").click();
-    await expect(table(page).getByRole("link", { name })).toBeVisible();
+    await expect(table(page).getByRole("link", { name, exact: true })).toBeVisible();
   } finally {
     await page.request.delete(`/api/projects/${id}`);
   }
@@ -177,7 +198,7 @@ test("a lead archives a project, and can undo it or restore it", async ({ page }
 test("a project's Member cannot archive it, in the menu or through the API", async ({ page }) => {
   await signInAs(page, DEMO_USERS.member);
   await page.goto("/projects?q=EAGLES+Demo");
-  const link = table(page).getByRole("link", { name: "EAGLES Demo" });
+  const link = table(page).getByRole("link", { name: "EAGLES Demo", exact: true });
   const id = /projects\/([^/]+)/.exec((await link.getAttribute("href"))!)![1]!;
 
   await table(page).getByRole("button", { name: "More actions for EAGLES Demo" }).click();
@@ -201,7 +222,7 @@ test("paging shows every project once", async ({ page }) => {
       ids.push(await addProject(page.request, `Paged ${tag} ${two}`, `P${tag}${two}`));
     }
     await page.goto(`/projects?q=${tag}`);
-    const names = table(page).getByRole("link");
+    const names = nameLinks(page);
     await expect(names).toHaveCount(25);
     const first = await names.allInnerTexts();
 
@@ -227,5 +248,5 @@ test("a failed load says so and can be tried again", async ({ page }) => {
 
   await page.unroute("**/api/projects?*");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(table(page).getByRole("link", { name: "EAGLES Demo" })).toBeVisible();
+  await expect(table(page).getByRole("link", { name: "EAGLES Demo", exact: true })).toBeVisible();
 });

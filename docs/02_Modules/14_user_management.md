@@ -78,6 +78,11 @@ email instead of duplicating (BR-2).
   audited `CAPABILITY_REVOKED`, reason "promoted to admin"); a later demotion
   restores nothing. A deactivated person's grant is kept, inert, and applies
   again on reactivation; the table always shows it (ADR-0083).
+- BR-14 (2026-12-26, audit S-14, S-15): changing someone's role always asks first,
+  and so does deactivating (reactivating doesn't — it only restores access).
+  The status filter adds **Invited**: active and never signed in, by SSO or
+  password (`lastLoginAt` and `passwordHash` both null — the same test as
+  `hasSignedIn`).
 
 ## API (`docs/04_API/openapi.yaml`)
 

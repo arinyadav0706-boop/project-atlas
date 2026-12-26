@@ -35,6 +35,10 @@ existing assignee.
   project's org; cross-org access is NotFound.
 - **BR-7 (soft delete + audit)**: `deletedAt` on delete; component drops from
   pickers/chips/filters, `IssueComponent` history retained. CRUD audited.
+- **BR-8 (settings list)**: a component's name opens the project's issues in
+  it (`/projects/{id}/issues?componentIds=<id>&group=none`). Delete asks first
+  and says the component comes off every issue in the project; the issues stay.
+  Every change refreshes the page (2026-12-26, audit S-1, S-2, S-4).
 
 ## Data
 

@@ -30,6 +30,7 @@ values, webhooks.
 | BR-10 | A disabled rule is evaluated by nothing and logs nothing. Disabling is the safe alternative to deleting. |
 | BR-11 | A rule whose action references something deleted (a status, a user who left) fails that run, logs why, and leaves the issue alone. It does not disable itself — a transient reference and a permanent one are indistinguishable at run time. |
 | BR-12 | Deleting a project's status does **not** cascade to rules referencing it; the next run fails loudly per BR-11. Silently rewriting somebody's rule is worse than telling them it broke. |
+| BR-13 | A rule's last-run pill opens the run log filtered to that rule; "Not run yet" is plain text. The empty state's example ("Triage new Highest bugs": when an issue is created, if type is Bug and priority is Highest, post the triage checklist and notify the reporter) is a rule the builder can express, and a lead can start from it — the builder opens pre-filled, nothing is saved until Create. Rule and schedule changes refresh the page (2026-12-26, audit S-1, S-6, S-7). |
 
 ## 3. Database
 

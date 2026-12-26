@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -64,6 +65,8 @@ export function RecurrenceManager({
 }) {
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
+  // The settings nav counts these; a create or delete refreshes it (audit S-1).
+  const router = useRouter();
   const [editing, setEditing] = useState<{ id: string | null; value: RecurrenceFormValue } | null>(
     null,
   );
@@ -80,6 +83,7 @@ export function RecurrenceManager({
       try {
         await fn();
         await load();
+        router.refresh();
         toast.success(success);
         return true;
       } catch (error) {
@@ -89,7 +93,7 @@ export function RecurrenceManager({
         setBusy(false);
       }
     },
-    [load],
+    [load, router],
   );
 
   // Optimistic for the switch and the dim; the reload brings the fresh next run.

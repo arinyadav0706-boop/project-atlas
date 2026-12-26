@@ -61,7 +61,8 @@ export interface AuditLogEntryDto {
   afterData: Record<string, unknown> | null;
   createdAt: string;
   actor: AuditActorDto;
-  entity: { type: string; label: string; name: string | null };
+  /** href: the page of the thing the row describes, when it still exists (audit S-9). */
+  entity: { type: string; label: string; name: string | null; href: string | null };
   summary: AuditSummaryDto;
 }
 

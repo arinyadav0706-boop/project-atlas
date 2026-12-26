@@ -519,6 +519,7 @@ function Step({
 export function RuleBuilder({
   open,
   rule,
+  draft,
   options,
   saving,
   onSave,
@@ -527,6 +528,8 @@ export function RuleBuilder({
   open: boolean;
   /** The rule being edited, or null for a new one. */
   rule: AutomationRuleDto | null;
+  /** A new rule's starting point, e.g. the empty state's example (audit S-7). */
+  draft?: Pick<AutomationRuleDto, "name" | "trigger" | "conditions" | "actions">;
   options: BuilderOptions;
   saving: boolean;
   onSave: (input: {
@@ -537,11 +540,12 @@ export function RuleBuilder({
   }) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(rule?.name ?? "");
-  const [trigger, setTrigger] = useState<AutomationTriggerDto>(rule?.trigger ?? "ISSUE_CREATED");
-  const [conditions, setConditions] = useState<AutomationCondition[]>(rule?.conditions ?? []);
+  const start = rule ?? draft ?? null;
+  const [name, setName] = useState(start?.name ?? "");
+  const [trigger, setTrigger] = useState<AutomationTriggerDto>(start?.trigger ?? "ISSUE_CREATED");
+  const [conditions, setConditions] = useState<AutomationCondition[]>(start?.conditions ?? []);
   const [actions, setActions] = useState<AutomationAction[]>(
-    rule?.actions.length ? rule.actions : [blankAction("SET_PRIORITY", options)],
+    start?.actions.length ? start.actions : [blankAction("SET_PRIORITY", options)],
   );
 
   const names: NameBook = useMemo(

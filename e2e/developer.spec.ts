@@ -41,7 +41,14 @@ test("a token's secret is shown once, then it can be revoked", async ({ page }) 
   await expect(row.getByText("projects:read")).toBeVisible();
   await expect(main.getByText(plaintext)).toHaveCount(0);
 
+  // Revoking is irreversible, so it asks first (S-18); cancelling changes nothing.
   await row.getByRole("button", { name: `Revoke ${name}` }).click();
+  const confirm = page.getByRole("dialog", { name: `Revoke “${name}”?` });
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(row.getByRole("button", { name: `Revoke ${name}` })).toBeVisible();
+  await row.getByRole("button", { name: `Revoke ${name}` }).click();
+  await confirm.getByRole("button", { name: "Revoke token" }).click();
   await expect(row.getByText("Revoked")).toBeVisible();
   await expect(row.getByRole("button", { name: /Revoke/ })).toHaveCount(0);
 });
@@ -74,9 +81,25 @@ test("an admin creates a webhook, sees its signing secret once, and opens its de
     await expect(deliveries.getByText(url)).toBeVisible();
     await expect(deliveries.getByText("Nothing delivered yet.")).toBeVisible();
     await deliveries.getByRole("button", { name: "Close" }).click();
+
+    // Edit: events change, the secret doesn't (S-19). Save stays off until something changes.
+    await main.getByRole("button", { name: `Edit ${url}` }).click();
+    const edit = page.getByRole("dialog", { name: "Edit webhook" });
+    await expect(edit.getByLabel("Endpoint URL")).toHaveValue(url);
+    const save = edit.getByRole("button", { name: "Save changes" });
+    await expect(save).toBeDisabled();
+    await edit.getByRole("checkbox", { name: /comment\.created/ }).check();
+    await save.click();
+    await expect(edit).toBeHidden();
+    const row = main.getByRole("row").filter({ hasText: url });
+    await expect(row.getByText("comment.created")).toBeVisible();
   } finally {
-    // Leave no subscriber behind for the rest of the suite.
+    // Leave no subscriber behind for the rest of the suite. Deleting asks first (S-18).
     await main.getByRole("button", { name: `Delete ${url}` }).click();
+    await page
+      .getByRole("dialog", { name: "Delete this webhook?" })
+      .getByRole("button", { name: "Delete webhook" })
+      .click();
     await expect(main.getByText(url)).toHaveCount(0);
   }
 });

@@ -9,6 +9,7 @@ import type { AuditActorDto, AuditLogPageDto } from "@/features/admin/types/admi
 import type { AuditLogQuery } from "@/features/admin/validation/admin.schemas";
 import { auditEntityLabel } from "@/features/admin/audit/audit-actions";
 import { auditRange } from "@/features/admin/lib/audit-range";
+import { auditEntityHref, type AuditHrefRefs } from "@/features/admin/lib/audit-href";
 import {
   auditSummary,
   entityNameOf,
@@ -125,6 +126,7 @@ export const AuditLogService = {
       organizationId: actor.organizationId,
       action: query.action,
       entityType: query.entityType,
+      actorId: query.actorId,
       ...auditRange(query),
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -164,6 +166,24 @@ export const AuditLogService = {
       organization: found.organizationName,
     };
 
+    // Names include deleted rows; links don't (BR-2a) — nor anything in a deleted project.
+    const live = <T extends { deletedAt: Date | null; project?: { deletedAt: Date | null } }>(rows: T[]) =>
+      rows.filter((r) => r.deletedAt === null && (r.project?.deletedAt ?? null) === null);
+    const refs: AuditHrefRefs = {
+      issueProject: new Map(live(found.issues).map((i) => [i.id, i.projectId])),
+      projects: new Set(live(found.projects).map((p) => p.id)),
+      // A removed member still has a project whose members page tells the story.
+      memberProject: new Map(
+        found.members.filter((m) => m.project.deletedAt === null).map((m) => [m.id, m.projectId]),
+      ),
+      sprintProject: new Map(live(found.sprints).map((x) => [x.id, x.projectId])),
+      componentProject: new Map(live(found.components).map((x) => [x.id, x.projectId])),
+      labels: new Set(live(found.labels).map((x) => x.id)),
+      users: new Map(live(found.users).map((u) => [u.id, u.name])),
+      teams: new Set(live(found.teams).map((x) => x.id)),
+      fields: new Set(live(found.fields).map((x) => x.id)),
+    };
+
     // A rule's writes carry the rule's id, a merge transition the
     // connection's (ADR-0050 §4, 34/BR-7); anything else is a person.
     const actorOf = (actorId: string | null): AuditActorDto => {
@@ -198,6 +218,7 @@ export const AuditLogService = {
           type: row.entityType,
           label: auditEntityLabel(row.entityType),
           name: entityNameOf(input, names),
+          href: auditEntityHref(input, refs),
         },
         summary: auditSummary(input, names),
       })),

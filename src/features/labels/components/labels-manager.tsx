@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -36,7 +39,9 @@ const SWATCHES: { name: string; hex: string }[] = [
 
 const PAGE = 10;
 
-export function LabelsManager({ initial }: { initial?: LabelListDto }) {
+export function LabelsManager({ initial, projectId }: { initial?: LabelListDto; projectId?: string }) {
+  // The settings nav counts labels; refresh it after a create or delete (audit S-1).
+  const router = useRouter();
   const [items, setItems] = useState<LabelDto[]>(initial?.items ?? []);
   const [canCreate, setCanCreate] = useState(initial?.canCreate ?? false);
   const [canManage, setCanManage] = useState(initial?.canManage ?? false);
@@ -68,6 +73,7 @@ export function LabelsManager({ initial }: { initial?: LabelListDto }) {
         body: { name: trimmed, color },
       });
       setItems((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      router.refresh();
       setName("");
       setColor(DEFAULT_COLOR);
     } catch (error) {
@@ -77,14 +83,26 @@ export function LabelsManager({ initial }: { initial?: LabelListDto }) {
     }
   }
 
-  async function remove(id: string) {
+  // Deleting takes the label off every issue in every project, so it asks
+  // first (audit S-2).
+  const [deleting, setDeleting] = useState<LabelDto | null>(null);
+  async function remove(id: string): Promise<boolean> {
     try {
       await apiRequest(`/api/labels/${id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((l) => l.id !== id));
+      router.refresh();
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't delete the label.");
+      return false;
     }
   }
+  // A chip opens the issues carrying it: this project's when opened from its
+  // settings, else every project's (audit S-4).
+  const labelHref = (id: string) =>
+    projectId
+      ? `/projects/${projectId}/issues?${new URLSearchParams({ labelIds: id, group: "none" }).toString()}`
+      : `/issues?${new URLSearchParams({ labelIds: id }).toString()}`;
 
   function onSaved(updated: LabelDto) {
     setItems((prev) =>
@@ -183,7 +201,8 @@ export function LabelsManager({ initial }: { initial?: LabelListDto }) {
                     label={label}
                     canManage={canManage}
                     onSaved={onSaved}
-                    onRemove={() => remove(label.id)}
+                    href={labelHref(label.id)}
+                    onRemove={() => setDeleting(label)}
                   />
                 ))}
               </tbody>
@@ -208,6 +227,15 @@ export function LabelsManager({ initial }: { initial?: LabelListDto }) {
           )}
         </>
       )}
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Delete the label “${deleting?.name ?? ""}”?`}
+        description="It comes off every issue that has it, in every project. The issues themselves stay as they are."
+        confirmLabel="Delete label"
+        busyLabel="Deleting…"
+        onConfirm={() => (deleting ? remove(deleting.id) : Promise.resolve(true))}
+        onOpenChange={(open) => !open && setDeleting(null)}
+      />
     </SettingsCard>
   );
 }
@@ -217,9 +245,11 @@ function LabelRow({
   canManage,
   onSaved,
   onRemove,
+  href,
 }: {
   label: LabelDto;
   canManage: boolean;
+  href: string;
   onSaved: (l: LabelDto) => void;
   onRemove: () => void;
 }) {
@@ -330,13 +360,18 @@ function LabelRow({
       <td className="px-1">
         {/* The label's own colour at 12% (0x1F), the words in ink: any colour
             someone picks stays readable. */}
-        <span
-          className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium", INK)}
+        <Link
+          href={href}
+          title={`Issues labelled ${label.name}`}
+          className={cn(
+            "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            INK,
+          )}
           style={{ backgroundColor: `${label.color}1F` }}
         >
           <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: label.color }} />
           <span>{label.name}</span>
-        </span>
+        </Link>
       </td>
       <td className="px-1 text-right">
         {canManage && (

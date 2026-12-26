@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -45,11 +47,15 @@ const STEP =
 export function ProjectCustomFields({
   projectId,
   initial,
+  canDefineFields = false,
 }: {
   projectId: string;
+  canDefineFields?: boolean;
   initial: ProjectCustomFieldsDto;
 }) {
   const [state, setState] = useState(initial);
+  // The settings nav counts enabled fields (audit S-1).
+  const router = useRouter();
   const [saving, setSaving] = useState(false);
 
   async function commit(enabled: CustomFieldDefinitionDto[]) {
@@ -64,6 +70,7 @@ export function ProjectCustomFields({
         { method: "PUT", body: { fieldIds: enabled.map((f) => f.id) } },
       );
       setState(updated);
+      router.refresh();
     } catch (error) {
       setState(previous);
       toast.error(error instanceof Error ? error.message : "Couldn't save the field list.");
@@ -93,7 +100,22 @@ export function ProjectCustomFields({
             {count} of {MAX_FIELDS_PER_PROJECT}
           </CountPill>
         }
-        description="Choose which fields appear on this project's issues. Fields are defined in Admin → Custom fields."
+        description={
+          <>
+            Choose which fields appear on this project&apos;s issues. Fields are defined in{" "}
+            {canDefineFields ? (
+              <Link
+                href="/admin/custom-fields"
+                className="rounded font-medium text-[#1F63B8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink"
+              >
+                Admin → Custom fields
+              </Link>
+            ) : (
+              "Admin → Custom fields"
+            )}
+            .
+          </>
+        }
         className={state.canManage ? undefined : "mb-0"}
       />
 

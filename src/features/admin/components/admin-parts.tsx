@@ -181,6 +181,8 @@ export function StatTile({
   note,
   className,
   style,
+  pressed,
+  onClick,
 }: {
   icon: MaterialSymbolName;
   /** The icon tile's background and ink. */
@@ -191,12 +193,19 @@ export function StatTile({
   note?: string;
   className?: string;
   style?: React.CSSProperties;
+  /** A filter tile: set when it's the one in force. */
+  pressed?: boolean;
+  onClick?: () => void;
 }) {
+  const Tag = onClick ? "button" : "div";
   return (
-    <div
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick, "aria-pressed": pressed } : {})}
       style={style}
       className={cn(
-        "flex items-center gap-3.5 rounded-[14px] border border-[#E8EAED] bg-surface p-5 shadow-[0_1px_2px_rgba(11,13,18,0.02)] dark:border-border",
+        "flex items-center gap-3.5 rounded-[14px] border border-[#E8EAED] bg-surface p-5 text-left shadow-[0_1px_2px_rgba(11,13,18,0.02)] dark:border-border",
+        onClick && "transition-colors hover:bg-[#F8F9FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:bg-muted/50",
+        pressed && "border-[#2F7EDA] ring-1 ring-[#2F7EDA] dark:border-primary-ink dark:ring-primary-ink",
         className,
       )}
     >
@@ -212,7 +221,7 @@ export function StatTile({
           <span className="mt-0.5 block text-xs text-[#5F6672] dark:text-muted-foreground">{note}</span>
         )}
       </span>
-    </div>
+    </Tag>
   );
 }
 

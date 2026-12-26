@@ -84,3 +84,40 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   // By role, which ignores the hidden copy Next keeps while the page streams in.
   await expect(page.getByRole("link", { name: title })).toBeVisible({ timeout: 15000 });
 });
+
+test("a label or component opens its issues, and deleting one asks first (S-2, S-4)", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  const projectId = await createProject(page, `Settings links ${Date.now()}`);
+  const main = page.locator("#main");
+
+  await page.goto(`/projects/${projectId}/settings/labels`);
+  const label = `lbl-${Date.now().toString(36)}`;
+  await main.getByLabel("New label name").fill(label);
+  await main.getByRole("button", { name: /add label/i }).click();
+  await main.getByRole("link", { name: label }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues\\?labelIds=[^&]+&group=none`));
+
+  await page.goto(`/projects/${projectId}/settings/labels`);
+  await main.getByRole("button", { name: `Delete ${label}` }).click();
+  const confirmLabel = page.getByRole("dialog", { name: `Delete the label “${label}”?` });
+  await expect(confirmLabel.getByText("in every project")).toBeVisible();
+  await confirmLabel.getByRole("button", { name: "Cancel" }).click();
+  await expect(main.getByRole("link", { name: label })).toBeVisible();
+  await main.getByRole("button", { name: `Delete ${label}` }).click();
+  await confirmLabel.getByRole("button", { name: "Delete label" }).click();
+  await expect(main.getByRole("link", { name: label })).toHaveCount(0);
+
+  await page.goto(`/projects/${projectId}/settings/components`);
+  await main.getByLabel("New component name").fill("Billing");
+  await main.getByRole("button", { name: /add component/i }).click();
+  await main.getByRole("link", { name: "Billing", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues\\?componentIds=[^&]+&group=none`));
+
+  await page.goto(`/projects/${projectId}/settings/components`);
+  await main.getByRole("button", { name: "Delete Billing" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete the component “Billing”?" })
+    .getByRole("button", { name: "Delete component" })
+    .click();
+  await expect(main.getByRole("link", { name: "Billing", exact: true })).toHaveCount(0);
+});

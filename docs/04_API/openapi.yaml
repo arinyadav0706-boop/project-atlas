@@ -141,7 +141,10 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { type: string, enum: [active, inactive] }
+          description: >
+            `invited` — active and never signed in, by SSO or password
+            (14 BR-14, audit S-15).
+          schema: { type: string, enum: [active, inactive, invited] }
         - name: capability
           in: query
           required: false
@@ -437,6 +440,13 @@ paths:
           in: query
           required: false
           schema: { type: string }
+        - name: actorId
+          in: query
+          required: false
+          description: >
+            Only this actor's entries — a user, an automation rule or a code
+            connection (13 BR-2a, audit S-10).
+          schema: { type: string, maxLength: 64 }
         - name: from
           in: query
           required: false
@@ -4637,6 +4647,13 @@ components:
             type: { type: string, example: ProjectMember }
             label: { type: string, example: Project member }
             name: { type: string, nullable: true, example: PL-163 }
+            href:
+              type: string
+              nullable: true
+              description: >
+                Where the subject lives in the app; null when it was deleted
+                or isn't a findable record (13 BR-2a, audit S-9).
+              example: /projects/cl0proj/issues/cl0issue
         summary:
           description: The plain sentence, without the actor.
           type: object

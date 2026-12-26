@@ -28,15 +28,24 @@ export function NewWebhookDialog({
   busy,
   onClose,
   onCreate,
+  initial,
 }: {
   open: boolean;
   busy: boolean;
   onClose: () => void;
   /** Resolves true once created, so the URL clears for the next one. */
   onCreate: (input: { url: string; events: WebhookEvent[] }) => Promise<boolean>;
+  /** An existing webhook to edit (S-19); mount with a key per webhook. */
+  initial?: { url: string; events: WebhookEvent[] };
 }) {
-  const [url, setUrl] = useState("");
-  const [events, setEvents] = useState<WebhookEvent[]>(["issue.created"]);
+  const editing = initial !== undefined;
+  const [url, setUrl] = useState(initial?.url ?? "");
+  const [events, setEvents] = useState<WebhookEvent[]>(initial?.events ?? ["issue.created"]);
+  const unchanged =
+    editing &&
+    url.trim() === initial.url &&
+    events.length === initial.events.length &&
+    events.every((e) => initial.events.includes(e));
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -47,7 +56,7 @@ export function NewWebhookDialog({
       >
         <div className="flex items-center justify-between gap-4">
           <DialogTitle className={cn("text-lg font-semibold tracking-[-0.01em]", INK)}>
-            New webhook
+            {editing ? "Edit webhook" : "New webhook"}
           </DialogTitle>
           <DialogClose aria-label="Close" className={DIALOG_CLOSE}>
             <MaterialSymbol name="close" size={20} />
@@ -55,6 +64,7 @@ export function NewWebhookDialog({
         </div>
         <DialogDescription className="sr-only">
           We&apos;ll POST a signed JSON body to this URL when a subscribed event happens.
+          {editing && " The signing secret stays the same."}
         </DialogDescription>
 
         <div>
@@ -91,12 +101,12 @@ export function NewWebhookDialog({
           <button
             type="button"
             className={DIALOG_PRIMARY}
-            disabled={busy || !url.trim() || events.length === 0}
+            disabled={busy || !url.trim() || events.length === 0 || unchanged}
             onClick={async () => {
-              if (await onCreate({ url: url.trim(), events })) setUrl("");
+              if ((await onCreate({ url: url.trim(), events })) && !editing) setUrl("");
             }}
           >
-            Create webhook
+            {editing ? "Save changes" : "Create webhook"}
           </button>
         </div>
       </DialogContent>

@@ -53,6 +53,9 @@ membership. Every other module operates inside a project's scope.
   `Project.currency` is not exposed (null = the client's).
 - BR-12 (audit P-22): the project header's member faces link to Settings ›
   Members, which every member can read and only a lead changes (ADR-0078).
+- BR-13 (2026-12-26, audit S-8): in the Projects table, the Open issues number opens
+  that project's open issues (`/issues?openOnly=true&group=none`) and the
+  active sprint's name opens the Board on that sprint (`/board?sprintId=`).
 
 ## Database
 

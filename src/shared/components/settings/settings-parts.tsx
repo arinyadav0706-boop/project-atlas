@@ -83,7 +83,7 @@ export function CardHeader({
   /** Background and ink of the tile, each with its dark pair. */
   tile: string;
   title: string;
-  description: string;
+  description: React.ReactNode;
   titleClassName?: string;
   action?: React.ReactNode;
   className?: string;

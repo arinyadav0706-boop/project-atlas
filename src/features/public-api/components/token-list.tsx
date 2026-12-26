@@ -16,7 +16,7 @@ import {
   ScopeChip,
   TABLE_FRAME,
 } from "@/features/public-api/components/developer-parts";
-import { ago, fullDate } from "@/features/public-api/lib/developer-display";
+import { ago, fullDate, isExpired } from "@/features/public-api/lib/developer-display";
 import type { ApiTokenDto } from "@/features/public-api/types/public-api.types";
 
 /** The filter field once a list is long enough to need one (more than 3). */
@@ -148,12 +148,13 @@ export function TokensCard({
               ) : (
                 paginatedItems.map((token) => {
                   const revoked = token.revokedAt !== null;
+                  const expired = !revoked && isExpired(token, now);
                   return (
                     <tr
                       key={token.id}
                       className={cn(
                         "h-14 border-b border-[#E8EAED] last:border-b-0 dark:border-border",
-                        revoked && "opacity-[0.55]",
+                        (revoked || expired) && "opacity-[0.55]",
                       )}
                     >
                       <td className="py-2 pl-4 pr-3">
@@ -174,13 +175,18 @@ export function TokensCard({
                       <td className={cn("pr-3", SOFT)}>
                         {token.lastUsedAt ? (now ? ago(token.lastUsedAt, now) : "") : "Never"}
                       </td>
-                      <td className={cn("pr-3", revoked ? MUTED : SOFT)}>
+                      <td className={cn("pr-3", revoked || expired ? MUTED : SOFT)}>
                         {revoked ? "—" : token.expiresAt ? fullDate(token.expiresAt) : "Never"}
                       </td>
                       <td className="pr-4 text-right">
                         {revoked ? (
                           <span className="inline-block rounded-full bg-[#F1F3F5] px-2.5 py-[3px] text-[11px] font-semibold text-[#5F6672] dark:bg-muted dark:text-muted-foreground">
                             Revoked
+                          </span>
+                        ) : expired ? (
+                          // It can't authenticate any more; revoking would change nothing.
+                          <span className="inline-block rounded-full bg-[#F1F3F5] px-2.5 py-[3px] text-[11px] font-semibold text-[#5F6672] dark:bg-muted dark:text-muted-foreground">
+                            Expired
                           </span>
                         ) : (
                           <button

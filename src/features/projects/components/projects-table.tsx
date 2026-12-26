@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ProjectDirectoryItemDto } from "@/features/projects/types/project-directory.types";
 import {
@@ -157,14 +158,26 @@ function Row({
         </div>
       </td>
       <td className="px-4 py-2 font-mono text-xs font-medium tabular-nums text-foreground">
-        {openIssues(project).toLocaleString()}
+        {/* The number opens what it counts: the project's open issues (audit S-8). */}
+        <Link
+          href={`/projects/${project.id}/issues?openOnly=true&group=none`}
+          title={`Open issues in ${project.name}`}
+          className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {openIssues(project).toLocaleString()}
+          <span className="sr-only"> open issues in {project.name}</span>
+        </Link>
       </td>
       <td className="px-4 py-2">
         {sprint ? (
           <div className="flex min-w-32 items-center gap-2" title={sprintSummary(sprint)}>
-            <span className="max-w-[120px] truncate whitespace-nowrap text-[11px] font-medium text-foreground-soft">
+            {/* The sprint opens on the board, narrowed to it (S-8). */}
+            <Link
+              href={`/projects/${project.id}/board?sprintId=${encodeURIComponent(sprint.id)}`}
+              className="max-w-[120px] truncate whitespace-nowrap rounded text-[11px] font-medium text-foreground-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
               {sprint.name}
-            </span>
+            </Link>
             <SprintBar percent={sprint.percentDone} className="h-1.5 w-12 shrink-0" />
             <span className="text-[10px] tabular-nums text-muted-foreground">
               {sprint.percentDone}%

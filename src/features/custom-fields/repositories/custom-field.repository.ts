@@ -23,7 +23,8 @@ const definitionSelect = {
     select: optionSelect,
     orderBy: { position: "asc" },
   },
-  _count: { select: { projects: true } },
+  // A deleted project no longer uses anything; an archived one still does (audit S-11).
+  _count: { select: { projects: { where: { project: { deletedAt: null } } } } },
 } as const;
 
 export const CustomFieldRepository = {
