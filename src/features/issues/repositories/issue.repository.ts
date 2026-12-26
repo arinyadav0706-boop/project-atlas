@@ -518,6 +518,29 @@ export const IssueRepository = {
     return IssueRepository.findDetail(id);
   },
 
+  /**
+   * Whether a user may be named reporter (04_issues BR-16): a live membership
+   * of the project, held by a live, active user of the caller's org. The org
+   * is checked on the user, not trusted from the membership, so a stray
+   * cross-tenant row still can't be named.
+   */
+  async isActiveProjectMember(
+    projectId: string,
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const member = await prisma.projectMember.findFirst({
+      where: {
+        projectId,
+        userId,
+        deletedAt: null,
+        user: { organizationId, isActive: true, deletedAt: null },
+      },
+      select: { id: true },
+    });
+    return member !== null;
+  },
+
   // Version-checked status transition (ADR-0011). Null on a lost update.
   /**
    * Move an issue to a status, version-checked (ADR-0011).

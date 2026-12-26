@@ -42,6 +42,7 @@ const FIELD_ORDER = [
   "type",
   "parentId",
   "priority",
+  "reporterId",
   "epicId",
   "storyPoints",
   "startDate",
@@ -124,6 +125,8 @@ function collectIds(rows: Row[]) {
           add(ids.issues, before[key]);
           add(ids.issues, after[key]);
         }
+        add(ids.users, before.reporterId);
+        add(ids.users, after.reporterId);
         break;
       case "WORKLOG_DELETED":
         add(ids.users, after.removedFrom);
@@ -266,6 +269,12 @@ export const IssueActivityService = {
                   field: "parent",
                   from: issue(before.parentId),
                   to: issue(after.parentId),
+                };
+              if (field === "reporterId")
+                return {
+                  field: "reporter",
+                  from: personName(before.reporterId),
+                  to: personName(after.reporterId),
                 };
               const show = (v: unknown) =>
                 v === null || v === undefined ? null : String(v);

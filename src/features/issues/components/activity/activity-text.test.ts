@@ -191,6 +191,13 @@ describe("describeActivity", () => {
     ).toBe("changed the parent to PL-3 B");
     expect(
       say(
+        event("ISSUE_FIELDS_CHANGED", {
+          changes: [{ field: "reporter", from: "Arin Yadav", to: "Maya Rao" }],
+        }),
+      ),
+    ).toBe("changed the reporter from Arin Yadav to Maya Rao");
+    expect(
+      say(
         event("ISSUE_ASSIGNEE_CHANGED", {
           changes: [{ field: "assignee", from: null, to: "Arin Yadav" }],
         }),

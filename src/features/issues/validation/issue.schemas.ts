@@ -54,6 +54,9 @@ export const updateIssueSchema = z.object({
   type: issueType.optional(),
   priority: issuePriority.optional(),
   assigneeId: z.string().nullable().optional(),
+  // Not nullable: every issue has a reporter. LEAD-only and must be an active
+  // project member, both checked in the service (04_issues BR-16).
+  reporterId: z.string().trim().min(1).optional(),
   epicId: z.string().nullable().optional(),
   /**
    * Convert (ADR-0045 §10). A parent id makes this issue a subtask of it;
