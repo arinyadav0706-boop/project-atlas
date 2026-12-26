@@ -55,4 +55,18 @@ test("create an epic, link a story to it, and see the hierarchy both ways", asyn
   await page.waitForURL(/\/issues\/.+/);
   await expect(page.getByText("Child issues")).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("link", { name: new RegExp(storyTitle, "i") })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "0 of 1 child issues done" })).toBeVisible();
+
+  // "Add child issue" opens Create with this epic already chosen (audit I-10).
+  const childTitle = `Child from epic ${stamp}`;
+  await page.getByRole("button", { name: "Add child issue" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create issue" });
+  await dialog.getByLabel("Title").fill(childTitle);
+  await expect(dialog.locator("#ci-epic")).toContainText(epicTitle);
+  await dialog.getByRole("button", { name: /create issue/i }).click();
+  await expect(dialog).toBeHidden({ timeout: 15000 });
+  await expect(page.getByRole("link", { name: new RegExp(childTitle, "i") })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByRole("progressbar", { name: "0 of 2 child issues done" })).toBeVisible();
 });

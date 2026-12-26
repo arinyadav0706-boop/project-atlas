@@ -17,6 +17,7 @@ import {
   COUNT_CAP,
   DEFAULT_SORT,
   type CrossProjectIssueDto,
+  type FilterNamesDto,
   type IssueQueryResultDto,
   type SavedViewDto,
   type SavedViewSortDto,
@@ -218,6 +219,33 @@ export const SavedViewService = {
   },
 
   /** People the Assignee picker offers (BR-18). */
+  /** Names for the ids in these filters, as far as the caller may see them. */
+  async filterNames(actor: Actor, filters: IssueFilter[]): Promise<FilterNamesDto> {
+    const collect = (pick: (f: IssueFilter) => (string | undefined)[] | undefined) => [
+      ...new Set(filters.flatMap((f) => pick(f) ?? []).filter((id): id is string => !!id)),
+    ];
+    const ids = {
+      sprintIds: collect((f) => [f.sprintId]),
+      teamIds: collect((f) => [f.teamId]),
+      issueIds: collect((f) => [f.epicId, f.parentId]),
+      labelIds: collect((f) => f.labelIds),
+      componentIds: collect((f) => f.componentIds),
+    };
+    const empty: FilterNamesDto = { sprints: {}, teams: {}, issues: {}, labels: {}, components: {} };
+    if (Object.values(ids).every((list) => list.length === 0)) return empty;
+    const projectIds = await resolveProjectScope(actor, {});
+    const rows = await SavedViewRepository.filterNames(actor.organizationId, projectIds, ids);
+    const byId = (list: { id: string; name: string }[]) =>
+      Object.fromEntries(list.map((r) => [r.id, r.name]));
+    return {
+      sprints: byId(rows.sprints),
+      teams: byId(rows.teams),
+      issues: Object.fromEntries(rows.issues.map((i) => [i.id, `${i.key} ${i.title}`])),
+      labels: byId(rows.labels),
+      components: byId(rows.components),
+    };
+  },
+
   async assigneeOptions(actor: Actor): Promise<{ id: string; name: string; avatarUrl: string | null }[]> {
     if (actor.orgRole === "ADMIN") {
       return SavedViewRepository.assigneeOptions(actor.organizationId, "ALL");

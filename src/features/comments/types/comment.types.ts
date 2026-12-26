@@ -83,6 +83,11 @@ export interface CommentPageDto {
   canComment: boolean;
   // Every top-level comment on the issue, for the "N comments" heading.
   totalCount: number;
+  /**
+   * Every comment a reader can see, replies included: the Comments tab's badge
+   * (04_issues BR-15a). A reply under a deleted root is not shown, so not counted.
+   */
+  allCount: number;
 }
 
 // One thread's own page: the root plus a keyset page of all its replies.

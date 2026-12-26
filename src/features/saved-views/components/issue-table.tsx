@@ -130,11 +130,13 @@ function Row({
       role="row"
       className={cn(
         GRID,
-        "group h-11 border-b border-border text-[13px] text-foreground transition-colors last:border-b-0 hover:bg-surface-sunken",
+        // The title's link stretches over the row, so a click anywhere opens
+        // the issue (audit I-17); the checkbox and tooltips sit above it.
+        "group relative h-11 cursor-pointer border-b border-border text-[13px] text-foreground transition-colors last:border-b-0 hover:bg-surface-sunken",
         checked && "bg-accent-tint hover:bg-accent-tint",
       )}
     >
-      <div role="cell" className="flex justify-center">
+      <div role="cell" className="relative z-10 flex justify-center">
         <Checkbox
           aria-label={`Select ${row.key}`}
           className="size-[15px]"
@@ -148,20 +150,24 @@ function Row({
       <div role="cell" className="flex justify-center">
         <TypeIcon type={row.type} size={18} opsz={20} />
       </div>
-      <div role="cell" className="truncate font-mono text-xs font-medium text-muted-foreground">
+      <div
+        role="cell"
+        className="truncate font-mono text-xs font-medium text-muted-foreground group-hover:text-primary"
+      >
         {row.key}
       </div>
       <div role="cell" className="flex min-w-0 items-center gap-2 pr-3">
         <Link
           href={href}
-          className="truncate font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          aria-label={`${row.key} ${row.title}`}
+          className="truncate font-medium after:absolute after:inset-0 after:content-[''] group-hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
         >
           {row.title}
         </Link>
         {blockedBy > 0 && (
           <span
             title={`Blocked by ${blockedBy} open ${blockedBy === 1 ? "issue" : "issues"}`}
-            className="inline-flex h-[18px] shrink-0 items-center rounded px-1.5 text-[11px] font-semibold bg-danger-tint text-danger-ink"
+            className="relative z-10 inline-flex h-[18px] shrink-0 items-center rounded px-1.5 text-[11px] font-semibold bg-danger-tint text-danger-ink"
           >
             Blocked
           </span>
@@ -186,7 +192,7 @@ function Row({
       <div role="cell" className="text-xs">
         <PriorityMark priority={row.priority} size={18} opsz={20} />
       </div>
-      <div role="cell" className="flex justify-center">
+      <div role="cell" className="relative z-10 flex justify-center">
         {row.assignee ? (
           <UserAvatar
             name={row.assignee.name}

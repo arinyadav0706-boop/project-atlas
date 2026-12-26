@@ -245,6 +245,7 @@ export const HomeRepository = {
         comment: {
           select: {
             id: true,
+            parentCommentId: true,
             body: true,
             authorId: true,
             automationRuleId: true,

@@ -8,6 +8,7 @@ import { SavedViewService } from "@/features/saved-views/services/saved-view.ser
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { parseIssueFilterLeniently } from "@/features/issues/validation/issue-filter.schemas";
 import { IssueWorkspace } from "@/features/saved-views/components/issue-workspace";
+import { normalizeLinkQuery } from "@/features/saved-views/lib/link-query";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 import {
   DEFAULT_PAGE_SIZE,
@@ -48,6 +49,11 @@ export default async function IssuesPage({
   const { filter: linkFilter, dropped } = parseIssueFilterLeniently(query);
   const linkSaysMore = FILTER_OR_SORT.some((key) => query.has(key));
   const useView = view !== null && !linkSaysMore;
+  // One read for every filter the page can show: the link's and each view's.
+  const filterNames = await SavedViewService.filterNames(actor, [
+    linkFilter as IssueFilter,
+    ...views.map((v) => v.filter),
+  ]);
 
   return (
     <IssueWorkspace
@@ -63,6 +69,8 @@ export default async function IssuesPage({
       initialSort={useView ? view.sort : parseSort(params.sort)}
       initialPageSize={parsePageSize(params.take)}
       droppedParams={dropped}
+      linkKey={normalizeLinkQuery(query.toString())}
+      filterNames={filterNames}
     />
   );
 }

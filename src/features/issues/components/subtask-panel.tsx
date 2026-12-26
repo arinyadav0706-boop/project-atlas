@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { IssueLink } from "@/features/issues/components/detail/issue-link";
 import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { Check, SlidersHorizontal } from "lucide-react";
@@ -162,9 +163,14 @@ export function SubtaskPanel({
           )}
           {/* Minutes roll up, points never do (BR-6/BR-11): a 5-point story
               split into a 3 and a 2 would make velocity read 10. */}
-          {progress.estimateMinutes !== null && (
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              · {formatHours(progress.estimateMinutes)} estimated in total
+          {/* With no subtasks the "total" is just this issue's own estimate,
+              already on the Time card, so it would only repeat it (I-2). */}
+          {progress.total > 0 && progress.estimateMinutes !== null && (
+            <span
+              className="text-[11px] tabular-nums text-muted-foreground"
+              title="This issue's estimate plus its subtasks' estimates"
+            >
+              · {formatHours(progress.estimateMinutes)} estimated, this issue and subtasks
             </span>
           )}
         </div>
@@ -238,15 +244,17 @@ export function SubtaskPanel({
                   >
                     {subtask.key}
                   </span>
-                  <Link
-                    href={`/projects/${projectId}/issues/${subtask.id}`}
+                  <IssueLink
+                    projectId={projectId}
+                    issueId={subtask.id}
+                    issueKey={subtask.key}
                     className={cn(
                       "truncate pr-3 hover:text-accent focus-visible:underline focus-visible:outline-none",
                       drawer ? "text-foreground-soft" : "font-medium text-foreground",
                     )}
                   >
                     {subtask.title}
-                  </Link>
+                  </IssueLink>
                   <div>
                     {canEdit ? (
                       <DropdownMenu>

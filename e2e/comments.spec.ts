@@ -84,3 +84,34 @@ test("a long thread opens at the newest comments and loads earlier ones above", 
   expect(await top("note 1 of 51")).toBeLessThan(await top("note 2 of 51"));
   expect(await top("note 2 of 51")).toBeLessThan(await top("note 51 of 51"));
 });
+
+test("the Comments tab counts replies and updates on post and delete; each comment has a link (I-4, I-13)", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  await createProject(page, `Count ${Date.now()}`);
+  await openNewIssue(page, `Counted ${Date.now()}`);
+
+  const tab = page.getByRole("tab", { name: /^Comments/ });
+  const comments = page.locator("section").filter({ hasText: "Comments" });
+  const composer = comments.getByLabel("Add a comment");
+  await expect(composer).toBeVisible({ timeout: 15000 });
+
+  await composer.fill("First thought");
+  await comments.getByRole("button", { name: /^comment$/i }).click();
+  await expect(tab).toHaveAccessibleName(/^Comments\s*1$/, { timeout: 15000 });
+
+  await comments.getByRole("button", { name: /^reply$/i }).first().click();
+  await comments.getByLabel(/^Reply to /).fill("A reply");
+  await comments.getByRole("button", { name: /^reply$/i }).last().click();
+  await expect(comments.getByText("A reply")).toBeVisible({ timeout: 15000 });
+  // Replies count: two comments, one thread.
+  await expect(tab).toHaveAccessibleName(/^Comments\s*2$/, { timeout: 15000 });
+
+  // The timestamp is the comment's permalink to its thread.
+  const stamp = comments.locator("article").first().locator("a:has(time)");
+  await expect(stamp).toHaveAttribute("href", /\/comments\/[^/#]+$/);
+  await expect(comments.getByRole("button", { name: "Copy link" }).first()).toBeVisible();
+
+  await comments.getByRole("button", { name: /^delete$/i }).last().click();
+  await expect(comments.getByText("A reply")).toHaveCount(0, { timeout: 15000 });
+  await expect(tab).toHaveAccessibleName(/^Comments\s*1$/, { timeout: 15000 });
+});

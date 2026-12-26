@@ -183,10 +183,11 @@ export const CommentService = {
     // by the page size, so the issue view costs the same whether a thread has
     // three replies or three hundred (ADR-0038 §4).
     const rootIds = items.map((r) => r.id);
-    const [counts, previews, totalCount] = await Promise.all([
+    const [counts, previews, totalCount, allCount] = await Promise.all([
       CommentRepository.replyCounts(rootIds),
       CommentRepository.previewReplies(rootIds),
       CommentRepository.countTopLevel(issueId),
+      CommentRepository.countVisible(issueId),
     ]);
 
     return {
@@ -201,6 +202,7 @@ export const CommentService = {
       nextCursor,
       canComment: canWrite(role) && context.status !== "ARCHIVED",
       totalCount,
+      allCount,
     };
   },
 

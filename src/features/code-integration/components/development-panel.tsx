@@ -100,7 +100,7 @@ export function DevelopmentPanel({
 
   return variant === "drawer" ? (
     <DrawerShell>
-      <DrawerBody summary={summary} />
+      <DrawerBody summary={summary} projectId={projectId} issueId={issueId} />
     </DrawerShell>
   ) : (
     <PageShell viewAllHref={developmentHref(projectId, issueId)} summary={summary}>
@@ -374,7 +374,15 @@ function DrawerShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function DrawerBody({ summary }: { summary: CodeLinkSummaryDto }) {
+function DrawerBody({
+  summary,
+  projectId,
+  issueId,
+}: {
+  summary: CodeLinkSummaryDto;
+  projectId: string;
+  issueId: string;
+}) {
   const branch = summary.branches[0];
   const latestCommit = summary.commits[0];
   const mr = summary.mergeRequests[0];
@@ -393,18 +401,29 @@ function DrawerBody({ summary }: { summary: CodeLinkSummaryDto }) {
           </span>
         </a>
       )}
+      {/* The count is the issue's commits, so it opens their list here; only
+          "latest" is the one commit, on the host (audit I-14). */}
       {latestCommit && (
-        <a
-          href={latestCommit.url}
-          {...EXTERNAL}
-          className="flex items-center gap-2 pl-0.5 text-xs text-muted-foreground hover:underline"
-        >
+        <span className="flex items-center gap-2 pl-0.5 text-xs text-muted-foreground">
           <MaterialSymbol name="commit" size={15} />
           <span suppressHydrationWarning>
-            {commits} {kindNoun("COMMIT", commits)} · latest{" "}
-            {shortAgo(latestCommit.occurredAt)}
+            <Link
+              href={developmentHref(projectId, issueId, "COMMIT")}
+              className="hover:text-foreground hover:underline"
+            >
+              {commits} {kindNoun("COMMIT", commits)}
+            </Link>
+            {" · "}
+            <a
+              href={latestCommit.url}
+              {...EXTERNAL}
+              title={latestCommit.title}
+              className="hover:text-foreground hover:underline"
+            >
+              latest {shortAgo(latestCommit.occurredAt)}
+            </a>
           </span>
-        </a>
+        </span>
       )}
       {mr && (
         <a
@@ -423,6 +442,15 @@ function DrawerBody({ summary }: { summary: CodeLinkSummaryDto }) {
           </span>
           <StateChip state={mr.state} shape="pill" className="text-[10px]" />
         </a>
+      )}
+      {/* The drawer shows one branch and one merge request; more is a page. */}
+      {(summary.counts.BRANCH > 1 || summary.counts.MERGE_REQUEST > 1) && (
+        <Link
+          href={developmentHref(projectId, issueId)}
+          className="mt-0.5 border-t border-border-subtle pt-2 text-xs font-medium text-primary hover:underline"
+        >
+          View all development
+        </Link>
       )}
     </>
   );

@@ -22,9 +22,17 @@ export function IssueRefreshProvider({
   return <RefreshContext.Provider value={refresh}>{children}</RefreshContext.Provider>;
 }
 
+// Fired after every refresh, so a section that reads on the client (Activity)
+// picks up writes that don't change the issue's version: a comment, a log, a
+// file (audit I-8). One issue is open at a time, so it carries no id.
+export const ISSUE_REFRESHED = "eagles:issue-refreshed";
+
 export function useIssueRefresh(): Refresh {
   const router = useRouter();
   const provided = useContext(RefreshContext);
-  const routerRefresh = useCallback(async () => router.refresh(), [router]);
-  return provided ?? routerRefresh;
+  return useCallback(async () => {
+    if (provided) await provided();
+    else router.refresh();
+    window.dispatchEvent(new Event(ISSUE_REFRESHED));
+  }, [provided, router]);
 }

@@ -343,3 +343,36 @@ test("a view is saved, marked, kept on reload, changed, discarded and deleted", 
     if (viewId) await page.request.delete(`/api/saved-views/${viewId}`);
   }
 });
+
+test("a link to /issues followed while the list is open starts over with that link (I-16)", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  await openIssues(page, "?type=BUG&priority=HIGH");
+  await expect(page.getByText("Type: Bug").filter({ visible: true })).toBeVisible();
+
+  // The sidebar's Issues is a client-side navigation to the same page.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Issues", exact: true }).click();
+  await expect(page.getByText("Type: Bug").filter({ visible: true })).toHaveCount(0, { timeout: 20000 });
+  await expect(page.getByText("Priority: High").filter({ visible: true })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/type=BUG/);
+});
+
+test("a click anywhere on a row opens its issue, and the checkbox still only selects (I-17)", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  await openIssues(page);
+
+  await rows(page).first().click();
+  await expect(page.getByText(/1 selected/i).first()).toBeVisible({ timeout: 15000 });
+  await expect(page).toHaveURL(/\/issues(\?|$)/);
+
+  const key = (await rows(page).nth(1).getAttribute("aria-label"))!.replace(/^select /i, "");
+  const row = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("checkbox", { name: `Select ${key}`, exact: true }) });
+  // The status pill's cell has no control of its own: a click there lands on
+  // the row's link, which covers the row (so it's the row that is clicked).
+  const rowBox = (await row.boundingBox())!;
+  const cellBox = (await row.getByRole("cell").nth(5).boundingBox())!;
+  await row.click({ position: { x: cellBox.x - rowBox.x + 4, y: rowBox.height / 2 } });
+  await page.waitForURL(/\/projects\/[^/]+\/issues\/[^/?#]+/, { timeout: 20000 });
+  await expect(page.getByText(key, { exact: true }).first()).toBeVisible({ timeout: 20000 });
+});

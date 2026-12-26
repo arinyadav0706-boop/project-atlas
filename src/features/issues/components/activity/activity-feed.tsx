@@ -3,6 +3,7 @@
 import * as React from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
+import { ISSUE_REFRESHED } from "@/features/issues/components/detail/issue-refresh";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -230,6 +231,29 @@ export function ActivityFeed({
       cancelled = true;
     };
   }, [key, issueId, filter]);
+
+  // After a write elsewhere on the issue, fetch the newest page again and put
+  // what is new on top, keeping the list in place and any older pages loaded:
+  // history only ever grows (I-8).
+  React.useEffect(() => {
+    const onRefreshed = () => {
+      const mine = latestKey.current;
+      void apiRequest<IssueActivityPageDto>(pageUrl(issueId, filter, null))
+        .then((page) => {
+          if (latestKey.current !== mine) return;
+          setLoaded((current) => {
+            if (current.key !== mine || current.state !== "ready") return current;
+            const known = new Set(current.items.map((i) => i.id));
+            const fresh = page.items.filter((i) => !known.has(i.id));
+            return fresh.length ? { ...current, items: [...fresh, ...current.items] } : current;
+          });
+        })
+        // The list already shown stays; the next refresh tries again.
+        .catch(() => undefined);
+    };
+    window.addEventListener(ISSUE_REFRESHED, onRefreshed);
+    return () => window.removeEventListener(ISSUE_REFRESHED, onRefreshed);
+  }, [issueId, filter]);
 
   async function loadOlder() {
     if (load.state !== "ready" || !load.nextCursor) return;

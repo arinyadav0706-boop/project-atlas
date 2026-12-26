@@ -11,6 +11,19 @@ export type SavedViewSortDto = IssueSortDto;
 
 export const DEFAULT_SORT: SavedViewSortDto = "UPDATED_DESC";
 
+/**
+ * What a filter's ids are called, for its chips (audit I-19). An id missing
+ * here is one the viewer can't see or that no longer exists.
+ */
+export interface FilterNamesDto {
+  sprints: Record<string, string>;
+  teams: Record<string, string>;
+  /** Epics and parents: "KEY Title". */
+  issues: Record<string, string>;
+  labels: Record<string, string>;
+  components: Record<string, string>;
+}
+
 export interface SavedViewDto {
   id: string;
   name: string;

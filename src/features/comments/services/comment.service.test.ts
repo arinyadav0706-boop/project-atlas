@@ -12,6 +12,7 @@ vi.mock("@/features/comments/repositories/comment.repository", () => ({
     updateWithVersion: vi.fn(),
     softDelete: vi.fn(),
     countTopLevel: vi.fn(),
+    countVisible: vi.fn(),
     replyCounts: vi.fn(),
     previewReplies: vi.fn(),
     listReplies: vi.fn(),
@@ -104,6 +105,7 @@ beforeEach(() => {
   comments.replyCounts.mockResolvedValue(new Map() as never);
   comments.previewReplies.mockResolvedValue(new Map() as never);
   comments.countTopLevel.mockResolvedValue(0 as never);
+  comments.countVisible.mockResolvedValue(0 as never);
   comments.participantIds.mockResolvedValue([] as never);
   comments.resolveMentionableIds.mockResolvedValue([] as never);
   watches.rows.mockResolvedValue([] as never);
@@ -376,12 +378,15 @@ describe("threads", () => {
       new Map([["root-1", [row({ id: "r1", parentCommentId: "root-1" })]]]) as never,
     );
     comments.countTopLevel.mockResolvedValue(1 as never);
+    comments.countVisible.mockResolvedValue(13 as never);
 
     const page = await CommentService.list(actor, "issue-1", {});
 
     expect(page.items[0]!.replyCount).toBe(12);
     expect(page.items[0]!.replies.map((r) => r.id)).toEqual(["r1"]);
+    // Threads for the heading; every comment, replies too, for the tab (BR-15a).
     expect(page.totalCount).toBe(1);
+    expect(page.allCount).toBe(13);
   });
 
   it("a reply has no thread page of its own", async () => {

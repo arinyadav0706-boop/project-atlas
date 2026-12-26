@@ -1480,6 +1480,8 @@ paths:
                     items: { $ref: "#/components/schemas/Comment" }
                   nextCursor: { type: string, nullable: true }
                   canComment: { type: boolean }
+                  totalCount: { type: integer, description: Top-level comments (threads), for paging. }
+                  allCount: { type: integer, description: "Every comment a reader can see, replies included: the Comments tab's badge (04_issues BR-15a)." }
     post:
       tags: [comments]
       summary: Add a comment (MEMBER/LEAD). parentCommentId reserved for future threading (ADR-0016).
@@ -5410,6 +5412,12 @@ components:
             title: { type: string }
             type: { $ref: "#/components/schemas/IssueType" }
             status: { $ref: "#/components/schemas/IssueStatus" }
+            workflowStatus:
+              type: object
+              description: The project's own status, what the row's pill reads (interaction audit I-11). `status` stays its category.
+              properties:
+                name: { type: string }
+                color: { type: string }
             priority: { $ref: "#/components/schemas/IssuePriority" }
             projectId: { type: string }
             projectKey: { type: string }
@@ -5452,6 +5460,12 @@ components:
         title: { type: string }
         type: { $ref: "#/components/schemas/IssueType" }
         status: { $ref: "#/components/schemas/IssueStatus" }
+        workflowStatus:
+          type: object
+          description: An epic's child only — the project's own status, what its pill reads (interaction audit I-10).
+          properties:
+            name: { type: string }
+            color: { type: string }
 
     CreateIssueInput:
       type: object

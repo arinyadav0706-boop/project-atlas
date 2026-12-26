@@ -1,5 +1,6 @@
 import { HomeRepository } from "@/features/home/repositories/home.repository";
 import { plainPreview } from "@/features/comments/lib/mentions";
+import { commentPermalink } from "@/features/comments/lib/permalink";
 import type { AttentionSource } from "@/features/home/types/attention";
 import type { AttentionItemDto } from "@/features/home/types/home.types";
 import { shortAgo } from "./ago";
@@ -22,8 +23,9 @@ export const mentionSource: AttentionSource = {
         kind: "MENTION" as const,
         title: `Mentioned in ${issue.key}`,
         detail: `${who}: "${plainPreview(m.comment.body, 80)}"`,
-        // The comment itself, not the top of the issue (H-9, 08_comments).
-        href: `/projects/${issue.projectId}/issues/${issue.id}/comments/${m.comment.id}`,
+        // The comment itself, not the top of the issue (H-9, 08_comments); a
+        // reply opens inside its root's thread, its only page.
+        href: commentPermalink(issue.projectId, issue.id, m.comment),
         actorId: m.comment.authorId,
         occurredAt: m.createdAt.toISOString(),
         occurredAgo: shortAgo(m.createdAt, now),

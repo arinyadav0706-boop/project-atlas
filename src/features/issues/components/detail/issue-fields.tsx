@@ -206,6 +206,54 @@ export function PriorityItems({
   );
 }
 
+// The usual planning-poker scale. Any whole number 0–100 is still valid
+// (BR-12): one set another way shows checked at the top of the list.
+const POINT_SCALE = [0, 1, 2, 3, 5, 8, 13, 21] as const;
+
+/** Subtasks never carry points: velocity would count the split twice (ADR-0045 §7). */
+export function canHavePoints(issue: IssueDetailDto): boolean {
+  return issue.type !== "SUBTASK";
+}
+
+export function pointsLabel(points: number): string {
+  return `${points} ${points === 1 ? "point" : "points"}`;
+}
+
+export function StoryPointItems({
+  issue,
+  onPick,
+}: {
+  issue: IssueDetailDto;
+  onPick: (body: { storyPoints: number | null }) => void;
+}) {
+  const current = issue.storyPoints;
+  const values: number[] =
+    current !== null && !(POINT_SCALE as readonly number[]).includes(current)
+      ? [current, ...POINT_SCALE]
+      : [...POINT_SCALE];
+  return (
+    <>
+      {values.map((v) => (
+        <DropdownMenuItem
+          key={v}
+          onSelect={() => v !== current && onPick({ storyPoints: v })}
+          className="gap-2 tabular-nums"
+        >
+          {pointsLabel(v)}
+          {v === current && CHECK}
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        disabled={current === null}
+        onSelect={() => onPick({ storyPoints: null })}
+      >
+        No estimate
+      </DropdownMenuItem>
+    </>
+  );
+}
+
 /** Backlog, then the open sprints. */
 export function SprintItems({
   issue,

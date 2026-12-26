@@ -103,12 +103,17 @@ On `/issues`:
 **Deliberately no "select all 3,600 matching"** (ADR-0041 §3). The header
 checkbox selects the loaded page and says so.
 
-**v1 control set: status, priority, and assignee as me/unassign only.** A full
-assignee picker needs a people list scoped to the selection, and a sprint picker
-needs the sprints of whichever projects are selected — neither is well-defined
-for a cross-project selection until a per-project control exists. The API
-supports all four fields today; the bar offers the three that can be answered
-unambiguously.
+**Control set: status, priority and assignee** (interaction audit I-18,
+2026-12-26). Statuses and members are per project, so:
+- with every selected issue in **one project**, Status offers that project's
+  statuses and Assignee offers me, nobody, and each of the project's members;
+- across **several projects**, Status is shown disabled with the reason ("Each
+  project has its own statuses. Select issues from one project to set a
+  status.") rather than hidden, and Assignee is me or nobody, the two answers
+  that hold in every project.
+
+A sprint picker needs the sprints of whichever projects are selected and stays
+in Future Scope; the API already accepts `sprintId`.
 
 The bar's controls are labelled "Set status" / "Set priority" / "Set assignee",
 not "Status" / "Priority" — the filter bar above already owns those accessible

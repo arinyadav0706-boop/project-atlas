@@ -266,7 +266,7 @@ Status per item is tracked in the table below as fixes land.
 | Batch | Items | Status |
 |---|---|---|
 | 1 — Home and shell | H-1…H-20, A-1…A-8 | Fixed 2026-12-26 (UX-13), except H-9 for the Inbox and bell (UX-14, needs `notifications.commentId`), H-14 (UX-15, needs a completed-at source) and A-6/A-7 (UX-16, moved to batch 5 with T-1) |
-| 2 — Issues | I-1…I-21 | Open |
+| 2 — Issues | I-1…I-21 | Fixed 2026-12-26 (UX-17), except I-12 (UX-18, attachment preview) and I-21 (UX-19, editable reporter needs `reporterId` on PATCH). Notes: I-1 keeps the arrows when the page wasn't opened from a list, since 04_issues BR-14 (founder decision 2026-12-15) has them walk the project's list then; the position now links to that list and names it. Found while fixing I-13: Home's mention link for a reply went to a thread page that 404s for replies; it now opens the root's thread at the reply. |
 | 3 — Planning views | P-1…P-22 | Open |
 | 4 — Reports, Dashboards, Workload | A-9…A-18 | Open |
 | 5 — Timesheets | T-1…T-24 | Open |

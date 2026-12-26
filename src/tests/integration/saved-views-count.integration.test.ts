@@ -264,3 +264,47 @@ describe("Stitch 13 workspace data (ADR-0069)", () => {
     expect(desc.items.map((i) => i.key)).toEqual(asc.items.map((i) => i.key).reverse());
   });
 });
+
+describe("filter chips name what the viewer may see (audit I-19)", () => {
+  it("names sprints, epics and teams in scope, and nothing from a project the viewer isn't on", async () => {
+    const { projectA, projectB, issue, memberActor, adminActor } = await seed("names");
+    const sprintA = await prisma.sprint.create({
+      data: { projectId: projectA.id, name: "Sprint A1" },
+      select: { id: true },
+    });
+    const sprintB = await prisma.sprint.create({
+      data: { projectId: projectB.id, name: "Secret B1" },
+      select: { id: true },
+    });
+    const epic = await issue({ title: "Checkout" });
+    const hiddenEpic = await issue({ project: projectB, title: "Hidden" });
+    const team = await prisma.team.create({
+      data: { organizationId: memberActor.organizationId, name: "Platform" },
+      select: { id: true },
+    });
+
+    const filters: IssueFilter[] = [
+      { sprintId: sprintA.id, epicId: epic.id, teamId: team.id },
+      { sprintId: sprintB.id, parentId: hiddenEpic.id },
+    ];
+    const asMember = await SavedViewService.filterNames(memberActor, filters);
+    expect(asMember.sprints).toEqual({ [sprintA.id]: "Sprint A1" });
+    expect(asMember.issues).toEqual({ [epic.id]: `${epic.key} Checkout` });
+    expect(asMember.teams).toEqual({ [team.id]: "Platform" });
+
+    // An admin sees every project, so both are named.
+    const asAdmin = await SavedViewService.filterNames(adminActor, filters);
+    expect(Object.values(asAdmin.sprints).sort()).toEqual(["Secret B1", "Sprint A1"]);
+  });
+
+  it("reads nothing when no filter carries an id", async () => {
+    const { memberActor } = await seed("nonames");
+    expect(await SavedViewService.filterNames(memberActor, [{ openOnly: true }])).toEqual({
+      sprints: {},
+      teams: {},
+      issues: {},
+      labels: {},
+      components: {},
+    });
+  });
+});

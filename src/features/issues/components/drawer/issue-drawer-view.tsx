@@ -31,6 +31,7 @@ import {
 import { IssueDescription } from "@/features/issues/components/issue-description";
 import { IssueClassification } from "@/features/issues/components/issue-classification";
 import { SubtaskPanel } from "@/features/issues/components/subtask-panel";
+import { EpicChildren } from "@/features/issues/components/detail/epic-children";
 import { ActivityFeed } from "@/features/issues/components/activity/activity-feed";
 import { LinkPanel } from "@/features/dependencies/components/link-panel";
 import { DevelopmentPanel } from "@/features/code-integration/components/development-panel";
@@ -96,7 +97,7 @@ export function IssueDrawerView({
 
   const tabs: { key: DrawerTab; label: string; count?: number }[] = [
     { key: "details", label: "Details" },
-    { key: "comments", label: "Comments", count: data.comments.totalCount },
+    { key: "comments", label: "Comments", count: data.comments.allCount },
     { key: "activity", label: "Activity" },
     { key: "time", label: "Time" },
   ];
@@ -119,7 +120,7 @@ export function IssueDrawerView({
     <IssueRefreshProvider refresh={refresh}>
       <IssueEditLockProvider>
         <TimeTrackingProvider issueId={issue.id} initial={data.timeTracking}>
-          <IssueSurfaceProvider surface="drawer">
+          <IssueSurfaceProvider surface="drawer" projectId={projectId}>
             {/* Names the dialog; a span, as the visible title is the heading. */}
             <DialogPrimitive.Title asChild>
               <span className="sr-only">
@@ -279,6 +280,14 @@ export function IssueDrawerView({
             >
               <div className="flex flex-col gap-6 px-6 pb-10 pt-5 sm:w-[380px] sm:min-w-[380px] sm:overflow-y-auto sm:border-r sm:border-border sm:pl-6 sm:pr-5">
                 <IssueDescription issue={issue} />
+                {issue.type === "EPIC" && (
+                  <EpicChildren
+                    projectId={projectId}
+                    epicId={issue.id}
+                    items={issue.children}
+                    canAdd={issue.canEdit}
+                  />
+                )}
                 {issue.canHaveSubtasks && (
                   <SubtaskPanel
                     projectId={projectId}
@@ -380,6 +389,7 @@ function MetaColumn({
         </DetailRow>
         <IssueClassification
           variant="rows"
+          projectId={issue.projectId}
           issueId={issue.id}
           canWrite={issue.canEdit}
           initialLabels={data.labels}

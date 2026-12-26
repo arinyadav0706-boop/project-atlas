@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import Link from "next/link";
 import { Zap } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -9,6 +10,7 @@ import { relativeTime } from "@/shared/lib/relative-time";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { CommentBody } from "@/features/comments/components/comment-body";
 import { CommentFiles } from "@/features/comments/components/comment-files";
+import { commentPermalink } from "@/features/comments/lib/permalink";
 import {
   displayToTokens,
   tokensToDisplay,
@@ -70,6 +72,7 @@ const actionClass =
   "rounded-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
 
 export function CommentRow({
+  projectId,
   comment,
   variant = "page",
   compact = false,
@@ -78,6 +81,7 @@ export function CommentRow({
   onReply,
   footer,
 }: {
+  projectId: string;
   comment: CommentDto;
   variant?: CommentsVariant;
   /** A reply: a smaller avatar and tighter type (Stitch 11, 10b). */
@@ -150,6 +154,18 @@ export function CommentRow({
   }
   if (comment.canDelete) actions.push({ label: "Delete", onClick: remove, danger: true });
 
+  const permalink = commentPermalink(projectId, comment.issueId, comment);
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${permalink}`);
+      toast.success("Link to comment copied");
+    } catch {
+      toast.error("Couldn't copy the link.");
+    }
+  }
+  // Anyone who can read the comment can share it, viewers included (I-13).
+  actions.push({ label: "Copy link", onClick: () => void copyLink() });
+
   return (
     // The id is the permalink target: `#comment-<id>` scrolls here.
     <article id={`comment-${comment.id}`} className={cn("flex scroll-mt-24", s.row)}>
@@ -173,14 +189,17 @@ export function CommentRow({
             </span>
           )}
           <span className={cn("text-muted-foreground", s.time)}>
-            <time
-              dateTime={comment.createdAt}
-              title={new Date(comment.createdAt).toLocaleString()}
-              // The server and the browser read the clock a moment apart.
-              suppressHydrationWarning
-            >
-              {relativeTime(comment.createdAt)}
-            </time>
+            {/* The timestamp is the comment's permalink, as in Jira and GitHub. */}
+            <Link href={permalink} className="hover:text-foreground hover:underline">
+              <time
+                dateTime={comment.createdAt}
+                title={new Date(comment.createdAt).toLocaleString()}
+                // The server and the browser read the clock a moment apart.
+                suppressHydrationWarning
+              >
+                {relativeTime(comment.createdAt)}
+              </time>
+            </Link>
             {comment.editedAt && <span className="italic"> (edited)</span>}
           </span>
         </div>
@@ -231,7 +250,7 @@ export function CommentRow({
 
         <CommentFiles files={comment.attachments} variant={variant} />
 
-        {!editing && actions.length > 0 && (
+        {!editing && (
           <div
             className={cn(
               "mt-0.5 flex items-center text-meta text-muted-foreground",

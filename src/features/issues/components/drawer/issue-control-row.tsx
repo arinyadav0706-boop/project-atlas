@@ -20,6 +20,8 @@ import {
   AssigneeItems,
   PriorityItems,
   SprintItems,
+  StoryPointItems,
+  canHavePoints,
   StatusItems,
   canPlanSprint,
   formatDay,
@@ -201,6 +203,32 @@ export function IssueControlRow({
       >
         <PriorityItems issue={issue} onPick={patch} />
       </PillMenu>
+
+      {canHavePoints(issue) && (
+        <PillMenu
+          label={
+            issue.storyPoints !== null
+              ? `Story points: ${issue.storyPoints}. Change story points`
+              : "Set story points"
+          }
+          enabled={canEdit}
+          busy={locked}
+          quiet
+          className={cn(
+            "gap-[5px] tabular-nums",
+            NEUTRAL,
+            issue.storyPoints === null && "text-muted-foreground",
+          )}
+          value={
+            <>
+              <MaterialSymbol name="numbers" size={14} className="text-muted-foreground" />
+              {issue.storyPoints !== null ? `${issue.storyPoints} pts` : "Points"}
+            </>
+          }
+        >
+          <StoryPointItems issue={issue} onPick={patch} />
+        </PillMenu>
+      )}
 
       {/* Subtasks follow their parent's sprint (26_subtasks BR-5). */}
       <PillMenu

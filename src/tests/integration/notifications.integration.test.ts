@@ -301,6 +301,11 @@ describe("closing a blocker notifies whoever was waiting (UNBLOCKED)", () => {
       v = (await IssueService.transition(asLead, blocker.id, await statusFor(project.id, status), v)).version;
     }
 
+    // The link row reads the project's own status name, not the category (I-11).
+    const { links } = await DependencyService.list(asLead, waiting.id);
+    const far = links[0]!.issue;
+    expect(far.restricted === false && far.workflowStatus.name).toBe("Done");
+
     const forMember = await NotificationService.list(asMember, {});
     const unblocked = forMember.items.filter((i) => i.type === "UNBLOCKED");
     expect(unblocked).toHaveLength(1);

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import type {
   TimeSummaryDto,
   WorkLogDto,
@@ -76,6 +77,9 @@ export function TimeTrackingProvider({
   children: ReactNode;
 }) {
   const [summary, setSummary] = useState<TimeSummaryDto>(initial.summary);
+  // Logged time and the estimate show outside this provider too: Activity, the
+  // subtask roll-up, the header's progress. A write re-reads the issue (I-3).
+  const refreshIssue = useIssueRefresh();
   const [totalCount, setTotalCount] = useState(initial.totalCount);
   const [logs, setLogs] = useState<WorkLogDto[]>(initial.items);
   const [cursor, setCursor] = useState<string | null>(initial.nextCursor);
@@ -176,13 +180,14 @@ export function TimeTrackingProvider({
           body: input,
         });
         await refresh();
+        void refreshIssue();
         return true;
       } catch (error) {
         toast.error(message(error, "Couldn't log time."));
         return false;
       }
     },
-    [issueId, refresh],
+    [issueId, refresh, refreshIssue],
   );
 
   const editLog = useCallback(
@@ -194,13 +199,14 @@ export function TimeTrackingProvider({
           body: { ...input, expectedVersion: log.version },
         });
         await refresh();
+        void refreshIssue();
         return true;
       } catch (error) {
         toast.error(message(error, "Couldn't save the edit."));
         return false;
       }
     },
-    [refresh],
+    [refresh, refreshIssue],
   );
 
   const deleteLog = useCallback(
@@ -209,13 +215,14 @@ export function TimeTrackingProvider({
         // A lead removing someone else's log: the server notifies the author (BR-4).
         await apiRequest(`/api/worklogs/${log.id}`, { method: "DELETE" });
         await refresh();
+        void refreshIssue();
         return true;
       } catch (error) {
         toast.error(message(error, "Couldn't delete the log."));
         return false;
       }
     },
-    [refresh],
+    [refresh, refreshIssue],
   );
 
   const saveEstimate = useCallback(
@@ -226,13 +233,14 @@ export function TimeTrackingProvider({
           body: { estimateMinutes },
         });
         setSummary(next);
+        void refreshIssue();
         return true;
       } catch (error) {
         toast.error(message(error, "Couldn't save the estimate."));
         return false;
       }
     },
-    [issueId],
+    [issueId, refreshIssue],
   );
 
   const requestLogFormFocus = useCallback(() => setFocusRequested(true), []);

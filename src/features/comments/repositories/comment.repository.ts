@@ -154,6 +154,17 @@ export const CommentRepository = {
     return prisma.comment.count({ where: { issueId, deletedAt: null } });
   },
 
+  // Every comment a reader can see: roots, and replies whose root is live.
+  countVisible(issueId: string) {
+    return prisma.comment.count({
+      where: {
+        issueId,
+        deletedAt: null,
+        OR: [{ parentCommentId: null }, { parentComment: { deletedAt: null } }],
+      },
+    });
+  },
+
   // Roots only — what the issue page's "N comments" heading counts, since
   // replies are shown nested under their root rather than as list entries.
   countTopLevel(issueId: string) {

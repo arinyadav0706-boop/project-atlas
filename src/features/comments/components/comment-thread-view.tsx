@@ -88,6 +88,7 @@ export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
 
       <div className="mt-4">
         <CommentRow
+          projectId={initial.issue.projectId}
           comment={root}
           onChanged={setRoot}
           // Deleting the root takes the thread with it (the service cascades to
@@ -105,6 +106,7 @@ export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
         )}
         {replies.map((r) => (
           <CommentRow
+            projectId={initial.issue.projectId}
             key={r.id}
             comment={r}
             compact

@@ -1,5 +1,8 @@
 "use client";
 
+import type { ProjectMemberDto } from "@/features/projects/types/project.types";
+import type { FilterNamesDto } from "@/features/saved-views/types/saved-view.types";
+import { normalizeLinkQuery } from "@/features/saved-views/lib/link-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
@@ -92,6 +95,8 @@ export function IssueWorkspace({
   initialSort = DEFAULT_SORT,
   initialPageSize = DEFAULT_PAGE_SIZE,
   droppedParams,
+  linkKey,
+  filterNames,
 }: {
   projects: ProjectOption[];
   /** For the Assignee picker: people the viewer may see (BR-18). */
@@ -113,6 +118,13 @@ export function IssueWorkspace({
   initialPageSize?: number;
   /** Link values that failed and were left out (BR-19). */
   droppedParams: string[];
+  /** Names for the ids in the link's filter and every view's (audit I-19). */
+  filterNames: FilterNamesDto;
+  /**
+   * The query the server rendered this page for, normalized. It changes when
+   * a link brings a new question to the page already open (audit I-16).
+   */
+  linkKey: string;
 }) {
   const router = useRouter();
   const [activeSnapshot, setActiveSnapshot] = useState<SavedViewDto | null>(initialView);
@@ -181,11 +193,43 @@ export function IssueWorkspace({
 
   const activeViewId = activeView?.id ?? null;
 
+  // The query this page last wrote to the address bar. A server render for
+  // that same query is a refresh (after saving a view) and keeps the state; a
+  // render for any other query is a link followed while the page was open:
+  // the sidebar's Issues, ⌘K's "Search issues", a person's issues. Those
+  // start the question over, as a fresh visit to that link would (I-16).
+  const lastWritten = useRef(linkKey);
+  // A refresh this page asked for (a view saved or deleted) may render the
+  // address as it was a moment before; its answer is not a new link.
+  const refreshingViews = useRef(false);
+  const refreshViews = useCallback(() => {
+    refreshingViews.current = true;
+    router.refresh();
+  }, [router]);
+  useEffect(() => {
+    if (linkKey === lastWritten.current || refreshingViews.current) return;
+    lastWritten.current = linkKey;
+    setActiveSnapshot(initialView);
+    setFilter(initialFilter);
+    setSort(initialSort);
+    setPageSize(initialPageSize);
+    setDropped(droppedParams);
+    setCursors([]);
+    // Only a new link resets; the other props arrive with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkKey]);
+  // Every server render brings a fresh list of views: the refresh has landed.
+  useEffect(() => {
+    refreshingViews.current = false;
+  }, [views]);
+
   // Re-query whenever the question or the page changes, and keep the URL in
   // step. `replaceState`, not a push: typing should not add history entries.
   useEffect(() => {
     void run(filter, sort, { cursor: cursors.at(-1), pageSize });
-    window.history.replaceState(null, "", shareableUrl(filter, sort, pageSize, activeViewId));
+    const url = shareableUrl(filter, sort, pageSize, activeViewId);
+    lastWritten.current = normalizeLinkQuery(url.split("?")[1] ?? "");
+    window.history.replaceState(null, "", url);
   }, [filter, sort, pageSize, cursors, run, activeViewId]);
 
   /** Any change to the question returns to page one. */
@@ -251,20 +295,39 @@ export function IssueWorkspace({
   }, [items, selected]);
 
   const [bulkStatuses, setBulkStatuses] = useState<WorkflowStatusDto[]>([]);
+  const [bulkMembers, setBulkMembers] = useState<{ userId: string; name: string }[]>([]);
   useEffect(() => {
     if (!selectedProjectId) {
       setBulkStatuses([]);
+      setBulkMembers([]);
       return;
     }
     let cancelled = false;
     void (async () => {
       try {
-        const res = await apiRequest<{ statuses: WorkflowStatusDto[] }>(
-          `/api/projects/${selectedProjectId}/statuses`,
-        );
-        if (!cancelled) setBulkStatuses(res.statuses);
+        const [res, members] = await Promise.all([
+          apiRequest<{ statuses: WorkflowStatusDto[] }>(
+            `/api/projects/${selectedProjectId}/statuses`,
+          ),
+          // The project's people for the assignee list; without them the bar
+          // still offers me and nobody.
+          apiRequest<ProjectMemberDto[]>(`/api/projects/${selectedProjectId}/members`).catch(
+            () => [] as ProjectMemberDto[],
+          ),
+        ]);
+        if (!cancelled) {
+          setBulkStatuses(res.statuses);
+          setBulkMembers(
+            members
+              .map((m) => ({ userId: m.userId, name: m.name }))
+              .sort((a, b) => a.name.localeCompare(b.name)),
+          );
+        }
       } catch {
-        if (!cancelled) setBulkStatuses([]);
+        if (!cancelled) {
+          setBulkStatuses([]);
+          setBulkMembers([]);
+        }
       }
     })();
     return () => {
@@ -324,7 +387,7 @@ export function IssueWorkspace({
       });
       setActiveSnapshot(view);
       toast.success(`Saved "${view.name}".`);
-      router.refresh();
+      refreshViews();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't save the view.");
     } finally {
@@ -339,7 +402,7 @@ export function IssueWorkspace({
       if (activeView?.id === view.id) selectView(null);
       setDeleting(null);
       toast.success(`Deleted "${view.name}".`);
-      router.refresh();
+      refreshViews();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't delete the view.");
     } finally {
@@ -354,7 +417,7 @@ export function IssueWorkspace({
 
   const summary = useMemo(
     () => [
-      ...filterChips(filter, people, currentUserId).map((c) => c.label),
+      ...filterChips(filter, people, currentUserId, filterNames).map((c) => c.label),
       `Project: ${projectText(filter, projects)}`,
       ...(filter.search ? [`Search: “${filter.search}”`] : []),
       `Sort: ${SORT_TEXT[sort]}`,
@@ -440,6 +503,7 @@ export function IssueWorkspace({
         )}
 
         <WorkspaceFilterRow
+          names={filterNames}
           filter={filter}
           sort={sort}
           projects={projects}
@@ -517,6 +581,7 @@ export function IssueWorkspace({
               count={selected.size}
               currentUserId={currentUserId}
               statuses={bulkStatuses}
+              members={bulkMembers}
               applying={applying}
               onApply={applyBulk}
               onClear={() => setSelected(new Set())}
@@ -534,7 +599,7 @@ export function IssueWorkspace({
         summary={summary}
         onSaved={(view) => {
           setActiveSnapshot(view);
-          router.refresh();
+          refreshViews();
         }}
       />
 

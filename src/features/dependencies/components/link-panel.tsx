@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IssueLink } from "@/features/issues/components/detail/issue-link";
 import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { EyeOff, X } from "lucide-react";
@@ -17,7 +17,6 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { cn } from "@/shared/lib/utils";
-import { statusLabel } from "@/features/issues/components/issue-meta";
 import {
   statusPillClass,
   TYPE_META,
@@ -30,7 +29,6 @@ import {
   SectionLabel,
 } from "@/features/issues/components/detail/detail-ui";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
-import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 import {
   RELATION_LABEL,
   RELATION_ORDER,
@@ -261,14 +259,6 @@ export function LinkPanel({
   );
 }
 
-/** A category's pill, in the colours of the four default statuses (Stitch 11). */
-const CATEGORY_PILL: Record<IssueStatusDto, string> = {
-  TODO: "slate",
-  IN_PROGRESS: "sky",
-  IN_REVIEW: "violet",
-  DONE: "emerald",
-};
-
 function Row({ link }: { link: IssueLinkDto }) {
   const drawer = useIssueSurface() === "drawer";
   // BR-6: the link is real and shown, the issue behind it is not described.
@@ -284,8 +274,10 @@ function Row({ link }: { link: IssueLinkDto }) {
 
   const issue = link.issue;
   return (
-    <Link
-      href={`/projects/${issue.projectId}/issues/${issue.id}`}
+    <IssueLink
+      projectId={issue.projectId}
+      issueId={issue.id}
+      issueKey={issue.key}
       className={cn(
         "flex min-w-0 flex-1 items-center focus-visible:outline-none focus-visible:underline",
         drawer ? "gap-1.5" : "gap-2.5",
@@ -320,11 +312,11 @@ function Row({ link }: { link: IssueLinkDto }) {
         className={cn(
           "shrink-0 font-semibold",
           drawer ? "rounded px-1.5 py-px text-[10px]" : "rounded-[6px] px-2 py-0.5 text-[11px]",
-          statusPillClass(CATEGORY_PILL[issue.status]),
+          statusPillClass(issue.workflowStatus.color),
         )}
       >
-        {statusLabel(issue.status)}
+        {issue.workflowStatus.name}
       </span>
-    </Link>
+    </IssueLink>
   );
 }

@@ -180,6 +180,31 @@ describe("Comments integration", () => {
     expect(page.items).toHaveLength(0); // soft-deleted, excluded
   });
 
+  it("counts every visible comment, replies included, for the tab (04_issues BR-15a)", async () => {
+    const { issue, asMember, asLead } = await seed("cnt");
+    const root = await CommentService.create(asMember, issue.id, { body: "root" });
+    const r1 = await CommentService.create(asMember, issue.id, {
+      body: "reply one",
+      parentCommentId: root.id,
+    });
+    await CommentService.create(asLead, issue.id, { body: "reply two", parentCommentId: root.id });
+    await CommentService.create(asLead, issue.id, { body: "another root" });
+
+    let page = await CommentService.list(asMember, issue.id, {});
+    expect(page.totalCount).toBe(2);
+    expect(page.allCount).toBe(4);
+
+    await CommentService.delete(asMember, r1.id);
+    page = await CommentService.list(asMember, issue.id, {});
+    expect(page.allCount).toBe(3);
+
+    // A reply under a deleted root isn't shown, so it isn't counted.
+    await CommentService.delete(asLead, root.id);
+    page = await CommentService.list(asMember, issue.id, {});
+    expect(page.totalCount).toBe(1);
+    expect(page.allCount).toBe(1);
+  });
+
   it("forbids a VIEWER from commenting", async () => {
     const { issue, asViewer } = await seed("vw");
     await expect(

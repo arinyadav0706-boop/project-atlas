@@ -66,6 +66,10 @@ export function IssuePageHeader({
   ];
 
   const href = (id: string) => `/projects/${projectId}/issues/${id}${listSearch}`;
+  // Which list the arrows walk (I-1): opened from a filtered list they walk
+  // that; opened any other way (a link, search, Home) they walk all of the
+  // project's issues, which "672 of 1,300" alone never said (BR-14).
+  const listName = listSearch ? "the list you opened this from" : `all ${projectName} issues`;
   // BR-14: an issue that no longer matches the list shows no arrows rather
   // than wrong ones.
   const inList =
@@ -93,20 +97,25 @@ export function IssuePageHeader({
           {inList && (
             <>
               {neighbours.position !== null && (
-                <span className="hidden text-[13px] font-medium tabular-nums text-muted-foreground lg:inline">
+                <Link
+                  href={listHref}
+                  title={`Issue ${neighbours.position.toLocaleString("en-US")} of ${neighbours.total.toLocaleString("en-US")} in ${listName}. Open the list.`}
+                  className="hidden rounded text-[13px] font-medium tabular-nums text-muted-foreground hover:text-foreground hover:underline lg:inline"
+                >
                   {neighbours.position.toLocaleString("en-US")} of{" "}
                   {neighbours.total.toLocaleString("en-US")}
-                </span>
+                  <span className="sr-only"> in {listName}</span>
+                </Link>
               )}
               <div className="hidden items-center gap-1 sm:flex">
                 <ArrowLink
-                  label="Previous issue"
+                  label={`Previous issue in ${listName}`}
                   href={neighbours.previousId ? href(neighbours.previousId) : null}
                 >
                   <ChevronLeft className="size-3.5" />
                 </ArrowLink>
                 <ArrowLink
-                  label="Next issue"
+                  label={`Next issue in ${listName}`}
                   href={neighbours.nextId ? href(neighbours.nextId) : null}
                 >
                   <ChevronRight className="size-3.5" />

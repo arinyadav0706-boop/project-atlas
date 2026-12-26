@@ -22,20 +22,19 @@ const NONE = "__none__";
 // ambiguous to a screen reader (and to a test — which is how it was noticed).
 
 /**
- * The v1 control set: status, priority, and assignee limited to me/unassigned.
+ * Status, priority and assignee for the selection.
  *
- * A full assignee picker needs a people list scoped to the selection, and a
- * sprint picker needs the sprints of whichever projects are selected — both
- * are meaningless for a cross-project selection until there is a control that
- * can express "per project". The API supports all four fields today; the UI
- * offers the three that can be answered unambiguously. Tracked in the module
- * doc's Future Scope rather than shipped as a picker that is wrong half the
- * time.
+ * Statuses and members are per project, so with one project selected the bar
+ * offers that project's statuses and people; across projects, status is shown
+ * disabled with the reason, and assignee is me or nobody, the two answers that
+ * hold in every project (audit I-18). A sprint picker stays in the module
+ * doc's Future Scope: it needs a control that can say "per project".
  */
 export function BulkActionBar({
   count,
   currentUserId,
   statuses,
+  members,
   applying,
   onApply,
   onClear,
@@ -52,6 +51,8 @@ export function BulkActionBar({
    * that already keeps assignee and sprint out of a cross-project selection.
    */
   statuses: WorkflowStatusDto[];
+  /** The one selected project's members, or empty across projects. */
+  members: { userId: string; name: string }[];
   applying: boolean;
   onApply: (changes: BulkEditChanges) => void;
   onClear: () => void;
@@ -64,7 +65,14 @@ export function BulkActionBar({
     ...(status !== NONE ? { statusId: status } : {}),
     ...(priority !== NONE ? { priority: priority as BulkEditChanges["priority"] } : {}),
     ...(assignee !== NONE
-      ? { assigneeId: assignee === "__unassigned__" ? null : currentUserId }
+      ? {
+          assigneeId:
+            assignee === "__unassigned__"
+              ? null
+              : assignee === "__me__"
+                ? currentUserId
+                : assignee,
+        }
       : {}),
   };
   const hasChanges = Object.keys(changes).length > 0;
@@ -95,17 +103,20 @@ export function BulkActionBar({
         </Button>
       }
     >
-      {statuses.length > 0 && (
       <Field
         label="Set status"
         value={status}
         onChange={setStatus}
+        disabledReason={
+          statuses.length === 0
+            ? "Each project has its own statuses. Select issues from one project to set a status."
+            : undefined
+        }
         options={[
           { value: NONE, label: "Status…" },
           ...statuses.map((s) => ({ value: s.id, label: s.name })),
         ]}
       />
-      )}
 
       <Field
         label="Set priority"
@@ -129,6 +140,9 @@ export function BulkActionBar({
           { value: NONE, label: "Assignee…" },
           { value: "__me__", label: "Assign to me" },
           { value: "__unassigned__", label: "Unassign" },
+          ...members
+            .filter((m) => m.userId !== currentUserId)
+            .map((m) => ({ value: m.userId, label: m.name })),
         ]}
       />
     </BulkBar>
@@ -140,17 +154,28 @@ function Field({
   value,
   onChange,
   options,
+  disabledReason,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
+  /** Shown disabled, saying why, rather than hidden (I-18). */
+  disabledReason?: string;
 }) {
+  const trigger = (
+    <SelectTrigger
+      aria-label={disabledReason ? `${label}: ${disabledReason}` : label}
+      disabled={Boolean(disabledReason)}
+      className="h-8 w-auto min-w-[8.5rem]"
+    >
+      <SelectValue />
+    </SelectTrigger>
+  );
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="h-8 w-auto min-w-[8.5rem]">
-        <SelectValue />
-      </SelectTrigger>
+      {/* A disabled button gets no pointer events, so the reason sits on a wrapper. */}
+      {disabledReason ? <span title={disabledReason}>{trigger}</span> : trigger}
       <SelectContent>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>

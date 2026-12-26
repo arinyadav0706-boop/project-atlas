@@ -26,7 +26,12 @@ export function summaryView(summary: TimeSummaryDto): SummaryView {
       leftPercent: 0,
     };
   }
-  const usedPercent = Math.round((loggedMinutes / estimateMinutes) * 100);
+  const exact = (loggedMinutes / estimateMinutes) * 100;
+  // Rounding must not erase the edges (I-5): 995 of 1,000 minutes is not
+  // "100% used · 0% left" while five minutes remain, and one minute logged is
+  // not "0% used". Strictly between the ends stays strictly between 1 and 99.
+  const usedPercent =
+    exact > 0 && exact < 100 ? Math.min(99, Math.max(1, Math.round(exact))) : Math.round(exact);
   const barPercent = Math.min(100, usedPercent);
   return {
     hasEstimate: true,

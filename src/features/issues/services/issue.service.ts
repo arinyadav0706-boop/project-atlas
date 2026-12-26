@@ -578,6 +578,7 @@ export const IssueService = {
         title: c.title,
         type: c.type,
         status: c.status,
+        workflowStatus: c.workflowStatus,
       })),
       subtasks,
       dependencies,

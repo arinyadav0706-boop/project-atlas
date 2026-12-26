@@ -264,6 +264,7 @@ function toLinkedIssue(row: Endpoint, visibleProjectIds: Set<string>): LinkedIss
     title: row.title,
     type: row.type,
     status: row.status,
+    workflowStatus: row.workflowStatus,
     priority: row.priority,
     projectId: row.projectId,
     projectKey: row.project.key,

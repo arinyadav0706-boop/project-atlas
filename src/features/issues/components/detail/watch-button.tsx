@@ -18,11 +18,30 @@ import type { IssueWatchersDto } from "@/features/issues/types/issue.types";
 // Stitch 10 draws a plain 32px eye in the drawer's header; Stitch 11 puts
 // "Watching · 4" in the top bar, the count in the words. The drawer keeps the
 // count in the popover and the accessible name.
+const WATCHERS_CHANGED = "eagles:watchers-changed";
+
+/**
+ * Posting a comment watches the issue (ADR-0063) without changing its version,
+ * so the comment box says so and the button re-reads (audit I-9).
+ */
+export function announceWatchersChanged(issueId: string): void {
+  window.dispatchEvent(new CustomEvent(WATCHERS_CHANGED, { detail: issueId }));
+}
+
 export function WatchButton({ issueId, version }: { issueId: string; version: number }) {
   const surface = useIssueSurface();
   // undefined while loading, null when the read failed.
   const [data, setData] = useState<IssueWatchersDto | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const [reread, setReread] = useState(0);
+
+  useEffect(() => {
+    const onChange = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === issueId) setReread((n) => n + 1);
+    };
+    window.addEventListener(WATCHERS_CHANGED, onChange);
+    return () => window.removeEventListener(WATCHERS_CHANGED, onChange);
+  }, [issueId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,8 +52,8 @@ export function WatchButton({ issueId, version }: { issueId: string; version: nu
     return () => {
       cancelled = true;
     };
-    // A comment or a new assignee can add a watcher, and both bump the version.
-  }, [issueId, version]);
+    // A new assignee bumps the version; a comment announces itself.
+  }, [issueId, version, reread]);
 
   async function toggle() {
     if (!data) return;
@@ -78,8 +97,13 @@ export function WatchButton({ issueId, version }: { issueId: string; version: nu
             className={cn(BAR_BUTTON, "w-auto gap-1.5 px-3 text-[12px] font-medium")}
           >
             <Eye className="size-3.5 text-muted-foreground" aria-hidden />
+            {/* No "Watch · 0" before the count has arrived (I-9). */}
             <span aria-hidden className="tabular-nums">
-              {watching ? "Watching" : "Watch"} · {count}
+              {data === undefined ? (
+                <span className="inline-block h-3 w-16 animate-pulse rounded bg-muted align-middle" />
+              ) : (
+                `${watching ? "Watching" : "Watch"} · ${count}`
+              )}
             </span>
           </button>
         )}

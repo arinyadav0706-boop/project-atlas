@@ -55,6 +55,8 @@ export type LinkedIssueDto =
       title: string;
       type: IssueTypeDto;
       status: IssueStatusDto;
+      /** The project's own status: "In review", not the category's "In progress" (I-11). */
+      workflowStatus: { name: string; color: string };
       priority: IssuePriorityDto;
       projectId: string;
       projectKey: string;

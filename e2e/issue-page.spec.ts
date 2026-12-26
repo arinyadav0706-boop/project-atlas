@@ -38,7 +38,7 @@ test("the arrows walk the list it was opened from; an edit shows in Activity", a
   ).toBeVisible({
     timeout: 15000,
   });
-  await expect(page.getByText("1 of 3", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("link", { name: /^1 of 3 in / })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("button", { name: "Previous issue" })).toBeDisabled();
 
   // "Other" is not in the list, so Next skips it.
@@ -48,7 +48,7 @@ test("the arrows walk the list it was opened from; an edit shows in Activity", a
   ).toBeVisible({
     timeout: 15000,
   });
-  await expect(page.getByText("2 of 3", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("link", { name: /^2 of 3 in / })).toBeVisible({ timeout: 15000 });
 
   // A Details edit saves on its own and is recorded (BR-13).
   const details = page.getByRole("region", { name: "Details" });

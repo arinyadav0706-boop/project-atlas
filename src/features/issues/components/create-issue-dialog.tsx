@@ -192,6 +192,8 @@ export interface CreateIssueDialogProps {
   statusName?: string;
   /** Starts in this sprint, for a create inside a Backlog sprint card. */
   sprintId?: string | null;
+  /** Starts under this epic, for an epic's "Add child issue" (audit I-10). */
+  epicId?: string | null;
   /** The title to start with, e.g. the command palette's query (12_search BR-11). */
   initialTitle?: string;
   withHotkey?: boolean;
@@ -210,6 +212,7 @@ export function CreateIssueDialog({
   lockProject = false,
   statusName,
   sprintId: initialSprintId = null,
+  epicId: initialEpicId = null,
   initialTitle = "",
   withHotkey = false,
   onCreated,
@@ -249,9 +252,14 @@ export function CreateIssueDialog({
     setWasOpen(open);
     if (open) {
       setProjectId(initialProjectId);
-      setDraft({ ...EMPTY, title: initialTitle, ...(initialSprintId ? { sprintId: initialSprintId } : {}) });
-      // The chosen sprint lives under "More", so it is opened to show it.
-      setMoreOpen(Boolean(initialSprintId));
+      setDraft({
+        ...EMPTY,
+        title: initialTitle,
+        ...(initialSprintId ? { sprintId: initialSprintId } : {}),
+        ...(initialEpicId ? { epicId: initialEpicId } : {}),
+      });
+      // The chosen sprint and epic live under "More", so it opens to show them.
+      setMoreOpen(Boolean(initialSprintId || initialEpicId));
       setKeptFrom(null);
       setAttempted(false);
     }

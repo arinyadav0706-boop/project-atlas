@@ -9,6 +9,8 @@ import { cn } from "@/shared/lib/utils";
 import { CommentComposer } from "@/features/comments/components/comment-composer";
 import { CommentRow } from "@/features/comments/components/comment-row";
 import { formatMention } from "@/features/comments/lib/mentions";
+import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
+import { announceWatchersChanged } from "@/features/issues/components/detail/watch-button";
 import type {
   CommentDto,
   CommentPageDto,
@@ -56,6 +58,9 @@ export function CommentsSection({
     prefill: string;
   } | null>(null);
   const canComment = initialPage.canComment;
+  // A post or delete changes more than this list: the tab's count, Activity,
+  // and watchers (posting watches the issue). The issue re-reads (I-3, I-4, I-9).
+  const refreshIssue = useIssueRefresh();
   const drawer = variant === "drawer";
 
   function replaceIn(list: CommentDto[], updated: CommentDto): CommentDto[] {
@@ -68,6 +73,7 @@ export function CommentsSection({
 
   function remove(id: string) {
     if (items.some((c) => c.id === id)) setTotal((t) => Math.max(t - 1, 0));
+    void refreshIssue();
     setItems((prev) =>
       prev
         .filter((c) => c.id !== id)
@@ -120,6 +126,8 @@ export function CommentsSection({
             ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
         );
       }
+      void refreshIssue();
+      announceWatchersChanged(issueId);
       return true;
     } catch (error) {
       // The composer keeps the draft and its files, so a retry is one click.
@@ -180,6 +188,7 @@ export function CommentsSection({
 
         {comment.replies.map((reply) => (
           <CommentRow
+            projectId={projectId}
             key={reply.id}
             comment={reply}
             variant={variant}
@@ -263,6 +272,7 @@ export function CommentsSection({
             setItems((prev) => replaceIn(prev, updated));
           return drawer ? (
             <CommentRow
+              projectId={projectId}
               key={comment.id}
               comment={comment}
               variant={variant}
@@ -274,6 +284,7 @@ export function CommentsSection({
           ) : (
             <div key={comment.id} className="flex flex-col gap-3">
               <CommentRow
+                projectId={projectId}
                 comment={comment}
                 variant={variant}
                 onReply={onReply}

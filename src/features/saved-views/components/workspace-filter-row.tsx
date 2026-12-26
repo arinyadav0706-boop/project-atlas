@@ -1,5 +1,6 @@
 "use client";
 
+import type { FilterNamesDto } from "@/features/saved-views/types/saved-view.types";
 import { useEffect, useMemo, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -157,6 +158,7 @@ export function filterChips(
   filter: IssueFilter,
   people: PersonOption[],
   currentUserId: string,
+  names?: FilterNamesDto,
 ): FilterChipSpec[] {
   const chips: FilterChipSpec[] = [];
   if (filter.type) chips.push({ id: "type", label: `Type: ${TYPE_META[filter.type].label}`, clear: (f) => without(f, "type") });
@@ -189,20 +191,59 @@ export function filterChips(
   if (filter.hasEstimate !== undefined) {
     chips.push({ id: "estimate", label: filter.hasEstimate ? "Estimated" : "No estimate", clear: (f) => without(f, "hasEstimate") });
   }
-  // These arrive only by link or a saved view: no cross-project list names them.
-  if (filter.sprintId) chips.push({ id: "sprint", label: "One sprint", clear: (f) => without(f, "sprintId") });
-  if (filter.teamId) chips.push({ id: "team", label: "One team", clear: (f) => without(f, "teamId") });
-  if (filter.epicId) chips.push({ id: "epic", label: "One epic", clear: (f) => without(f, "epicId") });
+  // These arrive only by link or a saved view: no pill picks them, so the
+  // chip names them (audit I-19). An id the viewer can't see keeps the
+  // neutral wording rather than a name it mustn't learn.
+  if (filter.sprintId) {
+    const name = names?.sprints[filter.sprintId];
+    chips.push({ id: "sprint", label: name ? `Sprint: ${name}` : "One sprint", clear: (f) => without(f, "sprintId") });
+  }
+  if (filter.teamId) {
+    const name = names?.teams[filter.teamId];
+    chips.push({ id: "team", label: name ? `Team: ${name}` : "One team", clear: (f) => without(f, "teamId") });
+  }
+  if (filter.epicId) {
+    const name = names?.issues[filter.epicId];
+    chips.push({ id: "epic", label: name ? `Epic: ${name}` : "One epic", clear: (f) => without(f, "epicId") });
+  }
   if (filter.noEpic) chips.push({ id: "noEpic", label: "No epic", clear: (f) => without(f, "noEpic") });
-  if (filter.parentId) chips.push({ id: "parent", label: "Subtasks of one issue", clear: (f) => without(f, "parentId") });
-  if (filter.labelIds?.length) chips.push({ id: "labels", label: `Labels (${filter.labelIds.length})`, clear: (f) => without(f, "labelIds") });
+  if (filter.parentId) {
+    const name = names?.issues[filter.parentId];
+    chips.push({
+      id: "parent",
+      label: name ? `Subtasks of ${name}` : "Subtasks of one issue",
+      clear: (f) => without(f, "parentId"),
+    });
+  }
+  if (filter.labelIds?.length) {
+    chips.push({ id: "labels", label: namedList("Label", "Labels", filter.labelIds, names?.labels), clear: (f) => without(f, "labelIds") });
+  }
   if (filter.componentIds?.length) {
-    chips.push({ id: "components", label: `Components (${filter.componentIds.length})`, clear: (f) => without(f, "componentIds") });
+    chips.push({
+      id: "components",
+      label: namedList("Component", "Components", filter.componentIds, names?.components),
+      clear: (f) => without(f, "componentIds"),
+    });
   }
   if (filter.customFields?.length) {
     chips.push({ id: "fields", label: `Fields (${filter.customFields.length})`, clear: (f) => without(f, "customFields") });
   }
   return chips;
+}
+
+/** "Label: backend", "Labels: backend, api", or a count when any is unnamed. */
+function namedList(
+  one: string,
+  many: string,
+  ids: string[],
+  names: Record<string, string> | undefined,
+): string {
+  const named = ids.map((id) => names?.[id]);
+  if (named.some((n) => n === undefined)) return `${many} (${ids.length})`;
+  const list = named as string[];
+  if (list.length === 1) return `${one}: ${list[0]}`;
+  if (list.length <= 3) return `${many}: ${list.join(", ")}`;
+  return `${many}: ${list.slice(0, 2).join(", ")} +${list.length - 2}`;
 }
 
 function personText(userId: string, people: PersonOption[], currentUserId: string): string {
@@ -238,7 +279,10 @@ export function WorkspaceFilterRow({
   end,
   look = "pill",
   className,
+  names,
 }: {
+  /** What the filter's sprint, team, epic, label and component ids are called. */
+  names?: FilterNamesDto;
   filter: IssueFilter;
   /** Omitted on a one-project page (the Timeline): no Sort pill. */
   sort?: SavedViewSortDto;
@@ -261,7 +305,7 @@ export function WorkspaceFilterRow({
   className?: string;
 }) {
   const style = LOOKS[look];
-  const chips = filterChips(filter, people, currentUserId).filter((c) => c.id !== "assignee");
+  const chips = filterChips(filter, people, currentUserId, names).filter((c) => c.id !== "assignee");
   const assigned = Boolean(filter.assigneeId || filter.unassigned);
   // Stitch 15 puts the chips after "+ More filters"; 13 and 14 before Assignee.
   const chipsLast = look === "calendar";

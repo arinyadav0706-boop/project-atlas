@@ -328,6 +328,25 @@ describe("Attention sources (BR-21)", () => {
     const times = items.map((i) => i.occurredAt);
     expect([...times].sort().reverse()).toEqual(times);
   });
+
+  it("links a mention to its comment: a root's thread, or a reply inside its root's thread (I-13)", async () => {
+    const { org, actor, user, p1 } = await seed();
+    const other = await colleague(org, p1.id);
+    const issue = await assignIssue(p1.id, other.user.id, "discussed");
+    const root = await CommentService.create(other.actor, issue.id, { body: "plain root" });
+    const reply = await CommentService.create(other.actor, issue.id, {
+      body: `@[${user.name}](user:${user.id}) over to you`,
+      parentCommentId: root.id,
+    });
+
+    const ids = await HomeService.memberProjectIds(actor);
+    const { items } = await HomeService.attention(actor, ids);
+    const mention = items.find((i) => i.kind === "MENTION");
+    // The thread page 404s for a reply's own id, so the link goes to the root.
+    expect(mention?.href).toBe(
+      `/projects/${p1.id}/issues/${issue.id}/comments/${root.id}#comment-${reply.id}`,
+    );
+  });
 });
 
 // A second member of p1, so there is somebody other than "me" to act.

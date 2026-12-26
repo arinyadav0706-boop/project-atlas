@@ -137,7 +137,9 @@ and Sprint are all views over `Issue`.
     "Automation" badge, never a person (31_automations BR-3).
 - BR-14 (previous and next, Stitch 11): the issue page's arrows and "3 of
   1,248" walk the list the issue was opened from (founder decision
-  2026-12-15). The Issues page's link carries its filters, sort and grouping;
+  2026-12-15). "3 of 1,248" links to that list and names it to assistive
+  tech and on hover: "the list you opened this from", or "all <project>
+  issues" when the page was opened any other way (interaction audit I-1). The Issues page's link carries its filters, sort and grouping;
   the arrows walk the same rows in the same order (grouped by status: each
   status's rows in workflow order, then the next status), built from the
   same filter and order code as the list, so the two can't disagree. Opened
@@ -157,15 +159,36 @@ and Sprint are all views over `Issue`.
     (34_code_integration BR-16). Subtasks and an epic's child issues go to
     the Issues page filtered to them; linked issues and files, which have no
     page of their own, expand in place.
+  - An epic's Child issues (interaction audit I-10) show on the page and in
+    the drawer: done/total with a bar, each child's workflow status name, and
+    "Add child issue", which opens Create with the epic chosen. Linked
+    issues show their workflow status name too (I-11).
+  - In the drawer, a subtask, child or linked issue of the same project opens
+    in the drawer, so Back returns to the one before (I-15). The drawer's
+    "N commits" opens the issue's Development page; "latest 2h" opens the
+    commit on the host (I-14).
+  - Label and component values link to the project's Issues list filtered by
+    that label or component (I-7); for an editor the value opens the editor,
+    whose menu ends with "View issues" links.
   - The drawer opens over Board, Backlog and the Issues pages, keeps its own
     URL (`?issue=KEY`) so back closes it and a reload reopens it, and "Open
     full page" goes to the page. Esc closes it.
   - The status menu offers only the statuses the workflow allows next (BR-6,
     ADR-0049); the server checks again.
-  - Story points aren't shown (Stitch 10, 11); they are set through the ⋯
-    menu's "Edit issue" (BR-12).
+  - Story points are shown and set in place (interaction audit I-6,
+    2026-12-26): a "Story points" row in the page's Details card and a pill
+    in the drawer's control row, offering 0, 1, 2, 3, 5, 8, 13, 21 or none.
+    Any whole number 0–100 set another way (Edit issue, the API) shows as
+    is. Subtasks have no points and no row (ADR-0045 §7).
   - Both views have the eye button: watch or unwatch, the count, and the
-    list of watchers (ADR-0063, 10_notifications BR-1).
+    list of watchers (ADR-0063, 10_notifications BR-1). It shows a
+    placeholder until the count arrives, and re-reads after the viewer
+    comments, since commenting watches the issue.
+  - Every write in a section (a comment, logged time, the estimate) re-reads
+    the issue, so the other sections, Activity and the header agree with it.
+- BR-15a (the Comments tab's count, interaction audit I-4): every comment a
+  reader can see, replies included; a reply under a deleted comment is not
+  shown and not counted. The "N comments" heading still counts threads.
 
 ## Database
 

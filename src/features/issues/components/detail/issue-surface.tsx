@@ -8,17 +8,30 @@ import { createContext, useContext } from "react";
 export type IssueSurface = "page" | "drawer";
 
 const SurfaceContext = createContext<IssueSurface>("page");
+// The project whose page the drawer is open over: its issues can open in the
+// same drawer, another project's can't (the drawer reads by key in one project).
+const DrawerProjectContext = createContext<string | null>(null);
 
 export function IssueSurfaceProvider({
   surface,
+  projectId = null,
   children,
 }: {
   surface: IssueSurface;
+  projectId?: string | null;
   children: React.ReactNode;
 }) {
-  return <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>;
+  return (
+    <SurfaceContext.Provider value={surface}>
+      <DrawerProjectContext.Provider value={projectId}>{children}</DrawerProjectContext.Provider>
+    </SurfaceContext.Provider>
+  );
 }
 
 export function useIssueSurface(): IssueSurface {
   return useContext(SurfaceContext);
+}
+
+export function useDrawerProject(): string | null {
+  return useContext(DrawerProjectContext);
 }

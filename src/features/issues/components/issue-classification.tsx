@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useMemo, useState } from "react";
+import Link from "next/link";
 import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { toast } from "@/shared/lib/toast";
 import { Plus, Tag, Boxes } from "lucide-react";
@@ -10,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import type { LabelDto, LabelListDto } from "@/features/labels/types/label.types";
@@ -36,7 +38,13 @@ const LABEL_PALETTE = [
   "#CA8A04", "#16A34A", "#0891B2", "#4F46E5", "#0D9488",
 ];
 
+/** The project's Issues list filtered to one label or component (audit I-7). */
+function filteredHref(projectId: string, key: "labelIds" | "componentIds", id: string): string {
+  return `/projects/${projectId}/issues?${new URLSearchParams({ [key]: id })}`;
+}
+
 export function IssueClassification({
+  projectId,
   issueId,
   canWrite,
   initialLabels,
@@ -47,6 +55,7 @@ export function IssueClassification({
 }: {
   /** `rows`: two rows of the issue page's Details card (Stitch 11). */
   variant?: "stack" | "rows";
+  projectId: string;
   issueId: string;
   canWrite: boolean;
   initialLabels: LabelDto[];
@@ -149,6 +158,9 @@ export function IssueClassification({
         <LabelChip
           key={label.id}
           label={label}
+          // Inside an editor's trigger button a link would nest; the menu
+          // carries the links there instead.
+          href={rows && canWrite ? null : filteredHref(projectId, "labelIds", label.id)}
           flat={rows}
           drawer={drawer}
           removable={canWrite && !rows}
@@ -168,7 +180,19 @@ export function IssueClassification({
           drawer ? "text-foreground-soft" : "text-foreground",
         )}
       >
-        {components.map((c) => c.name).join(", ")}
+        {canWrite
+          ? components.map((c) => c.name).join(", ")
+          : components.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && ", "}
+                <Link
+                  href={filteredHref(projectId, "componentIds", c.id)}
+                  className="hover:text-primary hover:underline"
+                >
+                  {c.name}
+                </Link>
+              </span>
+            ))}
       </span>
     ) : (
       <span className="flex flex-wrap items-center gap-1.5">
@@ -176,6 +200,7 @@ export function IssueClassification({
           <ComponentChip
             key={component.id}
             component={component}
+            href={filteredHref(projectId, "componentIds", component.id)}
             removable={canWrite}
             onRemove={() => toggleComponent(component.id)}
           />
@@ -256,6 +281,10 @@ export function IssueClassification({
                     </p>
                   )}
                 </div>
+                <ViewIssuesLinks
+                  items={labels}
+                  href={(id) => filteredHref(projectId, "labelIds", id)}
+                />
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -301,12 +330,43 @@ export function IssueClassification({
                     </p>
                   )}
                 </div>
+                <ViewIssuesLinks
+                  items={components}
+                  href={(id) => filteredHref(projectId, "componentIds", id)}
+                />
               </DropdownMenuContent>
             </DropdownMenu>
           )}
         </div>
       </Field>
     </Wrap>
+  );
+}
+
+/** "View issues" under an editor's menu: one link per value on this issue. */
+function ViewIssuesLinks({
+  items,
+  href,
+}: {
+  items: { id: string; name: string }[];
+  href: (id: string) => string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        View issues
+      </p>
+      {items.map((item) => (
+        <DropdownMenuItem key={item.id} asChild className="text-sm">
+          <Link href={href(item.id)}>
+            <span className="flex-1 truncate">{item.name}</span>
+            <span aria-hidden className="text-muted-foreground">→</span>
+          </Link>
+        </DropdownMenuItem>
+      ))}
+    </>
   );
 }
 
@@ -391,6 +451,7 @@ const ValueButton = forwardRef<
 
 function LabelChip({
   label,
+  href,
   flat,
   drawer,
   removable,
@@ -400,25 +461,38 @@ function LabelChip({
   flat: boolean;
   drawer: boolean;
   label: LabelDto;
+  /** Null inside an editor's trigger, where a link can't nest. */
+  href: string | null;
   removable: boolean;
   onRemove: () => void;
 }) {
   if (flat) {
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-soft",
-          drawer ? "rounded" : "rounded-[6px]",
-        )}
+    const className = cn(
+      "inline-flex items-center bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-soft",
+      drawer ? "rounded" : "rounded-[6px]",
+    );
+    return href ? (
+      <Link
+        href={href}
+        title={`Issues labelled ${label.name}`}
+        className={cn(className, "hover:bg-surface-sunken hover:text-foreground")}
       >
         {label.name}
-      </span>
+      </Link>
+    ) : (
+      <span className={className}>{label.name}</span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-      {label.name}
+      {href ? (
+        <Link href={href} title={`Issues labelled ${label.name}`} className="hover:underline">
+          {label.name}
+        </Link>
+      ) : (
+        label.name
+      )}
       {removable && (
         <button
           type="button"
@@ -435,16 +509,20 @@ function LabelChip({
 
 function ComponentChip({
   component,
+  href,
   removable,
   onRemove,
 }: {
   component: ComponentDto;
+  href: string;
   removable: boolean;
   onRemove: () => void;
 }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
-      {component.name}
+      <Link href={href} title={`Issues in ${component.name}`} className="hover:underline">
+        {component.name}
+      </Link>
       {removable && (
         <button
           type="button"

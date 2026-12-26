@@ -103,7 +103,7 @@ export default async function IssueDetailPage(props: {
         issueId={issue.id}
         projectId={params.projectId}
         timeTracking={timeTracking}
-        commentCount={comments.totalCount}
+        commentCount={comments.allCount}
         // Keyed: an element made here and placed among siblings on the client
         // is checked for a key there.
         sections={
@@ -116,6 +116,7 @@ export default async function IssueDetailPage(props: {
                 projectId={params.projectId}
                 epicId={issue.id}
                 items={issue.children}
+                canAdd={issue.canEdit}
               />
             )}
             {/* Offered on every type that CAN parent one, even with none yet:
@@ -179,6 +180,7 @@ export default async function IssueDetailPage(props: {
               <IssueClassification
                 key="classification"
                 variant="rows"
+                projectId={issue.projectId}
                 issueId={issue.id}
                 canWrite={issue.canEdit}
                 initialLabels={issueLabels}

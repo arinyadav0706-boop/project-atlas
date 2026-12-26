@@ -30,8 +30,7 @@ test("story points are set on the issue page and appear on it", async ({ page })
 
   await openIssuePage(page, title);
 
-  // Set through the ⋯ menu's Edit issue (04_issues BR-15); the page itself
-  // doesn't show points (Stitch 11), so the dialog is where to read them back.
+  // Edit issue still sets them, and the dialog reads them back.
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Edit issue" }).click();
   await page.getByRole("dialog").getByLabel(/story points/i).fill("5");
@@ -42,6 +41,18 @@ test("story points are set on the issue page and appear on it", async ({ page })
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Edit issue" }).click();
   await expect(page.getByRole("dialog").getByLabel(/story points/i)).toHaveValue("5", {
+    timeout: 15000,
+  });
+  await page.keyboard.press("Escape");
+
+  // The Details card shows them and sets them in place (audit I-6).
+  const row = page.getByRole("button", { name: "Change story points" });
+  await expect(row).toContainText("5 points");
+  await row.click();
+  await page.getByRole("menuitem", { name: "8 points" }).click();
+  await expect(row).toContainText("8 points", { timeout: 15000 });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Change story points" })).toContainText("8 points", {
     timeout: 15000,
   });
 });

@@ -183,6 +183,56 @@ export const SavedViewRepository = {
     });
   },
 
+  // Names for the ids a filter carries, for its chips (audit I-19). Only
+  // what the caller may see: sprints, issues and components in their
+  // projects, teams and labels in their organization.
+  async filterNames(
+    organizationId: string,
+    projectIds: string[],
+    ids: {
+      sprintIds: string[];
+      teamIds: string[];
+      issueIds: string[];
+      labelIds: string[];
+      componentIds: string[];
+    },
+  ) {
+    const none = Promise.resolve([]);
+    const [sprints, teams, issues, labels, components] = await Promise.all([
+      ids.sprintIds.length
+        ? prisma.sprint.findMany({
+            where: { id: { in: ids.sprintIds }, projectId: { in: projectIds } },
+            select: { id: true, name: true },
+          })
+        : none,
+      ids.teamIds.length
+        ? prisma.team.findMany({
+            where: { id: { in: ids.teamIds }, organizationId },
+            select: { id: true, name: true },
+          })
+        : none,
+      ids.issueIds.length
+        ? prisma.issue.findMany({
+            where: { id: { in: ids.issueIds }, projectId: { in: projectIds } },
+            select: { id: true, key: true, title: true },
+          })
+        : none,
+      ids.labelIds.length
+        ? prisma.label.findMany({
+            where: { id: { in: ids.labelIds }, organizationId },
+            select: { id: true, name: true },
+          })
+        : none,
+      ids.componentIds.length
+        ? prisma.component.findMany({
+            where: { id: { in: ids.componentIds }, projectId: { in: projectIds } },
+            select: { id: true, name: true },
+          })
+        : none,
+    ]);
+    return { sprints, teams, issues, labels, components };
+  },
+
   listViews(organizationId: string, userId: string) {
     return prisma.savedView.findMany({
       where: {

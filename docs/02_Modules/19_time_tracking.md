@@ -48,6 +48,9 @@ report reads this data. Inspired by Jira (Tempo) + ClickUp. Self-contained
   Last-write-wins (not OCC-bound to the issue edit version).
 - **BR-6** Per-issue summary = `{ estimateMinutes, loggedMinutes (Σ non-deleted
   logs), remainingMinutes (estimate − logged, may be negative = over) }`.
+  The cards' "N% of estimate used · M% left" rounds, but never to an end that
+  isn't true (interaction audit I-5): any time logged short of the estimate
+  reads 1–99% used, so "100% used · 0% left" means none is left.
 - **BR-7** All reads/writes are org-scoped (F-1) and audited
   (`WORKLOG_CREATED/UPDATED/DELETED`, `ISSUE_ESTIMATE_SET`).
 

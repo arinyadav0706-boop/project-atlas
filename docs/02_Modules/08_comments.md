@@ -66,6 +66,10 @@ visibility, real-time, AI summaries.
 - **BR-6 (audit + event seam):** create/edit/delete record an audit entry and are the
   single place future notifications/real-time/AI hook in (ADR-0016) — no other write
   path.
+- **BR-6a (permalinks, interaction audit I-13):** a comment's timestamp links to the
+  comment and every comment has "Copy link", for viewers too. A root links to its
+  thread page; a reply, which has no page of its own (ADR-0038 §4), links to its
+  root's thread at `#comment-<id>`. Home's mention items use the same link.
 
 ## Database
 
@@ -86,7 +90,8 @@ covered). See `docs/03_Database/01_Database_Design.md`.
 ## API
 
 - **`GET /api/issues/{issueId}/comments?cursor=&take=&order=`** — keyset-paginated
-  list; `order` is `oldest` (default) or `newest` (BR-2). Returns `CommentDto[]` + `nextCursor` + `canComment`.
+  list; `order` is `oldest` (default) or `newest` (BR-2). Returns `CommentDto[]` + `nextCursor` + `canComment`
+  + `totalCount` (threads) + `allCount` (every visible comment, replies included: the issue's Comments tab, 04_issues BR-15a).
 - **`POST /api/issues/{issueId}/comments`** — create; body `{ body, parentCommentId?, attachmentIds? }` (BR-10).
 - **`PATCH /api/comments/{commentId}`** — edit own; body `{ body, expectedVersion }`.
 - **`DELETE /api/comments/{commentId}`** — delete own (or any, as `LEAD`).

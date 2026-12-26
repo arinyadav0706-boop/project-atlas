@@ -211,7 +211,14 @@ export const IssueRepository = {
   listChildren(epicId: string) {
     return prisma.issue.findMany({
       where: { epicId, deletedAt: null },
-      select: { id: true, key: true, title: true, type: true, status: true },
+      select: {
+        id: true,
+        key: true,
+        title: true,
+        type: true,
+        status: true,
+        workflowStatus: { select: { name: true, color: true } },
+      },
       orderBy: [{ rank: "asc" }, { id: "asc" }],
     });
   },

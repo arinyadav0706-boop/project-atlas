@@ -19,7 +19,10 @@ import {
   PriorityValue,
   SprintItems,
   StatusItems,
+  StoryPointItems,
   canHaveEpic,
+  canHavePoints,
+  pointsLabel,
   canPlanSprint,
   useIssueWrites,
   type DetailMember,
@@ -123,6 +126,29 @@ export function IssueDetailsCard({
           <PriorityItems issue={issue} onPick={patch} />
         </Picker>
       </DetailRow>
+
+      {/* Points drive velocity and the sprint's scope, so they are shown and
+          set here like any other field (audit I-6), not only in Edit issue. */}
+      {canHavePoints(issue) && (
+        <DetailRow label="Story points">
+          <Picker
+            label="Story points"
+            enabled={canEdit}
+            busy={locked}
+            value={
+              issue.storyPoints !== null ? (
+                <span className={cn(DETAIL_VALUE, "tabular-nums")}>
+                  {pointsLabel(issue.storyPoints)}
+                </span>
+              ) : (
+                <span className="text-[13px] text-muted-foreground">None</span>
+              )
+            }
+          >
+            <StoryPointItems issue={issue} onPick={patch} />
+          </Picker>
+        </DetailRow>
+      )}
 
       <DetailRow label="Sprint">
         <Picker

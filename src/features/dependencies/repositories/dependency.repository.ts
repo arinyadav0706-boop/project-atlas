@@ -12,6 +12,7 @@ const endpointSelect = {
   title: true,
   type: true,
   status: true,
+  workflowStatus: { select: { name: true, color: true } },
   priority: true,
   projectId: true,
   deletedAt: true,

@@ -117,6 +117,8 @@ export interface IssueChildDto {
   title: string;
   type: IssueTypeDto;
   status: IssueStatusDto;
+  /** The project's own status, for the pill (audit I-10); the category counts done. */
+  workflowStatus: { name: string; color: string };
 }
 
 /** The parent breadcrumb on a subtask's detail (ADR-0045 §3). */
