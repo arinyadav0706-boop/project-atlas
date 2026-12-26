@@ -16,6 +16,11 @@ describe("navItems", () => {
     expect(labels(isOrgAdmin, managesTeam)).toEqual(expected);
   });
 
+  it("offers Workload to a project lead who manages no team (21_workload BR-17)", () => {
+    const items = navItems({ isOrgAdmin: false, managesTeam: false, hasWorkloadScope: true });
+    expect(items.map((item) => item.label)).toEqual([...EVERYONE, "Workload"]);
+  });
+
   it("offers no Approvals link while it has no page (TS-9)", () => {
     expect(labels(true, true)).not.toContain("Approvals");
   });

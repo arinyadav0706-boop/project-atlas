@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { PillMenu } from "@/shared/components/ui/pill-menu";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -12,12 +13,15 @@ import { PersonFocusList } from "@/features/workload/components/person-focus-lis
 import { ProjectBalanceCard } from "@/features/workload/components/project-balance-card";
 import { CARD } from "@/features/workload/components/status-meta";
 import { TeamMixCard } from "@/features/workload/components/team-mix-card";
-import { TeamPicker } from "@/features/workload/components/team-picker";
+import { ScopePicker } from "@/features/workload/components/team-picker";
 import {
   EstimateCoverageBanner,
+  UnassignedNotice,
   WorkloadSummary,
 } from "@/features/workload/components/workload-summary";
-import type { WorkloadDto } from "@/features/workload/types/workload.types";
+import { hasRoom as hasRoomRows } from "@/features/workload/lib/focus-lists";
+import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/workload-query";
+import type { WorkloadDto, WorkloadSelection } from "@/features/workload/types/workload.types";
 
 // Two questions, two views of one service call: the list answers "who is
 // overloaded", the grid answers "when" (ADR-0035). The list stays the default.
@@ -26,6 +30,13 @@ type ViewMode = "list" | "grid";
 const MODES: { value: ViewMode; label: string }[] = [
   { value: "list", label: "By person" },
   { value: "grid", label: "By week" },
+];
+
+// The Active sprints filter (BR-18). "all" is the absence of the filter.
+type WorkFilter = "all" | "active";
+const WORK_FILTERS: { value: WorkFilter; label: string }[] = [
+  { value: "all", label: "All open work" },
+  { value: "active", label: "Active sprints" },
 ];
 
 function Notice({ icon, title, body }: { icon: "group" | "speed"; title: string; body: string }) {
@@ -45,24 +56,30 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<ViewMode>("list");
 
-  const selectTeam = useCallback(async (teamId: string) => {
+  const load = useCallback(async (selection: WorkloadSelection) => {
     setLoading(true);
     try {
-      setData(await apiRequest<WorkloadDto>(`/api/workload?teamId=${teamId}`));
+      setData(await apiRequest<WorkloadDto>(withWorkloadQuery("/api/workload", workloadQuery(selection))));
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // The team is client state here but a route parameter on the detail routes,
-  // so every link out carries it — otherwise "View all people" on Mobile
-  // Squad would land on whichever team the server picks by default.
-  const teamQuery = data.selectedTeamId ? `?teamId=${data.selectedTeamId}` : "";
-  const peopleHref = `/workload/people${teamQuery}`;
-  const personHref = (userId: string) =>
-    `/workload/people${teamQuery}${teamQuery ? "&" : "?"}person=${userId}`;
+  // The scope is client state here but a route parameter on the detail
+  // routes, so every link out carries it — otherwise "View all people" on
+  // Mobile Squad would land on whichever team the server picks by default.
+  const query = workloadQuery({
+    teamId: data.selectedTeamId,
+    projectId: data.selectedProjectId,
+    sprint: data.sprint,
+  });
+  const peopleHref = withWorkloadQuery("/workload/people", query);
+  const personHref = (userId: string) => withWorkloadQuery("/workload/people", query, { person: userId });
+  const sprintOn = data.sprint === "active";
+  const projectScope = data.selectedProjectId !== null;
+  const sprint = sprintOn ? ("active" as const) : undefined;
 
-  const hasTeams = data.teams.length > 0;
+  const hasTeams = data.teams.length > 0 || data.ledProjects.length > 0;
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -75,14 +92,36 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
             Workload
           </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Unfinished work queued against each person, across every project.
+            {/* A lead sees their project's share only (BR-17); saying so keeps
+                "has room here" from reading as "has room". */}
+            {projectScope
+              ? "Open work in this project only; their total across projects may be higher."
+              : "Unfinished work queued against each person, across every project."}
           </p>
         </div>
       </div>
       {hasTeams && (
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
-          <TeamPicker teams={data.teams} value={data.selectedTeamId} onChange={selectTeam} />
+          <ScopePicker
+            teams={data.teams}
+            ledProjects={data.ledProjects}
+            teamId={data.selectedTeamId}
+            projectId={data.selectedProjectId}
+            onChange={(scope) => load({ ...scope, sprint })}
+          />
+          <PillMenu
+            label="Work"
+            value={sprintOn ? "active" : "all"}
+            options={WORK_FILTERS}
+            onChange={(v) =>
+              load({
+                teamId: data.selectedTeamId ?? undefined,
+                projectId: data.selectedProjectId ?? undefined,
+                sprint: v === "active" ? "active" : undefined,
+              })
+            }
+          />
           <SegmentedControl label="View" value={mode} options={MODES} onChange={setMode} look="pill" />
         </div>
       )}
@@ -95,8 +134,8 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
         {header}
         <Notice
           icon="speed"
-          title="You don't manage a team yet"
-          body="An admin can assign you as a team manager, and this page will show that team's load."
+          title="You don't manage a team or lead a project yet"
+          body="An admin can make you a team's manager or a project's lead, and this page will show that load."
         />
       </div>
     );
@@ -104,19 +143,30 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
 
   const { rows, totals } = data;
   const overloaded = rows.filter((r) => r.status === "OVERLOADED");
-  const hasRoom = rows.filter((r) => r.status === "LIGHT");
+  const hasRoom = hasRoomRows(rows);
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 tabular-nums">
       {header}
       <WorkloadSummary totals={totals} />
-      <EstimateCoverageBanner totals={totals} teamId={data.selectedTeamId} />
+      <EstimateCoverageBanner
+        totals={totals}
+        teamId={data.selectedTeamId}
+        projectId={data.selectedProjectId}
+        sprintFilter={sprintOn}
+        sprintId={data.unestimatedSprintId}
+      />
+      <UnassignedNotice unassigned={data.unassigned} sprintFilter={sprintOn} />
 
       {rows.length === 0 ? (
         <Notice
           icon="group"
-          title="This team has no members yet"
-          body="Add people to the team in Admin → Teams and their load will appear here."
+          title={projectScope ? "This project has no members yet" : "This team has no members yet"}
+          body={
+            projectScope
+              ? "Add people in the project's settings and their load will appear here."
+              : "Add people to the team in Admin → Teams and their load will appear here."
+          }
         />
       ) : mode === "grid" ? (
         <WorkloadGrid grid={data.grid} workingWeek={data.workingWeek} />
@@ -132,11 +182,14 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
           </div>
           <div className="flex flex-col gap-4">
             <CapacityCard rows={rows} personHref={personHref} />
-            <ProjectBalanceCard
-              projects={data.projects}
-              teamId={data.selectedTeamId}
-              viewAllHref={`/workload/projects${teamQuery}`}
-            />
+            {/* One project would be one bar: a lead's view has no balance to show. */}
+            {!projectScope && (
+              <ProjectBalanceCard
+                projects={data.projects}
+                teamId={data.selectedTeamId}
+                viewAllHref={withWorkloadQuery("/workload/projects", query)}
+              />
+            )}
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               <PersonFocusList
                 status="OVERLOADED"
@@ -148,7 +201,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
               <PersonFocusList
                 status="LIGHT"
                 rows={hasRoom}
-                emptyText="Nobody has spare capacity right now."
+                emptyText="Everyone has at least half a week queued."
                 personHref={personHref}
                 viewAllHref={peopleHref}
               />
@@ -159,6 +212,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
 
       {rows.length > 0 && (
         <p className="mt-1 text-[12px] text-muted-foreground">
+          {sprintOn && "Counting only work in active sprints. "}
           Based on a {data.workingWeek.label}. Two weeks queued counts as overloaded. An admin can
           change it in Admin → Organization.
         </p>

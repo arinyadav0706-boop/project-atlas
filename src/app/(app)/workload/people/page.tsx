@@ -6,7 +6,9 @@ import { getActor } from "@/features/authentication/services/actor.service";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { WorkloadService } from "@/features/workload/services/workload.service";
 import { PeopleSection } from "@/features/workload/components/people-section";
-import { teamLabel } from "@/features/workload/lib/team-label";
+import { scopeLabel } from "@/features/workload/lib/team-label";
+import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/workload-query";
+import { workloadQueryFromSearchParams } from "@/features/workload/validation/workload.schemas";
 
 // Everyone on the team, with the per-person drill-in (BR-11).
 //
@@ -17,25 +19,33 @@ import { teamLabel } from "@/features/workload/lib/team-label";
 export default async function WorkloadPeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ teamId?: string; person?: string }>;
+  searchParams: Promise<{ teamId?: string; projectId?: string; sprint?: string; person?: string }>;
 }) {
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const { teamId, person } = await searchParams;
+  const params = await searchParams;
+  const { person } = params;
   // An unscoped or cross-org teamId throws NotFoundError in the service; this
   // turns it into a 404 rather than a 500 (BR-9).
-  const data = await loadPageData(() => WorkloadService.getWorkload(actor, teamId));
+  const data = await loadPageData(() =>
+    WorkloadService.getWorkload(actor, workloadQueryFromSearchParams(params)),
+  );
 
-  const team = data.teams.find((t) => t.id === data.selectedTeamId);
-  const backHref = `/workload${data.selectedTeamId ? `?teamId=${data.selectedTeamId}` : ""}`;
+  const query = workloadQuery({
+    teamId: data.selectedTeamId,
+    projectId: data.selectedProjectId,
+    sprint: data.sprint,
+  });
 
   return (
     <PeopleSection
       rows={data.rows}
       focusUserId={person}
-      teamName={team ? teamLabel(team) : undefined}
-      backHref={backHref}
+      teamName={scopeLabel(data)}
+      backHref={withWorkloadQuery("/workload", query)}
+      projectId={data.selectedProjectId}
+      sprint={data.sprint}
     />
   );
 }

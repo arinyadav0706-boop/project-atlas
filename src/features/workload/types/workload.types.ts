@@ -5,11 +5,33 @@ import type { IssuePriorityDto, IssueStatusDto } from "@/features/issues/types/i
 
 export type WorkloadStatus = "IDLE" | "LIGHT" | "BALANCED" | "OVERLOADED";
 
-// A team the caller may inspect (BR-8).
+// A team the caller may inspect (BR-8). `memberCount` counts active
+// accounts only, as the page does (BR-12).
 export interface WorkloadTeamDto {
   id: string;
   name: string;
   memberCount: number;
+}
+
+// A project the caller leads, a scope of its own (BR-17). `memberCount` is
+// its active LEAD/MEMBER members.
+export interface WorkloadLedProjectDto {
+  id: string;
+  key: string;
+  name: string;
+  memberCount: number;
+}
+
+// The Active sprints filter (BR-18). One value today; a string so the query
+// key reads as what it means.
+export type WorkloadSprintFilter = "active";
+
+// Which scope and filter a request asks for. `teamId` and `projectId` are
+// mutually exclusive (the route schema refuses both).
+export interface WorkloadSelection {
+  teamId?: string;
+  projectId?: string;
+  sprint?: WorkloadSprintFilter;
 }
 
 // One person's load across every project (BR-1..BR-6).
@@ -21,6 +43,10 @@ export interface WorkloadRowDto {
   openIssues: number;
   // Open issues carrying no estimate: counted, never guessed (BR-4).
   unestimated: number;
+  // Story points on their open issues; null counts 0 (BR-20).
+  points: number;
+  // Both over open ESTIMATED issues only, so they compare like for like
+  // (BR-20). Not `remaining + logged`: an overrun adds 0 to remaining.
   estimatedMinutes: number;
   loggedMinutes: number;
   remainingMinutes: number;
@@ -47,6 +73,9 @@ export interface WorkloadProjectDto {
   projectId: string;
   key: string;
   name: string;
+  // Under the Active sprints filter, the sprint this project's counted work
+  // sits in, so its link opens what it counts (BR-16a). Otherwise null.
+  sprintId: string | null;
   openIssues: number;
   unestimated: number;
   remainingMinutes: number;
@@ -62,6 +91,7 @@ export interface WorkloadTotalsDto {
   people: number;
   openIssues: number;
   unestimated: number;
+  points: number;
   remainingMinutes: number;
   overloaded: number;
   idle: number;
@@ -98,8 +128,12 @@ export interface WorkloadWeekDto {
 export interface WorkloadGridCellDto {
   minutes: number;
   // Share of that person's weekly capacity. The cell prints hours and colours
-  // by this, so magnitude and pressure are both readable (ADR-0035 §4).
-  percentOfCapacity: number;
+  // by this, so magnitude and pressure are both readable (ADR-0035 §4). Null
+  // when the column has no capacity at all — no working day left (BR-13a).
+  percentOfCapacity: number | null;
+  // `minutes > capacity`, decided here rather than from a rounded percentage,
+  // so 8 h against a weekend's 0 h is flagged (BR-13a).
+  overCapacity: boolean;
   // Some of this effort was placed from SPRINT dates, not the issue's own —
   // rendered as Jira's "S" so an inferred number is visibly inferred (§5).
   inferred: boolean;
@@ -130,9 +164,26 @@ export interface WorkloadGridDto {
   weeklyCapacityMinutes: number;
 }
 
+// Open work nobody is assigned (BR-19): in no row, so stated on its own.
+// `projectIds` are the projects it was counted in — what the link must carry.
+export interface WorkloadUnassignedDto {
+  openIssues: number;
+  projectIds: string[];
+  // The one sprint it sits in under the Active sprints filter, else null.
+  sprintId: string | null;
+}
+
 export interface WorkloadDto {
   teams: WorkloadTeamDto[];
+  ledProjects: WorkloadLedProjectDto[];
+  // At most one of these is set: the scope the figures are for.
   selectedTeamId: string | null;
+  selectedProjectId: string | null;
+  sprint: WorkloadSprintFilter | null;
+  // Under the filter, the one sprint the counted unestimated work sits in, if
+  // exactly one — so "View unestimated" opens what the banner counts (BR-18).
+  unestimatedSprintId: string | null;
+  unassigned: WorkloadUnassignedDto;
   rows: WorkloadRowDto[];
   grid: WorkloadGridDto;
   // Most remaining effort first (BR-16).
@@ -169,6 +220,6 @@ export interface PersonalWorkloadDto {
   workingWeek: WorkingWeekDto;
   /** More open issues than the read covers; the totals are a floor. */
   truncated: boolean;
-  /** The caller may open the team Workload page (manages a team, or admin). */
+  /** The caller may open the Workload page (manages a team, leads a project, or admin). */
   canViewTeam: boolean;
 }

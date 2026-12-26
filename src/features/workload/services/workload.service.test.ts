@@ -11,6 +11,13 @@ vi.mock("@/features/workload/repositories/workload.repository", () => ({
     loggedByIssue: vi.fn(),
     openIssuesForUserDetailed: vi.fn(),
     openEstimatesForUser: vi.fn(),
+    ledProjects: vi.fn(),
+    leadsAnyProject: vi.fn(),
+    projectMembers: vi.fn(),
+    activeUsersByIds: vi.fn(),
+    personInProject: vi.fn(),
+    openAssignedIssuesInProject: vi.fn(),
+    unassignedBySprint: vi.fn(),
   },
 }));
 // The real people-visibility rule runs (ADR-0096); only its reads are faked.
@@ -62,6 +69,9 @@ beforeEach(() => {
   managesTeams("t1");
   vis.memberIdsOfTeams.mockResolvedValue([] as never);
   vis.userInOrg.mockResolvedValue({ id: "u1" } as never);
+  repo.ledProjects.mockResolvedValue([] as never);
+  repo.leadsAnyProject.mockResolvedValue(null as never);
+  repo.unassignedBySprint.mockResolvedValue([] as never);
 });
 
 describe("scope (BR-8)", () => {
@@ -87,7 +97,7 @@ describe("scope (BR-8)", () => {
   });
 
   it("404s a team outside the caller's scope (BR-9)", async () => {
-    await expect(WorkloadService.getWorkload(manager, "other-team")).rejects.toBeInstanceOf(
+    await expect(WorkloadService.getWorkload(manager, { teamId: "other-team" })).rejects.toBeInstanceOf(
       NotFoundError,
     );
   });
@@ -106,7 +116,7 @@ describe("scope (BR-8)", () => {
       team("t1", "Core Services", 1),
       team("t2", "Mobile Squad", 17),
     ] as never);
-    const res = await WorkloadService.getWorkload(manager, "t1");
+    const res = await WorkloadService.getWorkload(manager, { teamId: "t1" });
     expect(res.selectedTeamId).toBe("t1");
   });
 });
@@ -419,7 +429,7 @@ describe("time-phased grid (BR-13, ADR-0035)", () => {
   });
 
   const gridRow = async () => {
-    const res = await WorkloadService.getWorkload(manager, undefined, NOW);
+    const res = await WorkloadService.getWorkload(manager, {}, NOW);
     return { grid: res.grid, row: res.grid.rows.find((r) => r.userId === "u1")!, res };
   };
 
@@ -598,14 +608,14 @@ describe("time-phased grid (BR-13, ADR-0035)", () => {
       issue({ id: "i2", assigneeId: "u2", estimateMinutes: 6000 }),
     ] as never);
 
-    const res = await WorkloadService.getWorkload(manager, undefined, NOW);
+    const res = await WorkloadService.getWorkload(manager, {}, NOW);
     expect(res.grid.rows.map((r) => r.userId)).toEqual(res.rows.map((r) => r.userId));
     expect(res.grid.rows.map((r) => r.userId)).toEqual(["u2", "u1"]);
   });
 
   it("still returns week columns for a team with no members", async () => {
     repo.teamMembers.mockResolvedValue([] as never);
-    const res = await WorkloadService.getWorkload(manager, undefined, NOW);
+    const res = await WorkloadService.getWorkload(manager, {}, NOW);
     expect(res.grid.weeks).toHaveLength(4);
     expect(res.grid.rows).toEqual([]);
   });
@@ -642,5 +652,301 @@ describe("getMyQueue (Home, 02_home.md BR-17)", () => {
     expect(repo.loggedByIssue).not.toHaveBeenCalled();
     // A manager can open the team page; Home links to it.
     expect(q.canViewTeam).toBe(true);
+  });
+});
+
+// ── Audit fixes, 2026-12-27 (21_workload v3.1) ──────────────────────────────
+
+describe("bands from unrounded weeks (BR-6)", () => {
+  beforeEach(() => {
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana")] as never);
+  });
+
+  it("is Overloaded just past two weeks, though the figure rounds to 2.0", async () => {
+    // 81h of a 40h week is 2.025 weeks: shown as 2.0, but over the line.
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 81 * 60, project: ALPHA },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    expect(res.rows[0]!.weeksOfWork).toBe(2);
+    expect(res.rows[0]!.status).toBe("OVERLOADED");
+  });
+
+  it("is still Balanced at exactly two weeks", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 80 * 60, project: ALPHA },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    expect(res.rows[0]!.status).toBe("BALANCED");
+  });
+
+  it("is Light just under half a week, though the figure rounds to 0.5", async () => {
+    // 19h is 0.475 weeks: shown as 0.5, still under the line.
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 19 * 60, project: ALPHA },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    expect(res.rows[0]!.weeksOfWork).toBe(0.5);
+    expect(res.rows[0]!.status).toBe("LIGHT");
+  });
+});
+
+describe("estimated vs logged, and points (BR-20)", () => {
+  beforeEach(() => {
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana"), user("u2", "Bo")] as never);
+  });
+
+  it("leaves time logged on an unestimated issue out of logged", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 600, storyPoints: 5, project: ALPHA },
+      { id: "i2", assigneeId: "u1", estimateMinutes: null, storyPoints: 3, project: ALPHA },
+      { id: "i3", assigneeId: "u2", estimateMinutes: 60, storyPoints: null, project: BETA },
+    ] as never);
+    repo.loggedByIssue.mockResolvedValue([
+      { issueId: "i1", _sum: { minutes: 120 } },
+      { issueId: "i2", _sum: { minutes: 300 } },
+    ] as never);
+
+    const res = await WorkloadService.getWorkload(manager);
+    const ana = res.rows.find((r) => r.userId === "u1")!;
+    expect(ana.estimatedMinutes).toBe(600);
+    expect(ana.loggedMinutes).toBe(120);
+    expect(ana.points).toBe(8);
+    expect(res.rows.find((r) => r.userId === "u2")!.points).toBe(0);
+    expect(res.totals.points).toBe(8);
+  });
+
+  it("counts an overrun's whole log, though it adds nothing to remaining", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 60, project: ALPHA },
+    ] as never);
+    repo.loggedByIssue.mockResolvedValue([{ issueId: "i1", _sum: { minutes: 90 } }] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    const ana = res.rows.find((r) => r.userId === "u1")!;
+    expect(ana).toMatchObject({ estimatedMinutes: 60, loggedMinutes: 90, remainingMinutes: 0 });
+  });
+});
+
+describe("over capacity is decided on minutes (BR-13a)", () => {
+  // A Saturday at a five-day company: no working day is left this week.
+  const SATURDAY = new Date("2026-08-08T09:00:00.000Z");
+
+  beforeEach(() => {
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana")] as never);
+  });
+
+  it("flags 8h due today against a weekend's zero capacity, with no percentage", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      {
+        id: "i1",
+        assigneeId: "u1",
+        estimateMinutes: 480,
+        dueDate: new Date("2026-08-08T00:00:00.000Z"),
+        sprint: null,
+        project: ALPHA,
+      },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager, {}, SATURDAY);
+    expect(res.grid.weeks[0]!.capacityMinutes).toBe(0);
+    const cell = res.grid.rows[0]!.weeks[0]!;
+    expect(cell.minutes).toBe(480);
+    expect(cell.percentOfCapacity).toBeNull();
+    expect(cell.overCapacity).toBe(true);
+  });
+
+  it("flags a cell one minute over, though its percentage rounds to 100", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      {
+        id: "i1",
+        assigneeId: "u1",
+        estimateMinutes: 2401,
+        dueDate: new Date("2026-07-01T00:00:00.000Z"),
+        sprint: null,
+        project: ALPHA,
+      },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager, {}, SATURDAY);
+    const overdue = res.grid.rows[0]!.overdue;
+    expect(overdue.percentOfCapacity).toBe(100);
+    expect(overdue.overCapacity).toBe(true);
+  });
+
+  it("does not flag an empty cell", async () => {
+    const res = await WorkloadService.getWorkload(manager, {}, SATURDAY);
+    expect(res.grid.rows[0]!.weeks.every((c) => !c.overCapacity)).toBe(true);
+  });
+});
+
+describe("Active sprints filter (BR-18)", () => {
+  beforeEach(() => {
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana")] as never);
+  });
+
+  it("asks the repository for active-sprint work only, and echoes the filter", async () => {
+    const res = await WorkloadService.getWorkload(manager, { sprint: "active" });
+    expect(repo.openIssuesForUsers).toHaveBeenCalledWith(["u1"], "org-1", { activeSprintOnly: true });
+    expect(res.sprint).toBe("active");
+  });
+
+  it("reads all open work without it", async () => {
+    const res = await WorkloadService.getWorkload(manager);
+    expect(repo.openIssuesForUsers).toHaveBeenCalledWith(["u1"], "org-1", { activeSprintOnly: false });
+    expect(res.sprint).toBeNull();
+  });
+
+  it("names the one sprint the unestimated work sits in, and each project's sprint", async () => {
+    const S1 = { id: "s1", startDate: null, endDate: null };
+    const S2 = { id: "s2", startDate: null, endDate: null };
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: null, sprint: S1, project: ALPHA },
+      { id: "i2", assigneeId: "u1", estimateMinutes: 60, sprint: S2, project: BETA },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager, { sprint: "active" });
+    expect(res.unestimatedSprintId).toBe("s1");
+    expect(res.projects.find((p) => p.projectId === "p1")!.sprintId).toBe("s1");
+    expect(res.projects.find((p) => p.projectId === "p2")!.sprintId).toBe("s2");
+  });
+
+  it("names no sprint when the unestimated work spans several", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: null, sprint: { id: "s1" }, project: ALPHA },
+      { id: "i2", assigneeId: "u1", estimateMinutes: null, sprint: { id: "s2" }, project: BETA },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager, { sprint: "active" });
+    expect(res.unestimatedSprintId).toBeNull();
+  });
+
+  it("names no sprint at all without the filter", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: null, sprint: { id: "s1" }, project: ALPHA },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    expect(res.unestimatedSprintId).toBeNull();
+    expect(res.projects[0]!.sprintId).toBeNull();
+  });
+});
+
+describe("unassigned work (BR-19)", () => {
+  beforeEach(() => {
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana")] as never);
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 600, project: ALPHA },
+      { id: "i2", assigneeId: "u1", estimateMinutes: 60, project: BETA },
+    ] as never);
+  });
+
+  it("counts it in the projects the team has open work in, most remaining first", async () => {
+    repo.unassignedBySprint.mockResolvedValue([
+      { sprintId: null, _count: { _all: 3 } },
+      { sprintId: "s1", _count: { _all: 2 } },
+    ] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    expect(repo.unassignedBySprint).toHaveBeenCalledWith(["p1", "p2"], "org-1", false);
+    expect(res.unassigned).toEqual({ openIssues: 5, projectIds: ["p1", "p2"], sprintId: null });
+  });
+
+  it("names the one sprint it sits in under the Active sprints filter", async () => {
+    repo.unassignedBySprint.mockResolvedValue([{ sprintId: "s1", _count: { _all: 2 } }] as never);
+    const res = await WorkloadService.getWorkload(manager, { sprint: "active" });
+    expect(repo.unassignedBySprint).toHaveBeenCalledWith(["p1", "p2"], "org-1", true);
+    expect(res.unassigned.sprintId).toBe("s1");
+  });
+
+  it("reads nothing when the team has no open work anywhere", async () => {
+    repo.openIssuesForUsers.mockResolvedValue([] as never);
+    const res = await WorkloadService.getWorkload(manager);
+    expect(repo.unassignedBySprint).not.toHaveBeenCalled();
+    expect(res.unassigned.openIssues).toBe(0);
+  });
+});
+
+describe("a project lead's view (BR-17)", () => {
+  const lead: Actor = { userId: "lead-1", orgRole: "MEMBER", organizationId: "org-1" };
+  const led = (id: string, name: string, members = 2) =>
+    ({ id, key: name.slice(0, 3).toUpperCase(), name, _count: { members } }) as never;
+
+  beforeEach(() => {
+    managesTeams();
+    repo.ledProjects.mockResolvedValue([led("p1", "Alpha", 2), led("p2", "Beta", 5)] as never);
+    repo.projectMembers.mockResolvedValue([user("u1", "Ana"), user("lead-1", "Lee")] as never);
+    repo.openAssignedIssuesInProject.mockResolvedValue([] as never);
+    repo.activeUsersByIds.mockResolvedValue([] as never);
+  });
+
+  it("lists the projects they lead, and opens on the largest when they manage no team", async () => {
+    const res = await WorkloadService.getWorkload(lead);
+    expect(res.teams).toEqual([]);
+    expect(res.ledProjects.map((p) => [p.id, p.memberCount])).toEqual([
+      ["p1", 2],
+      ["p2", 5],
+    ]);
+    expect(res.selectedProjectId).toBe("p2");
+    expect(res.selectedTeamId).toBeNull();
+    expect(repo.openAssignedIssuesInProject).toHaveBeenCalledWith("p2", "org-1", false);
+  });
+
+  it("counts that project's work only, and includes a non-member still assigned there", async () => {
+    repo.openAssignedIssuesInProject.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 600, project: ALPHA },
+      { id: "i2", assigneeId: "gone", estimateMinutes: 60, project: ALPHA },
+    ] as never);
+    repo.activeUsersByIds.mockResolvedValue([
+      { id: "gone", name: "Gus", email: "g@x.com", avatarUrl: null },
+    ] as never);
+    const res = await WorkloadService.getWorkload(lead, { projectId: "p1" });
+    expect(repo.openIssuesForUsers).not.toHaveBeenCalled();
+    expect(repo.activeUsersByIds).toHaveBeenCalledWith(["gone"], "org-1");
+    expect(res.rows.map((r) => r.userId).sort()).toEqual(["gone", "lead-1", "u1"]);
+    expect(res.totals.remainingMinutes).toBe(660);
+    expect(repo.unassignedBySprint).toHaveBeenCalledWith(["p1"], "org-1", false);
+  });
+
+  it("404s a project they do not lead", async () => {
+    await expect(WorkloadService.getWorkload(lead, { projectId: "p9" })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("still opens on a team for someone who manages one and leads a project", async () => {
+    vis.hierarchyRows.mockResolvedValue([
+      { id: "t1", name: "Payments", parentTeamId: null, managerId: "lead-1" },
+    ] as never);
+    const res = await WorkloadService.getWorkload(lead);
+    expect(res.selectedTeamId).toBe("t1");
+    expect(res.ledProjects).toHaveLength(2);
+  });
+
+  it("drills into a person in the project, narrowed to it", async () => {
+    repo.personInProject.mockResolvedValue(true);
+    repo.openEstimatesForUser.mockResolvedValue([] as never);
+    await WorkloadService.getUserIssues(lead, "u1", { projectId: "p1", sprint: "active" });
+    expect(repo.personInProject).toHaveBeenCalledWith("u1", "p1", "org-1");
+    expect(repo.openEstimatesForUser).toHaveBeenCalledWith("u1", "org-1", expect.any(Number), {
+      projectId: "p1",
+      activeSprintOnly: true,
+    });
+    // Granted by the project, not the people rule: not a management read.
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("404s a drill-in for someone outside the project", async () => {
+    repo.personInProject.mockResolvedValue(false);
+    await expect(
+      WorkloadService.getUserIssues(lead, "stranger", { projectId: "p1" }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("404s a drill-in through a project they do not lead", async () => {
+    await expect(
+      WorkloadService.getUserIssues(lead, "u1", { projectId: "p9" }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.personInProject).not.toHaveBeenCalled();
+  });
+
+  it("lets Home and the sidebar link a lead to the page", async () => {
+    repo.leadsAnyProject.mockResolvedValue({ id: "pm-1" } as never);
+    repo.openEstimatesForUser.mockResolvedValue([] as never);
+    expect(await WorkloadService.hasScope(lead)).toBe(true);
+    expect((await WorkloadService.getMyQueue(lead)).canViewTeam).toBe(true);
   });
 });

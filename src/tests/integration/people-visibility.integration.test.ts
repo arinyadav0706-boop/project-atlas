@@ -85,7 +85,7 @@ describe("the My team link counts what Workload counts (BR-2a, ADR-0096 §3)", (
 
     // My team's link: /issues?assigneeId=<rep>&openOnly=true.
     const list = await SavedViewService.queryIssues(mgr, { assigneeId: s.rep.id, openOnly: true });
-    const workload = await WorkloadService.getWorkload(mgr, s.squad.id);
+    const workload = await WorkloadService.getWorkload(mgr, { teamId: s.squad.id });
     const row = workload.rows.find((r) => r.userId === s.rep.id);
     expect(row?.openIssues).toBe(3);
     expect(list.totalCount).toBe(3);

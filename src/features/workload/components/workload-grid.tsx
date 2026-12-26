@@ -62,13 +62,16 @@ function Cell({
   basis?: string;
 }) {
   if (cell.minutes === 0) return <Dash label={label} />;
-  const over = cell.percentOfCapacity > 100;
+  // The server decides "over" on minutes (BR-13a), so 8 h against a weekend's
+  // zero capacity is flagged even though it has no percentage to compare.
+  const over = cell.overCapacity;
+  const percent = formatCapacityPercent(cell.minutes, cell.percentOfCapacity, over);
   return (
     <td className="p-1.5">
       <div
         className={cn(
           "relative flex h-11 flex-col items-center justify-center rounded-[10px]",
-          ramp(cell.percentOfCapacity),
+          ramp(cell.percentOfCapacity ?? 101),
           // The outline carries "over capacity" for a reader who can't
           // separate the hues; the red figures say it again in words.
           over && "border-2 border-[#E8706E]",
@@ -76,7 +79,7 @@ function Cell({
       >
         <span className="sr-only">
           {label}: {formatDuration(cell.minutes)},{" "}
-          {formatCapacityPercent(cell.minutes, cell.percentOfCapacity)} {basis}
+          {cell.percentOfCapacity === null ? "no working days left" : `${percent} ${basis}`}
           {cell.inferred ? ", placed from sprint dates" : ""}
           {over ? ", over capacity" : ""}
         </span>
@@ -93,7 +96,7 @@ function Cell({
           aria-hidden
           className={cn("text-[11px]", over ? "font-semibold text-danger-ink" : "text-foreground-soft")}
         >
-          {formatCapacityPercent(cell.minutes, cell.percentOfCapacity)}
+          {percent}
         </span>
       </div>
     </td>
@@ -129,7 +132,7 @@ export function WorkloadGrid({
         <div className="flex flex-wrap items-center gap-4 text-[12px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="size-3 rounded border-2 border-[#E8706E] bg-[color-mix(in_srgb,#E8706E_8%,transparent)]" />
-            over 100% of a {formatDuration(workingWeek.weeklyMinutes)} week
+            over capacity ({formatDuration(workingWeek.weeklyMinutes)} a week, or the days left)
           </span>
           {grid.hasInferred && (
             <span className="flex items-center gap-1.5">

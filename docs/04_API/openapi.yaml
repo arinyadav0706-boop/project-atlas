@@ -32,6 +32,7 @@ tags:
   - name: dashboard
   - name: dashboards
   - name: timesheets
+  - name: workload
   - name: developer
 
 paths:
@@ -3742,6 +3743,56 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TimesheetApprovalQueue" }
 
+  /workload:
+    get:
+      tags: [workload]
+      summary: Who is overloaded and who has room — one scope's open work against capacity (21_workload, ADR-0034, ADR-0035)
+      description: >
+        Scope is resolved in the service (BR-8): teams the caller manages and
+        their descendants (every team for MANAGE_TEAMS holders), and active
+        projects the caller leads (BR-17). Open means not Done, not deleted,
+        in a live project that is not archived (BR-2). A team or project
+        outside the caller's scope, or another organization's, is 404. With
+        neither id, the largest team in scope by active members, else the
+        largest led project (BR-12). A caller with no scope gets 200 with empty
+        `teams` and `ledProjects`.
+      parameters:
+        - { name: teamId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "A project the caller leads (BR-17). Not with teamId (422)." }
+        - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] }, description: "Only open issues in an ACTIVE sprint (BR-18)." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workload" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /workload/users/{userId}:
+    get:
+      tags: [workload]
+      summary: One person's open issues, most remaining first, at most 50 (21_workload BR-11)
+      description: >
+        Allowed for yourself, for a direct member of a team in your scope, or —
+        with projectId — for a member of (or assignee in) a project you lead,
+        in which case only that project's issues are returned (BR-17). Anyone
+        else, or another organization's user, is 404.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkloadIssue" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /timesheets/team:
     get:
       tags: [timesheets]
@@ -6551,6 +6602,153 @@ components:
         title: { type: string }
         context: { type: string, description: Issue key or project name. }
         href: { type: string }
+
+    WorkloadCell:
+      type: object
+      properties:
+        minutes: { type: integer }
+        percentOfCapacity: { type: integer, nullable: true, description: "Null when the column has no capacity (no working days left, BR-13a)." }
+        overCapacity: { type: boolean, description: "minutes > capacity, decided on the server." }
+        inferred: { type: boolean, description: Some of it was placed from sprint dates (BR-15). }
+
+    WorkloadRow:
+      type: object
+      properties:
+        userId: { type: string }
+        name: { type: string }
+        email: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        openIssues: { type: integer }
+        unestimated: { type: integer }
+        points: { type: integer, description: Story points on their open issues (BR-20). }
+        estimatedMinutes: { type: integer, description: Over open estimated issues only (BR-20). }
+        loggedMinutes: { type: integer, description: Over open estimated issues only (BR-20). }
+        remainingMinutes: { type: integer }
+        weeksOfWork: { type: number, description: Rounded to 1 dp for display; the band uses the unrounded value (BR-6). }
+        status: { type: string, enum: [IDLE, LIGHT, BALANCED, OVERLOADED] }
+
+    Workload:
+      type: object
+      properties:
+        teams:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              memberCount: { type: integer, description: Active members only (BR-12). }
+        ledProjects:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              key: { type: string }
+              name: { type: string }
+              memberCount: { type: integer, description: Active LEAD and MEMBER members. }
+        selectedTeamId: { type: string, nullable: true }
+        selectedProjectId: { type: string, nullable: true }
+        sprint: { type: string, enum: [active], nullable: true }
+        unestimatedSprintId: { type: string, nullable: true, description: "With sprint=active, the one sprint the counted unestimated work sits in, if exactly one (the banner's link carries it)." }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/WorkloadRow" }
+        totals:
+          type: object
+          properties:
+            people: { type: integer }
+            openIssues: { type: integer }
+            unestimated: { type: integer }
+            points: { type: integer }
+            remainingMinutes: { type: integer }
+            overloaded: { type: integer }
+            idle: { type: integer }
+        unassigned:
+          type: object
+          description: Open issues with no assignee in the listed projects (BR-19).
+          properties:
+            openIssues: { type: integer }
+            projectIds: { type: array, items: { type: string }, maxItems: 50 }
+            sprintId: { type: string, nullable: true }
+        projects:
+          type: array
+          description: The same open work regrouped by project (BR-16).
+          items:
+            type: object
+            properties:
+              projectId: { type: string }
+              key: { type: string }
+              name: { type: string }
+              sprintId: { type: string, nullable: true }
+              openIssues: { type: integer }
+              unestimated: { type: integer }
+              remainingMinutes: { type: integer }
+              people: { type: integer }
+              weeksPerPerson: { type: number }
+              segments:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    userId: { type: string }
+                    name: { type: string }
+                    minutes: { type: integer }
+                    status: { type: string, enum: [IDLE, LIGHT, BALANCED, OVERLOADED] }
+        grid:
+          type: object
+          description: The same open work by week (BR-13, ADR-0035).
+          properties:
+            weeks:
+              type: array
+              items:
+                type: object
+                properties:
+                  start: { type: string, format: date-time }
+                  label: { type: string }
+                  isCurrent: { type: boolean }
+                  capacityMinutes: { type: integer }
+            rows:
+              type: array
+              items:
+                type: object
+                properties:
+                  userId: { type: string }
+                  name: { type: string }
+                  avatarUrl: { type: string, nullable: true }
+                  overdue: { $ref: "#/components/schemas/WorkloadCell" }
+                  weeks: { type: array, items: { $ref: "#/components/schemas/WorkloadCell" } }
+                  later: { $ref: "#/components/schemas/WorkloadCell" }
+                  unscheduledMinutes: { type: integer }
+                  totalMinutes: { type: integer }
+            hasOverdue: { type: boolean }
+            hasLater: { type: boolean }
+            hasInferred: { type: boolean }
+            weeklyCapacityMinutes: { type: integer }
+        workingWeek:
+          type: object
+          properties:
+            minutesPerDay: { type: integer }
+            daysPerWeek: { type: integer }
+            weeklyMinutes: { type: integer }
+            label: { type: string }
+
+    WorkloadIssue:
+      type: object
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        type: { type: string }
+        status: { type: string }
+        priority: { type: string }
+        projectId: { type: string }
+        projectKey: { type: string }
+        projectName: { type: string }
+        estimateMinutes: { type: integer, nullable: true }
+        loggedMinutes: { type: integer }
+        remainingMinutes: { type: integer }
+        dueDate: { type: string, format: date-time, nullable: true }
 
     PersonalWorkload:
       type: object

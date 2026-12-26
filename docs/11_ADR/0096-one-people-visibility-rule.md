@@ -68,6 +68,7 @@ gains or loses anything by this change except where §3 says so.
 |---|---|---|---|---|
 | Workload — team list, grid, project balance | teams they manage + descendants | `MANAGE_TEAMS` (org admins) → every team | — | no (roll-up) |
 | Workload — person drill-in | yes | `MANAGE_TEAMS` | — | **yes** `WORKLOAD` |
+| Workload — a lead's project view and its drill-in (21 BR-17)‡ | — | — | — | no (project-granted) |
 | Home — Completed by assignee | reports' bars (+ own) | `MANAGE_TEAMS` → every bar | — | no (roll-up) |
 | Home — Team timesheets | reports | none — managers only (02_home BR-24) | — | no (roll-up) |
 | My team | reports | none — managers only | — | no (a list of names) |
@@ -78,6 +79,14 @@ gains or loses anything by this change except where §3 says so.
 | Time reports — team | managed teams (self excluded) | `VIEW_TIME_REPORTS` → any team | — | no (roll-up) |
 | Time reports — person | yes | `VIEW_TIME_REPORTS` | — | **yes** `TIME_REPORT` |
 | Time reports — everyone | no | `VIEW_TIME_REPORTS` | — | no (roll-up) |
+
+‡ Not this rule: a **project scope** beside it (ADR-0034 amendment
+2026-12-27). An explicit `LEAD` of an active project sees that project's
+active members, plus anyone still assigned open work there, counting that
+project's work only. Granted by the project, whose issues every employee may
+already read (03_projects BR-7), so its drill-in is not a management read and
+writes no `MANAGEMENT_VIEW`. It never widens anyone's view of work in other
+projects.
 
 † An org admin's issue-list scope is already every active project (ADR-0024
 `elevate`, 22 BR-2), so the reach adds nothing for them and their filtered
@@ -108,9 +117,8 @@ Assignee picker also offers the viewer's reports (BR-18), so the chip reads
 
 Result: `/issues?assigneeId=<report>&openOnly=true` from My team, and
 `/issues?teamId=<team>…` from Workload, count what Workload counts. The list
-reads active projects only; Workload is dropping archived projects from load
-(the 2026-12-26 metric decision, 12_Metrics) — until that lands, open work in
-an archived project is counted by Workload and not listed.
+reads active projects only, and so does Workload's load since 2026-12-27
+(21_workload BR-2, 12_Metrics "Live issue"), so archived work is in neither.
 
 ### §4 Management reads are audited, once a day
 
