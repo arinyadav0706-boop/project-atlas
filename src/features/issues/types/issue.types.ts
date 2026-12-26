@@ -233,6 +233,8 @@ export interface IssueDetailDto extends IssueListItemDto {
   // never guesses.
   canEdit: boolean;
   canDelete: boolean;
+  /** LEAD of the project, or an org admin (04_issues BR-16). */
+  canChangeReporter: boolean;
   /** The project-defined status this issue is on (30_workflow BR-1). */
   workflowStatus: WorkflowStatusDto;
   /**

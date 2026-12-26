@@ -999,6 +999,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Issue" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     delete:
       tags: [issues]
       summary: Soft-delete an issue
@@ -4961,6 +4964,9 @@ components:
           nullable: true
           description: The Timeline bar's left edge (ADR-0047). Set through /issues/{id}/schedule.
         labelIds: { type: array, items: { type: string } }
+        canChangeReporter:
+          type: boolean
+          description: On the issue detail. The viewer may change the reporter (04_issues BR-16).
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -5570,6 +5576,15 @@ components:
         description: { type: string }
         priority: { $ref: "#/components/schemas/IssuePriority" }
         assigneeId: { type: string, nullable: true }
+        reporterId:
+          type: string
+          description: >
+            Change the reporter (04_issues BR-16). Project LEAD only (an org
+            admin acts as LEAD); a MEMBER who sends a different reporter gets
+            403, while re-sending the current one changes nothing. Must be an
+            active member of the project in the caller's organization, else
+            422. Not nullable: an issue always has a reporter. Recorded as
+            ISSUE_FIELDS_CHANGED.
         sprintId: { type: string, nullable: true }
         epicId: { type: string, nullable: true }
         parentId:

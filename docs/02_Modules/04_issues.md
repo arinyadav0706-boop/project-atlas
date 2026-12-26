@@ -1,6 +1,6 @@
 # Module: Issues
 
-**Status:** Draft v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+**Status:** Draft v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27
 
 ## Overview
 
@@ -189,6 +189,39 @@ and Sprint are all views over `Issue`.
 - BR-15a (the Comments tab's count, interaction audit I-4): every comment a
   reader can see, replies included; a reply under a deleted comment is not
   shown and not counted. The "N comments" heading still counts threads.
+- BR-16 (changing the reporter, interaction audit I-21, UX-19, 2026-12-27):
+  the reporter is set to the creator at creation and may be changed later
+  only by a `LEAD` of the issue's project. An org admin counts, since admins
+  act as `LEAD` on every project of their org (ADR-0024), the same gate as the
+  estimate (19_time_tracking BR-5).
+  - The change goes through the issue PATCH as `reporterId`. A `MEMBER` who
+    sends a different reporter gets `403`; re-sending the current reporter
+    changes nothing and is not refused.
+  - The new reporter must be an active member of the project: a live
+    `ProjectMember` row, a user of the caller's organization, not deactivated
+    and not deleted. Anyone else, including a user of another organization,
+    is refused with `422` "Reporter must be an active member of this
+    project.", the same shape as the assignee check (BR-3), so the answer
+    never reveals whether a user exists in another org. The reporter can't be
+    cleared (`reporterId` is required on the issue).
+  - It is recorded as an `ISSUE_FIELDS_CHANGED` event with `reporterId`
+    before and after, and the Activity tab reads "changed the reporter from A
+    to B" (BR-13).
+  - Watching and notifications: the reporter is a participant (ADR-0063,
+    10_notifications BR-5), so the new reporter hears about status changes
+    and comments from then on, unless they had unwatched the issue, and the
+    old one stops unless they commented or pressed Watch. Nobody is sent a
+    notification of the change: unlike an assignment it gives no one work,
+    and a notification of its own would need a new `NotificationType`
+    (logged as UX-24).
+  - UI: in the page's Details card and the drawer's meta column, the
+    Reporter row is a people picker (the assignee picker's menu, without
+    "Unassigned") for a viewer who may change it, read from the detail's
+    `canChangeReporter`; everyone else sees plain text. The picker lists the
+    project's members; a deactivated member is refused by the server.
+  - Bulk edit doesn't offer it (23_bulk_edit): re-crediting who reported
+    many issues at once isn't a task anyone has asked for, and bulk edit's
+    gate is `MEMBER`.
 
 ## Database
 
@@ -199,7 +232,7 @@ and Sprint are all views over `Issue`.
 `GET/POST /projects/{projectId}/issues` (the GET takes the full issue filter,
 `statusId`, `sort` and returns per-status totals — BR-10; the POST takes
 `sprintId`, `labelIds` and `componentIds` — BR-12),
-`GET/PATCH/DELETE /issues/{issueId}`, `GET /issues/{issueId}/activity`
+`GET/PATCH/DELETE /issues/{issueId}` (the PATCH takes `reporterId` — BR-16), `GET /issues/{issueId}/activity`
 (BR-13), `GET /projects/{projectId}/issues/neighbours` (BR-14),
 `GET /projects/{projectId}/issues/drawer?key=` (BR-15: the drawer's one read,
 by key, from the same services as the page),
@@ -321,7 +354,8 @@ raw Markdown source stored per `docs/03_Database/01_Database_Design.md §6`
 open item), `priority` (enum, defaults `MEDIUM`), `storyPoints` (optional,
 0–100 int), `sprintId` (optional, nullable), `labelIds` and `componentIds`
 (optional, at most 50 each, duplicates ignored — BR-12). `UpdateIssueInput` mirrors the same field constraints,
-all optional.
+all optional, and adds `reporterId` (optional, non-empty, not nullable;
+`LEAD` only and an active project member — BR-16).
 
 ## Future Scope
 

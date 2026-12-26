@@ -241,6 +241,7 @@ paths:
                 type: object
                 properties:
                   data: { $ref: "#/components/schemas/Issue" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
     delete:
@@ -634,6 +635,12 @@ components:
         description: { type: string, nullable: true }
         priority: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] }
         assigneeId: { type: string, nullable: true }
+        reporterId:
+          type: string
+          description: >
+            The caller must be a lead of the issue's project (403 otherwise),
+            and the new reporter an active member of it (422 otherwise).
+            Re-sending the current reporter changes nothing.
         epicId: { type: string, nullable: true }
         storyPoints: { type: integer, nullable: true }
         dueDate: { type: string, format: date-time, nullable: true }
