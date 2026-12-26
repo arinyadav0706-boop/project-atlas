@@ -121,6 +121,9 @@ erDiagram
         string type
         string entityType
         string entityId
+        string issueId FK "ADR-0076"
+        string projectId FK "ADR-0076"
+        string commentId FK "ADR-0086"
         boolean isRead
     }
     AUDIT_LOG {

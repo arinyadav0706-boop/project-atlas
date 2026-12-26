@@ -1,6 +1,6 @@
 # Module: Notifications
 
-**Status:** v2.2 (Inbox, ADR-0076) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
+**Status:** v2.3 (comment links and recall notice, ADR-0086) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26
 
 ## Overview
 
@@ -48,11 +48,23 @@ email digest, per-type preferences, explicit watch/follow.
 - BR-7 (ADR-0076): Inbox counts (per tab, type and project) cover the
   window shown, the last 14 days; the unread count and the Unread tab are
   never windowed.
+- BR-8 (ADR-0086, audit H-9): a `MENTIONED` or `COMMENT_ADDED` row also
+  records the comment that caused it (`commentId`), including a mention added
+  by an edit. Its link is that comment's permalink, the one Home's mentions
+  use (`commentPermalink`): a root comment opens its thread page, a reply
+  opens its root's thread at the reply. A row with no comment (any other
+  type, or written before ADR-0086) or whose comment was deleted opens the
+  issue.
+- BR-9 (ADR-0086): timesheet rows link to `/timesheets?timesheet=<id>`, which
+  opens the owner's own week or the approver/admin view (37 §5). When an
+  owner recalls a week (37 BR-25a), the holders of the slots it skipped get
+  `TIMESHEET_RECALLED` ("Ana Rao recalled their timesheet for 1 Dec – 7
+  Dec"); a stand-in admin's slot tells every admin, as on submit.
 
 ## Database
 
 `Notification` — `docs/03_Database/01_Database_Design.md §2.12`, with
-`issueId` and `projectId` (ADR-0076).
+`issueId` and `projectId` (ADR-0076) and `commentId` (ADR-0086).
 
 ## API
 
@@ -80,7 +92,8 @@ In-app notifications switch with a link to Profile. An empty tab says
 
 The top-bar bell keeps its dot and opens a 400px popover (04b): All /
 Unread tabs, the latest six, Mark all read, and "View all in Inbox →".
-Clicking a notification marks it read and opens the issue.
+Clicking a notification marks it read and opens its link: the comment for a
+mention or comment (BR-8), else the issue or the timesheet week.
 
 ## Acceptance Criteria
 
@@ -109,6 +122,13 @@ Clicking a notification marks it read and opens the issue.
   the dot goes, the unread pill drops by one, and the row stays in All.
 - Given no unread notifications, when the user opens the Unread tab, then
   it says "You're all caught up" and offers View all notifications.
+- Given someone replies to a comment and mentions a user, when that user
+  opens the `MENTIONED` row in the Inbox or bell, then they land on the root
+  comment's thread at the reply (BR-8); a row from before ADR-0086 opens the
+  issue.
+- Given a week with one approver still waiting and one who has approved,
+  when its owner recalls it, then only the waiting approver gets
+  `TIMESHEET_RECALLED`, and its link opens the (now draft) week, not a 404.
 
 ## Validation
 

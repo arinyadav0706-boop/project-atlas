@@ -92,3 +92,52 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   await kavyaCtx.close();
   await aditiCtx.close();
 });
+
+test("a comment notification opens the comment; a reply opens its root's thread at the reply (UX-14)", async ({ browser }) => {
+  const stamp = Date.now();
+  const kavyaCtx = await browser.newContext();
+  const kavya = await kavyaCtx.newPage();
+  await signIn(kavya, "kavya.iyer@consint.ai");
+  const key = ("C" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(kavya, `Comment link ${stamp}`, key);
+
+  // Set up through the API: the Inbox row and where it goes are under test.
+  const added = await kavya.request.post(`/api/projects/${projectId}/members`, {
+    data: { email: "aditi.sharma@consint.ai", role: "MEMBER" },
+  });
+  expect(added.status()).toBe(201);
+  const { userId: aditiId } = (await added.json()) as { userId: string };
+  const created = await kavya.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `Talk ${stamp}`, assigneeId: aditiId },
+  });
+  expect(created.status()).toBe(201);
+  const { id: issueId } = (await created.json()) as { id: string };
+  const post = async (body: string, parentCommentId?: string) => {
+    const res = await kavya.request.post(`/api/issues/${issueId}/comments`, { data: { body, parentCommentId } });
+    expect(res.status()).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const rootId = await post(`root words ${stamp}`);
+  const replyId = await post(`reply words ${stamp}`, rootId);
+
+  // Aditi, the assignee, hears both comments.
+  const aditiCtx = await browser.newContext();
+  const aditi = await aditiCtx.newPage();
+  await signIn(aditi, "aditi.sharma@consint.ai");
+  const openRow = async (words: string) => {
+    await aditi.goto("/notifications");
+    const main = aditi.locator("#main");
+    await main.getByRole("checkbox", { name: new RegExp(`Comment link ${stamp}`) }).check();
+    const row = main.getByRole("region", { name: "Notifications" }).getByRole("listitem").filter({ hasText: words });
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await row.getByRole("button", { name: new RegExp(`${key}-1`) }).first().click();
+  };
+
+  await openRow(`root words ${stamp}`);
+  await expect(aditi).toHaveURL(new RegExp(`/issues/${issueId}/comments/${rootId}$`), { timeout: 15000 });
+  await openRow(`reply words ${stamp}`);
+  await expect(aditi).toHaveURL(new RegExp(`/issues/${issueId}/comments/${rootId}#comment-${replyId}$`), { timeout: 15000 });
+
+  await kavyaCtx.close();
+  await aditiCtx.close();
+});

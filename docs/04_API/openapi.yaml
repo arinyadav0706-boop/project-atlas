@@ -3507,8 +3507,9 @@ paths:
       description: >
         SUBMITTED and not locked → DRAFT. Clears the frozen expected figure,
         marks the round's pending approval slots SKIPPED (the week leaves
-        approvers' inboxes) and audits TIMESHEET_RECALLED. Submitting again
-        opens the next round.
+        approvers' inboxes), audits TIMESHEET_RECALLED and notifies those
+        slots' holders (notification TIMESHEET_RECALLED, ADR-0086). Submitting
+        again opens the next round.
       parameters: [{ $ref: "#/components/parameters/PeriodStartParam" }]
       requestBody:
         required: true
@@ -4527,7 +4528,7 @@ components:
       enum:
         [ASSIGNED, MENTIONED, STATUS_CHANGED, COMMENT_ADDED, UNBLOCKED, AUTOMATION,
          TIMESHEET_SUBMITTED, TIMESHEET_RETURNED, TIMESHEET_APPROVED, TIMESHEET_UNLOCKED,
-         WORKLOG_REMOVED]
+         WORKLOG_REMOVED, TIMESHEET_RECALLED]
 
     Organization:
       type: object
@@ -5803,7 +5804,13 @@ components:
         link:
           type: string
           nullable: true
-          description: Resolved target URL (e.g. the issue detail page); null if unresolvable.
+          description: >-
+            Resolved target URL; null if unresolvable. A MENTIONED or
+            COMMENT_ADDED row opens its comment's permalink (ADR-0086: a root
+            at /projects/{p}/issues/{i}/comments/{c}, a reply at its root's
+            thread with #comment-{reply}); older rows, a deleted comment and
+            other issue types open the issue; timesheet rows open
+            /timesheets?timesheet={id}.
         actor:
           description: Who caused it (`createdBy`); null for system rows or a removed user.
           nullable: true

@@ -1,6 +1,7 @@
 import { NotificationRepository } from "@/features/notifications/repositories/notification.repository";
 import { logSwallowed } from "@/shared/lib/swallowed";
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
+import { commentPermalink } from "@/features/comments/lib/permalink";
 import type { Actor } from "@/shared/types/actor";
 import type {
   NotificationDto,
@@ -69,6 +70,8 @@ async function notify(
     entityType: NotificationEntityTypeDto;
     entityId: string;
     message: string;
+    // The comment that caused it, so the row opens the comment (ADR-0086).
+    commentId?: string;
   },
 ): Promise<void> {
   try {
@@ -96,6 +99,7 @@ async function notify(
         createdBy: actor.userId,
         issueId: projectId ? issueId : null,
         projectId,
+        commentId: input.commentId ?? null,
       })),
     );
   } catch (error) {
@@ -154,6 +158,7 @@ export const NotificationService = {
       entityType: "ISSUE",
       entityId: input.issueId,
       message: `You were mentioned on ${input.issueKey}: ${input.preview}`,
+      commentId: input.commentId,
     });
 
     // Everyone else with a stake in the thread. Filtered before `notify` so the
@@ -167,6 +172,7 @@ export const NotificationService = {
       entityType: "ISSUE",
       entityId: input.issueId,
       message: `New comment on ${input.issueKey}: ${input.preview}`,
+      commentId: input.commentId,
     });
   },
 
@@ -255,6 +261,23 @@ export const NotificationService = {
     });
   },
 
+  /**
+   * The owner recalled a week (37 BR-25a, ADR-0086): its pending slots were
+   * skipped, so those approvers hear why it left their inbox.
+   */
+  timesheetRecalled(
+    actor: Actor,
+    input: { timesheetId: string; approverIds: string[]; ownerName: string; periodLabel: string },
+  ) {
+    return notify(actor, {
+      recipientIds: input.approverIds,
+      type: "TIMESHEET_RECALLED",
+      entityType: "TIMESHEET",
+      entityId: input.timesheetId,
+      message: `${input.ownerName} recalled their timesheet for ${input.periodLabel}`,
+    });
+  },
+
   timesheetReturned(
     actor: Actor,
     input: { timesheetId: string; ownerId: string; approverName: string; periodLabel: string; lineCount: number },
@@ -336,6 +359,8 @@ export const NotificationService = {
     const items = page.map((r): NotificationDto => {
       // A deleted issue keeps its row but loses its link (BR-6).
       const issue = r.issue && !r.issue.deletedAt ? r.issue : null;
+      // A deleted comment, or a row older than ADR-0086, opens the issue.
+      const comment = r.comment && !r.comment.deletedAt ? r.comment : null;
       return {
         id: r.id,
         type: r.type,
@@ -348,7 +373,9 @@ export const NotificationService = {
           r.entityType === "TIMESHEET"
             ? `/timesheets?timesheet=${r.entityId}`
             : issue
-              ? `/projects/${issue.projectId}/issues/${issue.id}`
+              ? comment
+                ? commentPermalink(issue.projectId, issue.id, comment)
+                : `/projects/${issue.projectId}/issues/${issue.id}`
               : null,
         actor: r.createdBy ? (actorById.get(r.createdBy) ?? null) : null,
         issue: issue ? { id: issue.id, key: issue.key, title: issue.title } : null,

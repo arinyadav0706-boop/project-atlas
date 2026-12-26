@@ -140,7 +140,7 @@ test("a returned line is the only one editable, and resubmitting reopens approva
 test("a submitted week can be recalled until it is approved, then sent again", async ({ browser }) => {
   const member = await browser.newPage();
   await signInAs(member, DEMO_USERS.member);
-  await openFreshWeek(member);
+  const monday = await openFreshWeek(member);
   await logActivityHour(member);
   await member.getByRole("button", { name: "Submit timesheet" }).click();
   await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
@@ -150,6 +150,16 @@ test("a submitted week can be recalled until it is approved, then sent again", a
   await member.getByRole("button", { name: "Recall to edit" }).click();
   await expect(member.getByText("Recalled — the week is a draft again")).toBeVisible();
   await expect(member.getByText("Draft", { exact: true }).first()).toBeVisible();
+
+  // ADR-0086: the stand-in admin whose slot was skipped hears why the week left
+  // her inbox, and the notification opens the (now draft) week, not a 404.
+  const admin = await browser.newPage();
+  await signInAs(admin, DEMO_USERS.admin);
+  await admin.goto("/notifications");
+  await admin.getByText(`Ananya Reddy recalled their timesheet for ${notificationLabel(monday)}`).first().click();
+  await expect(admin.getByRole("heading", { name: "Ananya Reddy’s timesheet" })).toBeVisible();
+  await admin.close();
+
   const monCell = member.getByRole("button", { name: /^Internal meeting, Mon, .*: 1h 30m$/ });
   await expect(monCell).toBeEnabled();
   await monCell.click();
