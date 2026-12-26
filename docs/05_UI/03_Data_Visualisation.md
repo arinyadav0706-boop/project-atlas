@@ -171,3 +171,11 @@ rainbow, which invents categories that do not exist.
    vertical markLine's label to run along the line, so "today" rendered
    sideways on a chart where every other label is horizontal — pinned with
    `rotate: 0` and regression-tested.
+6. ✅ **Done 2026-12-27 (ADR-0092).** Throughput bars and the cycle-time
+   trend on the Delivery page, two new pure builders in `charts/options/`.
+   Throughput follows §5's bar rules and adds one: the week still running is
+   drawn lighter, labelled "so far", and left out of the dashed average, so a
+   Wednesday never reads as a slump. The trend draws median and 85th
+   percentile with a gap, not a zero, for a week with nothing measured; past
+   12 weeks its point labels give way to a weeks table, which also carries
+   every week's link for the keyboard (rules 3, 10, 11).

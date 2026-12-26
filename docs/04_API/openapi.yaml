@@ -2767,7 +2767,7 @@ paths:
         schema: { type: string }
       - name: windowDays
         in: query
-        description: Trailing window for cycle-time (default 30).
+        description: cycle-time only — the last N whole UTC days, today included (default 30, clamped 1–365).
         schema: { type: integer }
       - name: sprintId
         in: query
@@ -2849,13 +2849,37 @@ paths:
       - $ref: "#/components/parameters/ProjectIdParam"
     get:
       tags: [reports]
-      summary: Average time from IN_PROGRESS to DONE over a trailing window
+      summary: First In Progress → last move into Done, for issues Done now resolved in the window (12_Metrics §5, ADR-0092)
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CycleTimeReport" }
+
+  /reports/delivery:
+    get:
+      tags: [reports]
+      summary: Throughput, cycle time and status rollup across every active project (11_reports BR-10, ADR-0092)
+      description: >
+        For every member of the organization, over all ACTIVE projects in it
+        (Arin, 2026-12-27; 03_projects BR-7), not the caller's member projects.
+        Weeks are Monday–Sunday UTC, ending with the current (partial) week.
+        `projectId` and `teamId` narrow; an id that is not an active project or
+        a live team of the caller's organization is dropped, and `filters`
+        echoes what was applied.
+      parameters:
+        - { in: query, name: weeks, schema: { type: integer, enum: [4, 12, 26], default: 12 }, description: "Any other value is a 422." }
+        - { in: query, name: projectId, schema: { type: string, maxLength: 64 } }
+        - { in: query, name: teamId, schema: { type: string, maxLength: 64 }, description: "The assignee's team, direct members (as the issue filter's teamId)." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryReport" }
+        "401": { description: Not signed in }
+        "422": { description: "`weeks` is not 4, 12 or 26, or an id is malformed" }
 
   # ── Saved views + cross-project issues (ADR-0040, 22_saved_views.md) ────────
   /issues:
@@ -6159,7 +6183,7 @@ components:
       description: >-
         A computed report. `data` is a per-report shape selected by `chartType`
         (velocity → {sprints[]}, status-breakdown → {total,segments[]},
-        cycle-time → {averageDays,medianDays,sampleSize,doneCount,windowDays}, burndown →
+        cycle-time → CycleTimeReport, burndown →
         BurndownReport, work-flow → WorkFlowReport).
       properties:
         id: { type: string }
@@ -7064,12 +7088,117 @@ components:
 
     CycleTimeReport:
       type: object
+      description: >-
+        12_Metrics §5 (ADR-0092): issues Done now whose resolvedAt falls on the
+        last windowDays UTC days (today included), measured from the first move
+        into In Progress to resolvedAt (the last move into Done).
       properties:
-        averageDays: { type: number, nullable: true }
-        medianDays: { type: number, nullable: true, description: "Median In Progress → Done, days to 1 dp (audit A-10)." }
-        sampleSize: { type: integer }
-        doneCount: { type: integer, description: "Issues that reached Done in the window, measured or not." }
+        averageDays: { type: number, nullable: true, description: "Mean, days to 1 dp; null for an empty sample." }
+        medianDays: { type: number, nullable: true, description: "Median, days to 1 dp (audit A-10)." }
+        p85Days: { type: number, nullable: true, description: "Nearest-rank 85th percentile, days to 1 dp." }
+        sampleSize: { type: integer, description: "Issues measured (with a recorded move into In Progress)." }
+        doneCount: { type: integer, description: "Issues Done now resolved in the window, measured or not." }
         windowDays: { type: integer }
+        completedFrom: { type: string, format: date, description: "First day of the window: the list's completedFrom." }
+        completedTo: { type: string, format: date, description: "Today (UTC): the list's completedTo." }
+
+    DeliveryCycleStats:
+      type: object
+      properties:
+        sampleSize: { type: integer }
+        meanDays: { type: number, nullable: true }
+        medianDays: { type: number, nullable: true }
+        p85Days: { type: number, nullable: true, description: Nearest rank. }
+
+    DeliveryCounts:
+      type: object
+      description: Open issues now by status, and issues finished in the range (12_Metrics §13).
+      properties:
+        TODO: { type: integer }
+        IN_PROGRESS: { type: integer }
+        IN_REVIEW: { type: integer }
+        open: { type: integer, description: The three above. }
+        done: { type: integer, description: Finished in the range (throughput). }
+
+    DeliveryReport:
+      type: object
+      description: The Delivery page (11_reports BR-10, ADR-0092) in one response.
+      properties:
+        generatedAt: { type: string, format: date-time }
+        range:
+          type: object
+          properties:
+            weeks: { type: integer, enum: [4, 12, 26] }
+            from: { type: string, format: date, description: First Monday. }
+            to: { type: string, format: date, description: Last Sunday. }
+        filters:
+          type: object
+          properties:
+            projectId: { type: string, nullable: true }
+            teamId: { type: string, nullable: true }
+        projects:
+          type: array
+          description: Every active project, for the filter (at most 2,000).
+          items:
+            type: object
+            properties: { id: { type: string }, key: { type: string }, name: { type: string } }
+        teams:
+          type: array
+          items:
+            type: object
+            properties: { id: { type: string }, name: { type: string }, parentTeamId: { type: string, nullable: true } }
+        weeks:
+          type: array
+          description: Oldest first; the last is the current, partial week.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DeliveryCycleStats"
+              - type: object
+                properties:
+                  start: { type: string, format: date }
+                  end: { type: string, format: date }
+                  partial: { type: boolean }
+                  completed: { type: integer, description: "Throughput: issues Done now resolved in the week." }
+        throughput:
+          type: object
+          properties:
+            total: { type: integer }
+            averagePerWeek: { type: number, nullable: true, description: Over whole weeks only. }
+        cycleTime:
+          allOf:
+            - $ref: "#/components/schemas/DeliveryCycleStats"
+            - type: object
+              properties:
+                doneCount: { type: integer }
+        byProject:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DeliveryCounts"
+              - type: object
+                properties: { id: { type: string }, key: { type: string }, name: { type: string } }
+        byTeam:
+          type: array
+          description: Every live team in tree order (direct members' issues), then No team and Unassigned when non-empty.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DeliveryCounts"
+              - type: object
+                properties:
+                  id: { type: string, nullable: true }
+                  kind: { type: string, enum: [TEAM, NO_TEAM, UNASSIGNED] }
+                  name: { type: string }
+                  depth: { type: integer }
+        totals: { $ref: "#/components/schemas/DeliveryCounts" }
+        listScope:
+          type: object
+          description: >-
+            Projects counted, and how many of them the caller's Issues workspace
+            lists (ADR-0040). Below `counted`, a cross-project link can list fewer
+            issues than its number (RP-21).
+          properties:
+            counted: { type: integer }
+            listed: { type: integer }
 
     BurndownReport:
       type: object

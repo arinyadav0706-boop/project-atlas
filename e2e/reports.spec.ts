@@ -67,10 +67,14 @@ test("a new project's Reports: KPI strip, Work flow and the 16b empty states", a
   );
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Cycle time options" }).click();
-  // The list can't narrow to the last 30 days, so the item says what it opens (A-10).
-  await expect(page.getByRole("menuitem", { name: "Open all done issues, recently updated first" })).toHaveAttribute(
+  // Exactly the window's finished issues: the last 30 UTC days, today included (RP-5).
+  const utcDay = (offset: number) => {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset)).toISOString().slice(0, 10);
+  };
+  await expect(page.getByRole("menuitem", { name: "Open the 0 issues done in the last 30 days" })).toHaveAttribute(
     "href",
-    `/projects/${projectId}/issues?status=DONE&sort=UPDATED_DESC&group=none`,
+    `/projects/${projectId}/issues?completedFrom=${utcDay(-29)}&completedTo=${utcDay(0)}&sort=UPDATED_DESC&group=none`,
   );
   await page.keyboard.press("Escape");
 
@@ -126,10 +130,13 @@ test("velocity, status and cycle time open the issues they count (A-9, A-10, A-1
   expect(new URL(page.url()).searchParams.get("status")).toBe("DONE");
   await page.goBack();
 
-  // Cycle time says why it has no number (A-10).
+  // Cycle time says why it has no number (A-10), and its ⋯ opens that issue.
   await expect(page.getByText(/1 issue reached Done in the last 30 days, but none has a recorded move into In Progress/)).toBeVisible({
     timeout: 15000,
   });
+  await page.getByRole("button", { name: "Cycle time options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open the 1 issue done in the last 30 days (0 measured)" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // A status legend row opens that status (A-11).
   const status = page.getByRole("region", { name: "Status breakdown" });

@@ -36,7 +36,14 @@ async function seed(tag: string) {
 
 async function makeIssue(
   projectId: string,
-  data: { key: string; status: "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE"; points?: number; sprintId?: string },
+  data: {
+    key: string;
+    status: "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
+    points?: number;
+    sprintId?: string;
+    /** Done issues carry one (ADR-0088); defaults to now. */
+    resolvedAt?: Date;
+  },
 ) {
   return prisma.issue.create({
     data: {
@@ -51,6 +58,7 @@ async function makeIssue(
       rank: `r-${data.key}`,
       storyPoints: data.points ?? null,
       sprintId: data.sprintId ?? null,
+      resolvedAt: data.status === "DONE" ? (data.resolvedAt ?? new Date()) : null,
     },
     select: { id: true },
   });
@@ -97,8 +105,8 @@ describe("Reports integration", () => {
 
   it("cycle time averages In-Progress→Done from audit logs", async () => {
     const { org, project, actor } = await seed("c1");
-    const issue = await makeIssue(project.id, { key: "C1-1", status: "DONE" });
     const now = Date.now();
+    const issue = await makeIssue(project.id, { key: "C1-1", status: "DONE", resolvedAt: new Date(now - 3 * 86_400_000) });
     await prisma.auditLog.createMany({
       data: [
         {
@@ -155,6 +163,11 @@ describe("Reports integration", () => {
           data: { createdAt: new Date(Date.now() - daysAgo[i]! * DAY) },
         });
       }
+      // The resolution date moves with the history it came from (ADR-0088).
+      await prisma.issue.updateMany({
+        where: { id: issueId, status: "DONE" },
+        data: { resolvedAt: new Date(Date.now() - daysAgo.at(-1)! * DAY) },
+      });
     }
 
     async function member(tag: string) {
@@ -184,7 +197,7 @@ describe("Reports integration", () => {
       const recent = await makeIssue(project.id, { key: "H2-1", status: "TODO" });
       await walk(actor, project.id, recent.id, ["IN_PROGRESS", "DONE"]);
       await backdate(recent.id, [5, 1]); // 4 days
-      const legacy = await makeIssue(project.id, { key: "H2-2", status: "DONE" });
+      const legacy = await makeIssue(project.id, { key: "H2-2", status: "DONE", resolvedAt: new Date(Date.now() - 6 * DAY) });
       await prisma.auditLog.createMany({
         data: [
           { from: "TODO", to: "IN_PROGRESS", daysAgo: 8 },

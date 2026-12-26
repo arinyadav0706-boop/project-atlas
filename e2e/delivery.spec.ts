@@ -1,0 +1,90 @@
+import { test, expect } from "@playwright/test";
+import { createProject } from "./support/project";
+import { signInAs } from "./support/session";
+
+// The Delivery page (11_reports BR-10, ADR-0092): every member, every active
+// project; each number opens the list it counts. Kavya is LEAD of any project
+// she creates.
+
+function utcMonday(offsetWeeks = 0): string {
+  const now = new Date();
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const monday = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000 + offsetWeeks * 7 * 86_400_000);
+  return monday.toISOString().slice(0, 10);
+}
+
+test("a finished issue shows on Delivery and opens its list", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const key = ("D" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `Delivery ${stamp}`, key);
+
+  // One issue straight to Done, one left open.
+  const created = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `Delivered ${stamp}`, priority: "MEDIUM" },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const issue = (await created.json()) as { id: string; version: number };
+  const open = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `Still open ${stamp}`, priority: "MEDIUM" },
+  });
+  expect(open.status(), await open.text()).toBe(201);
+  const workflow = (await (await page.request.get(`/api/projects/${projectId}/statuses`)).json()) as {
+    statuses: { id: string; category: string }[];
+  };
+  const done = workflow.statuses.find((s) => s.category === "DONE")!;
+  const moved = await page.request.post(`/api/issues/${issue.id}/transition`, {
+    data: { statusId: done.id, expectedVersion: issue.version },
+  });
+  expect(moved.ok(), await moved.text()).toBe(true);
+
+  // The API answers for the same scope, and refuses a range it doesn't offer.
+  const api = await page.request.get(`/api/reports/delivery?projectId=${projectId}`);
+  expect(api.ok(), await api.text()).toBe(true);
+  const body = (await api.json()) as { throughput: { total: number }; totals: { open: number; done: number } };
+  expect(body.throughput.total).toBe(1);
+  expect(body.totals).toMatchObject({ open: 1, done: 1 });
+  expect((await page.request.get("/api/reports/delivery?weeks=52")).status()).toBe(422);
+
+  // Everyone has the sidebar link.
+  await page.goto("/home");
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await sidebar.getByRole("link", { name: "Delivery", exact: true }).click();
+  await page.waitForURL(/\/reports\/delivery/);
+  await expect(page.getByRole("heading", { level: 1, name: "Delivery" })).toBeVisible();
+
+  await page.goto(`/reports/delivery?projectId=${projectId}`);
+  const finished = page.getByRole("link", { name: "1", exact: true }).first();
+  const from = utcMonday(-11);
+  const to = new Date(new Date(`${utcMonday()}T00:00:00Z`).getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
+  await expect(finished).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/issues?completedFrom=${from}&completedTo=${to}&group=none`,
+  );
+
+  // The rollup's project row: one open To do, one done.
+  const rollup = page.getByRole("region", { name: "Status rollup" });
+  const row = rollup.getByRole("row", { name: new RegExp(key) });
+  await expect(row.getByRole("link", { name: "1" }).first()).toHaveAttribute("href", `/projects/${projectId}/issues?status=TODO`);
+
+  // The week table carries the same link for the keyboard.
+  await page.getByRole("button", { name: "Show the weeks as a table" }).click();
+  const thisWeek = page.getByRole("table", { name: "Throughput and cycle time per week" }).getByRole("row").nth(1);
+  await expect(thisWeek.getByRole("link", { name: "1" })).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/issues?completedFrom=${utcMonday()}&completedTo=${to}&group=none`,
+  );
+
+  // The list it opens holds the finished issue.
+  await finished.click();
+  await page.waitForURL(/completedFrom=/);
+  await expect(page.getByText(`Delivered ${stamp}`)).toBeVisible({ timeout: 15000 });
+});
+
+test("the range and team filters live in the URL", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  await page.goto("/reports/delivery");
+  await page.getByRole("radio", { name: "4 weeks" }).click();
+  await page.waitForURL(/weeks=4/);
+  await expect(page.getByText("Finished · last 4 weeks")).toBeVisible();
+});
