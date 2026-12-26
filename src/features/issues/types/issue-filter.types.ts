@@ -26,6 +26,14 @@ export interface IssueFilter {
    */
   projectIds?: string[];
   /**
+   * `all`: read every ACTIVE project in the organization — the reach 03_projects
+   * BR-7 already gives everyone — instead of the viewer's member projects
+   * (22_saved_views BR-2b, ADR-0098). Cross-project reports set it on their
+   * links so a list holds what its number counted. A lens, not a grant: write
+   * access still comes from membership. Project-scoped surfaces ignore it.
+   */
+  scope?: "all";
+  /**
    * Board expresses status as columns and Backlog ignores it, which is why the
    * shared filter did not need it until a flat cross-project list existed.
    */

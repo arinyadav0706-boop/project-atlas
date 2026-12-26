@@ -3224,6 +3224,8 @@ paths:
       description: >
         For every member of the organization, over all ACTIVE projects in it
         (Arin, 2026-12-27; 03_projects BR-7), not the caller's member projects.
+        The page's cross-project links open `/issues?…&scope=all`, which lists
+        the same projects (ADR-0098), so no list-scope field is returned.
         Weeks are Monday–Sunday UTC, ending with the current (partial) week.
         `projectId` and `teamId` narrow; an id that is not an active project or
         a live team of the caller's organization is dropped, and `filters`
@@ -3254,8 +3256,14 @@ paths:
         manage, also reads every active project that person or team works in
         (22_saved_views BR-2a, ADR-0096 §3); the term still narrows the rows to
         that work. Opening a report's work this way is audited.
+        `scope=all` (22_saved_views BR-2b, ADR-0098) reads every ACTIVE
+        project in the caller's organization instead (03_projects BR-7's reach,
+        the set the Delivery report counts); report links set it. Reading is
+        not writing: a row in a project the caller is not a LEAD or MEMBER of
+        carries `readOnly: true`, and the write endpoints still refuse it.
       parameters:
         - { in: query, name: projectIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { in: query, name: scope, schema: { type: string, enum: [all] }, description: "Every active project in the organization, not the caller's own (BR-2b). Any other value is no constraint." }
         - { in: query, name: status, schema: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] } }
         - { in: query, name: openOnly, schema: { type: boolean }, description: "Everything except DONE. Ignored when `status` is set." }
         - { in: query, name: hasEstimate, schema: { type: boolean }, description: "false = no estimate recorded (the Workload banner's link)." }
@@ -3294,7 +3302,10 @@ paths:
                 type: object
                 required: [items, nextCursor, projectsInScope, projectsMatched, totalCount, totalCountCapped]
                 properties:
-                  items: { type: array, items: { $ref: "#/components/schemas/Issue" } }
+                  items:
+                    type: array
+                    description: "Each item may carry `readOnly: true` — the caller may read it but not edit it (ADR-0098 §4)."
+                    items: { $ref: "#/components/schemas/Issue" }
                   nextCursor: { type: string, nullable: true }
                   projectsInScope:
                     type: integer
@@ -3309,6 +3320,80 @@ paths:
                       "· 5 projects" beside the count (ADR-0069 §7).
                   totalCount: { type: integer, description: "Capped at 10,000 (BR-9a)." }
                   totalCountCapped: { type: boolean }
+
+  /issues/groups:
+    get:
+      tags: [saved-views]
+      summary: The cross-project list grouped by assignee or priority (22_saved_views BR-21, ADR-0099)
+      description: >
+        Takes every `GET /issues` filter parameter (scope included) and its
+        `sort` and `take`, with the same server-side project scope. Groups are
+        ordered as the project Issues page orders them (people most-loaded
+        first, Unassigned last; priorities most urgent first); at most 30 are
+        read, each with its first page, and `more` counts the rest. The totals
+        are the flat list's. Past 10,000 matches nothing is grouped:
+        `tooMany` is true and `groups` empty.
+      parameters:
+        - { in: query, name: by, required: true, schema: { type: string, enum: [assignee, priority] } }
+        - { in: query, name: sort, schema: { type: string } }
+        - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 }, description: Rows per group. }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [by, groups, more, tooMany, totalCount, totalCountCapped, projectsInScope, projectsMatched]
+                properties:
+                  by: { type: string, enum: [assignee, priority] }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, total, items, nextCursor]
+                      properties:
+                        key: { type: string, nullable: true, description: "The assignee's user id (null = Unassigned) or the priority." }
+                        total: { type: integer }
+                        items: { type: array, items: { $ref: "#/components/schemas/Issue" } }
+                        nextCursor: { type: string, nullable: true }
+                  more: { type: integer, description: Groups past the cap of 30, counted but not read (FILT-14). }
+                  tooMany: { type: boolean, description: "More than 10,000 match; not grouped (FILT-23)." }
+                  totalCount: { type: integer }
+                  totalCountCapped: { type: boolean }
+                  projectsInScope: { type: integer }
+                  projectsMatched: { type: integer }
+        "401": { description: Not signed in }
+        "422": { description: "`by` missing or not assignee/priority, or a malformed filter" }
+
+  /issues/groups/page:
+    get:
+      tags: [saved-views]
+      summary: The next page of one group (ADR-0099)
+      description: >
+        Same filter parameters as `/issues/groups`. The scope is resolved from
+        the unnarrowed filter, so a group pages through exactly the rows its
+        total counted. A priority `key` that names no priority returns an
+        empty page.
+      parameters:
+        - { in: query, name: by, required: true, schema: { type: string, enum: [assignee, priority] } }
+        - { in: query, name: key, required: true, schema: { type: string, maxLength: 64 }, description: "A user id, a priority, or `none` for Unassigned." }
+        - { in: query, name: sort, schema: { type: string } }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Issue" } }
+                  nextCursor: { type: string, nullable: true }
+        "401": { description: Not signed in }
+        "422": { description: "`by` or `key` missing or invalid" }
 
   /saved-views:
     get:
@@ -3334,6 +3419,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 80 }
                 filter: { type: object, description: "An IssueFilter; validated with the same schema as the query string (BR-7)." }
                 sort: { type: string, default: UPDATED_DESC }
+                group: { type: string, enum: [assignee, priority], nullable: true, default: null, description: "ADR-0099; null is the flat list." }
                 visibility: { type: string, enum: [PRIVATE, SHARED], default: PRIVATE }
       responses:
         "201":
@@ -3359,6 +3445,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 80 }
                 filter: { type: object }
                 sort: { type: string }
+                group: { type: string, enum: [assignee, priority], nullable: true, description: "null clears it (ADR-0099)." }
                 visibility: { type: string, enum: [PRIVATE, SHARED] }
       responses:
         "200":
@@ -5082,12 +5169,13 @@ components:
 
     SavedViewDto:
       type: object
-      required: [id, name, filter, sort, visibility, owner, canEdit, filterCorrupt]
+      required: [id, name, filter, sort, group, visibility, owner, canEdit, filterCorrupt]
       properties:
         id: { type: string }
         name: { type: string }
         filter: { type: object, description: "IssueFilter, re-validated on read." }
         sort: { type: string }
+        group: { type: string, enum: [assignee, priority], nullable: true, description: "How the view groups its rows (22_saved_views BR-21, ADR-0099); null is the flat list." }
         visibility: { type: string, enum: [PRIVATE, SHARED] }
         owner:
           type: object
@@ -7921,15 +8009,6 @@ components:
                   name: { type: string }
                   depth: { type: integer }
         totals: { $ref: "#/components/schemas/DeliveryCounts" }
-        listScope:
-          type: object
-          description: >-
-            Projects counted, and how many of them the caller's Issues workspace
-            lists (ADR-0040). Below `counted`, a cross-project link can list fewer
-            issues than its number (RP-21).
-          properties:
-            counted: { type: integer }
-            listed: { type: integer }
 
     BurndownReport:
       type: object

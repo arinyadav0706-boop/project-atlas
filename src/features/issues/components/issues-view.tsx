@@ -14,13 +14,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { LazyCreateIssueDialog } from "./lazy-create-issue-dialog";
 import { ColumnHeader, IssueGroup, type GroupState } from "./issue-group";
 import { reportBulk } from "@/features/bulk-edit/lib/report-bulk";
 import { ChoiceMenu, IssueFilterRow, type FilterOptions } from "./issue-filter-row";
-import { PriorityMark, SORT_LABEL } from "./issue-list-parts";
+import { SORT_LABEL } from "./issue-list-parts";
+import { groupHeading } from "./group-heading";
 import { RowEditingProvider, type RowEditing } from "./issue-row-cells";
 import {
   applyRowEdit,
@@ -676,46 +676,6 @@ export function IssuesView({
       )}
     </Bleed>
   );
-}
-
-/**
- * An assignee or priority group's header (BR-19). The person's name comes from
- * the project's members, or from the group's own rows for someone who has
- * since left the project.
- */
-function groupHeading(
-  by: "assignee" | "priority",
-  group: ListGroup,
-  members: Map<string, FilterOptions["members"][number]>,
-): { label: string; node: React.ReactNode } {
-  if (by === "priority") {
-    const priority = (group.key ?? "MEDIUM") as IssueListItemDto["priority"];
-    return { label: `${priority.charAt(0)}${priority.slice(1).toLowerCase()} priority`, node: <PriorityMark priority={priority} /> };
-  }
-  if (!group.key) {
-    return {
-      label: "Unassigned",
-      node: (
-        <span className="flex items-center gap-2 text-xs font-medium text-foreground-soft">
-          <span aria-hidden className="size-5 rounded-full border border-dashed border-control-off" />
-          Unassigned
-        </span>
-      ),
-    };
-  }
-  const member = members.get(group.key);
-  const person = member
-    ? { name: member.name, avatarUrl: member.avatarUrl }
-    : (group.items.find((i) => i.assignee?.id === group.key)?.assignee ?? { name: "Former member", avatarUrl: null });
-  return {
-    label: person.name,
-    node: (
-      <span className="flex items-center gap-2 text-xs font-medium text-foreground">
-        <UserAvatar name={person.name} src={person.avatarUrl} className="size-5 text-[9px]" />
-        {person.name}
-      </span>
-    ),
-  };
 }
 
 /** Stitch 06c's block: a 96px tile, a title, a line, one button. */

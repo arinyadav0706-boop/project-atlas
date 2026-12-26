@@ -12,6 +12,16 @@ export type SavedViewSortDto = IssueSortDto;
 export const DEFAULT_SORT: SavedViewSortDto = "UPDATED_DESC";
 
 /**
+ * How the workspace groups its rows (ADR-0099), the project Issues page's
+ * assignee and priority groups. Null is the flat list.
+ */
+export const SAVED_VIEW_GROUPS = ["assignee", "priority"] as const;
+export type SavedViewGroupDto = (typeof SAVED_VIEW_GROUPS)[number];
+
+/** The group-page key for Unassigned: a user id is a cuid, so it can't clash. */
+export const UNASSIGNED_GROUP_KEY = "none";
+
+/**
  * What a filter's ids are called, for its chips (audit I-19). An id missing
  * here is one the viewer can't see or that no longer exists.
  */
@@ -29,6 +39,8 @@ export interface SavedViewDto {
   name: string;
   filter: IssueFilter;
   sort: SavedViewSortDto;
+  /** Its grouping, or null for the flat list (ADR-0099). */
+  group: SavedViewGroupDto | null;
   visibility: SavedViewVisibilityDto;
   /** Whose it is — shown on shared views so a reader knows who to ask. */
   owner: { id: string; name: string; avatarUrl: string | null };
@@ -47,6 +59,12 @@ export interface CrossProjectIssueDto extends IssueListItemDto {
   projectName: string;
   /** For an issue's age — a dashboard list card shows it (ADR-0072 §2). */
   createdAt: string;
+  /**
+   * The caller may read this row but not edit it: not a LEAD or MEMBER of its
+   * project (ADR-0098 §4). Set by the workspace's list; the server refuses the
+   * write either way.
+   */
+  readOnly?: true;
 }
 
 /**
@@ -92,4 +110,36 @@ export interface IssueQueryResultDto {
   projectsInScope: number;
   /** How many of those projects hold at least one match ("· 5 projects"). */
   projectsMatched: number;
+}
+
+/** One assignee or priority group across projects (ADR-0099): its total and first page. */
+export interface CrossProjectGroupDto {
+  /** The assignee's user id (`null` is Unassigned), or the priority. */
+  key: string | null;
+  total: number;
+  items: CrossProjectIssueDto[];
+  nextCursor: string | null;
+}
+
+/**
+ * The workspace grouped (ADR-0099). The totals are the flat list's (BR-9a),
+ * so the count line reads the same grouped or not. Past `COUNT_CAP` matches
+ * the list is not grouped: `tooMany` is true and `groups` is empty.
+ */
+export interface IssueGroupedQueryResultDto {
+  by: SavedViewGroupDto;
+  groups: CrossProjectGroupDto[];
+  /** Groups past the cap that were counted but not read (FILT-14). */
+  more: number;
+  tooMany: boolean;
+  totalCount: number;
+  totalCountCapped: boolean;
+  projectsInScope: number;
+  projectsMatched: number;
+}
+
+/** A further page of one group, read over the same scope as its count. */
+export interface IssueGroupPageDto {
+  items: CrossProjectIssueDto[];
+  nextCursor: string | null;
 }

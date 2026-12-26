@@ -12,6 +12,7 @@ import { MAX_VIEW_NAME_LENGTH } from "@/features/saved-views/validation/saved-vi
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type {
   SavedViewDto,
+  SavedViewGroupDto,
   SavedViewSortDto,
   SavedViewVisibilityDto,
 } from "@/features/saved-views/types/saved-view.types";
@@ -29,6 +30,7 @@ export function SaveViewDialog({
   onClose,
   filter,
   sort,
+  group,
   summary,
   onSaved,
 }: {
@@ -37,6 +39,8 @@ export function SaveViewDialog({
   onClose: () => void;
   filter: IssueFilter;
   sort: SavedViewSortDto;
+  /** Saved with the view (ADR-0099). */
+  group: SavedViewGroupDto | null;
   /** The chips of what will be saved, in the filter row's own words. */
   summary: string[];
   onSaved: (view: SavedViewDto, mode: SaveViewMode) => void;
@@ -56,6 +60,7 @@ export function SaveViewDialog({
             mode={mode}
             filter={filter}
             sort={sort}
+            group={group}
             summary={summary}
             onSaved={onSaved}
             onClose={onClose}
@@ -70,6 +75,7 @@ function SaveViewForm({
   mode,
   filter,
   sort,
+  group,
   summary,
   onSaved,
   onClose,
@@ -77,6 +83,7 @@ function SaveViewForm({
   mode: SaveViewMode;
   filter: IssueFilter;
   sort: SavedViewSortDto;
+  group: SavedViewGroupDto | null;
   summary: string[];
   onSaved: (view: SavedViewDto, mode: SaveViewMode) => void;
   onClose: () => void;
@@ -105,7 +112,7 @@ function SaveViewForm({
           })
         : await apiRequest<SavedViewDto>("/api/saved-views", {
             method: "POST",
-            body: { name: trimmed, filter, sort, visibility },
+            body: { name: trimmed, filter, sort, group, visibility },
           });
       onSaved(view, mode);
       onClose();
@@ -131,7 +138,7 @@ function SaveViewForm({
           <DialogDescription className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
             {editing
               ? "Rename it, or change who can open it. Your access still decides what each person sees."
-              : "Saves the current filters and sort. Your access still decides what each person sees."}
+              : "Saves the current filters, sort and grouping. Your access still decides what each person sees."}
           </DialogDescription>
         </div>
         <DialogClose

@@ -150,10 +150,12 @@ is the documented scale seam.
     cell open that week's finished issues; tiles and rollup cells open their
     status, open or finished list. Inside one project (the project filter, or
     a project row) the link is that project's Issues page, which everyone can
-    read. Across projects it is the Issues workspace, which lists the caller's
-    member projects; when those are fewer than the projects counted, a note
-    above the tiles says so and points to the project rows (RP-21). "No team"
-    has no list yet (RP-22). Zeros are plain text.
+    read. Across projects it is the Issues workspace with `scope=all`, which
+    reads every active project, as this page counts, so the list holds the
+    number for everyone, member of those projects or not; rows the reader
+    can't edit are read-only (ADR-0098, 22_saved_views BR-2b; RP-21 closed,
+    the old "can list fewer" note is gone). "No team" has no list yet (RP-22).
+    Zeros are plain text.
 
 ## Database
 

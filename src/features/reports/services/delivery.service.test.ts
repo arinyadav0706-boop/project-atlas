@@ -4,16 +4,10 @@ import type { Actor } from "@/shared/types/actor";
 vi.mock("@/features/reports/repositories/delivery.repository", () => ({
   DeliveryRepository: { activeProjects: vi.fn(), teams: vi.fn(), finishedIssues: vi.fn(), openCells: vi.fn() },
 }));
-vi.mock("@/features/saved-views/services/saved-view.service", () => ({
-  SavedViewService: { projectScope: vi.fn() },
-}));
-
 import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
-import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { DeliveryService } from "./delivery.service";
 
 const repo = vi.mocked(DeliveryRepository);
-const views = vi.mocked(SavedViewService);
 const actor: Actor = { userId: "u-1", orgRole: "MEMBER", organizationId: "org-1" };
 const NOW = new Date("2026-12-23T10:00:00Z");
 
@@ -29,7 +23,6 @@ beforeEach(() => {
   ]);
   repo.finishedIssues.mockResolvedValue([]);
   repo.openCells.mockResolvedValue([]);
-  views.projectScope.mockResolvedValue(["p1"]);
 });
 
 it("reads the caller's organization, never one from the request (F-1)", async () => {
@@ -48,10 +41,9 @@ it("drops a project or team that isn't one of the organization's", async () => {
   expect(data.filters).toEqual({ projectId: null, teamId: null });
 });
 
-it("says how many counted projects the caller's Issues list holds", async () => {
-  expect((await DeliveryService.get(actor, { weeks: 12 }, NOW)).listScope).toEqual({ counted: 2, listed: 1 });
-  // Inside one project the link is that project's page: exact for everyone.
-  expect((await DeliveryService.get(actor, { weeks: 12, projectId: "p2" }, NOW)).listScope).toEqual({ counted: 1, listed: 1 });
+it("no longer reports a list scope: its cross-project links read every active project (ADR-0098)", async () => {
+  const data = await DeliveryService.get(actor, { weeks: 12 }, NOW);
+  expect(data).not.toHaveProperty("listScope");
 });
 
 it("lists every team in its tree, sub-teams under their parent, idle ones included", async () => {

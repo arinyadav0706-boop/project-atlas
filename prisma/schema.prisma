@@ -1739,6 +1739,13 @@ enum SavedViewSort {
   KEY_DESC
 }
 
+/// How a saved view groups its rows (ADR-0099). Null on the view is the flat
+/// list; there is no NONE, so "ungrouped" has one spelling.
+enum SavedViewGroup {
+  ASSIGNEE
+  PRIORITY
+}
+
 model SavedView {
   id             String              @id @default(cuid())
   organizationId String
@@ -1752,6 +1759,7 @@ model SavedView {
   filter         Json
   sort           SavedViewSort       @default(UPDATED_DESC)
   visibility     SavedViewVisibility @default(PRIVATE)
+  group          SavedViewGroup?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

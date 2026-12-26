@@ -15,6 +15,7 @@ export function issueFilterToQuery(filter: IssueFilter): URLSearchParams {
   if (filter.status) q.set("status", filter.status);
   else if (filter.openOnly) q.set("openOnly", "true");
   for (const id of filter.projectIds ?? []) q.append("projectIds", id);
+  if (filter.scope) q.set("scope", filter.scope);
   if (filter.sprintId) q.set("sprintId", filter.sprintId);
   if (filter.teamId) q.set("teamId", filter.teamId);
   if (filter.epicId) q.set("epicId", filter.epicId);

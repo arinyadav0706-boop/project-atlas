@@ -525,9 +525,10 @@ These terms mean exactly this, everywhere:
   a project row opens that project's Issues page. **No team** has no filter
   yet and no link (RP-22).
 - **Whose list:** a project's Issues page is open to everyone (03_projects
-  BR-7). The cross-project Issues workspace lists the caller's member projects
-  (ADR-0040; org admins: all active). When those are fewer than the projects
-  counted, the page says so above the numbers (RP-21).
+  BR-7). A cross-project link opens the Issues workspace with `scope=all`,
+  which reads every active project, the same set counted here (ADR-0098,
+  22_saved_views BR-2b), so a number and its list agree for everyone. No count
+  changes; only the list's scope does.
 - **Where:** `delivery.repository.ts → openCells, finishedIssues`,
   `reports/lib/delivery.ts → rollup, deliveryIssuesHref`,
   `delivery.service.ts`

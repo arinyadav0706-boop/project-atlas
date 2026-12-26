@@ -27,6 +27,11 @@ decision worth writing down rather than discovering later.
 
 ### 1. Project scope is derived server-side, never read from the saved filter
 
+> **Amended 2026-12-27 (ADR-0098):** a filter with `scope=all` reads every
+> ACTIVE project in the organization (03_projects BR-7's reach), still resolved
+> server-side from the actor's organization; report links set it. Without it,
+> this section stands.
+
 A saved view stores an optional list of `projectIds` to **narrow** to. It is
 never the source of what the viewer may see. On every query the service:
 

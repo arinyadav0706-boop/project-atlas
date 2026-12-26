@@ -1,0 +1,250 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
+import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
+import { COUNT_CAP } from "@/features/saved-views/types/saved-view.types";
+import { MAX_KEYED_GROUPS } from "@/features/issues/lib/issue-grouping";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import type { Actor } from "@/shared/types/actor";
+
+// 22_saved_views BR-2b (`scope=all`, ADR-0098) and BR-21 (grouping, ADR-0099).
+
+vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig) => {
+  const actual = await orig<typeof import("@/features/saved-views/repositories/saved-view.repository")>();
+  return {
+    ...actual,
+    SavedViewRepository: {
+      memberProjectIds: vi.fn(),
+      memberRoles: vi.fn(),
+      allProjectIds: vi.fn(),
+      listIssues: vi.fn(),
+      countIssues: vi.fn(),
+      matchedProjectCount: vi.fn(),
+      countByAssignee: vi.fn(),
+      countByPriority: vi.fn(),
+      projectIdsWorkedIn: vi.fn(),
+      filterNames: vi.fn(),
+      findById: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+  };
+});
+vi.mock("@/features/authorization/services/people-visibility.service", async (orig) => ({
+  ...(await orig<typeof import("@/features/authorization/services/people-visibility.service")>()),
+  PeopleVisibility: { canViewUserWork: vi.fn(), scope: vi.fn(), reports: vi.fn() },
+}));
+vi.mock("@/features/authorization/services/management-view-audit.service", () => ({
+  ManagementViewAudit: { record: vi.fn() },
+}));
+
+const repo = vi.mocked(SavedViewRepository);
+const member: Actor = { userId: "u-member", organizationId: "org-1", orgRole: "MEMBER" } as Actor;
+const admin: Actor = { userId: "u-admin", organizationId: "org-1", orgRole: "ADMIN" } as Actor;
+
+function row(id: string, projectId: string, assigneeId: string | null = null) {
+  return {
+    id,
+    key: id.toUpperCase(),
+    title: id,
+    type: "TASK",
+    status: "TODO",
+    priority: "MEDIUM",
+    storyPoints: null,
+    dueDate: null,
+    updatedAt: new Date("2026-12-27T00:00:00Z"),
+    createdAt: new Date("2026-12-20T00:00:00Z"),
+    version: 1,
+    projectId,
+    project: { key: projectId.toUpperCase(), name: projectId },
+    assignee: assigneeId ? { id: assigneeId, name: assigneeId, avatarUrl: null } : null,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  repo.memberProjectIds.mockResolvedValue([{ projectId: "p1" }, { projectId: "p2" }] as never);
+  // p2 as a VIEWER: readable, not writable.
+  repo.memberRoles.mockResolvedValue([
+    { projectId: "p1", role: "MEMBER" },
+    { projectId: "p2", role: "VIEWER" },
+  ] as never);
+  repo.allProjectIds.mockResolvedValue([{ id: "p1" }, { id: "p2" }, { id: "p3" }] as never);
+  repo.listIssues.mockResolvedValue([] as never);
+  repo.countIssues.mockResolvedValue(0 as never);
+  repo.matchedProjectCount.mockResolvedValue(0 as never);
+  repo.countByAssignee.mockResolvedValue([] as never);
+  repo.countByPriority.mockResolvedValue([] as never);
+  repo.projectIdsWorkedIn.mockResolvedValue([] as never);
+  repo.filterNames.mockResolvedValue({ sprints: [], teams: [], issues: [], labels: [], components: [] } as never);
+  vi.mocked(PeopleVisibility.canViewUserWork).mockResolvedValue(false);
+  vi.mocked(PeopleVisibility.scope).mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
+});
+
+describe("scope=all reads every active project (BR-2b, ADR-0098)", () => {
+  it("reads every active project for a member, not just their own", async () => {
+    await SavedViewService.queryIssues(member, { scope: "all" });
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+    expect(repo.allProjectIds).toHaveBeenCalledWith("org-1");
+  });
+
+  it("leaves the default list on the member's own projects", async () => {
+    await SavedViewService.queryIssues(member, {});
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.allProjectIds).not.toHaveBeenCalled();
+  });
+
+  it("still narrows by projectIds, now to any active project", async () => {
+    await SavedViewService.queryIssues(member, { scope: "all", projectIds: ["p3", "gone"] });
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p3"]);
+  });
+
+  it("counts the panel's views over the scope each one asks for", async () => {
+    repo.countIssues.mockImplementation((async (projectIds: string[]) => projectIds.length) as never);
+    const counts = await SavedViewService.countFilters(member, [{}, { scope: "all" }]);
+    expect(counts.map((c) => c.count)).toEqual([2, 3]);
+  });
+
+  it("names a filter's ids from every active project when it reads them", async () => {
+    await SavedViewService.filterNames(member, [{ scope: "all", sprintId: "s1" }]);
+    expect(repo.filterNames.mock.calls[0]![1]).toEqual(["p1", "p2", "p3"]);
+  });
+});
+
+describe("rows the caller may read but not edit (ADR-0098 §4)", () => {
+  it("marks rows outside the caller's LEAD/MEMBER projects read-only", async () => {
+    repo.listIssues.mockResolvedValue([row("a", "p1"), row("b", "p2"), row("c", "p3")] as never);
+    repo.countIssues.mockResolvedValue(3 as never);
+    const { items } = await SavedViewService.queryIssues(member, { scope: "all" });
+    expect(items.map((i) => [i.id, i.readOnly ?? false])).toEqual([
+      ["a", false],
+      ["b", true], // a VIEWER reads, doesn't write
+      ["c", true], // not a member at all
+    ]);
+  });
+
+  it("marks nothing read-only for an org admin", async () => {
+    repo.listIssues.mockResolvedValue([row("c", "p3")] as never);
+    const { items } = await SavedViewService.queryIssues(admin, { scope: "all" });
+    expect(items[0]!.readOnly).toBeUndefined();
+    expect(repo.memberRoles).not.toHaveBeenCalled();
+  });
+});
+
+describe("grouped read (BR-21, ADR-0099)", () => {
+  it("orders assignee groups most-loaded first, Unassigned last, each read over the list's scope", async () => {
+    repo.countIssues.mockResolvedValue(6 as never);
+    repo.countByAssignee.mockResolvedValue([
+      { assigneeId: null, _count: { _all: 3 } },
+      { assigneeId: "u-b", _count: { _all: 1 } },
+      { assigneeId: "u-a", _count: { _all: 2 } },
+    ] as never);
+    repo.listIssues.mockImplementation((async (_ids: string[], filter: { assigneeId?: string }) =>
+      filter.assigneeId ? [row(`i-${filter.assigneeId}`, "p3", filter.assigneeId)] : [row("i-none", "p1")]) as never);
+    const result = await SavedViewService.queryGroups(member, { scope: "all", due: "TODAY" }, "assignee");
+    expect(result.groups.map((g) => [g.key, g.total])).toEqual([
+      ["u-a", 2],
+      ["u-b", 1],
+      [null, 3],
+    ]);
+    expect(result).toMatchObject({ by: "assignee", more: 0, tooMany: false, totalCount: 6, projectsInScope: 3 });
+    // Every group reads the same projects, narrowed to its person.
+    for (const call of repo.listIssues.mock.calls) expect(call[0]).toEqual(["p1", "p2", "p3"]);
+    expect(repo.listIssues.mock.calls.map((c) => [c[1].assigneeId, c[1].unassigned, c[1].due])).toEqual([
+      ["u-a", undefined, "TODAY"],
+      ["u-b", undefined, "TODAY"],
+      [undefined, true, "TODAY"],
+    ]);
+    // A non-member's rows are read-only here too.
+    expect(result.groups[0]!.items[0]!.readOnly).toBe(true);
+  });
+
+  it("orders priority groups most urgent first", async () => {
+    repo.countIssues.mockResolvedValue(3 as never);
+    repo.countByPriority.mockResolvedValue([
+      { priority: "LOW", _count: { _all: 1 } },
+      { priority: "HIGHEST", _count: { _all: 2 } },
+    ] as never);
+    const result = await SavedViewService.queryGroups(member, {}, "priority");
+    expect(result.groups.map((g) => g.key)).toEqual(["HIGHEST", "LOW"]);
+    expect(repo.listIssues.mock.calls.map((c) => c[1].priority)).toEqual(["HIGHEST", "LOW"]);
+  });
+
+  it("reads at most MAX_KEYED_GROUPS groups and counts the rest (FILT-14)", async () => {
+    repo.countIssues.mockResolvedValue(40 as never);
+    repo.countByAssignee.mockResolvedValue(
+      Array.from({ length: MAX_KEYED_GROUPS + 4 }, (_, i) => ({ assigneeId: `u-${i}`, _count: { _all: 1 } })) as never,
+    );
+    const result = await SavedViewService.queryGroups(member, {}, "assignee");
+    expect(result.groups).toHaveLength(MAX_KEYED_GROUPS);
+    expect(result.more).toBe(4);
+    expect(repo.listIssues).toHaveBeenCalledTimes(MAX_KEYED_GROUPS);
+  });
+
+  it("does not group past COUNT_CAP matches: no aggregate, the caller shows the flat list", async () => {
+    repo.countIssues.mockResolvedValue((COUNT_CAP + 1) as never);
+    const result = await SavedViewService.queryGroups(member, {}, "assignee");
+    expect(result).toMatchObject({ tooMany: true, groups: [], totalCount: COUNT_CAP, totalCountCapped: true });
+    expect(repo.countByAssignee).not.toHaveBeenCalled();
+    expect(repo.listIssues).not.toHaveBeenCalled();
+  });
+
+  it("returns no groups, and runs no query, when nothing is visible", async () => {
+    repo.memberProjectIds.mockResolvedValue([] as never);
+    const result = await SavedViewService.queryGroups(member, {}, "assignee");
+    expect(result).toMatchObject({ groups: [], projectsInScope: 0, totalCount: 0 });
+    expect(repo.countIssues).not.toHaveBeenCalled();
+  });
+
+  it("pages one group over the unnarrowed filter's scope, so a manager's group can't page past its count", async () => {
+    // The person is the viewer's report: naming them in the filter would add
+    // their projects (BR-2a). The group page must not.
+    vi.mocked(PeopleVisibility.canViewUserWork).mockResolvedValue(true);
+    repo.projectIdsWorkedIn.mockResolvedValue([{ id: "p9" }] as never);
+    await SavedViewService.queryGroupPage(member, {}, "assignee", "u-report", undefined, { cursor: "c1", take: 25 });
+    const [projectIds, filter, , page] = repo.listIssues.mock.calls[0]!;
+    expect(projectIds).toEqual(["p1", "p2"]);
+    expect(filter).toMatchObject({ assigneeId: "u-report" });
+    expect(page).toEqual({ cursor: "c1", take: 25 });
+  });
+
+  it("pages the Unassigned group by its key, and treats an unknown priority as an empty group", async () => {
+    await SavedViewService.queryGroupPage(member, {}, "assignee", "none");
+    expect(repo.listIssues.mock.calls[0]![1]).toMatchObject({ unassigned: true });
+    expect(repo.listIssues.mock.calls[0]![1].assigneeId).toBeUndefined();
+    vi.clearAllMocks();
+    expect(await SavedViewService.queryGroupPage(member, {}, "priority", "URGENT")).toEqual({ items: [], nextCursor: null });
+    expect(repo.listIssues).not.toHaveBeenCalled();
+  });
+});
+
+describe("a view remembers its grouping (ADR-0099)", () => {
+  const stored = {
+    id: "v1",
+    name: "Due today",
+    filter: { due: "TODAY" },
+    sort: "UPDATED_DESC",
+    visibility: "PRIVATE",
+    ownerId: "u-member",
+    owner: { id: "u-member", name: "M", avatarUrl: null },
+  };
+
+  it("stores the grouping on create, null when none is given", async () => {
+    repo.create.mockResolvedValue({ ...stored, group: "ASSIGNEE" } as never);
+    const view = await SavedViewService.create(member, { name: "Due today", filter: {}, sort: "UPDATED_DESC", visibility: "PRIVATE", group: "assignee" });
+    expect(repo.create.mock.calls[0]![0]).toMatchObject({ group: "assignee" });
+    expect(view.group).toBe("assignee");
+    repo.create.mockResolvedValue({ ...stored, group: null } as never);
+    const flat = await SavedViewService.create(member, { name: "Flat", filter: {}, sort: "UPDATED_DESC", visibility: "PRIVATE" });
+    expect(repo.create.mock.calls[1]![0]).toMatchObject({ group: null });
+    expect(flat.group).toBeNull();
+  });
+
+  it("changes or clears the grouping on update", async () => {
+    repo.findById.mockResolvedValue({ ...stored, group: "PRIORITY" } as never);
+    repo.update.mockResolvedValue({ ...stored, group: null } as never);
+    const view = await SavedViewService.update(member, "v1", { group: null });
+    expect(repo.update.mock.calls[0]![1]).toMatchObject({ group: null });
+    expect(view.group).toBeNull();
+    expect((await SavedViewService.get(member, "v1")).group).toBe("priority");
+  });
+});

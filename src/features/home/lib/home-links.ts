@@ -20,3 +20,11 @@ export function homeIssuesHref(actor: Actor, projectIds: string[], params: Recor
   }
   return `/issues?${query.toString()}`;
 }
+
+/**
+ * Upcoming's "Due today by assignee" (02_home BR-16a, ADR-0099): the Issues
+ * workspace over the viewer's projects, open work due today, grouped by
+ * person — the project Issues page's one-click view (04_issues BR-19) across
+ * projects. No number on Home counts it, so it carries no project list.
+ */
+export const DUE_TODAY_BY_ASSIGNEE_HREF = "/issues?due=TODAY&openOnly=true&group=assignee";

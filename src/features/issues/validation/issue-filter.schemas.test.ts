@@ -136,3 +136,16 @@ describe("start dates (04_issues BR-20)", () => {
     });
   });
 });
+
+describe("scope=all (22_saved_views BR-2b, ADR-0098)", () => {
+  it("reads only the word all, and round-trips through the query string", () => {
+    expect(parseIssueFilter(new URLSearchParams("scope=all&openOnly=true"))).toEqual({ scope: "all", openOnly: true });
+    expect(parseIssueFilter(new URLSearchParams("scope=everything"))).toEqual({});
+    expect(issueFilterToQuery({ scope: "all", openOnly: true }).get("scope")).toBe("all");
+  });
+
+  it("is kept in a stored filter, and anything else is refused there", () => {
+    expect(issueFilterSchema.parse({ scope: "all" })).toEqual({ scope: "all" });
+    expect(issueFilterSchema.safeParse({ scope: "mine" }).success).toBe(false);
+  });
+});

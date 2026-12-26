@@ -34,6 +34,7 @@ const day = z.string().refine((value) => {
 export const issueFilterSchema = z.object({
   // Bounded: a filter must never become an unbounded IN list.
   projectIds: z.array(z.string().trim().min(1)).max(50).optional(),
+  scope: z.literal("all").optional(),
   status: issueStatus.optional(),
   openOnly: z.boolean().optional(),
   hasEstimate: z.boolean().optional(),
@@ -106,6 +107,8 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
     issueFilterSchema.parse({
       blocked: blocked === "true" ? true : blocked === "false" ? false : undefined,
       projectIds: ids("projectIds"),
+      // Only the one word counts; anything else is no constraint (ADR-0098).
+      scope: q.get("scope") === "all" ? "all" : undefined,
       status: set("status"),
       openOnly: q.get("openOnly") === "true" ? true : undefined,
       hasEstimate:
@@ -178,7 +181,7 @@ export function parseIssueFilterLeniently(q: URLSearchParams): {
 
 /** Query keys the filter reads; `customFields` arrives as `cf`. */
 const FILTER_PARAMS = [
-  "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "teamId", "epicId",
+  "blocked", "projectIds", "scope", "status", "openOnly", "hasEstimate", "sprintId", "teamId", "epicId",
   "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "due", "dueFrom", "dueTo", "startFrom", "startTo",
   "completedFrom", "completedTo", "parentId", "type",
   "subtask", "priority", "labelIds", "componentIds", "search", "cf",

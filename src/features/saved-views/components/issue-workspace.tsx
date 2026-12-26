@@ -17,7 +17,8 @@ import type { BulkEditResultDto } from "@/features/bulk-edit/types/bulk-edit.typ
 import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
 import { ViewPanel, type PanelCounts } from "@/features/saved-views/components/view-panel";
 import { ViewSwitcher } from "@/features/saved-views/components/view-switcher";
-import { IssueTable } from "@/features/saved-views/components/issue-table";
+import { IssueTable, type TableGroup } from "@/features/saved-views/components/issue-table";
+import { groupHeading } from "@/features/issues/components/group-heading";
 import { MoreFiltersPanel } from "@/features/saved-views/components/more-filters-panel";
 import {
   SORT_TEXT,
@@ -40,9 +41,14 @@ import { SaveViewDialog, type SaveViewMode } from "@/features/saved-views/compon
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_SORT,
+  UNASSIGNED_GROUP_KEY,
+  type CrossProjectGroupDto,
   type CrossProjectIssueDto,
+  type IssueGroupedQueryResultDto,
+  type IssueGroupPageDto,
   type IssueQueryResultDto,
   type SavedViewDto,
+  type SavedViewGroupDto,
   type SavedViewSortDto,
 } from "@/features/saved-views/types/saved-view.types";
 
@@ -71,8 +77,17 @@ function buildQuery(
  * (06_Issues_Gate_Report.md §3). `view` names the view it came from, so a
  * reload keeps the header, the panel's mark and Save.
  */
-function shareableUrl(filter: IssueFilter, sort: SavedViewSortDto, pageSize: number, viewId: string | null) {
+function shareableUrl(
+  filter: IssueFilter,
+  sort: SavedViewSortDto,
+  pageSize: number,
+  viewId: string | null,
+  group: SavedViewGroupDto | null,
+) {
   const q = buildQuery(filter, sort, { pageSize });
+  // The grouping is part of the link (ADR-0099), so "Due today by assignee"
+  // reopens grouped.
+  if (group) q.set("group", group);
   if (viewId) q.set("view", viewId);
   const text = q.toString();
   return text ? `/issues?${text}` : "/issues";
@@ -93,6 +108,7 @@ export function IssueWorkspace({
   initialView,
   initialFilter,
   initialSort = DEFAULT_SORT,
+  initialGroup = null,
   initialPageSize = DEFAULT_PAGE_SIZE,
   droppedParams,
   linkKey,
@@ -114,6 +130,8 @@ export function IssueWorkspace({
   initialFilter: IssueFilter;
   /** `?sort=` from the URL, so a link to a sorted list stays sorted. */
   initialSort?: SavedViewSortDto;
+  /** `?group=` from the URL, or the view's own (ADR-0099). */
+  initialGroup?: SavedViewGroupDto | null;
   /** `?take=` from the URL, so a shared link keeps the sender's page size. */
   initialPageSize?: number;
   /** Link values that failed and were left out (BR-19). */
@@ -135,9 +153,16 @@ export function IssueWorkspace({
     : null;
   const [filter, setFilter] = useState<IssueFilter>(initialFilter);
   const [sort, setSort] = useState<SavedViewSortDto>(initialSort);
+  const [group, setGroup] = useState<SavedViewGroupDto | null>(initialGroup);
   const [dropped, setDropped] = useState(droppedParams);
 
   const [result, setResult] = useState<IssueQueryResultDto | null>(null);
+  /** The grouped read, when grouped and no more than 10,000 issues match (ADR-0099). */
+  const [grouped, setGrouped] = useState<IssueGroupedQueryResultDto | null>(null);
+  /** Grouping was asked for but the list was too long to group: shown flat. */
+  const [tooManyToGroup, setTooManyToGroup] = useState(false);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [groupLoading, setGroupLoading] = useState<string | null>(null);
   const [items, setItems] = useState<CrossProjectIssueDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageSize, setPageSize] = useState<number>(initialPageSize);
@@ -168,14 +193,34 @@ export function IssueWorkspace({
       nextFilter: IssueFilter,
       nextSort: SavedViewSortDto,
       page: { cursor?: string; pageSize: number },
+      nextGroup: SavedViewGroupDto | null = null,
     ) => {
       const id = ++requestId.current;
       setLoading(true);
       try {
+        if (nextGroup) {
+          const q = buildQuery(nextFilter, nextSort, { pageSize: page.pageSize });
+          q.set("by", nextGroup);
+          const data = await apiRequest<IssueGroupedQueryResultDto>(`/api/issues/groups?${q.toString()}`);
+          if (id !== requestId.current) return;
+          if (!data.tooMany) {
+            setGrouped(data);
+            setTooManyToGroup(false);
+            setResult(null);
+            setItems(data.groups.flatMap((g) => g.items));
+            setSelected(new Set());
+            return;
+          }
+          // Past 10,000 matches the list is shown flat, and says why.
+          setTooManyToGroup(true);
+        } else {
+          setTooManyToGroup(false);
+        }
         const data = await apiRequest<IssueQueryResultDto>(
           `/api/issues?${buildQuery(nextFilter, nextSort, page).toString()}`,
         );
         if (id !== requestId.current) return;
+        setGrouped(null);
         setResult(data);
         setItems(data.items);
         // A new question means a new list; a carried selection would tick
@@ -212,6 +257,7 @@ export function IssueWorkspace({
     setActiveSnapshot(initialView);
     setFilter(initialFilter);
     setSort(initialSort);
+    setGroup(initialGroup);
     setPageSize(initialPageSize);
     setDropped(droppedParams);
     setCursors([]);
@@ -226,11 +272,11 @@ export function IssueWorkspace({
   // Re-query whenever the question or the page changes, and keep the URL in
   // step. `replaceState`, not a push: typing should not add history entries.
   useEffect(() => {
-    void run(filter, sort, { cursor: cursors.at(-1), pageSize });
-    const url = shareableUrl(filter, sort, pageSize, activeViewId);
+    void run(filter, sort, { cursor: cursors.at(-1), pageSize }, group);
+    const url = shareableUrl(filter, sort, pageSize, activeViewId, group);
     lastWritten.current = normalizeLinkQuery(url.split("?")[1] ?? "");
     window.history.replaceState(null, "", url);
-  }, [filter, sort, pageSize, cursors, run, activeViewId]);
+  }, [filter, sort, pageSize, cursors, run, activeViewId, group]);
 
   /** Any change to the question returns to page one. */
   const resetPage = useCallback(() => {
@@ -253,6 +299,47 @@ export function IssueWorkspace({
     [resetPage],
   );
 
+  const applyGroup = useCallback(
+    (next: SavedViewGroupDto | null) => {
+      setGroup(next);
+      setCollapsed(new Set());
+      resetPage();
+    },
+    [resetPage],
+  );
+
+  /**
+   * The next page of one group, appended under it. Read over the scope of the
+   * whole list (ADR-0099), so it never pages past the group's total.
+   */
+  const showMoreInGroup = useCallback(
+    async (target: CrossProjectGroupDto) => {
+      if (!grouped || !target.nextCursor) return;
+      const key = target.key ?? UNASSIGNED_GROUP_KEY;
+      const mine = requestId.current;
+      setGroupLoading(key);
+      try {
+        const q = buildQuery(filter, sort, { cursor: target.nextCursor, pageSize });
+        q.set("by", grouped.by);
+        q.set("key", key);
+        if (!q.has("take")) q.set("take", String(pageSize));
+        const page = await apiRequest<IssueGroupPageDto>(`/api/issues/groups/page?${q.toString()}`);
+        // A new question arrived meanwhile: this page belongs to the old one.
+        if (mine !== requestId.current) return;
+        const groups = grouped.groups.map((g) =>
+          g.key === target.key ? { ...g, items: [...g.items, ...page.items], nextCursor: page.nextCursor } : g,
+        );
+        setGrouped({ ...grouped, groups });
+        setItems(groups.flatMap((g) => g.items));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Couldn't load issues.");
+      } finally {
+        setGroupLoading(null);
+      }
+    },
+    [grouped, filter, sort, pageSize],
+  );
+
   const goToTop = useCallback(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, []);
@@ -269,6 +356,8 @@ export function IssueWorkspace({
             const [lo, hi] = from < to ? [from, to] : [to, from];
             const turnOn = !prev.has(id);
             for (const item of items.slice(lo, hi + 1)) {
+              // A shift-range skips the rows the caller can only read.
+              if (item.readOnly) continue;
               if (turnOn) next.add(item.id);
               else next.delete(item.id);
             }
@@ -283,7 +372,8 @@ export function IssueWorkspace({
     [items],
   );
 
-  const allOnPageSelected = items.length > 0 && items.every((i) => selected.has(i.id));
+  const pickable = items.filter((i) => !i.readOnly);
+  const allOnPageSelected = pickable.length > 0 && pickable.every((i) => selected.has(i.id));
 
   /**
    * Statuses for a bulk status change — only when the selection sits in ONE
@@ -361,7 +451,7 @@ export function IssueWorkspace({
       }
       setSelected(new Set());
       // Re-read the same page: a bulk edit should leave you on the rows you edited.
-      await run(filter, sort, { cursor: cursors.at(-1), pageSize });
+      await run(filter, sort, { cursor: cursors.at(-1), pageSize }, group);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't apply the changes.");
     } finally {
@@ -374,6 +464,7 @@ export function IssueWorkspace({
     setDropped([]);
     applyFilter(view?.filter ?? {});
     applySort(view?.sort ?? DEFAULT_SORT);
+    applyGroup(view?.group ?? null);
     goToTop();
   }
 
@@ -383,7 +474,7 @@ export function IssueWorkspace({
     try {
       const view = await apiRequest<SavedViewDto>(`/api/saved-views/${activeView.id}`, {
         method: "PATCH",
-        body: { filter, sort },
+        body: { filter, sort, group },
       });
       setActiveSnapshot(view);
       toast.success(`Saved "${view.name}".`);
@@ -411,8 +502,8 @@ export function IssueWorkspace({
   }
 
   const dirty = activeView
-    ? !sameFilter(activeView.filter, filter) || activeView.sort !== sort
-    : buildQuery(filter, sort).toString().length > 0;
+    ? !sameFilter(activeView.filter, filter) || activeView.sort !== sort || activeView.group !== group
+    : buildQuery(filter, sort).toString().length > 0 || group !== null;
   const narrowed = issueFilterToQuery(filter).toString().length > 0;
 
   const summary = useMemo(
@@ -421,9 +512,45 @@ export function IssueWorkspace({
       `Project: ${projectText(filter, projects)}`,
       ...(filter.search ? [`Search: “${filter.search}”`] : []),
       `Sort: ${SORT_TEXT[sort]}`,
+      ...(group ? [`Grouped by ${group}`] : []),
     ],
-    [filter, people, currentUserId, projects, sort],
+    [filter, people, currentUserId, projects, sort, group, filterNames],
   );
+
+  const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const tableGroups: TableGroup[] | undefined = grouped
+    ? grouped.groups.map((g) => {
+        const id = g.key ?? UNASSIGNED_GROUP_KEY;
+        const more = Math.min(pageSize, g.total - g.items.length);
+        return {
+          id,
+          heading: groupHeading(grouped.by, g, peopleById),
+          total: g.total,
+          rows: g.items,
+          collapsed: collapsed.has(id),
+          onToggle: () =>
+            setCollapsed((prev) => {
+              const next = new Set(prev);
+              if (!next.delete(id)) next.add(id);
+              return next;
+            }),
+          footer:
+            g.nextCursor && more > 0 ? (
+              <div className="flex h-9 items-center border-t border-border px-4">
+                <button
+                  type="button"
+                  disabled={groupLoading === id}
+                  onClick={() => void showMoreInGroup(g)}
+                  className="text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+                >
+                  {groupLoading === id ? "Loading…" : `Show ${more} more`}
+                </button>
+              </div>
+            ) : undefined,
+        };
+      })
+    : undefined;
+  const counted = grouped ?? result;
 
   const from = cursors.length * pageSize + 1;
   const to = cursors.length * pageSize + items.length;
@@ -511,32 +638,41 @@ export function IssueWorkspace({
           currentUserId={currentUserId}
           onChange={applyFilter}
           onSort={applySort}
+          group={group}
+          onGroup={applyGroup}
           moreOpen={moreOpen}
           onMoreOpenChange={setMoreOpen}
           moreFilters={<MoreFiltersPanel filter={filter} fields={filterableFields} onChange={applyFilter} />}
         />
 
+        {tooManyToGroup && (
+          <Notice title="Too many issues to group.">
+            More than 10,000 issues match, so they&rsquo;re listed without groups. Narrow the filters to group them.
+          </Notice>
+        )}
+
         <CountLine
-          total={result?.totalCount ?? null}
-          capped={result?.totalCountCapped ?? false}
-          projects={result?.projectsMatched ?? 0}
+          total={counted?.totalCount ?? null}
+          capped={counted?.totalCountCapped ?? false}
+          projects={counted?.projectsMatched ?? 0}
           loading={loading}
         />
 
         <div className="shrink-0 overflow-hidden rounded-[14px] border border-border bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.02)]">
           <IssueTable
             rows={items}
+            groups={tableGroups}
             loading={loading}
             selected={selected}
             onToggle={toggleRow}
             onToggleAll={() =>
-              setSelected(allOnPageSelected ? new Set() : new Set(items.map((i) => i.id)))
+              setSelected(allOnPageSelected ? new Set() : new Set(items.filter((i) => !i.readOnly).map((i) => i.id)))
             }
             empty={
               <EmptyResult
                 search={filter.search}
                 narrowed={narrowed}
-                noProjects={result?.projectsInScope === 0}
+                noProjects={counted?.projectsInScope === 0}
                 onClearSearch={() => {
                   const next = { ...filter };
                   delete next.search;
@@ -546,7 +682,12 @@ export function IssueWorkspace({
               />
             }
           />
-          {result && items.length > 0 && (
+          {(grouped?.more ?? 0) > 0 && (
+            <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+              {grouped!.more} more {grouped!.more === 1 ? "group isn't" : "groups aren't"} shown. Narrow the filter to see them.
+            </p>
+          )}
+          {!grouped && result && items.length > 0 && (
             <TableFooter
               from={from}
               to={to}
@@ -596,6 +737,7 @@ export function IssueWorkspace({
         onClose={() => setDialog(null)}
         filter={filter}
         sort={sort}
+        group={group}
         summary={summary}
         onSaved={(view) => {
           setActiveSnapshot(view);

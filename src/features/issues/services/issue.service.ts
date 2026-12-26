@@ -11,6 +11,12 @@ import { AuditLogService } from "@/features/admin/services/audit-log.service";
 // One card shape + mapper for every list surface (ADR-0018/0026).
 import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
 import { rollUp } from "@/features/issues/lib/subtask-rollup";
+import {
+  MAX_KEYED_GROUPS,
+  capKeyedGroups,
+  narrowToGroup,
+  orderKeyedGroups,
+} from "@/features/issues/lib/issue-grouping";
 import { WorkLogRepository } from "@/features/time-tracking/repositories/work-log.repository";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { rankBetween } from "@/shared/lib/rank";
@@ -33,7 +39,6 @@ import {
   type IssueNeighboursDto,
   type IssueGroupsDto,
   type IssueKeyedGroupsDto,
-  type IssuePriorityDto,
   type IssueListPageDto,
   type IssueParentDto,
   type IssueStatusCounts,
@@ -117,11 +122,9 @@ function pageSizeOf(take: number | undefined): number {
   return Math.min(Math.floor(take), MAX_PAGE_SIZE);
 }
 
-/** Most urgent first, as the Priority sort reads (04_issues BR-19). */
-const PRIORITY_ORDER: readonly IssuePriorityDto[] = ["HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST"];
-
-/** Assignee or priority groups read on one page; the rest are only counted. */
-export const MAX_KEYED_GROUPS = 30;
+// Shared with the cross-project Issues workspace (ADR-0099); re-exported so
+// existing importers keep working.
+export { MAX_KEYED_GROUPS };
 
 /** Category totals (the status chips) and per-status totals (the groups). */
 function tally(
@@ -510,22 +513,11 @@ export const IssueService = {
             rows.map((r) => ({ key: r.priority as string, total: r._count._all })),
           ),
     ]);
-    const ordered =
-      options.by === "assignee"
-        ? [...keyed].sort((a, b) =>
-            a.key === null ? 1 : b.key === null ? -1 : b.total - a.total || a.key.localeCompare(b.key),
-          )
-        : PRIORITY_ORDER.flatMap((p) => keyed.filter((k) => k.key === p));
-    const read = ordered.slice(0, MAX_KEYED_GROUPS);
+    const { read, more } = capKeyedGroups(orderKeyedGroups(options.by, keyed));
     const now = new Date();
     const groups = await Promise.all(
       read.map(async ({ key, total }) => {
-        const narrowed: IssueFilter =
-          options.by === "priority"
-            ? { ...filter, priority: key as IssuePriorityDto }
-            : key === null
-              ? { ...filter, assigneeId: undefined, unassigned: true }
-              : { ...filter, assigneeId: key, unassigned: undefined };
+        const narrowed = narrowToGroup(options.by, filter, key);
         const rows = await IssueRepository.listByProject(
           projectId,
           { ...narrowed, statusId: options.statusId },
@@ -548,7 +540,7 @@ export const IssueService = {
       statuses,
       groups,
       counts: tally(grouped).counts,
-      more: ordered.length - read.length,
+      more,
     };
   },
 
