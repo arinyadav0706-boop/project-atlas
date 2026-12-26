@@ -1,4 +1,4 @@
-import { isOverdue } from "@/shared/lib/day";
+import { isOverdue, toDayString } from "@/shared/lib/day";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type {
   IssueListItemDto,
@@ -29,6 +29,7 @@ export interface IssueCardRow {
   priority: IssuePriorityDto;
   storyPoints: number | null;
   dueDate: Date | null;
+  startDate?: Date | null;
   updatedAt: Date;
   version: number;
   assignee: { id: string; name: string; avatarUrl: string | null } | null;
@@ -61,6 +62,7 @@ export function toIssueCardDto(row: IssueCardRow, now: Date): IssueListItemDto {
     storyPoints: row.storyPoints,
     dueDate: row.dueDate?.toISOString() ?? null,
     dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
+    startDate: row.startDate ? toDayString(row.startDate) : null,
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     assignee: row.assignee,

@@ -64,6 +64,8 @@ export interface IssueListItemDto {
    * about the same instant.
    */
   dueOverdue?: boolean;
+  /** `YYYY-MM-DD`; the list's optional Start column (04_issues BR-20). */
+  startDate?: string | null;
   /**
    * The owning project's name — Home's My work Project column. Optional like
    * the date: only the cross-project surfaces need it, and inside a project
@@ -158,6 +160,13 @@ export interface SubtaskProgressDto {
   done: number;
   /** Parent + subtasks, in minutes. Null when nothing in the tree is estimated. */
   estimateMinutes: number | null;
+  /** Σ live work logs on the parent + subtasks. Null when there are no subtasks. */
+  loggedMinutes: number | null;
+  /**
+   * `estimateMinutes − loggedMinutes`; negative is an overrun (19_time_tracking
+   * BR-6). Null when either side is null.
+   */
+  remainingMinutes: number | null;
 }
 
 export interface SubtaskListDto {
@@ -191,6 +200,27 @@ export interface IssueGroupsDto {
   statuses: WorkflowStatusDto[];
   groups: IssueGroupDto[];
   counts: IssueStatusCounts;
+}
+
+/**
+ * One assignee or priority group on the project Issues page (04_issues BR-19):
+ * its total under the filter and its first page.
+ */
+export interface IssueKeyedGroupDto {
+  /** The assignee's user id (`null` is Unassigned), or the priority. */
+  key: string | null;
+  total: number;
+  items: IssueListItemDto[];
+  nextCursor: string | null;
+}
+
+export interface IssueKeyedGroupsDto {
+  by: "assignee" | "priority";
+  statuses: WorkflowStatusDto[];
+  groups: IssueKeyedGroupDto[];
+  counts: IssueStatusCounts;
+  /** Groups past the cap that were not read; the page says how many. */
+  more: number;
 }
 
 // Full shape for the detail view.

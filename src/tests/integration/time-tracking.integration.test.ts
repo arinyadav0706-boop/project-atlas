@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { WorkLogService } from "@/features/time-tracking/services/work-log.service";
+import { IssueService } from "@/features/issues/services/issue.service";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
@@ -67,6 +68,46 @@ describe("logging + summary", () => {
     await WorkLogService.create(s.actor(s.member), s.issue.id, { minutes: 90, workDate: "2026-07-20" });
     const page = await WorkLogService.list(s.actor(s.member), s.issue.id);
     expect(page.summary.remainingMinutes).toBe(-30);
+  });
+});
+
+// 26_subtasks BR-11: the parent's roll-up is estimate, logged AND remaining
+// across the parent and its subtasks, read from the live logs.
+describe("subtask roll-up", () => {
+  it("is the BR-11 example: 60m parent + 120m subtask with 90m logged leaves 90m", async () => {
+    const s = await seed("wr");
+    await WorkLogService.setEstimate(s.actor(s.lead), s.issue.id, { estimateMinutes: 60 });
+    const sub = await prisma.issue.create({
+      data: {
+        projectId: s.project.id,
+        statusId: await statusFor(s.project.id),
+        key: `${s.project.key}-2`,
+        type: "SUBTASK",
+        parentId: s.issue.id,
+        title: "Sub",
+        reporterId: s.lead.id,
+        rank: "a1",
+        estimateMinutes: 120,
+      },
+    });
+    await WorkLogService.create(s.actor(s.member), sub.id, { minutes: 90, workDate: "2026-07-20" });
+    // A deleted log is not time spent.
+    const gone = await WorkLogService.create(s.actor(s.member), sub.id, { minutes: 500, workDate: "2026-07-20" });
+    await WorkLogService.delete(s.actor(s.member), gone.id);
+
+    const detail = await IssueService.get(s.actor(s.member), s.issue.id);
+    expect(detail.subtaskProgress).toEqual({
+      total: 1,
+      done: 0,
+      estimateMinutes: 180,
+      loggedMinutes: 90,
+      remainingMinutes: 90,
+    });
+
+    // Time on the parent counts too, and an overrun stays negative.
+    await WorkLogService.create(s.actor(s.lead), s.issue.id, { minutes: 120, workDate: "2026-07-21" });
+    const list = await IssueService.listSubtasks(s.actor(s.member), s.issue.id);
+    expect(list.progress).toMatchObject({ loggedMinutes: 210, remainingMinutes: -30 });
   });
 });
 

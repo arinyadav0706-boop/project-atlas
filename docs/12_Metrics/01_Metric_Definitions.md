@@ -45,6 +45,7 @@ These terms mean exactly this, everywhere:
 | **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. **For workload (§2, Home's personal queue) the project must also not be `ARCHIVED`** (decided by Arin 2026-12-27): work left open in an archived project is not going to be done, so it is not anyone's load. The cross-project Issues list already reads active projects only, so Workload's links agree with it. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
 | **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. Days are UTC days, as on the Timeline and Calendar (ADR-0048 §1). |
+| **Due today** | An issue whose `dueDate` falls on **today** (one UTC day; "today" becomes the organization's day with ADR-0095). Every status counts, as with Due this week: the filter `due=TODAY` leaves "open" to `openOnly`, and "due today, by whom" on the Issues page is `due=TODAY&openOnly=true` grouped by assignee (04_issues BR-19). Work due earlier is **Overdue**, not due today. |
 | **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday (UTC days). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
 | **Resolved at** | `Issue.resolvedAt`: when the issue last entered Done from another category (ADR-0088). A move between two Done statuses keeps it; leaving Done clears it, so it is non-null exactly when the issue is Done. Jira's Resolution date. The issue filter's `completedFrom`/`completedTo` are UTC days on it, both included. |
@@ -254,11 +255,20 @@ These terms mean exactly this, everywhere:
 ### 7. Time tracking totals (per issue)
 
 - **Formulas:** `logged = Σ WorkLog.minutes` (live only);
-  `remaining = max(estimate − logged, 0)`; progress is shown as
-  Estimate / Logged / Remaining, never as a single percentage that would hide
-  an overrun.
-- **Where:** `src/features/time-tracking/` · **Spec:**
-  `docs/02_Modules/19_time_tracking.md` · **ADR-0030**
+  `remaining = estimate − logged`, **negative when over** — shown as
+  "Over by N", never clamped to 0 (19_time_tracking BR-6): a clamped overrun
+  reads as "on budget, finished", which is exactly what it isn't. Null when
+  there is no estimate. Progress is shown as Estimate / Logged / Remaining,
+  never as a single percentage that would hide an overrun.
+- **Subtask roll-up (26_subtasks BR-11):** the same three figures over a parent
+  and its subtasks — Σ estimates, Σ live logs on every issue in the tree, and
+  their difference, negative when over. E.g. a 60m parent + a 120m subtask with
+  90m logged → 90m remaining.
+- **Where:** `src/features/time-tracking/` (per issue),
+  `src/features/issues/lib/subtask-rollup.ts` (roll-up) · **Spec:**
+  `docs/02_Modules/19_time_tracking.md`, `26_subtasks.md` · **ADR-0030**
+- **Tested:** `summary.test.ts`, `subtask-rollup.test.ts`,
+  `time-tracking.integration.test.ts`
 
 ### 8. Project figures (Projects page)
 

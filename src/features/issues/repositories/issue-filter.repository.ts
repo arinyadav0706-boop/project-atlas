@@ -45,6 +45,7 @@ export function issueFilterWhere(
     // Clauses of their own as well: each can hold an OR, and an object has room
     // for one.
     ...dueWhere(filter, now),
+    ...startWhere(filter),
     ...completedWhere(filter),
     ...searchWhere(filter.search),
   ];
@@ -131,6 +132,10 @@ function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
   switch (filter.due) {
     case "NONE":
       return [{ dueDate: null }];
+    case "TODAY":
+      // Every status, like THIS_WEEK: "what's due today" includes what was
+      // finished today; "open" is left to `openOnly` (12_Metrics §1).
+      return [{ dueDate: { gte: today, lt: addDays(today, 1) } }];
     case "OVERDUE":
       return [{ dueDate: { lt: today }, status: { not: "DONE" } }];
     case "THIS_WEEK": {
@@ -147,6 +152,19 @@ function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
         ...(filter.dueFrom ? { gte: startOfDay(filter.dueFrom) } : {}),
         // Up to the next midnight, so a due date saved with a time still counts.
         ...(filter.dueTo ? { lt: addDays(startOfDay(filter.dueTo), 1) } : {}),
+      },
+    },
+  ];
+}
+
+/** 04_issues BR-20: exact start days, both included, as `dueFrom`/`dueTo`. */
+function startWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
+  if (!filter.startFrom && !filter.startTo) return [];
+  return [
+    {
+      startDate: {
+        ...(filter.startFrom ? { gte: startOfDay(filter.startFrom) } : {}),
+        ...(filter.startTo ? { lt: addDays(startOfDay(filter.startTo), 1) } : {}),
       },
     },
   ];

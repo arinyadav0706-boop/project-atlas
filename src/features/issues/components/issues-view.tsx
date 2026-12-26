@@ -8,16 +8,28 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Bleed } from "@/shared/components/layout/app-frame";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { LazyCreateIssueDialog } from "./lazy-create-issue-dialog";
 import { ColumnHeader, IssueGroup, type GroupState } from "./issue-group";
 import { reportBulk } from "@/features/bulk-edit/lib/report-bulk";
 import { ChoiceMenu, IssueFilterRow, type FilterOptions } from "./issue-filter-row";
-import { SORT_LABEL } from "./issue-list-parts";
+import { PriorityMark, SORT_LABEL } from "./issue-list-parts";
+import { RowEditingProvider, type RowEditing } from "./issue-row-cells";
+import {
+  applyRowEdit,
+  mergeSaved,
+  rowEditIsNoop,
+  rowEditProblem,
+  rowEditRequest,
+  type RowEdit,
+} from "@/features/issues/lib/row-edit";
 import { PROJECT_ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import {
@@ -46,8 +58,10 @@ import type {
 // here watches the URL, so nothing here can loop on it.
 
 export interface ListGroup {
-  /** Null when the list is not grouped. */
+  /** Null when the list is not grouped by status. */
   statusId: string | null;
+  /** The assignee id (null is Unassigned) or priority, when grouped by those (BR-19). */
+  key?: string | null;
   total: number;
   items: IssueListItemDto[];
   nextCursor: string | null;
@@ -57,18 +71,43 @@ export interface IssueListData {
   statuses: WorkflowStatusDto[];
   groups: ListGroup[];
   counts: IssueStatusCounts;
+  /** Set when the groups are people or priorities rather than statuses. */
+  by?: "assignee" | "priority";
+  /** Groups past the cap that were counted but not read. */
+  more?: number;
 }
 
 const SEARCH_DELAY_MS = 300;
 
 const GROUP_CHOICES = [
   { value: "status", short: "Status" },
+  { value: "assignee", short: "Assignee" },
+  { value: "priority", short: "Priority" },
   { value: "none", short: "None" },
 ] as const;
 const SORT_CHOICES = PROJECT_ISSUE_SORTS.map((value) => ({ value, ...SORT_LABEL[value] }));
 const ALL = "all";
 
-const keyOf = (group: { statusId: string | null }) => group.statusId ?? ALL;
+const UNASSIGNED = "unassigned";
+
+const keyOf = (group: { statusId: string | null; key?: string | null }) =>
+  group.statusId ?? (group.key !== undefined ? `by:${group.key ?? UNASSIGNED}` : ALL);
+
+/** "Due today, by whom" (BR-19): one click from any state of the list. */
+function dueTodayByAssignee(query: IssueListQuery): IssueListQuery {
+  return { ...query, filter: { due: "TODAY", openOnly: true }, statusId: undefined, group: "assignee" };
+}
+
+function isDueTodayByAssignee(query: IssueListQuery): boolean {
+  const keys = Object.keys(query.filter);
+  return (
+    query.group === "assignee" &&
+    !query.statusId &&
+    query.filter.due === "TODAY" &&
+    query.filter.openOnly === true &&
+    keys.length === 2
+  );
+}
 
 function fromData(data: IssueListData, pageSize: number): Record<string, GroupState> {
   return Object.fromEntries(
@@ -98,6 +137,7 @@ export function IssuesView({
   epics,
   sprints,
   canWrite,
+  allowedMoves = null,
 }: {
   projectId: string;
   query: IssueListQuery;
@@ -109,6 +149,8 @@ export function IssuesView({
   epics: FilterOptions["epics"];
   sprints: FilterOptions["sprints"];
   canWrite: boolean;
+  /** From a status to the statuses it may move to; null when any move is allowed. */
+  allowedMoves?: Record<string, string[]> | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -191,7 +233,17 @@ export function IssuesView({
 
       const q = new URLSearchParams(issueListSearch(query).slice(1));
       q.delete("group");
-      if (key !== ALL) q.set("statusId", key);
+      q.delete("cols");
+      const by = data.by;
+      if (by && key.startsWith("by:")) {
+        // An assignee or priority group pages through the list narrowed to it.
+        const value = key.slice(3);
+        if (by === "priority") q.set("priority", value);
+        else if (value === UNASSIGNED) {
+          q.delete("assigneeId");
+          q.set("unassigned", "true");
+        } else q.set("assigneeId", value);
+      } else if (key !== ALL) q.set("statusId", key);
       q.set("take", String(size));
       if (cursor) q.set("cursor", cursor);
       try {
@@ -205,8 +257,11 @@ export function IssuesView({
             page === 0 && size !== prev.pageSize ? [null] : [...prev.cursors];
           cursors[page + 1] = res.nextCursor;
           if (!res.nextCursor) cursors.length = page + 1;
-          const total =
-            key === ALL
+          // A person's or priority's total came with the page and paging
+          // doesn't change it; the status totals here ignore `openOnly`.
+          const total = by
+            ? prev.total
+            : key === ALL
               ? Object.values(res.statusCounts).reduce((a, b) => a + b, 0)
               : (res.statusCounts[key] ?? 0);
           return {
@@ -228,7 +283,7 @@ export function IssuesView({
         toast.error(error instanceof Error ? error.message : "Could not load issues.");
       }
     },
-    [groups, projectId, query],
+    [groups, projectId, query, data.by],
   );
 
   const onSelect = useCallback((id: string, on: boolean) => {
@@ -239,6 +294,71 @@ export function IssuesView({
       return next;
     });
   }, []);
+
+  // Inline edit (BR-21): the row changes at once, the write follows, and a
+  // refusal puts the row back and says why. One write per row at a time, so a
+  // second edit never races the first's version. The row stays where it is
+  // until the list is next loaded, so it doesn't jump from under the pointer.
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const replaceItem = useCallback(
+    (id: string, next: (item: IssueListItemDto) => IssueListItemDto) =>
+      setGroups((all) =>
+        Object.fromEntries(
+          Object.entries(all).map(([k, g]) => [
+            k,
+            g.items.some((i) => i.id === id)
+              ? { ...g, items: g.items.map((i) => (i.id === id ? next(i) : i)) }
+              : g,
+          ]),
+        ),
+      ),
+    [],
+  );
+  const onEdit = useCallback(
+    async (item: IssueListItemDto, edit: RowEdit) => {
+      if (pending.has(item.id) || rowEditIsNoop(item, edit)) return;
+      const problem = rowEditProblem(item, edit);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+      // BR-8: warn, never refuse, exactly as the issue page does.
+      if (edit.field === "status" && edit.to.category === "DONE" && (item.blockedBy ?? 0) > 0) {
+        const ok = window.confirm(`${item.key} is still blocked by ${item.blockedBy} open ${item.blockedBy === 1 ? "issue" : "issues"}.\n\nMark it done anyway?`);
+        if (!ok) return;
+      }
+      const mine = generation.current;
+      replaceItem(item.id, () => applyRowEdit(item, edit, members, new Date()));
+      setPending((prev) => new Set(prev).add(item.id));
+      const request = rowEditRequest(item, edit);
+      try {
+        const saved = await apiRequest<Partial<IssueListItemDto> & { version: number }>(request.path, {
+          method: request.method,
+          body: request.body,
+        });
+        if (generation.current === mine) replaceItem(item.id, (current) => mergeSaved(current, saved, new Date()));
+      } catch (error) {
+        if (generation.current === mine) replaceItem(item.id, () => item);
+        toast.error(error instanceof Error ? error.message : "Couldn't save that change.");
+      } finally {
+        setPending((prev) => {
+          const next = new Set(prev);
+          next.delete(item.id);
+          return next;
+        });
+      }
+    },
+    [members, pending, replaceItem],
+  );
+  const editing: RowEditing = {
+    canEdit: canWrite,
+    statuses: data.statuses,
+    allowedMoves,
+    members,
+    pending,
+    onEdit: (item, edit) => void onEdit(item, edit),
+    showStart: query.showStart === true,
+  };
 
   const [bulkBusy, setBulkBusy] = useState(false);
   const refresh = () => startNavigation(() => router.refresh());
@@ -308,10 +428,12 @@ export function IssuesView({
     sprints,
   };
   const narrowed = isNarrowed(query);
+  const memberById = new Map(members.map((m) => [m.userId, m]));
   const shown = data.groups
     .map((g) => ({
       group: g,
       status: g.statusId ? (statusById.get(g.statusId) ?? null) : null,
+      heading: data.by ? groupHeading(data.by, g, memberById) : undefined,
     }))
     // Empty statuses are worth showing on an unfiltered list (somewhere to
     // create into); under a filter they are noise.
@@ -334,6 +456,19 @@ export function IssuesView({
         }}
         trailing={
           <>
+            {!isDueTodayByAssignee(query) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  navigate(dueTodayByAssignee(query));
+                }}
+                className="flex h-8 items-center gap-1 rounded-full px-2 font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <MaterialSymbol name="event" size={16} />
+                Due today by assignee
+              </button>
+            )}
             <ChoiceMenu
               label="Group"
               value={query.group}
@@ -365,7 +500,7 @@ export function IssuesView({
                 {total.toLocaleString("en-US")}
               </span>
             </div>
-            {query.group === "status" && total > 0 && (
+            {total > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -377,24 +512,35 @@ export function IssuesView({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      setOpenState(
-                        Object.fromEntries(data.groups.map((g) => [keyOf(g), true])),
-                      )
-                    }
+                  {query.group !== "none" && (
+                    <>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          setOpenState(
+                            Object.fromEntries(data.groups.map((g) => [keyOf(g), true])),
+                          )
+                        }
+                      >
+                        Expand all groups
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          setOpenState(
+                            Object.fromEntries(data.groups.map((g) => [keyOf(g), false])),
+                          )
+                        }
+                      >
+                        Collapse all groups
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
+                  <DropdownMenuCheckboxItem
+                    checked={query.showStart === true}
+                    onCheckedChange={(on) => navigate({ ...query, showStart: on || undefined })}
                   >
-                    Expand all groups
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      setOpenState(
-                        Object.fromEntries(data.groups.map((g) => [keyOf(g), false])),
-                      )
-                    }
-                  >
-                    Collapse all groups
-                  </DropdownMenuItem>
+                    Show start date
+                  </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -446,10 +592,11 @@ export function IssuesView({
           ) : (
             // Narrow screens scroll the table inside its card rather than
             // squeezing the key and title columns to nothing.
+            <RowEditingProvider value={editing}>
             <div className="overflow-x-auto">
               <div className="min-w-[880px]">
-                <ColumnHeader selectable={selectable} />
-                {shown.map(({ group, status }, index) => {
+                <ColumnHeader selectable={selectable} showStart={query.showStart === true} />
+                {shown.map(({ group, status, heading }, index) => {
                   const key = keyOf(group);
                   const state = groups[key];
                   if (!state) return null;
@@ -457,16 +604,19 @@ export function IssuesView({
                     <IssueGroup
                       key={key}
                       status={status}
+                      heading={heading}
                       state={state}
-                      last={index === shown.length - 1}
-                      collapsed={status ? isCollapsed(key) : false}
+                      last={index === shown.length - 1 && !data.more}
+                      collapsed={status || heading ? isCollapsed(key) : false}
                       onToggle={() =>
                         setOpenState((o) => ({ ...o, [key]: isCollapsed(key) }))
                       }
                       selectable={selectable}
                       selected={selected}
                       onSelect={onSelect}
-                      canCreate={canWrite}
+                      // A new issue lands in the first status, unassigned and
+                      // Medium; offering it under a person would mislead.
+                      canCreate={canWrite && !data.by}
                       onCreate={() => setCreateIn(key)}
                       onShowMore={() =>
                         void loadPage(
@@ -490,8 +640,14 @@ export function IssuesView({
                     />
                   );
                 })}
+                {(data.more ?? 0) > 0 && (
+                  <p className="border-t border-border bg-surface-sunken px-4 py-2.5 text-xs text-muted-foreground">
+                    {data.more} more {data.more === 1 ? "group isn't" : "groups aren't"} shown. Narrow the filter to see them.
+                  </p>
+                )}
               </div>
             </div>
+            </RowEditingProvider>
           )}
         </div>
 
@@ -520,6 +676,46 @@ export function IssuesView({
       )}
     </Bleed>
   );
+}
+
+/**
+ * An assignee or priority group's header (BR-19). The person's name comes from
+ * the project's members, or from the group's own rows for someone who has
+ * since left the project.
+ */
+function groupHeading(
+  by: "assignee" | "priority",
+  group: ListGroup,
+  members: Map<string, FilterOptions["members"][number]>,
+): { label: string; node: React.ReactNode } {
+  if (by === "priority") {
+    const priority = (group.key ?? "MEDIUM") as IssueListItemDto["priority"];
+    return { label: `${priority.charAt(0)}${priority.slice(1).toLowerCase()} priority`, node: <PriorityMark priority={priority} /> };
+  }
+  if (!group.key) {
+    return {
+      label: "Unassigned",
+      node: (
+        <span className="flex items-center gap-2 text-xs font-medium text-foreground-soft">
+          <span aria-hidden className="size-5 rounded-full border border-dashed border-control-off" />
+          Unassigned
+        </span>
+      ),
+    };
+  }
+  const member = members.get(group.key);
+  const person = member
+    ? { name: member.name, avatarUrl: member.avatarUrl }
+    : (group.items.find((i) => i.assignee?.id === group.key)?.assignee ?? { name: "Former member", avatarUrl: null });
+  return {
+    label: person.name,
+    node: (
+      <span className="flex items-center gap-2 text-xs font-medium text-foreground">
+        <UserAvatar name={person.name} src={person.avatarUrl} className="size-5 text-[9px]" />
+        {person.name}
+      </span>
+    ),
+  };
 }
 
 /** Stitch 06c's block: a 96px tile, a title, a line, one button. */

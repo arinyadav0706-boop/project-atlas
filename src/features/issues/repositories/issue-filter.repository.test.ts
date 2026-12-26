@@ -71,6 +71,16 @@ describe("due dates (22_saved_views BR-13)", () => {
     ]);
   });
 
+  it("reads today as one whole day, in every status (04_issues BR-19)", () => {
+    expect(where({ due: "TODAY" })).toEqual([
+      { dueDate: { gte: new Date("2026-12-16T00:00:00.000Z"), lt: new Date("2026-12-17T00:00:00.000Z") } },
+    ]);
+    // Late in the day is still the same day: a due date is a day, not an instant.
+    expect(issueFilterWhere(scope, { due: "TODAY" }, [], new Date("2026-12-16T23:59:00.000Z")).AND).toEqual(
+      where({ due: "TODAY" }),
+    );
+  });
+
   it("includes both ends of an exact range, and either end alone", () => {
     expect(where({ dueFrom: "2026-12-01", dueTo: "2026-12-05" })).toEqual([
       {
@@ -93,6 +103,26 @@ describe("due dates (22_saved_views BR-13)", () => {
     const both = issueFilterWhere(scope, { due: "OVERDUE", status: "IN_REVIEW" }, [], NOW);
     expect(both.status).toBe("IN_REVIEW");
     expect(both.AND).toHaveLength(1);
+  });
+});
+
+describe("start dates (04_issues BR-20)", () => {
+  it("includes both ends, so from and to the same day is that day", () => {
+    expect(where({ startFrom: "2026-12-16", startTo: "2026-12-16" })).toEqual([
+      { startDate: { gte: new Date("2026-12-16T00:00:00.000Z"), lt: new Date("2026-12-17T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("takes either end alone, and leaves the due constraint its own clause", () => {
+    expect(where({ startFrom: "2026-12-01" })).toEqual([{ startDate: { gte: new Date("2026-12-01T00:00:00.000Z") } }]);
+    expect(where({ startTo: "2026-12-05", due: "OVERDUE" })).toEqual([
+      { dueDate: { lt: new Date("2026-12-16T00:00:00.000Z") }, status: { not: "DONE" } },
+      { startDate: { lt: new Date("2026-12-06T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("constrains nothing when neither end is set", () => {
+    expect(where({})).toBeUndefined();
   });
 });
 

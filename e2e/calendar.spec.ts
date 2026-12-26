@@ -98,6 +98,25 @@ test("clicking a bar opens its issue in the drawer; Enter does too (P-3, P-15)",
   await expect(page).toHaveURL(new RegExp(`issue=${dated.key}`), { timeout: 20000 });
 });
 
+test("a bar names its assignee, or says it is unassigned (BR-22)", async ({ page }) => {
+  const name = `CAL who ${Date.now()}`;
+  const { projectId, dated } = await calendarWith(page, name);
+  await expect(bar(page, dated.key)).toHaveAccessibleName(/, unassigned$/, { timeout: 20000 });
+
+  const me = (await (await page.request.get("/api/users/me")).json()) as { id: string; name: string };
+  const assigned = await makeIssue(page, projectId, `${name} mine`, today());
+  const current = (await (await page.request.get(`/api/issues/${assigned.id}`)).json()) as { version: number };
+  const res = await page.request.patch(`/api/issues/${assigned.id}`, {
+    data: { assigneeId: me.id, expectedVersion: current.version },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  await page.reload();
+  await expect(bar(page, assigned.key)).toHaveAccessibleName(new RegExp(`, assigned to ${me.name}$`), {
+    timeout: 20000,
+  });
+  await expect(bar(page, assigned.key)).toHaveAttribute("title", new RegExp(`· ${me.name}$`));
+});
+
 test("Next, Previous and Today move between months", async ({ page }) => {
   const name = `CAL nav ${Date.now()}`;
   const { dated } = await calendarWith(page, name);

@@ -157,6 +157,32 @@ export const IssueRepository = {
     });
   },
 
+  /** Totals per assignee under the filter (04_issues BR-19); `null` is Unassigned. */
+  countByAssignee(
+    projectId: string,
+    filter: ProjectIssueFilter = {},
+    customFields: ResolvedPredicate[] = [],
+  ) {
+    return prisma.issue.groupBy({
+      by: ["assigneeId"],
+      where: projectListWhere(projectId, filter, customFields),
+      _count: { _all: true },
+    });
+  },
+
+  /** Totals per priority under the filter (04_issues BR-19). */
+  countByPriority(
+    projectId: string,
+    filter: ProjectIssueFilter = {},
+    customFields: ResolvedPredicate[] = [],
+  ) {
+    return prisma.issue.groupBy({
+      by: ["priority"],
+      where: projectListWhere(projectId, filter, customFields),
+      _count: { _all: true },
+    });
+  },
+
   findDetail(id: string) {
     return prisma.issue.findFirst({
       where: { id, deletedAt: null },
@@ -413,6 +439,8 @@ export const IssueRepository = {
     sprintId?: string | null;
     storyPoints: number | null;
     dueDate: Date | null;
+    /** Absent for a subtask created from its panel, which has no start field. */
+    startDate?: Date | null;
     estimateMinutes: number | null;
     creatorId: string;
     /** Written in the same transaction as the issue (04_issues BR-12). */
@@ -462,6 +490,7 @@ export const IssueRepository = {
           sprintId: input.sprintId ?? null,
           storyPoints: input.storyPoints,
           dueDate: input.dueDate,
+          startDate: input.startDate ?? null,
           estimateMinutes: input.estimateMinutes,
           rank: rankAppend(last?.rank ?? null, input.creatorId),
           createdBy: input.creatorId,

@@ -11,6 +11,7 @@ import {
   PopoverTrigger,
 } from "@/shared/components/ui/popover";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
+import { UserAvatar } from "@/shared/components/ui/avatar";
 import { addDays, daysBetween, spanOf, startOfDay, toDayString } from "@/shared/lib/day";
 import {
   buildCalendar,
@@ -358,12 +359,14 @@ function EventBar({
   // edge-to-edge fills are what made the grid disappear.
   const pct = (n: number) => `calc(${(n / DAYS_PER_WEEK) * 100}% + 4px)`;
   const done = event.status === "DONE";
+  // BR-22: who owns the bar is half of "what's due, and by whom".
+  const owner = event.assignee?.name ?? "Unassigned";
 
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${event.key} ${event.title}`}
+      aria-label={`${event.key} ${event.title}, ${event.assignee ? `assigned to ${owner}` : "unassigned"}`}
       data-event-key={event.key}
       {...(canEdit ? dragHandlers({ id: event.id, grabOffsetDays }) : {})}
       // A viewer's bar starts no gesture, so its click opens the issue here;
@@ -391,7 +394,7 @@ function EventBar({
         width: `calc(${(length / DAYS_PER_WEEK) * 100}% - 8px)`,
         top: week ? lane * WEEK_LANE_H : lane * LANE_H + 2,
       }}
-      title={`${event.key} · ${event.title}`}
+      title={`${event.key} · ${event.title} · ${owner}`}
     >
       {continuesBefore && (
         <span className={cn("shrink-0", week && "font-semibold text-brand")} aria-hidden>
@@ -414,6 +417,25 @@ function EventBar({
         </span>
         <span className={cn(done && "line-through decoration-1")}>{event.title}</span>
       </span>
+      {/* After the title, so a narrow one-day bar keeps the key readable and
+          loses the face last. The bar's own label and tooltip name the person. */}
+      {event.assignee ? (
+        <UserAvatar
+          name={event.assignee.name}
+          src={event.assignee.avatarUrl}
+          title={owner}
+          className={cn("shrink-0", week ? "size-[18px] text-[8px]" : "size-4 text-[7px]")}
+        />
+      ) : (
+        <span
+          aria-hidden
+          title={owner}
+          className={cn(
+            "shrink-0 rounded-full border border-dashed border-control-off",
+            week ? "size-[18px]" : "size-4",
+          )}
+        />
+      )}
       {continuesAfter && (
         <span className={cn("shrink-0", week && "font-semibold text-brand")} aria-hidden>
           →

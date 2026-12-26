@@ -984,9 +984,11 @@ paths:
         - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: blocked, schema: { type: boolean } }
-        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] } }
+        - { in: query, name: due, schema: { type: string, enum: [TODAY, OVERDUE, THIS_WEEK, NONE] }, description: "As on `GET /issues`. TODAY = due today, every status (04_issues BR-19)." }
         - { in: query, name: dueFrom, schema: { type: string, format: date } }
         - { in: query, name: dueTo, schema: { type: string, format: date } }
+        - { in: query, name: startFrom, schema: { type: string, format: date }, description: "First start day, inclusive (04_issues BR-20). An issue with no start never matches." }
+        - { in: query, name: startTo, schema: { type: string, format: date }, description: "Last start day, inclusive (04_issues BR-20)." }
         - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day `resolvedAt` may fall on, UTC, inclusive (04_issues BR-18, ADR-0088). Implies Done." }
         - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day `resolvedAt` may fall on, UTC, inclusive." }
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
@@ -1050,7 +1052,8 @@ paths:
           schema: { type: string }
         - name: group
           in: query
-          schema: { type: string, enum: [status, none], default: status }
+          schema: { type: string, enum: [status, assignee, priority, none], default: status }
+          description: "`assignee` and `priority` walk the flat sorted list, not group by group (04_issues BR-19, FILT-11)."
       responses:
         "200":
           description: OK
@@ -2904,10 +2907,12 @@ paths:
         - { in: query, name: unassigned, schema: { type: boolean }, description: "Only `true` counts: nobody is assigned. Ignored when `assigneeId` is set." }
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
-        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope; widens it only for a team the caller manages, to its members' active projects (BR-2a). Another org's team matches nothing." }
-        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
+        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
+        - { in: query, name: due, schema: { type: string, enum: [TODAY, OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). TODAY = due today, every status (04_issues BR-19). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
+        - { in: query, name: startFrom, schema: { type: string, format: date }, description: "First start day, inclusive (04_issues BR-20). An issue with no start never matches a start range." }
+        - { in: query, name: startTo, schema: { type: string, format: date }, description: "Last start day, inclusive (04_issues BR-20)." }
         - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day the issue was resolved on (`resolvedAt`, UTC), inclusive (04_issues BR-18, ADR-0088). A resolution date implies Done, so no status is needed. Home's Completed card links here." }
         - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day the issue was resolved on (`resolvedAt`, UTC), inclusive." }
         - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
@@ -5867,7 +5872,7 @@ components:
 
     SubtaskProgress:
       type: object
-      required: [total, done, estimateMinutes]
+      required: [total, done, estimateMinutes, loggedMinutes, remainingMinutes]
       description: >
         Counts and minutes only. Story points never roll up — a subtask cannot
         carry them (ADR-0045 §7).
@@ -5881,6 +5886,17 @@ components:
             Parent + subtasks. Null, not 0, when nothing in the tree is
             estimated — "no work left" and "nobody has estimated this" are
             different claims.
+        loggedMinutes:
+          type: integer
+          nullable: true
+          description: Σ live work logs on the parent and its subtasks (26_subtasks BR-11). Null when there are no subtasks.
+        remainingMinutes:
+          type: integer
+          nullable: true
+          description: >
+            `estimateMinutes − loggedMinutes`, negative when over — shown as
+            "Over by" (19_time_tracking BR-6, 12_Metrics §7). Null when either
+            side is null.
 
     IssueChild:
       type: object
@@ -5913,6 +5929,11 @@ components:
         description: { type: string, maxLength: 20000 }
         priority: { $ref: "#/components/schemas/IssuePriority" }
         assigneeId: { type: string, nullable: true }
+        startDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: The planned start, stored as its day (04_issues BR-20). Refused (422) when after `dueDate`.
         sprintId:
           type: string
           nullable: true
@@ -6279,6 +6300,7 @@ components:
             avatarUrl: { type: string, nullable: true }
         dueDate: { type: string, format: date-time, nullable: true }
         dueOverdue: { type: boolean, description: "Open, and due before today. Due today is not overdue." }
+        startDate: { type: string, format: date, nullable: true, description: "The planned start; the Issues page's optional Start column (04_issues BR-20)." }
         epicId: { type: string, nullable: true }
         epicKey: { type: string, description: Present when the issue has an epic. }
         epicTitle: { type: string, description: Present when the issue has an epic. }

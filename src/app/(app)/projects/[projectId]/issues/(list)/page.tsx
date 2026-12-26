@@ -34,10 +34,32 @@ export default async function ProjectIssuesPage(props: {
   const query: IssueListQuery = readListQuery(search);
   const { filter, statusId, sort } = query;
 
-  const [project, data, members, labels, components, epics, sprints] = await loadPageData(() =>
+  const [project, data, members, labels, components, epics, sprints, workflow] = await loadPageData(() =>
     Promise.all([
       ProjectService.get(actor, params.projectId),
-      query.group === "none"
+      query.group === "assignee" || query.group === "priority"
+        ? IssueService.listGroupedBy(actor, params.projectId, {
+            by: query.group,
+            filter,
+            statusId,
+            sort,
+            take: FIRST_PAGE,
+          }).then(
+            (grouped): IssueListData => ({
+              statuses: grouped.statuses,
+              counts: grouped.counts,
+              by: grouped.by,
+              more: grouped.more,
+              groups: grouped.groups.map((g) => ({
+                statusId: null,
+                key: g.key,
+                total: g.total,
+                items: g.items,
+                nextCursor: g.nextCursor,
+              })),
+            }),
+          )
+        : query.group === "none"
         ? Promise.all([
             WorkflowService.listStatuses(actor, params.projectId),
             IssueService.list(actor, params.projectId, { filter, statusId, sort, take: FIRST_PAGE }),
@@ -68,8 +90,16 @@ export default async function ProjectIssuesPage(props: {
       ComponentService.list(actor, params.projectId),
       IssueService.listEpics(actor, params.projectId),
       SprintService.list(actor, params.projectId),
+      // The inline status menu offers only the moves the workflow allows
+      // (30_workflow BR-6); the server still checks each one.
+      WorkflowService.get(actor, params.projectId),
     ]),
   );
+  let allowedMoves: Record<string, string[]> | null = null;
+  if (workflow.enforceTransitions) {
+    allowedMoves = Object.fromEntries(workflow.statuses.map((s) => [s.id, [] as string[]]));
+    for (const t of workflow.transitions) allowedMoves[t.fromStatusId]?.push(t.toStatusId);
+  }
   const canWrite =
     project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER");
 
@@ -85,6 +115,7 @@ export default async function ProjectIssuesPage(props: {
       epics={epics}
       sprints={sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }))}
       canWrite={canWrite}
+      allowedMoves={allowedMoves}
     />
   );
 }

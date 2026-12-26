@@ -38,7 +38,7 @@ Not: dependencies, templates, drag-reordering within a parent.
 | BR-8 | Deleting a parent **soft-deletes its subtasks** (cascade). This differs from an Epic, whose children detach (ADR-0026 §2) — a subtask is a part of its parent, an epic's child is not. The confirmation states how many will go. |
 | BR-9 | At most **50 subtasks** per parent. Beyond that it is not a task breakdown, it is a project, and the parent's detail page stops being readable. |
 | BR-10 | Conversions: **issue → subtask** requires a parent and is refused if the issue is an `EPIC`, has epic children, or already has subtasks. **Subtask → issue** clears `parentId` and the type becomes `TASK`. Both are version-checked like any edit. |
-| BR-11 | Roll-ups on the parent: subtask **progress** (`done / total`) and **remaining time** (parent + subtasks, in minutes). Never points (BR-6). |
+| BR-11 | Roll-ups on the parent: subtask **progress** (`done / total`) and **remaining time** (parent + subtasks, in minutes). Never points (BR-6). The time roll-up is three figures over the whole tree: `estimateMinutes` (Σ estimates, null when none is set), `loggedMinutes` (Σ live work logs on the parent and every subtask) and `remainingMinutes = estimate − logged`, **negative when over** (19_time_tracking BR-6, 12_Metrics §7). Example: a 60m parent and a 120m subtask with 90m logged → 180m estimated, 90m logged, **90m remaining**. With no subtasks, logged and remaining are null and not read: the roll-up would only repeat the Time card. |
 | BR-12 | RBAC is unchanged — a subtask is an issue, so create/edit/delete follow `04_issues.md` BR-2 exactly. Creating a subtask requires write access to the parent's project. |
 | BR-13 | A subtask's key comes from the same per-project counter as any issue (`VWP-412`). No compound or derived keys. |
 
@@ -78,12 +78,17 @@ No other columns. A subtask reuses every column an issue already has.
 | `GET` | `/api/issues?subtask=only\|exclude` | The shared filter's subtask control. |
 
 The detail response (`GET /api/issues/{id}`) gains `parent`, `subtasks` and
-`subtaskProgress`.
+`subtaskProgress` (`total`, `done`, `estimateMinutes`, `loggedMinutes`,
+`remainingMinutes`, BR-11); the subtasks list returns the same shape as
+`progress`. Logged minutes come from one aggregate over the tree's live work
+logs, bounded by the 50-subtask cap.
 
 ## 5. UI
 
 - **Parent detail** — a Subtasks panel under the description: a progress bar
-  with `3 of 5 done`, rolled-up remaining time when any is estimated, one row
+  with `3 of 5 done`, the tree's time ("1.5h remaining · 3h estimated · 1.5h
+  logged, this issue and subtasks"; **Over by 30m** in the danger tone when
+  logged passes the estimate, BR-11), one row
   per subtask (type icon, key, title, assignee, status), and a one-line inline
   add. Inline, because "break this down" happens while reading the parent, and a
   modal for a one-field form is friction that stops people doing it.
@@ -124,6 +129,9 @@ The detail response (`GET /api/issues/{id}`) gains `parent`, `subtasks` and
    parent (422).
 9. The 51st subtask under one parent is a 409.
 10. `subtask=exclude` on `/issues` removes them from a cross-project list.
+11. A 60m parent with a 120m subtask that has 90m logged shows "1.5h remaining
+    · 3h estimated · 1.5h logged"; logging 120m more on the parent turns it into
+    "Over by 30m" — never "0 remaining" (BR-11).
 
 ## 7. Validation
 

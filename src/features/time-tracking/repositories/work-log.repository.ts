@@ -46,6 +46,18 @@ export const WorkLogRepository = {
     return agg._sum.minutes ?? 0;
   },
 
+  // Σ logged minutes across several issues (a parent and its subtasks,
+  // 26_subtasks BR-11) in one aggregate. Bounded by the caller: a parent holds
+  // at most MAX_SUBTASKS_PER_PARENT subtasks.
+  async sumMinutesByIssues(issueIds: string[]): Promise<number> {
+    if (issueIds.length === 0) return 0;
+    const agg = await prisma.workLog.aggregate({
+      _sum: { minutes: true },
+      where: { issueId: { in: issueIds }, deletedAt: null },
+    });
+    return agg._sum.minutes ?? 0;
+  },
+
   // Σ minutes and how many logs, in ONE aggregate over one WHERE, so the Work
   // log card's count and its total always describe the same set of rows.
   async totalsByIssue(issueId: string): Promise<{ minutes: number; count: number }> {

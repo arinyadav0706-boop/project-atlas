@@ -39,6 +39,7 @@ recurring issues.
 | BR-19 | **Every bar opens its issue, by mouse or keyboard** (audit P-2, P-3, P-15): a viewer's bar opens on click (only the drag is gated), Enter or Space on a focused bar opens it, and "+N more" lists links. All open the project drawer (`?issue=KEY`), so Back closes it; the Unscheduled panel's titles are drawer links (P-4). After an edit in the drawer the calendar reads itself again. |
 | BR-20 | **The view is its address** (audit P-16): the filter, `mode=WEEK` when not Month, and `date` once the user has stepped away from today are in the URL. An emptied filter writes `all=1` (28_timeline BR-20). Until the user steps, the calendar follows today. |
 | BR-21 | **The panel says what it holds and where the rest is** (audit P-18): "Show 50", and "All N in Issues →" to the list under the page's filter with no due date when more exist. |
+| BR-22 | **Every bar shows who owns it** (V2 Epic 5, "what's due, and by whom"): the assignee's photo or initials on their stable colour at the bar's trailing end, a dashed empty circle when unassigned. The bar's tooltip and accessible name end with the person ("assigned to Priya Sharma", or "unassigned"), so the face is never the only carrier of the name. Read from the event's existing `assignee` — no new field. |
 
 ## 3. Database
 
@@ -71,7 +72,9 @@ Route `/projects/{id}/calendar`, a tab beside Timeline. Built to Stitch 15,
   column is tinted.
 - **Bars** — a pale status tint with a 3px status accent and dark text
   (BR-15), the key in mono then the title; a dot for HIGHEST and HIGH only;
-  ← and → when a week boundary cuts the bar; struck through when Done.
+  ← and → when a week boundary cuts the bar; struck through when Done; the
+  assignee's avatar (16px, 18px in week view) after the title, or a dashed
+  circle when unassigned, with the name in the tooltip (BR-22).
 - **Overflow** — "+N more" opens a popover beside the day: "Wed, Nov 25 · 15
   issues", each with type, key, title and status, each opening the issue.
 - **Unscheduled panel** — a **sidebar beside the grid**, not below it: a
@@ -118,6 +121,9 @@ Route `/projects/{id}/calendar`, a tab beside Timeline. Built to Stitch 15,
 16. An issue with a start and no due date is in the panel; picking a due date
     on or after its start draws it with the start kept, and a day before the
     start is refused with the start named (BR-18).
+17. Every bar carries its assignee's avatar or initials, or a dashed circle
+    when unassigned; hovering it names the person, and a screen reader hears
+    "…, assigned to <name>" or "…, unassigned" on the focused bar (BR-22).
 
 ## 7. Validation
 

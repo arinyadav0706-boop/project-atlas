@@ -32,6 +32,8 @@ export const issueCardSelect = {
   priority: true,
   storyPoints: true,
   dueDate: true,
+  // The list's optional Start column (04_issues BR-20).
+  startDate: true,
   updatedAt: true,
   version: true,
   assignee: { select: { id: true, name: true, avatarUrl: true } },

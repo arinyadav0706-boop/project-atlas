@@ -141,6 +141,7 @@ interface Draft {
   assigneeId: string | null;
   epicId: string | null;
   dueDate: string;
+  startDate: string;
   hours: string;
   minutes: string;
   sprintId: string | null;
@@ -157,6 +158,7 @@ const EMPTY: Draft = {
   assigneeId: null,
   epicId: null,
   dueDate: "",
+  startDate: "",
   hours: "",
   minutes: "",
   sprintId: null,
@@ -316,6 +318,7 @@ export function CreateIssueDialog({
       assigneeId: draft.assigneeId,
       epicId: draft.type === "EPIC" ? null : draft.epicId,
       dueDate: draft.dueDate ? `${draft.dueDate}T00:00:00.000Z` : null,
+      startDate: draft.startDate ? `${draft.startDate}T00:00:00.000Z` : null,
       estimateMinutes: canEstimate
         ? toMinutes(draft.hours, draft.minutes) || null
         : undefined,
@@ -639,6 +642,14 @@ export function CreateIssueDialog({
                 />
               </Field>
             )}
+            {/* BR-20: the start is set where the issue is made, not only on Timeline. */}
+            <Field label="Start date" htmlFor="ci-start" id="ci-start-field" error={problemAt("ci-start-field")}>
+              <DateField
+                id="ci-start"
+                value={draft.startDate}
+                onChange={(v) => set("startDate", v)}
+              />
+            </Field>
             <Field label="Due date" htmlFor="ci-due">
               <DateField
                 id="ci-due"
@@ -874,6 +885,10 @@ function check(
   const problems: Problem[] = [];
   if (!draft.title.trim())
     problems.push({ anchor: "ci-title-field", message: "Title is required" });
+  // Days as YYYY-MM-DD compare as text.
+  if (draft.startDate && draft.dueDate && draft.startDate > draft.dueDate) {
+    problems.push({ anchor: "ci-start-field", message: "Start can't be after the due date" });
+  }
   if (canEstimate) {
     const minutes = Number(draft.minutes || 0);
     const hours = Number(draft.hours || 0);

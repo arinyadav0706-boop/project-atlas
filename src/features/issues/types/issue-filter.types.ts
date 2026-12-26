@@ -79,6 +79,13 @@ export interface IssueFilter {
   dueFrom?: string;
   dueTo?: string;
   /**
+   * Exact start days (`YYYY-MM-DD`), both included — the same convention as
+   * `dueFrom`/`dueTo`, so "started today" is one question (04_issues BR-20).
+   * An issue with no start date never matches a start range.
+   */
+  startFrom?: string;
+  startTo?: string;
+  /**
    * Resolved on these UTC days (`YYYY-MM-DD`), both included (04_issues
    * BR-17). A resolution date implies Done, so no status is needed with it.
    * Home's Completed card links here with the days it counted.
@@ -129,8 +136,8 @@ export interface IssueFilter {
   customFields?: CustomFieldPredicate[];
 }
 
-/** Defined once, in 12_Metrics: Overdue, Due this week. NONE is "no due date". */
-export const DUE_WINDOWS = ["OVERDUE", "THIS_WEEK", "NONE"] as const;
+/** Defined once, in 12_Metrics: Due today, Overdue, Due this week. NONE is "no due date". */
+export const DUE_WINDOWS = ["TODAY", "OVERDUE", "THIS_WEEK", "NONE"] as const;
 export type DueWindow = (typeof DUE_WINDOWS)[number];
 
 // Longest reasonable free-text query. Bounded so a filter can never become an
