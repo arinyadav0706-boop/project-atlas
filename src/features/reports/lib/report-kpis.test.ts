@@ -147,9 +147,10 @@ describe("the other tiles", () => {
     expect(sprintChip(burndown({ sprintStatus: "COMPLETED" }), new Date("2026-12-26T08:00:00Z"))).toBe(
       "Sprint 24 · Nov 10–21",
     );
-    expect(sprintChip(burndown({ sprintName: "Sprint 1", sprintStatus: "PLANNED", startDate: "2026-12-07" }))).toBe(
+    const today = new Date("2026-12-01T00:00:00Z");
+    expect(sprintChip(burndown({ sprintName: "Sprint 1", sprintStatus: "PLANNED", startDate: "2026-12-07" }), today)).toBe(
       "Sprint 1 · planned · starts Mon Dec 7",
     );
-    expect(sprintChip(burndown({ sprintName: null }))).toBeNull();
+    expect(sprintChip(burndown({ sprintName: null }), today)).toBeNull();
   });
 });

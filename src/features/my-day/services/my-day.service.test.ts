@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/my-day/repositories/day-plan.repository", () => ({
   DayPlanRepository: {
-    policyTimeZone: vi.fn(),
     items: vi.fn(),
     liveIds: vi.fn(),
     findItem: vi.fn(),
@@ -21,6 +20,10 @@ vi.mock("@/features/my-day/repositories/day-plan.repository", () => ({
     latestPlanDay: vi.fn(),
   },
 }));
+// The organization's zone comes from the shared helper (ADR-0095, HOME-23).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: vi.fn() },
+}));
 vi.mock("@/features/home/services/home.service", () => ({
   HomeService: { memberProjectIds: vi.fn() },
 }));
@@ -32,6 +35,7 @@ vi.mock("@/features/workflow/services/workflow.service", () => ({
 }));
 
 import { DayPlanRepository } from "@/features/my-day/repositories/day-plan.repository";
+import { OrgDayRepository } from "@/shared/lib/org-day.repository";
 import type { PlanIssueRow, PlanItemRow } from "@/features/my-day/repositories/day-plan.repository";
 import { HomeService } from "@/features/home/services/home.service";
 import { ProjectService } from "@/features/projects/services/project.service";
@@ -41,6 +45,8 @@ import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 
 const repo = vi.mocked(DayPlanRepository);
+const zones = vi.mocked(OrgDayRepository);
+const policy = (timezone: string) => [{ effectiveFrom: new Date("2000-01-03T00:00:00Z"), timezone }];
 const member: Actor = { userId: "u1", orgRole: "MEMBER", organizationId: "org-1" };
 
 function issue(id: string, over: Partial<PlanIssueRow> = {}): PlanIssueRow {
@@ -68,7 +74,7 @@ beforeEach(() => {
   // 10:00 UTC on Sunday 27 Dec 2026; UTC organization unless a test says otherwise.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-27T10:00:00Z"));
-  repo.policyTimeZone.mockResolvedValue(null);
+  zones.policyZones.mockResolvedValue([]);
   repo.items.mockResolvedValue([]);
   repo.dueOrOverdue.mockResolvedValue([]);
   repo.startedBetween.mockResolvedValue([]);
@@ -81,7 +87,7 @@ afterEach(() => vi.useRealTimers());
 describe("the day (BR-2, BR-3)", () => {
   it("is the organization's day, from the policy's zone", async () => {
     vi.setSystemTime(new Date("2026-12-27T19:30:00Z"));
-    repo.policyTimeZone.mockResolvedValue("Asia/Kolkata");
+    zones.policyZones.mockResolvedValue(policy("Asia/Kolkata"));
     const day = await MyDayService.day({ ...member, organizationId: "org-in" }, "today");
     expect(day).toMatchObject({ date: "2026-12-28", today: "2026-12-28", timeZone: "Asia/Kolkata", editable: true });
   });
@@ -227,7 +233,7 @@ describe("suggestions (BR-11)", () => {
 
   it("asks for yesterday in the organization's zone", async () => {
     vi.setSystemTime(new Date("2026-12-27T19:30:00Z"));
-    repo.policyTimeZone.mockResolvedValue("Asia/Kolkata");
+    zones.policyZones.mockResolvedValue(policy("Asia/Kolkata"));
     await MyDayService.day({ ...member, organizationId: "org-in-2" }, "today");
     // Yesterday is the 27th there: 26th 18:30Z to 27th 18:30Z.
     expect(repo.startedBetween).toHaveBeenCalledWith(

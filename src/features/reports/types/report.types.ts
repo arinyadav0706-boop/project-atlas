@@ -69,7 +69,7 @@ export interface CycleTimeData {
    */
   doneCount: number;
   windowDays: number;
-  /** The window as UTC days, both included: the `completedFrom/To` of the card's list. */
+  /** The window as the organization's days, both included: the `completedFrom/To` of the card's list. */
   completedFrom: string;
   completedTo: string;
 }

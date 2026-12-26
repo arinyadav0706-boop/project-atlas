@@ -9,6 +9,8 @@ import { LANE_PRIORITIES } from "@/features/board/validation/board.schemas";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { WorkflowRepository } from "@/features/workflow/repositories/workflow.repository";
 // One card shape + mapper for every list surface (ADR-0018/0026).
+import { dayFromIso } from "@/shared/lib/org-day";
+import { withOrgToday } from "@/shared/lib/org-day.server";
 import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
@@ -67,6 +69,7 @@ async function readColumns(
   lane?: LaneScope,
 ): Promise<Omit<BoardColumnDto, "count">[]> {
   const take = lane ? BOARD_LANE_PAGE : BOARD_COLUMN_PAGE;
+  const today = dayFromIso(filter.today);
   // One bounded, index-covered read per column, in parallel.
   return Promise.all(
     statuses.map(async (status) => ({
@@ -74,6 +77,7 @@ async function readColumns(
       ...page(
         await BoardRepository.columnItems(projectId, status.id, filter, { take }, { sort, lane }),
         take,
+        today,
       ),
     })),
   );
@@ -86,10 +90,12 @@ export const BoardService = {
   async getBoard(
     actor: Actor,
     projectId: string,
-    filter: BoardFilter,
+    applied: BoardFilter,
     view: BoardViewDto = { sort: "RANK", group: "NONE" },
   ): Promise<BoardDto> {
     const context = await authorize(actor, projectId);
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
     const role = elevate(actor, await ProjectService.getMemberRole(projectId, actor.userId));
 
     // The project's own statuses decide the columns (30_workflow BR-5), so the
@@ -137,7 +143,7 @@ export const BoardService = {
     return {
       columns: columns.map((c) => ({ ...c, count: totals.get(c.status.id) ?? 0 })),
       counts,
-      appliedFilter: filter,
+      appliedFilter: applied,
       canWrite: canWrite(role),
       sort: view.sort,
       group: view.group,
@@ -152,10 +158,11 @@ export const BoardService = {
     actor: Actor,
     projectId: string,
     lane: LaneScope,
-    filter: BoardFilter,
+    applied: BoardFilter,
     sort: BoardSortDto,
   ): Promise<{ columns: BoardColumnDto[] }> {
     await authorize(actor, projectId);
+    const filter = await withOrgToday(actor.organizationId, applied);
     const statuses = await WorkflowRepository.list(projectId);
     const [columns, counts] = await Promise.all([
       readColumns(projectId, statuses, filter, sort, lane),
@@ -182,12 +189,13 @@ export const BoardService = {
     actor: Actor,
     projectId: string,
     statusId: string,
-    filter: BoardFilter,
+    applied: BoardFilter,
     cursor: string | undefined,
     take = BOARD_COLUMN_PAGE,
     view: { sort: BoardSortDto; lane?: LaneScope } = { sort: "RANK" },
   ): Promise<{ items: IssueListItemDto[]; nextCursor: string | null }> {
     await authorize(actor, projectId);
+    const filter = await withOrgToday(actor.organizationId, applied);
     // The status must belong to THIS project, or a status id from another
     // project would read that project's cards through this one's permission
     // check.
@@ -204,7 +212,7 @@ export const BoardService = {
       { cursor, take: size },
       view,
     );
-    return page(rows, size);
+    return page(rows, size, dayFromIso(filter.today));
   },
 };
 
@@ -290,9 +298,9 @@ async function readLanes(
 function page(
   rows: Parameters<typeof toIssueCardDto>[0][],
   take: number,
+  today: Date,
 ): { items: IssueListItemDto[]; nextCursor: string | null } {
-  const now = new Date();
   const hasMore = rows.length > take;
-  const items = (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueCardDto(row, now));
+  const items = (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueCardDto(row, today));
   return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
 }

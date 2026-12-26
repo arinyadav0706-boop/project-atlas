@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   createWorkLogSchema,
+  isFutureWorkDate,
   updateWorkLogSchema,
   setEstimateSchema,
 } from "@/features/time-tracking/validation/work-log.schemas";
 
 const today = new Date().toISOString().slice(0, 10);
-const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
 describe("createWorkLogSchema", () => {
   it("accepts a valid log", () => {
@@ -18,8 +18,12 @@ describe("createWorkLogSchema", () => {
     expect(createWorkLogSchema.safeParse({ minutes: 1441, workDate: today }).success).toBe(false);
     expect(createWorkLogSchema.safeParse({ minutes: 1.5, workDate: today }).success).toBe(false);
   });
-  it("rejects a future work date", () => {
-    expect(createWorkLogSchema.safeParse({ minutes: 30, workDate: tomorrow }).success).toBe(false);
+  // ADR-0095: "the future" needs the organization's today, which the service
+  // supplies; the schema checks the shape only.
+  it("leaves the future-date rule to the org's today", () => {
+    expect(isFutureWorkDate("2026-12-29", "2026-12-29")).toBe(false);
+    expect(isFutureWorkDate("2026-12-30", "2026-12-29")).toBe(true);
+    expect(isFutureWorkDate("2026-12-28", "2026-12-29")).toBe(false);
   });
   it("rejects a malformed date", () => {
     expect(createWorkLogSchema.safeParse({ minutes: 30, workDate: "07/29/2026" }).success).toBe(false);

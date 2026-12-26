@@ -106,17 +106,24 @@ export const HomeRepository = {
     return { open: openCount, due, overdue, inProgress, inReview, blocked, projects: projects.length };
   },
 
-  // BR-10 "Completed" (12_Metrics §11): my issues resolved on the window's
-  // UTC days, through the Issues filter's own predicate, so the card and the
-  // list it opens are one query (audit H-14).
-  async completed(projectIds: string[], userId: string, days: { from: string; to: string }, previous: { from: Date; to: Date }) {
+  // BR-10 "Completed" (12_Metrics §12): my issues resolved on the window's
+  // org days (ADR-0095), through the Issues filter's own predicate, so the
+  // card and the list it opens are one query (audit H-14).
+  async completed(
+    projectIds: string[],
+    userId: string,
+    days: { from: string; to: string },
+    previous: { from: Date; to: Date },
+    timeZone: string,
+  ) {
     const mine = { projectId: { in: projectIds }, assigneeId: userId, deletedAt: null };
+    const window = completedWhere({ completedFrom: days.from, completedTo: days.to, timeZone });
     const [count, before, rows] = await Promise.all([
-      prisma.issue.count({ where: { ...mine, AND: completedWhere({ completedFrom: days.from, completedTo: days.to }) } }),
+      prisma.issue.count({ where: { ...mine, AND: window } }),
       prisma.issue.count({ where: { ...mine, resolvedAt: { gte: previous.from, lt: previous.to } } }),
       // The sparkline's points only; the number above is the exact count.
       prisma.issue.findMany({
-        where: { ...mine, AND: completedWhere({ completedFrom: days.from, completedTo: days.to }) },
+        where: { ...mine, AND: window },
         select: { resolvedAt: true },
         take: COMPLETED_SPARK_CAP,
       }),

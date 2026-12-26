@@ -10,6 +10,8 @@ import {
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
+import { zonedToday } from "@/shared/lib/org-day";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import { initialsOf, stableColour } from "@/shared/lib/stable-colour";
 import {
   FIELD,
@@ -87,7 +89,7 @@ export interface RecurrenceFormValue {
   maxOccurrences: number | null;
 }
 
-/** The browser's own zone — the only sensible default (ADR-0051 §7). */
+/** The browser's own zone, offered in the picker beside the organization's. */
 export function localTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -96,18 +98,27 @@ export function localTimeZone(): string {
   }
 }
 
-export function blankRecurrence(over: Partial<RecurrenceFormValue> = {}): RecurrenceFormValue {
-  const today = new Date();
+/**
+ * A new schedule starts in the organization's zone (ADR-0095, amending
+ * ADR-0051 §7), on today's weekday and date there, so its preview and the
+ * organization's "today" agree. The picker still offers every zone.
+ */
+export function blankRecurrence(
+  over: Partial<RecurrenceFormValue> = {},
+  timeZone: string = localTimeZone(),
+): RecurrenceFormValue {
+  const now = new Date();
+  const today = zonedToday(timeZone, now);
   return {
     name: "",
     mode: "FIXED_SCHEDULE",
     frequency: "WEEKLY",
     interval: 1,
-    startsOn: today.toISOString(),
-    weekdays: [today.getDay()],
-    dayOfMonth: today.getDate(),
+    startsOn: now.toISOString(),
+    weekdays: [today.getUTCDay()],
+    dayOfMonth: today.getUTCDate(),
     timeOfDay: 540,
-    timeZone: localTimeZone(),
+    timeZone,
     skipWeekends: false,
     skipIfOpen: false,
     intervalDays: 7,
@@ -227,6 +238,7 @@ export function RecurrenceBuilder({
   onClose: () => void;
 }) {
   const [v, setV] = useState<RecurrenceFormValue>(editing);
+  const orgZone = useOrgTimeZone();
   // Stop after: a date and a count can both be set (BR-11), so these are two
   // toggles rather than Stitch's three-way choice. Never turns both off.
   const [stopOnDate, setStopOnDate] = useState(editing.endsOn !== null);
@@ -253,8 +265,8 @@ export function RecurrenceBuilder({
     // picker renders blank for the commonest starting value. The stored zone is
     // unioned in for the same reason: a value the runtime cannot enumerate must
     // still be shown rather than silently disappearing.
-    return [...new Set([...all, "UTC", editing.timeZone, localTimeZone()])].sort();
-  }, [editing.timeZone]);
+    return [...new Set([...all, "UTC", editing.timeZone, orgZone, localTimeZone()])].sort();
+  }, [editing.timeZone, orgZone]);
 
   // The three dates it would actually fire. Computed with the same pure
   // function the server schedules from, so the preview cannot promise a date

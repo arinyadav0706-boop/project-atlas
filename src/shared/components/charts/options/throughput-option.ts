@@ -1,4 +1,4 @@
-// Throughput: issues finished per week (12_Metrics §12, ADR-0092). Bars by
+// Throughput: issues finished per week (12_Metrics §13, ADR-0092). Bars by
 // 05_UI/03 §5: a zero baseline, gridlines, a value on every bar (a genuine
 // zero reads "0"), and a dashed average. The week still running is drawn
 // lighter and labelled "so far", and never sets the average. Pure and tested.

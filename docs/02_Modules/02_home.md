@@ -163,7 +163,7 @@ never by adding a box.
     (ADR-0046 §3). "Blocked" is a question asked of the link table, never a
     status.
   - *Completed* (the period's window, BR-18): `resolvedAt` falls on one of
-    the window's UTC days (12_Metrics "Completed", ADR-0088). That means
+    the window's days on the organization's clock (12_Metrics "Completed", ADR-0088, ADR-0095). That means
     currently Done, counted once, on its latest finish: an issue reopened and
     finished again counts on the second day only, and one moved between two
     Done statuses keeps its first. Counted for the current assignee, so an
@@ -213,7 +213,8 @@ never by adding a box.
 - **BR-16 (Upcoming):** today and the next 14 days, in date order, capped at
   6: due dates of my open issues, plus start dates of PLANNED sprints and end
   dates of ACTIVE sprints in my member projects. The window starts at the
-  start of today (UTC), so work due today is listed (audit H-10). A due date
+  start of today on the organization's clock (ADR-0095), so work due today is
+  listed (audit H-10). A due date
   opens the issue, a sprint start the project's Backlog (where it is planned),
   a sprint end its Board (where it is run, H-11). No meetings (BR-12).
 - **BR-16a (Due today by assignee, ADR-0099):** Upcoming's header links
@@ -240,12 +241,15 @@ never by adding a box.
   through the back door. People who can open the Workload page get a link to
   it.
 - **BR-18 (Period switch):** `period=week|sprint|30d` in the URL, default
-  `week`; days are UTC days (12_Metrics). It sets:
+  `week`; days and weeks are the organization's (12_Metrics rule 8,
+  ADR-0095): in India the new week starts at 00:00 IST on Monday, and
+  Completed counts from that instant. The header's date and greeting use the
+  same zone. It sets:
   - *Due*: due this Monday–Sunday (12_Metrics "Due this week") / from my
     sprint's start to its end / from today to 30 days ahead. Overdue is shown
     beside it, never inside it.
   - *Completed*: since Monday / since my sprint started, across all my
-    projects / the last 30 UTC days including today, compared with the window
+    projects / the last 30 days including today (the organization's days, ADR-0095), compared with the window
     before it (last week to the same weekday / the same number of days before
     the sprint started / the 30 days before). The 30-day window is whole days
     (until 2026-12-27 it was the last 30 × 24 hours), so the list it opens can
@@ -285,7 +289,8 @@ never by adding a box.
   existing submit endpoint, with the week's version). Left out when the
   organization has no timesheet policy. Expected is the timesheet's own
   figure (37 BR-16: frozen at submit), read as "of 40h this week · 24h to
-  date" (to date hidden when equal). "Today" is the policy time zone's today,
+  date" (to date hidden when equal). "Today" is the policy time zone's today (the organization's today
+  everywhere since ADR-0095),
   and day bars scale to the organization's working day (2026-12-26, audit
   A-6/A-7).
 - **BR-21 (More attention sources):** *blocked* (an open `BLOCKS` link onto
@@ -416,7 +421,7 @@ No changes to existing entities.
   }
   HomeSummaryDto { open, projects, due, overdue, inProgress, inReview, blocked,
     completed, completedBefore, completedFrom, completedTo, completedByDay[] }
-                                          // completedFrom/To: the UTC days
+                                          // completedFrom/To: the org days
                                           // `completed` covers, which the
                                           // card's list link uses (BR-10)
   HomeSprintDto { id, name, projectId, day, days, ended, unit, scope,

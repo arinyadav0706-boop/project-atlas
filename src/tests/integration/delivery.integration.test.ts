@@ -13,7 +13,7 @@ import type { StatusCategoryDto } from "@/features/workflow/types/workflow.types
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
 // Integration — real Postgres. Throughput, cycle time and the status rollup
-// (12_Metrics §5, §12; 11_reports BR-10; ADR-0092), with history written by
+// (12_Metrics §5, §13; 11_reports BR-10; ADR-0092), with history written by
 // the code that really writes it, and every number checked against the list
 // it opens.
 

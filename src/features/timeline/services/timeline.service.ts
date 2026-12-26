@@ -15,6 +15,7 @@ import type { ScheduleIssueInput } from "@/features/timeline/validation/timeline
 import { isConflict, spanOf, toDayString, unionSpan } from "@/features/timeline/lib/scale";
 import type { Span } from "@/features/timeline/lib/scale";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { withOrgToday } from "@/shared/lib/org-day.server";
 import type {
   TimelineDto,
   TimelineLinkDto,
@@ -50,7 +51,9 @@ function toRow(row: Row, override?: Span | null): TimelineRowDto {
 
 export const TimelineService = {
   /** Everything the chart draws, in one response. */
-  async get(actor: Actor, projectId: string, filter: IssueFilter): Promise<TimelineDto> {
+  async get(actor: Actor, projectId: string, applied: IssueFilter): Promise<TimelineDto> {
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
     const { role } = await this.resolve(projectId, actor);
     const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
 

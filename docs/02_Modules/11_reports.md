@@ -37,7 +37,7 @@ is the documented scale seam.
   for the project, computed on read (no caching needed at V1 scale).
 - BR-3 (Cycle Time, **v4.0**, 12_Metrics §5, ADR-0092): the sample is the
   issues **Done now** whose **Resolved at** (ADR-0088) falls on one of the last
-  `windowDays` whole UTC days, today included (default 30, `windowDays` in the
+  `windowDays` whole days on the organization's clock (ADR-0095), today included (default 30, `windowDays` in the
   response). Each is measured from its **first** move into an In
   Progress-category status to its **last** move into Done (= Resolved at), so
   an issue finished, reopened and finished again is measured to its latest
@@ -117,7 +117,7 @@ is the documented scale seam.
 - BR-5: reports are read-only and respect the same project-visibility
   rules as everything else (any authenticated employee can view, per
   `03_projects.md` BR-7).
-- BR-10 (**Delivery page**, v4.0, ADR-0092; 12_Metrics §5, §12, §13): the
+- BR-10 (**Delivery page**, v4.0, ADR-0092; 12_Metrics §5, §13, §14): the
   CEO's test, "an exec sees delivery trends (throughput, cycle time) across
   teams on one dashboard" (00_Product/05 §7).
   - **Who and what:** every member of the organization, every **active**
@@ -134,14 +134,14 @@ is the documented scale seam.
     and the filter reads "All".
   - **KPI tiles:** Finished in the range (average per whole week), Cycle time
     median (85th percentile, mean, measured count), Open now (by status).
-  - **Throughput:** bars per week, Monday–Sunday UTC, the current week lighter
-    and "so far", a dashed average over whole weeks (12_Metrics §12).
+  - **Throughput:** bars per week, Monday–Sunday on the organization's clock (ADR-0095), the current week lighter
+    and "so far", a dashed average over whole weeks (12_Metrics §13).
   - **Cycle-time trend:** median and 85th percentile per week by the week the
     issues finished; a week with nothing measured is a gap, never a zero.
   - **Weeks table** (behind "Show the weeks as a table"): every week's
     finished, measured, median, 85th percentile and mean, so no value lives
     only in a chart (05_UI/03 rule 3) and the week links are keyboard links.
-  - **Status rollup:** by project or by team (12_Metrics §13), To do · In
+  - **Status rollup:** by project or by team (12_Metrics §14), To do · In
     progress · In review · Open · Done in the range, with a total row; teams
     nest under their parent and count their own members; No team and
     Unassigned rows.

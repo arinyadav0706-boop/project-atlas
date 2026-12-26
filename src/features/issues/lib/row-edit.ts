@@ -38,7 +38,7 @@ export function applyRowEdit(
   item: IssueListItemDto,
   edit: RowEdit,
   members: readonly RowMember[],
-  now: Date,
+  today: Date,
 ): IssueListItemDto {
   switch (edit.field) {
     case "status":
@@ -46,7 +46,7 @@ export function applyRowEdit(
         ...item,
         status: edit.to.category,
         workflowStatus: edit.to,
-        dueOverdue: isOverdue(dueOf(item.dueDate), edit.to.category === "DONE", now),
+        dueOverdue: isOverdue(dueOf(item.dueDate), edit.to.category === "DONE", today),
       };
     case "assignee": {
       if (edit.assigneeId === null) return { ...item, assignee: null };
@@ -64,7 +64,7 @@ export function applyRowEdit(
       return {
         ...item,
         dueDate: edit.day,
-        dueOverdue: isOverdue(dueOf(edit.day), item.status === "DONE", now),
+        dueOverdue: isOverdue(dueOf(edit.day), item.status === "DONE", today),
       };
   }
 }
@@ -129,7 +129,7 @@ export function rowEditIsNoop(item: IssueListItemDto, edit: RowEdit): boolean {
 export function mergeSaved(
   item: IssueListItemDto,
   saved: Partial<IssueListItemDto> & { version: number },
-  now: Date,
+  today: Date,
 ): IssueListItemDto {
   const next: IssueListItemDto = { ...item, version: saved.version };
   if (saved.status) next.status = saved.status;
@@ -139,7 +139,7 @@ export function mergeSaved(
   if (saved.dueDate !== undefined) next.dueDate = saved.dueDate;
   if (saved.startDate !== undefined) next.startDate = saved.startDate;
   if (saved.updatedAt) next.updatedAt = saved.updatedAt;
-  next.dueOverdue = isOverdue(dueOf(next.dueDate), next.status === "DONE", now);
+  next.dueOverdue = isOverdue(dueOf(next.dueDate), next.status === "DONE", today);
   return next;
 }
 

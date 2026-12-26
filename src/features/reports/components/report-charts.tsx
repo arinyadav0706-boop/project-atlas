@@ -32,6 +32,7 @@ import type {
   StatusBreakdownData,
   VelocityData,
 } from "@/features/reports/types/report.types";
+import { useOrgTodayIso } from "@/shared/hooks/use-org-today";
 import {
   averageVelocity,
   overdueText,
@@ -82,7 +83,8 @@ function scopeNote(data: BurndownData): string | null {
 }
 
 /** "Sprint 5 · Dec 7–18 · 13 pts committed · +5 added · 10 pts carried over". */
-function burndownBasis(data: BurndownData): string | null {
+/** `today`: the organization's (ADR-0095), for "overdue by N days". */
+function burndownBasis(data: BurndownData, today: Date): string | null {
   if (!data.sprintName) return null;
   const range = data.startDate && data.endDate ? sprintRange(data.startDate, data.endDate) : null;
   const series = data.series;
@@ -100,7 +102,7 @@ function burndownBasis(data: BurndownData): string | null {
           series.removed ? `−${amount(series.removed, data.unit)} removed` : null,
           series.carriedOver !== null ? `${amount(series.carriedOver, data.unit)} carried over` : null,
         ];
-  return [data.sprintName, range, overdueText(data), ...scope].filter(Boolean).join(" · ");
+  return [data.sprintName, range, overdueText(data, today), ...scope].filter(Boolean).join(" · ");
 }
 
 /** Stitch 16: a 36px ring by the card title. */
@@ -183,14 +185,15 @@ export function BurndownCard({
 
   // Memoised: a fresh `[]` on every render would rebuild the canvas each time.
   const points = useMemo(() => data.series?.points ?? [], [data.series]);
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  // Today on the organization's clock (ADR-0095), as the replay counts days.
+  const today = useOrgTodayIso();
   const buildOption = useCallback(
     (theme: ChartTheme) => burndownLineOption(points, data.unit, theme, today),
     [points, data.unit, today],
   );
   const progress = sprintProgress(data);
   const selected = data.sprints.find((s) => s.id === data.selectedSprintId);
-  const basis = burndownBasis(data);
+  const basis = burndownBasis(data, new Date(`${today}T00:00:00.000Z`));
   const scopeMoved = points.some((p) => (p.added ?? 0) > 0 || (p.removed ?? 0) > 0);
 
   return (

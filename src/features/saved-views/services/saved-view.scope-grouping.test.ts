@@ -8,6 +8,10 @@ import type { Actor } from "@/shared/types/actor";
 
 // 22_saved_views BR-2b (`scope=all`, ADR-0098) and BR-21 (grouping, ADR-0099).
 
+// The organization's clock (ADR-0095): no policy zones, so UTC.
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig) => {
   const actual = await orig<typeof import("@/features/saved-views/repositories/saved-view.repository")>();
   return {

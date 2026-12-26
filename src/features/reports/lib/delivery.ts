@@ -1,7 +1,8 @@
 import { addDays, startOfWeek, toDayString } from "@/shared/lib/day";
+import { zonedDayStart, zonedDayString } from "@/shared/lib/org-day";
 import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 
-// Throughput and cycle time (12_Metrics §5, §12; ADR-0092). Pure: the
+// Throughput and cycle time (12_Metrics §5, §13; ADR-0092). Pure: the
 // repository returns one row per finished issue and the arithmetic lives here,
 // so the per-project Cycle time card and the Delivery page share it.
 
@@ -22,15 +23,13 @@ export interface DeliveryWeek {
 }
 
 /**
- * `count` weeks ending with the one containing `now`, oldest first.
- *
- * Through `startOfWeek`, the same day arithmetic the issue list's
- * `completedFrom`/`completedTo` uses, so a week's bar and the list it opens
- * cover the same instants. When "today" moves to the organization's time zone
- * (ADR-0095) it moves here with it.
+ * `count` weeks ending with the one containing `today` (the organization's day,
+ * ADR-0095), oldest first. Each week's instants are read in the same zone
+ * (`weeksWindow`, `weekIndexOf`) as the issue list's `completedFrom`/
+ * `completedTo`, so a week's bar and the list it opens cover the same instants.
  */
-export function deliveryWeeks(now: Date, count: number): DeliveryWeek[] {
-  const current = startOfWeek(now);
+export function deliveryWeeks(today: Date, count: number): DeliveryWeek[] {
+  const current = startOfWeek(today);
   return Array.from({ length: Math.max(count, 0) }, (_, i) => {
     const start = addDays(current, (i - (count - 1)) * 7);
     return {
@@ -41,17 +40,20 @@ export function deliveryWeeks(now: Date, count: number): DeliveryWeek[] {
   });
 }
 
-/** The instants a set of weeks covers: [from, to). */
-export function weeksWindow(weeks: DeliveryWeek[]): { from: Date; to: Date } | null {
+/** The instants a set of weeks covers in `timeZone`: [from, to). */
+export function weeksWindow(weeks: DeliveryWeek[], timeZone: string): { from: Date; to: Date } | null {
   const first = weeks[0];
   const last = weeks.at(-1);
   if (!first || !last) return null;
-  return { from: new Date(`${first.start}T00:00:00.000Z`), to: addDays(new Date(`${last.end}T00:00:00.000Z`), 1) };
+  return {
+    from: zonedDayStart(first.start, timeZone),
+    to: zonedDayStart(addDays(new Date(`${last.end}T00:00:00.000Z`), 1), timeZone),
+  };
 }
 
-/** The index of the week `at` falls in, or -1 outside them. */
-export function weekIndexOf(at: Date, weeks: DeliveryWeek[]): number {
-  const day = toDayString(at);
+/** The index of the week `at` falls in, on `timeZone`'s calendar, or -1 outside them. */
+export function weekIndexOf(at: Date, weeks: DeliveryWeek[], timeZone: string): number {
+  const day = zonedDayString(timeZone, at);
   return weeks.findIndex((w) => w.start <= day && day <= w.end);
 }
 
@@ -112,10 +114,10 @@ export interface WeekDelivery extends DeliveryWeek, CycleTimeStats {
 }
 
 /** Throughput and cycle time per week, from the same finished issues. */
-export function weeklyDelivery(issues: FinishedIssue[], weeks: DeliveryWeek[]): WeekDelivery[] {
+export function weeklyDelivery(issues: FinishedIssue[], weeks: DeliveryWeek[], timeZone: string): WeekDelivery[] {
   const buckets: FinishedIssue[][] = weeks.map(() => []);
   for (const issue of issues) {
-    const i = weekIndexOf(issue.resolvedAt, weeks);
+    const i = weekIndexOf(issue.resolvedAt, weeks, timeZone);
     if (i >= 0) buckets[i]!.push(issue);
   }
   return weeks.map((week, i) => {

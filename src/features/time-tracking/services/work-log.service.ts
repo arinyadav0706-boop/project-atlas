@@ -13,7 +13,9 @@ import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { ProfileService } from "@/features/profile/services/profile.service";
-import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
+import { orgTimeZone } from "@/shared/lib/org-day.server";
+import { zonedDayString } from "@/shared/lib/org-day";
 import type { Actor } from "@/shared/types/actor";
 import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import {
@@ -26,10 +28,12 @@ import type {
   WorkLogDto,
   WorkLogPageDto,
 } from "@/features/time-tracking/types/time-tracking.types";
-import type {
-  CreateWorkLogInput,
-  SetEstimateInput,
-  UpdateWorkLogInput,
+import {
+  FUTURE_WORK_DATE_MESSAGE,
+  isFutureWorkDate,
+  type CreateWorkLogInput,
+  type SetEstimateInput,
+  type UpdateWorkLogInput,
 } from "@/features/time-tracking/validation/work-log.schemas";
 
 // Business rules from docs/02_Modules/19_time_tracking.md (ADR-0030). RBAC,
@@ -56,6 +60,13 @@ async function resolve(
 
 // A DATE column comes back as midnight-UTC; render as YYYY-MM-DD, and turn an
 // input YYYY-MM-DD into that same midnight-UTC instant for storage.
+// BR-2: on the organization's clock, the same day the timesheet calls today
+// (ADR-0095). In India before 05:30 the UTC date is still yesterday.
+async function assertNotFuture(organizationId: string, workDate: string): Promise<void> {
+  const today = zonedDayString(await orgTimeZone(organizationId));
+  if (isFutureWorkDate(workDate, today)) throw new ValidationError(FUTURE_WORK_DATE_MESSAGE);
+}
+
 function toWorkDateString(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
@@ -167,6 +178,7 @@ export const WorkLogService = {
       throw new ForbiddenError("You need to be a project member to log time.");
     if (context.status === "ARCHIVED")
       throw new ConflictError("Archived projects are read-only.");
+    await assertNotFuture(context.organizationId, input.workDate);
 
     // BR-2b: the log goes into that week's timesheet, which refuses a week
     // that is submitted, approved or locked.
@@ -215,6 +227,7 @@ export const WorkLogService = {
     );
     // …and a new date in another week moves it there, if that week accepts it.
     const newDate = input.workDate;
+    if (newDate !== toWorkDateString(existing.workDate)) await assertNotFuture(context.organizationId, newDate);
     const moved =
       newDate !== toWorkDateString(existing.workDate)
         ? await TimesheetService.placeIssueLog(actor, existing.issueId, newDate)

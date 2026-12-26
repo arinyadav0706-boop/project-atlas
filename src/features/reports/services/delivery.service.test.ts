@@ -4,6 +4,10 @@ import type { Actor } from "@/shared/types/actor";
 vi.mock("@/features/reports/repositories/delivery.repository", () => ({
   DeliveryRepository: { activeProjects: vi.fn(), teams: vi.fn(), finishedIssues: vi.fn(), openCells: vi.fn() },
 }));
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
+
 import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
 import { DeliveryService } from "./delivery.service";
 

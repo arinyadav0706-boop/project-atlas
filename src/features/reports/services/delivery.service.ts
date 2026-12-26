@@ -14,6 +14,7 @@ import {
   weeksWindow,
   type RollupCell,
 } from "@/features/reports/lib/delivery";
+import { orgClock } from "@/shared/lib/org-day.server";
 import type { DeliveryQuery } from "@/features/reports/validation/delivery.schemas";
 import type { DeliveryDto, DeliveryTeamRowDto } from "@/features/reports/types/delivery.types";
 
@@ -27,24 +28,27 @@ import type { DeliveryDto, DeliveryTeamRowDto } from "@/features/reports/types/d
 export const DeliveryService = {
   async get(actor: Actor, query: DeliveryQuery, now: Date = new Date()): Promise<DeliveryDto> {
     const organizationId = actor.organizationId;
-    const [projects, teams] = await Promise.all([
+    const [projects, teams, clock] = await Promise.all([
       DeliveryRepository.activeProjects(organizationId),
       DeliveryRepository.teams(organizationId),
+      orgClock(organizationId, now),
     ]);
     // Filters are lenses, not lookups: an id that isn't an active project or
     // a live team of this organization is dropped, and `filters` says so.
     const projectId = projects.some((p) => p.id === query.projectId) ? query.projectId! : null;
     const teamId = teams.some((t) => t.id === query.teamId) ? query.teamId! : null;
 
-    const weeks = deliveryWeeks(now, query.weeks);
-    const window = weeksWindow(weeks)!;
+    // Weeks are the organization's Monday–Sunday (ADR-0095), like the
+    // completedFrom/To list each bar opens.
+    const weeks = deliveryWeeks(clock.today, query.weeks);
+    const window = weeksWindow(weeks, clock.timeZone)!;
     const scope = { kind: "organization" as const, organizationId, projectId, teamId };
     const [finished, open] = await Promise.all([
       DeliveryRepository.finishedIssues(scope, window.from, window.to),
       DeliveryRepository.openCells(scope),
     ]);
 
-    const weekly = weeklyDelivery(finished, weeks);
+    const weekly = weeklyDelivery(finished, weeks, clock.timeZone);
     const cells: RollupCell[] = [
       ...open.map((c) => ({
         projectId: c.projectId,

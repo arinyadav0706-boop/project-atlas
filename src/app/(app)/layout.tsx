@@ -6,6 +6,7 @@ import { WorkloadService } from "@/features/workload/services/workload.service";
 import { Sidebar } from "@/shared/components/app-shell/sidebar";
 import { TopBar } from "@/shared/components/app-shell/top-bar";
 import { RouteFont } from "@/shared/components/app-shell/route-font";
+import { orgTimeZone } from "@/shared/lib/org-day.server";
 import { AppProviders } from "./providers";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -22,14 +23,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // The command palette is gated by a feature flag (ADR-0023) — evaluated
   // server-side here (flags are never a client boundary) and passed down. This
   // is the end-to-end proof that the flag platform gates real features.
-  const [searchEnabled, managesTeam, hasWorkload] = await Promise.all([
+  const [searchEnabled, managesTeam, hasWorkload, timeZone] = await Promise.all([
     FeatureFlagService.isEnabled(actor, "platform.commandPalette"),
     TeamService.managesAnyTeam(actor),
     WorkloadService.hasScope(actor),
+    orgTimeZone(actor.organizationId),
   ]);
 
   return (
-    <AppProviders>
+    <AppProviders timeZone={timeZone}>
       {/* The sidebar comes first on every page; this lets a keyboard user pass it. */}
       <a
         href="#main"

@@ -1,6 +1,8 @@
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
 import { isOverdue } from "@/shared/lib/day";
+import { dayFromIso } from "@/shared/lib/org-day";
+import { orgClock, withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
   DEFAULT_PAGE_SIZE,
@@ -180,6 +182,7 @@ function toIssueDto(
     parent?: { key: string } | null;
     _count?: { linksIn: number };
   },
+  /** The organization's today (ADR-0095). */
   now: Date,
 ): CrossProjectIssueDto {
   return {
@@ -213,10 +216,12 @@ export const SavedViewService = {
   /** The cross-project issue list (BR-1, BR-9, BR-12). */
   async queryIssues(
     actor: Actor,
-    filter: IssueFilter,
+    applied: IssueFilter,
     sort: SavedViewSortDto = DEFAULT_SORT,
     page: { cursor?: string; take?: number } = {},
   ): Promise<IssueQueryResultDto> {
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
     const { projectIds, subjectUserId } = await resolveProjectScope(actor, filter);
     // A manager opening a report's work is a management read (ADR-0096 §4).
     if (subjectUserId) await ManagementViewAudit.record(actor, subjectUserId, "ISSUES");
@@ -253,9 +258,9 @@ export const SavedViewService = {
 
     // The repository fetched take+1 purely to answer "is there more".
     const hasMore = rows.length > take;
-    const now = new Date();
+    const today = dayFromIso(filter.today);
     const items = markReadOnly(
-      (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, now)),
+      (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)),
       writable,
     );
     // The count query took cap+1, so anything above the cap means "more than
@@ -280,11 +285,13 @@ export const SavedViewService = {
    */
   async queryGroups(
     actor: Actor,
-    filter: IssueFilter,
+    applied: IssueFilter,
     by: SavedViewGroupDto,
     sort: SavedViewSortDto = DEFAULT_SORT,
     page: { take?: number } = {},
   ): Promise<IssueGroupedQueryResultDto> {
+    // Due today and overdue on the organization's clock, as the flat list (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
     const { projectIds, subjectUserId } = await resolveProjectScope(actor, filter);
     if (subjectUserId) await ManagementViewAudit.record(actor, subjectUserId, "ISSUES");
     const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
@@ -323,12 +330,12 @@ export const SavedViewService = {
       writableProjectIds(actor),
     ]);
     const { read, more } = capKeyedGroups(orderKeyedGroups(by, keyed));
-    const now = new Date();
+    const today = dayFromIso(filter.today);
     const groups = await Promise.all(
       read.map(async ({ key, total }) => {
         const rows = await SavedViewRepository.listIssues(projectIds, narrowToGroup(by, filter, key), sort, { take }, predicates);
         const hasMore = rows.length > take;
-        const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, now)), writable);
+        const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)), writable);
         return { key, total, items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
       }),
     );
@@ -343,7 +350,7 @@ export const SavedViewService = {
    */
   async queryGroupPage(
     actor: Actor,
-    filter: IssueFilter,
+    applied: IssueFilter,
     by: SavedViewGroupDto,
     key: string,
     sort: SavedViewSortDto = DEFAULT_SORT,
@@ -351,6 +358,7 @@ export const SavedViewService = {
   ): Promise<IssueGroupPageDto> {
     // A key that names no group of this kind is an empty group, like any lens.
     if (by === "priority" && !(PRIORITY_ORDER as readonly string[]).includes(key)) return { items: [], nextCursor: null };
+    const filter = await withOrgToday(actor.organizationId, applied);
     const { projectIds } = await resolveProjectScope(actor, filter);
     const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
     if (projectIds.length === 0) return { items: [], nextCursor: null };
@@ -361,8 +369,8 @@ export const SavedViewService = {
       writableProjectIds(actor),
     ]);
     const hasMore = rows.length > take;
-    const now = new Date();
-    const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, now)), writable);
+    const today = dayFromIso(filter.today);
+    const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)), writable);
     return { items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
   },
 
@@ -378,12 +386,14 @@ export const SavedViewService = {
   ): Promise<{ count: number; capped: boolean }[]> {
     if (filters.length === 0) return [];
     // Each scope read once for the lot (BR-2, BR-2b).
-    const [own, all] = await Promise.all([
+    const [own, all, clock] = await Promise.all([
       viewerProjectIds(actor),
       filters.some((f) => f.scope === "all") ? readableProjectIds(actor, { scope: "all" }) : Promise.resolve([]),
+      orgClock(actor.organizationId),
     ]);
     return Promise.all(
-      filters.map(async (filter) => {
+      filters.map(async (stored) => {
+        const filter: IssueFilter = { ...stored, today: clock.todayIso, timeZone: clock.timeZone };
         // Same scope as the list, manager reach included (BR-2a), so a view's
         // count matches the rows it opens.
         const reach = await managerReach(actor, filter);

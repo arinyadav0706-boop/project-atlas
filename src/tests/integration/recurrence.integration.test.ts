@@ -8,6 +8,7 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { MAX_RECURRENCES_PER_PROJECT } from "@/features/recurrence/validation/recurrence.schemas";
 import type { Actor } from "@/shared/types/actor";
+import { zonedDayString } from "@/shared/lib/org-day";
 
 // Tier 4 — Recurring issues against a REAL Postgres (ADR-0051).
 //
@@ -158,6 +159,18 @@ describe("a tick fires what is due (AC-1)", () => {
       reporterId: s.member.id,
     });
     expect(made!.dueDate).not.toBeNull();
+  });
+
+  // BR-10, ADR-0095: "due in N days" counts from the date it fires on in the
+  // recurrence's own zone. 02:00 IST on a Monday is still Sunday in UTC.
+  it("counts the due date from the fire date in the recurrence's zone", async () => {
+    const s = await seed("rtz");
+    const r = await weekly(s, { timeZone: "Asia/Kolkata", timeOfDay: 120, dueInDays: 0 });
+    const run = new Date(r.nextRunAt!);
+    expect(zonedDayString("Asia/Kolkata", run)).not.toBe(run.toISOString().slice(0, 10));
+    await RecurrenceService.runDue(new Date(run.getTime() + 5 * 60_000));
+    const [made] = await issuesOf(r.id);
+    expect(made!.dueDate!.toISOString().slice(0, 10)).toBe(zonedDayString("Asia/Kolkata", run));
   });
 });
 

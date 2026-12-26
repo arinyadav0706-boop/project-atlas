@@ -11,6 +11,7 @@ import {
 } from "@/features/calendar/validation/calendar.schemas";
 import type { CalendarWindowInput } from "@/features/calendar/validation/calendar.schemas";
 import { startOfDay, toDayString } from "@/shared/lib/day";
+import { withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type {
   CalendarDto,
@@ -48,9 +49,11 @@ export const CalendarService = {
     actor: Actor,
     projectId: string,
     window: CalendarWindowInput,
-    filter: IssueFilter,
+    applied: IssueFilter,
   ): Promise<CalendarDto> {
     const { role } = await this.resolve(projectId, actor);
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
     const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
 
     const from = startOfDay(`${window.from}T00:00:00.000Z`);

@@ -25,19 +25,6 @@ export function startOfDay(date: Date | string): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
-/**
- * Today on the reader's own calendar, as that day's midnight UTC.
- *
- * `startOfDay(new Date())` is the UTC date, which for someone in India is
- * still yesterday until 05:30 (audit P-20): the Today marker, the Today
- * button and the highlighted cell sat on the wrong day for five hours every
- * night. Days stay UTC midnights so they compare with due dates; only the
- * choice of which day is today comes from the local clock.
- */
-export function localToday(now: Date = new Date()): Date {
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-}
-
 export function addDays(date: Date, days: number): Date {
   return new Date(startOfDay(date).getTime() + days * MS_PER_DAY);
 }
@@ -67,9 +54,11 @@ export function startOfWeek(date: Date): Date {
  *
  * Compares days, not instants. A due date is stored as midnight, so comparing
  * it with the clock calls work due today late from one second past midnight.
+ * `today` is the organization's today (`orgClock`, ADR-0095); a raw clock
+ * would be the UTC date, which in India is yesterday until 05:30.
  */
-export function isOverdue(dueDate: Date | null, isDone: boolean, now: Date): boolean {
-  return dueDate !== null && !isDone && startOfDay(dueDate) < startOfDay(now);
+export function isOverdue(dueDate: Date | null, isDone: boolean, today: Date): boolean {
+  return dueDate !== null && !isDone && startOfDay(dueDate) < startOfDay(today);
 }
 
 /** Midnight UTC on the 1st of the month `date` falls in. */
