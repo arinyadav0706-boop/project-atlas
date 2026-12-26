@@ -63,7 +63,8 @@ async function seed() {
   const titles = async (filter: IssueFilter) =>
     (
       await prisma.issue.findMany({
-        where: issueFilterWhere({ projectIds: [project.id] }, filter, [], NOW),
+        // The service sets the org's today (ADR-0095); UTC here, as no policy.
+        where: issueFilterWhere({ projectIds: [project.id] }, { today: NOW.toISOString().slice(0, 10), ...filter }),
         select: { title: true },
         orderBy: { rank: "asc" },
       })

@@ -10,7 +10,7 @@ issues Done now)
 **Implements:** the CEO's success test "an exec sees delivery trends
 (throughput, cycle time) across teams on one dashboard"
 (`00_Product/05_V2_Management_Visibility_Layer.md` §7); backlog RP-5.
-**Amends:** 11_reports (v4.0: BR-3, BR-10), 12_Metrics (§5, new §12, §13, the
+**Amends:** 11_reports (v4.0: BR-3, BR-10), 12_Metrics (§5, new §13, §14, the
 planned table), 25_dashboards (§9, proposed), 05_UI/02 (screen inventory),
 ADR-0040 §1 (an exception, §3 below), ADR-0044 §2 (proposed exception, §6).
 **Depends on:** ADR-0088 (`Issue.resolvedAt`), ADR-0095 ("today" in the
@@ -74,18 +74,17 @@ grouped in Postgres per (project, team, status). The per-project Cycle time
 card and the Delivery page call the same repository method and the same
 functions (12_Metrics rule 2).
 
-**Weeks** are Monday 00:00 to Sunday 24:00 UTC, through
-`shared/lib/day.ts → startOfWeek` — the same helper behind the issue filter's
-`completedFrom/To` — so a week's bar and the list it opens cover the same
-instants. **Dependency on ADR-0095:** another change is moving "today" to the
-organization's time zone. Weeks, the per-project window and the issue
-filter's day boundaries all go through `shared/lib/day.ts`, so whatever that
-change does to the helper carries here; if it adds a time-zone parameter
-instead, `deliveryWeeks` and the cycle-time window must be given the same
-zone as the filter, or a week's number and its list will disagree at the
-edges (RP-25).
+**Weeks** are Monday 00:00 to Sunday 24:00 **on the organization's clock**
+(ADR-0095; UTC with no timesheet policy): `deliveryWeeks` counts back from
+the org's today, and `weeksWindow`/`weekIndexOf` read each week's instants
+with `zonedDayStart`/`zonedDayString` in the org's zone — the same zone the
+issue filter's `completedFrom/To` is read in (`IssueFilter.timeZone`, set by
+`orgClock`) — so a week's bar and the list it opens cover the same instants.
+(As first written this said "UTC", pending ADR-0095; RP-25, resolved in the
+ADR-0095 merge, 2026-12-27.)
 
-The per-project window becomes the last `windowDays` **whole UTC days**,
+The per-project window becomes the last `windowDays` **whole days** on the
+organization's clock,
 today included (it was "now minus 30 × 24 h"), for the same reason Home's
 Completed changed in ADR-0088: a day filter can open it.
 

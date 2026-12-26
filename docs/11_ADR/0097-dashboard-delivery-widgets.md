@@ -9,7 +9,7 @@ CEO's success test "an exec sees delivery trends (throughput, cycle time)
 across teams on one dashboard" (`00_Product/05_V2_Management_Visibility_Layer.md` §7).
 **Amends:** 25_dashboards (v2.1: BR-3, BR-6, new BR-15–BR-18, §3, §4, §5, §6,
 §7, §9), ADR-0044 §2 (an exception for these three types), 03_Database §2.30,
-`openapi.yaml` (dashboard widget input, DTO and data), 12_Metrics §5, §12, §13
+`openapi.yaml` (dashboard widget input, DTO and data), 12_Metrics §5, §13, §14
 ("where shown"), 11_reports future scope.
 
 ## Context

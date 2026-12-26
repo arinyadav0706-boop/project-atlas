@@ -13,7 +13,8 @@ import { buildWorkFlow } from "@/features/reports/lib/work-flow";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
 import { cycleTimeOf } from "@/features/reports/lib/delivery";
-import { addDays, startOfDay, toDayString } from "@/shared/lib/day";
+import { addDays, toDayString } from "@/shared/lib/day";
+import { zonedDayStart } from "@/shared/lib/org-day";
 import type {
   BurndownData,
   BurndownReasonCode,
@@ -34,7 +35,8 @@ export interface ReportDefinition {
   category: ReportCategory;
   chartType: ReportChartType;
   // `projectId` is already authorized by the service; params come from the query.
-  compute(projectId: string, params: Record<string, string>): Promise<ReportResultDto>;
+  // `today` is the organization's (ADR-0095), resolved by the service.
+  compute(projectId: string, params: Record<string, string>, clock: { today: Date; timeZone: string }): Promise<ReportResultDto>;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -111,16 +113,17 @@ const cycleTime: ReportDefinition = {
   category: "flow",
   chartType: "kpi",
   // 12_Metrics §5 (ADR-0092): the sample is the issues Done now whose Resolved
-  // at falls on one of the last `windowDays` UTC days, today included — the
-  // same days as the list the card's ⋯ opens.
-  async compute(projectId, params) {
+  // at falls on one of the last `windowDays` days, today included, on the
+  // organization's clock (ADR-0095) — the same days as the list the card's ⋯
+  // opens, whose `completedFrom/To` are read in that zone too.
+  async compute(projectId, params, clock) {
     const windowDays = clampInt(params.windowDays, 30, 1, 365);
-    const today = startOfDay(new Date());
+    const today = clock.today;
     const from = addDays(today, -(windowDays - 1));
     const finished = await DeliveryRepository.finishedIssues(
       { kind: "project", projectId },
-      from,
-      addDays(today, 1),
+      zonedDayStart(from, clock.timeZone),
+      zonedDayStart(addDays(today, 1), clock.timeZone),
     );
     const stats = cycleTimeOf(finished);
     return envelope(cycleTime, {
@@ -165,6 +168,8 @@ async function sprintSeries(
   projectId: string,
   sprint: BurndownSprintRow & { startDate: Date; endDate: Date },
   unit: BurndownUnit,
+  /** The organization's today (ADR-0095): where the drawn line stops. */
+  today: Date,
 ): Promise<{
   series: BurndownSeries | ScopeBurndownSeries;
   tracked: ScopeBurndownSeries | null;
@@ -181,7 +186,7 @@ async function sprintSeries(
   if (!record) {
     const cohort = await ReportRepository.sprintCohort(sprint.id);
     const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
-    const series = buildBurndown(cohort, historyOf(history), window, unit, new Date());
+    const series = buildBurndown(cohort, historyOf(history), window, unit, today);
     return { series, tracked: null, scopeTracking: "NONE", scopeRecordedOn: null };
   }
   const [changes, current] = await Promise.all([
@@ -201,7 +206,7 @@ async function sprintSeries(
     changes,
     { ...window, completedAt: record.completedAt ?? window.completedAt },
     unit,
-    new Date(),
+    today,
   );
   return {
     series,
@@ -219,7 +224,7 @@ const burndown: ReportDefinition = {
   description: "Remaining work per day across a sprint, from the scope committed at its start, against an ideal line.",
   category: "delivery",
   chartType: "line",
-  async compute(projectId, params) {
+  async compute(projectId, params, clock) {
     const unit: BurndownUnit = BURNDOWN_UNITS.includes(params.unit as BurndownUnit)
       ? (params.unit as BurndownUnit)
       : "points";
@@ -290,6 +295,9 @@ const burndown: ReportDefinition = {
       projectId,
       { ...sprint, startDate: sprint.startDate, endDate: sprint.endDate },
       unit,
+      // Cut at the organization's today (ADR-0095). Each day is still sampled
+      // at its UTC end — TZ-3.
+      clock.today,
     );
 
     if (drawnPoints(series.points).length === 0) {

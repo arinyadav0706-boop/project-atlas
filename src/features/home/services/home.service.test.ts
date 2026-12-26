@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/home/repositories/home.repository", () => ({
   HomeRepository: {
     memberProjectIds: vi.fn(),
@@ -174,7 +178,7 @@ describe("summary (BR-10, BR-18)", () => {
       expect((home.summaryCounts.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-14T00:00:00.000Z");
       expect((home.summaryCounts.mock.calls[0]![3] as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z");
       // Completed: this week's days, against last week to the same weekday and time.
-      const [, , days, previous] = home.completed.mock.calls[0]! as [unknown, unknown, unknown, { from: Date; to: Date }];
+      const [, , days, previous] = home.completed.mock.calls[0]!;
       expect(days).toEqual({ from: "2026-12-14", to: "2026-12-16" });
       expect(previous.from.toISOString()).toBe("2026-12-07T00:00:00.000Z");
       expect(previous.to.toISOString()).toBe("2026-12-09T10:00:00.000Z");

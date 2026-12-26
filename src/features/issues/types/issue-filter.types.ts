@@ -79,6 +79,19 @@ export interface IssueFilter {
   dueFrom?: string;
   dueTo?: string;
   /**
+   * What `due` is measured from: the organization's today, `YYYY-MM-DD`
+   * (ADR-0095). Set by the SERVICE from `orgClock`, never parsed from a
+   * request or saved with a view; the schema has no such key, so a client
+   * can't move "today". Absent means the UTC date.
+   */
+  today?: string;
+  /**
+   * The organization's zone (ADR-0095), set with `today` by the service. It
+   * turns `completedFrom`/`completedTo` days into the instants those org days
+   * began and ended. Absent means UTC.
+   */
+  timeZone?: string;
+  /**
    * Exact start days (`YYYY-MM-DD`), both included — the same convention as
    * `dueFrom`/`dueTo`, so "started today" is one question (04_issues BR-20).
    * An issue with no start date never matches a start range.
@@ -86,8 +99,8 @@ export interface IssueFilter {
   startFrom?: string;
   startTo?: string;
   /**
-   * Resolved on these UTC days (`YYYY-MM-DD`), both included (04_issues
-   * BR-17). A resolution date implies Done, so no status is needed with it.
+   * Resolved on these days (`YYYY-MM-DD`), both included, on the
+   * organization's clock (`timeZone`, ADR-0095; 04_issues BR-17). A resolution date implies Done, so no status is needed with it.
    * Home's Completed card links here with the days it counted.
    */
   completedFrom?: string;

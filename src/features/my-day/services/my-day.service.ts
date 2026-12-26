@@ -5,15 +5,8 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { canWriteContent, elevate } from "@/features/authorization/permission";
 import { MY_DAY_LIMIT, type MyDayDateParam } from "@/features/my-day/validation/my-day.schemas";
-import {
-  dateToDay,
-  dayBounds,
-  dayToDate,
-  orgDay,
-  safeTimeZone,
-  shiftDay,
-  type IsoDay,
-} from "@/shared/lib/org-day";
+import { dateToDay, dayToDate, shiftDay, zonedDayBounds, zonedDayString, type IsoDay } from "@/shared/lib/org-day";
+import { orgTimeZone } from "@/shared/lib/org-day.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import type {
@@ -40,16 +33,11 @@ interface Clock {
   timeZone: string;
 }
 
-// BR-2: the organization's today, from the timesheet policy's zone, or UTC.
-// One zone read per organization per request.
-const zoneOf = cache(async (organizationId: string): Promise<string> => {
-  const utcToday = dayToDate(orgDay("UTC"));
-  return safeTimeZone(await DayPlanRepository.policyTimeZone(organizationId, utcToday));
-});
-
+// BR-2: the organization's today (ADR-0095): the zone of the timesheet policy
+// in force, or UTC. `orgTimeZone` reads it once per request.
 async function clockFor(actor: Actor): Promise<Clock> {
-  const timeZone = await zoneOf(actor.organizationId);
-  return { today: orgDay(timeZone), timeZone };
+  const timeZone = await orgTimeZone(actor.organizationId);
+  return { today: zonedDayString(timeZone), timeZone };
 }
 
 function dayOf(param: MyDayDateParam, clock: Clock): IsoDay {
@@ -113,7 +101,7 @@ async function carryOverFor(actor: Actor, clock: Clock, planned: Set<string>): P
 }
 
 async function suggestionsFor(actor: Actor, clock: Clock, planned: Set<string>): Promise<MyDaySuggestionsDto> {
-  const yesterday = dayBounds(shiftDay(clock.today, -1), clock.timeZone);
+  const yesterday = zonedDayBounds(shiftDay(clock.today, -1), clock.timeZone);
   const projectIds = await HomeService.memberProjectIds(actor);
   const [dueRows, startedIds, carryOver] = await Promise.all([
     DayPlanRepository.dueOrOverdue(projectIds, actor.userId, dayToDate(clock.today), [...planned], SUGGESTION_LIMIT),
@@ -178,8 +166,8 @@ async function doneOfferFor(actor: Actor, issueId: string): Promise<MyDayDoneOff
 
 // My work and Upcoming both ask on one Home render: one read.
 const todayIssueIdsOf = cache(async (userId: string, organizationId: string): Promise<string[]> => {
-  const timeZone = await zoneOf(organizationId);
-  const rows = await DayPlanRepository.items(userId, organizationId, dayToDate(orgDay(timeZone)));
+  const timeZone = await orgTimeZone(organizationId);
+  const rows = await DayPlanRepository.items(userId, organizationId, dayToDate(zonedDayString(timeZone)));
   return rows.map((r) => r.issueId);
 });
 

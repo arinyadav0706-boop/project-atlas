@@ -7,6 +7,10 @@ import type { Actor } from "@/shared/types/actor";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig) => {
   const actual = await orig<typeof import("@/features/saved-views/repositories/saved-view.repository")>();
   return {

@@ -1,3 +1,4 @@
+import { orgToday } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import { NotFoundError } from "@/shared/lib/errors";
 import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
@@ -468,12 +469,16 @@ export const WorkloadService = {
   async getWorkload(
     actor: Actor,
     selection: WorkloadSelection = {},
-    now: Date = new Date(),
+    clock: Date = new Date(),
   ): Promise<WorkloadDto> {
-    const [scope, week, ledProjects] = await Promise.all([
+    const [scope, week, ledProjects, now] = await Promise.all([
       resolveScope(actor),
       workingWeekFor(actor.organizationId),
       ledProjectsFor(actor),
+      // Weeks, "today", the days left in this week and over-capacity are the
+      // organization's (ADR-0095): from here on `now` is the org's today as a
+      // UTC midnight, which every UTC-day helper below reads as that date.
+      orgToday(actor.organizationId, clock),
     ]);
     const sprint = selection.sprint ?? null;
     const activeSprintOnly = sprint === "active";

@@ -28,7 +28,7 @@ recurring issues.
 | BR-8 | Every write goes through `PATCH /api/issues/{id}/schedule` (ADR-0048 §7), so version checks (ADR-0011), RBAC, the archived-project refusal and BR-4 of 28_timeline all apply unchanged. |
 | BR-9 | Reading needs only same-organization; a project in another org is a **404**, never a 403 (F-1). Writing needs MEMBER or LEAD on the project, or org ADMIN (ADR-0024), enforced **server-side**. |
 | BR-10 | Weeks start **Monday**, consistently with the Timeline's week ticks. |
-| BR-11 | All day arithmetic is **UTC**. A day is a day; local time puts an issue due the 14th into the 13th's cell for half the org. Which day is *today* — the highlighted cell, the Today button — is the viewer's local calendar day, carried as that UTC date (28_timeline BR-24, audit P-20). |
+| BR-11 | All day arithmetic is **UTC**. A day is a day; local time puts an issue due the 14th into the 13th's cell for half the org. Which day is *today* — the highlighted cell, the Today button — is the **organization's** calendar day (the timesheet policy's time zone, UTC when none), carried as that UTC date (ADR-0095, 28_timeline BR-24; it replaces audit P-20's viewer-local day). |
 | BR-12 | At most **500 events** in the visible window. Beyond that the view says it truncated and points at the filter, rather than quietly showing a subset. |
 | BR-13 | A rolled-up Epic is **not** drawn. The Timeline computes an epic's span from its children because a Gantt is about hierarchy; a calendar is about what lands on a day, and a derived six-week band across every cell is noise. Epics with their own dates appear normally. |
 | BR-14 | Clicking a bar opens the issue; **dragging one never does** (28_timeline BR-15, same rule, same reason). |

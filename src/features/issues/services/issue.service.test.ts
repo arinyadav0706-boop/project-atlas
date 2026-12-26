@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/issues/repositories/issue.repository", () => ({
   DEFAULT_PAGE_SIZE: 50,
   MAX_PAGE_SIZE: 100,
@@ -103,6 +107,10 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/shared/lib/errors";
+
+// The service adds the organization's today to every filter it reads with (ADR-0095).
+const TODAY = expect.any(String);
+const ZONE = expect.any(String);
 
 const repo = vi.mocked(IssueRepository);
 const workflow = vi.mocked(WorkflowService);
@@ -221,10 +229,10 @@ describe("list (pagination + counts)", () => {
       take: 25,
     });
 
-    expect(repo.countByStatus).toHaveBeenCalledWith("proj-1", { priority: "HIGH" }, []);
+    expect(repo.countByStatus).toHaveBeenCalledWith("proj-1", { priority: "HIGH", today: TODAY, timeZone: ZONE }, []);
     expect(repo.listByProject).toHaveBeenCalledWith(
       "proj-1",
-      { status: "TODO", openOnly: true, priority: "HIGH", statusId: "st-todo" },
+      { status: "TODO", openOnly: true, priority: "HIGH", statusId: "st-todo", today: TODAY, timeZone: ZONE },
       { cursor: undefined, take: 25 },
       "PRIORITY_DESC",
       [],

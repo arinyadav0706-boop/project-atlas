@@ -3,7 +3,7 @@ import { prisma } from "@/shared/lib/db";
 import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
-// Throughput, cycle time and the status rollup (12_Metrics §5, §12; ADR-0092):
+// Throughput, cycle time and the status rollup (12_Metrics §5, §13; ADR-0092):
 // read-only over issues, audit_logs and teams, grouped in Postgres where the
 // answer is a count.
 

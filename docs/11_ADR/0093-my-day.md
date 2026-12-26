@@ -191,7 +191,7 @@ server kept.
     `(userId, date, issueId)`; old rows can be purged later (HOME-26).
   - Two concurrent adds can share a position, or take a day to 51 items;
     ties sort by creation, and the next reorder rewrites positions (HOME-24).
-  - Until ADR-0095 merges, the org-day helper is My Day's own (HOME-23).
+  - The org-day helper is ADR-0095's shared `org-day.ts` / `orgTimeZone` (HOME-23, done).
 - **Follow-up actions required:**
   1. `docs/02_Modules/40_my_day.md`; 02_home (panel set, BR-26 seven rows,
      the add buttons); 03_Database §2.34; openapi; backlog HOME-20..HOME-26.

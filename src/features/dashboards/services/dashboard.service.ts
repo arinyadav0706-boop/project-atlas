@@ -1,6 +1,8 @@
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { isOverdue } from "@/shared/lib/day";
+import { dayFromIso } from "@/shared/lib/org-day";
+import { withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
@@ -336,18 +338,21 @@ export const DashboardService = {
     }
 
     const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
+    // "Overdue" and "this week" on the organization's clock (ADR-0095); the
+    // widget echoes the filter as stored.
+    const dated = await withOrgToday(actor.organizationId, filter);
 
     if (widget.type === "STAT") {
-      const count = await DashboardRepository.countIssues(projectIds, filter, predicates);
+      const count = await DashboardRepository.countIssues(projectIds, dated, predicates);
       return { widgetId: widget.id, kind: "stat", count, projectsInScope: projectIds.length, filter };
     }
 
     if (widget.type === "LIST") {
       const [rows, total] = await Promise.all([
-        DashboardRepository.listIssues(projectIds, filter, predicates, LIST_WIDGET_ROWS, sort),
-        DashboardRepository.countIssues(projectIds, filter, predicates),
+        DashboardRepository.listIssues(projectIds, dated, predicates, LIST_WIDGET_ROWS, sort),
+        DashboardRepository.countIssues(projectIds, dated, predicates),
       ]);
-      const now = new Date();
+      const now = dayFromIso(dated.today);
       return {
         widgetId: widget.id,
         kind: "list",
@@ -359,7 +364,7 @@ export const DashboardService = {
     }
 
     const by = (widget.breakdownBy ?? "STATUS") as BreakdownByDto;
-    const groups = await DashboardRepository.groupIssues(projectIds, filter, predicates, by);
+    const groups = await DashboardRepository.groupIssues(projectIds, dated, predicates, by);
     const slices = await this.labelSlices(groups, by);
     return {
       widgetId: widget.id,

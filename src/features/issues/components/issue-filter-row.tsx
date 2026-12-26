@@ -27,7 +27,9 @@ import {
   type IssueListLook,
 } from "./issue-list-parts";
 import { MAX_ISSUE_SEARCH_LENGTH, type IssueFilter } from "@/features/issues/types/issue-filter.types";
-import { addDays, localToday, startOfWeek, toDayString } from "@/shared/lib/day";
+import { addDays, startOfWeek, toDayString } from "@/shared/lib/day";
+import { zonedToday } from "@/shared/lib/org-day";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import { QuickDueFilters, hasQuickDue } from "./quick-due-filters";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
@@ -93,6 +95,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
   look?: IssueListLook;
 }) {
   const { filter } = query;
+  const timeZone = useOrgTimeZone();
   const setFilter = (patch: Partial<IssueFilter>) => {
     const next: IssueFilter = { ...filter, ...patch };
     for (const key of Object.keys(next) as (keyof IssueFilter)[]) {
@@ -451,10 +454,11 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Start date</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  {/* 04_issues BR-20: "started today" as exact days, as dueFrom/dueTo. */}
+                  {/* 04_issues BR-20: "started today" as exact days, as dueFrom/dueTo,
+                      on the organization's clock (ADR-0095), read at the click. */}
                   <DropdownMenuItem
                     onSelect={() => {
-                      const today = toDayString(localToday());
+                      const today = toDayString(zonedToday(timeZone));
                       setFilter({ startFrom: today, startTo: today });
                     }}
                   >
@@ -462,7 +466,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() => {
-                      const monday = startOfWeek(localToday());
+                      const monday = startOfWeek(zonedToday(timeZone));
                       setFilter({ startFrom: toDayString(monday), startTo: toDayString(addDays(monday, 6)) });
                     }}
                   >

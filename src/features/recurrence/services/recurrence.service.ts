@@ -29,6 +29,7 @@ import type {
   SchedulerTickDto,
 } from "@/features/recurrence/types/recurrence.types";
 import { addDays } from "@/shared/lib/day";
+import { zonedToday } from "@/shared/lib/org-day";
 
 
 // Recurring issues: administration, and the scheduler tick (ADR-0051).
@@ -473,7 +474,10 @@ export const RecurrenceService = {
         description: row.description ?? undefined,
         priority: row.priority,
         assigneeId: row.assigneeId,
-        dueDate: row.dueInDays !== null ? addDays(now, row.dueInDays).toISOString() : undefined,
+        // Counted from the day the occurrence fires on in the recurrence's own
+        // zone (BR-10, ADR-0095): a 02:00 IST run is still the previous UTC
+        // date, which would make "due in 0 days" yesterday.
+        dueDate: row.dueInDays !== null ? addDays(zonedToday(row.timeZone, now), row.dueInDays).toISOString() : undefined,
       },
     );
     await RecurrenceRepository.tagIssue(issue.id, row.id);

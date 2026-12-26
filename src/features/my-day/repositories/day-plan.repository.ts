@@ -41,27 +41,6 @@ const ORDER: Prisma.DayPlanItemOrderByWithRelationInput[] = [
 ];
 
 export const DayPlanRepository = {
-  /**
-   * The zone of the timesheet policy in force (ADR-0095's rule), or null.
-   * "In force" is judged on the UTC date, as the timesheet module does before
-   * it knows the zone; a policy whose first day is still ahead everywhere is
-   * used only when no other exists.
-   */
-  async policyTimeZone(organizationId: string, utcToday: Date): Promise<string | null> {
-    const current = await prisma.timesheetPolicy.findFirst({
-      where: { organizationId, deletedAt: null, effectiveFrom: { lte: utcToday } },
-      orderBy: { effectiveFrom: "desc" },
-      select: { timezone: true },
-    });
-    if (current) return current.timezone;
-    const first = await prisma.timesheetPolicy.findFirst({
-      where: { organizationId, deletedAt: null },
-      orderBy: { effectiveFrom: "asc" },
-      select: { timezone: true },
-    });
-    return first?.timezone ?? null;
-  },
-
   /** The visible live items of one day, in plan order (BR-1, BR-9). */
   items(userId: string, organizationId: string, date: Date): Promise<PlanItemRow[]> {
     return prisma.dayPlanItem.findMany({

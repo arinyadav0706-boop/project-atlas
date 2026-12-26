@@ -1,4 +1,5 @@
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { zoneInForce } from "@/shared/lib/org-day";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { TeamService } from "@/features/teams/services/team.service";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
@@ -134,7 +135,9 @@ function reportPolicies(ctx: Context): ExpectedPolicy[] {
 
 function resolvePeriod(ctx: Context, from?: IsoDate, to?: IsoDate) {
   const latest = ctx.policies.at(-1)!;
-  const today = todayIn(latest.timezone);
+  // The organization's today (ADR-0095): the zone of the policy in force, not
+  // of one merely scheduled.
+  const today = todayIn(zoneInForce(ctx.policies));
   const range = from && to ? { from, to } : presetRange("this_month", today, (policyAt(ctx.policies, today) ?? latest).weekStartDay);
   return { ...range, today };
 }
