@@ -22,6 +22,7 @@ import { addDays, fromIsoDate, toIsoDate, todayIn, deadlineFor, type IsoDate } f
 import { planApprovers } from "@/features/timesheets/lib/approvers";
 import { planDays, resolveBillable } from "@/features/timesheets/lib/rules";
 import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
@@ -339,8 +340,8 @@ export const TimesheetService = {
     const ctx = await loadContext(actor.organizationId);
     const latest = ctx.policies.at(-1)!;
     const period = requirePeriod(ctx, todayIn(latest.timezone));
-    const managed = await TeamService.getManagedUserIds(actor);
-    const ids = userIds.filter((id) => id !== actor.userId && managed.has(id));
+    const managed = await PeopleVisibility.reports(actor);
+    const ids = userIds.filter((id) => managed.has(id));
     if (ids.length === 0) return { periodStart: period.start, periodEnd: period.end, people: [] };
     const from = fromIsoDate(period.start);
     const to = fromIsoDate(period.end);

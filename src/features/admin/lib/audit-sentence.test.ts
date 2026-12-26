@@ -27,6 +27,18 @@ const row = (r: Partial<AuditRowInput> & Pick<AuditRowInput, "action" | "entityT
 const text = (s: ReturnType<typeof auditSummary>) => s.parts.map((p) => p.text).join(" ");
 
 describe("the audit sentence (Stitch 25d, ADR-0081 §2)", () => {
+  it("says whose work a manager opened, and where (ADR-0096 §4)", () => {
+    const view = (afterData: Record<string, unknown>, entityId = "u-priya") =>
+      text(auditSummary(row({ action: "MANAGEMENT_VIEW", entityType: "User", entityId, afterData }), names));
+    expect(view({ surface: "WORKLOAD" })).toBe("viewed Priya Sharma's workload");
+    expect(view({ surface: "TIME_REPORT" })).toBe("viewed Priya Sharma's time report");
+    expect(view({ surface: "ISSUES" })).toBe("viewed Priya Sharma's issues");
+    expect(view({ surface: "TIMESHEET", timesheetId: "ts-1", periodStart: "2026-12-21" })).toBe(
+      "viewed Priya Sharma's timesheet for the week of 21 Dec 2026",
+    );
+    expect(view({ surface: "SOMETHING_NEW" }, "u-gone")).toBe("viewed a removed user's work");
+  });
+
   it("changed status of PL-163 To do → In progress", () => {
     const s = auditSummary(
       row({

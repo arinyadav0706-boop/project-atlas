@@ -346,7 +346,8 @@ Indexes: `(organizationId, deletedAt)`, `(parentTeamId)`, `(managerId)`.
 
 **Exception to soft-delete (rule 9):** membership is a pure link — removal is a
 **hard delete** (audited in `AuditLog`) so `unique(userId)` stays clean on re-add.
-Manager visibility (`getManagedUserIds`) walks `parentTeamId` — see ADR-0032.
+Manager visibility walks `parentTeamId` — see ADR-0032; computed once, by the
+people-visibility rule (`PeopleVisibility`, ADR-0096).
 
 ### 2.20 Organization working week (ADR-0034 amendment)
 

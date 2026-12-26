@@ -7,7 +7,8 @@ import { ReportService } from "@/features/reports/services/report.service";
 import { TeamService } from "@/features/teams/services/team.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { TimesheetApprovalService } from "@/features/timesheets/services/timesheet-approval.service";
-import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
+import { hasCapability } from "@/features/admin/authz/capabilities";
+import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { HOME_PANELS, type HomePanelId } from "@/features/home/lib/home-layout";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
 import { addDays, daysBetween, startOfDay, startOfWeek, toDayString } from "@/shared/lib/day";
@@ -119,11 +120,15 @@ export interface HomeSprintRef {
 // replay; cache() makes that one read per request.
 const replayOf = cache((actor: Actor, sprintId: string) => ReportService.sprintReplay(actor, sprintId));
 
-/** BR-22: who may see the team panels, decided here and nowhere else. */
+/**
+ * BR-22: who may see the team panels, decided here and nowhere else. Whose
+ * bars and rows they hold is the people-visibility rule's (ADR-0096), with
+ * Workload's org-wide capability.
+ */
 const teamAccess = cache(async (actor: Actor) => {
   const [manages, admin] = await Promise.all([
     TeamService.managesAnyTeam(actor),
-    Promise.resolve(hasCapability(actor, AdminCapability.MANAGE_TEAMS)),
+    Promise.resolve(hasCapability(actor, OrgWide.WORK)),
   ]);
   return { manages, admin };
 });
@@ -529,7 +534,8 @@ export const HomeService = {
     if (!access.manages && !access.admin) return undefined;
     const replay = sprint ? await replayOf(actor, sprint.id) : null;
     if (!replay) return { unit: "points", total: 0, people: [] };
-    const visible = access.admin ? null : await TeamService.getManagedUserIds(actor);
+    const scope = await PeopleVisibility.scope(actor, OrgWide.WORK);
+    const visible = scope.orgWide ? null : new Set([...scope.reports, actor.userId]);
     const byPerson = new Map<string, number>();
     let total = 0;
     for (const issue of replay.issues) {
@@ -559,7 +565,7 @@ export const HomeService = {
   // BR-22 / BR-24: team managers only; undefined for everyone else.
   async teamTimesheets(actor: Actor): Promise<HomeTeamTimesheetsDto | undefined> {
     if (!(await teamAccess(actor)).manages) return undefined;
-    const managed = [...(await TeamService.getManagedUserIds(actor))].filter((id) => id !== actor.userId);
+    const managed = [...(await PeopleVisibility.reports(actor))];
     const team = await TimesheetService.teamPeriod(actor, managed);
     const sorted = [...team.people].sort(
       (a, b) =>

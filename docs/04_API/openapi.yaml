@@ -2866,6 +2866,10 @@ paths:
         Project scope is NOT a parameter. It is resolved server-side from the
         caller's project membership (org admins get their whole org);
         `projectIds` can only NARROW that set, never widen it (ADR-0040 §1).
+        One exception: an `assigneeId` the caller manages, or a `teamId` they
+        manage, also reads every active project that person or team works in
+        (22_saved_views BR-2a, ADR-0096 §3); the term still narrows the rows to
+        that work. Opening a report's work this way is audited.
       parameters:
         - { in: query, name: projectIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: status, schema: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] } }
@@ -2875,7 +2879,7 @@ paths:
         - { in: query, name: unassigned, schema: { type: boolean }, description: "Only `true` counts: nobody is assigned. Ignored when `assigneeId` is set." }
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
-        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
+        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope; widens it only for a team the caller manages, to its members' active projects (BR-2a). Another org's team matches nothing." }
         - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
@@ -3750,7 +3754,9 @@ paths:
         manage (and descendants); `everyone` for VIEW_TIME_REPORTS holders.
         Approvers get nothing extra (BR-12). Out of scope is 404. Expected
         counts days up to and including today in the policy's time zone (12_Metrics
-        §10). Every grouping reconciles to `totals` (BR-4). Read-only.
+        §10). Every grouping reconciles to `totals` (BR-4). Read-only, except
+        that a `person` report of someone else writes one `MANAGEMENT_VIEW`
+        audit row per viewer, person and day (ADR-0096 §4).
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date }, description: "Inclusive; at most 366 days after `from` (422 beyond)" }
