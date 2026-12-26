@@ -710,6 +710,10 @@ components:
   examples:
     WebhookPayload:
       summary: What arrives at your endpoint
+      description: >
+        A redelivery (sent again from the Developer page) has its own
+        `deliveryId` and adds `redeliveryOf`, the original delivery's id;
+        `occurredAt` stays the original event time.
       value:
         event: issue.updated
         deliveryId: cly8x…

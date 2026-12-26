@@ -1,6 +1,7 @@
 import { WebhookRepository } from "@/features/public-api/repositories/webhook.repository";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { logSwallowed } from "@/shared/lib/swallowed";
+import { enforceRateLimit, RateLimitRules } from "@/shared/lib/rate-limit";
 import type { Actor } from "@/shared/types/actor";
 import {
   DELIVERY_HEADER,
@@ -50,6 +51,28 @@ function toDto(row: {
     active: row.active,
     consecutiveFailures: row.consecutiveFailures,
     disabledReason: row.disabledReason,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toDeliveryDto(row: {
+  id: string;
+  event: string;
+  status: WebhookDeliveryDto["status"];
+  attempts: number;
+  nextAttemptAt: Date | null;
+  responseCode: number | null;
+  error: string | null;
+  createdAt: Date;
+}): WebhookDeliveryDto {
+  return {
+    id: row.id,
+    event: row.event,
+    status: row.status,
+    attempts: row.attempts,
+    nextAttemptAt: row.nextAttemptAt?.toISOString() ?? null,
+    responseCode: row.responseCode,
+    error: row.error,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -131,16 +154,48 @@ export const WebhookService = {
   async deliveries(actor: Actor, webhookId: string, take = 50): Promise<WebhookDeliveryDto[]> {
     const existing = await this.require(actor, webhookId);
     const rows = await WebhookRepository.listDeliveries(existing.id, take);
-    return rows.map((row) => ({
-      id: row.id,
-      event: row.event,
-      status: row.status,
-      attempts: row.attempts,
-      nextAttemptAt: row.nextAttemptAt?.toISOString() ?? null,
-      responseCode: row.responseCode,
-      error: row.error,
-      createdAt: row.createdAt.toISOString(),
-    }));
+    return rows.map(toDeliveryDto);
+  },
+
+  /**
+   * Send a delivery's payload again, as a NEW delivery (BR-16, ADR-0087).
+   *
+   * A new row rather than a reset of the old one: the old row's response code
+   * and error are what the admin is debugging. The signature is made at send
+   * time by `attempt`, so the timestamp is fresh — an old signature is never
+   * replayed (BR-8).
+   */
+  async redeliver(actor: Actor, webhookId: string, deliveryId: string): Promise<WebhookDeliveryDto> {
+    const hook = await this.require(actor, webhookId);
+    const original = await WebhookRepository.findDeliveryToResend(deliveryId, hook.id);
+    if (!original) throw new NotFoundError("Delivery not found.");
+    // After the permission and tenant checks, so a refused caller can't spend
+    // the webhook's bucket and lock its admin out.
+    await enforceRateLimit("webhookRedeliver", hook.id, RateLimitRules.webhookRedeliver);
+
+    const stored = original.payload;
+    if (typeof stored !== "object" || stored === null || Array.isArray(stored)) {
+      throw new ValidationError("This delivery has no payload to send again.");
+    }
+    const delivery = await WebhookRepository.createOne({
+      webhookId: hook.id,
+      event: original.event,
+      payload: { ...stored, redeliveryOf: original.id },
+      // Held for the inline attempt below, so a tick running meanwhile can't
+      // also POST it. If we die mid-send, the tick takes it after the hold.
+      nextAttemptAt: new Date(Date.now() + CLAIM_HOLD_MS),
+    });
+    await this.attempt({
+      deliveryId: delivery.id,
+      webhook: original.webhook,
+      event: original.event,
+      payload: delivery.payload,
+      attempts: 0,
+      // Testing a fix before switching the webhook back on is the main use, so
+      // a disabled webhook gets exactly one try that leaves it as it was.
+      oneShot: !original.webhook.active,
+    });
+    return toDeliveryDto(await WebhookRepository.findDelivery(delivery.id));
   },
 
   async require(actor: Actor, webhookId: string) {
@@ -272,12 +327,19 @@ export const WebhookService = {
     payload: unknown;
     attempts: number;
     claimFrom?: Date;
+    /**
+     * A redelivery to a disabled webhook (BR-16): sent despite `active: false`,
+     * never retried, and not counted for or against the webhook — counting
+     * could re-trip the auto-disable with a new reason, or reset the count the
+     * admin is about to clear by switching it back on.
+     */
+    oneShot?: boolean;
   }): Promise<"delivered" | "failed" | "retrying" | "skipped"> {
-    const { deliveryId, webhook, event, payload } = input;
+    const { deliveryId, webhook, event, payload, oneShot = false } = input;
 
     // Disabled or deleted between queueing and now. Settle the row rather than
     // leaving it PENDING forever.
-    if (webhook.deletedAt || webhook.active === false) {
+    if (webhook.deletedAt || (webhook.active === false && !oneShot)) {
       await WebhookRepository.settle(deliveryId, {
         status: "FAILED",
         error: "The webhook was disabled before this could be delivered.",
@@ -348,13 +410,13 @@ export const WebhookService = {
         responseCode,
         nextAttemptAt: null,
       });
-      await WebhookRepository.recordWebhookOutcome(webhook.id, true);
+      if (!oneShot) await WebhookRepository.recordWebhookOutcome(webhook.id, true);
       return "delivered";
     }
 
     // A 4xx that is not 408/429 will never work — retrying it for two hours
     // just fills their logs and ours.
-    const retryable = responseCode === null || isRetryable(responseCode);
+    const retryable = !oneShot && (responseCode === null || isRetryable(responseCode));
     const nextAt = retryable ? nextAttemptAfter(attemptNumber, new Date()) : null;
 
     await WebhookRepository.settle(deliveryId, {
@@ -364,6 +426,7 @@ export const WebhookService = {
       nextAttemptAt: nextAt,
     });
 
+    if (oneShot) return "failed";
     // Only a final failure counts against the webhook. Counting every attempt
     // would disable an endpoint after two flaky events rather than ten dead ones.
     if (!nextAt) {

@@ -646,7 +646,7 @@ Full visual: `02_ER_Diagram.md`.
 | `Issue` | unique `(projectId, key)`; unique `(projectId, status, rank)` (ADR-0010, `COLLATE "C"`); index `(projectId, sprintId, rank)` (backlog, ADR-0013); index `(sprintId)`; index `(assigneeId, status)` | board (per-status, rank order), backlog (unscheduled, rank order), "my issues" |
 | `Comment` | index `issueId` | issue detail view |
 | `Notification` | index `(userId, isRead)` | notification bell query |
-| `AuditLog` | index `(organizationId, createdAt)` | audit review, newest-first |
+| `AuditLog` | index `(organizationId, createdAt)`; index `(organizationId, actorId, createdAt)` (PERF-24, migration `20261227110000_audit_log_actor_index`) | audit review, newest-first; the trail filtered by actor (13_admin BR-2a) |
 | `FeatureFlag` | unique `(organizationId, key)` | per-org flag override lookup (ADR-0023) |
 | Full-text search | `GIN` expression indexes: `to_tsvector('english', title \|\| description)` on `Issue`, `to_tsvector('english', name \|\| key)` on `Project` (migration `20260723130000_search_fts`) | PRD FR-6.1, `docs/02_Modules/12_search.md`, ADR-0021 |
 

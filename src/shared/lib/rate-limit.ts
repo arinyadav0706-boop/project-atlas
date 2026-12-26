@@ -27,6 +27,9 @@ export const RateLimitRules = {
   search: { limit: 60, windowSec: 60 } satisfies RateLimitRule, // 60 / min
   // General authenticated mutations, per user.
   mutation: { limit: 120, windowSec: 60 } satisfies RateLimitRule, // 120 / min
+  // Webhook redelivery, per WEBHOOK: it protects the receiver's endpoint, and
+  // each one can hold a request for the 10 s delivery timeout (ADR-0087).
+  webhookRedeliver: { limit: 10, windowSec: 60 } satisfies RateLimitRule, // 10 / min
 } as const;
 
 // ~1% of calls also sweep expired rows, keeping the table bounded cheaply.

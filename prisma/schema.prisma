@@ -1522,6 +1522,8 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   // One issue's Activity tab (04_issues BR-13).
   @@index([issueId, createdAt])
+  // The audit log filtered by who did it (13_admin BR-2a, PERF-24).
+  @@index([organizationId, actorId, createdAt])
   @@map("audit_logs")
 }
 
