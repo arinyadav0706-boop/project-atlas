@@ -1,6 +1,6 @@
 # Module: Roles
 
-**Status:** v2.0 (ratified) · **Owner:** Founding CTO · **Last Updated:** 2026-07-27
+**Status:** v2.1 (ratified) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (who can create projects, ADR-0090)
 · **Decisions:** ADR-0024 (permission engine + org-admin elevation), ADR-0022
 (capability-gated admin), ADR-0018 (labels/components governance)
 
@@ -32,6 +32,14 @@ assigned through the modules that own them.
   mutates data resolves the caller's **effective** role and gates on it before
   proceeding — this is the enforcement reference, not aspirational documentation
   (Coding Standards §7). Client-side role checks are UX only, never a boundary.
+- **BR-4 (creating a project — ADR-0090):** not a project role at all (there is
+  no project yet). It depends on the organization's policy: under **Everyone**
+  any org member may; under **Restricted** only holders of the capability
+  `CREATE_PROJECTS` — every org `ADMIN`, and a `MEMBER` an admin granted it
+  (14_user_management BR-10, ADR-0083 grants). The same capability makes a person
+  a **reviewer** of project requests. Decided by `canCreateProjects(actor,
+  policy)` in `src/features/projects/lib/project-creation.ts`, called by
+  `ProjectService.create`.
 
 ## Permission Matrix
 
@@ -55,6 +63,8 @@ role.
 | Edit project settings, archive / delete project | ❌ | ❌ | ✅ | ✅ |
 | Create a **label** | ❌ | ✅ | ✅ | ✅ |
 | Rename / delete a **label** (curator) | ❌ | ❌ | ✅¹ | ✅ |
+| Create a project — policy Everyone (BR-4) | ✅ | ✅ | ✅ | ✅ |
+| Create a project, review project requests — policy Restricted (BR-4) | ❌³ | ❌³ | ❌³ | ✅ |
 | Invite / deactivate users, change org roles | ❌ | ❌ | ❌ | ✅ |
 | View / edit org settings, feature flags, audit log | ❌ | ❌ | ❌ | ✅ |
 | Edit **own** profile (name, avatar, notifications) | ✅² | ✅² | ✅² | ✅² |
@@ -68,6 +78,11 @@ one-line switch to ADMIN-only. F-1 is unaffected — this is governance, not a l
 ² **Profile is self-service** (module 16, ADR-0027): every role edits only its
 *own* row; role/membership are read-only there. This is not a project/org power,
 so it sits outside the role columns.
+
+³ Unless an admin granted the person `CREATE_PROJECTS` (Admin → Users). Creating
+a project is org-level, so the project-role columns stand for "an org MEMBER"
+here. Without the grant the person can **request** a project (03_projects
+BR-15).
 
 **Guardrails (ADR-0024):** elevation never crosses organizations (F-1), never
 creates `ProjectMember` rows, and never counts toward a project's "at least one
@@ -88,6 +103,7 @@ The matrix above is realized by these shared primitives — the audit trail for
 | ≥1 real LEAD per project | `ProjectRepository.countLeads` | `project.service` updateMemberRole / removeMember |
 | Manage labels (curator) | `canManageLabels(actor, isLeadAnywhere)` | `label.service` update / delete |
 | Admin powers → capabilities | `requireCapability(actor, cap)` over `resolveCapabilities` | user-management, organization, feature-flag, audit-log services |
+| Create a project / review requests (ADR-0090) | `canCreateProjects(actor, policy)`, `canReviewProjectRequests(actor)` over `hasCapability(…, CREATE_PROJECTS)` | `project.service.create`, `project-request.service` |
 | ≥1 active ADMIN per org | `UserManagementRepository.countOtherActiveAdmins` | `user-management.service.update` |
 | Self-service profile | `.strict()` schema with no privileged keys | `profile.schemas.ts` / `profile.service` |
 | Tenant isolation (F-1) | org-scoped resolve before every action | every feature service |
@@ -126,6 +142,9 @@ row 16). Role pickers are embedded in **Project Settings → Members** and
   — proven in `permission.integration.test.ts`.
 - Given an org `ADMIN` of org A acting on a project in org B, then it returns
   `404`/`403` — elevation never crosses tenants (F-1), proven in the same test.
+- Given the policy Restricted, when an org `MEMBER` without `CREATE_PROJECTS`
+  creates a project or approves a request, then `403`; with the grant, or as an
+  `ADMIN`, it succeeds (`project-requests.integration.test.ts`).
 - Given a project with a single real `LEAD`, when that LEAD is demoted/removed,
   then it is rejected (a project must keep ≥1 real LEAD) — an elevated admin does
   not satisfy the guard.

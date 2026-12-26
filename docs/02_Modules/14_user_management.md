@@ -1,6 +1,6 @@
 # Module: User Management
 
-**Status:** Accepted v2.2 · **Owner:** Founding CTO · **Last Updated:** 2026-12-17 (capability grants, ADR-0083; Stitch 29g)
+**Status:** Accepted v2.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (`CREATE_PROJECTS` grant, ADR-0090)
 
 ## Overview
 
@@ -37,8 +37,8 @@ tables we don't need yet (CLAUDE.md rule #10).
 ## Database
 
 `User` (`docs/03_Database/01_Database_Design.md §2.2`). **Since ADR-0083** also
-`UserCapabilityGrant` (§2.33): a person's granted capabilities, today only
-`VIEW_TIME_REPORTS` (BR-10–BR-13).
+`UserCapabilityGrant` (§2.33): a person's granted capabilities,
+`VIEW_TIME_REPORTS` and (since ADR-0090) `CREATE_PROJECTS` (BR-10–BR-13).
 Uses `orgRole`, `isActive`, `lastLoginAt`, `passwordHash` (null for invited-but-
 never-signed-in), audit fields, and `deletedAt` (soft delete). Invited users are
 real `User` rows created ahead of first sign-in so SSO/credentials match by
@@ -66,10 +66,14 @@ email instead of duplicating (BR-2).
   answers `409` "You can't change your own role or deactivate yourself.";
   another admin makes the change. BR-5 still guards the last active admin.
 - BR-10 (ADR-0083): An admin with `MANAGE_USERS` may **grant or revoke an
-  allow-listed capability** — today only `VIEW_TIME_REPORTS` (see someone
-  else's timesheets, 38_timesheet_approvals BR-1). Any other capability → `422`.
+  allow-listed capability**: `VIEW_TIME_REPORTS` (see someone else's
+  timesheets, 38_timesheet_approvals BR-1) and, since ADR-0090,
+  `CREATE_PROJECTS` (create projects while the organization restricts it, and
+  review project requests, 03_projects BR-14/BR-17). Any other capability →
+  `422`.
 - BR-11: Grants go only to **active MEMBERs** of the org. An ADMIN (yourself
-  included) → `409` "Admins already see everyone's time."; a deactivated person
+  included) → `409` "Admins already see everyone's time." (for
+  `CREATE_PROJECTS`: "Admins can already create projects."); a deactivated person
   → `409` "Reactivate {name} first." Revoking from a deactivated person is
   allowed. Both actions are idempotent.
 - BR-12: A revoke is a soft delete; a later grant writes a new row. Audited as
@@ -92,7 +96,7 @@ email instead of duplicating (BR-2).
   for your own row (BR-9) or the last active admin (BR-5).
 - `PUT` / `DELETE /admin/users/{userId}/capabilities/{capability}` — grant /
   revoke (BR-10–BR-13), returning the user (ADR-0083).
-- `GET /admin/users` also takes `capability=VIEW_TIME_REPORTS`, and each user
+- `GET /admin/users` also takes `capability=VIEW_TIME_REPORTS|CREATE_PROJECTS`, and each user
   carries `grantedCapabilities: string[]`.
 
 All require `MANAGE_USERS`; non-holders get `403`; cross-org ids get `404`.
@@ -121,6 +125,10 @@ All require `MANAGE_USERS`; non-holders get `403`; cross-org ids get `404`.
   - A person holding `VIEW_TIME_REPORTS` shows a teal **Time reports** chip
     after the role (greyed while the person is deactivated, BR-13). The Role filter gains
     **Time reports**.
+  - Since ADR-0090 the ⋯ menu also has **"Can create projects"** ("Create
+    projects and review requests when creation is limited"); a holder shows a
+    blue **Creates projects** chip, and the Role filter gains **Creates
+    projects** (`capability=CREATE_PROJECTS`; Admin → Organization links here).
   - A refused change (409) shows a toast and shakes the row once.
 - **The pager:** "Showing 1–25 of 512", round page buttons, 10/25/50/100 per
   page.

@@ -44,6 +44,14 @@ export function detailOf(type: NotificationTypeDto, message: string): string | n
   return DETAIL_PATTERN[type]?.exec(message)?.[1] ?? null;
 }
 
+// BR-8: reviewers go to the list; the requester to their project once it
+// exists, else to their own requests.
+function projectRequestLink(type: NotificationTypeDto, projectId: string | null): string {
+  if (type === "PROJECT_REQUESTED") return "/projects/requests?view=review";
+  if (type === "PROJECT_REQUEST_APPROVED" && projectId) return `/projects/${projectId}`;
+  return "/projects/requests?view=mine";
+}
+
 // Stitch 04's "Last 14 days" (ADR-0076, BR-7).
 const INBOX_WINDOW_DAYS = 14;
 
@@ -72,6 +80,8 @@ async function notify(
     message: string;
     // The comment that caused it, so the row opens the comment (ADR-0086).
     commentId?: string;
+    /** A project the row is about when there is no issue (ADR-0090). */
+    projectId?: string;
   },
 ): Promise<void> {
   try {
@@ -88,7 +98,7 @@ async function notify(
     const issueId = input.entityType === "ISSUE" ? input.entityId : null;
     const projectId = issueId
       ? ((await IssueRepository.findProjectIdsByIds([issueId]))[0]?.projectId ?? null)
-      : null;
+      : (input.projectId ?? null);
     await NotificationRepository.createMany(
       recipients.map((userId) => ({
         userId,
@@ -331,6 +341,56 @@ export const NotificationService = {
     });
   },
 
+  // --- Project requests (ADR-0090, BR-8) ---
+
+  projectRequested(
+    actor: Actor,
+    input: { requestId: string; reviewerIds: string[]; requesterName: string; projectName: string },
+  ) {
+    return notify(actor, {
+      recipientIds: input.reviewerIds,
+      type: "PROJECT_REQUESTED",
+      entityType: "PROJECT_REQUEST",
+      entityId: input.requestId,
+      message: `${input.requesterName} asked for a project: ${truncate(input.projectName)}`,
+    });
+  },
+
+  projectRequestApproved(
+    actor: Actor,
+    input: {
+      requestId: string;
+      requesterId: string;
+      reviewerName: string;
+      projectId: string;
+      projectKey: string;
+      projectName: string;
+    },
+  ) {
+    return notify(actor, {
+      recipientIds: [input.requesterId],
+      type: "PROJECT_REQUEST_APPROVED",
+      entityType: "PROJECT_REQUEST",
+      entityId: input.requestId,
+      projectId: input.projectId,
+      message: `${input.reviewerName} approved your project request: ${truncate(input.projectName)} (${input.projectKey}). You're its lead.`,
+    });
+  },
+
+  projectRequestDeclined(
+    actor: Actor,
+    input: { requestId: string; requesterId: string; reviewerName: string; projectName: string; reason: string | null },
+  ) {
+    const why = input.reason ? `: ${truncate(input.reason, 80)}` : "";
+    return notify(actor, {
+      recipientIds: [input.requesterId],
+      type: "PROJECT_REQUEST_DECLINED",
+      entityType: "PROJECT_REQUEST",
+      entityId: input.requestId,
+      message: `${input.reviewerName} declined your project request: ${truncate(input.projectName)}${why}`,
+    });
+  },
+
   // --- Reads (the bell + notifications page) ---
 
   async list(
@@ -372,11 +432,13 @@ export const NotificationService = {
         link:
           r.entityType === "TIMESHEET"
             ? `/timesheets?timesheet=${r.entityId}`
-            : issue
-              ? comment
-                ? commentPermalink(issue.projectId, issue.id, comment)
-                : `/projects/${issue.projectId}/issues/${issue.id}`
-              : null,
+            : r.entityType === "PROJECT_REQUEST"
+              ? projectRequestLink(r.type, r.project?.id ?? null)
+              : issue
+                ? comment
+                  ? commentPermalink(issue.projectId, issue.id, comment)
+                  : `/projects/${issue.projectId}/issues/${issue.id}`
+                : null,
         actor: r.createdBy ? (actorById.get(r.createdBy) ?? null) : null,
         issue: issue ? { id: issue.id, key: issue.key, title: issue.title } : null,
         project: r.project,

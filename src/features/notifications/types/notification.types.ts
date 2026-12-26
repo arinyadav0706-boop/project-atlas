@@ -27,11 +27,15 @@ export const NOTIFICATION_TYPES = [
   "WORKLOG_REMOVED",
   /** The owner recalled a week you were asked to approve (ADR-0086). */
   "TIMESHEET_RECALLED",
+  // Project requests (ADR-0090, 10_notifications BR-10).
+  "PROJECT_REQUESTED",
+  "PROJECT_REQUEST_APPROVED",
+  "PROJECT_REQUEST_DECLINED",
 ] as const;
 
 export type NotificationTypeDto = (typeof NOTIFICATION_TYPES)[number];
 
-export type NotificationEntityTypeDto = "ISSUE" | "COMMENT" | "SPRINT" | "TIMESHEET";
+export type NotificationEntityTypeDto = "ISSUE" | "COMMENT" | "SPRINT" | "TIMESHEET" | "PROJECT_REQUEST";
 
 export interface NotificationDto {
   id: string;

@@ -37,6 +37,20 @@ enum OrgRole {
   MEMBER
 }
 
+/// Who may create projects in an organization (ADR-0090, 03_projects BR-14).
+enum ProjectCreationPolicy {
+  EVERYONE
+  /// Org admins and members granted CREATE_PROJECTS; everyone else requests.
+  RESTRICTED
+}
+
+enum ProjectRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  CANCELLED
+}
+
 enum ProjectRole {
   LEAD
   MEMBER
@@ -134,6 +148,10 @@ enum NotificationType {
   WORKLOG_REMOVED
   /// The owner recalled a week you were asked to approve (ADR-0086, 37 BR-25a).
   TIMESHEET_RECALLED
+  // Project requests (ADR-0090, 10_notifications BR-10).
+  PROJECT_REQUESTED
+  PROJECT_REQUEST_APPROVED
+  PROJECT_REQUEST_DECLINED
 }
 
 enum NotificationEntityType {
@@ -141,6 +159,7 @@ enum NotificationEntityType {
   COMMENT
   SPRINT
   TIMESHEET
+  PROJECT_REQUEST
 }
 
 // Home personalization (ADR-0012). Generic entity-type enums so RecentItem /
@@ -186,6 +205,9 @@ model Organization {
   /// holidays and leave, and the screen says so (37_timesheets BR-13/14).
   hrConnectedAt DateTime?
 
+  /// EVERYONE keeps today's behaviour, so the column is additive (ADR-0090).
+  projectCreationPolicy ProjectCreationPolicy @default(EVERYONE)
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   createdBy String?
@@ -216,6 +238,7 @@ model Organization {
   workLogs           WorkLog[]
   pinnedRows         PinnedTimesheetRow[]
   capabilityGrants   UserCapabilityGrant[]
+  projectRequests    ProjectRequest[]
 
   @@map("organizations")
 }
@@ -314,6 +337,8 @@ model User {
   pinnedRows         PinnedTimesheetRow[]  @relation("PinnedRowOwner")
   leaves             EmployeeLeave[]       @relation("LeaveUser")
   capabilityGrants   UserCapabilityGrant[] @relation("CapabilityGrantUser")
+  projectRequests    ProjectRequest[]      @relation("ProjectRequester")
+  decidedRequests    ProjectRequest[]      @relation("ProjectRequestDecider")
 
   @@index([organizationId])
   @@map("users")
@@ -426,6 +451,7 @@ model Project {
   timesheetRows  TimesheetRow[]
   pinnedRows     PinnedTimesheetRow[]
   notifications  Notification[]
+  request        ProjectRequest?
 
   @@unique([organizationId, key])
   @@map("projects")
@@ -2131,6 +2157,40 @@ model UserCapabilityGrant {
   @@index([userId, deletedAt])
   @@index([organizationId, capability, deletedAt])
   @@map("user_capability_grants")
+}
+
+// A member asking for a project while the organization restricts creation
+// (ADR-0090, 03_projects BR-15–BR-22). PENDING until approved, declined or
+// cancelled, each final. Approval sets projectId in the project-creating
+// transaction, conditional on PENDING, so two reviewers can't make two projects.
+model ProjectRequest {
+  id             String               @id @default(cuid())
+  organizationId String
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  requesterId    String
+  requester      User                 @relation("ProjectRequester", fields: [requesterId], references: [id])
+  name           String
+  key            String?
+  reason         String
+  status         ProjectRequestStatus @default(PENDING)
+  decidedById    String?
+  decidedBy      User?                @relation("ProjectRequestDecider", fields: [decidedById], references: [id])
+  decidedAt      DateTime?
+  declineReason  String?
+  projectId      String?              @unique
+  project        Project?             @relation(fields: [projectId], references: [id])
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?
+  updatedBy String?
+  deletedAt DateTime?
+
+  // The review list and its per-status counts.
+  @@index([organizationId, status, createdAt])
+  // "Your requests", the Projects page strip and the pending cap.
+  @@index([requesterId, status, createdAt])
+  @@map("project_requests")
 }
 
 /// Written only by the HR integration (and seeds/tests until it exists).

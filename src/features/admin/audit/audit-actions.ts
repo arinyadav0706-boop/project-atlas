@@ -22,6 +22,11 @@ export const AuditAction = {
   // which predates this list.
   PROJECT_MEMBER_ADDED: "PROJECT_MEMBER_ADDED",
   PROJECT_MEMBER_REMOVED: "PROJECT_MEMBER_REMOVED",
+  // Project requests (03_projects.md BR-21, ADR-0090).
+  PROJECT_REQUESTED: "PROJECT_REQUESTED",
+  PROJECT_REQUEST_APPROVED: "PROJECT_REQUEST_APPROVED",
+  PROJECT_REQUEST_DECLINED: "PROJECT_REQUEST_DECLINED",
+  PROJECT_REQUEST_CANCELLED: "PROJECT_REQUEST_CANCELLED",
   // Custom fields (24_custom_fields.md). Definitions are audited; individual
   // VALUE changes are not — those are issue history, not control-plane
   // changes, and one audit row per keystroke-saved field would drown the log.
@@ -82,6 +87,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   PROJECT_UPDATED: "Project client or billable changed",
   PROJECT_MEMBER_ADDED: "Project member added",
   PROJECT_MEMBER_REMOVED: "Project member removed",
+  PROJECT_REQUESTED: "Project requested",
+  PROJECT_REQUEST_APPROVED: "Project request approved",
+  PROJECT_REQUEST_DECLINED: "Project request declined",
+  PROJECT_REQUEST_CANCELLED: "Project request cancelled",
   ROLE_CHANGED: "Project role changed",
   LABEL_CREATED: "Label created",
   LABEL_UPDATED: "Label updated",
@@ -169,6 +178,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   Team: "Team",
   Project: "Project",
   ProjectMember: "Project member",
+  ProjectRequest: "Project request",
   Label: "Label",
   Component: "Component",
   CustomFieldDefinition: "Custom field",

@@ -1,6 +1,6 @@
 # Module: Notifications
 
-**Status:** v2.3 (comment links and recall notice, ADR-0086) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26
+**Status:** v2.4 (comment links and recall notice, ADR-0086; project requests, ADR-0090) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27
 
 ## Overview
 
@@ -60,11 +60,24 @@ email digest, per-type preferences, explicit watch/follow.
   owner recalls a week (37 BR-25a), the holders of the slots it skipped get
   `TIMESHEET_RECALLED` ("Ana Rao recalled their timesheet for 1 Dec – 7
   Dec"); a stand-in admin's slot tells every admin, as on submit.
+- BR-10 (ADR-0090, 03_projects BR-17/BR-18): **project requests.** A new
+  request notifies every active reviewer (admins and holders of
+  `CREATE_PROJECTS`) with `PROJECT_REQUESTED` ("Priya Sharma asked for a
+  project: Mobile App"), linking to `/projects/requests`. The decision notifies
+  the requester: `PROJECT_REQUEST_APPROVED` ("Arin approved your project request:
+  Mobile App (MOB). You're its lead."), which records the new project as
+  `projectId` and links to it, or `PROJECT_REQUEST_DECLINED` ("Arin declined your
+  project request: Mobile App", plus the reason when given), linking to "Your
+  requests". Entity type `PROJECT_REQUEST`, entity id the request. These rows
+  have no issue, so they show their stored message (BR-4).
 
 ## Database
 
 `Notification` — `docs/03_Database/01_Database_Design.md §2.12`, with
-`issueId` and `projectId` (ADR-0076) and `commentId` (ADR-0086).
+`issueId` and `projectId` (ADR-0076) and `commentId` (ADR-0086). ADR-0090 adds the types
+`PROJECT_REQUESTED`, `PROJECT_REQUEST_APPROVED`, `PROJECT_REQUEST_DECLINED`
+and the entity type `PROJECT_REQUEST` (migration
+`20261227130000_project_creation_policy_and_requests`).
 
 ## API
 
@@ -129,6 +142,11 @@ mention or comment (BR-8), else the issue or the timesheet week.
 - Given a week with one approver still waiting and one who has approved,
   when its owner recalls it, then only the waiting approver gets
   `TIMESHEET_RECALLED`, and its link opens the (now draft) week, not a 404.
+- Given an organization with two admins and a member granted
+  `CREATE_PROJECTS`, when a member requests a project, then each of the three
+  gets one `PROJECT_REQUESTED` notification and the requester gets none; when one
+  approves it, then the requester gets one `PROJECT_REQUEST_APPROVED` that opens
+  the new project.
 
 ## Validation
 

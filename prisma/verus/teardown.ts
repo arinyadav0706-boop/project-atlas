@@ -34,6 +34,8 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   await prisma.auditLog.deleteMany({ where: { organizationId: orgId } });
   // Capability grants (ADR-0083) point at the org and the user with RESTRICT FKs.
   await prisma.userCapabilityGrant.deleteMany({ where: { organizationId: orgId } });
+  // Project requests (ADR-0090) point at the org, users and projects.
+  await prisma.projectRequest.deleteMany({ where: { organizationId: orgId } });
   // Personal signal rows are keyed by user, not org: clear them for everyone in
   // VERUS (an adopted account loses its starred/recent list — a preference, not
   // domain data).
