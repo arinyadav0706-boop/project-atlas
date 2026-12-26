@@ -58,8 +58,10 @@ export function ApprovalsCard({ queue }: { queue: TimesheetApprovalQueueDto }) {
       className="h-full"
       footer={
         <>
+          {/* H-15: the whole queue, with each week's detail, not only the
+              first person's timesheet. */}
           <Link
-            href={`/timesheets?timesheet=${shown[0]?.timesheetId ?? ""}`}
+            href="/timesheets/approvals"
             className="rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             Review details

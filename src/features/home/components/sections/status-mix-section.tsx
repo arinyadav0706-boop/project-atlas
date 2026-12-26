@@ -2,12 +2,15 @@ import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import { HomeService, type HomeSprintRef } from "@/features/home/services/home.service";
 import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
+import { homeIssuesHref } from "@/features/home/lib/home-links";
 import type { HomePeriod } from "@/features/home/lib/home-period";
 import type { Actor } from "@/shared/types/actor";
 
 // Workload by status (BR-17): my open work only. Blocked cuts across the three
 // statuses, so it is a note rather than a slice; Done is never in it. The
 // colours are Stitch 02's own, To do in cyan.
+
+const FOOT_LINK = "truncate rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 const R = 38;
 const CIRCUMFERENCE = 2 * Math.PI * R;
@@ -30,11 +33,12 @@ export async function StatusMixSection({
 }) {
   const mix = await HomeService.statusMix(actor, projectIds, period, sprint);
   const sprintOnly = period === "sprint" && sprint !== null;
-  const mine = `/issues?assigneeId=${encodeURIComponent(actor.userId)}${sprintOnly ? `&sprintId=${sprint.id}` : ""}`;
+  const link = (params: Record<string, string>) =>
+    homeIssuesHref(actor, projectIds, { assigneeId: actor.userId, ...(sprintOnly ? { sprintId: sprint.id } : {}), ...params });
   const rows = [
-    { label: "To do", value: mix.todo, stroke: "stroke-cat-cyan", dot: "bg-cat-cyan", href: `${mine}&status=TODO` },
-    { label: "In progress", value: mix.inProgress, stroke: "stroke-cat-blue", dot: "bg-cat-blue", href: `${mine}&status=IN_PROGRESS` },
-    { label: "In review", value: mix.inReview, stroke: "stroke-cat-violet", dot: "bg-cat-violet", href: `${mine}&status=IN_REVIEW` },
+    { label: "To do", value: mix.todo, stroke: "stroke-cat-cyan", dot: "bg-cat-cyan", href: link({ status: "TODO" }) },
+    { label: "In progress", value: mix.inProgress, stroke: "stroke-cat-blue", dot: "bg-cat-blue", href: link({ status: "IN_PROGRESS" }) },
+    { label: "In review", value: mix.inReview, stroke: "stroke-cat-violet", dot: "bg-cat-violet", href: link({ status: "IN_REVIEW" }) },
   ];
   const total = rows.reduce((n, r) => n + r.value, 0);
   const arcs = rows.reduce<{ offset: number; list: { length: number; offset: number; stroke: string; label: string }[] }>(
@@ -52,11 +56,18 @@ export async function StatusMixSection({
       title="Workload by status"
       className={cn("h-full", className)}
       footer={
+        // Both ends are the lists the donut counts (H-12).
         <>
-          <span className={cn(mix.blocked > 0 && "font-medium text-danger-ink")}>
-            {mix.blocked > 0 ? `${mix.blocked} blocked` : "Nothing blocked"}
-          </span>
-          <span className="font-semibold text-accent">{sprintOnly ? `Filtered: ${sprint.name}` : "All my open work"}</span>
+          {mix.blocked > 0 ? (
+            <Link href={link({ openOnly: "true", blocked: "true" })} className={cn(FOOT_LINK, "font-medium text-danger-ink")}>
+              {mix.blocked} blocked
+            </Link>
+          ) : (
+            <span>Nothing blocked</span>
+          )}
+          <Link href={link({ openOnly: "true" })} className={cn(FOOT_LINK, "font-semibold text-accent")}>
+            {sprintOnly ? `Sprint: ${sprint.name}` : "All my open work"}
+          </Link>
         </>
       }
     >

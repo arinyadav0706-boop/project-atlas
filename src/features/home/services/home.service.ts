@@ -10,7 +10,7 @@ import { TimesheetApprovalService } from "@/features/timesheets/services/timeshe
 import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
 import { HOME_PANELS, type HomePanelId } from "@/features/home/lib/home-layout";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
-import { daysBetween, startOfDay, toDayString } from "@/shared/lib/day";
+import { addDays, daysBetween, startOfDay, startOfWeek, toDayString } from "@/shared/lib/day";
 import { plainPreview } from "@/features/comments/lib/mentions";
 import { relativeTime } from "@/shared/lib/relative-time";
 import { isOverdue } from "@/shared/lib/day";
@@ -30,6 +30,7 @@ import type {
   HomeSummaryDto,
   HomeTeamTimesheetsDto,
   HomeWeekDto,
+  HomeWorkList,
   HomeWorkTab,
   UpcomingItemDto,
 } from "@/features/home/types/home.types";
@@ -52,7 +53,8 @@ const PROJECT_STRIP_LIMIT = 4;
 const PROJECT_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 // Over-fetch: archived or out-of-org projects are dropped after the read.
 const PROJECT_RECENT_FETCH = 20;
-const ATTENTION_LIMIT = 6;
+// BR-2: every item up to the cap is drawn; the panel scrolls inside.
+const ATTENTION_LIMIT = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // BR-23 / BR-24: how many people the team panels list.
 const ASSIGNEE_BARS = 6;
@@ -205,38 +207,42 @@ export const HomeService = {
     return rows.map((r) => r.projectId);
   },
 
-  async myWork(actor: Actor, projectIds: string[]): Promise<HomeList<IssueListItemDto>> {
-    if (projectIds.length === 0) return empty();
-    // limit + 1: the extra row never reaches the reader, it only answers "is
-    // the number in the header the whole truth". Costs nothing.
-    const rows = await HomeRepository.myWork(projectIds, actor.userId, MY_WORK_LIMIT + 1);
-    return capped(rows.map(toCard), MY_WORK_LIMIT);
+  async myWork(actor: Actor, projectIds: string[]): Promise<HomeWorkList> {
+    return this.workTab(actor, projectIds, "assigned");
   },
 
-  // BR-13: the My Work panel for one tab.
-  async workTab(
-    actor: Actor,
-    projectIds: string[],
-    tab: HomeWorkTab,
-  ): Promise<HomeList<IssueListItemDto>> {
-    if (projectIds.length === 0) return empty();
-    if (tab === "assigned") return this.myWork(actor, projectIds);
-    if (tab === "reported") {
-      const rows = await HomeRepository.myReported(
-        projectIds,
-        actor.userId,
-        MY_WORK_LIMIT + 1,
-      );
-      return capped(rows.map(toCard), MY_WORK_LIMIT);
-    }
-    // Mentioned: dedupe mention order into issue order, then read those issues.
-    // Several mentions can share an issue, so read a few mentions per slot.
-    const mentioned = await HomeRepository.mentionedIssueIds(
-      projectIds,
-      actor.userId,
-      (MY_WORK_LIMIT + 1) * 4,
+  // BR-13: the My Work panel for one tab, with its real size (BR-8).
+  async workTab(actor: Actor, projectIds: string[], tab: HomeWorkTab): Promise<HomeWorkList> {
+    if (projectIds.length === 0) return { ...empty<IssueListItemDto>(), total: 0, dueThisWeek: 0 };
+    const monday = startOfWeek(startOfDay(new Date()));
+    const [list, counts] = await Promise.all([
+      this.workTabList(actor, projectIds, tab),
+      HomeRepository.workTabCounts(projectIds, actor.userId, tab, monday, addDays(monday, 7)),
+    ]);
+    return { ...list, ...counts };
+  },
+
+  /** All three tabs at once, so switching between them never waits (BR-13). */
+  async workTabs(actor: Actor, projectIds: string[]): Promise<Record<HomeWorkTab, HomeWorkList>> {
+    const [assigned, reported, mentioned] = await Promise.all(
+      WORK_TABS.map((tab) => this.workTab(actor, projectIds, tab)),
     );
-    const ordered = [...new Set(mentioned)].slice(0, MY_WORK_LIMIT + 1);
+    return { assigned: assigned!, reported: reported!, mentioned: mentioned! };
+  },
+
+  async workTabList(actor: Actor, projectIds: string[], tab: HomeWorkTab): Promise<HomeList<IssueListItemDto>> {
+    // limit + 1: the extra row never reaches the reader, it only answers "is
+    // the list cut". Costs nothing.
+    if (tab === "assigned") {
+      const rows = await HomeRepository.myWork(projectIds, actor.userId, MY_WORK_LIMIT + 1);
+      return capped(rows.map((r) => toCard(r)), MY_WORK_LIMIT);
+    }
+    if (tab === "reported") {
+      const rows = await HomeRepository.myReported(projectIds, actor.userId, MY_WORK_LIMIT + 1);
+      return capped(rows.map((r) => toCard(r)), MY_WORK_LIMIT);
+    }
+    // Mentioned: issue ids by latest mention, then those issues in that order.
+    const ordered = await HomeRepository.mentionedIssueIds(projectIds, actor.userId, MY_WORK_LIMIT + 1);
     if (ordered.length === 0) return empty();
     const rows = await HomeRepository.issuesByIds(ordered, projectIds);
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -248,102 +254,104 @@ export const HomeService = {
     return capped(cards, MY_WORK_LIMIT);
   },
 
-  // BR-14: what other people did to my work. Each source reads at most
-  // limit + 1 rows, so the merge can tell whether anything was cut.
+  // BR-14: what other people did to my work, for one tab.
   async activity(
     actor: Actor,
     projectIds: string[],
     tab: HomeActivityTab = "all",
   ): Promise<HomeList<ActivityItemDto>> {
-    if (projectIds.length === 0) return empty();
-    const issues = await HomeRepository.activityCandidates(
-      projectIds,
-      actor.userId,
-      ACTIVITY_CANDIDATES,
-    );
-    if (issues.length === 0) return empty();
+    return (await this.activityTabs(actor, projectIds))[tab];
+  },
+
+  /**
+   * BR-14: every tab at once, so switching never waits. Each kind reads at
+   * most limit + 1 rows; "All" is the newest of those, which is exactly the
+   * newest of everything, since the top N of a union lies within the union of
+   * each part's top N.
+   */
+  async activityTabs(actor: Actor, projectIds: string[]): Promise<Record<HomeActivityTab, HomeList<ActivityItemDto>>> {
+    const none = { all: empty<ActivityItemDto>(), comments: empty<ActivityItemDto>(), status: empty<ActivityItemDto>(), assignments: empty<ActivityItemDto>() };
+    if (projectIds.length === 0) return none;
+    const issues = await HomeRepository.activityCandidates(projectIds, actor.userId, ACTIVITY_CANDIDATES);
+    if (issues.length === 0) return none;
     const issueById = new Map(issues.map((i) => [i.id, i]));
     const ids = issues.map((i) => i.id);
     const now = Date.now();
     const since = new Date(now - ACTIVITY_WINDOW_DAYS * DAY_MS);
     const take = ACTIVITY_LIMIT + 1;
 
-    const actions = [
-      ...(tab === "all" || tab === "status" ? (["ISSUE_STATUS_CHANGED"] as const) : []),
-      ...(tab === "all" || tab === "assignments"
-        ? (["ISSUE_ASSIGNEE_CHANGED"] as const)
-        : []),
-    ];
-    const [comments, events] = await Promise.all([
-      tab === "all" || tab === "comments"
-        ? HomeRepository.recentComments(ids, actor.userId, since, take)
-        : Promise.resolve([]),
-      actions.length
-        ? HomeRepository.recentIssueEvents(ids, actor.userId, since, [...actions], take)
-        : Promise.resolve([]),
+    const [comments, statusEvents, assignmentEvents] = await Promise.all([
+      HomeRepository.recentComments(ids, actor.userId, since, take),
+      HomeRepository.recentIssueEvents(ids, actor.userId, since, ["ISSUE_STATUS_CHANGED"], take),
+      HomeRepository.recentIssueEvents(ids, actor.userId, since, ["ISSUE_ASSIGNEE_CHANGED"], take),
     ]);
 
     // Audit rows carry ids, not names: one lookup for every person mentioned.
     const personIds = new Set<string>();
-    for (const e of events) {
+    for (const e of [...statusEvents, ...assignmentEvents]) {
       if (e.actorId) personIds.add(e.actorId);
       const to = assigneeOf(e.afterData);
       if (to) personIds.add(to);
     }
-    const people = personIds.size
-      ? await HomeRepository.usersByIds([...personIds], actor.organizationId)
-      : [];
+    const people = personIds.size ? await HomeRepository.usersByIds([...personIds], actor.organizationId) : [];
     const personById = new Map<string, ActivityPersonDto>(people.map((u) => [u.id, u]));
 
-    const items: ActivityItemDto[] = [];
-    for (const c of comments) {
+    const commentItems: ActivityItemDto[] = comments.flatMap((c) => {
       const issue = issueById.get(c.issueId);
-      if (!issue) continue;
-      items.push({
-        kind: "COMMENT",
-        id: `comment:${c.id}`,
-        occurredAt: c.createdAt.toISOString(),
-        occurredAgo: relativeTime(c.createdAt.toISOString(), now),
-        actor: c.author,
-        issue,
-        href: `/projects/${issue.projectId}/issues/${issue.id}/comments/${c.id}`,
-        excerpt: plainPreview(c.body, EXCERPT_CHARS),
-      });
-    }
-    for (const e of events) {
-      const issue = issueById.get(e.entityId);
-      if (!issue) continue;
-      const base = {
-        id: `audit:${e.id}`,
-        occurredAt: e.createdAt.toISOString(),
-        occurredAgo: relativeTime(e.createdAt.toISOString(), now),
-        actor: e.actorId ? (personById.get(e.actorId) ?? null) : null,
-        issue,
-        href: `/projects/${issue.projectId}/issues/${issue.id}`,
-      };
-      if (e.action === "ISSUE_STATUS_CHANGED") {
-        const status = statusOf(e.afterData);
-        if (status) items.push({ ...base, kind: "STATUS", status });
-      } else {
+      if (!issue) return [];
+      return [
+        {
+          kind: "COMMENT" as const,
+          id: `comment:${c.id}`,
+          occurredAt: c.createdAt.toISOString(),
+          occurredAgo: relativeTime(c.createdAt.toISOString(), now),
+          actor: c.author,
+          issue,
+          href: `/projects/${issue.projectId}/issues/${issue.id}/comments/${c.id}`,
+          excerpt: plainPreview(c.body, EXCERPT_CHARS),
+        },
+      ];
+    });
+    const eventItems = (events: typeof statusEvents): ActivityItemDto[] =>
+      events.flatMap((e): ActivityItemDto[] => {
+        const issue = issueById.get(e.entityId);
+        if (!issue) return [];
+        const base = {
+          id: `audit:${e.id}`,
+          occurredAt: e.createdAt.toISOString(),
+          occurredAgo: relativeTime(e.createdAt.toISOString(), now),
+          actor: e.actorId ? (personById.get(e.actorId) ?? null) : null,
+          issue,
+          href: `/projects/${issue.projectId}/issues/${issue.id}`,
+        };
+        if (e.action === "ISSUE_STATUS_CHANGED") {
+          const status = statusOf(e.afterData);
+          return status ? [{ ...base, kind: "STATUS" as const, status }] : [];
+        }
         const to = assigneeOf(e.afterData);
-        items.push({
-          ...base,
-          kind: "ASSIGNMENT",
-          assignee: to ? (personById.get(to) ?? null) : null,
-          toMe: to === actor.userId,
-        });
-      }
-    }
-    items.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-    return capped(items, ACTIVITY_LIMIT);
+        return [
+          { ...base, kind: "ASSIGNMENT" as const, assignee: to ? (personById.get(to) ?? null) : null, toMe: to === actor.userId },
+        ];
+      });
+    const statusItems = eventItems(statusEvents);
+    const assignmentItems = eventItems(assignmentEvents);
+    const newest = (items: ActivityItemDto[]) =>
+      capped([...items].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)), ACTIVITY_LIMIT);
+    return {
+      all: newest([...commentItems, ...statusItems, ...assignmentItems]),
+      comments: newest(commentItems),
+      status: newest(statusItems),
+      assignments: newest(assignmentItems),
+    };
   },
 
   // BR-16: dated things in the next two weeks — my due dates and sprint
   // boundaries in my projects — merged into one calendar order.
   async upcoming(actor: Actor, projectIds: string[]): Promise<UpcomingItemDto[]> {
     if (projectIds.length === 0) return [];
-    const from = new Date();
-    const to = new Date(from.getTime() + UPCOMING_WINDOW_DAYS * DAY_MS);
+    // From the start of today: work due today is the most upcoming of all (H-10).
+    const from = startOfDay(new Date());
+    const to = addDays(from, UPCOMING_WINDOW_DAYS + 1);
     const [due, sprints] = await Promise.all([
       HomeRepository.upcomingDue(projectIds, actor.userId, from, to, UPCOMING_LIMIT),
       HomeRepository.upcomingSprints(projectIds, from, to, UPCOMING_LIMIT),
@@ -376,7 +384,8 @@ export const HomeService = {
             date: date.toISOString(),
             title: sp.name,
             context: sp.project.name,
-            href: `/projects/${sp.project.id}/backlog`,
+            // A sprint is planned on the Backlog and run on the Board (H-11).
+            href: `/projects/${sp.project.id}/${sp.status === "PLANNED" ? "backlog" : "board"}`,
           },
         ];
       }),
@@ -424,7 +433,7 @@ export const HomeService = {
     const now = new Date();
     const w = periodWindows(period, now, sprint);
     const [counts, events] = await Promise.all([
-      HomeRepository.summaryCounts(projectIds, actor.userId, w.dueBefore, startOfDay(now)),
+      HomeRepository.summaryCounts(projectIds, actor.userId, w.dueFrom, w.dueBefore, startOfDay(now)),
       HomeRepository.completions(projectIds, actor.userId, w.previousFrom),
     ]);
     // Distinct issues: a reopened-and-redone issue is one completion per window.
@@ -446,10 +455,13 @@ export const HomeService = {
     const replay = await replayOf(actor, sprint.id);
     if (!replay) return null;
     const today = toDayString(new Date());
+    // Past the planned end the replay runs on to today (12_Metrics §6), so
+    // today is always in the points once the sprint has started.
     const days = replay.points.length;
     const index = replay.points.findIndex((p) => p.day === today);
     const last = replay.points.at(-1)?.day ?? today;
     const day = index >= 0 ? index + 1 : today > last ? days : 0;
+    const plannedEnd = replay.sprint.endDate;
     const drawn = replay.points.filter((p) => p.completed !== null);
 
     let previous: HomeSprintDto["previous"] = null;
@@ -460,6 +472,7 @@ export const HomeService = {
       if (before && before.unit === replay.unit) {
         previous = {
           name: before.sprint.name,
+          scope: before.scope,
           completed: before.points.flatMap((p) => (p.completed === null ? [] : [p.completed])),
         };
       }
@@ -475,7 +488,8 @@ export const HomeService = {
       projectId: sprint.projectId,
       day,
       days,
-      endedDaysAgo: today > last ? daysBetween(last, today) : 0,
+      plannedDays: daysBetween(replay.sprint.startDate, plannedEnd) + 1,
+      overdueDays: today > plannedEnd ? daysBetween(plannedEnd, today) : 0,
       unit: replay.unit,
       scope: replay.scope,
       completed: drawn.at(-1)?.completed ?? 0,

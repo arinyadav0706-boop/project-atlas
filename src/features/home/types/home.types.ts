@@ -64,6 +64,16 @@ export interface HomeList<T> {
   truncated: boolean;
 }
 
+/**
+ * A My work tab (BR-8, BR-13): the top of the list plus its real size, counted
+ * rather than read off the capped list, so "151 open" means 151.
+ */
+export interface HomeWorkList extends HomeList<IssueListItemDto> {
+  total: number;
+  /** Of `total`, due this Monday to Sunday (12_Metrics "Due this week"). */
+  dueThisWeek: number;
+}
+
 /** BR-15. `doneCount ÷ issueCount` is the card's progress; zero issues is 0%. */
 export interface HomeProjectStatsDto {
   issueCount: number;
@@ -134,7 +144,7 @@ export interface HomeSummaryDto {
   open: number;
   /** Member projects holding my open issues. */
   projects: number;
-  /** Open, due within the period's window or already overdue. */
+  /** Open, due within the period's window. Overdue is its own figure, never inside it. */
   due: number;
   overdue: number;
   inProgress: number;
@@ -154,18 +164,22 @@ export interface HomeSprintDto {
   id: string;
   name: string;
   projectId: string;
-  /** Calendar day of the sprint today, 1-based, capped at `days`. */
+  /** Today's 1-based position in `points`; 0 before the start. */
   day: number;
+  /** Length of `points`: the planned days, plus the overdue days to today. */
   days: number;
-  /** Whole days past its end date; 0 while it runs. */
-  endedDaysAgo: number;
+  /** Start to planned end, inclusive: the ideal line's length. */
+  plannedDays: number;
+  /** Whole days past the planned end; the sprint is still active (12_Metrics §6). 0 while it runs. */
+  overdueDays: number;
   unit: "points" | "issues";
   scope: number;
   completed: number;
   unsized: number;
   untrackedDone: number;
   points: { day: string; completed: number | null }[];
-  previous: { name: string; completed: number[] } | null;
+  /** The previous completed sprint, by day number; compared as a share of its own scope (BR-19). */
+  previous: { name: string; scope: number; completed: number[] } | null;
   completedByType: { type: IssueTypeDto; value: number }[];
 }
 
@@ -214,7 +228,7 @@ export interface HomeDto {
   summary: HomeSummaryDto;
   sprint: HomeSprintDto | null;
   myWeek: HomeWeekDto | null;
-  myWork: HomeList<IssueListItemDto>;
+  myWork: HomeWorkList;
   attention: HomeList<AttentionItemDto>;
   statusMix: HomeStatusMixDto;
   completedByAssignee?: HomeCompletedByAssigneeDto;

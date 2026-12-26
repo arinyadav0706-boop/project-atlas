@@ -51,7 +51,7 @@ it("200 with the composed home payload", async () => {
     },
     sprint: null,
     myWeek: null,
-    myWork: { items: [], truncated: false },
+    myWork: { items: [], truncated: false, total: 0, dueThisWeek: 0 },
     attention: { items: [], truncated: false },
     statusMix: { todo: 0, inProgress: 0, inReview: 0, blocked: 0 },
     approvals: null,

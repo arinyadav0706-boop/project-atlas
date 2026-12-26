@@ -54,14 +54,13 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
             </thead>
             <tbody className="divide-y divide-border">
               {shown.map((membership) => (
-                <tr
-                  key={membership.projectId}
-                  className="h-12 transition-colors hover:bg-surface-sunken"
-                >
+                // H-19: the project cell is the link, edge to edge; the row
+                // no longer lights up as if the role were clickable too.
+                <tr key={membership.projectId} className="h-12">
                   <td className="px-4">
                     <Link
                       href={`/projects/${membership.projectId}/issues`}
-                      className="flex w-fit max-w-full items-center gap-2.5 rounded text-[13px] font-medium text-foreground hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      className="-mx-2 flex h-9 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-sunken hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
                       {/* 27: a 24px square in the project's colour, the dark shade (UI-48). */}
                       <span

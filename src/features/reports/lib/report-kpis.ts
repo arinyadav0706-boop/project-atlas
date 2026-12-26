@@ -83,14 +83,29 @@ export function cycleTimeText(data: CycleTimeData): string | null {
   return data.averageDays === null ? null : `${data.averageDays} ${data.averageDays === 1 ? "day" : "days"}`;
 }
 
+/**
+ * "overdue by 132 days" for an ACTIVE sprint past its end date (12_Metrics §6),
+ * null otherwise. Days are UTC calendar days, like the chart's.
+ */
+export function overdueText(data: Pick<BurndownData, "sprintStatus" | "endDate">, now: Date = new Date()): string | null {
+  if (data.sprintStatus !== "ACTIVE" || !data.endDate) return null;
+  const end = Date.parse(`${data.endDate.slice(0, 10)}T00:00:00.000Z`);
+  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const days = Math.round((today - end) / 86_400_000);
+  return days > 0 ? `overdue by ${days} ${days === 1 ? "day" : "days"}` : null;
+}
+
 /** The header chip: "Sprint 24 · Nov 10–21" or "Sprint 1 · planned · starts Mon Dec 7". */
-export function sprintChip(data: BurndownData): string | null {
+export function sprintChip(data: BurndownData, now: Date = new Date()): string | null {
   if (!data.sprintName) return null;
   if (data.sprintStatus === "PLANNED") {
     return data.startDate
       ? `${data.sprintName} · planned · starts ${weekdayDate(data.startDate)}`
       : `${data.sprintName} · planned`;
   }
-  if (data.startDate && data.endDate) return `${data.sprintName} · ${sprintRange(data.startDate, data.endDate)}`;
+  const late = overdueText(data, now);
+  if (data.startDate && data.endDate) {
+    return [data.sprintName, sprintRange(data.startDate, data.endDate), late].filter(Boolean).join(" · ");
+  }
   return data.sprintName;
 }

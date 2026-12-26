@@ -91,7 +91,6 @@ describe("IssueFilter, the new questions", () => {
 
     expect(await s.titles({ due: "OVERDUE" })).toEqual(["last week, open"]);
     expect(await s.titles({ due: "THIS_WEEK" })).toEqual([
-      "last week, open",
       "monday, done",
       "today",
       "sunday evening",
@@ -119,6 +118,29 @@ describe("IssueFilter, the new questions", () => {
     expect(await s.titles({ search: "2" })).toEqual(["child", "filler 12"]);
     // LOG is the project's key, and still an ordinary word.
     expect(await s.titles({ search: "log" })).toEqual(["error log is empty"]);
+  });
+
+  it("answers reported by and mentioned, as Home's tabs count them (BR-14b)", async () => {
+    const s = await seed();
+    const other = await prisma.user.create({
+      data: { organizationId: s.project.organizationId, email: "other@filters.example.com", name: "Other" },
+    });
+    const mine = await s.issue({ title: "reported by lead" });
+    const theirs = await prisma.issue.update({ where: { id: (await s.issue({ title: "reported by other" })).id }, data: { reporterId: other.id } });
+    const comment = (issueId: string, deletedAt: Date | null = null) =>
+      prisma.comment.create({ data: { issueId, authorId: other.id, body: "@Lead look", deletedAt } });
+    // A live mention, a mention on a deleted comment, and a deleted mention.
+    const live = await comment(theirs.id);
+    await prisma.commentMention.create({ data: { commentId: live.id, userId: s.lead.id } });
+    const gone = await comment(mine.id, new Date());
+    await prisma.commentMention.create({ data: { commentId: gone.id, userId: s.lead.id } });
+    const withdrawn = await comment(mine.id);
+    await prisma.commentMention.create({ data: { commentId: withdrawn.id, userId: s.lead.id, deletedAt: new Date() } });
+
+    expect(await s.titles({ reporterId: s.lead.id })).toEqual(["reported by lead"]);
+    expect(await s.titles({ reporterId: other.id })).toEqual(["reported by other"]);
+    expect(await s.titles({ mentionedUserId: s.lead.id })).toEqual(["reported by other"]);
+    expect(await s.titles({ mentionedUserId: other.id })).toEqual([]);
   });
 
   it("never lets a filter reach another project", async () => {

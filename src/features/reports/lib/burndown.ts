@@ -137,7 +137,15 @@ export function burndownDays(from: Date, to: Date, now: Date): Date[] {
 export function buildBurndown(
   issues: BurndownIssue[],
   transitions: StatusTransition[],
-  sprint: { startDate: Date; endDate: Date },
+  sprint: {
+    startDate: Date;
+    endDate: Date;
+    /**
+     * Still ACTIVE: past its end date it is overdue, and its days run on to
+     * today until someone completes it (12_Metrics §6, decided 2026-12-26).
+     */
+    active?: boolean;
+  },
   unit: BurndownUnit,
   now: Date,
 ): BurndownSeries {
@@ -163,8 +171,11 @@ export function buildBurndown(
   const plannedDays = burndownDays(sprint.startDate, sprint.endDate, sprint.endDate);
   const lastIdealIndex = Math.max(plannedDays.length - 1, 1);
   const today = startOfUtcDay(now).getTime();
+  const overdue = sprint.active === true && today > startOfUtcDay(sprint.endDate).getTime();
+  // The ideal keeps its planned length and sits at zero on the extra days.
+  const days = overdue ? burndownDays(sprint.startDate, now, now) : plannedDays;
 
-  const points: BurndownPoint[] = plannedDays.map((day, index) => {
+  const points: BurndownPoint[] = days.map((day, index) => {
     const ideal = Math.max(scope - (scope * index) / lastIdealIndex, 0);
     if (day.getTime() > today) return { day: isoDay(day), remaining: null, ideal };
     const at = endOfUtcDay(day);

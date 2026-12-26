@@ -163,6 +163,12 @@ describe("Summary counts (BR-10)", () => {
       v = (await IssueService.transition(actor, finished.id, await statusFor(p1.id, status), v)).version;
     }
     await assignIssue(p3.id, user.id, "not my project");
+    // Due eight days ago and still open: overdue, and not "due this week" (A-5).
+    const late = await assignIssue(p1.id, user.id, "overdue from last week");
+    await prisma.issue.update({
+      where: { id: late.id },
+      data: { dueDate: new Date(Date.parse(new Date().toISOString().slice(0, 10)) - 8 * 86_400_000) },
+    });
 
     // An open blocker on the review issue: blocked. A finished blocker on the
     // in-progress issue: not blocked any more.
@@ -177,10 +183,10 @@ describe("Summary counts (BR-10)", () => {
     const ids = await HomeService.memberProjectIds(actor);
     const summary = await HomeService.summary(actor, ids);
     expect(summary).toEqual({
-      open: 4, // todoDue, moving, review, blocker
+      open: 5, // todoDue, moving, review, blocker, late
       projects: 1,
       due: 1,
-      overdue: 0,
+      overdue: 1,
       inProgress: 1,
       inReview: 1,
       blocked: 1,
@@ -381,6 +387,25 @@ describe("My Work tabs (BR-13)", () => {
     expect(items.map((i) => i.title)).toEqual(["needs my eyes"]);
   });
 
+  it("orders Mentioned by the latest mention, one row per issue, with real totals (BR-8)", async () => {
+    const { org, actor, user, p1 } = await seed();
+    const other = await colleague(org, p1.id);
+    const mention = `@[${user.name}](user:${user.id})`;
+    const older = await assignIssue(p1.id, other.user.id, "mentioned first");
+    const newer = await assignIssue(p1.id, other.user.id, "mentioned last");
+    await CommentService.create(other.actor, older.id, { body: `${mention} one` });
+    await CommentService.create(other.actor, older.id, { body: `${mention} two` });
+    await CommentService.create(other.actor, newer.id, { body: `${mention} three` });
+    // Due this week and still open: counted in the tab's "due this week".
+    await prisma.issue.update({ where: { id: newer.id }, data: { dueDate: new Date(new Date().toISOString().slice(0, 10)) } });
+
+    const ids = await HomeService.memberProjectIds(actor);
+    const tabs = await HomeService.workTabs(actor, ids);
+    expect(tabs.mentioned.items.map((i) => i.title)).toEqual(["mentioned last", "mentioned first"]);
+    expect(tabs.mentioned).toMatchObject({ total: 2, dueThisWeek: 1, truncated: false });
+    expect(tabs.assigned.total).toBe(0);
+  });
+
   it("lists open issues I reported", async () => {
     const { actor, user, p1 } = await seed();
     await assignIssue(p1.id, user.id, "reported and assigned");
@@ -420,6 +445,9 @@ describe("Upcoming (BR-16)", () => {
     const day = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
     const due = await assignIssue(p1.id, user.id, "due in 3 days");
     await prisma.issue.update({ where: { id: due.id }, data: { dueDate: day(3) } });
+    // Due today, stored at midnight: before "now", and still upcoming (H-10).
+    const today = await assignIssue(p1.id, user.id, "due today");
+    await prisma.issue.update({ where: { id: today.id }, data: { dueDate: new Date(new Date().toISOString().slice(0, 10)) } });
     await prisma.sprint.create({
       data: { projectId: p1.id, name: "Ending", status: "ACTIVE", startDate: day(-10), endDate: day(1) },
     });
@@ -432,7 +460,8 @@ describe("Upcoming (BR-16)", () => {
 
     const ids = await HomeService.memberProjectIds(actor);
     const items = await HomeService.upcoming(actor, ids);
-    expect(items.map((i) => i.title)).toEqual(["Ending", "due in 3 days", "Starting"]);
+    expect(items.map((i) => i.title)).toEqual(["due today", "Ending", "due in 3 days", "Starting"]);
+    expect(items.find((i) => i.title === "Ending")!.href).toBe(`/projects/${p1.id}/board`);
   });
 });
 

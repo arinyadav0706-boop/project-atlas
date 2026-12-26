@@ -20,7 +20,8 @@ function sprint(overrides: Partial<HomeSprintDto> = {}): HomeSprintDto {
     projectId: "p",
     day: 7,
     days: 10,
-    endedDaysAgo: 0,
+    plannedDays: 10,
+    overdueDays: 0,
     unit: "points",
     scope: 62,
     completed: 36,
@@ -47,8 +48,8 @@ describe("sprintLine", () => {
   it("counts calendar days", () => {
     expect(sprintLine(s, new Date("2026-11-08T15:00:00Z"))).toBe("Sprint 24, day 7 of 10");
   });
-  it("says when it ended or starts", () => {
-    expect(sprintLine(s, new Date("2026-11-13T09:00:00Z"))).toBe("Sprint 24 · ended 2 days ago");
+  it("calls an active sprint past its end overdue, and says when one starts", () => {
+    expect(sprintLine(s, new Date("2026-11-13T09:00:00Z"))).toBe("Sprint 24 · overdue by 2 days");
     expect(sprintLine(s, new Date("2026-11-01T09:00:00Z"))).toBe("Sprint 24 · starts in 1 day");
   });
 });
@@ -82,9 +83,13 @@ describe("burnUpGeometry", () => {
     expect(g.labels.at(-1)).toMatchObject({ text: "D10", align: "end" });
   });
 
-  it("labels the last day of an ended sprint", () => {
-    const g = burnUpGeometry(sprint({ day: 10, endedDaysAgo: 3 }));
-    expect(g.labels.at(-1)).toMatchObject({ text: "D10", today: false });
+  it("runs on past the planned end of an overdue sprint, the ideal flat after it", () => {
+    const points = Array.from({ length: 13 }, (_, i) => ({ day: `d${i}`, completed: i * 3 }));
+    const g = burnUpGeometry(sprint({ points, days: 13, day: 13, plannedDays: 10, overdueDays: 3 }));
+    expect(g.labels.at(-1)).toMatchObject({ text: "D13 (Today)", today: true });
+    // Up to scope on day 10 (index 9 of 13), then level to today.
+    const x9 = (30 + (9 * 480) / 12).toFixed(1);
+    expect(g.ideal).toBe(`M30.0 140 L${x9} 20.0 L510.0 20.0`);
   });
 
   it("thins labels on a long sprint", () => {
@@ -93,21 +98,27 @@ describe("burnUpGeometry", () => {
     expect(g.labels.length).toBeLessThanOrEqual(11);
   });
 
-  it("scales to whichever is highest, the previous sprint included", () => {
-    const g = burnUpGeometry(sprint({ scope: 10, previous: { name: "Sprint 23", completed: [0, 50] } }));
-    // The previous sprint's 50 is the top of the box.
-    expect(g.previous).toBe("M30.0 140.0 L83.3 20.0");
+  it("draws the previous sprint as a share of its own scope, against this one's", () => {
+    const g = burnUpGeometry(sprint({ scope: 10, previous: { name: "Sprint 23", scope: 50, completed: [0, 50] } }));
+    // All of its 50 points done reads as all of this sprint's 10, under the
+    // actual line's 36 at the top of the box: 140 − 10/36 × 120.
+    expect(g.previous).toBe("M30.0 140.0 L83.3 106.7");
   });
 });
 
 describe("versusPrevious", () => {
-  it("compares at the same day number", () => {
-    const s = sprint({ completed: 36, previous: { name: "Sprint 23", completed: [0, 4, 8, 12, 16, 20, 24, 30] } });
-    expect(versusPrevious(s)).toEqual({ diff: 12, name: "Sprint 23" });
+  it("compares shares of scope at the same day number", () => {
+    // 36 of 62 is 58%; Sprint 23 had 24 of 48 (50%) by day 7.
+    const s = sprint({ completed: 36, previous: { name: "Sprint 23", scope: 48, completed: [0, 4, 8, 12, 16, 20, 24, 30] } });
+    expect(versusPrevious(s)).toEqual({ diff: 8, name: "Sprint 23" });
   });
-  it("uses the previous sprint's last day when it was shorter", () => {
-    const s = sprint({ completed: 36, previous: { name: "Sprint 23", completed: [0, 40] } });
-    expect(versusPrevious(s)?.diff).toBe(-4);
+  it("is not fooled by a bigger sprint: more points can still be less of the work", () => {
+    // 36 of 62 (58%) against 40 of 50 (80%) by its last day.
+    const s = sprint({ completed: 36, previous: { name: "Sprint 23", scope: 50, completed: [0, 40] } });
+    expect(versusPrevious(s)?.diff).toBe(-22);
+  });
+  it("is null when the previous sprint had no scope", () => {
+    expect(versusPrevious(sprint({ previous: { name: "Sprint 23", scope: 0, completed: [0, 0] } }))).toBeNull();
   });
   it("is null without a previous sprint", () => {
     expect(versusPrevious(sprint())).toBeNull();

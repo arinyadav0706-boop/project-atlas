@@ -20,8 +20,12 @@ import type {
 // tile can never disagree with its card.
 export default async function ProjectReportsPage(props: {
   params: Promise<{ projectId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { projectId } = await props.params;
+  const [{ projectId }, query] = await Promise.all([props.params, props.searchParams]);
+  // Home's "View report" names its sprint (02_home BR-19). An unknown or
+  // foreign id falls back to the default sprint inside the report.
+  const sprintId = typeof query.sprintId === "string" && query.sprintId ? query.sprintId : undefined;
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
@@ -30,7 +34,7 @@ export default async function ProjectReportsPage(props: {
 
   const [burndown, velocity, status, cycleTime, workFlow] = await loadPageData(() =>
     Promise.all([
-      run<BurndownData>("burndown"),
+      run<BurndownData>("burndown", sprintId ? { sprintId } : {}),
       run<VelocityData>("velocity"),
       run<StatusBreakdownData>("status-breakdown"),
       run<CycleTimeData>("cycle-time"),
@@ -65,7 +69,7 @@ export default async function ProjectReportsPage(props: {
       />
       <WorkFlowCard initial={workFlow} projectId={projectId} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <BurndownCard initial={burndown} projectId={projectId} className="lg:col-span-8 lg:min-h-[440px]" />
+        <BurndownCard key={burndown.selectedSprintId ?? "none"} initial={burndown} projectId={projectId} className="lg:col-span-8 lg:min-h-[440px]" />
         <StatusCard data={status} projectId={projectId} className="lg:col-span-4 lg:min-h-[440px]" />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

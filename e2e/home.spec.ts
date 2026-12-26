@@ -84,55 +84,77 @@ test("'View all' on My work lands on this person's open issues", async ({ page }
   });
 });
 
-test("a My work tab changes the list and keeps the other choices", async ({ page }) => {
+test("a My work tab switches at once, keeps the other choices, and has its own View all", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   await page.goto("/home?activity=comments&period=30d");
 
   const myWork = panel(page, "My work");
-  await myWork.getByRole("link", { name: "Reported by me" }).click();
-  await expect(page).toHaveURL(/work=reported/, { timeout: 20000 });
-  // Switching one panel must not reset the others.
+  const reported = myWork.getByRole("tab", { name: /Reported by me/ });
+  await expect(reported).toBeVisible({ timeout: 20000 });
+  await reported.click();
+  // In the browser, no round trip (BR-13): the tab is selected straight away.
+  await expect(reported).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/work=reported/);
+  // Switching one panel must not reset the others, nor leave Home.
+  await expect(page).toHaveURL(/\/home\?/);
   await expect(page).toHaveURL(/activity=comments/);
   await expect(page).toHaveURL(/period=30d/);
-  await expect(
-    panel(page, "My work").getByRole("link", { name: /Reported by me/ }),
-  ).toHaveAttribute("aria-current", "page");
-  // No "View all" here: there is no list page that answers "reported by me".
-  await expect(panel(page, "My work").getByRole("link", { name: /view all/i })).toHaveCount(0);
-});
 
-test("the period switch changes the Due card and its link", async ({ page }) => {
-  await signInAs(page, DEMO_USERS.lead);
-  await openHome(page);
-  const summary = page.getByRole("region", { name: "Summary" });
+  // BR-9: Reported by me has a list page that answers it now (BR-14b).
+  const viewAll = myWork.getByRole("link", { name: "View all" });
+  await expect(viewAll).toHaveAttribute("href", /reporterId=/);
+  await viewAll.click();
+  await expect(page).toHaveURL(/\/issues\?.*reporterId=/, { timeout: 20000 });
+  await expect(page.getByText("Reported by me", { exact: true })).toBeVisible({ timeout: 20000 });
 
-  // BR-18: on This week, Due is 12_Metrics' "Due this week", and the card opens
-  // the same filter on the issue list (HOME-10).
-  await expect(summary.getByRole("link", { name: /Due this week/ })).toHaveAttribute("href", /due=THIS_WEEK/, {
-    timeout: 20000,
-  });
-
-  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "30 days" }).click();
-  await expect(page).toHaveURL(/period=30d/, { timeout: 20000 });
-  await expect(summary.getByRole("link", { name: /Due in 30 days/ })).toHaveAttribute("href", /dueTo=\d{4}-\d{2}-\d{2}/, {
+  // A reload keeps the tab the URL names.
+  await page.goto("/home?work=mentioned");
+  await expect(panel(page, "My work").getByRole("tab", { name: /Mentioned/ })).toHaveAttribute("aria-selected", "true", {
     timeout: 20000,
   });
 });
 
-test("a capped list says so rather than reporting the cap as the total", async ({ page }) => {
-  // The regression this guards: the count was `items.length` on a capped list,
-  // so someone with forty open issues was told they had ten. A number that is
-  // quietly a floor is worse than no number.
+test("each My work row opens its own issue, and the tabs never open one", async ({ page }) => {
+  // The defect this guards (audit H-1): each row's link was stretched over its
+  // <tr> with ::after, and where a table row is not a containing block the
+  // last row's overlay covered the whole panel, so every row and every tab
+  // opened the same issue.
   await signInAs(page, DEMO_USERS.lead);
   await openHome(page);
+  const myWork = panel(page, "My work");
+  const rows = myWork.getByRole("tabpanel").locator('a[href*="/issues/"]');
+  await expect(rows.first()).toBeVisible({ timeout: 20000 });
+  const hrefs = await rows.evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
+  expect(new Set(hrefs).size).toBe(hrefs.length);
 
-  const tab = panel(page, "My work").getByRole("link", { name: /Assigned to me/ });
-  await expect(tab).toHaveText(/\d+\+?$/, { timeout: 20000 });
-  const claimed = /(\d+)\+?$/.exec(await tab.innerText())![1]!;
-  const shown = await panel(page, "My work").locator('a[href*="/issues/"]').count();
-  // Whatever the number is, it is the number of rows actually on screen — and
-  // if it carries a "+", there are more behind it.
-  expect(Number(claimed)).toBe(shown);
+  // What a pointer at each tab actually hits is the tab itself.
+  for (const name of [/Assigned to me/, /Reported by me/, /Mentioned/]) {
+    const box = (await myWork.getByRole("tab", { name }).boundingBox())!;
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="tab"], a')?.getAttribute("role") ?? "none",
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+    expect(hit).toBe("tab");
+  }
+
+  const last = hrefs.at(-1)!;
+  await rows.last().click();
+  await page.waitForURL((url) => url.pathname === last, { timeout: 20000 });
+});
+
+test("My work's counts are the real totals, not the length of the list", async ({ page }) => {
+  // The regression this guards: the count was the length of a capped list, so
+  // someone with 151 open issues read "7+" (audit H-3).
+  await signInAs(page, DEMO_USERS.lead);
+  await openHome(page);
+  const tab = panel(page, "My work").getByRole("tab", { name: /Assigned to me/ });
+  await expect(tab).toHaveText(/\d[\d,]*$/, { timeout: 20000 });
+  const claimed = Number(/([\d,]+)$/.exec(await tab.innerText())![1]!.replace(/,/g, ""));
+  const home = (await (await page.request.get("/api/home")).json()) as { myWork: { total: number } };
+  expect(claimed).toBe(home.myWork.total);
+  const shown = await panel(page, "My work").getByRole("tabpanel").locator('a[href*="/issues/"]').count();
+  expect(shown).toBeLessThanOrEqual(Math.min(claimed, 7));
+  await expect(panel(page, "My work")).toContainText(`${claimed.toLocaleString("en-US")} open`);
 });
 
 test("a project tile opens that project", async ({ page }) => {
@@ -240,7 +262,13 @@ test("a panel's ⋯ hides it, and Customize brings it back", async ({ page }) =>
   try {
     await expect(panel(page, "Upcoming · 14 days")).toBeVisible({ timeout: 20000 });
     await page.getByRole("button", { name: "Upcoming · 14 days options" }).first().click();
+    // Wait for the save itself. An open menu marks the rest of the page
+    // aria-hidden, so "the region is gone" can pass while the menu is still
+    // closing, and a reload then raced the PUT (seen 2026-12-26).
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/home/layout") && r.request().method() === "PUT");
     await page.getByRole("menuitem", { name: "Hide panel" }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(panel(page, "Upcoming · 14 days")).toHaveCount(0, { timeout: 15000 });
 
     await page.reload();

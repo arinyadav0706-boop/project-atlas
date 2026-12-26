@@ -53,7 +53,7 @@ export const ReportService = {
     }));
     // Reports' own fallback: points, unless nothing carries any (NO_SIZE).
     const unit = cohort.some((i) => i.storyPoints !== null) || cohort.length === 0 ? "points" : "issues";
-    const dates = { startDate: sprint.startDate, endDate: sprint.endDate };
+    const dates = { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" };
     const series = buildBurndown(cohort, transitions, dates, unit, now);
     const drawn = drawnPoints(series.points);
     const lastDay = drawn.at(-1)?.day;

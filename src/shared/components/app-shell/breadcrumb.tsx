@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { pageLabel } from "./nav-items";
@@ -16,26 +16,41 @@ export interface Crumb {
   issueKey?: boolean;
 }
 
-type Store = { crumbs: Crumb[] | null; setCrumbs: (crumbs: Crumb[] | null) => void };
-const BreadcrumbContext = createContext<Store>({ crumbs: null, setCrumbs: () => {} });
+// A layout and the page inside it can both set a trail (a project, then one of
+// its issues). Each registers its own; the one latest in the document — the
+// deepest — is shown, and leaving the issue hands the trail back to the
+// project instead of clearing it (audit H-16).
+type Entry = { id: string; crumbs: Crumb[]; anchor: HTMLElement };
+type Store = { crumbs: Crumb[] | null; set: (entry: Entry) => void; remove: (id: string) => void };
+const BreadcrumbContext = createContext<Store>({ crumbs: null, set: () => {}, remove: () => {} });
 
 export function BreadcrumbProvider({ children }: { children: React.ReactNode }) {
-  const [crumbs, setCrumbs] = useState<Crumb[] | null>(null);
-  return (
-    <BreadcrumbContext.Provider value={{ crumbs, setCrumbs }}>
-      {children}
-    </BreadcrumbContext.Provider>
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const set = useCallback(
+    (entry: Entry) => setEntries((prev) => [...prev.filter((e) => e.id !== entry.id), entry]),
+    [],
   );
+  const remove = useCallback((id: string) => setEntries((prev) => prev.filter((e) => e.id !== id)), []);
+  const deepest = entries.reduce<Entry | null>(
+    (best, e) =>
+      !best || best.anchor.compareDocumentPosition(e.anchor) & Node.DOCUMENT_POSITION_FOLLOWING ? e : best,
+    null,
+  );
+  const value = useMemo(() => ({ crumbs: deepest?.crumbs ?? null, set, remove }), [deepest, set, remove]);
+  return <BreadcrumbContext.Provider value={value}>{children}</BreadcrumbContext.Provider>;
 }
 
 export function SetBreadcrumb({ items }: { items: Crumb[] }) {
-  const { setCrumbs } = useContext(BreadcrumbContext);
+  const { set, remove } = useContext(BreadcrumbContext);
+  const id = useId();
+  const anchor = useRef<HTMLSpanElement>(null);
   const key = JSON.stringify(items);
   useEffect(() => {
-    setCrumbs(JSON.parse(key) as Crumb[]);
-    return () => setCrumbs(null);
-  }, [key, setCrumbs]);
-  return null;
+    if (anchor.current) set({ id, crumbs: JSON.parse(key) as Crumb[], anchor: anchor.current });
+  }, [id, key, set]);
+  useEffect(() => () => remove(id), [id, remove]);
+  // Only marks where in the page this trail was set.
+  return <span ref={anchor} hidden />;
 }
 
 export function TopBarBreadcrumb() {

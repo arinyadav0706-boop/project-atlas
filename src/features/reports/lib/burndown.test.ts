@@ -315,6 +315,33 @@ describe("edge cases that must not produce a misleading chart", () => {
   });
 });
 
+describe("an active sprint past its end date (12_Metrics §6)", () => {
+  const issues = [issue({ id: "a", status: "DONE", storyPoints: 3 }), issue({ id: "b", status: "TODO", storyPoints: 5 })];
+  const history = [move("a", "TODO", "DONE", "2026-08-20T09:00:00Z")];
+
+  it("runs on to today while the sprint is active, the ideal staying at zero after the planned end", () => {
+    const series = buildBurndown(issues, history, { ...SPRINT, active: true }, "points", utc("2026-08-21"));
+    // 3 Aug to 21 Aug inclusive: the 12 planned days and 7 overdue ones.
+    expect(series.points).toHaveLength(19);
+    expect(series.points.at(-1)).toEqual({ day: "2026-08-21", remaining: 5, ideal: 0 });
+    expect(series.points.find((p) => p.day === "2026-08-14")!.ideal).toBe(0);
+    expect(series.points.find((p) => p.day === "2026-08-03")!.ideal).toBe(8);
+    expect(series.points.find((p) => p.day === "2026-08-19")!.remaining).toBe(8);
+  });
+
+  it("stops at the end date once the sprint is completed", () => {
+    const series = buildBurndown(issues, history, { ...SPRINT, active: false }, "points", utc("2026-08-21"));
+    expect(series.points).toHaveLength(12);
+    expect(series.points.at(-1)!.day).toBe("2026-08-14");
+  });
+
+  it("changes nothing for an active sprint that is still running", () => {
+    const running = buildBurndown(issues, history, { ...SPRINT, active: true }, "points", utc("2026-08-05"));
+    expect(running.points).toHaveLength(12);
+    expect(running.points.filter((p) => p.remaining !== null)).toHaveLength(3);
+  });
+});
+
 describe("doneAt (02_home BR-19, BR-23)", () => {
   it("agrees with the series on the same day, including a reopened issue", () => {
     const issues = [

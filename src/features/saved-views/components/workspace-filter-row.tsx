@@ -172,6 +172,15 @@ export function filterChips(
       clear: (f) => without(f, "assigneeId", "unassigned"),
     });
   }
+  // BR-14b: Home's Reported by me and Mentioned "View all" land here.
+  if (filter.reporterId) {
+    const who = personText(filter.reporterId, people, currentUserId);
+    chips.push({ id: "reporter", label: who === "Me" ? "Reported by me" : `Reporter: ${who}`, clear: (f) => without(f, "reporterId") });
+  }
+  if (filter.mentionedUserId) {
+    const who = personText(filter.mentionedUserId, people, currentUserId);
+    chips.push({ id: "mentioned", label: who === "Me" ? "Mentions me" : `Mentions: ${who}`, clear: (f) => without(f, "mentionedUserId") });
+  }
   if (filter.due) chips.push({ id: "due", label: DUE_TEXT[filter.due], clear: (f) => without(f, "due", "dueFrom", "dueTo") });
   else if (filter.dueFrom || filter.dueTo) {
     chips.push({ id: "due", label: rangeText(filter.dueFrom, filter.dueTo), clear: (f) => without(f, "dueFrom", "dueTo") });
@@ -194,6 +203,11 @@ export function filterChips(
     chips.push({ id: "fields", label: `Fields (${filter.customFields.length})`, clear: (f) => without(f, "customFields") });
   }
   return chips;
+}
+
+function personText(userId: string, people: PersonOption[], currentUserId: string): string {
+  if (userId === currentUserId) return "Me";
+  return people.find((p) => p.id === userId)?.name ?? "One person";
 }
 
 function assigneeText(filter: IssueFilter, people: PersonOption[], currentUserId: string): string {

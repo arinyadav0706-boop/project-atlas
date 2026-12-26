@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -143,14 +144,28 @@ export function MyTeamView({ reports }: { reports: MyTeamReportDto[] }) {
                 </tr>
               ) : (
                 pager.paginatedItems.map((r) => (
-                  <tr key={r.userId} className="h-[60px] border-b border-border transition-colors hover:bg-surface-sunken">
+                  <tr key={r.userId} className="h-[60px] border-b border-border">
                     <td className="px-5">
                       <span className="flex min-w-0 items-center gap-3">
                         <UserAvatar name={r.name} src={r.avatarUrl} className="size-9 text-[13px]" />
-                        <span className="truncate text-[14px] font-semibold text-foreground">{r.name}</span>
+                        {/* H-18: a person opens their open work, as a manager asks of a report. */}
+                        <Link
+                          href={`/issues?assigneeId=${encodeURIComponent(r.userId)}&openOnly=true&sort=DUE_DATE_ASC`}
+                          title={`${r.name}'s open work`}
+                          className="truncate rounded-sm text-[14px] font-semibold text-foreground hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        >
+                          {r.name}
+                        </Link>
                       </span>
                     </td>
-                    <td className="truncate px-5 text-[14px] text-foreground-soft">{r.email}</td>
+                    <td className="truncate px-5 text-[14px] text-foreground-soft">
+                      <a
+                        href={`mailto:${r.email}`}
+                        className="rounded-sm hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      >
+                        {r.email}
+                      </a>
+                    </td>
                     <td className="px-5">
                       <span className="inline-flex max-w-full items-center truncate rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-foreground-soft">
                         {r.teamName}

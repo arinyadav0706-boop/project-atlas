@@ -62,6 +62,13 @@ export interface IssueFilter {
   teamId?: string;
   /** Nobody is assigned. A named `assigneeId` wins over it. */
   unassigned?: true;
+  /** Reported by this person (22_saved_views BR-14b). */
+  reporterId?: string;
+  /**
+   * A live comment on the issue mentions this person (22_saved_views BR-14b) —
+   * Home's "Mentioned" tab as a list, so its "View all" lands on the same set.
+   */
+  mentionedUserId?: string;
   /**
    * A due date in words, resolved when the list is READ (22_saved_views BR-13).
    * A saved view that stored the dates behind "this week" would be wrong by

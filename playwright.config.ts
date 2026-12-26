@@ -32,6 +32,17 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
     },
+    // Safari's engine, for what a pointer actually hits. A link stretched over
+    // a table row worked in Chromium and opened the wrong issue elsewhere
+    // (05_UI/10_Interaction_Audit H-1). Read-only tests only: the rest share
+    // demo users and saved state with the Chromium run.
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"], launchOptions: {} },
+      dependencies: ["setup"],
+      testMatch: /home\.spec\.ts$/,
+      grep: /opens its own issue/,
+    },
   ],
   webServer: {
     // Production build, not `next dev` — avoids on-demand route compilation,

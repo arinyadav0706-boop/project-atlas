@@ -1,6 +1,6 @@
 # Module: Home
 
-**Status:** v4.0 (Stitch 02 panel set, ADR-0067) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26 (BR-5 issue-page visit)
+**Status:** v4.1 (Stitch 02 panel set, ADR-0067; interaction audit fixes) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26 (v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
 · **Decisions:** ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
@@ -98,9 +98,14 @@ never by adding a box.
   *@mentions*, *review requests*, *approvals waiting*. Each item is
   `{ id, kind, title, href, actorId?, occurredAt }`; the section renders them
   uniformly regardless of source. Adding a future source = implementing the
-  contract, **not** adding a widget. Bounded to 6 on Home (the fixed-size
-  panel scrolls past what fits), newest/most-urgent first, with "View all" →
-  `/issues?assigneeId=<me>&openOnly=true&sort=UPDATED_DESC`.
+  contract, **not** adding a widget. Bounded to 20 on Home and every item is
+  drawn (the fixed-size panel scrolls past what fits); the count pill is the
+  number drawn, "20+" past the cap (BR-8). Newest first. The footer link is
+  "Open Inbox" → `/notifications`, where mentions, assignments and comments
+  live in full; it is not called "View all", because overdue and blocked items
+  are not notifications (audit H-7, H-8). A mention item opens the comment
+  itself (`/projects/<p>/issues/<i>/comments/<c>`, 08_comments), not the top
+  of the issue (H-9).
 - **BR-3 (Continue working)** *(retired in v4.0, ADR-0067; HOME-12)*: my most recently *engaged* issues, from the
   `RecentItem` signal (§Database), excluding items I've completed. Ranking is a
   **recency-weighted engagement score** (see §Continue-working algorithm), not
@@ -130,9 +135,15 @@ never by adding a box.
   `truncated`, which renders the count as **"10+"**. A number that is quietly a
   floor is worse than no number — someone with forty open issues was being told
   they had ten.
+  Since v4.1 My work's tabs carry **real totals** from count queries (open
+  issues for that tab, and how many of them are due this week), not the
+  length of the capped list (audit H-3).
 - **BR-9 (Every link lands on the same question):** a section's "View all" goes
   to the page that can answer the section, filtered the way the section is.
-  "My work" → `/issues?assigneeId=<me>&openOnly=true`; "Due soon" → the same,
+  "My work" → `/issues?assigneeId=<me>&openOnly=true&sort=DUE_DATE_ASC` (the
+  panel's own order, H-6); Reported by me → `/issues?reporterId=<me>&openOnly=true`;
+  Mentioned → `/issues?mentionedUserId=<me>&openOnly=true` (22_saved_views
+  BR-14b, H-5); "Due soon" → the same,
   sorted `DUE_DATE_ASC`, which is the closest `IssueFilter` can express (it has
   due-date filters now, but none that asks for "due, or else most urgent"). A
   link labelled "View all issues" that lands on the project list is a dead end
@@ -140,8 +151,10 @@ never by adding a box.
 - **BR-10 (Summary counts):** all counts cover non-deleted issues **assigned to
   me** in my member projects (BR-7), computed server-side in one request:
   - *Open*: status category ≠ `DONE`.
-  - *Due*: open, due within the period's window (BR-18) **or already
-    overdue**. For This week that is 12_Metrics' "Due this week".
+  - *Due*: open, due within the period's window (BR-18). For This week that
+    is 12_Metrics' "Due this week" (Monday to Sunday). *Overdue* (open, due
+    before today) is its own figure on the card's second line, "N overdue",
+    linking to `due=OVERDUE` (decided 2026-12-26, audit A-5).
   - *In progress*: category `IN_PROGRESS`. *In review* (category `IN_REVIEW`)
     shows as a secondary line on the same card.
   - *Blocked*: open, with at least one open `BLOCKS` link pointing at it
@@ -156,15 +169,18 @@ never by adding a box.
 - **BR-11 (Your focus)** *(retired in v4.0, ADR-0067)*: my open issues due within 7 days or overdue, soonest
   first; then my highest-priority open issues without a near due date, to fill
   the panel. Bounded (~5). No goal ring or meetings (BR-12).
-- **BR-13 (My Work tabs):** selected by the `work` URL parameter, so a tab is
-  linkable and survives a reload.
+- **BR-13 (My Work tabs):** all three lists and their totals load with the
+  page, so a tab switches at once, in the browser; the `work` URL parameter
+  is kept in step (replaced, not pushed), so a tab is linkable and survives a
+  reload (v4.1, audit H-2). Each tab shows its total; the panel note reads
+  "N open · M due this week" for the tab shown. Rows are links: the whole
+  row opens the issue (H-1).
   - *Assigned to me* (default): BR-1.
   - *Reported by me*: open issues whose `reporterId` is me, same order as BR-1.
-    No "View all": `IssueFilter` has no reporter facet, and a link that lands
-    on a different question breaks BR-9.
+    "View all" → `reporterId` (BR-9).
   - *Mentioned*: open issues with a non-deleted comment that mentions me
-    (`CommentMention`), most recent mention first. No "View all", for the same
-    reason.
+    (`CommentMention`), most recent mention first, one row per issue.
+    "View all" → `mentionedUserId` (BR-9).
 - **BR-14 (Recent activity):** what other people did to my work in the last 14
   days, newest first, capped at 5 on Home so it sits level with Workload (BR-8). "My work" means non-deleted issues
   in my member projects where I am the assignee or the reporter. The candidate
@@ -179,18 +195,26 @@ never by adding a box.
     2026-10-23, HOME-5).
 
   My own actions are excluded. Tabs (All, Comments, Status changes,
-  Assignments) are selected by the `activity` URL parameter.
+  Assignments) load with the page and switch in the browser, keeping the
+  `activity` URL parameter in step, like BR-13. A comment row opens the
+  comment; status and assignment rows open the issue.
 - **BR-15 (Project cards):** each strip project shows total non-deleted issues,
   % done (DONE-category issues ÷ total), active sprints and member count. These
   come from three grouped queries no matter how many cards there are, never
   one query per card.
-- **BR-16 (Upcoming):** the next 14 days, in date order, capped at 6: due dates
-  of my open issues, plus start dates of PLANNED sprints and end dates of ACTIVE
-  sprints in my member projects. No meetings (BR-12).
+- **BR-16 (Upcoming):** today and the next 14 days, in date order, capped at
+  6: due dates of my open issues, plus start dates of PLANNED sprints and end
+  dates of ACTIVE sprints in my member projects. The window starts at the
+  start of today (UTC), so work due today is listed (audit H-10). A due date
+  opens the issue, a sprint start the project's Backlog (where it is planned),
+  a sprint end its Board (where it is run, H-11). No meetings (BR-12).
 - **BR-17 (Workload by status, v4.0):** my **open** issues (BR-10's scope)
   split into To do, In progress and In review, with the total in the donut's
   hole and "N blocked" as a note, since blocked cuts across the three. Done is
   never in it. With the period on "Sprint" it counts only issues in my sprint.
+  Footer: "N blocked" links to the same open work filtered `blocked=true`;
+  "All my open work" (or "Sprint: <name>") links to the whole list the donut
+  counts (audit H-12).
   The capacity view below moved to the Workload page. *(v3 text:)* my own queue, using the Workload module's
   definitions: remaining effort ÷ weekly capacity, the same status bands, and
   unestimated issues counted but never guessed. Home shows **no team
@@ -200,8 +224,9 @@ never by adding a box.
   it.
 - **BR-18 (Period switch):** `period=week|sprint|30d` in the URL, default
   `week`; days are UTC days (12_Metrics). It sets:
-  - *Due*: due this Monday–Sunday (12_Metrics "Due this week") / by my
-    sprint's end / in the next 30 days, each plus overdue.
+  - *Due*: due this Monday–Sunday (12_Metrics "Due this week") / from my
+    sprint's start to its end / from today to 30 days ahead. Overdue is shown
+    beside it, never inside it.
   - *Completed*: since Monday / since my sprint started, across all my
     projects / the last 30 days, compared with the window before it (last week
     to the same weekday / the same number of days before the sprint started /
@@ -225,9 +250,16 @@ never by adding a box.
   same counters ("N unsized", "N Done without a recorded transition"). It also
   draws the previous completed sprint of the same project by day number, with
   "+N vs <name>" at today's day; that sprint has the same caveat, said in its
-  tooltip. A strip shows completed work by issue type. The header reads
-  "<weekday>, <d Mon> · <sprint>, day N of M" in calendar days, or "<sprint> ·
-  ended N days ago" past the end.
+  tooltip. A strip shows completed work by issue type, in the chart's unit
+  ("Stories 39 pts"). The header reads "<weekday>, <d Mon> · <sprint>, day N
+  of M" in calendar days. An active sprint past its end date is **overdue**
+  (12_Metrics §6, decided 2026-12-26): "<sprint> · overdue by N days" in the
+  header and "· Active · overdue" on the panel, and its chart keeps running
+  to today with the ideal ending on the planned end. The comparison with the
+  previous sprint is the share of scope completed by the same day number
+  ("▲ 12 pts vs Sprint 3" becomes "▲ 8% vs Sprint 3"), because two sprints'
+  scopes differ (audit A-4). "View report" opens the project's Reports page on
+  this sprint's burndown (H-13).
 - **BR-20 (My week):** the timesheet policy's period containing today: hours
   per day, expected hours (37_timesheets BR-13) as the target, billable and
   non-billable totals, the status ("Draft · due Fri"), and Submit while the

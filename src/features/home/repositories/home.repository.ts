@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 
@@ -30,6 +31,17 @@ const COMPLETED_CANDIDATE_CAP = 1000;
 const BLOCKED = {
   linksIn: { some: { type: "BLOCKS" as const, source: { deletedAt: null, status: { not: "DONE" as const } } } },
 };
+
+/** BR-13: whose list a My work tab is, as one `where` for the list and its counts. */
+export type WorkTabKey = "assigned" | "reported" | "mentioned";
+
+function workTabWhere(projectIds: string[], userId: string, tab: WorkTabKey): Prisma.IssueWhereInput {
+  const open = { projectId: { in: projectIds }, deletedAt: null, status: { not: "DONE" as const } };
+  if (tab === "assigned") return { ...open, assigneeId: userId };
+  if (tab === "reported") return { ...open, reporterId: userId };
+  // The issue filter's `mentionedUserId` (22_saved_views BR-14b), so "View all" lists the same set.
+  return { ...open, comments: { some: { deletedAt: null, mentions: { some: { userId, deletedAt: null } } } } };
+}
 
 export const HomeRepository = {
   // Active projects in the caller's org that they are a member of — the scope
@@ -65,13 +77,24 @@ export const HomeRepository = {
     });
   },
 
-  // BR-10 / BR-18: the Summary row's counts. `dueBefore` comes from the period.
-  async summaryCounts(projectIds: string[], userId: string, dueBefore: Date, today: Date) {
+  // BR-8 / BR-13: a tab's real size, and how much of it is due this week.
+  async workTabCounts(projectIds: string[], userId: string, tab: WorkTabKey, monday: Date, nextMonday: Date) {
+    const where = workTabWhere(projectIds, userId, tab);
+    const [total, dueThisWeek] = await Promise.all([
+      prisma.issue.count({ where }),
+      prisma.issue.count({ where: { ...where, dueDate: { gte: monday, lt: nextMonday } } }),
+    ]);
+    return { total, dueThisWeek };
+  },
+
+  // BR-10 / BR-18: the Summary row's counts. The due window comes from the
+  // period; overdue is counted on its own, never inside it (12_Metrics).
+  async summaryCounts(projectIds: string[], userId: string, dueFrom: Date, dueBefore: Date, today: Date) {
     const mine = { projectId: { in: projectIds }, assigneeId: userId, deletedAt: null };
     const open = { ...mine, status: { not: "DONE" as const } };
     const [openCount, due, overdue, inProgress, inReview, blocked, projects] = await Promise.all([
       prisma.issue.count({ where: open }),
-      prisma.issue.count({ where: { ...open, dueDate: { lt: dueBefore } } }),
+      prisma.issue.count({ where: { ...open, dueDate: { gte: dueFrom, lt: dueBefore } } }),
       prisma.issue.count({ where: { ...open, dueDate: { lt: today } } }),
       prisma.issue.count({ where: { ...mine, status: "IN_PROGRESS" } }),
       prisma.issue.count({ where: { ...mine, status: "IN_REVIEW" } }),
@@ -221,6 +244,7 @@ export const HomeRepository = {
         createdAt: true,
         comment: {
           select: {
+            id: true,
             body: true,
             authorId: true,
             automationRuleId: true,
@@ -254,24 +278,26 @@ export const HomeRepository = {
     });
   },
 
-  // BR-13 "Mentioned": issue ids in most-recent-mention order, possibly
-  // repeated (several mentions on one issue). The service dedupes; `take` is
-  // the number of mentions read, not issues.
-  async mentionedIssueIds(projectIds: string[], userId: string, take: number) {
-    const rows = await prisma.commentMention.findMany({
-      where: {
-        userId,
-        deletedAt: null,
-        comment: {
-          deletedAt: null,
-          issue: { projectId: { in: projectIds }, deletedAt: null, status: { not: "DONE" } },
-        },
-      },
-      select: { comment: { select: { issueId: true } } },
-      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      take,
-    });
-    return rows.map((r) => r.comment.issueId);
+  // BR-13 "Mentioned": open issues, one per row, by their latest mention of
+  // me. Grouped in SQL: reading mentions and deduping afterwards came up short
+  // whenever a few busy issues held most of the mentions.
+  async mentionedIssueIds(projectIds: string[], userId: string, take: number): Promise<string[]> {
+    if (projectIds.length === 0) return [];
+    const rows = await prisma.$queryRaw<{ issueId: string }[]>`
+      SELECT c."issueId" AS "issueId"
+      FROM comment_mentions m
+      JOIN comments c ON c.id = m."commentId"
+      JOIN issues i ON i.id = c."issueId"
+      WHERE m."userId" = ${userId}
+        AND m."deletedAt" IS NULL
+        AND c."deletedAt" IS NULL
+        AND i."deletedAt" IS NULL
+        AND i.status <> 'DONE'
+        AND i."projectId" IN (${Prisma.join(projectIds)})
+      GROUP BY c."issueId"
+      ORDER BY MAX(m."createdAt") DESC, c."issueId" ASC
+      LIMIT ${take}`;
+    return rows.map((r) => r.issueId);
   },
 
   // BR-14: the issues whose activity is "about my work" — assigned to me or
@@ -363,7 +389,7 @@ export const HomeRepository = {
     return { byStatus, activeSprints, members };
   },
 
-  // BR-16: my open issues due between now and the end of the window.
+  // BR-16: my open issues due from the start of today to the end of the window ([from, to)).
   upcomingDue(projectIds: string[], userId: string, from: Date, to: Date, take: number) {
     return prisma.issue.findMany({
       where: {
@@ -371,7 +397,7 @@ export const HomeRepository = {
         assigneeId: userId,
         deletedAt: null,
         status: { not: "DONE" },
-        dueDate: { gte: from, lte: to },
+        dueDate: { gte: from, lt: to },
       },
       select: { id: true, key: true, title: true, projectId: true, dueDate: true },
       orderBy: [{ dueDate: "asc" }, { id: "asc" }],
@@ -387,8 +413,8 @@ export const HomeRepository = {
         deletedAt: null,
         project: { deletedAt: null },
         OR: [
-          { status: "PLANNED", startDate: { gte: from, lte: to } },
-          { status: "ACTIVE", endDate: { gte: from, lte: to } },
+          { status: "PLANNED", startDate: { gte: from, lt: to } },
+          { status: "ACTIVE", endDate: { gte: from, lt: to } },
         ],
       },
       select: {

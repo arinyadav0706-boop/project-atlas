@@ -91,7 +91,11 @@ describe("the other tiles", () => {
   });
 
   it("writes the header chip for an active and a planned sprint", () => {
-    expect(sprintChip(burndown())).toBe("Sprint 24 · Nov 10–21");
+    expect(sprintChip(burndown(), new Date("2026-11-15T12:00:00Z"))).toBe("Sprint 24 · Nov 10–21");
+    expect(sprintChip(burndown(), new Date("2026-11-22T08:00:00Z"))).toBe("Sprint 24 · Nov 10–21 · overdue by 1 day");
+    expect(sprintChip(burndown({ sprintStatus: "COMPLETED" }), new Date("2026-12-26T08:00:00Z"))).toBe(
+      "Sprint 24 · Nov 10–21",
+    );
     expect(sprintChip(burndown({ sprintName: "Sprint 1", sprintStatus: "PLANNED", startDate: "2026-12-07" }))).toBe(
       "Sprint 1 · planned · starts Mon Dec 7",
     );

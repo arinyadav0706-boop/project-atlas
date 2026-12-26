@@ -83,7 +83,10 @@ export function NotificationBellPanel({
               <button
                 type="button"
                 onClick={() => onItemClick(n)}
-                className="flex h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#FAFBFC] focus-visible:bg-[#FAFBFC] focus-visible:outline-none dark:hover:bg-surface-sunken dark:focus-visible:bg-surface-sunken"
+                // H-17: a row whose issue was deleted has nowhere to go, as in the Inbox.
+                disabled={!n.link && n.isRead}
+                title={n.link ? undefined : "This issue was deleted"}
+                className="flex h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#FAFBFC] focus-visible:bg-[#FAFBFC] focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-surface-sunken dark:focus-visible:bg-surface-sunken"
               >
                 <span className={cn("size-2 shrink-0 rounded-full", n.isRead ? "" : "bg-[#2F7EDA]")} aria-hidden />
                 {!n.isRead && <span className="sr-only">Unread: </span>}
@@ -97,6 +100,7 @@ export function NotificationBellPanel({
                   )}
                 >
                   <NotificationSentence n={n} small />
+                  {!n.link && <span className="ml-1 text-[11px] font-normal text-muted-foreground">· Issue deleted</span>}
                 </span>
                 <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
                   {/* Client only: the list loads when the popover opens. */}

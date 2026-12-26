@@ -45,7 +45,7 @@ These terms mean exactly this, everywhere:
 | **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
 | **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. Days are UTC days, as on the Timeline and Calendar (ADR-0048 §1). |
-| **Due this week** | Work to finish by the Sunday that ends this week: every issue due from this Monday to this Sunday, plus anything still open that was due earlier. Home's Due card uses it with the period on This week (ADR-0067). |
+| **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday (UTC days). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
 | **Status in history** | The **category** in an `ISSUE_STATUS_CHANGED` row, never the status name. Rows since 2026-08-22 store `{status: name, category}`; older rows store the category in `status`. Both are permanent, so always read them through `statusCategoryOf` (`features/workflow/lib/status-history.ts`). |
 | **Estimate** | `Issue.estimateMinutes` — original effort in **minutes**, set by a project LEAD (ADR-0030). May be `null`. |
@@ -145,6 +145,12 @@ These terms mean exactly this, everywhere:
   inclusive. Days after today carry no `remaining` (null), so the line stops
   at today while the ideal runs to the planned end (ADR-0066). A sprint without both dates has no burndown (`null`, with a
   reason) — never a chart drawn over invented dates.
+- **An ACTIVE sprint past its end date is overdue, not ended** (decided
+  2026-12-26, 10_Interaction_Audit A-1/A-2). Its days run on past `endDate`
+  up to today, until someone completes the sprint, so the line shows the work
+  still being done; the ideal keeps its planned length and stays at zero after
+  `endDate`. A COMPLETED sprint stops at its end date as before. Every
+  surface calls it "overdue by N days", where N is today minus `endDate`.
 - **Cohort:** the issues **currently** in the sprint. This is the metric's one
   approximation and it is stated on the chart (ADR-0037 §1): sprint membership
   changes are not audited, so an issue added or removed mid-sprint is counted
@@ -159,7 +165,7 @@ These terms mean exactly this, everywhere:
      prior state, which is why no starting status is ever guessed; else
   3. the issue's current status (it has never changed).
 - **Ideal line:** straight, `scope → 0` across the planned days, reaching zero
-  on `endDate`. A reference, not a
+  on `endDate` and staying there on an overdue sprint's extra days. A reference, not a
   target; not working-day-aware (ADR-0037 §5).
 - **Honesty counters, always returned:**
   - `unsized` — cohort issues with no value for the chosen unit. The line is a

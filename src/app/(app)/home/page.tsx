@@ -81,7 +81,6 @@ export default async function HomePage({
         name={firstName}
         period={period}
         sprint={sprint}
-        hrefFor={(p) => homeHref({ ...tabs, period: p })}
         customize={<CustomizeHome layout={layout} available={available} />}
       />
       {nothing ? (
@@ -135,7 +134,7 @@ function HomeRow({ row, ctx }: { row: HomeRowId; ctx: RowContext }) {
           wideClassName="h-[400px]"
           wide={
             shown("myWork") && (
-              <MyWorkSection actor={actor} projectIds={projectIds} tab={tabs.work} hrefFor={(work) => homeHref({ ...tabs, work })} />
+              <MyWorkSection actor={actor} projectIds={projectIds} tab={tabs.work} />
             )
           }
           narrow={shown("attention") && <AttentionSection actor={actor} projectIds={projectIds} />}
@@ -247,27 +246,12 @@ async function ActivityRow({ ctx }: { ctx: RowContext }) {
       height={ROW.e}
       wide={
         shown("activity") && (
-          <ActivitySection
-            actor={actor}
-            projectIds={projectIds}
-            tab={tabs.activity}
-            hrefFor={(activity) => homeHref({ ...tabs, activity })}
-          />
+          <ActivitySection actor={actor} projectIds={projectIds} tab={tabs.activity} />
         )
       }
       narrow={approvals && <ApprovalsCard queue={approvals} />}
     />
   );
-}
-
-/** `/home` with only the non-default choices in the query, so the plain URL stays plain. */
-function homeHref(tabs: Tabs): string {
-  const query = new URLSearchParams();
-  if (tabs.period !== "week") query.set("period", tabs.period);
-  if (tabs.work !== "assigned") query.set("work", tabs.work);
-  if (tabs.activity !== "all") query.set("activity", tabs.activity);
-  const qs = query.toString();
-  return qs ? `/home?${qs}` : "/home";
 }
 
 // Same grid and card height as SummarySection, so streaming in shifts nothing.

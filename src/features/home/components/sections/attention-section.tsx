@@ -32,13 +32,14 @@ export async function AttentionSection({ actor, projectIds }: { actor: Actor; pr
         items.length > 0 ? (
           <>
             <span />
-            {/* The fullest answer to "what of mine moved" is my open work,
-                most recently updated first (BR-9). */}
+            {/* BR-2: every item is drawn above; mentions, assignments and
+                comments live in full in the Inbox. Not "View all": overdue and
+                blocked items are not notifications (H-8). */}
             <Link
-              href={`/issues?assigneeId=${encodeURIComponent(actor.userId)}&openOnly=true&sort=UPDATED_DESC`}
+              href="/notifications"
               className="rounded-sm text-[12.5px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              View all
+              Open Inbox
             </Link>
           </>
         ) : undefined
@@ -49,9 +50,9 @@ export async function AttentionSection({ actor, projectIds }: { actor: Actor; pr
           Blockers, overdue work, mentions and changes to your issues show up here.
         </HomeEmpty>
       ) : (
-        // Stitch 02 shows five rows, centred; the count pill says how many more.
-        <ul className="my-auto flex flex-col gap-2.5">
-          {items.slice(0, 5).map((item) => (
+        // Every item the pill counts is drawn (H-7); the panel scrolls inside.
+        <ul className="-mx-1 my-auto flex min-h-0 flex-col gap-2.5 overflow-y-auto px-1 py-0.5">
+          {items.map((item) => (
             <li key={item.id}>
               <Row item={item} />
             </li>

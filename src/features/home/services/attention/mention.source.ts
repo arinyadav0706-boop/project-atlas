@@ -22,7 +22,8 @@ export const mentionSource: AttentionSource = {
         kind: "MENTION" as const,
         title: `Mentioned in ${issue.key}`,
         detail: `${who}: "${plainPreview(m.comment.body, 80)}"`,
-        href: `/projects/${issue.projectId}/issues/${issue.id}`,
+        // The comment itself, not the top of the issue (H-9, 08_comments).
+        href: `/projects/${issue.projectId}/issues/${issue.id}/comments/${m.comment.id}`,
         actorId: m.comment.authorId,
         occurredAt: m.createdAt.toISOString(),
         occurredAgo: shortAgo(m.createdAt, now),

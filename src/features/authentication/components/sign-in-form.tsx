@@ -13,7 +13,6 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { Button } from "@/shared/components/ui/button";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { Input } from "@/shared/components/ui/input";
-import { toast } from "@/shared/lib/toast";
 
 // Stitch's placeholder grey, lighter than our muted text.
 const FIELD =
@@ -91,6 +90,7 @@ function PasswordForm({ refused }: { refused: boolean }) {
     lastTriedEmail = "";
   }, []);
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -142,14 +142,24 @@ function PasswordForm({ refused }: { refused: boolean }) {
           <label htmlFor="password" className={`text-label font-semibold ${INK}`}>
             Password
           </label>
+          {/* H-20: the answer, shown where it was asked, not a toast that
+              vanishes. There is no self-service reset (an admin sets it). */}
           <button
             type="button"
-            onClick={() => toast.info("Password resets are handled by your workspace administrator.")}
+            aria-expanded={forgotOpen}
+            aria-controls="forgot-help"
+            onClick={() => setForgotOpen((open) => !open)}
             className={`text-label ${LINK}`}
           >
             Forgot password?
           </button>
         </div>
+        {forgotOpen && (
+          <p id="forgot-help" className="mb-2 rounded-xl bg-surface-sunken px-3 py-2 text-label text-muted-foreground">
+            Passwords are reset by your workspace administrator. Ask them to set a new one for you, or sign in with
+            Google or Microsoft if your organization uses it.
+          </p>
+        )}
         <div className="relative">
           <Input
             ref={passwordRef}
@@ -199,17 +209,27 @@ function SubmitButton() {
 }
 
 export function AskAdmin() {
+  const [open, setOpen] = useState(false);
   return (
-    <p className="mt-5 text-center text-body text-quiet">
-      Need access?{" "}
-      <button
-        type="button"
-        onClick={() => toast.info("New accounts are created by your workspace administrator.")}
-        className={LINK}
-      >
-        Ask your EAGLES admin
-      </button>
-      .
-    </p>
+    <div className="mt-5 text-center text-body text-quiet">
+      <p>
+        Need access?{" "}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="ask-admin-help"
+          onClick={() => setOpen((o) => !o)}
+          className={LINK}
+        >
+          Ask your EAGLES admin
+        </button>
+        .
+      </p>
+      {open && (
+        <p id="ask-admin-help" className="mx-auto mt-2 max-w-[340px] text-label text-muted-foreground">
+          Accounts are created by your workspace administrator. Ask them to add your work email, then sign in here.
+        </p>
+      )}
+    </div>
   );
 }

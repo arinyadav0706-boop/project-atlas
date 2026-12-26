@@ -51,6 +51,8 @@ export function filterPhrases(filter: IssueFilter, currentUserId: string): strin
   if (filter.subtask === "exclude") out.push("no subtasks");
   if (filter.assigneeId) out.push(filter.assigneeId === currentUserId ? "assigned to me" : "one assignee");
   else if (filter.unassigned) out.push("no assignee");
+  if (filter.reporterId) out.push(filter.reporterId === currentUserId ? "reported by me" : "one reporter");
+  if (filter.mentionedUserId) out.push(filter.mentionedUserId === currentUserId ? "mentions me" : "mentions one person");
   if (filter.due) out.push(DUE[filter.due]);
   else if (filter.dueFrom && filter.dueTo) out.push(`due ${day(filter.dueFrom)} to ${day(filter.dueTo)}`);
   else if (filter.dueFrom) out.push(`due from ${day(filter.dueFrom)}`);

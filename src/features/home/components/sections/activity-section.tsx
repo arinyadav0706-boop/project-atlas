@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HomeService } from "@/features/home/services/home.service";
-import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
-import { PanelTabs } from "@/features/home/components/panel-tabs";
+import { HomeEmpty } from "@/features/home/components/home-panel";
+import { HomeTabs } from "@/features/home/components/home-tabs";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
 import type { Actor } from "@/shared/types/actor";
@@ -15,49 +15,58 @@ const TABS: { tab: HomeActivityTab; label: string }[] = [
 ];
 
 // Recent activity (BR-14): what other people did to my work in the last two
-// weeks, every row a recorded event. "View audit log" only for people who can
-// open it (the page enforces that itself; this only avoids a dead link).
+// weeks, every row a recorded event. All four tabs load with the page and
+// switch in the browser. "View audit log" only for people who can open it
+// (the page enforces that itself; this only avoids a dead link).
 export async function ActivitySection({
   actor,
   projectIds,
   tab,
-  hrefFor,
 }: {
   actor: Actor;
   projectIds: string[];
   tab: HomeActivityTab;
-  hrefFor: (tab: HomeActivityTab) => string;
 }) {
-  const { items } = await HomeService.activity(actor, projectIds, tab);
+  const lists = await HomeService.activityTabs(actor, projectIds);
   return (
-    <HomePanel
+    <HomeTabs
       id="home-activity"
       title="Recent activity"
+      param="activity"
+      label="Activity views"
+      size="sm"
+      initial={tab}
       link={hasCapability(actor, AdminCapability.VIEW_AUDIT_LOG) ? { href: "/admin/audit-log", label: "View audit log" } : undefined}
       wide
       className="h-full !py-[18px]"
-      tabs={
-        <PanelTabs
-          label="Activity views"
-          size="sm"
-          tabs={TABS.map((t) => ({ href: hrefFor(t.tab), label: t.label, active: t.tab === tab }))}
-        />
-      }
-    >
-      {items.length === 0 ? (
-        <HomeEmpty icon="history" tone="violet" title="Nothing new">
-          Comments, status changes and reassignments on your issues from the last two weeks show up here.
-        </HomeEmpty>
-      ) : (
-        <ul className="-mx-1.5 my-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-          {items.map((item) => (
-            <li key={item.id}>
-              <Row item={item} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </HomePanel>
+      tabs={TABS.map((t) => ({ id: t.tab, label: t.label, content: <ActivityList tab={t.tab} items={lists[t.tab].items} /> }))}
+    />
+  );
+}
+
+const EMPTY: Record<HomeActivityTab, string> = {
+  all: "Comments, status changes and reassignments on your issues from the last two weeks show up here.",
+  comments: "Comments other people left on your issues in the last two weeks show up here.",
+  status: "Status changes other people made to your issues in the last two weeks show up here.",
+  assignments: "Reassignments of your issues in the last two weeks show up here.",
+};
+
+function ActivityList({ tab, items }: { tab: HomeActivityTab; items: ActivityItemDto[] }) {
+  if (items.length === 0) {
+    return (
+      <HomeEmpty icon="history" tone="violet" title="Nothing new">
+        {EMPTY[tab]}
+      </HomeEmpty>
+    );
+  }
+  return (
+    <ul className="-mx-1.5 my-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      {items.map((item) => (
+        <li key={item.id}>
+          <Row item={item} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -49,8 +49,10 @@ export function NotificationBell() {
       setUnreadCount((c) => c - 1);
       setItems((prev) => prev?.map((i) => (i.id === n.id ? { ...i, isRead: true } : i)) ?? prev);
     }
+    // A deleted issue's row only marks itself read; the panel stays open.
+    if (!n.link) return;
     setOpen(false);
-    if (n.link) router.push(n.link);
+    router.push(n.link);
   }
 
   async function markAllRead() {

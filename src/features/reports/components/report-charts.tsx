@@ -30,7 +30,7 @@ import type {
   StatusBreakdownData,
   VelocityData,
 } from "@/features/reports/types/report.types";
-import { averageVelocity, sprintProgress, sprintRange, weekdayDate } from "@/features/reports/lib/report-kpis";
+import { averageVelocity, overdueText, sprintProgress, sprintRange, weekdayDate } from "@/features/reports/lib/report-kpis";
 import { CardMenu, ReportEmpty, ReportPanel } from "./report-parts";
 
 // The Stitch 16 chart cards. Each draws through the shared ECharts wrapper
@@ -151,7 +151,9 @@ export function BurndownCard({
   const basis = !data.sprintName
     ? null
     : data.series
-      ? [data.sprintName, range, `${amount(data.series.scope, data.unit)} in the sprint now`].filter(Boolean).join(" · ")
+      ? [data.sprintName, range, overdueText(data), `${amount(data.series.scope, data.unit)} in the sprint now`]
+          .filter(Boolean)
+          .join(" · ")
       : [data.sprintName, data.sprintStatus === "PLANNED" ? "planned" : range, amount(data.issueCount, "issues")]
           .filter(Boolean)
           .join(" · ");

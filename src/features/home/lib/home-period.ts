@@ -12,7 +12,11 @@ export function parsePeriod(value: unknown): HomePeriod {
 }
 
 export interface PeriodWindows {
-  /** Open issues due before this instant (exclusive), overdue included, count as due. */
+  /**
+   * Open issues due in [dueFrom, dueBefore) count as due. Overdue work before
+   * the window is its own figure (12_Metrics, decided 2026-12-26).
+   */
+  dueFrom: Date;
   dueBefore: Date;
   /** Completed: [from, now]. */
   completedFrom: Date;
@@ -38,7 +42,8 @@ export function periodWindows(
     const from = startOfDay(sprint.startDate);
     const span = Math.max(now.getTime() - from.getTime(), 0);
     return {
-      dueBefore: addDays(sprint.endDate, 1),
+      dueFrom: from,
+      dueBefore: addDays(startOfDay(sprint.endDate), 1),
       completedFrom: from,
       // The same length of time, ending where the sprint began.
       previousFrom: new Date(from.getTime() - span),
@@ -49,6 +54,8 @@ export function periodWindows(
   if (period === "30d") {
     const from = new Date(now.getTime() - 30 * MS_PER_DAY);
     return {
+      // Today and the 30 days after it.
+      dueFrom: today,
       dueBefore: addDays(today, 31),
       completedFrom: from,
       previousFrom: new Date(from.getTime() - 30 * MS_PER_DAY),
@@ -59,7 +66,8 @@ export function periodWindows(
   const monday = startOfWeek(today);
   const lastMonday = addDays(monday, -7);
   return {
-    // To the end of Sunday (12_Metrics "Due this week").
+    // Monday to the end of Sunday (12_Metrics "Due this week").
+    dueFrom: monday,
     dueBefore: addDays(monday, 7),
     completedFrom: monday,
     // Last week, Monday up to the same weekday and time.

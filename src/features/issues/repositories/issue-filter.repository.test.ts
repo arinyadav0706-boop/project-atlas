@@ -65,15 +65,9 @@ describe("due dates (22_saved_views BR-13)", () => {
     ]);
   });
 
-  it("reads the whole week from the clock, and keeps older open work in it", () => {
+  it("reads Monday to Sunday from the clock; older open work is Overdue, not this week", () => {
     expect(where({ due: "THIS_WEEK" })).toEqual([
-      {
-        dueDate: { lt: new Date("2026-12-21T00:00:00.000Z") },
-        OR: [
-          { dueDate: { gte: new Date("2026-12-14T00:00:00.000Z") } },
-          { status: { not: "DONE" } },
-        ],
-      },
+      { dueDate: { gte: new Date("2026-12-14T00:00:00.000Z"), lt: new Date("2026-12-21T00:00:00.000Z") } },
     ]);
   });
 

@@ -21,6 +21,8 @@ export function issueFilterToQuery(filter: IssueFilter): URLSearchParams {
   else if (filter.noEpic) q.set("noEpic", "true");
   if (filter.assigneeId) q.set("assigneeId", filter.assigneeId);
   else if (filter.unassigned) q.set("unassigned", "true");
+  if (filter.reporterId) q.set("reporterId", filter.reporterId);
+  if (filter.mentionedUserId) q.set("mentionedUserId", filter.mentionedUserId);
   if (filter.due) q.set("due", filter.due);
   else {
     if (filter.dueFrom) q.set("dueFrom", filter.dueFrom);

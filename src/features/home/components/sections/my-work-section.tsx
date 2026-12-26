@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { HomeService } from "@/features/home/services/home.service";
-import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
-import { PanelTabs } from "@/features/home/components/panel-tabs";
+import { HomeEmpty } from "@/features/home/components/home-panel";
+import { HomeTabs } from "@/features/home/components/home-tabs";
+import { homeIssuesHref } from "@/features/home/lib/home-links";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { StatusPill, priorityLabel } from "@/features/issues/components/issue-meta";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
-import { addDays, startOfWeek, toDayString } from "@/shared/lib/day";
 import type { IssueListItemDto, IssuePriorityDto } from "@/features/issues/types/issue.types";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeWorkTab } from "@/features/home/types/home.types";
@@ -33,114 +33,125 @@ const FLAG: Record<IssuePriorityDto, string> = {
   LOWEST: "text-cat-cyan",
 };
 
-// Row 3 of Stitch 02 (BR-1, BR-13). The panel has a fixed height and the
-// table scrolls inside it under a sticky header.
+// Row 3 of Stitch 02 (BR-1, BR-13). All three tabs load with the page and
+// switch in the browser. The panel has a fixed height and the list scrolls
+// inside it under a sticky header.
 export async function MyWorkSection({
   actor,
   projectIds,
   tab,
-  hrefFor,
 }: {
   actor: Actor;
   projectIds: string[];
   tab: HomeWorkTab;
-  /** The Home URL with this panel's tab switched, every other tab kept. */
-  hrefFor: (tab: HomeWorkTab) => string;
 }) {
-  const { items, truncated } = await HomeService.workTab(actor, projectIds, tab);
-  const sunday = toDayString(addDays(startOfWeek(new Date()), 6));
-  const dueThisWeek = items.filter((i) => i.dueDate && toDayString(new Date(i.dueDate)) <= sunday).length;
-  const showAssignee = tab !== "assigned";
+  const lists = await HomeService.workTabs(actor, projectIds);
+  const me = actor.userId;
+  // BR-9: each tab's "View all" lands on the same question, in the same order.
+  const viewAll: Record<HomeWorkTab, string> = {
+    assigned: homeIssuesHref(actor, projectIds, { assigneeId: me, openOnly: "true", sort: "DUE_DATE_ASC" }),
+    reported: homeIssuesHref(actor, projectIds, { reporterId: me, openOnly: "true", sort: "DUE_DATE_ASC" }),
+    mentioned: homeIssuesHref(actor, projectIds, { mentionedUserId: me, openOnly: "true" }),
+  };
 
   return (
-    <HomePanel
+    <HomeTabs
       id="home-my-work"
       title="My work"
-      note={`${items.length}${truncated ? "+" : ""} open · ${dueThisWeek} due this week`}
+      param="work"
+      label="My work views"
+      initial={tab}
       wide
       className="h-full !py-[18px]"
-      // Only "Assigned to me" has a list page that answers the same question:
-      // the issue filter has no reporter or mention facet (BR-9, BR-13).
-      link={
-        tab === "assigned"
-          ? { href: `/issues?assigneeId=${encodeURIComponent(actor.userId)}&openOnly=true`, label: "View all" }
-          : undefined
-      }
-      tabs={
-        <PanelTabs
-          label="My work views"
-          tabs={TABS.map((t) => ({
-            href: hrefFor(t.tab),
-            label: t.label,
-            active: t.tab === tab,
-            // "10+" when the list is capped: a floor must not read as the total.
-            count: `${items.length}${truncated ? "+" : ""}`,
-          }))}
-        />
-      }
-    >
-      {items.length === 0 ? (
-        <HomeEmpty icon="task_alt" tone="blue" title={EMPTY[tab].title}>
-          {EMPTY[tab].body}
-        </HomeEmpty>
-      ) : (
-        <div className="my-1 min-h-0 flex-1 overflow-auto">
-          <table className="w-full min-w-[560px] border-collapse text-left text-[13px]">
-            <thead className="sticky top-0 z-10 bg-surface-sunken">
-              <tr className="h-8 text-[11.5px] uppercase tracking-[0.03em] text-muted-foreground">
-                <th scope="col" className="px-3 font-medium">Issue</th>
-                <th scope="col" className="px-3 font-medium">Project</th>
-                <th scope="col" className="px-3 font-medium">Status</th>
-                <th scope="col" className="px-3 font-medium">Priority</th>
-                <th scope="col" className="px-3 text-right font-medium">Due</th>
-                {showAssignee && (
-                  <th scope="col" className="w-8 px-2">
-                    <span className="sr-only">Assignee</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-subtle">
-              {items.map((item) => (
-                <Row key={item.id} item={item} showAssignee={showAssignee} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </HomePanel>
+      tabs={TABS.map((t) => {
+        const list = lists[t.tab];
+        return {
+          id: t.tab,
+          label: t.label,
+          count: list.total.toLocaleString("en-US"),
+          note: `${list.total.toLocaleString("en-US")} open · ${list.dueThisWeek} due this week`,
+          link: list.total > 0 ? { href: viewAll[t.tab], label: "View all" } : undefined,
+          content: <WorkList tab={t.tab} items={list.items} />,
+        };
+      })}
+    />
   );
 }
 
-function Row({ item, showAssignee }: { item: IssueListItemDto; showAssignee: boolean }) {
-  const href = `/projects/${item.projectId}/issues/${item.id}`;
+// Issue, Project, Status, Priority, Due, and the assignee on the other tabs.
+const COLUMNS = {
+  mine: "grid-cols-[minmax(0,1fr)_minmax(0,9rem)_8.5rem_6rem_4.5rem]",
+  others: "grid-cols-[minmax(0,1fr)_minmax(0,9rem)_8.5rem_6rem_4.5rem_2rem]",
+} as const;
+
+function WorkList({ tab, items }: { tab: HomeWorkTab; items: IssueListItemDto[] }) {
+  if (items.length === 0) {
+    return (
+      <HomeEmpty icon="task_alt" tone="blue" title={EMPTY[tab].title}>
+        {EMPTY[tab].body}
+      </HomeEmpty>
+    );
+  }
+  const showAssignee = tab !== "assigned";
+  const columns = showAssignee ? COLUMNS.others : COLUMNS.mine;
   return (
-    <tr className="group relative h-11 transition-colors hover:bg-surface-sunken">
-      <td className="px-3">
-        <span className="flex min-w-0 items-center gap-2">
-          {/* The key is the row's link; its ::after covers the whole row. */}
-          <Link
-            href={href}
-            className="shrink-0 font-mono text-[12px] font-semibold text-accent after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
-          >
-            {item.key}
-          </Link>
-          <span className="max-w-[210px] truncate font-medium text-foreground">{item.title}</span>
-        </span>
-      </td>
-      <td className="whitespace-nowrap px-3 text-[12.5px] text-muted-foreground">
-        {item.projectName ?? "—"}
-      </td>
-      <td className="px-3">
+    <div className="my-1 min-h-0 flex-1 overflow-auto">
+      <div className="min-w-[560px] text-[13px]">
+        <div
+          aria-hidden
+          className={cn(
+            "sticky top-0 z-10 grid h-8 items-center bg-surface-sunken text-[11.5px] font-medium uppercase tracking-[0.03em] text-muted-foreground",
+            columns,
+          )}
+        >
+          <span className="px-3">Issue</span>
+          <span className="px-3">Project</span>
+          <span className="px-3">Status</span>
+          <span className="px-3">Priority</span>
+          <span className="px-3 text-right">Due</span>
+          {showAssignee && <span />}
+        </div>
+        {/* Each row is one link (H-1). A link stretched over a table row with
+            ::after needs the <tr> to be its containing block, which not every
+            engine honours; there the overlay covered the whole panel, tabs
+            included, and every click opened the same issue. */}
+        <ul className="divide-y divide-border-subtle">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Row item={item} columns={columns} showAssignee={showAssignee} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Row({ item, columns, showAssignee }: { item: IssueListItemDto; columns: string; showAssignee: boolean }) {
+  return (
+    <Link
+      href={`/projects/${item.projectId}/issues/${item.id}`}
+      className={cn(
+        "grid h-11 items-center transition-colors hover:bg-surface-sunken",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
+        columns,
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2 px-3">
+        <span className="shrink-0 font-mono text-[12px] font-semibold text-accent">{item.key}</span>
+        <span className="truncate font-medium text-foreground">{item.title}</span>
+      </span>
+      <span className="truncate whitespace-nowrap px-3 text-[12.5px] text-muted-foreground">{item.projectName ?? "—"}</span>
+      <span className="px-3">
         <StatusPill status={item.status} name={item.workflowStatus?.name} className="h-[22px] rounded-badge px-2 text-[11px] font-semibold" />
-      </td>
-      <td className="px-3">
+      </span>
+      <span className="px-3">
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-medium text-foreground-soft">
           <MaterialSymbol name="flag:fill=1" size={14} className={FLAG[item.priority]} />
           {priorityLabel(item.priority)}
         </span>
-      </td>
-      <td
+      </span>
+      <span
         className={cn(
           "whitespace-nowrap px-3 text-right text-[12px] tabular-nums",
           // Overdue is decided by the service against one request clock.
@@ -149,17 +160,17 @@ function Row({ item, showAssignee }: { item: IssueListItemDto; showAssignee: boo
       >
         {item.dueDate ? formatDue(item.dueDate) : "—"}
         {item.dueOverdue && <span className="sr-only"> (overdue)</span>}
-      </td>
+      </span>
       {showAssignee && (
-        <td className="px-2">
+        <span className="px-1.5">
           {item.assignee ? (
             <UserAvatar name={item.assignee.name} src={item.assignee.avatarUrl} className="size-[22px]" title={item.assignee.name} alt={item.assignee.name} />
           ) : (
             <span className="sr-only">Unassigned</span>
           )}
-        </td>
+        </span>
       )}
-    </tr>
+    </Link>
   );
 }
 

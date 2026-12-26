@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import { HomeService, type HomeSprintRef } from "@/features/home/services/home.service";
 import { BURN_UP_BOX, burnUpGeometry, versusPrevious } from "@/features/home/lib/home-display";
@@ -38,9 +39,10 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
   const unit = data.unit === "points" ? "pts" : "issues";
   const percent = data.scope > 0 ? Math.round((data.completed / data.scope) * 100) : 0;
   const left = Math.max(data.days - data.day, 0);
+  // An active sprint past its end is overdue, not ended (12_Metrics §6).
   const when =
-    data.endedDaysAgo > 0
-      ? `ended ${data.endedDaysAgo} ${data.endedDaysAgo === 1 ? "day" : "days"} ago`
+    data.overdueDays > 0
+      ? `overdue by ${data.overdueDays} ${data.overdueDays === 1 ? "day" : "days"}`
       : data.day === 0
         ? "not started"
         : `${left} ${left === 1 ? "day" : "days"} left`;
@@ -56,7 +58,7 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
       id="home-burn-up"
       hide="burnUp"
       title={`${data.name} burn-up`}
-      note="· Active sprint"
+      note={data.overdueDays > 0 ? "· Active · overdue" : "· Active sprint"}
       wide
       className="h-full"
       aside={
@@ -100,9 +102,9 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
                       ? "bg-danger-tint text-danger-ink"
                       : "bg-muted text-muted-foreground",
                 )}
-                title={`${data.previous?.name} is drawn the same way, so it carries the same caveats.`}
+                title={`Share of scope completed by day ${Math.max(data.day, 0)}, against ${vs.name} by its day ${Math.max(data.day, 0)}. ${vs.name} is drawn the same way, so it carries the same caveats.`}
               >
-                {vs.diff > 0 ? "▲" : vs.diff < 0 ? "▼" : "="} {Math.abs(vs.diff)} vs {vs.name}
+                {vs.diff > 0 ? "▲" : vs.diff < 0 ? "▼" : "="} {Math.abs(vs.diff)}% vs {vs.name}
               </span>
             </div>
           )}
@@ -112,7 +114,7 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
         <figure className="relative flex min-h-[140px] flex-1 flex-col py-1">
           <figcaption className="sr-only">
             {`${data.completed} of ${data.scope} ${unit} completed by day ${Math.max(data.day, 0)} of ${data.days}.`}
-            {vs ? ` ${vs.diff >= 0 ? "Ahead of" : "Behind"} ${vs.name} by ${Math.abs(vs.diff)}.` : ""}
+            {vs ? ` ${vs.diff >= 0 ? "Ahead of" : "Behind"} ${vs.name} by ${Math.abs(vs.diff)} percentage points of scope.` : ""}
           </figcaption>
           <div className="relative flex-1">
             <svg
@@ -189,13 +191,25 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
               typed.map((t) => (
                 <li key={t.type} className="flex items-center gap-1.5">
                   <span aria-hidden className={cn("size-2 rounded-full", TYPE[t.type].bar)} />
-                  {TYPE[t.type].label} <b className="text-foreground tabular-nums">{t.value}</b>
+                  {TYPE[t.type].label}{" "}
+                  <b className="text-foreground tabular-nums">
+                    {t.value} {data.unit === "points" ? "pts" : t.value === 1 ? "issue" : "issues"}
+                  </b>
                 </li>
               ))
             )}
           </ul>
-          <span className="text-[11.5px]">
-            Total scope: {data.completed} of {data.scope} {data.unit === "points" ? "points" : "issues"} resolved
+          <span className="flex items-center gap-3 text-[11.5px]">
+            <span>
+              Total scope: {data.completed} of {data.scope} {data.unit === "points" ? "points" : "issues"} resolved
+            </span>
+            {/* H-13: the full burndown, on this sprint. */}
+            <Link
+              href={`/projects/${data.projectId}/reports?sprintId=${encodeURIComponent(data.id)}`}
+              className="rounded-sm font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              View report
+            </Link>
           </span>
         </div>
       </div>

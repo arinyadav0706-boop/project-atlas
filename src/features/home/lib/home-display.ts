@@ -15,7 +15,8 @@ export function hoursText(minutes: number): string {
 
 /**
  * The header's sprint words (BR-19), in calendar days: "Sprint 24, day 7 of
- * 10", or "Sprint 24 · ended 2 days ago" once past its end.
+ * 10". My sprint is always ACTIVE, so past its end date it is "overdue by 2
+ * days", not ended (12_Metrics §6, decided 2026-12-26).
  */
 export function sprintLine(
   sprint: { name: string; startDate: Date | string; endDate: Date | string },
@@ -27,7 +28,7 @@ export function sprintLine(
   const days = daysBetween(start, end) + 1;
   if (today > end) {
     const ago = daysBetween(end, today);
-    return `${sprint.name} · ended ${ago} ${ago === 1 ? "day" : "days"} ago`;
+    return `${sprint.name} · overdue by ${ago} ${ago === 1 ? "day" : "days"}`;
   }
   if (today < start) {
     const until = daysBetween(today, start);
@@ -80,7 +81,14 @@ export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
   const { left, right, top, bottom, width, height } = BURN_UP_BOX;
   const days = Math.max(sprint.points.length, 1);
   const drawn = sprint.points.flatMap((p) => (p.completed === null ? [] : [p.completed]));
-  const previous = (sprint.previous?.completed ?? []).slice(0, days);
+  // The previous sprint as a share of its own scope, drawn against this one's,
+  // so two sprints of different sizes compare like for like (BR-19, A-4).
+  const before = sprint.previous;
+  const previous = before && before.scope > 0
+    ? before.completed.slice(0, days).map((v) => (v / before.scope) * sprint.scope)
+    : [];
+  // The ideal reaches scope on the planned end and stays there on overdue days.
+  const plannedLast = Math.min(Math.max(sprint.plannedDays, 1), days) - 1;
   const max = Math.max(sprint.scope, ...drawn, ...previous, 1);
   const x = (i: number) => (days === 1 ? (left + right) / 2 : left + (i * (right - left)) / (days - 1));
   const y = (v: number) => bottom - (v / max) * (bottom - top);
@@ -91,9 +99,8 @@ export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
   const lastX = x(drawn.length - 1);
   const area = actual && drawn.length > 1 ? `${actual} L${lastX.toFixed(1)} ${bottom} L${x(0).toFixed(1)} ${bottom} Z` : null;
 
-  // Today is the 1-based `day`; 0 means the sprint has not started, and an
-  // ended sprint has no today to label.
-  const todayIndex = sprint.day > 0 && sprint.endedDaysAgo === 0 ? Math.min(sprint.day, days) - 1 : -1;
+  // Today is the 1-based `day`; 0 means the sprint has not started.
+  const todayIndex = sprint.day > 0 ? Math.min(sprint.day, days) - 1 : -1;
   const every = Math.ceil(days / MAX_LABELS);
   const labels = sprint.points.flatMap((_, i) => {
     const today = i === todayIndex;
@@ -106,7 +113,9 @@ export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
 
   return {
     grid: [0, 1, 2, 3].map((k) => bottom - (k * (bottom - top)) / 3),
-    ideal: `M${x(0).toFixed(1)} ${bottom} L${x(days - 1).toFixed(1)} ${y(sprint.scope).toFixed(1)}`,
+    ideal:
+      `M${x(0).toFixed(1)} ${bottom} L${x(plannedLast).toFixed(1)} ${y(sprint.scope).toFixed(1)}` +
+      (plannedLast < days - 1 ? ` L${x(days - 1).toFixed(1)} ${y(sprint.scope).toFixed(1)}` : ""),
     actual,
     area,
     previous: previous.length > 1 ? line(previous) : null,
@@ -116,16 +125,19 @@ export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
 }
 
 /**
- * "+N vs <previous sprint>" at the same day number (BR-19): today's completed
- * against what the previous sprint had completed by its day N.
+ * "▲ 8% vs <previous sprint>" at the same day number (BR-19, audit A-4): the
+ * share of scope completed by today against the share the previous sprint had
+ * completed by its day N. Percentage points, because two sprints' scopes
+ * differ and a raw difference of points mostly measures that.
  */
 export function versusPrevious(sprint: HomeSprintDto): { diff: number; name: string } | null {
   const before = sprint.previous;
-  if (!before || before.completed.length === 0) return null;
+  if (!before || before.completed.length === 0 || before.scope <= 0 || sprint.scope <= 0) return null;
   const drawn = sprint.points.filter((p) => p.completed !== null).length;
   if (drawn === 0) return null;
   const at = before.completed[Math.min(drawn, before.completed.length) - 1]!;
-  return { diff: sprint.completed - at, name: before.name };
+  const diff = Math.round((sprint.completed / sprint.scope) * 100 - (at / before.scope) * 100);
+  return { diff, name: before.name };
 }
 
 /** Bar heights as a share of the tallest, so a bar of 0 is still a sliver. */

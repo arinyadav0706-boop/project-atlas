@@ -70,8 +70,8 @@ export default async function IssuesPage({
 /** Keys that mean the link carries its own question, not just a view's name. */
 const FILTER_OR_SORT = [
   "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
-  "noEpic", "assigneeId", "unassigned", "due", "dueFrom", "dueTo", "parentId", "type",
-  "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
+  "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "teamId", "due", "dueFrom",
+  "dueTo", "parentId", "type", "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
 ];
 
 /** All issues and each view the panel shows; a broken view is not counted (BR-16). */

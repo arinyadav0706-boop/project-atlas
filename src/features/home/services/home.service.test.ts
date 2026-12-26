@@ -5,6 +5,7 @@ vi.mock("@/features/home/repositories/home.repository", () => ({
   HomeRepository: {
     memberProjectIds: vi.fn(),
     myWork: vi.fn(),
+    workTabCounts: vi.fn(),
     summaryCounts: vi.fn(),
     completions: vi.fn(),
     mySprintCandidates: vi.fn(),
@@ -87,6 +88,7 @@ const IDS = ["p1", "p2"];
 
 beforeEach(() => {
   vi.resetAllMocks();
+  home.workTabCounts.mockResolvedValue({ total: 0, dueThisWeek: 0 });
 });
 
 describe("membership scope", () => {
@@ -99,7 +101,7 @@ describe("membership scope", () => {
   });
 
   it("returns empty sections when the user is in no projects (BR-7)", async () => {
-    expect(await HomeService.myWork(actor, [])).toEqual({ items: [], truncated: false });
+    expect(await HomeService.myWork(actor, [])).toEqual({ items: [], truncated: false, total: 0, dueThisWeek: 0 });
     expect(await HomeService.statusMix(actor, [])).toEqual({ todo: 0, inProgress: 0, inReview: 0, blocked: 0 });
     expect(await HomeService.mySprint(actor, [])).toBeNull();
     expect(home.myWork).not.toHaveBeenCalled();
@@ -160,8 +162,9 @@ describe("summary (BR-10, BR-18)", () => {
       ]);
       const s = await HomeService.summary(actor, IDS, "week");
       expect(s).toEqual({ ...COUNTS, completed: 2, completedBefore: 1, completedByDay: [1, 0, 2] });
-      // Due runs to the end of Sunday; history is read from last Monday.
-      expect((home.summaryCounts.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z");
+      // Due is Monday to the end of Sunday, overdue apart; history is read from last Monday.
+      expect((home.summaryCounts.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-14T00:00:00.000Z");
+      expect((home.summaryCounts.mock.calls[0]![3] as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z");
       expect((home.completions.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-07T00:00:00.000Z");
     } finally {
       vi.useRealTimers();
@@ -345,8 +348,8 @@ describe("workTab (BR-13)", () => {
     expect(home.myWork).not.toHaveBeenCalled();
   });
 
-  it("keeps most-recent-mention order and drops repeats", async () => {
-    home.mentionedIssueIds.mockResolvedValue(["b", "a", "b", "c"] as never);
+  it("keeps the repository's latest-mention order over the issue read's", async () => {
+    home.mentionedIssueIds.mockResolvedValue(["b", "a", "c"] as never);
     // The issue read returns rows in arbitrary order; mention order must win.
     home.issuesByIds.mockResolvedValue([
       issueRow("c"),
@@ -355,6 +358,26 @@ describe("workTab (BR-13)", () => {
     ] as never);
     const { items } = await HomeService.workTab(actor, IDS, "mentioned");
     expect(items.map((i) => i.id)).toEqual(["b", "a", "c"]);
+    expect(home.mentionedIssueIds.mock.calls[0]![2]).toBe(8);
+  });
+
+  it("carries the tab's real total and due-this-week count, whatever the list's length (BR-8)", async () => {
+    home.myWork.mockResolvedValue([issueRow("a")] as never);
+    home.workTabCounts.mockResolvedValue({ total: 151, dueThisWeek: 7 });
+    const list = await HomeService.workTab(actor, IDS, "assigned");
+    expect(list).toMatchObject({ total: 151, dueThisWeek: 7, truncated: false });
+    expect(home.workTabCounts.mock.calls[0]![2]).toBe("assigned");
+  });
+
+  it("loads all three tabs at once", async () => {
+    home.myWork.mockResolvedValue([issueRow("a")] as never);
+    home.myReported.mockResolvedValue([issueRow("r")] as never);
+    home.mentionedIssueIds.mockResolvedValue([] as never);
+    const tabs = await HomeService.workTabs(actor, IDS);
+    expect(Object.keys(tabs)).toEqual(["assigned", "reported", "mentioned"]);
+    expect(tabs.reported.items.map((i) => i.id)).toEqual(["r"]);
+    expect(tabs.mentioned.items).toEqual([]);
+    expect(home.workTabCounts).toHaveBeenCalledTimes(3);
   });
 
   it("drops a mentioned issue that is no longer live", async () => {
@@ -387,7 +410,7 @@ describe("activity (BR-14)", () => {
         author: { id: "u2", name: "Ana", avatarUrl: null },
       },
     ] as never);
-    home.recentIssueEvents.mockResolvedValue([
+    const events = [
       {
         id: "a1",
         action: "ISSUE_STATUS_CHANGED",
@@ -404,7 +427,11 @@ describe("activity (BR-14)", () => {
         afterData: { assigneeId: "u1" },
         createdAt: at(60),
       },
-    ] as never);
+    ];
+    home.recentIssueEvents.mockImplementation(
+      ((_ids: string[], _user: string, _since: Date, actions: string[]) =>
+        Promise.resolve(events.filter((e) => actions.includes(e.action)))) as never,
+    );
 
     const { items } = await HomeService.activity(actor, IDS);
     expect(items.map((i) => i.kind)).toEqual(["STATUS", "COMMENT", "ASSIGNMENT"]);
@@ -418,11 +445,23 @@ describe("activity (BR-14)", () => {
     expect(comment.occurredAgo).toBe("30m ago");
   });
 
-  it("only queries the source a tab needs", async () => {
-    home.recentIssueEvents.mockResolvedValue([] as never);
-    await HomeService.activity(actor, IDS, "assignments");
-    expect(home.recentComments).not.toHaveBeenCalled();
-    expect(home.recentIssueEvents.mock.calls[0]![3]).toEqual(["ISSUE_ASSIGNEE_CHANGED"]);
+  it("builds every tab from one read per kind (BR-14)", async () => {
+    home.recentComments.mockResolvedValue([
+      { id: "c1", issueId: "i1", body: "x", createdAt: at(5), author: null },
+    ] as never);
+    home.recentIssueEvents.mockImplementation(((_ids: string[], _user: string, _since: Date, actions: string[]) =>
+      Promise.resolve(
+        actions.includes("ISSUE_ASSIGNEE_CHANGED")
+          ? [{ id: "a2", action: "ISSUE_ASSIGNEE_CHANGED", entityId: "i1", actorId: "u2", afterData: { assigneeId: null }, createdAt: at(1) }]
+          : [],
+      )) as never);
+    const tabs = await HomeService.activityTabs(actor, IDS);
+    expect(tabs.all.items.map((i) => i.id)).toEqual(["audit:a2", "comment:c1"]);
+    expect(tabs.comments.items.map((i) => i.id)).toEqual(["comment:c1"]);
+    expect(tabs.status.items).toEqual([]);
+    expect(tabs.assignments.items.map((i) => i.id)).toEqual(["audit:a2"]);
+    expect(home.recentComments).toHaveBeenCalledTimes(1);
+    expect(home.recentIssueEvents.mock.calls.map((c) => c[3])).toEqual([["ISSUE_STATUS_CHANGED"], ["ISSUE_ASSIGNEE_CHANGED"]]);
   });
 
   it("drops a status row whose audit payload has no status, rather than crashing", async () => {
@@ -497,7 +536,12 @@ describe("upcoming (BR-16)", () => {
 
     const items = await HomeService.upcoming(actor, IDS);
     expect(items.map((i) => i.kind)).toEqual(["SPRINT_END", "DUE", "SPRINT_START"]);
-    expect(items[0]!.href).toBe("/projects/p1/backlog");
+    // A sprint is run on the Board and planned on the Backlog (H-11).
+    expect(items[0]!.href).toBe("/projects/p1/board");
+    expect(items[2]!.href).toBe("/projects/p1/backlog");
+    // The window opens at the start of today, so today's work is in it (H-10).
+    const from = home.upcomingDue.mock.calls[0]![2] as Date;
+    expect(from.toISOString().slice(11)).toBe("00:00:00.000Z");
     expect(items[1]!.context).toBe("ENG-1");
   });
 

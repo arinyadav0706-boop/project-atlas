@@ -5,6 +5,7 @@ import { addDays, toDayString } from "@/shared/lib/day";
 import { HomeService, type HomeSprintRef } from "@/features/home/services/home.service";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
 import { sparkPath } from "@/features/home/lib/home-display";
+import { homeIssuesHref } from "@/features/home/lib/home-links";
 import { CARD } from "@/features/home/components/home-panel";
 import { KpiIcon, type KpiGlyph, type KpiTone } from "@/features/home/components/kpi-icons";
 import type { Actor } from "@/shared/types/actor";
@@ -23,14 +24,20 @@ export async function SummarySection({
   sprint: HomeSprintRef | null;
 }) {
   const s = await HomeService.summary(actor, projectIds, period, sprint);
-  const mine = `/issues?assigneeId=${encodeURIComponent(actor.userId)}`;
+  const link = (params: Record<string, string>) => homeIssuesHref(actor, projectIds, { assigneeId: actor.userId, ...params });
   const windows = periodWindows(period, new Date(), sprint);
   // The Issues filter has "this week" by name; the other periods are the same
-  // question as "due on or before the window's last day", overdue included.
+  // window as exact days. Overdue is its own list (12_Metrics).
   const dueHref =
     period === "week"
-      ? `${mine}&openOnly=true&due=THIS_WEEK`
-      : `${mine}&openOnly=true&dueTo=${toDayString(addDays(windows.dueBefore, -1))}`;
+      ? link({ openOnly: "true", due: "THIS_WEEK", sort: "DUE_DATE_ASC" })
+      : link({
+          openOnly: "true",
+          dueFrom: toDayString(windows.dueFrom),
+          dueTo: toDayString(addDays(windows.dueBefore, -1)),
+          sort: "DUE_DATE_ASC",
+        });
+  const overdueHref = link({ openOnly: "true", due: "OVERDUE", sort: "DUE_DATE_ASC" });
   const diff = s.completed - s.completedBefore;
   const versus = period === "week" ? "last week" : period === "30d" ? "previous 30 days" : "the span before";
 
@@ -38,11 +45,20 @@ export async function SummarySection({
     // Below xl the five cards sit three over two on a six-track grid, so no row
     // ends in a hole.
     <section aria-label="Summary" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 md:grid-cols-6 xl:grid-cols-5">
-      <Kpi span={SPAN.third} label="Open issues" glyph="open" tone="blue" value={s.open} href={`${mine}&openOnly=true`}>
+      <Kpi span={SPAN.third} label="Open issues" glyph="open" tone="blue" value={s.open} href={link({ openOnly: "true" })}>
         <Sub>across {plural(s.projects, "project")}</Sub>
       </Kpi>
-      <Kpi span={SPAN.third} label={DUE_LABEL[period]} glyph="due" tone="orange" value={s.due} href={dueHref}>
-        <Sub tone={s.overdue > 0 ? "danger" : undefined}>{s.overdue > 0 ? `${s.overdue} overdue` : "none overdue"}</Sub>
+      <Kpi
+        span={SPAN.third}
+        label={DUE_LABEL[period]}
+        glyph="due"
+        tone="orange"
+        value={s.due}
+        href={dueHref}
+        // A second question on the same card, with its own list (A-5).
+        sub={s.overdue > 0 ? { href: overdueHref, label: `+${s.overdue.toLocaleString("en-US")} overdue` } : undefined}
+      >
+        {s.overdue === 0 && <Sub>none overdue</Sub>}
       </Kpi>
       <Kpi
         span={SPAN.third}
@@ -50,11 +66,11 @@ export async function SummarySection({
         glyph="progress"
         tone="violet"
         value={s.inProgress}
-        href={`${mine}&status=IN_PROGRESS`}
+        href={link({ status: "IN_PROGRESS" })}
       >
         <Sub>+{s.inReview} in review</Sub>
       </Kpi>
-      <Kpi span={SPAN.half} label="Blocked" glyph="blocked" tone="pink" value={s.blocked} href={`${mine}&openOnly=true&blocked=true`}>
+      <Kpi span={SPAN.half} label="Blocked" glyph="blocked" tone="pink" value={s.blocked} href={link({ openOnly: "true", blocked: "true" })}>
         <Sub>{s.blocked > 0 ? "waiting on others" : "nothing blocked"}</Sub>
       </Kpi>
       <Kpi
@@ -110,6 +126,7 @@ function Kpi({
   value,
   href,
   spark,
+  sub,
   children,
 }: {
   span: string;
@@ -119,12 +136,25 @@ function Kpi({
   value: number;
   href?: string;
   spark?: string | null;
+  /** A link of its own on the second line, above the card's link. */
+  sub?: { href: string; label: string };
   children: ReactNode;
 }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-medium text-foreground-soft">{label}</span>
+        {href ? (
+          // The card's link, stretched over the card; a div is a reliable
+          // containing block for it, unlike a table row (H-1).
+          <Link
+            href={href}
+            className="truncate text-[13px] font-medium text-foreground-soft after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-focus"
+          >
+            {label}
+          </Link>
+        ) : (
+          <span className="truncate text-[13px] font-medium text-foreground-soft">{label}</span>
+        )}
         <KpiIcon glyph={glyph} tone={tone} />
       </div>
       <div className="flex items-end justify-between gap-2">
@@ -132,6 +162,14 @@ function Kpi({
           <div className="text-[30px] font-semibold leading-none text-foreground tabular-nums">
             {value.toLocaleString("en-US")}
           </div>
+          {sub && (
+            <Link
+              href={sub.href}
+              className="relative z-10 mt-1 block truncate rounded-sm text-[11.5px] font-semibold text-danger-ink tabular-nums hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              {sub.label}
+            </Link>
+          )}
           {children}
         </div>
         {spark && (
@@ -142,18 +180,16 @@ function Kpi({
       </div>
     </>
   );
-  const shell = cn(CARD, span, "flex h-[112px] flex-col justify-between overflow-hidden p-[18px]");
-  return href ? (
-    <Link
-      href={href}
+  return (
+    <div
       className={cn(
-        shell,
-        "transition-shadow hover:shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        CARD,
+        span,
+        "relative flex h-[112px] flex-col justify-between overflow-hidden p-[18px]",
+        href && "transition-shadow hover:shadow-pop",
       )}
     >
       {body}
-    </Link>
-  ) : (
-    <div className={shell}>{body}</div>
+    </div>
   );
 }

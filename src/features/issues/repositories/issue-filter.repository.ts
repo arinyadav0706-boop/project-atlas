@@ -75,6 +75,15 @@ export function issueFilterWhere(
     // Through the relation, so it ANDs with `assigneeId` rather than replacing
     // it. The caller's project scope is already in the where, so this only
     // narrows (BR-14a).
+    ...(filter.reporterId ? { reporterId: filter.reporterId } : {}),
+    // The Home "Mentioned" tab's own predicate: a live mention on a live comment.
+    ...(filter.mentionedUserId
+      ? {
+          comments: {
+            some: { deletedAt: null, mentions: { some: { userId: filter.mentionedUserId, deletedAt: null } } },
+          },
+        }
+      : {}),
     ...(filter.teamId ? { assignee: { teamMemberships: { some: { teamId: filter.teamId } } } } : {}),
     // An explicit `type` wins: asking for BUG already answers the subtask
     // question, and applying both would let `type=BUG&subtask=only` return
@@ -124,14 +133,10 @@ function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
     case "OVERDUE":
       return [{ dueDate: { lt: today }, status: { not: "DONE" } }];
     case "THIS_WEEK": {
+      // Monday to Sunday only (12_Metrics, decided 2026-12-26). Earlier open
+      // work is Overdue, its own question; "open" is left to `openOnly`.
       const monday = startOfWeek(today);
-      return [
-        {
-          dueDate: { lt: addDays(monday, 7) },
-          // Finished work from earlier weeks is history, not part of this week.
-          OR: [{ dueDate: { gte: monday } }, { status: { not: "DONE" } }],
-        },
-      ];
+      return [{ dueDate: { gte: monday, lt: addDays(monday, 7) } }];
     }
   }
   if (!filter.dueFrom && !filter.dueTo) return [];

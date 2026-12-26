@@ -810,6 +810,8 @@ paths:
         - { in: query, name: status, schema: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }, description: "A status CATEGORY." }
         - { in: query, name: openOnly, schema: { type: boolean } }
         - { in: query, name: assigneeId, schema: { type: string } }
+        - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
+        - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
         - { in: query, name: unassigned, schema: { type: boolean } }
         - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] } }
         - { in: query, name: priority, schema: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] } }
@@ -2657,8 +2659,10 @@ paths:
         - { in: query, name: hasEstimate, schema: { type: boolean }, description: "false = no estimate recorded (the Workload banner's link)." }
         - { in: query, name: assigneeId, schema: { type: string } }
         - { in: query, name: unassigned, schema: { type: boolean }, description: "Only `true` counts: nobody is assigned. Ignored when `assigneeId` is set." }
+        - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
+        - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
         - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
-        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). NONE = no due date." }
+        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
@@ -6038,6 +6042,7 @@ components:
         myWork: { $ref: "#/components/schemas/HomeIssueList" }
         attention:
           type: object
+          description: Up to 20 items, every one drawn (02_home BR-2).
           properties:
             items:
               type: array
@@ -6053,7 +6058,7 @@ components:
             truncated: { type: boolean }
         upcoming:
           type: array
-          description: My due dates and sprint boundaries, next 14 days, at most 6 (BR-16).
+          description: My due dates and sprint boundaries, today and the next 14 days, at most 6 (BR-16).
           items: { $ref: "#/components/schemas/HomeUpcomingItem" }
         starredProjects:
           type: array
@@ -6152,6 +6157,8 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Issue" }
         truncated: { type: boolean, description: At least one more beyond the cap. }
+        total: { type: integer, description: "Every open issue this list is drawn from, counted, not the list's length (02_home BR-8)." }
+        dueThisWeek: { type: integer, description: Of those, how many are due this Monday–Sunday. }
 
     HomeSummary:
       type: object
@@ -6162,7 +6169,7 @@ components:
       properties:
         open: { type: integer }
         projects: { type: integer, description: Member projects holding my open issues. }
-        due: { type: integer, description: Due within the period's window, or overdue. }
+        due: { type: integer, description: "Open, due within the period's window (this Monday–Sunday / sprint start–end / today to +30 days). Overdue is not included." }
         overdue: { type: integer }
         inProgress: { type: integer }
         inReview: { type: integer }
@@ -6184,9 +6191,10 @@ components:
         id: { type: string }
         name: { type: string }
         projectId: { type: string }
-        day: { type: integer }
-        days: { type: integer }
-        ended: { type: boolean, description: Past its end date; the chart stops at the end. }
+        day: { type: integer, description: Today's 1-based position in `points`; 0 before the start. }
+        days: { type: integer, description: Length of `points`. }
+        plannedDays: { type: integer, description: Days from start to planned end, inclusive; the ideal line's length. }
+        overdueDays: { type: integer, description: "Whole days past the planned end while the sprint is still active (12_Metrics §6); 0 otherwise. The points run on to today." }
         unit: { type: string, enum: [points, issues], description: Issues when nothing in the sprint is sized. }
         scope: { type: number }
         completed: { type: number }
@@ -6197,7 +6205,7 @@ components:
           items:
             type: object
             properties:
-              date: { type: string, format: date }
+              day: { type: string, format: date }
               completed: { type: number, nullable: true, description: Null after today. }
         previous:
           type: object

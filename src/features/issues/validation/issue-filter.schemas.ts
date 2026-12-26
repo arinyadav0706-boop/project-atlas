@@ -43,6 +43,8 @@ export const issueFilterSchema = z.object({
   noEpic: z.literal(true).optional(),
   assigneeId: z.string().trim().min(1).optional(),
   unassigned: z.literal(true).optional(),
+  reporterId: z.string().trim().min(1).max(64).optional(),
+  mentionedUserId: z.string().trim().min(1).max(64).optional(),
   due: z.enum(DUE_WINDOWS).optional(),
   dueFrom: day.optional(),
   dueTo: day.optional(),
@@ -110,6 +112,8 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
       noEpic: q.get("noEpic") === "true" ? true : undefined,
       assigneeId: set("assigneeId"),
       unassigned: q.get("unassigned") === "true" ? true : undefined,
+      reporterId: set("reporterId"),
+      mentionedUserId: set("mentionedUserId"),
       due: set("due"),
       dueFrom: set("dueFrom"),
       dueTo: set("dueTo"),
@@ -167,7 +171,7 @@ export function parseIssueFilterLeniently(q: URLSearchParams): {
 /** Query keys the filter reads; `customFields` arrives as `cf`. */
 const FILTER_PARAMS = [
   "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "teamId", "epicId",
-  "noEpic", "assigneeId", "unassigned", "due", "dueFrom", "dueTo", "parentId", "type",
+  "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "due", "dueFrom", "dueTo", "parentId", "type",
   "subtask", "priority", "labelIds", "componentIds", "search", "cf",
 ] as const;
 

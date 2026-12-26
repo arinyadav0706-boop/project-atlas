@@ -221,7 +221,7 @@ const burndown: ReportDefinition = {
         to: statusCategoryOf(h.afterData),
         at: h.createdAt,
       })),
-      { startDate: sprint.startDate, endDate: sprint.endDate },
+      { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" },
       unit,
       new Date(),
     );
