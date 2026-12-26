@@ -56,6 +56,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
     webhook: WebhookDto;
     rows: WebhookDeliveryDto[] | null;
   } | null>(null);
+  const [redelivering, setRedelivering] = useState<string | null>(null);
   // Relative times are computed in the browser only, against one clock.
   const now = useIsClient() ? new Date() : null;
 
@@ -122,6 +123,36 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
     } catch {
       toast.error("Couldn't load deliveries.");
       setDeliveries(null);
+    }
+  };
+
+  // BR-16: the server answers with the new delivery after its first attempt,
+  // so the toast can say how it went rather than just "queued".
+  const redeliver = async (hook: WebhookDto, row: WebhookDeliveryDto) => {
+    setRedelivering(row.id);
+    try {
+      const sent = await apiRequest<WebhookDeliveryDto>(
+        `/api/developer/webhooks/${hook.id}/deliveries/${row.id}/redeliver`,
+        { method: "POST" },
+      );
+      const stillOff = hook.active ? undefined : "Sent once as a test. The webhook is still off.";
+      if (sent.status === "SUCCEEDED") {
+        toast.success("Redelivered. The endpoint accepted it.", { description: stillOff });
+      } else if (sent.status === "PENDING") {
+        toast.warning("Redelivery failed. It will be retried.", { description: sent.error ?? undefined });
+      } else {
+        toast.error("Redelivery failed.", {
+          description: [sent.error, stillOff].filter(Boolean).join(" ") || undefined,
+        });
+      }
+      const rows = await apiRequest<WebhookDeliveryDto[]>(`/api/developer/webhooks/${hook.id}/deliveries`);
+      setDeliveries((current) => (current?.webhook.id === hook.id ? { webhook: hook, rows } : current));
+      // A final failure can count toward the auto-disable (BR-10), which the card shows.
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't redeliver.");
+    } finally {
+      setRedelivering(null);
     }
   };
 
@@ -322,7 +353,13 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
       />
       {revealed && <SecretOnce revealed={revealed} onClose={() => setRevealed(null)} />}
       {deliveries && (
-        <DeliveriesDialog deliveries={deliveries} now={now} onClose={() => setDeliveries(null)} />
+        <DeliveriesDialog
+          deliveries={deliveries}
+          now={now}
+          redelivering={redelivering}
+          onRedeliver={(row) => void redeliver(deliveries.webhook, row)}
+          onClose={() => setDeliveries(null)}
+        />
       )}
     </div>
   );

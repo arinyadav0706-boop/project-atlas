@@ -32,6 +32,7 @@ tags:
   - name: dashboard
   - name: dashboards
   - name: timesheets
+  - name: developer
 
 paths:
   /users/me:
@@ -564,6 +565,45 @@ paths:
                   queued: { type: integer }
                   repositories: { type: integer }
         "422": { description: "Not connected, or no repository chosen" }
+
+  /developer/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver:
+    post:
+      tags: [developer]
+      summary: Send a delivery's payload again, as a new delivery (org ADMIN; 33_public_api BR-16, ADR-0087)
+      description: >
+        Writes a new delivery with the stored payload plus `redeliveryOf` and
+        attempts it once inline. It is signed at send time with a fresh
+        `X-Eagles-Timestamp` — an old signature is never replayed (BR-8). On an
+        active webhook a failure is retried like any delivery (BR-9); on a
+        disabled one it is a single attempt that leaves the webhook off and its
+        failure count unchanged. The original delivery is not modified. No
+        request body. Rate-limited to 10 per webhook per minute.
+      parameters:
+        - { name: webhookId, in: path, required: true, schema: { type: string } }
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: The new delivery, after its inline attempt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, description: "Sent as X-Eagles-Delivery and as the payload's deliveryId" }
+                  event: { type: string }
+                  status:
+                    type: string
+                    enum: [PENDING, SUCCEEDED, FAILED]
+                    description: SUCCEEDED delivered; PENDING failed and will be retried; FAILED will not be retried.
+                  attempts: { type: integer }
+                  nextAttemptAt: { type: string, format: date-time, nullable: true }
+                  responseCode: { type: integer, nullable: true }
+                  error: { type: string, nullable: true }
+                  createdAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Deleted webhook, unknown delivery, a delivery of another webhook, or another organization's" }
+        "429": { description: "Over 10 redeliveries for this webhook in the current minute; `Retry-After` says when to try again" }
 
   /home:
     get:

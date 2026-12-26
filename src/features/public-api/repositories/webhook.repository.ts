@@ -15,6 +15,17 @@ const webhookSelect = {
   createdAt: true,
 } as const;
 
+const deliverySelect = {
+  id: true,
+  event: true,
+  status: true,
+  attempts: true,
+  nextAttemptAt: true,
+  responseCode: true,
+  error: true,
+  createdAt: true,
+} as const;
+
 export const WebhookRepository = {
   list(organizationId: string) {
     return prisma.webhook.findMany({
@@ -92,10 +103,28 @@ export const WebhookRepository = {
     });
   },
 
-  createOne(data: { webhookId: string; event: string; payload: Prisma.InputJsonValue }) {
+  createOne(data: {
+    webhookId: string;
+    event: string;
+    payload: Prisma.InputJsonValue;
+    nextAttemptAt?: Date;
+  }) {
     return prisma.webhookDelivery.create({
-      data: { ...data, status: "PENDING", nextAttemptAt: new Date() },
+      data: { ...data, status: "PENDING", nextAttemptAt: data.nextAttemptAt ?? new Date() },
       select: { id: true, event: true, payload: true, attempts: true, webhookId: true },
+    });
+  },
+
+  /** One delivery of one webhook, with what is needed to sign and send it again (BR-16). */
+  findDeliveryToResend(id: string, webhookId: string) {
+    return prisma.webhookDelivery.findFirst({
+      where: { id, webhookId },
+      select: {
+        id: true,
+        event: true,
+        payload: true,
+        webhook: { select: { id: true, url: true, secret: true, active: true, deletedAt: true } },
+      },
     });
   },
 
@@ -173,19 +202,14 @@ export const WebhookRepository = {
   listDeliveries(webhookId: string, take: number) {
     return prisma.webhookDelivery.findMany({
       where: { webhookId },
-      select: {
-        id: true,
-        event: true,
-        status: true,
-        attempts: true,
-        nextAttemptAt: true,
-        responseCode: true,
-        error: true,
-        createdAt: true,
-      },
+      select: deliverySelect,
       orderBy: [{ createdAt: "desc" }],
       take,
     });
+  },
+
+  findDelivery(id: string) {
+    return prisma.webhookDelivery.findUniqueOrThrow({ where: { id }, select: deliverySelect });
   },
 
   /** Any success resets the run; ten in a row switches the webhook off (BR-10). */

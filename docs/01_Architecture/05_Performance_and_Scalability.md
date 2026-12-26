@@ -85,6 +85,7 @@ migration `20260715000000_perf_indexes`):
 | "My open issues" (dashboard): `WHERE assigneeId, status` | `issues(assigneeId, status)` |
 | Per-entity activity timeline: `WHERE entityType,entityId ORDER BY createdAt` | `audit_logs(entityType, entityId, createdAt)` |
 | Org activity feed | `audit_logs(organizationId, createdAt)` |
+| Audit log filtered by actor (13_admin BR-2a) | `audit_logs(organizationId, actorId, createdAt)` (PERF-24) |
 
 **Future:** a partial index `WHERE deletedAt IS NULL` on issues (Prisma's
 schema DSL can't express partial indexes, so add it as raw SQL in a

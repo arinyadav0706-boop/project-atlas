@@ -1,4 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 import { prisma } from "@/shared/lib/db";
 import { ApiTokenService } from "@/features/public-api/services/api-token.service";
@@ -8,7 +10,7 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { v1Route, API_RATE_RULE } from "@/features/public-api/lib/v1";
 import { verifySignature } from "@/features/public-api/lib/signature";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
+import { ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import type { ApiScope } from "@/features/public-api/types/public-api.types";
 
@@ -499,5 +501,209 @@ describe("webhooks", () => {
     await expect(
       WebhookService.deliveries(other.adminActor, hook.id),
     ).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("redelivery (BR-16, ADR-0087)", () => {
+  type Received = { headers: IncomingHttpHeaders; body: string };
+
+  /**
+   * A real endpoint on loopback. The SSRF guard refuses 127.0.0.1 when a
+   * webhook is created, so tests point the row at it directly afterwards.
+   */
+  async function receiver(status = 200) {
+    const received: Received[] = [];
+    const server: Server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk: Buffer) => (body += chunk.toString("utf8")));
+      req.on("end", () => {
+        received.push({ headers: req.headers, body });
+        res.statusCode = status;
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return {
+      url: `http://127.0.0.1:${port}/hook`,
+      received,
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    };
+  }
+
+  async function hookWithDelivery(s: Seeded, url: string) {
+    const hook = await WebhookService.create(s.adminActor, {
+      url: "https://example.test/hook",
+      events: ["issue.created"],
+    });
+    await prisma.webhook.update({ where: { id: hook.id }, data: { url } });
+    // An hour-old event that never arrived. Its signature, had it been sent,
+    // would carry that hour-old timestamp.
+    const original = await prisma.webhookDelivery.create({
+      data: {
+        webhookId: hook.id,
+        event: "issue.created",
+        payload: {
+          event: "issue.created",
+          occurredAt: new Date(Date.now() - 3_600_000).toISOString(),
+          organizationId: s.org.id,
+          data: { key: "VWP-1" },
+        },
+        status: "FAILED",
+        attempts: 6,
+        responseCode: 500,
+        error: "The endpoint returned 500.",
+        createdAt: new Date(Date.now() - 3_600_000),
+      },
+    });
+    return { hook, original };
+  }
+
+  it("sends the stored payload as a NEW delivery, freshly signed", async () => {
+    const s = await seed("ra");
+    const endpoint = await receiver();
+    try {
+      const { hook, original } = await hookWithDelivery(s, endpoint.url);
+      const secret = hook.secret!;
+
+      const sent = await WebhookService.redeliver(s.adminActor, hook.id, original.id);
+      expect(sent.id).not.toBe(original.id);
+      expect(sent.status).toBe("SUCCEEDED");
+      expect(sent.attempts).toBe(1);
+      expect(sent.responseCode).toBe(200);
+
+      expect(endpoint.received).toHaveLength(1);
+      const { headers, body } = endpoint.received[0]!;
+      const timestamp = Number(headers["x-eagles-timestamp"]);
+      // Signed now, not an hour ago: the default ±5 minute check passes.
+      expect(Math.abs(Date.now() / 1000 - timestamp)).toBeLessThan(10);
+      expect(
+        verifySignature({
+          secret,
+          header: String(headers["x-eagles-signature"]),
+          timestamp,
+          rawBody: body,
+        }),
+      ).toBe(true);
+      expect(headers["x-eagles-delivery"]).toBe(sent.id);
+
+      const parsed = JSON.parse(body) as Record<string, unknown>;
+      expect(parsed.deliveryId).toBe(sent.id);
+      expect(parsed.redeliveryOf).toBe(original.id);
+      expect(parsed.data).toEqual({ key: "VWP-1" });
+      // The same event, so the same event time.
+      expect(parsed.occurredAt).toBe((original.payload as { occurredAt: string }).occurredAt);
+
+      // The original stays as the record of what failed.
+      const before = await prisma.webhookDelivery.findUniqueOrThrow({ where: { id: original.id } });
+      expect(before.status).toBe("FAILED");
+      expect(before.attempts).toBe(6);
+      expect(before.error).toBe("The endpoint returned 500.");
+      expect(await prisma.webhookDelivery.count({ where: { webhookId: hook.id } })).toBe(2);
+    } finally {
+      await endpoint.close();
+    }
+  });
+
+  it("on an active webhook a failed redelivery is retried like any delivery", async () => {
+    const s = await seed("rb");
+    const { hook, original } = await hookWithDelivery(s, "https://webhook-target.invalid/hook");
+    const sent = await WebhookService.redeliver(s.adminActor, hook.id, original.id);
+    expect(sent.status).toBe("PENDING");
+    expect(sent.attempts).toBe(1);
+    expect(sent.error).toBeTruthy();
+    expect(new Date(sent.nextAttemptAt!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("is admin-only", async () => {
+    const s = await seed("rc");
+    const { hook, original } = await hookWithDelivery(s, "https://webhook-target.invalid/hook");
+    for (const actor of [s.leadActor, s.memberActor]) {
+      await expect(WebhookService.redeliver(actor, hook.id, original.id)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+    }
+    expect(await prisma.webhookDelivery.count({ where: { webhookId: hook.id } })).toBe(1);
+  });
+
+  it("another organisation's delivery, or another webhook's, is a 404", async () => {
+    const s = await seed("rd");
+    const other = await seed("re");
+    const { hook, original } = await hookWithDelivery(s, "https://webhook-target.invalid/hook");
+    await expect(
+      WebhookService.redeliver(other.adminActor, hook.id, original.id),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    // Their own webhook id with our delivery id does not reach it either.
+    const theirs = await hookWithDelivery(other, "https://webhook-target.invalid/hook");
+    await expect(
+      WebhookService.redeliver(other.adminActor, theirs.hook.id, original.id),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(await prisma.webhookDelivery.count({ where: { webhookId: hook.id } })).toBe(1);
+  });
+
+  it("refuses a deleted webhook", async () => {
+    const s = await seed("rf");
+    const { hook, original } = await hookWithDelivery(s, "https://webhook-target.invalid/hook");
+    await WebhookService.delete(s.adminActor, hook.id);
+    await expect(
+      WebhookService.redeliver(s.adminActor, hook.id, original.id),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(await prisma.webhookDelivery.count({ where: { webhookId: hook.id } })).toBe(1);
+  });
+
+  it("a disabled webhook gets one test shot and stays exactly as it was", async () => {
+    const s = await seed("rg");
+    const endpoint = await receiver();
+    try {
+      const { hook, original } = await hookWithDelivery(s, endpoint.url);
+      await prisma.webhook.update({
+        where: { id: hook.id },
+        data: { active: false, consecutiveFailures: 10, disabledReason: "Disabled automatically" },
+      });
+
+      const ok = await WebhookService.redeliver(s.adminActor, hook.id, original.id);
+      expect(ok.status).toBe("SUCCEEDED");
+      expect(endpoint.received).toHaveLength(1);
+
+      await prisma.webhook.update({ where: { id: hook.id }, data: { url: "https://webhook-target.invalid/hook" } });
+      const failed = await WebhookService.redeliver(s.adminActor, hook.id, original.id);
+      // Not retried: a disabled webhook does not get a retry schedule.
+      expect(failed.status).toBe("FAILED");
+      expect(failed.nextAttemptAt).toBeNull();
+
+      const after = await prisma.webhook.findUniqueOrThrow({ where: { id: hook.id } });
+      expect(after.active).toBe(false);
+      expect(after.consecutiveFailures).toBe(10);
+      expect(after.disabledReason).toBe("Disabled automatically");
+    } finally {
+      await endpoint.close();
+    }
+  });
+
+  it("is rate-limited per webhook, and a refused caller does not spend the bucket", async () => {
+    const s = await seed("rh");
+    const endpoint = await receiver();
+    try {
+      const a = await hookWithDelivery(s, endpoint.url);
+      const b = await hookWithDelivery(s, endpoint.url);
+      await expect(WebhookService.redeliver(s.memberActor, a.hook.id, a.original.id)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+      for (let i = 0; i < 10; i++) {
+        await WebhookService.redeliver(s.adminActor, a.hook.id, a.original.id);
+      }
+      await expect(
+        WebhookService.redeliver(s.adminActor, a.hook.id, a.original.id),
+      ).rejects.toBeInstanceOf(RateLimitError);
+      // Nothing was written or sent for the refused one.
+      expect(await prisma.webhookDelivery.count({ where: { webhookId: a.hook.id } })).toBe(11);
+      expect(endpoint.received).toHaveLength(10);
+      // Another webhook has its own bucket.
+      const other = await WebhookService.redeliver(s.adminActor, b.hook.id, b.original.id);
+      expect(other.status).toBe("SUCCEEDED");
+    } finally {
+      await endpoint.close();
+    }
   });
 });

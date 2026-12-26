@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DEMO_USERS, signInAs } from "./support/session";
+import { createProject } from "./support/project";
 
 // The Developer page (33_public_api.md §6, ADR-0082, Stitch 26). Seeded: Aditi
 // is org ADMIN, Ananya org MEMBER.
@@ -101,6 +102,42 @@ test("an admin creates a webhook, sees its signing secret once, and opens its de
       .getByRole("button", { name: "Delete webhook" })
       .click();
     await expect(main.getByText(url)).toHaveCount(0);
+  }
+});
+
+test("an admin redelivers a delivery as a new one (BR-16)", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  // `.invalid` never resolves, so both the event and its redelivery fail and
+  // retry — which is all this needs to show (RFC 2606).
+  const url = `https://e2e-redeliver-${Date.now().toString(36)}.invalid/eagles`;
+  const created = await page.request.post("/api/developer/webhooks", {
+    data: { url, events: ["issue.created"] },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { id: hookId } = (await created.json()) as { id: string };
+
+  try {
+    const projectId = await createProject(page, `Redeliver ${Date.now()}`);
+    const issue = await page.request.post(`/api/projects/${projectId}/issues`, {
+      data: { type: "TASK", title: "Fires a webhook", priority: "MEDIUM" },
+    });
+    expect(issue.status(), await issue.text()).toBe(201);
+
+    await page.goto("/developer");
+    const main = page.locator("#main");
+    await expect(main.getByRole("heading", { name: "Webhooks" })).toBeVisible({ timeout: 15000 });
+    await narrow(page, "Filter webhooks", url);
+    await main.getByRole("button", { name: `Deliveries for ${url}` }).click();
+    const deliveries = page.getByRole("dialog", { name: "Deliveries" });
+    const redeliver = deliveries.getByRole("button", { name: /^Redeliver / });
+    await expect(redeliver).toHaveCount(1, { timeout: 15000 });
+
+    await redeliver.first().click();
+    await expect(page.getByText("Redelivery failed. It will be retried.")).toBeVisible({ timeout: 20000 });
+    // The original stays; the new attempt joins it.
+    await expect(redeliver).toHaveCount(2);
+  } finally {
+    await page.request.delete(`/api/developer/webhooks/${hookId}`);
   }
 });
 

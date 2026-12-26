@@ -43,7 +43,8 @@ land.
   issue it names. **Only live things get a link** — names still resolve for
   deleted rows, but a link to a deleted issue (or anything in a deleted project)
   would open a 404. The actor's name filters the trail to that actor
-  (`actorId`, shown as a removable "Who:" chip).
+  (`actorId`, shown as a removable "Who:" chip), served by the
+  `(organizationId, actorId, createdAt)` index (PERF-24).
 - BR-3: Sensitive admin actions are themselves audited: organization settings
   changes (`ORG_SETTINGS_CHANGED`) and feature-flag changes
   (`FEATURE_FLAG_CHANGED`), each with before/after (ADR-0022 §2).

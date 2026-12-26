@@ -30,14 +30,20 @@ function Detail({ label, children, mono }: { label: string; children: React.Reac
 /**
  * 26f: the latest 50 deliveries, 8 a page. An expanded row shows only what is
  * stored — no request or response bodies exist to show (33_public_api §6).
+ * Each row can be sent again as a new delivery (BR-16).
  */
 export function DeliveriesDialog({
   deliveries,
   now,
+  redelivering,
+  onRedeliver,
   onClose,
 }: {
   deliveries: { webhook: WebhookDto; rows: WebhookDeliveryDto[] | null };
   now: Date | null;
+  /** The delivery being sent again, if any; every Redeliver waits for it. */
+  redelivering: string | null;
+  onRedeliver: (row: WebhookDeliveryDto) => void;
   onClose: () => void;
 }) {
   const rows = deliveries.rows ?? [];
@@ -88,6 +94,7 @@ export function DeliveriesDialog({
                   <col className="w-[80px]" />
                   <col />
                   <col className="w-[80px]" />
+                  <col className="w-[40px]" />
                   <col className="w-[36px]" />
                 </colgroup>
                 <thead>
@@ -98,6 +105,9 @@ export function DeliveriesDialog({
                     <th className="font-semibold">Attempts</th>
                     <th className="font-semibold">Error</th>
                     <th className="font-semibold">When</th>
+                    <th>
+                      <span className="sr-only">Redeliver</span>
+                    </th>
                     <th className="pr-3.5">
                       <span className="sr-only">Details</span>
                     </th>
@@ -133,6 +143,25 @@ export function DeliveriesDialog({
                             )}
                           </td>
                           <td className={MUTED}>{now ? ago(row.createdAt, now) : ""}</td>
+                          <td className="text-right">
+                            <button
+                              type="button"
+                              aria-label={`Redeliver ${row.id}`}
+                              title="Redeliver"
+                              disabled={redelivering !== null}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRedeliver(row);
+                              }}
+                              className="inline-flex size-[28px] items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
+                            >
+                              <MaterialSymbol
+                                name={redelivering === row.id ? "sync" : "replay:fill=1"}
+                                size={18}
+                                className={redelivering === row.id ? "animate-spin motion-reduce:animate-none" : undefined}
+                              />
+                            </button>
+                          </td>
                           <td className="pr-3.5 text-right">
                             <button
                               type="button"
@@ -154,7 +183,7 @@ export function DeliveriesDialog({
                         </tr>
                         {expanded && (
                           <tr className="border-b border-[#E8EAED] bg-[#F8F9FA] last:border-b-0 dark:border-border dark:bg-surface-sunken">
-                            <td colSpan={7} className="px-4 py-3">
+                            <td colSpan={8} className="px-4 py-3">
                               <dl className="grid grid-cols-4 gap-4 text-xs">
                                 {/* Matches the X-Eagles-Delivery header on the request. */}
                                 <Detail label="Delivery ID" mono>
