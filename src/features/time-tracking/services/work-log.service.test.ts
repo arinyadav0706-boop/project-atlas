@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/time-tracking/repositories/work-log.repository", () => ({
   DEFAULT_WORKLOG_PAGE_SIZE: 50,
   MAX_WORKLOG_PAGE_SIZE: 100,

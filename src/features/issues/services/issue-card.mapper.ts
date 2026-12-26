@@ -45,11 +45,12 @@ export interface IssueCardRow {
 }
 
 /**
- * `now` is required so that a whole page is judged against one moment, and so
- * that nobody can write `rows.map(toIssueCardDto)`, which would pass the row's
- * position as the clock.
+ * `today` is the organization's today (`orgClock(...).today`, ADR-0095). It is
+ * required so that a whole page is judged against one day, and so that nobody
+ * can write `rows.map(toIssueCardDto)`, which would pass the row's position as
+ * the clock.
  */
-export function toIssueCardDto(row: IssueCardRow, now: Date): IssueListItemDto {
+export function toIssueCardDto(row: IssueCardRow, today: Date): IssueListItemDto {
   const subtasks = row.subtasks ?? [];
   const checklist = row.checklistItems ?? [];
   return {
@@ -63,7 +64,7 @@ export function toIssueCardDto(row: IssueCardRow, now: Date): IssueListItemDto {
     priority: row.priority,
     storyPoints: row.storyPoints,
     dueDate: row.dueDate?.toISOString() ?? null,
-    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", now),
+    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", today),
     startDate: row.startDate ? toDayString(row.startDate) : null,
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,

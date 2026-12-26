@@ -14,6 +14,7 @@ import {
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import {
   CardHeader,
   CountPill,
@@ -72,6 +73,7 @@ export function RecurrenceManager({
   );
   const [deleting, setDeleting] = useState<RecurrenceDto | null>(null);
   const [now] = useState(() => Date.now());
+  const orgZone = useOrgTimeZone();
 
   const load = useCallback(async () => {
     setData(await apiRequest<RecurrencesDto>(`/api/projects/${projectId}/recurrences`));
@@ -145,7 +147,7 @@ export function RecurrenceManager({
                   ? `A project can have ${MAX_RECURRENCES_PER_PROJECT} schedules.`
                   : undefined
               }
-              onClick={() => setEditing({ id: null, value: blankRecurrence() })}
+              onClick={() => setEditing({ id: null, value: blankRecurrence({}, orgZone) })}
             >
               + New schedule
             </button>

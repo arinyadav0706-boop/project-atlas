@@ -1,4 +1,5 @@
 import { TimesheetRepository } from "@/features/timesheets/repositories/timesheet.repository";
+import { zoneInForce } from "@/shared/lib/org-day";
 import { loadContext, requirePeriod, requirePeriodStart } from "@/features/timesheets/services/timesheet.service";
 import { isLocked, periodFor } from "@/features/timesheets/services/timesheet-week";
 import { scopeIsEmpty, timeScope } from "@/features/timesheets/services/time-scope";
@@ -39,10 +40,10 @@ export const TimesheetTeamService = {
     if (scopeIsEmpty(scope)) throw new NotFoundError("Nothing to show.");
 
     const ctx = await loadContext(actor.organizationId);
-    const latest = ctx.policies.at(-1)!;
+    // The organization's today (ADR-0095).
     const period = query.periodStart
       ? requirePeriodStart(ctx, query.periodStart)
-      : requirePeriod(ctx, todayIn(latest.timezone));
+      : requirePeriod(ctx, todayIn(zoneInForce(ctx.policies)));
     const policy = period.policy;
     const today = todayIn(policy.timezone);
     const deadline = deadlineFor(period.end, policy);

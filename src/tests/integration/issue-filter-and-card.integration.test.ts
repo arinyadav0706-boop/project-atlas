@@ -13,8 +13,9 @@ import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 // Real Postgres. Unit tests pin what the filter asks for; these pin which rows
 // come back, and that the four places that show an issue card show the same one.
 
-// A Wednesday. The week runs Monday 14 to Sunday 20 December 2026.
-const NOW = new Date("2026-12-16T09:30:00.000Z");
+// A Wednesday, as the service resolves it (ADR-0095). The week runs Monday 14
+// to Sunday 20 December 2026.
+const TODAY = "2026-12-16";
 
 beforeEach(async () => {
   await prisma.$executeRawUnsafe('TRUNCATE "organizations" RESTART IDENTITY CASCADE');
@@ -69,7 +70,7 @@ async function seed() {
   const titles = async (filter: IssueFilter) =>
     (
       await prisma.issue.findMany({
-        where: issueFilterWhere({ projectIds: [project.id] }, filter, [], NOW),
+        where: issueFilterWhere({ projectIds: [project.id] }, { today: TODAY, ...filter }),
         select: { title: true },
         orderBy: { rank: "asc" },
       })

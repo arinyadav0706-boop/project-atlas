@@ -1,8 +1,9 @@
 import { MS_PER_DAY, addDays, startOfDay, startOfWeek, toDayString } from "@/shared/lib/day";
+import { zonedDayStart, zonedToday } from "@/shared/lib/org-day";
 
-// Home's period switch (02_home BR-18, ADR-0067 §3). Pure, UTC days, so the
-// Due card and the Issues filter it links to (`due=THIS_WEEK`) count the
-// same days.
+// Home's period switch (02_home BR-18, ADR-0067 §3). Pure, on the
+// organization's days (ADR-0095), so the Due card and the Issues filter it
+// links to (`due=THIS_WEEK`) count the same days.
 
 export const HOME_PERIODS = ["week", "sprint", "30d"] as const;
 export type HomePeriod = (typeof HOME_PERIODS)[number];
@@ -14,66 +15,72 @@ export function parsePeriod(value: unknown): HomePeriod {
 export interface PeriodWindows {
   /**
    * Open issues due in [dueFrom, dueBefore) count as due. Overdue work before
-   * the window is its own figure (12_Metrics, decided 2026-12-26).
+   * the window is its own figure (12_Metrics, decided 2026-12-26). DAYS
+   * (midnight UTC of the date), compared with due dates.
    */
   dueFrom: Date;
   dueBefore: Date;
-  /** Completed: from this UTC midnight to now, so a day filter can name it. */
+  /** Completed: [from, now]. An INSTANT — the moment the org day began. */
   completedFrom: Date;
-  /** The window Completed is compared with: [previousFrom, previousTo). */
+  /** The window Completed is compared with: [previousFrom, previousTo). Instants. */
   previousFrom: Date;
   previousTo: Date;
-  /** UTC days of the Completed window, oldest first — the sparkline's x-axis. */
+  /** Org days of the Completed window, oldest first — the sparkline's x-axis. */
   days: string[];
 }
 
 /**
- * The windows for `period` at `now`. "sprint" without a sprint falls back to
- * "week": the switch disables that option, so this only guards a hand-typed URL.
+ * The windows for `period` at `now`, on the organization's clock (ADR-0095):
+ * "this week" is the org's Monday to Sunday, and Completed counts from the
+ * moment the org's Monday began, not UTC's. "sprint" without a sprint falls
+ * back to "week": the switch disables that option, so this only guards a
+ * hand-typed URL.
  */
 export function periodWindows(
   period: HomePeriod,
   now: Date,
   sprint: { startDate: Date; endDate: Date } | null,
+  timeZone: string,
 ): PeriodWindows {
-  const today = startOfDay(now);
-  const elapsed = now.getTime() - today.getTime();
+  const today = zonedToday(timeZone, now);
+  const at = (day: Date) => zonedDayStart(day, timeZone);
   if (period === "sprint" && sprint) {
     const from = startOfDay(sprint.startDate);
-    const span = Math.max(now.getTime() - from.getTime(), 0);
+    const began = at(from);
+    const span = Math.max(now.getTime() - began.getTime(), 0);
     return {
       dueFrom: from,
       dueBefore: addDays(startOfDay(sprint.endDate), 1),
-      completedFrom: from,
+      completedFrom: began,
       // The same length of time, ending where the sprint began.
-      previousFrom: new Date(from.getTime() - span),
-      previousTo: from,
+      previousFrom: new Date(began.getTime() - span),
+      previousTo: began,
       days: dayRange(from, today),
     };
   }
   if (period === "30d") {
-    // Thirty whole UTC days ending today, the sparkline's own days.
+    // Thirty whole org days ending today, the sparkline's own days.
     const from = addDays(today, -29);
     return {
       // Today and the 30 days after it.
       dueFrom: today,
       dueBefore: addDays(today, 31),
-      completedFrom: from,
-      previousFrom: addDays(from, -30),
-      previousTo: from,
+      completedFrom: at(from),
+      previousFrom: at(addDays(from, -30)),
+      previousTo: at(from),
       days: dayRange(from, today),
     };
   }
   const monday = startOfWeek(today);
-  const lastMonday = addDays(monday, -7);
+  const elapsed = now.getTime() - at(today).getTime();
   return {
     // Monday to the end of Sunday (12_Metrics "Due this week").
     dueFrom: monday,
     dueBefore: addDays(monday, 7),
-    completedFrom: monday,
+    completedFrom: at(monday),
     // Last week, Monday up to the same weekday and time.
-    previousFrom: lastMonday,
-    previousTo: new Date(addDays(today, -7).getTime() + elapsed),
+    previousFrom: at(addDays(monday, -7)),
+    previousTo: new Date(at(addDays(today, -7)).getTime() + elapsed),
     days: dayRange(monday, today),
   };
 }

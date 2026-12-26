@@ -200,7 +200,7 @@ describe("Summary counts (BR-10)", () => {
     expect(summary.completedByDay.at(-1)).toBe(1);
   });
 
-  // 12_Metrics §11: the resolution date decides, not the audit log. Old
+  // 12_Metrics §12: the resolution date decides, not the audit log. Old
   // history is the migration's backfill (issue-resolved-at.integration).
   it("counts what the resolution date says, not moves in the audit log", async () => {
     const { org, actor, user, p1 } = await seed();

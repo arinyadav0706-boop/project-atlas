@@ -1,7 +1,9 @@
-// UTC, Monday-start week arithmetic (ADR-0035 §2).
+// Monday-start week arithmetic on calendar days (ADR-0035 §2).
 //
-// UTC throughout: a grid that shifts its column boundaries with the reader's
-// timezone would give two managers different numbers for the same team.
+// Days are midnight-UTC dates, so the arithmetic never depends on the server's
+// or the reader's zone: two managers always get the same columns. WHICH day is
+// today is the organization's (ADR-0095) — callers pass `orgToday(...)` as
+// `now`, never a raw clock, so the current week starts on the org's Monday.
 
 export const MS_PER_DAY = 86_400_000;
 

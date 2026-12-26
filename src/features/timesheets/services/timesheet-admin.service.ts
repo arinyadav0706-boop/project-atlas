@@ -1,4 +1,5 @@
 import type { Actor } from "@/shared/types/actor";
+import { zoneInForce } from "@/shared/lib/org-day";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { AdminCapability, requireCapability } from "@/features/admin/authz/capabilities";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
@@ -142,8 +143,8 @@ export const TimesheetAdminService = {
   async activities(actor: Actor): Promise<AdminActivitiesDto> {
     guard(actor);
     const ctx = await loadContext(actor.organizationId);
-    const tz = ctx.policies.at(-1)?.timezone ?? "UTC";
-    const today = todayIn(tz);
+    // The organization's today (ADR-0095).
+    const today = todayIn(zoneInForce(ctx.policies));
     const since = fromIsoDate(addDays(today, -29));
     const [categories, usage, teams] = await Promise.all([
       TimesheetAdminRepository.catalogue(actor.organizationId),

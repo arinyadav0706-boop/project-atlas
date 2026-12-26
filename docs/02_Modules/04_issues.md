@@ -238,8 +238,9 @@ and Sprint are all views over `Issue`.
     through one rule (`features/issues/lib/resolution.ts`).
   - It is non-null exactly when the status category is `DONE`.
 - BR-18 (completed between days, audit H-14): the issue filter takes
-  `completedFrom` and `completedTo`, UTC days, both included, on
-  `resolvedAt`, the same convention as `dueFrom`/`dueTo`. A resolution date
+  `completedFrom` and `completedTo`, days on the organization's clock (ADR-0095:
+  the instants from the first day's 00:00 to the last day's 24:00 in its zone),
+  both included, on `resolvedAt`, the same convention as `dueFrom`/`dueTo`. A resolution date
   implies Done, so no status is needed with it. Home's Completed card links
   here (02_home BR-10). The workspace list shows it as a "Completed …" chip,
   and More filters sets it as a range.

@@ -3,6 +3,7 @@ import { getActor } from "@/features/authentication/services/actor.service";
 import { ReportService } from "@/features/reports/services/report.service";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { sprintChip } from "@/features/reports/lib/report-kpis";
+import { orgToday } from "@/shared/lib/org-day.server";
 import { CycleTimeCard, KpiStrip } from "@/features/reports/components/report-parts";
 import { BurndownCard, StatusCard, VelocityCard } from "@/features/reports/components/report-charts";
 import { WorkFlowCard } from "@/features/reports/components/work-flow-card";
@@ -46,7 +47,7 @@ export default async function ProjectReportsPage(props: {
     burndown.series && burndown.series.scope === 0 && burndown.selectedSprintId
       ? await run<BurndownData>("burndown", { unit: "issues", sprintId: burndown.selectedSprintId })
       : undefined;
-  const chip = sprintChip(burndown);
+  const chip = sprintChip(burndown, await orgToday(actor.organizationId));
 
   // Bleed: the content lines up with the project header's inset (Stitch 16
   // starts tabs and cards on the same edge), not the layout's p-5.

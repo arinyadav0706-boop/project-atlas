@@ -3,7 +3,7 @@
 import { openIssueDrawer, replaceViewQuery } from "@/features/issues/lib/issue-drawer-url";
 import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
-import { useToday } from "@/shared/hooks/use-today";
+import { useOrgToday } from "@/shared/hooks/use-org-today";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
@@ -147,7 +147,8 @@ export function TimelineView({
 
   // One clock for the whole render. Reading `new Date()` in several places
   // could put the today-marker and a bar on different days across midnight.
-  const today = useToday();
+  // Today on the organization's clock (ADR-0095).
+  const today = useOrgToday();
 
   const spanById = useMemo(() => {
     const map = new Map<string, Span>();

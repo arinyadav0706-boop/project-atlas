@@ -2,7 +2,7 @@
 
 import { openIssueDrawer, replaceViewQuery } from "@/features/issues/lib/issue-drawer-url";
 import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
-import { useToday } from "@/shared/hooks/use-today";
+import { useOrgToday } from "@/shared/hooks/use-org-today";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
@@ -82,10 +82,10 @@ export function CalendarView({
   const [mode, setMode] = useState<Mode>(initialMode);
   // One clock for the whole render: reading `new Date()` in several places
   // could put the today-pill and an event on different days across midnight.
-  const today = useToday();
+  // Today on the organization's clock (ADR-0095).
+  const today = useOrgToday();
   // The day shown: a day the reader moved to, or null to follow today, which
-  // can change under the page (local midnight, or the server's UTC day
-  // giving way to the reader's on hydration).
+  // can change under the page (the organization's midnight).
   const [pinned, setPinned] = useState<Date | null>(() =>
     initialDate ? startOfDay(`${initialDate}T00:00:00.000Z`) : null,
   );

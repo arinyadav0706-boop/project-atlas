@@ -19,10 +19,10 @@ import {
 const DAY = 86_400_000;
 const at = (iso: string) => new Date(iso);
 
-describe("deliveryWeeks (12_Metrics §12: Monday-start UTC weeks)", () => {
+describe("deliveryWeeks (12_Metrics §13: the organization's Monday-start weeks)", () => {
   it("ends with the week containing today, oldest first, Monday to Sunday", () => {
-    // Sunday 27 Dec 2026, late in the UTC day.
-    const weeks = deliveryWeeks(at("2026-12-27T23:30:00Z"), 3);
+    // Today is Sunday 27 Dec 2026 on the organization's clock.
+    const weeks = deliveryWeeks(at("2026-12-27T00:00:00Z"), 3);
     expect(weeks).toEqual([
       { start: "2026-12-07", end: "2026-12-13", partial: false },
       { start: "2026-12-14", end: "2026-12-20", partial: false },
@@ -30,21 +30,32 @@ describe("deliveryWeeks (12_Metrics §12: Monday-start UTC weeks)", () => {
     ]);
   });
 
-  it("starts a new week on Monday 00:00 UTC", () => {
+  it("starts a new week on Monday", () => {
     expect(deliveryWeeks(at("2026-12-28T00:00:00Z"), 1)[0]).toMatchObject({ start: "2026-12-28", end: "2027-01-03" });
   });
 
   it("covers [first Monday, day after the last Sunday) as instants", () => {
-    const window = weeksWindow(deliveryWeeks(at("2026-12-23T10:00:00Z"), 2))!;
+    const window = weeksWindow(deliveryWeeks(at("2026-12-23T00:00:00Z"), 2), "UTC")!;
     expect(window.from.toISOString()).toBe("2026-12-14T00:00:00.000Z");
     expect(window.to.toISOString()).toBe("2026-12-28T00:00:00.000Z");
   });
 
   it("puts Sunday 23:59 in its week and Monday 00:00 in the next", () => {
     const weeks = deliveryWeeks(at("2026-12-23T10:00:00Z"), 2);
-    expect(weekIndexOf(at("2026-12-20T23:59:59Z"), weeks)).toBe(0);
-    expect(weekIndexOf(at("2026-12-21T00:00:00Z"), weeks)).toBe(1);
-    expect(weekIndexOf(at("2026-12-13T23:59:59Z"), weeks)).toBe(-1);
+    expect(weekIndexOf(at("2026-12-20T23:59:59Z"), weeks, "UTC")).toBe(0);
+    expect(weekIndexOf(at("2026-12-21T00:00:00Z"), weeks, "UTC")).toBe(1);
+    expect(weekIndexOf(at("2026-12-13T23:59:59Z"), weeks, "UTC")).toBe(-1);
+  });
+
+  it("reads the week's instants in the organization's zone (ADR-0095)", () => {
+    const weeks = deliveryWeeks(at("2026-12-23T00:00:00Z"), 2);
+    const window = weeksWindow(weeks, "Asia/Kolkata")!;
+    // Monday 00:00 IST is Sunday 18:30 UTC.
+    expect(window.from.toISOString()).toBe("2026-12-13T18:30:00.000Z");
+    expect(window.to.toISOString()).toBe("2026-12-27T18:30:00.000Z");
+    // Monday 21 Dec 01:00 IST belongs to that Monday's week, not the one before.
+    expect(weekIndexOf(at("2026-12-20T19:30:00Z"), weeks, "Asia/Kolkata")).toBe(1);
+    expect(weekIndexOf(at("2026-12-20T19:30:00Z"), weeks, "UTC")).toBe(0);
   });
 });
 
@@ -101,6 +112,7 @@ describe("weeklyDelivery", () => {
         { startedAt: at("2026-12-20T00:00:00Z"), resolvedAt: at("2026-12-22T00:00:00Z") }, // 2 d, week 2
       ],
       weeks,
+      "UTC",
     );
     expect(result.map((w) => [w.start, w.completed, w.sampleSize, w.medianDays])).toEqual([
       ["2026-12-14", 2, 1, 5],
@@ -109,7 +121,7 @@ describe("weeklyDelivery", () => {
   });
 
   it("leaves a week with nothing finished at zero, with no cycle figures", () => {
-    const result = weeklyDelivery([], weeks);
+    const result = weeklyDelivery([], weeks, "UTC");
     expect(result[0]).toMatchObject({ completed: 0, sampleSize: 0, medianDays: null, p85Days: null });
   });
 
@@ -117,9 +129,10 @@ describe("weeklyDelivery", () => {
     const result = weeklyDelivery(
       [{ startedAt: null, resolvedAt: at("2026-12-15T00:00:00Z") }, { startedAt: null, resolvedAt: at("2026-12-16T00:00:00Z") }],
       weeks,
+      "UTC",
     );
     expect(averageThroughput(result)).toBe(2);
-    expect(averageThroughput(weeklyDelivery([], deliveryWeeks(at("2026-12-23T10:00:00Z"), 1)))).toBeNull();
+    expect(averageThroughput(weeklyDelivery([], deliveryWeeks(at("2026-12-23T00:00:00Z"), 1), "UTC"))).toBeNull();
   });
 });
 

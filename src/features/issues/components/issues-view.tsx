@@ -32,6 +32,8 @@ import {
 } from "@/features/issues/lib/row-edit";
 import { PROJECT_ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { IssueBulkBar } from "./issue-bulk-bar";
+import { zonedToday } from "@/shared/lib/org-day";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import {
   issueListSearch,
   isNarrowed,
@@ -209,6 +211,8 @@ export function IssuesView({
     }, SEARCH_DELAY_MS);
   };
 
+  // Overdue on the organization's clock (ADR-0095), as the server computes it.
+  const timeZone = useOrgTimeZone();
   // Collapsed groups: Done-category ones start closed (BR-10) unless the page
   // was narrowed to exactly that status.
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
@@ -328,7 +332,7 @@ export function IssuesView({
         if (!ok) return;
       }
       const mine = generation.current;
-      replaceItem(item.id, () => applyRowEdit(item, edit, members, new Date()));
+      replaceItem(item.id, () => applyRowEdit(item, edit, members, zonedToday(timeZone)));
       setPending((prev) => new Set(prev).add(item.id));
       const request = rowEditRequest(item, edit);
       try {
@@ -336,7 +340,7 @@ export function IssuesView({
           method: request.method,
           body: request.body,
         });
-        if (generation.current === mine) replaceItem(item.id, (current) => mergeSaved(current, saved, new Date()));
+        if (generation.current === mine) replaceItem(item.id, (current) => mergeSaved(current, saved, zonedToday(timeZone)));
       } catch (error) {
         if (generation.current === mine) replaceItem(item.id, () => item);
         toast.error(error instanceof Error ? error.message : "Couldn't save that change.");
@@ -348,7 +352,7 @@ export function IssuesView({
         });
       }
     },
-    [members, pending, replaceItem],
+    [members, pending, replaceItem, timeZone],
   );
   const editing: RowEditing = {
     canEdit: canWrite,

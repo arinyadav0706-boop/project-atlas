@@ -5,6 +5,14 @@ import { DashboardRepository } from "@/features/dashboards/repositories/dashboar
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
 import type { Actor } from "@/shared/types/actor";
 
+// The service adds the organization's today to every filter it reads with (ADR-0095).
+const TODAY = expect.any(String);
+const ZONE = expect.any(String);
+
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/dashboards/repositories/dashboard.repository", () => ({
   DashboardRepository: {
     list: vi.fn(),
@@ -134,7 +142,7 @@ describe("a widget pointing at a saved view", () => {
     ] as never);
 
     const [data] = await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls[0]![1]).toEqual({ type: "BUG" });
+    expect(repo.countIssues.mock.calls[0]![1]).toEqual({ type: "BUG", today: TODAY, timeZone: ZONE });
     // And says so: the card's "Open" link is built from this. The widget's own
     // filter is {} here, which linked to every issue.
     expect(data).toMatchObject({ filter: { type: "BUG" } });
