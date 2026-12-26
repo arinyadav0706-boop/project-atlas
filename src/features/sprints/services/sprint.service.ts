@@ -16,6 +16,8 @@ import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import { elevate, canWriteContent, canManageProject } from "@/features/authorization/permission";
 import { assertValidEpicParent } from "@/features/issues/services/hierarchy";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { dayFromIso } from "@/shared/lib/org-day";
+import { orgClock, withOrgToday } from "@/shared/lib/org-day.server";
 import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 import type {
@@ -114,9 +116,9 @@ async function readPage(
   ]);
   const hasMore = rows.length > page.take;
   const items = hasMore ? rows.slice(0, page.take) : rows;
-  const now = new Date();
+  const today = dayFromIso(filter.today);
   return {
-    items: items.map((row) => toIssueCardDto(row, now)),
+    items: items.map((row) => toIssueCardDto(row, today)),
     nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
     total,
   };
@@ -189,6 +191,8 @@ export const SprintService = {
     take: number = SPRINT_SECTION_PAGE,
   ): Promise<SprintPanelDto> {
     const { role } = await resolve(projectId, actor);
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const dated = await withOrgToday(actor.organizationId, filter);
     const [planningRows, completedRows, backlogIssues] = await Promise.all([
       SprintRepository.listPlanning(projectId),
       SprintRepository.listCompleted(projectId),
@@ -198,7 +202,7 @@ export const SprintService = {
       Promise.all(
         planningRows.map(async (s) => ({
           sprint: await withProgress(s, role),
-          ...(await readPage(projectId, s.id, filter, { take })),
+          ...(await readPage(projectId, s.id, dated, { take })),
         })),
       ),
       Promise.all(completedRows.map((s) => withProgress(s, role))),
@@ -223,7 +227,10 @@ export const SprintService = {
   ): Promise<SprintIssuePageDto> {
     const { sprint } = await loadSprint(sprintId, actor);
     const take = Math.min(Math.max(page.take ?? SPRINT_SECTION_PAGE, 1), MAX_SPRINT_PAGE);
-    return readPage(sprint.projectId, sprint.id, filter, { cursor: page.cursor, take });
+    return readPage(sprint.projectId, sprint.id, await withOrgToday(actor.organizationId, filter), {
+      cursor: page.cursor,
+      take,
+    });
   },
 
   // BR-4 + safeguard: only a LEAD may delete a sprint, and an ACTIVE sprint
@@ -531,6 +538,6 @@ export const SprintService = {
 
     // The drag only needs the repositioned card back (esp. the fresh `version`
     // for the next drag) — the same list-level shape the reorder endpoint uses.
-    return toIssueCardDto(row, new Date());
+    return toIssueCardDto(row, (await orgClock(actor.organizationId)).today);
   },
 };

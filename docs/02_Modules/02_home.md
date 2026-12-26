@@ -205,7 +205,8 @@ never by adding a box.
 - **BR-16 (Upcoming):** today and the next 14 days, in date order, capped at
   6: due dates of my open issues, plus start dates of PLANNED sprints and end
   dates of ACTIVE sprints in my member projects. The window starts at the
-  start of today (UTC), so work due today is listed (audit H-10). A due date
+  start of today on the organization's clock (ADR-0095), so work due today is
+  listed (audit H-10). A due date
   opens the issue, a sprint start the project's Backlog (where it is planned),
   a sprint end its Board (where it is run, H-11). No meetings (BR-12).
 - **BR-17 (Workload by status, v4.0):** my **open** issues (BR-10's scope)
@@ -223,7 +224,10 @@ never by adding a box.
   through the back door. People who can open the Workload page get a link to
   it.
 - **BR-18 (Period switch):** `period=week|sprint|30d` in the URL, default
-  `week`; days are UTC days (12_Metrics). It sets:
+  `week`; days and weeks are the organization's (12_Metrics rule 8,
+  ADR-0095): in India the new week starts at 00:00 IST on Monday, and
+  Completed counts from that instant. The header's date and greeting use the
+  same zone. It sets:
   - *Due*: due this Monday–Sunday (12_Metrics "Due this week") / from my
     sprint's start to its end / from today to 30 days ahead. Overdue is shown
     beside it, never inside it.
@@ -266,7 +270,8 @@ never by adding a box.
   existing submit endpoint, with the week's version). Left out when the
   organization has no timesheet policy. Expected is the timesheet's own
   figure (37 BR-16: frozen at submit), read as "of 40h this week · 24h to
-  date" (to date hidden when equal). "Today" is the policy time zone's today,
+  date" (to date hidden when equal). "Today" is the policy time zone's today (the organization's today
+  everywhere since ADR-0095),
   and day bars scale to the organization's working day (2026-12-26, audit
   A-6/A-7).
 - **BR-21 (More attention sources):** *blocked* (an open `BLOCKS` link onto

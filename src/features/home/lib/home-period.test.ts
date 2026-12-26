@@ -15,8 +15,9 @@ describe("parsePeriod", () => {
 });
 
 describe("periodWindows (02_home BR-18)", () => {
+  // Pre-ADR-0095 behaviour, which an organization without a policy keeps.
   it("week: due to the end of Sunday, completed since Monday against last week to the same moment", () => {
-    const w = periodWindows("week", NOW, null);
+    const w = periodWindows("week", NOW, null, "UTC");
     // Monday to Sunday only: overdue work from earlier weeks is not "due this week".
     expect(iso(w.dueFrom)).toBe("2026-12-14T00:00:00.000Z");
     expect(iso(w.dueBefore)).toBe("2026-12-21T00:00:00.000Z");
@@ -27,13 +28,13 @@ describe("periodWindows (02_home BR-18)", () => {
   });
 
   it("week on a Monday has one day and a Sunday is still this week", () => {
-    expect(periodWindows("week", new Date("2026-12-14T08:00:00Z"), null).days).toEqual(["2026-12-14"]);
-    expect(iso(periodWindows("week", new Date("2026-12-20T23:00:00Z"), null).dueBefore)).toBe("2026-12-21T00:00:00.000Z");
+    expect(periodWindows("week", new Date("2026-12-14T08:00:00Z"), null, "UTC").days).toEqual(["2026-12-14"]);
+    expect(iso(periodWindows("week", new Date("2026-12-20T23:00:00Z"), null, "UTC").dueBefore)).toBe("2026-12-21T00:00:00.000Z");
   });
 
   it("sprint: due by the end of its last day, completed since it began, against the same span before", () => {
     const sprint = { startDate: new Date("2026-12-10T00:00:00Z"), endDate: new Date("2026-12-23T00:00:00Z") };
-    const w = periodWindows("sprint", NOW, sprint);
+    const w = periodWindows("sprint", NOW, sprint, "UTC");
     expect(iso(w.dueFrom)).toBe("2026-12-10T00:00:00.000Z");
     expect(iso(w.dueBefore)).toBe("2026-12-24T00:00:00.000Z");
     expect(iso(w.completedFrom)).toBe("2026-12-10T00:00:00.000Z");
@@ -43,15 +44,53 @@ describe("periodWindows (02_home BR-18)", () => {
   });
 
   it("sprint without a sprint behaves as week", () => {
-    expect(periodWindows("sprint", NOW, null)).toEqual(periodWindows("week", NOW, null));
+    expect(periodWindows("sprint", NOW, null, "UTC")).toEqual(periodWindows("week", NOW, null, "UTC"));
   });
 
   it("30 days: thirty days of sparkline, due in the next 30 days", () => {
-    const w = periodWindows("30d", NOW, null);
+    const w = periodWindows("30d", NOW, null, "UTC");
     expect(w.days).toHaveLength(30);
     expect(w.days.at(-1)).toBe("2026-12-16");
     expect(iso(w.dueFrom)).toBe("2026-12-16T00:00:00.000Z");
     expect(iso(w.dueBefore)).toBe("2027-01-16T00:00:00.000Z");
     expect(w.previousTo).toEqual(w.completedFrom);
+  });
+});
+
+// ADR-0095: an organization on IST. Monday 28 Dec 00:30 IST is Sunday 27 Dec
+// 19:00 UTC; Tuesday 29 Dec 01:30 IST is Monday 28 Dec 20:00 UTC.
+describe("periodWindows on the organization's clock", () => {
+  const IST = "Asia/Kolkata";
+
+  it("is already the new week just after the org's Monday midnight, while UTC is still on Sunday", () => {
+    const w = periodWindows("week", new Date("2026-12-27T19:00:00.000Z"), null, IST);
+    expect(iso(w.dueFrom)).toBe("2026-12-28T00:00:00.000Z");
+    expect(iso(w.dueBefore)).toBe("2027-01-04T00:00:00.000Z");
+    // Completed counts from the instant the org's Monday began.
+    expect(iso(w.completedFrom)).toBe("2026-12-27T18:30:00.000Z");
+    expect(iso(w.previousFrom)).toBe("2026-12-20T18:30:00.000Z");
+    // Last Monday, half an hour in.
+    expect(iso(w.previousTo)).toBe("2026-12-20T19:00:00.000Z");
+    expect(w.days).toEqual(["2026-12-28"]);
+  });
+
+  it("counts Tuesday 01:30 IST as Tuesday", () => {
+    const w = periodWindows("week", new Date("2026-12-28T20:00:00.000Z"), null, IST);
+    expect(w.days).toEqual(["2026-12-28", "2026-12-29"]);
+    expect(iso(w.dueFrom)).toBe("2026-12-28T00:00:00.000Z");
+  });
+
+  it("starts a sprint's Completed window when its first day began on the org's clock", () => {
+    const sprint = { startDate: new Date("2026-12-28T00:00:00Z"), endDate: new Date("2027-01-08T00:00:00Z") };
+    const w = periodWindows("sprint", new Date("2026-12-28T20:00:00.000Z"), sprint, IST);
+    expect(iso(w.dueFrom)).toBe("2026-12-28T00:00:00.000Z");
+    expect(iso(w.completedFrom)).toBe("2026-12-27T18:30:00.000Z");
+    expect(w.days).toEqual(["2026-12-28", "2026-12-29"]);
+  });
+
+  it("30 days ends on the org's today", () => {
+    const w = periodWindows("30d", new Date("2026-12-28T20:00:00.000Z"), null, IST);
+    expect(w.days.at(-1)).toBe("2026-12-29");
+    expect(iso(w.dueFrom)).toBe("2026-12-29T00:00:00.000Z");
   });
 });

@@ -5,6 +5,10 @@ import { SavedViewRepository } from "@/features/saved-views/repositories/saved-v
 import { COUNT_CAP } from "@/features/saved-views/types/saved-view.types";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig) => {
   const actual = await orig<typeof import("@/features/saved-views/repositories/saved-view.repository")>();
   return {

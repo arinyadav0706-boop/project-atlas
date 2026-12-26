@@ -39,11 +39,11 @@ import {
   createWorkLogSchema,
   updateWorkLogSchema,
   WORK_LOG_NOTE_MAX,
+  FUTURE_WORK_DATE_MESSAGE,
+  isFutureWorkDate,
 } from "@/features/time-tracking/validation/work-log.schemas";
+import { useOrgTodayIso } from "@/shared/hooks/use-org-today";
 import type { WorkLogDto } from "@/features/time-tracking/types/time-tracking.types";
-
-// UTC, because the server's "not in the future" check compares UTC dates.
-const today = () => new Date().toISOString().slice(0, 10);
 
 const PAGE_SIZES = [5, 10, 25] as const;
 
@@ -221,7 +221,9 @@ function LogForm({
   // Stitch 10c's one field, "1h 30m". It is read into minutes here, so the
   // schema and the API see exactly what the two number fields used to send.
   const [duration, setDuration] = useState(editing ? formatDuration(editing.minutes) : "");
-  const [date, setDate] = useState(editing?.workDate ?? today());
+  // The organization's today, as the server checks it (ADR-0095).
+  const today = useOrgTodayIso();
+  const [date, setDate] = useState(editing?.workDate ?? today);
   const [note, setNote] = useState(editing?.note ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
@@ -229,7 +231,7 @@ function LogForm({
 
   function reset() {
     setDuration("");
-    setDate(today());
+    setDate(today);
     setNote("");
     setErrors({});
   }
@@ -249,6 +251,10 @@ function LogForm({
     const parsed = editing
       ? updateWorkLogSchema.safeParse({ ...fields, expectedVersion: editing.version })
       : createWorkLogSchema.safeParse(fields);
+    if (parsed.success && isFutureWorkDate(date, today) && date !== editing?.workDate) {
+      setErrors({ workDate: FUTURE_WORK_DATE_MESSAGE });
+      return;
+    }
     if (!parsed.success) {
       const next: FieldErrors = {};
       for (const issue of parsed.error.issues) {
@@ -339,7 +345,7 @@ function LogForm({
               id={`${id}-date`}
               type="date"
               value={date}
-              max={today()}
+              max={today}
               onChange={(e) => setDate(e.target.value)}
               aria-invalid={Boolean(errors.workDate) || undefined}
               aria-describedby={`${id}-date-help`}

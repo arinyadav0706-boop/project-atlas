@@ -32,6 +32,7 @@ import type {
   StatusBreakdownData,
   VelocityData,
 } from "@/features/reports/types/report.types";
+import { useOrgTodayIso } from "@/shared/hooks/use-org-today";
 import { averageVelocity, overdueText, sprintProgress, sprintRange, weekdayDate } from "@/features/reports/lib/report-kpis";
 import { CardMenu, ReportEmpty, ReportPanel } from "./report-parts";
 
@@ -141,7 +142,8 @@ export function BurndownCard({
 
   // Memoised: a fresh `[]` on every render would rebuild the canvas each time.
   const points = useMemo(() => data.series?.points ?? [], [data.series]);
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  // Today on the organization's clock (ADR-0095), as the replay counts days.
+  const today = useOrgTodayIso();
   const buildOption = useCallback(
     (theme: ChartTheme) => burndownLineOption(points, data.unit, theme, today),
     [points, data.unit, today],
@@ -153,7 +155,7 @@ export function BurndownCard({
   const basis = !data.sprintName
     ? null
     : data.series
-      ? [data.sprintName, range, overdueText(data), `${amount(data.series.scope, data.unit)} in the sprint now`]
+      ? [data.sprintName, range, overdueText(data, new Date(`${today}T00:00:00.000Z`)), `${amount(data.series.scope, data.unit)} in the sprint now`]
           .filter(Boolean)
           .join(" · ")
       : [data.sprintName, data.sprintStatus === "PLANNED" ? "planned" : range, amount(data.issueCount, "issues")]

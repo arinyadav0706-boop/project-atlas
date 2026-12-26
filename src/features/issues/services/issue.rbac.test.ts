@@ -7,6 +7,10 @@ import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 // module is considered done." Repository + sibling services are mocked; this
 // asserts the service layer's allow/deny decision for every (role × action).
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/workflow/services/workflow.service", () => ({
   WorkflowService: {
     requireStatus: vi.fn(async (_p: string, id: string) => STATUS_BY_ID[id]!),

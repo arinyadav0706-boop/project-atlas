@@ -3,6 +3,7 @@ import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { addDays, startOfDay, startOfWeek } from "@/shared/lib/day";
+import { dayFromIso } from "@/shared/lib/org-day";
 import { customFieldWhere } from "@/features/custom-fields/repositories/field-predicate.repository";
 
 // The single translation from `IssueFilter` to a Prisma `where` (ADR-0008).
@@ -35,8 +36,6 @@ export function issueFilterWhere(
    * filter: `filter.customFields` is untrusted and carries no type.
    */
   resolvedCustomFields: ResolvedPredicate[] = [],
-  /** What "overdue" and "this week" are measured from. */
-  now: Date = new Date(),
 ): Prisma.IssueWhereInput {
   const clauses = [
     // Each predicate is its OWN clause. Merging them would ask for one value
@@ -44,7 +43,7 @@ export function issueFilterWhere(
     ...customFieldWhere(resolvedCustomFields),
     // Clauses of their own as well: each can hold an OR, and an object has room
     // for one.
-    ...dueWhere(filter, now),
+    ...dueWhere(filter),
     ...searchWhere(filter.search),
   ];
   return {
@@ -125,8 +124,9 @@ export function issueFilterWhere(
 }
 
 /** 22_saved_views BR-13. The words are defined in 12_Metrics. */
-function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
-  const today = startOfDay(now);
+function dueWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
+  // The organization's today when the service resolved it (ADR-0095).
+  const today = dayFromIso(filter.today);
   switch (filter.due) {
     case "NONE":
       return [{ dueDate: null }];

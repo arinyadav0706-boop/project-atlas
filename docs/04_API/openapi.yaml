@@ -2674,7 +2674,7 @@ paths:
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
         - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
-        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
+        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request on the organization's clock (the timesheet policy's time zone, UTC when none; ADR-0095), so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
@@ -5868,7 +5868,7 @@ components:
             name: { type: string }
             avatarUrl: { type: string, nullable: true }
         dueDate: { type: string, format: date-time, nullable: true }
-        dueOverdue: { type: boolean, description: "Open, and due before today. Due today is not overdue." }
+        dueOverdue: { type: boolean, description: "Open, and due before today on the organization's clock (ADR-0095). Due today is not overdue." }
         epicId: { type: string, nullable: true }
         epicKey: { type: string, description: Present when the issue has an epic. }
         epicTitle: { type: string, description: Present when the issue has an epic. }

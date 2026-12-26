@@ -1,5 +1,6 @@
 import { ProjectService } from "@/features/projects/services/project.service";
 import { NotFoundError } from "@/shared/lib/errors";
+import { orgToday } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import type { ReportMetaDto, ReportResultDto, SprintReplay } from "@/features/reports/types/report.types";
 import { REPORTS, REPORTS_BY_ID, reportMeta } from "@/features/reports/services/report.registry";
@@ -31,7 +32,7 @@ export const ReportService = {
     await requireProject(actor, projectId);
     const definition = REPORTS_BY_ID[reportId];
     if (!definition) throw new NotFoundError("Report not found.");
-    return definition.compute(projectId, params);
+    return definition.compute(projectId, params, { today: await orgToday(actor.organizationId) });
   },
 
   /**
@@ -39,7 +40,7 @@ export const ReportService = {
    * Home's burn-up and its breakdowns (02_home BR-19, BR-23). Null for a
    * sprint outside the caller's org or without both dates.
    */
-  async sprintReplay(actor: Actor, sprintId: string, now: Date = new Date()): Promise<SprintReplay | null> {
+  async sprintReplay(actor: Actor, sprintId: string, now?: Date): Promise<SprintReplay | null> {
     const sprint = await ReportRepository.sprintForReplay(sprintId);
     if (!sprint || sprint.project.organizationId !== actor.organizationId) return null;
     if (!sprint.startDate || !sprint.endDate) return null;
@@ -54,7 +55,9 @@ export const ReportService = {
     // Reports' own fallback: points, unless nothing carries any (NO_SIZE).
     const unit = cohort.some((i) => i.storyPoints !== null) || cohort.length === 0 ? "points" : "issues";
     const dates = { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" };
-    const series = buildBurndown(cohort, transitions, dates, unit, now);
+    // Cut at the organization's today (ADR-0095); days are still sampled at
+    // their UTC end — TZ-3.
+    const series = buildBurndown(cohort, transitions, dates, unit, now ?? (await orgToday(actor.organizationId)));
     const drawn = drawnPoints(series.points);
     const lastDay = drawn.at(-1)?.day;
     const done = lastDay ? doneAt(cohort, transitions, lastDay) : new Set<string>();

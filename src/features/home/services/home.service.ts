@@ -10,10 +10,12 @@ import { TimesheetApprovalService } from "@/features/timesheets/services/timeshe
 import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
 import { HOME_PANELS, type HomePanelId } from "@/features/home/lib/home-layout";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
-import { addDays, daysBetween, startOfDay, startOfWeek, toDayString } from "@/shared/lib/day";
+import { addDays, daysBetween } from "@/shared/lib/day";
 import { plainPreview } from "@/features/comments/lib/mentions";
 import { relativeTime } from "@/shared/lib/relative-time";
 import { isOverdue } from "@/shared/lib/day";
+import { zonedDayString } from "@/shared/lib/org-day";
+import { orgClock } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import type {
   ActivityItemDto,
@@ -130,7 +132,8 @@ const teamAccess = cache(async (actor: Actor) => {
 
 type IssueCardRow = Awaited<ReturnType<typeof HomeRepository.myWork>>[number];
 
-function toCard(row: IssueCardRow, now = Date.now()): IssueListItemDto {
+/** `today`: the organization's (ADR-0095). */
+function toCard(row: IssueCardRow, today: Date): IssueListItemDto {
   return {
     id: row.id,
     projectId: row.projectId,
@@ -141,7 +144,7 @@ function toCard(row: IssueCardRow, now = Date.now()): IssueListItemDto {
     priority: row.priority,
     storyPoints: row.storyPoints,
     dueDate: row.dueDate ? row.dueDate.toISOString() : null,
-    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", new Date(now)),
+    dueOverdue: isOverdue(row.dueDate, row.status === "DONE", today),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     assignee: row.assignee,
@@ -214,7 +217,8 @@ export const HomeService = {
   // BR-13: the My Work panel for one tab, with its real size (BR-8).
   async workTab(actor: Actor, projectIds: string[], tab: HomeWorkTab): Promise<HomeWorkList> {
     if (projectIds.length === 0) return { ...empty<IssueListItemDto>(), total: 0, dueThisWeek: 0 };
-    const monday = startOfWeek(startOfDay(new Date()));
+    // The organization's week (ADR-0095).
+    const monday = (await orgClock(actor.organizationId)).weekStart;
     const [list, counts] = await Promise.all([
       this.workTabList(actor, projectIds, tab),
       HomeRepository.workTabCounts(projectIds, actor.userId, tab, monday, addDays(monday, 7)),
@@ -233,24 +237,24 @@ export const HomeService = {
   async workTabList(actor: Actor, projectIds: string[], tab: HomeWorkTab): Promise<HomeList<IssueListItemDto>> {
     // limit + 1: the extra row never reaches the reader, it only answers "is
     // the list cut". Costs nothing.
+    const { today } = await orgClock(actor.organizationId);
     if (tab === "assigned") {
       const rows = await HomeRepository.myWork(projectIds, actor.userId, MY_WORK_LIMIT + 1);
-      return capped(rows.map((r) => toCard(r)), MY_WORK_LIMIT);
+      return capped(rows.map((r) => toCard(r, today)), MY_WORK_LIMIT);
     }
     if (tab === "reported") {
       const rows = await HomeRepository.myReported(projectIds, actor.userId, MY_WORK_LIMIT + 1);
-      return capped(rows.map((r) => toCard(r)), MY_WORK_LIMIT);
+      return capped(rows.map((r) => toCard(r, today)), MY_WORK_LIMIT);
     }
     // Mentioned: issue ids by latest mention, then those issues in that order.
     const ordered = await HomeRepository.mentionedIssueIds(projectIds, actor.userId, MY_WORK_LIMIT + 1);
     if (ordered.length === 0) return empty();
     const rows = await HomeRepository.issuesByIds(ordered, projectIds);
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const now = Date.now();
     const cards = ordered
       .map((id) => byId.get(id))
       .filter((r): r is IssueCardRow => r !== undefined)
-      .map((r) => toCard(r, now));
+      .map((r) => toCard(r, today));
     return capped(cards, MY_WORK_LIMIT);
   },
 
@@ -350,7 +354,8 @@ export const HomeService = {
   async upcoming(actor: Actor, projectIds: string[]): Promise<UpcomingItemDto[]> {
     if (projectIds.length === 0) return [];
     // From the start of today: work due today is the most upcoming of all (H-10).
-    const from = startOfDay(new Date());
+    // The organization's today (ADR-0095).
+    const from = (await orgClock(actor.organizationId)).today;
     const to = addDays(from, UPCOMING_WINDOW_DAYS + 1);
     const [due, sprints] = await Promise.all([
       HomeRepository.upcomingDue(projectIds, actor.userId, from, to, UPCOMING_LIMIT),
@@ -430,10 +435,11 @@ export const HomeService = {
     sprint: HomeSprintRef | null = null,
   ): Promise<HomeSummaryDto> {
     if (projectIds.length === 0) return NO_SUMMARY;
-    const now = new Date();
-    const w = periodWindows(period, now, sprint);
+    const clock = await orgClock(actor.organizationId);
+    const { now, timeZone } = clock;
+    const w = periodWindows(period, now, sprint, timeZone);
     const [counts, events] = await Promise.all([
-      HomeRepository.summaryCounts(projectIds, actor.userId, w.dueFrom, w.dueBefore, startOfDay(now)),
+      HomeRepository.summaryCounts(projectIds, actor.userId, w.dueFrom, w.dueBefore, clock.today),
       HomeRepository.completions(projectIds, actor.userId, w.previousFrom),
     ]);
     // Distinct issues: a reopened-and-redone issue is one completion per window.
@@ -444,7 +450,7 @@ export const HomeService = {
       completed: distinct((at) => at >= w.completedFrom && at <= now),
       completedBefore: distinct((at) => at >= w.previousFrom && at < w.previousTo),
       completedByDay: w.days.map((day) =>
-        distinct((at) => at >= w.completedFrom && toDayString(at) === day),
+        distinct((at) => at >= w.completedFrom && zonedDayString(timeZone, at) === day),
       ),
     };
   },
@@ -454,7 +460,7 @@ export const HomeService = {
     if (!sprint) return null;
     const replay = await replayOf(actor, sprint.id);
     if (!replay) return null;
-    const today = toDayString(new Date());
+    const today = (await orgClock(actor.organizationId)).todayIso;
     // Past the planned end the replay runs on to today (12_Metrics §6), so
     // today is always in the points once the sprint has started.
     const days = replay.points.length;

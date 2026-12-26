@@ -23,7 +23,13 @@ report reads this data. Inspired by Jira (Tempo) + ClickUp. Self-contained
   a member must not be able to inflate their own budget.
 - **BR-2** A work log is `{minutes, workDate, note?}` by one user. Minutes is a
   positive integer ≤ 1440 (a single log ≤ 24h). `workDate` may not be in the
-  future.
+  future, which means after **the organization's today**: the timesheet
+  policy's time zone, the same day My timesheet calls today (ADR-0095). In
+  India at 01:30 IST, today's date is accepted even though the UTC date is
+  still yesterday. The service checks this (`isFutureWorkDate`), because a
+  static schema can't know the organization's today; the form checks the
+  same rule against `useOrgTodayIso()`. An edit that keeps the date isn't
+  re-checked.
 - **BR-2a [ADR-0059]** A log points to **exactly one** of an issue or an
   activity (database CHECK). Logs written here are always issue logs; activity
   logs are written only from the timesheet (module 37).
@@ -78,7 +84,7 @@ A **Time Tracking** panel on the issue detail page:
   **Minutes** fields, so the bare-number question (ADR-0059 Q10) never applied
   here; the free-text parser now reads a bare number as hours for the
   timesheet grid only.
-- "Log time" form: duration, date (default today, not future), optional note.
+- "Log time" form: duration, date (default the organization's today, not after it), optional note.
 - Log list: person (avatar+name), date, duration, note; edit (author) / delete
   (author or LEAD) affordances. VIEWER sees read-only.
 
@@ -92,7 +98,7 @@ A **Time Tracking** panel on the issue detail page:
 
 ## Validation
 - `minutes`: int, 1…1440. `note`: ≤ 1000, trimmed, optional. `workDate`: date,
-  not future. `estimateMinutes`: int 0…100000, nullable. `expectedVersion`: int
+  not after the organization's today (checked in the service, ADR-0095). `estimateMinutes`: int 0…100000, nullable. `expectedVersion`: int
   ≥ 0 (edit).
 
 ## Future Scope

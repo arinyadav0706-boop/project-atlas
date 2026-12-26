@@ -8,6 +8,7 @@ import { parsePeriod, type HomePeriod } from "@/features/home/lib/home-period";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { CARD } from "@/features/home/components/home-panel";
 import { HomeHeader } from "@/features/home/components/home-header";
+import { orgTimeZone } from "@/shared/lib/org-day.server";
 import { SummarySection } from "@/features/home/components/sections/summary-section";
 import { BurnUpSection } from "@/features/home/components/sections/burn-up-section";
 import { MyWeekSection } from "@/features/home/components/sections/my-week-section";
@@ -81,6 +82,7 @@ export default async function HomePage({
         name={firstName}
         period={period}
         sprint={sprint}
+        timeZone={await orgTimeZone(actor.organizationId)}
         customize={<CustomizeHome layout={layout} available={available} />}
       />
       {nothing ? (

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/workflow/services/workflow.service", () => ({
   WorkflowService: {
     requireStatus: vi.fn(async (_p: string, id: string) => STATUS_BY_ID[id]!),

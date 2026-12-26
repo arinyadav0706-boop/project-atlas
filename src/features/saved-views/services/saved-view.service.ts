@@ -1,6 +1,8 @@
 import type { Actor } from "@/shared/types/actor";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
 import { isOverdue } from "@/shared/lib/day";
+import { dayFromIso } from "@/shared/lib/org-day";
+import { orgClock, withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
   DEFAULT_PAGE_SIZE,
@@ -93,6 +95,7 @@ function toIssueDto(
     parent?: { key: string } | null;
     _count?: { linksIn: number };
   },
+  /** The organization's today (ADR-0095). */
   now: Date,
 ): CrossProjectIssueDto {
   return {
@@ -126,10 +129,12 @@ export const SavedViewService = {
   /** The cross-project issue list (BR-1, BR-9, BR-12). */
   async queryIssues(
     actor: Actor,
-    filter: IssueFilter,
+    applied: IssueFilter,
     sort: SavedViewSortDto = DEFAULT_SORT,
     page: { cursor?: string; take?: number } = {},
   ): Promise<IssueQueryResultDto> {
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
     const projectIds = await resolveProjectScope(actor, filter);
     const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
 
@@ -163,8 +168,8 @@ export const SavedViewService = {
 
     // The repository fetched take+1 purely to answer "is there more".
     const hasMore = rows.length > take;
-    const now = new Date();
-    const items = (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, now));
+    const today = dayFromIso(filter.today);
+    const items = (hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today));
     // The count query took cap+1, so anything above the cap means "more than
     // this" and the exact figure is deliberately unknown.
     const totalCountCapped = counted > COUNT_CAP;
@@ -190,8 +195,10 @@ export const SavedViewService = {
   ): Promise<{ count: number; capped: boolean }[]> {
     if (filters.length === 0) return [];
     const all = await resolveProjectScope(actor, {});
+    const clock = await orgClock(actor.organizationId);
     return Promise.all(
-      filters.map(async (filter) => {
+      filters.map(async (stored) => {
+        const filter: IssueFilter = { ...stored, today: clock.todayIso };
         const requested = filter.projectIds?.length ? new Set(filter.projectIds) : null;
         const projectIds = requested ? all.filter((id) => requested.has(id)) : all;
         if (projectIds.length === 0) return { count: 0, capped: false };

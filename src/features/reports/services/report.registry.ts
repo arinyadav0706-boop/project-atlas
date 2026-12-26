@@ -21,7 +21,8 @@ export interface ReportDefinition {
   category: ReportCategory;
   chartType: ReportChartType;
   // `projectId` is already authorized by the service; params come from the query.
-  compute(projectId: string, params: Record<string, string>): Promise<ReportResultDto>;
+  // `today` is the organization's (ADR-0095), resolved by the service.
+  compute(projectId: string, params: Record<string, string>, clock: { today: Date }): Promise<ReportResultDto>;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -150,7 +151,7 @@ const burndown: ReportDefinition = {
   description: "Remaining work per day across a sprint, against an ideal line.",
   category: "delivery",
   chartType: "line",
-  async compute(projectId, params) {
+  async compute(projectId, params, clock) {
     const unit: BurndownUnit = BURNDOWN_UNITS.includes(params.unit as BurndownUnit)
       ? (params.unit as BurndownUnit)
       : "points";
@@ -228,7 +229,9 @@ const burndown: ReportDefinition = {
       })),
       { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" },
       unit,
-      new Date(),
+      // Cut at the organization's today (ADR-0095). Each day is still sampled
+      // at its UTC end — TZ-3.
+      clock.today,
     );
 
     if (drawnPoints(series.points).length === 0) {

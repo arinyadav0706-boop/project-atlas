@@ -10,6 +10,7 @@ import {
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 // One card shape + mapper for every list surface (ADR-0018/0026).
 import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
+import { orgClock } from "@/shared/lib/org-day.server";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { rankBetween } from "@/shared/lib/rank";
 import { RecentItemService } from "@/features/home/services/recent-item.service";
@@ -255,7 +256,7 @@ async function toDetailDto(
       }
     : null;
   return {
-    ...toIssueCardDto(row, new Date()),
+    ...toIssueCardDto(row, (await orgClock(actor.organizationId)).today),
     description: row.description,
     reporter: row.reporter,
     epicId: row.epicId,
@@ -370,11 +371,14 @@ export const IssueService = {
   ): Promise<IssueListPageDto> {
     await resolve(projectId, actor); // existence check + (implicit) visibility
     const { statusId, sort, cursor, take } = options;
+    const clock = await orgClock(actor.organizationId);
     const filter: IssueFilter = {
       ...options.filter,
       ...(options.status ? { status: options.status } : {}),
       ...(options.assigneeId ? { assigneeId: options.assigneeId } : {}),
       ...(options.type ? { type: options.type } : {}),
+      // "Overdue" and "this week" on the organization's clock (ADR-0095).
+      today: clock.todayIso,
     };
     const pageSize = pageSizeOf(take);
     const predicates = await predicatesOf(actor, filter);
@@ -396,9 +400,8 @@ export const IssueService = {
     const items = hasMore ? rows.slice(0, pageSize) : rows;
     const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
 
-    const now = new Date();
     return {
-      items: items.map((row) => toIssueCardDto(row, now)),
+      items: items.map((row) => toIssueCardDto(row, clock.today)),
       nextCursor,
       ...tally(grouped),
     };
@@ -423,7 +426,8 @@ export const IssueService = {
     } = {},
   ): Promise<IssueGroupsDto> {
     await resolve(projectId, actor);
-    const filter = options.filter ?? {};
+    const clock = await orgClock(actor.organizationId);
+    const filter: IssueFilter = { ...options.filter, today: clock.todayIso };
     const pageSize = pageSizeOf(options.take);
     const predicates = await predicatesOf(actor, filter);
     const [statuses, grouped] = await Promise.all([
@@ -436,7 +440,6 @@ export const IssueService = {
     const shown = options.statusId
       ? statuses.filter((s) => s.id === options.statusId)
       : statuses;
-    const now = new Date();
     const groups = await Promise.all(
       shown.map(async (status) => {
         const total = statusCounts[status.id] ?? 0;
@@ -455,7 +458,7 @@ export const IssueService = {
         return {
           statusId: status.id,
           total,
-          items: items.map((row) => toIssueCardDto(row, now)),
+          items: items.map((row) => toIssueCardDto(row, clock.today)),
           nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
         };
       }),
@@ -477,7 +480,8 @@ export const IssueService = {
     options: { filter: IssueFilter; statusId?: string; sort: ProjectIssueSortDto; group: "status" | "none" },
   ): Promise<IssueNeighboursDto> {
     await resolve(projectId, actor);
-    const { filter, sort } = options;
+    const { sort } = options;
+    const filter: IssueFilter = { ...options.filter, today: (await orgClock(actor.organizationId)).todayIso };
     const predicates = await predicatesOf(actor, filter);
     const [issue, grouped, statuses] = await Promise.all([
       IssueRepository.findStatusId(issueId),

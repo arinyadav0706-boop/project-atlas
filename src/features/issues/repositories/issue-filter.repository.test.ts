@@ -54,9 +54,10 @@ describe("hasEstimate", () => {
   });
 });
 
-// A Wednesday. The week runs Monday 14 to Sunday 20 December 2026.
-const NOW = new Date("2026-12-16T09:30:00.000Z");
-const where = (filter: IssueFilter) => issueFilterWhere(scope, filter, [], NOW).AND;
+// A Wednesday, as the service resolves it (ADR-0095). The week runs Monday 14
+// to Sunday 20 December 2026.
+const TODAY = "2026-12-16";
+const where = (filter: IssueFilter) => issueFilterWhere(scope, { today: TODAY, ...filter }).AND;
 
 describe("due dates (22_saved_views BR-13)", () => {
   it("counts days, so work due today is not overdue", () => {
@@ -90,9 +91,30 @@ describe("due dates (22_saved_views BR-13)", () => {
   });
 
   it("does not overwrite the status filter", () => {
-    const both = issueFilterWhere(scope, { due: "OVERDUE", status: "IN_REVIEW" }, [], NOW);
+    const both = issueFilterWhere(scope, { due: "OVERDUE", status: "IN_REVIEW", today: TODAY });
     expect(both.status).toBe("IN_REVIEW");
     expect(both.AND).toHaveLength(1);
+  });
+});
+
+// ADR-0095: the service passes the organization's today. Monday 28 Dec 00:30
+// IST is still Sunday 27 Dec in UTC; the week is the IST one.
+describe("due dates on the organization's clock", () => {
+  it("starts this week on the org's Monday while UTC is still on Sunday", () => {
+    expect(where({ due: "THIS_WEEK", today: "2026-12-28" })).toEqual([
+      { dueDate: { gte: new Date("2026-12-28T00:00:00.000Z"), lt: new Date("2027-01-04T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("calls work due on the org's yesterday overdue, and the org's today not", () => {
+    expect(where({ due: "OVERDUE", today: "2026-12-29" })).toEqual([
+      { dueDate: { lt: new Date("2026-12-29T00:00:00.000Z") }, status: { not: "DONE" } },
+    ]);
+  });
+
+  it("ignores a today the request tried to send: the schema has no such key", async () => {
+    const { issueFilterSchema } = await import("@/features/issues/validation/issue-filter.schemas");
+    expect(issueFilterSchema.parse({ due: "OVERDUE", today: "2099-01-01" })).not.toHaveProperty("today");
   });
 });
 

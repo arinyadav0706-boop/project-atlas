@@ -8,6 +8,10 @@ import type {
   WorkFlowData,
 } from "@/features/reports/types/report.types";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/projects/services/project.service", () => ({
   ProjectService: { getContext: vi.fn() },
 }));

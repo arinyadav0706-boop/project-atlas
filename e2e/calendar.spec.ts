@@ -10,6 +10,8 @@ import { createProject } from "./support/project";
 // Each test makes its own project, so the rows are known exactly. Assertions
 // are on roles and names only; the layout is about to change.
 
+// The organization's today (ADR-0095). The e2e organization has the default
+// UTC timesheet policy, so that is the UTC date — whatever the browser's zone.
 function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -134,4 +136,19 @@ test("Week shows the issue due today, and Month comes back", async ({ page }) =>
     await expect(page.getByRole("radio", { name: mode })).toHaveAttribute("aria-checked", "true");
     await expect(bar(page, dated.key)).toBeVisible();
   }
+});
+
+// ADR-0095: "today" is the organization's day, not the browser's. A browser
+// 14 hours ahead of UTC is on tomorrow for most of the day (and on next week
+// late every Sunday); the week the calendar opens on must still hold the issue
+// due on the organization's today.
+test.describe("in a browser far from the organization's zone", () => {
+  test.use({ timezoneId: "Pacific/Kiritimati" });
+
+  test("Week opens on the organization's week", async ({ page }) => {
+    const name = `CAL tz ${Date.now()}`;
+    const { dated } = await calendarWith(page, name);
+    await page.getByRole("radio", { name: "Week" }).click();
+    await expect(bar(page, dated.key)).toBeVisible({ timeout: 20000 });
+  });
 });

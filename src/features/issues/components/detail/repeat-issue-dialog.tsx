@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import {
   blankRecurrence,
   RecurrenceBuilder,
@@ -24,6 +25,7 @@ export function RepeatIssueDialog({
   onClose: () => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const orgZone = useOrgTimeZone();
   return (
     <RecurrenceBuilder
       open
@@ -36,7 +38,7 @@ export function RepeatIssueDialog({
         type: issue.type === "SUBTASK" ? "TASK" : issue.type,
         priority: issue.priority,
         assigneeId: issue.assignee?.id ?? null,
-      })}
+      }, orgZone)}
       members={members}
       saving={saving}
       onClose={onClose}

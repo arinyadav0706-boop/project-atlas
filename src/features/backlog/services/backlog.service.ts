@@ -12,6 +12,8 @@ import type {
   BacklogGroupDto,
 } from "@/features/backlog/types/backlog.types";
 // One card mapper for every list surface — see issue-card.mapper.ts.
+import { dayFromIso } from "@/shared/lib/org-day";
+import { withOrgToday } from "@/shared/lib/org-day.server";
 import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { isIssueFilterActive } from "@/features/issues/lib/issue-filter-query";
@@ -39,7 +41,7 @@ export const BacklogService = {
   async getBacklog(
     actor: Actor,
     projectId: string,
-    filter: IssueFilter = {},
+    applied: IssueFilter = {},
     page: { cursor?: string; take?: number } = {},
     view: { group?: BacklogGroupDto } = {},
   ): Promise<BacklogDto> {
@@ -55,7 +57,9 @@ export const BacklogService = {
       page.take ?? DEFAULT_BACKLOG_PAGE_SIZE,
       MAX_BACKLOG_PAGE_SIZE,
     );
-    const now = new Date();
+    // "Overdue" and "this week" on the organization's clock (ADR-0095).
+    const filter = await withOrgToday(actor.organizationId, applied);
+    const now = dayFromIso(filter.today);
 
     if (view.group === "EPIC") {
       const [counts, epics] = await Promise.all([
@@ -102,7 +106,7 @@ export const BacklogService = {
         nextCursor: null,
         canWrite: canWrite(role),
         total: filled.reduce((sum, g) => sum + g.count, 0),
-        appliedFilter: filter,
+        appliedFilter: applied,
         groups: filled,
       };
     }
@@ -129,7 +133,7 @@ export const BacklogService = {
       total,
       // Echoed so the client renders exactly what the server applied — never
       // its own optimistic idea of the filter.
-      appliedFilter: filter,
+      appliedFilter: applied,
       groups: null,
     };
   },

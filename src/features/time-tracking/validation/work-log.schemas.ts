@@ -20,16 +20,20 @@ const note = z
   .max(WORK_LOG_NOTE_MAX, `Note is too long (max ${WORK_LOG_NOTE_MAX}).`)
   .optional();
 
-// YYYY-MM-DD, and never in the future (you can't log work you haven't done).
-// String compare against today's UTC date is timezone-stable for date-only.
+// YYYY-MM-DD. "Not in the future" needs the organization's today (ADR-0095),
+// which a static schema can't know: the service checks it on the server, and
+// the form checks it with the same function against useOrgTodayIso().
 const workDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date (YYYY-MM-DD).")
-  .refine((d) => !Number.isNaN(Date.parse(d)), "Use a valid date.")
-  .refine(
-    (d) => d <= new Date().toISOString().slice(0, 10),
-    "Date can't be in the future.",
-  );
+  .refine((d) => !Number.isNaN(Date.parse(d)), "Use a valid date.");
+
+export const FUTURE_WORK_DATE_MESSAGE = "Date can't be in the future.";
+
+/** You can't log work you haven't done (19 BR-2). Both are `YYYY-MM-DD`. */
+export function isFutureWorkDate(workDate: string, today: string): boolean {
+  return workDate > today;
+}
 
 export const createWorkLogSchema = z.object({
   minutes,

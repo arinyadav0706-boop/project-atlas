@@ -6,6 +6,7 @@ import {
   type TimesheetRowRecord,
   type WorkItem,
 } from "@/features/timesheets/repositories/timesheet.repository";
+import { zoneInForce } from "@/shared/lib/org-day";
 import { ActivityRepository, type CatalogueCategory } from "@/features/timesheets/repositories/activity.repository";
 import {
   billableForRow,
@@ -318,8 +319,8 @@ export const TimesheetService = {
     userIds: string[],
   ): Promise<{ periodStart: IsoDate; periodEnd: IsoDate; people: { userId: string; loggedMinutes: number; expectedMinutes: number }[] }> {
     const ctx = await loadContext(actor.organizationId);
-    const latest = ctx.policies.at(-1)!;
-    const period = requirePeriod(ctx, todayIn(latest.timezone));
+    // The organization's today (ADR-0095).
+    const period = requirePeriod(ctx, todayIn(zoneInForce(ctx.policies)));
     const managed = await TeamService.getManagedUserIds(actor);
     const ids = userIds.filter((id) => id !== actor.userId && managed.has(id));
     if (ids.length === 0) return { periodStart: period.start, periodEnd: period.end, people: [] };
@@ -361,8 +362,7 @@ export const TimesheetService = {
   // The current period's first day, for the page's default route.
   async currentPeriodStart(actor: Actor): Promise<IsoDate> {
     const ctx = await loadContext(actor.organizationId);
-    const latest = ctx.policies.at(-1)!;
-    return requirePeriod(ctx, todayIn(latest.timezone)).start;
+    return requirePeriod(ctx, todayIn(zoneInForce(ctx.policies))).start;
   },
 
   // The first day of the period containing `date` — what the page's previous

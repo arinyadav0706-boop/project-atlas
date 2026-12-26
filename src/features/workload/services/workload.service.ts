@@ -1,3 +1,4 @@
+import { orgToday } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import { NotFoundError } from "@/shared/lib/errors";
 import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
@@ -207,10 +208,14 @@ function placeIssue(
 export const WorkloadService = {
   // `now` is injectable so the grid's week boundaries are testable; production
   // callers never pass it.
-  async getWorkload(actor: Actor, teamId?: string, now: Date = new Date()): Promise<WorkloadDto> {
-    const [scope, week] = await Promise.all([
+  async getWorkload(actor: Actor, teamId?: string, clock: Date = new Date()): Promise<WorkloadDto> {
+    const [scope, week, now] = await Promise.all([
       resolveScope(actor),
       workingWeekFor(actor.organizationId),
+      // Weeks, "today" and the days left in this week are the organization's
+      // (ADR-0095): from here on `now` is the org's today as a UTC midnight,
+      // which every UTC-day helper below reads as that date.
+      orgToday(actor.organizationId, clock),
     ]);
     const workingWeek = toWorkingWeekDto(week);
     const blank = {

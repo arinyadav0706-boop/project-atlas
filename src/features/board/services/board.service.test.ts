@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/board/repositories/board.repository", () => ({
   BOARD_COLUMN_LIMIT: 100,
   BOARD_COLUMN_PAGE: 50,
@@ -30,6 +34,9 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { WorkflowRepository } from "@/features/workflow/repositories/workflow.repository";
 import { BoardService } from "./board.service";
 import { NotFoundError } from "@/shared/lib/errors";
+
+// The service adds the organization's today to every filter it reads with (ADR-0095).
+const TODAY = expect.any(String);
 
 const repo = vi.mocked(BoardRepository);
 const projects = vi.mocked(ProjectService);
@@ -145,7 +152,7 @@ describe("getBoard", () => {
     expect(repo.columnItems).toHaveBeenCalledWith(
       "proj-1",
       "st-todo",
-      filter,
+      { ...filter, today: TODAY },
       { take: 50 },
       { sort: "RANK", lane: undefined },
     );
@@ -200,7 +207,7 @@ describe("sort", () => {
       expect(repo.columnItems).toHaveBeenCalledWith(
         "proj-1",
         status.id,
-        {},
+        { today: TODAY },
         { take: 50 },
         { sort: "DUE_DATE_ASC", lane: undefined },
       );
@@ -259,7 +266,7 @@ describe("swimlanes (BR-11)", () => {
     expect(repo.columnItems).toHaveBeenCalledWith(
       "proj-1",
       "st-todo",
-      {},
+      { today: TODAY },
       { take: 20 },
       { sort: "RANK", lane: { group: "ASSIGNEE", key: "none" } },
     );
@@ -311,7 +318,7 @@ describe("swimlanes (BR-11)", () => {
     const lane = { group: "ASSIGNEE" as const, key: "u-amy" };
     const { columns } = await BoardService.getLane(actor, "proj-1", lane, {}, "RANK");
     expect(columns.find((c) => c.status.id === "st-todo")!.count).toBe(7);
-    expect(repo.columnItems).toHaveBeenCalledWith("proj-1", "st-todo", {}, { take: 20 }, { sort: "RANK", lane });
+    expect(repo.columnItems).toHaveBeenCalledWith("proj-1", "st-todo", { today: TODAY }, { take: 20 }, { sort: "RANK", lane });
   });
 
   it("treats a project in another org as absent for a lane read too", async () => {

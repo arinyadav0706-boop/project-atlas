@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CustomFieldFilters } from "@/features/custom-fields/components/custom-field-filters";
 import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { useOrgTodayIso } from "@/shared/hooks/use-org-today";
 
 // Behind "+ More filters" (ADR-0069 §4): the facets that are not pills, and
 // due days (UI-42). Each control writes one question; an empty choice removes
@@ -29,6 +30,8 @@ export function MoreFiltersPanel({
   onChange: (next: IssueFilter) => void;
 }) {
   const dueValue = filter.due ?? (filter.dueFrom || filter.dueTo ? RANGE : ANY);
+  // A new range starts on the organization's today (ADR-0095).
+  const today = useOrgTodayIso();
 
   return (
     <div className="flex flex-col gap-3 text-[13px]">
@@ -81,7 +84,7 @@ export function MoreFiltersPanel({
           value={dueValue}
           onChange={(v) => {
             const next = without(filter, "due", "dueFrom", "dueTo");
-            if (v === RANGE) next.dueFrom = new Date().toISOString().slice(0, 10);
+            if (v === RANGE) next.dueFrom = today;
             else if (v !== ANY) next.due = v as NonNullable<IssueFilter["due"]>;
             onChange(next);
           }}

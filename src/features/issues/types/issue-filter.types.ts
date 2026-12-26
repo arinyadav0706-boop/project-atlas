@@ -78,6 +78,13 @@ export interface IssueFilter {
   /** Exact days (`YYYY-MM-DD`), both included. Ignored when `due` is set. */
   dueFrom?: string;
   dueTo?: string;
+  /**
+   * What `due` is measured from: the organization's today, `YYYY-MM-DD`
+   * (ADR-0095). Set by the SERVICE from `orgClock`, never parsed from a
+   * request or saved with a view; the schema has no such key, so a client
+   * can't move "today". Absent means the UTC date.
+   */
+  today?: string;
   type?: IssueTypeDto;
   /**
    * Whether subtasks take part in this query (ADR-0045 §6) — Jira's

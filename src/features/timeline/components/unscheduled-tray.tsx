@@ -9,7 +9,8 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { DateField } from "@/features/timeline/components/date-field";
 import { addDays, toDayString } from "@/features/timeline/lib/scale";
-import { localToday, startOfWeek } from "@/shared/lib/day";
+import { startOfWeek } from "@/shared/lib/day";
+import { useOrgToday } from "@/shared/hooks/use-org-today";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 
@@ -145,6 +146,7 @@ function TrayRow({
 }) {
   // BR-18: a start already set is kept — only the due date is missing.
   const [start, setStart] = useState(item.startDate ?? "");
+  const today = useOrgToday();
   const [due, setDue] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -170,7 +172,6 @@ function TrayRow({
    * that day instead, so the dates never cross.
    */
   function thisWeek() {
-    const today = localToday();
     const sunday = toDayString(addDays(startOfWeek(today), 6));
     const begin = item.startDate ?? toDayString(today);
     void schedule(begin, begin > sunday ? begin : sunday);

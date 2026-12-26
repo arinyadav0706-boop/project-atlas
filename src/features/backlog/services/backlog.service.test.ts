@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
+// No timesheet policy: the organization's clock is UTC (ADR-0095).
+vi.mock("@/shared/lib/org-day.repository", () => ({
+  OrgDayRepository: { policyZones: async () => [] },
+}));
 vi.mock("@/features/backlog/repositories/backlog.repository", () => ({
   DEFAULT_BACKLOG_PAGE_SIZE: 50,
   MAX_BACKLOG_PAGE_SIZE: 100,
@@ -22,6 +26,9 @@ import { BacklogRepository } from "@/features/backlog/repositories/backlog.repos
 import { ProjectService } from "@/features/projects/services/project.service";
 import { BacklogService } from "./backlog.service";
 import { NotFoundError } from "@/shared/lib/errors";
+
+// The service adds the organization's today to every filter it reads with (ADR-0095).
+const TODAY = expect.any(String);
 
 const repo = vi.mocked(BacklogRepository);
 const projects = vi.mocked(ProjectService);
@@ -108,7 +115,7 @@ describe("getBacklog", () => {
     await BacklogService.getBacklog(actor, "proj-1", {}, { take: 5000 });
     expect(repo.listUnscheduled).toHaveBeenCalledWith(
       "proj-1",
-      {},
+      { today: TODAY },
       { cursor: undefined, take: 100 },
     );
   });
@@ -156,7 +163,7 @@ describe("group by epic (BR-11, ADR-0065)", () => {
     expect(groups.map((g) => g.items !== null)).toEqual([true, false, true, true, false, false]);
     expect(dto.total).toBe(412 + 268 + 97 + 3 + 1363);
     expect(dto.items).toEqual([]);
-    expect(repo.listUnscheduled).toHaveBeenCalledWith("proj-1", { epicId: "e1" }, { take: 25 });
+    expect(repo.listUnscheduled).toHaveBeenCalledWith("proj-1", { epicId: "e1", today: TODAY }, { take: 25 });
   });
 
   it("hides a done epic with no backlog issues, and empty groups under a filter", async () => {
@@ -169,7 +176,7 @@ describe("group by epic (BR-11, ADR-0065)", () => {
     expect(filtered.groups!.map((g) => g.title)).toEqual(["No epic"]);
     expect(repo.listUnscheduled).toHaveBeenLastCalledWith(
       "proj-1",
-      { priority: "HIGH", epicId: undefined, noEpic: true },
+      { priority: "HIGH", epicId: undefined, noEpic: true, today: TODAY },
       { take: 50 },
     );
   });

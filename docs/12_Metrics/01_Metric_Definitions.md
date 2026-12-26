@@ -31,8 +31,15 @@ people make staffing and delivery decisions on these numbers.
    deletes never appear in any metric.
 7. **Tenant scope always.** Every metric is filtered to the caller's
    organization (F-1), and to what their role may see.
-8. **UTC everywhere.** All bucketing, windows and day arithmetic use UTC.
-   Local-time display is presentation only.
+8. **The organization's day** (ADR-0095, replacing "UTC everywhere",
+   decided 2026-12-27). "Today", "this week" and every day boundary a metric
+   draws are on the organization's clock: the time zone of the timesheet
+   policy in force, UTC when there is none (`shared/lib/org-day.ts`,
+   `orgClock`). Dates stored as dates (due, start, work, sprint dates) are
+   compared as dates. Timestamps are compared with the instant the org day
+   began (`zonedDayStart`). A timestamp's own label ("2 h ago") is
+   presentation and may use the reader's zone. The exceptions still on UTC
+   are named per metric below (TZ-3).
 
 ---
 
@@ -44,8 +51,8 @@ These terms mean exactly this, everywhere:
 |---|---|
 | **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
-| **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. Days are UTC days, as on the Timeline and Calendar (ADR-0048 §1). |
-| **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday (UTC days). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
+| **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. "Today" is the organization's (rule 8), the same day the Timeline, Calendar, timesheets and the work-log "not in the future" rule use (ADR-0095); in India an issue due Monday is overdue from 00:00 IST Tuesday, not 05:30. |
+| **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday, on the organization's clock (rule 8). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
 | **Status in history** | The **category** in an `ISSUE_STATUS_CHANGED` row, never the status name. Rows since 2026-08-22 store `{status: name, category}`; older rows store the category in `status`. Both are permanent, so always read them through `statusCategoryOf` (`features/workflow/lib/status-history.ts`). |
 | **Estimate** | `Issue.estimateMinutes` — original effort in **minutes**, set by a project LEAD (ADR-0030). May be `null`. |
@@ -149,9 +156,9 @@ These terms mean exactly this, everywhere:
 ### 6. Sprint burndown
 
 - **Question:** how much work was still open on each day of the sprint?
-- **Scope:** one sprint in one project, `startDate → endDate`, UTC days
-  inclusive. Days after today carry no `remaining` (null), so the line stops
-  at today while the ideal runs to the planned end (ADR-0066). A sprint without both dates has no burndown (`null`, with a
+- **Scope:** one sprint in one project, `startDate → endDate`, days
+  inclusive. Days after the organization's today (rule 8) carry no
+  `remaining` (null), so the line stops at today while the ideal runs to the planned end (ADR-0066). A sprint without both dates has no burndown (`null`, with a
   reason) — never a chart drawn over invented dates.
 - **An ACTIVE sprint past its end date is overdue, not ended** (decided
   2026-12-26, 10_Interaction_Audit A-1/A-2). Its days run on past `endDate`
@@ -166,7 +173,9 @@ These terms mean exactly this, everywhere:
 - **Unit** (viewer-selectable, default points):
   `points = storyPoints ?? 0` · `issues = 1` · `hours = estimateMinutes ?? 0`.
 - **Formula:** `remaining(D) = Σ size(i) for each cohort issue i whose replayed
-  status at 23:59:59.999Z on day D is not DONE`.
+  status at 23:59:59.999Z on day D is not DONE`. Still the UTC end of the day,
+  not the org's: a completion between 00:00 and 05:30 IST counts for the day
+  before (TZ-3, left to the burndown rebuild).
 - **Status replay is exact, not assumed.** For issue `i` at time `T`:
   1. the `afterData` category of the latest `ISSUE_STATUS_CHANGED` at or before `T`; else
   2. the `beforeData` category of the **earliest** recorded transition — the true
@@ -292,8 +301,8 @@ These terms mean exactly this, everywhere:
   connected (TS-7, WL-1), and every screen showing `expected` says so.
 - **Windows and time zone:** `workDate` is a calendar date (no time). "Today"
   is the date in the timesheet policy's time zone — the same day My timesheet
-  treats as today (37 BR-6) — a deliberate exception to rule 8, because a
-  person's working day is the unit being compared.
+  treats as today (37 BR-6). Since ADR-0095 this is rule 8 itself rather than
+  an exception to it.
 - **Reconciliation:** grouped by person, project, activity or client, one
   period's rows sum to the same `logged` and `billable` (the "No project" /
   "No client" rows carry the rest).
@@ -312,7 +321,7 @@ builds a chart, and so two reports never disagree.
 | ~~**Sprint burndown**~~ | **Implemented 2026-08-07 — see §6** (ADR-0037). Resolved by replaying `ISSUE_STATUS_CHANGED`, which turned out to be *exact* because those rows carry `beforeData` as well as `afterData`. The residual gap was sprint **membership** history, which is not audited — so v1 states its cohort on the chart, and `ISSUE_SPRINT_CHANGED` now accrues for v2. |
 | **Sprint burndown v2 (true membership)** | Replay `ISSUE_SPRINT_CHANGED` so issues enter and leave the cohort on the day they actually did, and draw scope-change markers. Available once the event has accumulated over a full sprint. |
 | **Velocity (point-in-time)** | Supersedes §3's caveat: capture completed points at sprint close into a snapshot row, so history stops moving. Needs a doc + schema change first. A `sprint_daily_snapshot` would serve this **and** burndown v2 at once. |
-| **Throughput** | Count of issues reaching Done per UTC week. No estimates required, so it works for teams that don't estimate — the honest companion to velocity. |
+| **Throughput** | Count of issues reaching Done per week, Monday to Sunday on the organization's clock (rule 8; the instant each week begins is `zonedDayStart(monday)`). No estimates required, so it works for teams that don't estimate — the honest companion to velocity. |
 | **Lead time** | `created → first DONE`, distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
 | **Aging work in progress** | For each open issue currently In Progress/In Review: days since it entered that status. Surfaces stuck work that averages hide. |
 | **WIP per person** | Count of issues In Progress per person; pairs with Workload (effort) to show *spread* as well as *volume*. |

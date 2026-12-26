@@ -4,6 +4,7 @@ import { cn } from "@/shared/lib/utils";
 import { addDays, toDayString } from "@/shared/lib/day";
 import { HomeService, type HomeSprintRef } from "@/features/home/services/home.service";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
+import { orgTimeZone } from "@/shared/lib/org-day.server";
 import { sparkPath } from "@/features/home/lib/home-display";
 import { homeIssuesHref } from "@/features/home/lib/home-links";
 import { CARD } from "@/features/home/components/home-panel";
@@ -25,7 +26,7 @@ export async function SummarySection({
 }) {
   const s = await HomeService.summary(actor, projectIds, period, sprint);
   const link = (params: Record<string, string>) => homeIssuesHref(actor, projectIds, { assigneeId: actor.userId, ...params });
-  const windows = periodWindows(period, new Date(), sprint);
+  const windows = periodWindows(period, new Date(), sprint, await orgTimeZone(actor.organizationId));
   // The Issues filter has "this week" by name; the other periods are the same
   // window as exact days. Overdue is its own list (12_Metrics).
   const dueHref =
