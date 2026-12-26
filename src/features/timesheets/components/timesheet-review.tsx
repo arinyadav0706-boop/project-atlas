@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, lazy, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
@@ -33,7 +34,16 @@ const FIELD =
   "w-full resize-none rounded-[14px] border border-border-strong bg-background p-3 text-[13px] text-[#16181D] outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-foreground";
 const FIELD_LABEL = "text-[12px] font-semibold text-[#16181D] dark:text-foreground";
 
-export function TimesheetReview({ initialWeek, ownerName }: { initialWeek: TimesheetWeekDto; ownerName: string }) {
+export function TimesheetReview({
+  initialWeek,
+  ownerName,
+  back,
+}: {
+  initialWeek: TimesheetWeekDto;
+  ownerName: string;
+  /** The list this week was opened from (audit T-9); null when the viewer has none. */
+  back: { label: string; href: string } | null;
+}) {
   const [week, setWeek] = useState(initialWeek);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [returnOpen, setReturnOpen] = useState(false);
@@ -64,7 +74,24 @@ export function TimesheetReview({ initialWeek, ownerName }: { initialWeek: Times
 
   return (
     <div className="-my-1 flex flex-col gap-4">
-      <PageHeader title={`${ownerName}’s timesheet`} week={week} breadcrumb="Timesheets / Review">
+      <PageHeader title={`${ownerName}’s timesheet`} week={week} breadcrumb={
+          <>
+            <Link href="/timesheets" className="rounded hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              Timesheets
+            </Link>
+            {back && (
+              <>
+                {" / "}
+                <Link href={back.href} className="rounded hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                  {back.label}
+                </Link>
+              </>
+            )}
+            {" / "}
+            <span aria-current="page">Review</span>
+          </>
+        }
+      >
         <span className="inline-flex h-9 items-center rounded-full border border-line bg-surface-sunken px-3.5 text-[13px] font-medium tabular-nums text-foreground-soft">
           {periodLabel(week.periodStart, week.periodEnd)}
         </span>

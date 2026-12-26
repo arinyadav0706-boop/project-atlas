@@ -33,6 +33,8 @@ export interface AdminActivitiesDto {
   categories: AdminActivityCategoryDto[];
   summary: { active: number; categories: number; clientRequired: number; archived: number; archivedNames: string[] };
   teams: { id: string; name: string; parentTeamId: string | null }[];
+  /** The "Last 30 days" column's dates, so its hours can open Reports for the same days (audit T-22). */
+  usageWindow: { from: string; to: string };
 }
 
 export interface AdminClientDto {

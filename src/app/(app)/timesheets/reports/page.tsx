@@ -62,6 +62,9 @@ export default async function TimeReportsPage({
           from: report.period.from,
           to: report.period.to,
           counts: report.counts,
+          projectId: report.filters.project?.id,
+          activityId: report.filters.activity?.id,
+          clientId: report.filters.client?.id,
           limit: 25,
         })
       : null;

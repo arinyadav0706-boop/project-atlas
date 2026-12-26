@@ -3,6 +3,7 @@
 import { Suspense, lazy, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { reviewHref } from "@/features/timesheets/lib/review-href";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -44,6 +45,8 @@ export interface InboxFilters {
   view: "waiting" | "decided";
   week: string;
   person: string;
+  /** Waiting only: the Late or Resubmitted tile in force. */
+  flag: "" | "late" | "resubmitted";
 }
 
 const RELATION = { REPORTING: "Reporting manager", FUNCTIONAL: "Functional manager", PROJECT: "Project lead" } as const;
@@ -61,7 +64,13 @@ function myPart(item: TimesheetApprovalQueueItemDto): string {
     .join(", ");
 }
 
-const reviewHref = (item: TimesheetApprovalQueueItemDto) => `/timesheets?timesheet=${item.timesheetId}`;
+// The review's breadcrumb comes back to this list as it was filtered (T-9).
+function useReviewHref(): (item: TimesheetApprovalQueueItemDto) => string {
+  const params = useSearchParams();
+  const qs = params.toString();
+  const back = qs ? `/timesheets/approvals?${qs}` : "/timesheets/approvals";
+  return (item) => reviewHref(item.timesheetId, back);
+}
 
 export function ApprovalsInbox({
   data,
@@ -86,8 +95,13 @@ export function ApprovalsInbox({
     router.push(qs ? `/timesheets/approvals?${qs}` : "/timesheets/approvals");
   }
 
-  const filtered = filters.week !== "" || filters.person !== "";
+  const filtered = filters.week !== "" || filters.person !== "" || filters.flag !== "";
   const summary = data.summary;
+  // Each period's own end: a period need not be seven days (T-12).
+  const ends = new Map<string, string>([
+    ...data.items.map((i) => [i.periodStart, i.periodEnd] as const),
+    ...(summary?.weeks.map((w) => [w.periodStart, w.periodEnd] as const) ?? []),
+  ]);
 
   // Waiting draws its options from the summary (everything waiting); Decided
   // from the rows in hand, plus whatever is chosen (UI-77).
@@ -95,12 +109,23 @@ export function ApprovalsInbox({
     .concat(filters.week ? [filters.week] : [])
     .filter((v, i, all) => all.indexOf(v) === i)
     .sort((a, b) => b.localeCompare(a))
-    .map((start) => ({ value: start, label: weekRangeLabel(start, weekEndOf(start)) }));
+    .map((start) => ({ value: start, label: weekRangeLabel(start, ends.get(start) ?? weekEndOf(start)) }));
   const people = new Map((summary?.people ?? data.items.map((i) => ({ id: i.owner.id, name: i.owner.name }))).map((p) => [p.id, p.name]));
   const personOptions = [...people.entries()]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
   if (filters.person && !people.has(filters.person)) personOptions.push({ value: filters.person, label: "This person" });
+
+  // Switching between Waiting and Decided keeps the week and person (T-13);
+  // the tile filter belongs to Waiting only.
+  function switchHref(v: "waiting" | "decided"): string {
+    const sp = new URLSearchParams();
+    if (v === "decided") sp.set("view", "decided");
+    if (filters.week) sp.set("week", filters.week);
+    if (filters.person) sp.set("person", filters.person);
+    const qs = sp.toString();
+    return qs ? `/timesheets/approvals?${qs}` : "/timesheets/approvals";
+  }
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2.5">
@@ -112,7 +137,7 @@ export function ApprovalsInbox({
               key={v}
               role="tab"
               aria-selected={on}
-              href={v === "waiting" ? "/timesheets/approvals" : "/timesheets/approvals?view=decided"}
+              href={switchHref(v)}
               className={cn(
                 "inline-flex h-7 items-center whitespace-nowrap rounded-full px-3 text-[13px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                 // #2F7EDA on white is 4.10:1 → #2777D2.
@@ -148,6 +173,8 @@ export function ApprovalsInbox({
           tint="bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink"
           label="Waiting for me"
           value={`${(summary?.waiting ?? 0).toLocaleString("en-US")}${data.totalCapped ? "+" : ""}`}
+          pressed={filters.flag === ""}
+          onClick={() => setParams({ flag: undefined })}
         />
         <KpiTile
           icon="schedule:fill=1"
@@ -155,17 +182,28 @@ export function ApprovalsInbox({
           label="Late"
           value={(summary?.late ?? 0).toLocaleString("en-US")}
           note="submitted after the deadline"
+          pressed={filters.flag === "late"}
+          onClick={() => setParams({ flag: filters.flag === "late" ? undefined : "late" })}
         />
         <KpiTile
           icon="replay:fill=1"
           tint="bg-[#F3F0FF] text-[#7950F2] dark:bg-cat-violet-tint dark:text-cat-violet-ink"
           label="Resubmitted"
           value={(summary?.resubmitted ?? 0).toLocaleString("en-US")}
-          note="returned, then sent again"
+          note="sent again after a return or recall"
+          pressed={filters.flag === "resubmitted"}
+          onClick={() => setParams({ flag: filters.flag === "resubmitted" ? undefined : "resubmitted" })}
         />
       </div>
       {toolbar}
-      <WaitingList key={JSON.stringify(filters)} initial={data} filters={filters} onClear={() => setParams({ week: undefined, person: undefined })} filtered={filtered} />
+      <WaitingList
+        key={JSON.stringify(filters)}
+        initial={data}
+        filters={filters}
+        ends={ends}
+        onClear={() => setParams({ week: undefined, person: undefined, flag: undefined })}
+        filtered={filtered}
+      />
     </div>
   );
 }
@@ -174,14 +212,18 @@ function WaitingList({
   initial,
   filters,
   filtered,
+  ends,
   onClear,
 }: {
   initial: TimesheetApprovalQueueDto;
   filters: InboxFilters;
+  /** periodStart → periodEnd, for labels. */
+  ends: Map<string, string>;
   filtered: boolean;
   onClear: () => void;
 }) {
   const router = useRouter();
+  const hrefFor = useReviewHref();
   const isClient = useIsClient();
   const [more, setMore] = useState<TimesheetApprovalQueueItemDto[]>([]);
   const [cursor, setCursor] = useState(initial.nextCursor);
@@ -234,6 +276,7 @@ function WaitingList({
         view: "waiting",
         periodStart: filters.week || undefined,
         userId: filters.person || undefined,
+        flag: filters.flag || undefined,
         cursor,
         limit: "50",
       });
@@ -275,9 +318,11 @@ function WaitingList({
           const ids = rows.map((r) => r.timesheetId);
           const all = ids.every((id) => selected.has(id));
           const some = ids.some((id) => selected.has(id));
-          const count = filters.person ? rows.length : (weekTotal.get(start) ?? rows.length);
+          // The summary counts everything waiting, so under a person or tile filter count what is shown.
+          const count = filters.person || filters.flag ? rows.length : (weekTotal.get(start) ?? rows.length);
+          const range = weekRangeLabel(start, ends.get(start) ?? weekEndOf(start));
           return (
-            <section key={start} className={CARD} aria-label={weekRangeLabel(start, weekEndOf(start))}>
+            <section key={start} className={CARD} aria-label={range}>
               <button
                 type="button"
                 aria-expanded={open}
@@ -300,7 +345,7 @@ function WaitingList({
                   className={cn("text-[#5F6672] transition-transform motion-reduce:transition-none dark:text-muted-foreground", !open && "-rotate-90")}
                 />
                 <span className="text-sm font-semibold tabular-nums text-[#0B0D12] dark:text-foreground">
-                  {weekRangeLabel(start, weekEndOf(start))}
+                  {range}
                 </span>
                 <span className="text-[13px] tabular-nums text-[#5F6672] dark:text-muted-foreground">{count} waiting</span>
               </button>
@@ -322,7 +367,7 @@ function WaitingList({
                         <tr className={HEAD}>
                           <th scope="col" className="px-1 text-center">
                             <TickBox
-                              label={`Select every week of ${weekRangeLabel(start, weekEndOf(start))}`}
+                              label={`Select every week of ${range}`}
                               checked={all}
                               indeterminate={some && !all}
                               onChange={() =>
@@ -354,7 +399,7 @@ function WaitingList({
                           return (
                             <tr
                               key={item.timesheetId}
-                              onClick={() => router.push(reviewHref(item))}
+                              onClick={() => router.push(hrefFor(item))}
                               className={cn(
                                 "h-14 cursor-pointer border-b border-[#E8EAED] last:border-b-0 dark:border-border",
                                 on ? "bg-[#F3F8FE] dark:bg-accent-tint/40" : "hover:bg-[#F8F9FA] dark:hover:bg-surface-sunken",
@@ -368,7 +413,7 @@ function WaitingList({
                                 <div className="flex min-w-0 items-center gap-2.5">
                                   <UserAvatar name={item.owner.name} src={item.owner.avatarUrl} className="size-7 text-[11px] font-semibold" />
                                   <Link
-                                    href={reviewHref(item)}
+                                    href={hrefFor(item)}
                                     onClick={(e) => e.stopPropagation()}
                                     className="truncate text-[13px] font-semibold text-[#0B0D12] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-foreground"
                                   >
@@ -463,6 +508,7 @@ function DecidedList({
   onClear: () => void;
 }) {
   const router = useRouter();
+  const hrefFor = useReviewHref();
   const isClient = useIsClient();
   const { data, page, size, busy, goTo, resize } = useCursorPages({
     initial,
@@ -518,14 +564,14 @@ function DecidedList({
             {data.items.map((item) => (
               <tr
                 key={`${item.timesheetId}:${item.decidedAt}`}
-                onClick={() => router.push(reviewHref(item))}
+                onClick={() => router.push(hrefFor(item))}
                 className="h-[52px] cursor-pointer border-b border-[#E8EAED] hover:bg-[#F8F9FA] dark:border-border dark:hover:bg-surface-sunken"
               >
                 <td className="px-4">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <UserAvatar name={item.owner.name} src={item.owner.avatarUrl} className="size-7 text-[11px] font-semibold" />
                     <Link
-                      href={reviewHref(item)}
+                      href={hrefFor(item)}
                       onClick={(e) => e.stopPropagation()}
                       className="truncate text-[13px] font-semibold text-[#0B0D12] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-foreground"
                     >
@@ -534,7 +580,7 @@ function DecidedList({
                   </div>
                 </td>
                 <td className="px-3 text-[13px] text-[#2E3440] dark:text-foreground-soft">
-                  {weekShortLabel(item.periodStart, weekEndOf(item.periodStart))}
+                  {weekShortLabel(item.periodStart, item.periodEnd)}
                 </td>
                 <td className="px-3">
                   <LoggedOverExpected

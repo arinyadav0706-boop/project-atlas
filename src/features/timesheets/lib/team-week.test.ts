@@ -24,8 +24,16 @@ describe("teamSummary (38 BR-18)", () => {
       ["APPROVED", 19],
     ]);
     const s = teamSummary(30, counts, true);
-    expect(s).toEqual({ people: 30, notSubmitted: 5, overdue: 5, waiting: 5, returned: 1, approved: 19 });
+    // Overdue = not submitted + returned past the deadline: the rows' rule (T-14).
+    expect(s).toEqual({ people: 30, notSubmitted: 5, overdue: 6, waiting: 5, returned: 1, approved: 19 });
     expect(s.notSubmitted + s.waiting + s.returned + s.approved).toBe(s.people);
+  });
+
+  it("counts the same weeks as the rows' Overdue chips (T-14)", () => {
+    const statuses = ["NOT_STARTED", "DRAFT", "RETURNED", "SUBMITTED", "APPROVED"] as const;
+    const chips = statuses.filter((st) => isOverdue(st, true)).length;
+    const counts = new Map([["DRAFT", 1], ["RETURNED", 1], ["SUBMITTED", 1], ["APPROVED", 1]]);
+    expect(teamSummary(statuses.length, counts, true).overdue).toBe(chips);
   });
 
   it("has nothing overdue before the deadline", () => {

@@ -10,6 +10,7 @@ import { MyTimesheet } from "@/features/timesheets/components/my-timesheet";
 import { TimesheetReview } from "@/features/timesheets/components/timesheet-review";
 import { TimesheetsTabRow } from "@/features/timesheets/components/timesheets-tabs";
 import { isIsoDate } from "@/features/timesheets/lib/period";
+import { reviewBack } from "@/features/timesheets/lib/review-href";
 import { NotFoundError } from "@/shared/lib/errors";
 
 // Timesheets, Screen 1 (docs/02_Modules/37_timesheets.md §5).
@@ -36,7 +37,19 @@ export default async function TimesheetsPage({
       throw error;
     });
     if (!view) notFound();
-    return <TimesheetReview initialWeek={view.week} ownerName={view.ownerName} />;
+    // A notification link has no list to return to: the breadcrumb then
+    // offers the viewer's own list — Approvals if they approve, else Team.
+    let back = reviewBack(one(params.back));
+    if (!back) {
+      const access = await TimesheetApprovalService.tabs(actor);
+      back =
+        access.approvals !== null
+          ? { label: "Approvals", href: "/timesheets/approvals" }
+          : access.team
+            ? { label: "Team", href: `/timesheets/team?period=${view.week.periodStart}` }
+            : null;
+    }
+    return <TimesheetReview initialWeek={view.week} ownerName={view.ownerName} back={back} />;
   }
 
   const current = await TimesheetService.currentPeriodStart(actor);

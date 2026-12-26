@@ -238,6 +238,7 @@ async function queueRows(
       round: sheet.round,
       owner: sheet.user,
       periodStart: toIsoDate(sheet.periodStart),
+      periodEnd: toIsoDate(sheet.periodEnd),
       periodLabel: periodLabel(sheet),
       visibleMinutes: lines.reduce((sum, m) => sum + m.minutes, 0),
       visibleBillableMinutes: lines.reduce((sum, m) => sum + m.billableMinutes, 0),
@@ -400,6 +401,9 @@ export const TimesheetApprovalService = {
     const actionable = waiting.filter(({ sheet }) => {
       if (query.periodStart && toIsoDate(sheet.periodStart) !== query.periodStart) return false;
       if (query.userId && sheet.userId !== query.userId) return false;
+      // The Late and Resubmitted tiles filter by the same tests they count by (audit T-11).
+      if (query.flag === "late" && !sheet.submittedLate) return false;
+      if (query.flag === "resubmitted" && sheet.round <= 1) return false;
       return true;
     });
 
@@ -422,11 +426,11 @@ export const TimesheetApprovalService = {
     const last = page.at(-1);
     // The summary ignores the Week and Person filters: it feeds the KPI
     // tiles and the filters' own options, which must not shrink as you pick.
-    const weeks = new Map<string, { periodStart: string; periodLabel: string; count: number }>();
+    const weeks = new Map<string, { periodStart: string; periodEnd: string; periodLabel: string; count: number }>();
     const people = new Map<string, { id: string; name: string }>();
     for (const { sheet } of waiting) {
       const key = toIsoDate(sheet.periodStart);
-      const w = weeks.get(key) ?? { periodStart: key, periodLabel: periodLabel(sheet), count: 0 };
+      const w = weeks.get(key) ?? { periodStart: key, periodEnd: toIsoDate(sheet.periodEnd), periodLabel: periodLabel(sheet), count: 0 };
       w.count += 1;
       weeks.set(key, w);
       people.set(sheet.userId, { id: sheet.user.id, name: sheet.user.name });

@@ -83,6 +83,8 @@ export interface TimeReportItem {
   kind: "issue" | "activity";
   issueId: string | null;
   issueKey: string | null;
+  /** The issue's project, for its link (audit T-20); null for an activity. */
+  issueProjectId: string | null;
   title: string;
   activityCategory: string | null;
   project: string | null;

@@ -138,6 +138,7 @@ const SIGN_IN_REASON: Record<string, string> = {
 const TIMESHEET_VERB: Record<string, string> = {
   TIMESHEET_CREATED: "started a timesheet",
   TIMESHEET_SUBMITTED: "submitted a timesheet",
+  TIMESHEET_RECALLED: "recalled a submitted timesheet",
   TIMESHEET_APPROVAL_DECIDED: "approved their part of a timesheet",
   TIMESHEET_APPROVED: "approved a timesheet",
   TIMESHEET_AUTO_APPROVED: "auto-approved a timesheet",

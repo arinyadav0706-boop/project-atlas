@@ -134,6 +134,11 @@ function resolvePeriod(ctx: Context, from?: IsoDate, to?: IsoDate) {
   return { ...range, today };
 }
 
+/** A project, activity or client filter: logged is then a slice of the week, expected is not. */
+export function isNarrowed(filters: TimeReportDto["filters"]): boolean {
+  return Boolean(filters.project || filters.activity || filters.client);
+}
+
 async function filterRefs(organizationId: string, q: { projectId?: string; activityId?: string; clientId?: string }) {
   const [projects, activities, clients] = await Promise.all([
     TimeReportRepository.projectsByIds(organizationId, q.projectId ? [q.projectId] : []),
@@ -168,6 +173,7 @@ async function build(actor: Actor, q: TimeReportQuery): Promise<BuiltReport> {
       : "project"
     : (q.groupBy ?? "person");
   const filters = await filterRefs(actor.organizationId, q);
+  const narrowed = isNarrowed(filters);
   const filter: ReportFilter = {
     organizationId: actor.organizationId,
     userIds: resolved.userIds,
@@ -312,7 +318,10 @@ async function build(actor: Actor, q: TimeReportQuery): Promise<BuiltReport> {
       billableMinutes: totals.billable,
       expectedMinutes,
       billableShare: ratio(totals.billable, totals.logged),
-      loggedVsExpected: ratio(totals.logged, expectedMinutes),
+      // Expected is the whole working week; under a project, activity or
+      // client filter the logged side is a slice of it, so a ratio would read
+      // as a shortfall that isn't one (36 BR-8, audit T-18).
+      loggedVsExpected: narrowed ? null : ratio(totals.logged, expectedMinutes),
       peopleInScope,
       peopleWithTime: totals.people,
       daysLogged: totals.days,
@@ -504,6 +513,9 @@ export const TimeReportService = {
         from,
         to,
         approvedOnly: q.counts === "approved",
+        projectId: q.projectId,
+        activityId: q.activityId,
+        clientId: q.clientId,
       },
       offset,
       q.limit,
@@ -532,6 +544,7 @@ export const TimeReportService = {
           kind: r.issueId ? "issue" : "activity",
           issueId: r.issueId,
           issueKey: issue?.key ?? null,
+          issueProjectId: issue?.projectId ?? null,
           title: issue?.title ?? activity?.name ?? "Unknown",
           activityCategory: activity?.category.name ?? null,
           project: r.projectId ? (projectOf.get(r.projectId) ?? null) : null,
@@ -633,6 +646,7 @@ export const TimeReportService = {
 
 function summaryLines({ dto, allGroups, emails }: BuiltReport): string[] {
   const t = dto.totals;
+  const narrowed = isNarrowed(dto.filters);
   const lines = [csvLine(summaryColumns(dto.groupBy))];
   if (dto.groupBy === "person") {
     for (const g of allGroups) {
@@ -643,7 +657,7 @@ function summaryLines({ dto, allGroups, emails }: BuiltReport): string[] {
           g.sublabel ?? "",
           csvHours(g.loggedMinutes),
           csvHours(g.expectedMinutes ?? 0),
-          csvPercent(ratio(g.loggedMinutes, g.expectedMinutes ?? 0)),
+          csvPercent(narrowed ? null : ratio(g.loggedMinutes, g.expectedMinutes ?? 0)),
           csvHours(g.billableMinutes),
           csvPercent(ratio(g.billableMinutes, g.loggedMinutes)),
           g.daysLogged,

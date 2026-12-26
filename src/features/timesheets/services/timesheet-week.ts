@@ -21,7 +21,15 @@ import {
   type IsoDate,
 } from "@/features/timesheets/lib/period";
 import { ClientRepository } from "@/features/timesheets/repositories/client.repository";
-import { findProblems, isOvertime, planDays, resolveBillable, type DayPlan } from "@/features/timesheets/lib/rules";
+import {
+  expectedFigures,
+  findProblems,
+  isOvertime,
+  overtimeMinutes,
+  planDays,
+  resolveBillable,
+  type DayPlan,
+} from "@/features/timesheets/lib/rules";
 import type {
   TimesheetCellDto,
   TimesheetDayDto,
@@ -216,6 +224,7 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
         version: single?.version ?? null,
         note: single?.note ?? (cell.length > 1 ? (cell.find((l) => l.note)?.note ?? null) : null),
         noteRequired: needsNote,
+        ...(cell.length > 1 ? { entries: cell.map((l) => ({ minutes: l.minutes, note: l.note })) } : {}),
       };
     });
     return {
@@ -223,7 +232,13 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
       position: row.position,
       kind: row.issueId ? "ISSUE" : "ACTIVITY",
       issue: row.issue
-        ? { id: row.issue.id, key: row.issue.key, title: row.issue.title, projectName: row.issue.project.name }
+        ? {
+            id: row.issue.id,
+            key: row.issue.key,
+            title: row.issue.title,
+            projectId: row.issue.project.id,
+            projectName: row.issue.project.name,
+          }
         : null,
       activity: row.activity
         ? {
@@ -257,14 +272,16 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
       expectedMinutes: p.expectedMinutes,
       totalMinutes: total,
       overtime: isOvertime(total, policy.overtimeDailyMinutes, settings.workingMinutesPerDay),
+      overtimeMinutes: overtimeMinutes(total, policy.overtimeDailyMinutes, settings.workingMinutesPerDay),
       editable: canEditWeek && p.date <= today,
     };
   });
 
+  const expected = expectedFigures(plan, today, sheet?.expectedMinutesAtSubmit ?? null);
   const totals: TimesheetTotalsDto = {
     loggedMinutes: logs.reduce((s, l) => s + l.minutes, 0),
-    expectedMinutes:
-      sheet?.expectedMinutesAtSubmit ?? plan.reduce((s, p) => s + p.expectedMinutes, 0),
+    expectedMinutes: expected.weekMinutes,
+    expectedToDateMinutes: expected.toDateMinutes,
     billableMinutes: logs.filter((l) => l.billable).reduce((s, l) => s + l.minutes, 0),
     nonBillableMinutes: logs.filter((l) => !l.billable).reduce((s, l) => s + l.minutes, 0),
   };
@@ -322,6 +339,9 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
     dueAt: deadlineFor(period.end, policy).toISOString(),
     version: sheet?.version ?? 0,
     hrConnected,
+    projectLinesOnly: input.visibleProjectIds != null,
+    today,
+    workingMinutesPerDay: settings.workingMinutesPerDay,
     workingWeek: describeWorkingWeek({
       minutesPerDay: settings.workingMinutesPerDay,
       daysPerWeek: settings.workingDaysPerWeek,
@@ -345,6 +365,7 @@ export async function buildWeek(input: BuildInput): Promise<TimesheetWeekDto> {
     permissions: {
       canEdit: canEditWeek,
       canSubmit: isOwner && (mode === "EDIT" || mode === "RETURNED_ONLY" || mode === "REOPENED") && sheet?.status !== "SUBMITTED",
+      canRecall: isOwner && sheet?.status === "SUBMITTED" && !locked,
       canOverrideBillable: canEditWeek && policy.employeesMayOverrideBillable,
       // Only a person's lock can be lifted; the age rule would lock it again (TS-17).
       canUnlock:
@@ -365,7 +386,7 @@ async function virtualPinnedRows(ownerId: string, days: IsoDate[], policy: Polic
     position: index,
     kind: p.issueId ? "ISSUE" : "ACTIVITY",
     issue: p.issue && p.issueId
-      ? { id: p.issueId, key: p.issue.key, title: p.issue.title, projectName: p.issue.project.name }
+      ? { id: p.issueId, key: p.issue.key, title: p.issue.title, projectId: p.issue.project.id, projectName: p.issue.project.name }
       : null,
     activity: p.activity && p.activityId
       ? {
@@ -378,7 +399,18 @@ async function virtualPinnedRows(ownerId: string, days: IsoDate[], policy: Polic
       : null,
     project: p.project && p.projectId ? { id: p.projectId, name: p.project.name } : null,
     client: p.client && p.clientId ? { id: p.clientId, name: p.client.name } : null,
-    billable: policy.defaultBillable,
+    // The same chain a real row resolves through (audit T-8), so a pinned row
+    // shows the billable it will have once time is logged on it.
+    billable: resolveBillable({
+      override: null,
+      issueDefault: p.issue?.defaultBillable ?? null,
+      activityDefault: p.activity?.billable ?? null,
+      projectDefault: p.issue ? p.issue.project.defaultBillable : (p.project?.defaultBillable ?? null),
+      clientDefault: p.issue
+        ? (p.issue.project.client?.defaultBillable ?? null)
+        : (p.client?.defaultBillable ?? p.project?.client?.defaultBillable ?? null),
+      policyDefault: policy.defaultBillable,
+    }),
     billableOverridden: false,
     pinned: true,
     returnedReason: null,

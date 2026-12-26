@@ -135,6 +135,20 @@ export function MyTimesheet({
     }
   }
 
+  // 37 BR-25a: withdraw a submitted week until it is approved.
+  async function recall() {
+    setSubmitting(true);
+    try {
+      setWeek(await timesheetApi.recall(p, week.version));
+      toast.success("Recalled — the week is a draft again");
+    } catch (e) {
+      toast.error((e as Error).message);
+      await refresh();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function goToProblem(problem: TimesheetProblemDto) {
     if (problem.rowId && problem.date) {
       const el = document.getElementById(cellDomId(problem.rowId, problem.date));
@@ -315,8 +329,30 @@ export function MyTimesheet({
               <button type="button" className={PRIMARY} disabled={submitting} onClick={() => void submit()}>
                 {week.status === "RETURNED" ? "Resubmit" : "Submit timesheet"}
               </button>
+            ) : week.permissions.canRecall ? (
+              // Instead of a dead "Edit timesheet" while it waits (audit T-2).
+              <HoverTip id="ts-recall-tip" text="Take it back to fix something; it leaves your approvers' queues until you submit again">
+                <button
+                  type="button"
+                  aria-describedby="ts-recall-tip"
+                  className={OUTLINE}
+                  disabled={submitting}
+                  onClick={() => void recall()}
+                >
+                  {submitting ? "Recalling…" : "Recall to edit"}
+                </button>
+              </HoverTip>
             ) : (
-              <HoverTip id="ts-edit-tip" text={week.locked ? "This week is locked — an admin can unlock it" : "Waiting for approval"}>
+              <HoverTip
+                id="ts-edit-tip"
+                text={
+                  week.locked
+                    ? "This week is locked — an admin can unlock it"
+                    : week.status === "APPROVED"
+                      ? "Approved — an approved week can't be edited"
+                      : "Waiting for approval"
+                }
+              >
                 <button type="button" disabled aria-describedby="ts-edit-tip" className={PRIMARY_OFF}>
                   Edit timesheet
                 </button>

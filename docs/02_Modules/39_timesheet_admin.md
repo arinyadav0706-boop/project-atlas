@@ -53,7 +53,7 @@ timesheet.
 |---|---|
 | BR-12 | A **client** has a name (1–100, unique per organization), a currency (ISO 4217, from a fixed list) and *billable by default* (default on). Currency is shown only as its code; **no rates or amounts anywhere** (37 BR-12, TS-11). |
 | BR-13 | Clients are **archived, never deleted**. An archived client leaves every client picker; projects keep the link and show "(archived)"; existing rows and logs keep their client. Restore reverses it. Name clash with an archived client → BR-8. |
-| BR-14 | The client list is keyset-paginated (25 per page; 10/25/50/100), searchable by name, filtered Active / Archived, and shows each client's project count. |
+| BR-14 | The client list is keyset-paginated (25 per page, fixed: no size picker, since one choice would do nothing; audit T-23), searchable by name, filtered Active / Archived, and shows each client's project count. |
 | BR-15 | **Project settings → General** gains *Client* (an active client or None) and *Billable by default* (Inherit from client / Billable / Non-billable). `Project.currency` is not exposed. |
 | BR-16 | **Tagging an activity row** (37 BR-18 Edit, 21g2) shows a *Client* picker once the organization has an active client; it is marked required when the activity requires a client. Search, ≤ 20 results. |
 | BR-17 | **"Client required" is enforced once the organization has at least one active client** (amends 37 BR-24, ADR-0059 Q14). Before that it cannot be met and stays unenforced. Submitted and approved weeks are never re-judged; a returned week is judged on its returned rows only. *(Confirmed by Arin 2026-12-18, ADR-0084 §4.4.)* |
@@ -62,13 +62,13 @@ timesheet.
 | | |
 |---|---|
 | BR-18 | The Policy tab shows the **policy in force** (the latest row with `effectiveFrom` ≤ today in its time zone) as sentences in four cards — Week and deadline, Locking, Hours and notes, Approvers — and a **scheduled change** banner (each changed value from → to, and the date) when one exists. |
-| BR-19 | **A change never edits the policy in force.** Saving inserts a row effective from the **next period start** under the policy in force, computed by the server in that policy's time zone (37 BR-2). There is at most **one** scheduled change; saving while one exists **replaces** it, and it can be **cancelled** until it takes effect (ADR-0084 §6, migration `20261218120000_timesheet_policy_soft_delete`). |
+| BR-19 | **A change never edits the policy in force.** Saving inserts a row effective from the **next period start** under the policy in force, computed by the server in that policy's time zone (37 BR-2). There is at most **one** scheduled change; saving while one exists **replaces** it, and it can be **cancelled** until it takes effect (ADR-0084 §6, migration `20261218120000_timesheet_policy_soft_delete`). Cancelling offers Undo (re-schedules the same values); an Undo that fails says so in a toast (2026-12-26, audit T-24). |
 | BR-20 | **Editable:** time zone (IANA); week start (0–6); deadline weekday (0–6) and time (`HH:MM`); lock on approval; lock weeks older than N days (off or 1–365); overtime above the working day or a custom per-day duration (1 min – 24 h, hours + minutes inputs); notes required (none / billable / all); default billable; people may change billable; approver relations (reporting, functional, project; **at least one**); approval order (all at once / one after another — shown only when two or more relations are on). |
 | BR-21 | `reminderHoursBeforeDue` is **not editable** and not shown: nothing sends reminders yet (TS-8). Each new row copies the value in force. |
 | BR-22 | The form shows live counts so a choice is never blind: active people with a functional manager ("0 of 497 … their weeks would go to an org admin instead", 37 BR-30), and projects with at least one LEAD. |
 | BR-23 | A **new week start** gives one transition period of a different length (ADR-0059 Q16); the confirm dialog names its dates. |
 | BR-24 | **Weeks opened early:** when a change is scheduled, replaced or cancelled, DRAFT weeks with no hours that start on or after its date move onto the policy that will govern them (dates recalculated if the week start changed). A week that is submitted, approved or locked is never moved; if one references the scheduled change, replacing or cancelling it → 409. |
-| BR-25 | **History** lists every row, newest effective date first: effective date, state (Scheduled / In force / Ended / Cancelled), who saved it and when, and the values that differ from the previous row. Keyset-paginated, 25 per page. |
+| BR-25 | **History** lists every row, newest effective date first: effective date, state (Scheduled / In force / Ended / Cancelled), who saved it and when, and the values that differ from the previous row. Keyset-paginated, 25 per page. No size picker (audit T-23). |
 
 ### Audit
 | | |

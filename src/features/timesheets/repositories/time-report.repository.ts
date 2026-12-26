@@ -270,7 +270,7 @@ export const TimeReportRepository = {
     if (ids.length === 0) return Promise.resolve([]);
     return prisma.issue.findMany({
       where: { id: { in: ids } },
-      select: { id: true, key: true, title: true },
+      select: { id: true, key: true, title: true, projectId: true },
     });
   },
 

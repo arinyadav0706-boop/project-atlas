@@ -12,6 +12,7 @@ import { approvalQueueQuerySchema } from "@/features/timesheets/validation/times
 //   /timesheets/approvals                      → waiting for my decision
 //   /timesheets/approvals?view=decided         → what I decided
 //   …&week=YYYY-MM-DD&person=<userId>          → narrowed
+//   …&flag=late|resubmitted                    → a KPI tile's filter (waiting)
 // For org admins and anyone who holds or held an approval slot (BR-21).
 export default async function ApprovalsPage({
   searchParams,
@@ -31,6 +32,7 @@ export default async function ApprovalsPage({
     view,
     periodStart: one(params.week) || undefined,
     userId: one(params.person) || undefined,
+    flag: view === "waiting" ? one(params.flag) || undefined : undefined,
     // Waiting reads a page wide enough for most inboxes; Decided pages by 25.
     limit: view === "waiting" ? 50 : 25,
   });
@@ -38,7 +40,7 @@ export default async function ApprovalsPage({
   const query = parsed.success ? parsed.data : approvalQueueQuerySchema.parse({ view, limit: view === "waiting" ? 50 : 25 });
   const data = await TimesheetApprovalService.queue(actor, query.limit, query);
 
-  const filters: InboxFilters = { view, week: query.periodStart ?? "", person: query.userId ?? "" };
+  const filters: InboxFilters = { view, week: query.periodStart ?? "", person: query.userId ?? "", flag: query.flag ?? "" };
   return (
     <div className="-my-1 flex flex-col gap-4">
       <TimesheetsHeader active="approvals" access={access} />

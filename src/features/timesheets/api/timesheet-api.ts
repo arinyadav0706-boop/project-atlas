@@ -80,7 +80,7 @@ export const timesheetApi = {
 
   updateRow: (
     rowId: string,
-    input: { projectId?: string | null; billableOverride?: boolean | null; expectedVersion: number },
+    input: { projectId?: string | null; clientId?: string | null; billableOverride?: boolean | null; expectedVersion: number },
   ) => call<TimesheetRowDto>(`/timesheets/rows/${rowId}`, "PATCH", input),
 
   removeRow: (rowId: string) => call<void>(`/timesheets/rows/${rowId}`, "DELETE"),
@@ -93,6 +93,9 @@ export const timesheetApi = {
   copyPrevious: (periodStart: string) => call<TimesheetWeekDto>(`${week(periodStart)}/copy-previous`, "POST"),
   submit: (periodStart: string, expectedVersion: number) =>
     call<TimesheetWeekDto>(`${week(periodStart)}/submit`, "POST", { expectedVersion }),
+  // 37 BR-25a: withdraw a submitted week until it is approved.
+  recall: (periodStart: string, expectedVersion: number) =>
+    call<TimesheetWeekDto>(`${week(periodStart)}/recall`, "POST", { expectedVersion }),
 
   listPinned: () => call<PinnedTimesheetRowDto[]>("/timesheets/me/pinned"),
   reorderPinned: (id: string, position: number) =>

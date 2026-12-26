@@ -49,6 +49,21 @@ test("the approver bulk-approves from the inbox after confirming", async ({ brow
   await expect(admin).toHaveURL(/\/timesheets\/approvals$/);
   await admin.goto(`/timesheets/approvals?week=${monday}`);
   await expect(admin.getByRole("navigation", { name: "Timesheets" }).getByRole("link", { name: /Approvals/ })).toHaveAttribute("aria-current", "page");
+
+  // 38 BR-9 (audit T-11): the KPI tiles filter by what they count. A week
+  // long past, submitted now, is late; it is not a resubmission.
+  await admin.getByRole("button", { name: /Resubmitted/ }).click();
+  await expect(admin).toHaveURL(/flag=resubmitted/);
+  await expect(admin.getByRole("checkbox", { name: "Select Ananya Reddy" })).toHaveCount(0);
+  await admin.getByRole("button", { name: /Late/ }).click();
+  await expect(admin).toHaveURL(/flag=late/);
+  await expect(admin.getByRole("checkbox", { name: "Select Ananya Reddy" })).toBeVisible();
+  await admin.getByRole("button", { name: /Waiting for me/ }).click();
+  await expect(admin).not.toHaveURL(/flag=/);
+  await expect(admin).toHaveURL(new RegExp(`week=${monday}`));
+  // T-13: switching to Decided keeps the week.
+  await expect(admin.getByRole("tab", { name: "Decided" })).toHaveAttribute("href", `/timesheets/approvals?view=decided&week=${monday}`);
+
   await admin.getByRole("checkbox", { name: "Select Ananya Reddy" }).check();
   await expect(admin.getByText("1 selected")).toBeVisible();
   await admin.getByRole("button", { name: "Approve selected (1)" }).click();

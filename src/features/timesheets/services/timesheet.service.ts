@@ -11,6 +11,7 @@ import {
   billableForRow,
   buildWeek,
   editModeOf,
+  isLocked,
   periodFor,
   rowEditable,
   type EditMode,
@@ -771,6 +772,35 @@ export const TimesheetService = {
         periodLabel: periodLabel(period.start, period.end),
       });
     }
+    return weekFor(actor, ctx, period);
+  },
+
+  /**
+   * Recall (37 BR-25a, decided 2026-12-26): the owner withdraws a submitted
+   * week until it is approved — to fix a mistake without asking an approver
+   * to return it. Approved or locked weeks are final (409); so is a week
+   * whose last approver decided while the owner looked (the version moved).
+   */
+  async recall(actor: Actor, periodStart: IsoDate, expectedVersion: number): Promise<TimesheetWeekDto> {
+    const ctx = await loadContext(actor.organizationId);
+    const period = requirePeriodStart(ctx, periodStart);
+    const sheet = await TimesheetRepository.findSheet(actor.userId, fromIsoDate(period.start));
+    if (!sheet) throw new NotFoundError("Nothing to recall.");
+    const policy = await policyOf(sheet, period.policy);
+    if (sheet.status === "APPROVED") throw new ConflictError("This week is already approved.");
+    if (sheet.status !== "SUBMITTED") throw new ConflictError("This week isn't waiting for approval.");
+    if (isLocked(sheet, policy, todayIn(policy.timezone))) throw new ConflictError("This week is locked.");
+    if (sheet.version !== expectedVersion) {
+      throw new ConflictError("This week changed since you opened it — refresh and try again.");
+    }
+    const ok = await TimesheetRepository.recall({
+      timesheetId: sheet.id,
+      expectedVersion: sheet.version,
+      round: sheet.round,
+      actorId: actor.userId,
+    });
+    if (!ok) throw new ConflictError("This week changed since you opened it — refresh and try again.");
+    await audit(actor, "TIMESHEET_RECALLED", "Timesheet", sheet.id, { round: sheet.round }, { status: "SUBMITTED" });
     return weekFor(actor, ctx, period);
   },
 

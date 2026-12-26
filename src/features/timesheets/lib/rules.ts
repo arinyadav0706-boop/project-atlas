@@ -77,6 +77,34 @@ export function planDays(i: ExpectedInputs): DayPlan[] {
 }
 
 // BR-15: a flag, never a block. Null threshold = the organization's day.
+/**
+ * Expected time, one definition for every surface (36 BR-8, audit T-1): the
+ * week's figure — frozen at submit when it was submitted (37 BR-16) — and the
+ * part of it due by today, which is what logged time can fairly be compared
+ * with mid-week. A past period's to-date is its whole figure.
+ */
+export function expectedFigures(
+  plan: readonly DayPlan[],
+  today: IsoDate,
+  frozenAtSubmit: number | null,
+): { weekMinutes: number; toDateMinutes: number } {
+  const planned = plan.reduce((s, p) => s + p.expectedMinutes, 0);
+  const weekMinutes = frozenAtSubmit ?? planned;
+  const last = plan.at(-1)?.date;
+  if (last !== undefined && last <= today) return { weekMinutes, toDateMinutes: weekMinutes };
+  const toDate = plan.filter((p) => p.date <= today).reduce((s, p) => s + p.expectedMinutes, 0);
+  return { weekMinutes, toDateMinutes: Math.min(toDate, weekMinutes) };
+}
+
+/** Minutes over the day's overtime threshold (37 BR-19); 0 when not over. */
+export function overtimeMinutes(
+  dayTotal: number,
+  overtimeDailyMinutes: number | null,
+  workingMinutesPerDay: number,
+): number {
+  return Math.max(0, dayTotal - (overtimeDailyMinutes ?? workingMinutesPerDay));
+}
+
 export function isOvertime(
   dayTotal: number,
   overtimeDailyMinutes: number | null,

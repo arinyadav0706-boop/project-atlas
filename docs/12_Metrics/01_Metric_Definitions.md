@@ -274,7 +274,18 @@ These terms mean exactly this, everywhere:
     deactivated person contributes no expected time.
   - `loggedVsExpected = logged ÷ expected`; `expected = 0` → `null` ("—").
     This is the same function My timesheet uses for "Logged / expected"
-    (37 BR-16); v1's name "utilisation" is retired.
+    (37 BR-16); v1's name "utilisation" is retired. **Under a project,
+    activity or client filter it is `null` ("—")**: `logged` is then a slice
+    of the work while `expected` covers all of it (audit T-18, 2026-12-26).
+  - **One period's expected** (My timesheet, Home's My week, Team, Approvals;
+    `expectedFigures` in `lib/rules.ts`, 2026-12-26): `week = Σ planDays`
+    over the period, **frozen at submit** (`Timesheet.expectedMinutesAtSubmit`)
+    so later policy, leave or holiday changes never rewrite a submitted week;
+    `toDate = Σ planDays` for days ≤ today (capped at `week`; a past period's
+    to date is its week). Shown as "of 40h this week · 24h to date"; the
+    percentage stays against the week. Reports, over any range, sum the same
+    day plan through today (above) and do not freeze, since a range can cut a
+    period in two.
   - `daysLogged` = count of distinct `workDate` with logged minutes > 0.
 - **Exclusions:** soft-deleted logs (rule 6); future days add no expected time.
   Leave, holidays and part-time contracts are not modelled while HR is not

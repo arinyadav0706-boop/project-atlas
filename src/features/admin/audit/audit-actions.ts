@@ -112,6 +112,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   WORKLOG_DELETED: "Logged time deleted",
   TIMESHEET_CREATED: "Timesheet created",
   TIMESHEET_SUBMITTED: "Timesheet submitted",
+  TIMESHEET_RECALLED: "Timesheet recalled",
   TIMESHEET_APPROVAL_DECIDED: "Timesheet approval recorded",
   TIMESHEET_APPROVED: "Timesheet approved",
   TIMESHEET_AUTO_APPROVED: "Timesheet auto-approved",

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
+import { reviewHref } from "@/features/timesheets/lib/review-href";
 import { useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -22,7 +23,6 @@ import {
 } from "@/features/timesheets/components/approvals-parts";
 import { useCursorPages } from "@/features/timesheets/hooks/use-cursor-pages";
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
-import { addDays } from "@/features/timesheets/lib/period";
 import { teamWeekColumns, teamWeekFileName } from "@/features/timesheets/lib/time-report";
 import { clockLabel, dayColumnLabel, deadlineLabel, hoursLabel, periodLabel, weekRangeLabel } from "@/features/timesheets/lib/format";
 import type { TimesheetTeamPersonDto, TimesheetTeamWeekDto } from "@/features/timesheets/types/timesheet.types";
@@ -132,7 +132,7 @@ export function TeamWeekView({
               <button
                 type="button"
                 aria-label="Previous week"
-                onClick={() => setParams({ period: addDays(period.start, -7) })}
+                onClick={() => setParams({ period: period.previousStart })}
                 className={cn(PILL, "w-[34px] justify-center px-0 text-[15px]")}
               >
                 ‹
@@ -140,7 +140,7 @@ export function TeamWeekView({
               <button
                 type="button"
                 aria-label="Next week"
-                onClick={() => setParams({ period: addDays(period.start, 7) })}
+                onClick={() => setParams({ period: period.nextStart })}
                 className={cn(PILL, "w-[34px] justify-center px-0 text-[15px]")}
               >
                 ›
@@ -254,7 +254,7 @@ export function TeamWeekView({
                     <th
                       key={d}
                       scope="col"
-                      className={cn("px-1 text-center", i >= period.workingDays && "bg-[#F8F9FA] dark:bg-surface-sunken")}
+                      className={cn("px-1 text-center", period.weekend[i] && "bg-[#F8F9FA] dark:bg-surface-sunken")}
                     >
                       {dayColumnLabel(d)}
                     </th>
@@ -264,7 +264,7 @@ export function TeamWeekView({
               </thead>
               <tbody>
                 {data.items.map((p) => (
-                  <PersonRow key={p.user.id} person={p} days={period.days} workingDays={period.workingDays} dayMax={period.workingMinutesPerDay} />
+                  <PersonRow key={p.user.id} person={p} days={period.days} weekend={period.weekend} overtimeMinutes={period.overtimeMinutes} />
                 ))}
               </tbody>
             </table>
@@ -378,16 +378,20 @@ function TeamPicker({ initial, value, onChange }: { initial: TimesheetTeamWeekDt
 function PersonRow({
   person: p,
   days,
-  workingDays,
-  dayMax,
+  weekend,
+  overtimeMinutes,
 }: {
   person: TimesheetTeamPersonDto;
   days: string[];
-  workingDays: number;
-  dayMax: number;
+  /** By weekday, not position: a period may start on any day (T-17). */
+  weekend: boolean[];
+  /** The policy's overtime threshold, else the working day (T-15, 37 BR-19). */
+  overtimeMinutes: number;
 }) {
   const router = useRouter();
-  const href = p.timesheetId ? `/timesheets?timesheet=${p.timesheetId}` : null;
+  const params = useSearchParams();
+  const qs = params.toString();
+  const href = p.timesheetId ? reviewHref(p.timesheetId, qs ? `/timesheets/team?${qs}` : "/timesheets/team") : null;
   return (
     <tr
       title={href ? undefined : "No timesheet yet"}
@@ -428,13 +432,13 @@ function PersonRow({
       </td>
       {days.map((d, i) => {
         const m = p.dayMinutes[i] ?? 0;
-        const over = m > dayMax;
+        const over = m > overtimeMinutes;
         return (
           <td
             key={d}
             className={cn(
               "px-1 text-center text-[13px]",
-              i >= workingDays && "bg-[#F8F9FA] dark:bg-surface-sunken",
+              weekend[i] && "bg-[#F8F9FA] dark:bg-surface-sunken",
               over
                 ? "font-medium text-[#C0392B] dark:text-[#F4A3A1]"
                 : m === 0
@@ -443,6 +447,7 @@ function PersonRow({
             )}
           >
             {clockLabel(m)}
+            {over && <span className="sr-only"> (overtime)</span>}
           </td>
         );
       })}

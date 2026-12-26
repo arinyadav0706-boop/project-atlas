@@ -1,5 +1,6 @@
 "use client";
 
+import { ClientPicker, type ClientChoice } from "@/features/timesheets/components/client-picker";
 import { useEffect, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
@@ -56,10 +57,16 @@ export function EditRowDialog({
   projects: ProjectOption[];
   canOverrideBillable: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (row: TimesheetRowDto, input: { projectId?: string | null; billableOverride?: boolean | null }) => Promise<boolean>;
+  onSave: (
+    row: TimesheetRowDto,
+    input: { projectId?: string | null; clientId?: string | null; billableOverride?: boolean | null },
+  ) => Promise<boolean>;
 }) {
   // The parent remounts this per row (key), so initial state is the row's.
   const [projectId, setProjectId] = useState(row?.project?.id ?? "");
+  // An activity line's client was settable only when adding it (audit T-3);
+  // the row API always took one.
+  const [client, setClient] = useState<ClientChoice | null>(row?.client ?? null);
   const [billable, setBillable] = useState<"default" | "yes" | "no">(
     row?.billableOverridden ? (row.billable ? "yes" : "no") : "default",
   );
@@ -87,6 +94,20 @@ export function EditRowDialog({
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+          {row.kind === "ACTIVITY" && (
+            <div>
+              <label htmlFor="ts-edit-client" className={LABEL}>
+                Client{row.activity?.requiresClient ? "" : " (optional)"}
+              </label>
+              <ClientPicker
+                id="ts-edit-client"
+                className="mt-2"
+                value={client}
+                onChange={setClient}
+                allowNone={!row.activity?.requiresClient}
+              />
             </div>
           )}
           {canOverrideBillable && (
@@ -118,7 +139,7 @@ export function EditRowDialog({
             onClick={async () => {
               setBusy(true);
               const ok = await onSave(row, {
-                ...(row.kind === "ACTIVITY" ? { projectId: projectId || null } : {}),
+                ...(row.kind === "ACTIVITY" ? { projectId: projectId || null, clientId: client?.id ?? null } : {}),
                 ...(canOverrideBillable ? { billableOverride: billable === "default" ? null : billable === "yes" } : {}),
               });
               setBusy(false);

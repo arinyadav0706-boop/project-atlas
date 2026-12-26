@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findProblems, isOvertime, planDays, resolveBillable, type ProblemRow } from "./rules";
+import { expectedFigures, findProblems, isOvertime, overtimeMinutes, planDays, resolveBillable, type ProblemRow } from "./rules";
 import { addDays, deadlineFor, isIsoDate, periodStartFor, todayIn, zonedTimeToUtc } from "./period";
 
 // docs/02_Modules/37_timesheets.md — BR-3, BR-10, BR-13–BR-16, BR-24.
@@ -97,6 +97,45 @@ describe("expected minutes (BR-13, BR-14)", () => {
     expect(isOvertime(600, null, 480)).toBe(true);
     expect(isOvertime(480, null, 480)).toBe(false);
     expect(isOvertime(600, 600, 480)).toBe(false);
+  });
+
+  it("says how much is over, not the day's total (BR-15, audit T-6)", () => {
+    expect(overtimeMinutes(540, null, 480)).toBe(60);
+    expect(overtimeMinutes(480, null, 480)).toBe(0);
+    expect(overtimeMinutes(660, 600, 480)).toBe(60);
+    expect(overtimeMinutes(300, 600, 480)).toBe(0);
+  });
+});
+
+describe("expected figures — one calculation (BR-16, audit T-1)", () => {
+  const plan = planDays({
+    days: ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22"],
+    weekStartDay: 1,
+    workingMinutesPerDay: 480,
+    workingDaysPerWeek: 5,
+    hrConnected: false,
+    holidays: new Map(),
+    leave: new Map(),
+  });
+
+  it("mid-week: the week's figure, and what is due by today beside it", () => {
+    expect(expectedFigures(plan, "2026-11-18", null)).toEqual({ weekMinutes: 2400, toDateMinutes: 1440 });
+  });
+
+  it("counts today as due, and a weekend adds nothing", () => {
+    expect(expectedFigures(plan, "2026-11-16", null).toDateMinutes).toBe(480);
+    expect(expectedFigures(plan, "2026-11-21", null).toDateMinutes).toBe(2400);
+  });
+
+  it("before the period starts nothing is due yet; after it, to date is the week", () => {
+    expect(expectedFigures(plan, "2026-11-15", null)).toEqual({ weekMinutes: 2400, toDateMinutes: 0 });
+    expect(expectedFigures(plan, "2026-11-30", null)).toEqual({ weekMinutes: 2400, toDateMinutes: 2400 });
+  });
+
+  it("a submitted week keeps the figure frozen at submit, and to date never exceeds it", () => {
+    expect(expectedFigures(plan, "2026-11-30", 1920)).toEqual({ weekMinutes: 1920, toDateMinutes: 1920 });
+    expect(expectedFigures(plan, "2026-11-20", 1920)).toEqual({ weekMinutes: 1920, toDateMinutes: 1920 });
+    expect(expectedFigures(plan, "2026-11-17", 1920)).toEqual({ weekMinutes: 1920, toDateMinutes: 960 });
   });
 });
 

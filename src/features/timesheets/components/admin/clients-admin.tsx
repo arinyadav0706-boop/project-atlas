@@ -231,7 +231,8 @@ export function ClientsAdmin({ initial }: { initial: AdminClientPageDto }) {
             )
           }
           onPageSize={() => undefined}
-          sizes={[CLIENT_PAGE_SIZE]}
+          // One fixed size: a picker with a single choice does nothing (T-23).
+          sizes={[]}
           caret="glyph"
           className="min-h-12 text-xs"
         />

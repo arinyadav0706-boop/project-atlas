@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { DASH, TimesheetCell } from "@/features/timesheets/components/timesheet-cell";
 import { MENU_ITEM, POPOVER } from "@/features/timesheets/components/timesheet-parts";
@@ -47,6 +48,10 @@ function RowIcon({ row }: { row: TimesheetRowDto }) {
       <MaterialSymbol name={internal ? "work_outline:fill=1" : "group:fill=1"} size={16} />
     </span>
   );
+}
+
+function issueHref(issue: NonNullable<TimesheetRowDto["issue"]>): string {
+  return `/projects/${issue.projectId}/issues/${issue.id}`;
 }
 
 function rowText(row: TimesheetRowDto): { key: string | null; title: string; sub: string } {
@@ -149,15 +154,16 @@ export function TimesheetGrid({
                 key={day.date}
                 scope="col"
                 className={cn("text-center leading-tight", compact ? "px-0.5" : "px-1", columnTint(day))}
-                title={day.overtime ? "Overtime" : (day.label ?? undefined)}
+                title={day.overtime ? `${minutesLabel(day.totalMinutes)} logged — ${minutesLabel(day.overtimeMinutes)} over the overtime threshold` : (day.label ?? undefined)}
               >
                 <div>{h.weekday}</div>
                 <div className="text-[11px] font-medium">{h.day}</div>
                 {day.overtime && (
                   <div className="mt-0.5">
                     <span className="inline-block whitespace-nowrap rounded-full bg-[#FDECEB] px-1.5 py-px text-[10px] font-semibold normal-case text-[#BA4648] dark:bg-[#3D1D1D] dark:text-[#F4A3A1]">
-                      {minutesLabel(day.totalMinutes)}
-                      <span className="sr-only"> overtime</span>
+                      {/* What is over, not the day's total (audit T-6). */}
+                      +{minutesLabel(day.overtimeMinutes)}
+                      <span className="sr-only"> overtime ({minutesLabel(day.totalMinutes)} logged)</span>
                     </span>
                   </div>
                 )}
@@ -216,13 +222,26 @@ export function TimesheetGrid({
                       <RowIcon row={row} />
                       <div className="flex min-w-0 flex-col">
                         <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-foreground">
-                          {t.key && <span className="shrink-0 font-mono text-[12px] font-normal text-muted-foreground">{t.key}</span>}
-                          <span
-                            className={cn("truncate", compact && t.key && "text-[12px] font-normal text-muted-foreground")}
-                            title={t.title}
-                          >
-                            {t.title}
-                          </span>
+                          {row.issue ? (
+                            // The issue itself is one click away (audit T-7).
+                            <Link
+                              href={issueHref(row.issue)}
+                              title={`Open ${row.issue.key}`}
+                              className="flex min-w-0 items-center gap-1.5 rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                            >
+                              <span className="shrink-0 font-mono text-[12px] font-normal text-muted-foreground">{t.key}</span>
+                              <span
+                                className={cn("truncate", compact && "text-[12px] font-normal text-muted-foreground")}
+                                title={t.title}
+                              >
+                                {t.title}
+                              </span>
+                            </Link>
+                          ) : (
+                            <span className="truncate" title={t.title}>
+                              {t.title}
+                            </span>
+                          )}
                           {row.pinned && (
                             <span role="img" aria-label="Recurring" className="shrink-0 text-muted-foreground">
                               <MaterialSymbol name="push_pin" size={14} />
@@ -272,6 +291,7 @@ export function TimesheetGrid({
                           compact={compact}
                           editable={Boolean(canEdit && row.editable && day?.editable && row.id)}
                           onSave={(duration, note) => onSaveCell?.(row, cell.date, duration, note) ?? Promise.resolve(false)}
+                          issue={row.issue ? { key: row.issue.key, href: issueHref(row.issue) } : null}
                         />
                       </td>
                     );

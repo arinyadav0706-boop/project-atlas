@@ -14,7 +14,9 @@ export function isOverdue(status: TeamStatus, deadlinePassed: boolean): boolean 
 /**
  * BR-18: the tiles count the whole scope, not the page. Not submitted = no
  * timesheet or a draft, so Not submitted + Waiting + Returned + Approved =
- * People. Overdue is the part of Not submitted past the deadline.
+ * People. Overdue is BR-16's rule over the same people — past the deadline
+ * and still with their owner, returned weeks included — so the tile and the
+ * rows' Overdue chips count the same weeks (audit T-14).
  */
 export function teamSummary(
   people: number,
@@ -25,5 +27,5 @@ export function teamSummary(
   const returned = byStatus.get("RETURNED") ?? 0;
   const approved = byStatus.get("APPROVED") ?? 0;
   const notSubmitted = Math.max(0, people - waiting - returned - approved);
-  return { people, notSubmitted, overdue: deadlinePassed ? notSubmitted : 0, waiting, returned, approved };
+  return { people, notSubmitted, overdue: deadlinePassed ? notSubmitted + returned : 0, waiting, returned, approved };
 }

@@ -531,6 +531,8 @@ describe("module 19 under timesheets (ADR-0059 §6.2, Q8, Q9)", () => {
     expect(week.rows).toHaveLength(1); // both landed on the issue's one row
     const cell = week.rows[0]!.cells.find((c) => c.date === s.day)!;
     expect(cell).toMatchObject({ minutes: 75, logCount: 2, logId: null });
+    // The breakdown lists each log (BR-8, audit T-5).
+    expect(cell.entries?.map((e) => e.minutes).sort((a, b) => a - b)).toEqual([30, 45]);
     const error = await TimesheetService.saveCell(s.a.ana, s.period, week.rows[0]!.id!, s.day, { duration: 60 }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ConflictError);
     expect((error as ConflictError).extra).toEqual({ code: "MULTIPLE_LOGS" });
@@ -567,6 +569,8 @@ describe("acceptance criteria not covered above (37 §6)", () => {
     await TimesheetService.saveCell(s.a.ana, s.period, row.id!, s.day, { duration: 600 });
     const week = await TimesheetService.getWeek(s.a.ana, s.period);
     expect(week.days.find((d) => d.date === s.day)!.overtime).toBe(true);
+    // The chip says how much is over the 8h day, not the 10h total (audit T-6).
+    expect(week.days.find((d) => d.date === s.day)!.overtimeMinutes).toBe(120);
     expect(week.problems).toEqual([]);
     expect((await TimesheetService.submit(s.a.ana, s.period, week.version)).status).toBe("SUBMITTED");
   });
@@ -599,5 +603,58 @@ describe("database invariants (ADR-0059 §3.2)", () => {
   it("rejects a malformed period start with a 422", async () => {
     const s = await seed("tr");
     await expect(TimesheetService.getWeek(s.a.ana, addDays(s.period, 1))).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("recall until approved (37 BR-25a, audit T-2)", () => {
+  it("sends a submitted week back to draft, out of the approver's inbox, and lets it be sent again", async () => {
+    const s = await seed("rc");
+    const row = await TimesheetService.addRow(s.a.ana, s.period, { issueId: s.i1.id });
+    await TimesheetService.saveCell(s.a.ana, s.period, row.id!, s.day, { duration: 90 });
+    const submitted = await TimesheetService.submit(s.a.ana, s.period, (await TimesheetService.getWeek(s.a.ana, s.period)).version);
+    expect(submitted.permissions.canRecall).toBe(true);
+    expect((await TimesheetApprovalService.queue(s.a.mgr, 5)).total).toBe(1);
+
+    const recalled = await TimesheetService.recall(s.a.ana, s.period, submitted.version);
+    expect(recalled).toMatchObject({ status: "DRAFT", permissions: { canEdit: true, canRecall: false } });
+    const sheet = await prisma.timesheet.findUniqueOrThrow({ where: { id: submitted.id! } });
+    expect(sheet.expectedMinutesAtSubmit).toBeNull();
+    expect(await prisma.timesheetApproval.findMany({ where: { timesheetId: sheet.id }, select: { round: true, status: true } })).toEqual([
+      { round: 1, status: "SKIPPED" },
+    ]);
+    expect(await TimesheetApprovalService.queue(s.a.mgr, 5)).toMatchObject({ total: 0, items: [] });
+    expect(await prisma.auditLog.count({ where: { action: "TIMESHEET_RECALLED", entityId: sheet.id, actorId: s.ana.id } })).toBe(1);
+
+    // Editable again, and submitting opens round 2 — "Resubmitted" in the inbox.
+    await TimesheetService.saveCell(s.a.ana, s.period, row.id!, s.day, {
+      duration: 120,
+      expectedVersion: recalled.rows[0]!.cells.find((c) => c.date === s.day)!.version!,
+    });
+    const again = await TimesheetService.submit(s.a.ana, s.period, (await TimesheetService.getWeek(s.a.ana, s.period)).version);
+    expect(again.status).toBe("SUBMITTED");
+    const inbox = await TimesheetApprovalService.queue(s.a.mgr, 5);
+    expect(inbox.items[0]).toMatchObject({ round: 2, resubmitted: true, visibleMinutes: 120 });
+    // The Resubmitted tile filters by the same test it counts (38 BR-9, audit T-11).
+    expect((await TimesheetApprovalService.queue(s.a.mgr, 5, { flag: "resubmitted" })).total).toBe(1);
+    expect((await TimesheetApprovalService.queue(s.a.mgr, 5, { flag: "late" })).total).toBe(inbox.summary!.late);
+    expect((await TimesheetApprovalService.approve(s.a.mgr, again.id!)).status).toBe("APPROVED");
+  });
+
+  it("refuses once approved, on a draft, on a stale version, and where there is no week", async () => {
+    const s = await seed("rd");
+    const row = await TimesheetService.addRow(s.a.ana, s.period, { issueId: s.i1.id });
+    await TimesheetService.saveCell(s.a.ana, s.period, row.id!, s.day, { duration: 60 });
+    const draft = await TimesheetService.getWeek(s.a.ana, s.period);
+    await expect(TimesheetService.recall(s.a.ana, s.period, draft.version)).rejects.toBeInstanceOf(ConflictError);
+
+    const submitted = await TimesheetService.submit(s.a.ana, s.period, draft.version);
+    await expect(TimesheetService.recall(s.a.ana, s.period, submitted.version - 1)).rejects.toBeInstanceOf(ConflictError);
+    // Someone else's week is not theirs to recall: bo has no week in this period.
+    await expect(TimesheetService.recall(s.a.bo, s.period, 0)).rejects.toBeInstanceOf(NotFoundError);
+
+    const approved = await TimesheetApprovalService.approve(s.a.mgr, submitted.id!);
+    expect(approved.permissions.canRecall).toBe(false);
+    await expect(TimesheetService.recall(s.a.ana, s.period, approved.version)).rejects.toBeInstanceOf(ConflictError);
+    expect((await prisma.timesheet.findUniqueOrThrow({ where: { id: submitted.id! } })).status).toBe("APPROVED");
   });
 });

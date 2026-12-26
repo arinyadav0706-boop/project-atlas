@@ -84,6 +84,10 @@ test("submit is blocked on an empty week, then submit → approve → locked", a
   const admin = await browser.newPage();
   await signInAs(admin, DEMO_USERS.admin);
   await openFromNotification(admin, monday);
+  // 38 BR-19 (audit T-9): the breadcrumb leads back to a list, not nowhere.
+  const crumbs = admin.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(crumbs.getByRole("link", { name: "Approvals" })).toHaveAttribute("href", "/timesheets/approvals");
+  await expect(crumbs.getByRole("link", { name: "Timesheets" })).toHaveAttribute("href", "/timesheets");
   await admin.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(admin.getByText("Locked", { exact: true })).toBeVisible();
 
@@ -131,4 +135,32 @@ test("a returned line is the only one editable, and resubmitting reopens approva
   await member.getByRole("button", { name: "Resubmit" }).click();
   await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
   await expect(member.getByRole("main").getByText("Returned for changes")).toHaveCount(0);
+});
+
+test("a submitted week can be recalled until it is approved, then sent again", async ({ browser }) => {
+  const member = await browser.newPage();
+  await signInAs(member, DEMO_USERS.member);
+  await openFreshWeek(member);
+  await logActivityHour(member);
+  await member.getByRole("button", { name: "Submit timesheet" }).click();
+  await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
+  await expect(member.getByRole("button", { name: /^Internal meeting, Mon, .*: 1h 30m$/ })).toBeDisabled();
+
+  // 37 BR-25a: Recall returns the week to a draft the owner can edit.
+  await member.getByRole("button", { name: "Recall to edit" }).click();
+  await expect(member.getByText("Recalled — the week is a draft again")).toBeVisible();
+  await expect(member.getByText("Draft", { exact: true }).first()).toBeVisible();
+  const monCell = member.getByRole("button", { name: /^Internal meeting, Mon, .*: 1h 30m$/ });
+  await expect(monCell).toBeEnabled();
+  await monCell.click();
+  await member.keyboard.type("2");
+  await member.keyboard.press("Enter");
+  await expect(member.getByRole("button", { name: /^Internal meeting, Mon, .*: 2h$/ })).toBeVisible();
+
+  // Survives a reload, and submits again.
+  await member.reload();
+  await expect(member.getByText("Draft", { exact: true }).first()).toBeVisible();
+  await member.getByRole("button", { name: "Submit timesheet" }).click();
+  await expect(member.getByText("Submitted", { exact: true }).first()).toBeVisible();
+  await expect(member.getByRole("button", { name: "Recall to edit" })).toBeVisible();
 });

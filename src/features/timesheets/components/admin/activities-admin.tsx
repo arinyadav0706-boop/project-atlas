@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, lazy, useMemo, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
@@ -185,9 +186,17 @@ export function ActivitiesAdmin({ initial }: { initial: AdminActivitiesDto }) {
                           className="h-12 border-b border-[#E8EAED] last:border-b-0 dark:border-border"
                         >
                           <td className="px-4 font-medium">
-                            <span className={cn(a.archived && "text-[#5F6672] dark:text-muted-foreground")}>
+                            {/* The name opens the editor, as Edit in the menu does (T-22). */}
+                            <button
+                              type="button"
+                              onClick={() => setEditing(a)}
+                              className={cn(
+                                "rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                                a.archived && "text-[#5F6672] dark:text-muted-foreground",
+                              )}
+                            >
                               {a.name}
-                            </span>
+                            </button>
                             {a.archived && <span className={cn(GREY_CHIP, "ml-2")}>Archived</span>}
                           </td>
                           <td className="px-4">
@@ -222,7 +231,24 @@ export function ActivitiesAdmin({ initial }: { initial: AdminActivitiesDto }) {
                             )}
                           </td>
                           <td className="px-4 text-right tabular-nums text-[#2E3440] dark:text-foreground-soft">
-                            {minutesLabel(a.usageMinutes30d)}
+                            {a.usageMinutes30d > 0 ? (
+                              // The hours open Reports for the same 30 days and activity (T-22).
+                              <Link
+                                href={`/timesheets/reports?${new URLSearchParams({
+                                  scope: "everyone",
+                                  from: data.usageWindow.from,
+                                  to: data.usageWindow.to,
+                                  groupBy: "person",
+                                  activityId: a.id,
+                                }).toString()}`}
+                                title={`Who logged ${a.name} in the last 30 days`}
+                                className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                              >
+                                {minutesLabel(a.usageMinutes30d)}
+                              </Link>
+                            ) : (
+                              minutesLabel(a.usageMinutes30d)
+                            )}
                           </td>
                           <td className="px-4 text-right">
                             <DropdownMenu>

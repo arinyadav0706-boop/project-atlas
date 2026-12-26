@@ -1,4 +1,3 @@
-import { toDayString } from "@/shared/lib/day";
 import { HomeService } from "@/features/home/services/home.service";
 import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { MyWeekCard } from "@/features/home/components/my-week-card";
@@ -17,5 +16,5 @@ export async function MyWeekSection({ actor }: { actor: Actor }) {
       </HomePanel>
     );
   }
-  return <MyWeekCard week={week} today={toDayString(new Date())} />;
+  return <MyWeekCard week={week} />;
 }

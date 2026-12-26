@@ -85,7 +85,7 @@ export function PageHeader({
 }: {
   title: string;
   week: TimesheetWeekDto;
-  breadcrumb?: string;
+  breadcrumb?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const head = (
@@ -295,7 +295,12 @@ const TILE_VALUE = "text-[20px] font-semibold tabular-nums text-foreground";
 // The KPI strip (BR-16): Logged against expected, Billable, Non-billable.
 // `compact` is 21b's narrower strip beside the submit panel.
 export function SummaryTiles({ week, compact = false }: { week: TimesheetWeekDto; compact?: boolean }) {
-  const { loggedMinutes, expectedMinutes, billableMinutes, nonBillableMinutes } = week.totals;
+  const { loggedMinutes, expectedMinutes, expectedToDateMinutes, billableMinutes, nonBillableMinutes } = week.totals;
+  // Mid-week, "expected" alone makes Wednesday look behind (36 BR-8, audit T-1).
+  const midWeek = expectedToDateMinutes < expectedMinutes;
+  // A project-only approver sees some lines of the week: against the whole
+  // week's expected they would read as a shortfall that isn't one (T-10).
+  const partial = week.projectLinesOnly;
   const ratio = expectedMinutes > 0 ? loggedMinutes / expectedMinutes : 0;
   const over = ratio > 1;
   const icon = compact ? "size-8" : "size-10";
@@ -311,36 +316,49 @@ export function SummaryTiles({ week, compact = false }: { week: TimesheetWeekDto
               <span className={LABEL}>Logged</span>
               <div className={cn("flex tabular-nums", compact ? "flex-col gap-0.5 whitespace-nowrap" : "items-baseline gap-1.5")}>
                 <span className={TILE_VALUE}>{minutesLabel(loggedMinutes)}</span>
-                <span className="text-[13px] text-muted-foreground">/ {minutesLabel(expectedMinutes)} expected</span>
+                <span className="text-[13px] text-muted-foreground">
+                  {partial ? (
+                    "on your projects only"
+                  ) : (
+                    <>
+                      / {minutesLabel(expectedMinutes)} expected
+                      {midWeek && <span className="whitespace-nowrap"> · {minutesLabel(expectedToDateMinutes)} to date</span>}
+                    </>
+                  )}
+                </span>
               </div>
             </div>
           </div>
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums",
-              over ? "bg-danger-tint text-[#C1413F] dark:text-[#F4A3A1]" : "bg-accent-tint text-[#1C6EC9] dark:text-primary-ink",
-            )}
-          >
-            {percent(loggedMinutes, expectedMinutes)}
-            {over && <span className="sr-only"> — over expected</span>}
-          </span>
+          {!partial && (
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums",
+                over ? "bg-danger-tint text-[#C1413F] dark:text-[#F4A3A1]" : "bg-accent-tint text-[#1C6EC9] dark:text-primary-ink",
+              )}
+            >
+              {percent(loggedMinutes, expectedMinutes)}
+              {over && <span className="sr-only"> — over expected</span>}
+            </span>
+          )}
         </div>
-        <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-          role="progressbar"
-          aria-label="Logged against expected"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.min(100, Math.round(ratio * 100))}
-        >
+        {!partial && (
           <div
-            className={cn(
-              "h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none",
-              over ? "bg-[#DE6766]" : "bg-brand",
-            )}
-            style={{ width: `${Math.min(100, ratio * 100)}%` }}
-          />
-        </div>
+            className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="Logged against expected"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.min(100, Math.round(ratio * 100))}
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none",
+                over ? "bg-[#DE6766]" : "bg-brand",
+              )}
+              style={{ width: `${Math.min(100, ratio * 100)}%` }}
+            />
+          </div>
+        )}
       </div>
       <div className={cn(TILE, "flex items-center gap-3")}>
         <div className={cn(TILE_ICON, icon, "bg-success-tint text-[#18A53D] dark:text-[#69DB7C]")}>

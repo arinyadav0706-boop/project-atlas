@@ -191,7 +191,13 @@ export interface HomeWeekDto {
   dueAt: string;
   version: number;
   canSubmit: boolean;
-  targetMinutes: number;
+  /** One expected-time definition (36 BR-8, audit A-6): the week's, and to date. */
+  expectedMinutes: number;
+  expectedToDateMinutes: number;
+  /** Today in the timesheet's time zone, not the server's (audit A-7). */
+  today: string;
+  /** A full working day: the bars' scale. */
+  workingMinutesPerDay: number;
   billableMinutes: number;
   nonBillableMinutes: number;
   days: { date: string; minutes: number }[];

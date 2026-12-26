@@ -36,11 +36,14 @@ function badge(week: HomeWeekDto): { text: string; tone: string } {
   }
 }
 
-export function MyWeekCard({ week, today }: { week: HomeWeekDto; today: string }) {
+export function MyWeekCard({ week }: { week: HomeWeekDto }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const today = week.today;
   const logged = week.days.reduce((n, d) => n + d.minutes, 0);
-  const max = Math.max(480, ...week.days.map((d) => d.minutes));
+  // A full bar is the org's working day (audit A-7), taller only when a day ran over.
+  const max = Math.max(week.workingMinutesPerDay || 480, ...week.days.map((d) => d.minutes));
+  const pastPeriod = week.expectedToDateMinutes === week.expectedMinutes;
   const status = badge(week);
   const sheetHref = `/timesheets?date=${week.periodStart}`;
 
@@ -96,7 +99,11 @@ export function MyWeekCard({ week, today }: { week: HomeWeekDto; today: string }
     >
       <div className="mt-2 flex items-baseline gap-1.5">
         <span className="text-[26px] font-semibold leading-none text-foreground tabular-nums">{hoursText(logged)}</span>
-        <span className="text-[13.5px] font-medium text-muted-foreground">/ {hoursText(week.targetMinutes)} target</span>
+        <span className="text-[13.5px] font-medium text-muted-foreground">
+          of {hoursText(week.expectedMinutes)} this week
+          {/* Mid-week the fair comparison is what was due by today (36 BR-8). */}
+          {!pastPeriod && ` · ${hoursText(week.expectedToDateMinutes)} to date`}
+        </span>
       </div>
 
       <ol aria-label="Hours per day" className="flex min-h-[160px] flex-1 items-end justify-between gap-1 px-1.5 pb-2 pt-4">

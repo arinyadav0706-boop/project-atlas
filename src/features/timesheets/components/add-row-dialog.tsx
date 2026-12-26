@@ -67,14 +67,18 @@ export function AddRowDialog({
     return () => clearTimeout(handle);
   }, [open, kind, q, periodStart]);
 
+  // Asked once an activity is chosen: a client is optional on any activity
+  // line when the organization has clients (37 BR-22, audit T-4), and
+  // required on a client-required one.
   useEffect(() => {
-    if (!chosen?.requiresClient || hasClients !== null) return;
+    if (!chosen || hasClients !== null) return;
     timesheetAdminApi
       .clientOptions("")
       .then((list) => setHasClients(list.length > 0))
       .catch(() => setHasClients(true));
   }, [chosen, hasClients]);
   const needsClient = Boolean(chosen?.requiresClient) && hasClients !== false;
+  const offersClient = needsClient || (Boolean(chosen) && hasClients === true);
 
   async function add(input: { issueId?: string; activityId?: string; projectId?: string | null; clientId?: string | null }) {
     setBusy(true);
@@ -173,18 +177,20 @@ export function AddRowDialog({
               )}
             </div>
           </div>
-          {needsClient && (
+          {offersClient && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <label htmlFor="ts-add-client" className="text-[12px] font-semibold text-foreground-soft">
-                  Client
+                  Client{needsClient ? "" : " (optional)"}
                 </label>
                 {/* Stitch's #C0392B on #FDECEA is 4.6:1, so it stays. */}
-                <span className="rounded-full bg-[#FDECEA] px-2 py-0.5 text-[11px] font-semibold text-[#C0392B] dark:bg-danger-tint dark:text-danger-text">
-                  Required
-                </span>
+                {needsClient && (
+                  <span className="rounded-full bg-[#FDECEA] px-2 py-0.5 text-[11px] font-semibold text-[#C0392B] dark:bg-danger-tint dark:text-danger-text">
+                    Required
+                  </span>
+                )}
               </div>
-              <ClientPicker id="ts-add-client" value={client} onChange={setClient} />
+              <ClientPicker id="ts-add-client" value={client} onChange={setClient} allowNone={!needsClient} />
             </div>
           )}
           <div className="flex items-center justify-end gap-2 pt-1">

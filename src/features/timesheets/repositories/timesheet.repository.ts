@@ -505,18 +505,28 @@ export const TimesheetRepository = {
         activityId: true,
         projectId: true,
         clientId: true,
-        issue: { select: { key: true, title: true, project: { select: { name: true } } } },
+        issue: {
+          select: {
+            key: true,
+            title: true,
+            defaultBillable: true,
+            project: {
+              select: { id: true, name: true, defaultBillable: true, client: { select: { defaultBillable: true } } },
+            },
+          },
+        },
         activity: {
           select: {
             name: true,
+            billable: true,
             requiresProject: true,
             requiresClient: true,
             archivedAt: true,
             category: { select: { name: true, archivedAt: true } },
           },
         },
-        project: { select: { name: true } },
-        client: { select: { name: true } },
+        project: { select: { name: true, defaultBillable: true, client: { select: { defaultBillable: true } } } },
+        client: { select: { name: true, defaultBillable: true } },
       },
     });
   },
@@ -598,6 +608,36 @@ export const TimesheetRepository = {
       select: { id: true },
     });
     return slot !== null;
+  },
+
+  // Recall (37 BR-25a): back to DRAFT and the round's undecided slots
+  // skipped, in one transaction, only while still SUBMITTED and unlocked and
+  // at the version the owner saw. Decided slots stay as history; the next
+  // submit opens a new round. The frozen expected time thaws with it.
+  recall(input: { timesheetId: string; expectedVersion: number; round: number; actorId: string }): Promise<boolean> {
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.timesheet.updateMany({
+        where: {
+          id: input.timesheetId,
+          version: input.expectedVersion,
+          status: "SUBMITTED",
+          lockedAt: null,
+          deletedAt: null,
+        },
+        data: {
+          status: "DRAFT",
+          expectedMinutesAtSubmit: null,
+          version: { increment: 1 },
+          updatedBy: input.actorId,
+        },
+      });
+      if (result.count === 0) return false;
+      await tx.timesheetApproval.updateMany({
+        where: { timesheetId: input.timesheetId, round: input.round, status: "PENDING" },
+        data: { status: "SKIPPED", decidedAt: new Date() },
+      });
+      return true;
+    });
   },
 
   // Submit: the lifecycle write, cleared returns and the new round's slots in

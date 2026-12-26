@@ -93,7 +93,15 @@ export function PolicyAdmin({
       toast.success("Scheduled change cancelled", {
         action: {
           label: "Undo",
-          onClick: () => void timesheetAdminApi.schedulePolicy(values).then(setView),
+          // An undo that fails says so, rather than leaving the change looking restored (T-24).
+          onClick: () =>
+            void timesheetAdminApi.schedulePolicy(values).then(
+              (next) => {
+                setView(next);
+                toast.success("Scheduled change restored");
+              },
+              (e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't restore the scheduled change."),
+            ),
         },
       });
     } catch (e) {
@@ -397,7 +405,8 @@ function PolicyHistory({ initial }: { initial: PolicyHistoryPageDto }) {
           pageSize={POLICY_HISTORY_PAGE_SIZE}
           onPage={(n) => void go(n)}
           onPageSize={() => undefined}
-          sizes={[POLICY_HISTORY_PAGE_SIZE]}
+          // One fixed size: a picker with a single choice does nothing (T-23).
+          sizes={[]}
           caret="glyph"
           className="border-t border-[#E8EAED] dark:border-border"
         />

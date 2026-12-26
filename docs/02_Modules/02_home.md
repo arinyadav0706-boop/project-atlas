@@ -261,10 +261,14 @@ never by adding a box.
   scopes differ (audit A-4). "View report" opens the project's Reports page on
   this sprint's burndown (H-13).
 - **BR-20 (My week):** the timesheet policy's period containing today: hours
-  per day, expected hours (37_timesheets BR-13) as the target, billable and
-  non-billable totals, the status ("Draft · due Fri"), and Submit while the
-  week can be submitted (the existing submit endpoint, with the week's
-  version). Left out when the organization has no timesheet policy.
+  per day, expected hours, billable and non-billable totals, the status
+  ("Draft · due Fri"), and Submit while the week can be submitted (the
+  existing submit endpoint, with the week's version). Left out when the
+  organization has no timesheet policy. Expected is the timesheet's own
+  figure (37 BR-16: frozen at submit), read as "of 40h this week · 24h to
+  date" (to date hidden when equal). "Today" is the policy time zone's today,
+  and day bars scale to the organization's working day (2026-12-26, audit
+  A-6/A-7).
 - **BR-21 (More attention sources):** *blocked* (an open `BLOCKS` link onto
   my open issue, created in the last 14 days), *overdue* (my open issues past
   due), *mentioned* (a `CommentMention` of me in the last 14 days). Live kinds:

@@ -1,9 +1,9 @@
 import { TimesheetRepository } from "@/features/timesheets/repositories/timesheet.repository";
 import { loadContext, requirePeriod, requirePeriodStart } from "@/features/timesheets/services/timesheet.service";
-import { isLocked } from "@/features/timesheets/services/timesheet-week";
+import { isLocked, periodFor } from "@/features/timesheets/services/timesheet-week";
 import { scopeIsEmpty, timeScope } from "@/features/timesheets/services/time-scope";
 import { addDays, deadlineFor, fromIsoDate, toIsoDate, todayIn, type IsoDate } from "@/features/timesheets/lib/period";
-import { planDays } from "@/features/timesheets/lib/rules";
+import { expectedFigures, planDays } from "@/features/timesheets/lib/rules";
 import { isOverdue, teamSummary } from "@/features/timesheets/lib/team-week";
 import { TeamService } from "@/features/teams/services/team.service";
 import { NotFoundError } from "@/shared/lib/errors";
@@ -126,9 +126,25 @@ export const TimesheetTeamService = {
         overdue: isOverdue(status, deadlinePassed),
         dayMinutes,
         loggedMinutes: dayMinutes.reduce((a, b) => a + b, 0),
-        expectedMinutes: plan.reduce((sum, d) => sum + d.expectedMinutes, 0),
+        // The same figure the person's own week shows: frozen once submitted
+        // (audit T-16, 36 BR-8).
+        expectedMinutes: expectedFigures(plan, today, sheet?.expectedMinutesAtSubmit ?? null).weekMinutes,
       };
     });
+    // Weekend by weekday from the policy's week start, as the plan decides it
+    // (audit T-17), not "the period's last days": a short period after a
+    // policy change does not start on the week start.
+    const weekend = planDays({
+      days,
+      weekStartDay: policy.weekStartDay,
+      workingMinutesPerDay: ctx.settings.workingMinutesPerDay,
+      workingDaysPerWeek: ctx.settings.workingDaysPerWeek,
+      hrConnected: false,
+      holidays: new Map(),
+      leave: new Map(),
+    }).map((d) => d.kind === "WEEKEND");
+    const previousStart = periodFor(ctx.policies, addDays(period.start, -1))?.start ?? addDays(period.start, -7);
+    const nextStart = periodFor(ctx.policies, addDays(period.end, 1))?.start ?? addDays(period.end, 1);
 
     const last = page.at(-1);
     return {
@@ -141,6 +157,10 @@ export const TimesheetTeamService = {
         // and a day over the working day reads coral.
         workingDays: ctx.settings.workingDaysPerWeek,
         workingMinutesPerDay: ctx.settings.workingMinutesPerDay,
+        weekend,
+        overtimeMinutes: policy.overtimeDailyMinutes ?? ctx.settings.workingMinutesPerDay,
+        previousStart,
+        nextStart,
       },
       teams,
       everyone: scope.orgWide,

@@ -3447,6 +3447,33 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /timesheets/me/weeks/{periodStart}/recall:
+    post:
+      tags: [timesheets]
+      summary: Recall my submitted week to edit it (37 BR-25a)
+      description: >
+        SUBMITTED and not locked → DRAFT. Clears the frozen expected figure,
+        marks the round's pending approval slots SKIPPED (the week leaves
+        approvers' inboxes) and audits TIMESHEET_RECALLED. Submitting again
+        opens the next round.
+      parameters: [{ $ref: "#/components/parameters/PeriodStartParam" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion]
+              properties:
+                expectedVersion: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Recalled — the week is a draft again
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimesheetWeekDto" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /timesheets/approvals:
     get:
       tags: [timesheets]
@@ -3462,6 +3489,7 @@ paths:
         - { name: view, in: query, required: false, schema: { type: string, enum: [waiting, decided], default: waiting } }
         - { name: periodStart, in: query, required: false, schema: { type: string, format: date }, description: Only this period }
         - { name: userId, in: query, required: false, schema: { type: string }, description: Only this person's weeks }
+        - { name: flag, in: query, required: false, schema: { type: string, enum: [late, resubmitted] }, description: "view=waiting: the Late or Resubmitted KPI tile's filter (38 BR-9)" }
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page" }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 5 } }
       responses:
@@ -3544,6 +3572,9 @@ paths:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
         - { name: counts, in: query, required: false, schema: { type: string, enum: [all, approved], default: all } }
+        - { name: projectId, in: query, required: false, schema: { type: string }, description: "The report's project filter, kept in the drill-down (36 BR-9)" }
+        - { name: activityId, in: query, required: false, schema: { type: string } }
+        - { name: clientId, in: query, required: false, schema: { type: string } }
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page" }
         - { name: limit, in: query, required: false, schema: { type: integer, enum: [10, 25, 50, 100], default: 25 } }
       responses:
@@ -6245,7 +6276,10 @@ components:
         dueDate: { type: string, format: date, nullable: true }
         version: { type: integer }
         canSubmit: { type: boolean }
-        targetMinutes: { type: integer }
+        expectedMinutes: { type: integer, description: "The timesheet's expected for the period, frozen at submit (37 BR-16)" }
+        expectedToDateMinutes: { type: integer }
+        today: { type: string, format: date, description: "Today in the policy's time zone" }
+        workingMinutesPerDay: { type: integer, description: Scales the day bars }
         billableMinutes: { type: integer }
         nonBillableMinutes: { type: integer }
         days:
@@ -6277,7 +6311,8 @@ components:
                   name: { type: string }
                   avatarUrl: { type: string, nullable: true }
               periodStart: { type: string, format: date }
-              periodLabel: { type: string, example: "Week 46" }
+              periodEnd: { type: string, format: date, description: "Periods need not be seven days (37 BR-3)" }
+              periodLabel: { type: string, example: "9 Nov – 15 Nov" }
               visibleMinutes:
                 type: integer
                 description: >
@@ -6287,7 +6322,7 @@ components:
               visibleBillableMinutes: { type: integer, description: The billable part of visibleMinutes (ADR-0083) }
               expectedMinutes: { type: integer, nullable: true, description: expectedMinutesAtSubmit }
               submittedLate: { type: boolean }
-              resubmitted: { type: boolean, description: round > 1 }
+              resubmitted: { type: boolean, description: "round > 1: sent again after a return or a recall" }
               team: { type: string, nullable: true, description: The owner's team name }
               status: { type: string, enum: [DRAFT, SUBMITTED, RETURNED, APPROVED], description: The week's current status }
               locked: { type: boolean, description: The week was locked (lockedAt set) }
@@ -6320,6 +6355,7 @@ components:
                 type: object
                 properties:
                   periodStart: { type: string, format: date }
+                  periodEnd: { type: string, format: date }
                   periodLabel: { type: string }
                   count: { type: integer }
             people:
@@ -6476,6 +6512,7 @@ components:
               kind: { type: string, enum: [issue, activity] }
               issueId: { type: string, nullable: true }
               issueKey: { type: string, nullable: true }
+              issueProjectId: { type: string, nullable: true, description: "The issue's project, for its link; null for an activity" }
               title: { type: string, description: Issue title or activity name }
               activityCategory: { type: string, nullable: true }
               project: { $ref: "#/components/schemas/TimeReportRef" }
@@ -6496,7 +6533,11 @@ components:
             deadline: { type: string, format: date-time }
             days: { type: array, minItems: 7, maxItems: 7, items: { type: string, format: date } }
             workingDays: { type: integer, description: "The period's first N days are working days (37 BR-13)" }
-            workingMinutesPerDay: { type: integer, description: A day over this reads as overtime }
+            workingMinutesPerDay: { type: integer }
+            weekend: { type: array, items: { type: boolean }, description: "Per day: a non-working weekday, for shading (38 BR-14)" }
+            overtimeMinutes: { type: integer, description: "A day over this reads as overtime: the policy's threshold, else the working day (37 BR-15)" }
+            previousStart: { type: string, format: date, description: "The previous period's start, for ‹" }
+            nextStart: { type: string, format: date, description: "The next period's start, for ›" }
         teams:
           type: array
           description: The team picker — managed teams and descendants, or every team for a holder
@@ -6512,7 +6553,7 @@ components:
           properties:
             people: { type: integer }
             notSubmitted: { type: integer }
-            overdue: { type: integer, description: "Of notSubmitted, how many are past the deadline" }
+            overdue: { type: integer, description: "Rows with an Overdue marker: past the deadline and Not started, Draft or Returned (38 BR-16)" }
             waiting: { type: integer }
             returned: { type: integer }
             approved: { type: integer }
@@ -6538,7 +6579,7 @@ components:
               overdue: { type: boolean }
               dayMinutes: { type: array, minItems: 7, maxItems: 7, items: { type: integer } }
               loggedMinutes: { type: integer }
-              expectedMinutes: { type: integer }
+              expectedMinutes: { type: integer, description: "Frozen at submit once submitted (37 BR-16)" }
         nextCursor: { type: string, nullable: true }
 
     AttentionItem:
@@ -6769,6 +6810,14 @@ components:
         version: { type: integer, nullable: true }
         note: { type: string, nullable: true }
         noteRequired: { type: boolean }
+        entries:
+          type: array
+          description: "logCount > 1 only: each log's minutes and note, for the breakdown (BR-8)"
+          items:
+            type: object
+            properties:
+              minutes: { type: integer }
+              note: { type: string, nullable: true }
 
     TimesheetRowDto:
       type: object
@@ -6784,6 +6833,7 @@ components:
             id: { type: string }
             key: { type: string }
             title: { type: string }
+            projectId: { type: string }
             projectName: { type: string }
         activity:
           type: object
@@ -6815,6 +6865,7 @@ components:
         expectedMinutes: { type: integer }
         totalMinutes: { type: integer }
         overtime: { type: boolean }
+        overtimeMinutes: { type: integer, description: "Minutes over the overtime threshold; 0 when not over (37 BR-15)" }
         editable: { type: boolean, description: "false for future days and non-editable weeks" }
 
     TimesheetProblem:
@@ -6856,14 +6907,18 @@ components:
         dueAt: { type: string, format: date-time }
         version: { type: integer }
         hrConnected: { type: boolean }
+        projectLinesOnly: { type: boolean, description: "A PROJECT-only approver's view: rows and totals hold their projects' lines only (37 BR-31)" }
         workingWeek: { type: string, example: "8h × 5 days = 40h week" }
+        today: { type: string, format: date, description: "Today in the policy's time zone" }
+        workingMinutesPerDay: { type: integer }
         days: { type: array, items: { $ref: "#/components/schemas/TimesheetDay" } }
         rows: { type: array, items: { $ref: "#/components/schemas/TimesheetRowDto" } }
         totals:
           type: object
           properties:
             loggedMinutes: { type: integer }
-            expectedMinutes: { type: integer }
+            expectedMinutes: { type: integer, description: "The period's expected; frozen at submit (37 BR-16)" }
+            expectedToDateMinutes: { type: integer, description: "The part of expected due by today; equals expectedMinutes once the period has ended" }
             billableMinutes: { type: integer }
             nonBillableMinutes: { type: integer }
         approvals: { type: array, items: { $ref: "#/components/schemas/TimesheetApprovalDto" }, description: "Current round" }
@@ -6874,6 +6929,7 @@ components:
           properties:
             canEdit: { type: boolean }
             canSubmit: { type: boolean }
+            canRecall: { type: boolean, description: "Owner of a SUBMITTED, unlocked week (37 BR-25a)" }
             canOverrideBillable: { type: boolean }
             canUnlock: { type: boolean, description: "Org admin viewing someone else's locked week" }
             canDecide: { type: boolean, description: "The viewer is an approver whose turn it is in the current round" }
@@ -6973,6 +7029,12 @@ components:
             active: { type: integer }
             clientRequired: { type: integer }
             archived: { type: integer }
+        usageWindow:
+          type: object
+          description: "The dates behind usageMinutes30d, so its hours can open Reports (36 BR-10)"
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
 
     ActivityInput:
       type: object

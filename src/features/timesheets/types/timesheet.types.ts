@@ -19,13 +19,16 @@ export interface TimesheetCellDto {
   version: number | null;
   note: string | null;
   noteRequired: boolean;
+  /** Several logs in one cell (BR-8): each one's minutes and note, so the cell can list them (audit T-5). */
+  entries?: { minutes: number; note: string | null }[];
 }
 
 export interface TimesheetRowDto {
   id: string | null;
   position: number;
   kind: "ISSUE" | "ACTIVITY";
-  issue: { id: string; key: string; title: string; projectName: string } | null;
+  /** `projectId` so the row can link to the issue (audit T-7). */
+  issue: { id: string; key: string; title: string; projectId: string; projectName: string } | null;
   activity: {
     id: string;
     name: string;
@@ -52,6 +55,8 @@ export interface TimesheetDayDto {
   expectedMinutes: number;
   totalMinutes: number;
   overtime: boolean;
+  /** How far over the overtime threshold, for the "+1h" chip (audit T-6). */
+  overtimeMinutes: number;
   editable: boolean;
 }
 
@@ -80,6 +85,8 @@ export interface TimesheetApprovalQueueItemDto {
   round: number;
   owner: { id: string; name: string; avatarUrl: string | null };
   periodStart: string;
+  /** Periods need not be seven days (37 BR-3): labels use the real end (audit T-12). */
+  periodEnd: string;
   periodLabel: string;
   /** The whole week, or only the caller's projects' lines for a PROJECT-only approver. */
   visibleMinutes: number;
@@ -89,7 +96,7 @@ export interface TimesheetApprovalQueueItemDto {
   visibleBillableMinutes: number;
   expectedMinutes: number | null;
   submittedLate: boolean;
-  /** Round > 1: returned, then sent again. */
+  /** Round > 1: sent again after a return or a recall (37 BR-25a). */
   resubmitted: boolean;
   team: string | null;
   status: TimesheetStatusDto;
@@ -117,7 +124,7 @@ export interface TimesheetApprovalQueueDto {
     waiting: number;
     late: number;
     resubmitted: number;
-    weeks: { periodStart: string; periodLabel: string; count: number }[];
+    weeks: { periodStart: string; periodEnd: string; periodLabel: string; count: number }[];
     people: { id: string; name: string }[];
   };
 }
@@ -131,12 +138,13 @@ export interface TimesheetTeamPersonDto {
   autoApproved: boolean;
   locked: boolean;
   submittedLate: boolean;
-  /** Round > 1: returned, then sent again. */
+  /** Round > 1: sent again after a return or a recall (37 BR-25a). */
   resubmitted: boolean;
   overdue: boolean;
   /** Seven values, one per day of the period. */
   dayMinutes: number[];
   loggedMinutes: number;
+  /** Frozen at submit once submitted, like the week's own (audit T-16). */
   expectedMinutes: number;
 }
 
@@ -148,6 +156,13 @@ export interface TimesheetTeamWeekDto {
     days: string[];
     workingDays: number;
     workingMinutesPerDay: number;
+    /** Per day: outside the working week, by weekday from the policy's week start (audit T-17). */
+    weekend: boolean[];
+    /** A day over this reads coral: the policy's overtime threshold, else the working day (audit T-15). */
+    overtimeMinutes: number;
+    /** The neighbouring periods' starts, for ‹ › (a period can be shorter than a week). */
+    previousStart: string;
+    nextStart: string;
   };
   teams: { id: string; name: string; parentId: string | null }[];
   /** A VIEW_TIME_REPORTS holder: the picker offers Everyone and No team. */
@@ -170,7 +185,10 @@ export type ApprovalOutcome = "APPROVED" | "SLOT_APPROVED" | "CONFLICT" | "NOT_F
 
 export interface TimesheetTotalsDto {
   loggedMinutes: number;
+  /** The week's expected time, frozen at submit (37 BR-16). */
   expectedMinutes: number;
+  /** The part of it due by today: the fair comparison mid-week (36 BR-8, audit T-1). */
+  expectedToDateMinutes: number;
   billableMinutes: number;
   nonBillableMinutes: number;
 }
@@ -189,7 +207,12 @@ export interface TimesheetWeekDto {
   dueAt: string;
   version: number;
   hrConnected: boolean;
+  /** A project-only approver's view (BR-31): rows, days and totals hold their projects' lines only (audit T-10). */
+  projectLinesOnly: boolean;
   workingWeek: string;
+  /** Today in the policy's time zone: the day the grid, Home's My week and to-date count from. */
+  today: string;
+  workingMinutesPerDay: number;
   days: TimesheetDayDto[];
   rows: TimesheetRowDto[];
   totals: TimesheetTotalsDto;
@@ -199,6 +222,8 @@ export interface TimesheetWeekDto {
   permissions: {
     canEdit: boolean;
     canSubmit: boolean;
+    /** The owner may withdraw a submitted week until it is approved (37 BR-25a). */
+    canRecall: boolean;
     canOverrideBillable: boolean;
     canUnlock: boolean;
     // The viewer is an approver whose turn it is in the current round.

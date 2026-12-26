@@ -39,7 +39,7 @@ API-complete here; the approver's screen comes later).
 | BR-5 | **Durations** accept `1:30`, `1.5`, `1h 30m`, `1h`, `90m`; stored as integer minutes. A bare number means **hours** (ADR-0059 Q10); the issue page adopts the same rule only after the founder reviews the short-duration report (ADR-0059 §5a). One cell ≤ 24h; zero clears the cell. |
 | BR-6 | **No future days** (ADR-0059 Q11). Days before today in the period, and today, are editable. |
 | BR-7 | **Autosave per cell.** Every cell write is one request with OCC (`expectedVersion`, ADR-0011); a stale write is 409 and the cell shows the current value. |
-| BR-8 | **A cell is the sum of that row's logs for that day.** A cell with 0–1 logs edits inline; with more than one (e.g. logged from the issue page) it opens a breakdown; nothing is merged silently (ADR-0059 Q9). |
+| BR-8 | **A cell is the sum of that row's logs for that day.** A cell with 0–1 logs edits inline; with more than one (e.g. logged from the issue page) it opens a breakdown; nothing is merged silently (ADR-0059 Q9). The breakdown lists each log (hours and note) and, on an issue row, links to the issue, where they are edited one by one (2026-12-26, audit T-5). |
 | BR-9 | **Notes.** A log may carry a note (≤ 1000 chars). A note is *required* when the activity says so or the policy says so (`NONE | BILLABLE | ALL`). The cell shows a note marker when a note exists, and a red flag when one is required and missing. |
 
 ### Billable
@@ -54,18 +54,18 @@ API-complete here; the approver's screen comes later).
 |---|---|
 | BR-13 | **Expected minutes per day** = `Organization.workingMinutesPerDay` on each of the first `workingDaysPerWeek` days of the period (the Workload basis, ADR-0034) — **minus holidays and approved leave, only when HR is connected** (`Organization.hrConnectedAt`). |
 | BR-14 | **HR not connected** → leave and holidays are ignored, and the screen says so: "Leave & holidays aren't synced from HR (HROne). Expected hours are calculated for a full working week (N days)." with an *Integrate HR* link. |
-| BR-15 | **Overtime** flag on a day whose total exceeds `overtimeDailyMinutes` (default: the org working day). A flag only — it never blocks. |
-| BR-16 | Summary: logged vs expected (with percentage), billable total, non-billable total. A zero-expected period shows "—", never a division by zero. |
+| BR-15 | **Overtime** flag on a day whose total exceeds `overtimeDailyMinutes` (default: the org working day). A flag only — it never blocks. The day header's chip shows the excess over the threshold ("+1h"), not the day's total; its label gives both (2026-12-26, audit T-6). |
+| BR-16 | Summary: logged vs expected (with percentage), billable total, non-billable total. A zero-expected period shows "—", never a division by zero. **Expected is one calculation** (`expectedFigures`, `lib/rules.ts`, 2026-12-26, audit T-1): the period's expected minutes from BR-13's day plan — **frozen at submit** (`expectedMinutesAtSubmit`) once the week is submitted — and, mid-period, **expected to date** (the plan's days up to today in the policy's time zone) shown beside it: "32h / 40h expected · 24h to date". The percentage stays against the week. Home's My week (02 BR-20), Team (38 BR-17) and the approvals inbox read the same figure. A project-only approver (BR-31) sees "on your projects only" in place of expected, with no percentage or bar: their lines are a slice of the week (audit T-10). |
 
 ### Rows
 | | |
 |---|---|
 | BR-17 | **Rows persist without hours** and keep their order (`position`). |
-| BR-18 | **Row actions:** Edit (work item and tags), Pin / Unpin, Duplicate (work item and tags only, never hours), Move up / Move down, Remove (soft-deletes the row and its logs). |
-| BR-19 | **Pinned rows** (per person) appear in every new week. "Manage recurring" lists, reorders and removes them. Unpinning never deletes this week's row. |
+| BR-18 | **Row actions:** Edit (work item and tags), Pin / Unpin, Duplicate (work item and tags only, never hours), Move up / Move down, Remove (soft-deletes the row and its logs). Edit on an activity row changes its Project and its Client (2026-12-26, audit T-3); an issue row's Project and Client come from the issue. |
+| BR-19 | **Pinned rows** (per person) appear in every new week. "Manage recurring" lists, reorders and removes them. Unpinning never deletes this week's row. Before the week exists, a pinned row's billable flag follows the same per-row rule as a saved row (BR-11: issue → project → client → activity), not one default for all (2026-12-26, audit T-8). |
 | BR-20 | **Copy last week** adds the previous period's rows (work item and tags) that are not already present. Never hours. |
-| BR-21 | **Add row → issue:** search; suggestions are issues assigned to me, then issues I logged time on this period. Only issues I can log time on (module 19 BR-1). |
-| BR-22 | **Add row → activity:** search, grouped by category, with favourites and recents. Only active activities (and active categories) visible to my team; an activity visible to a team is also visible to its sub-teams (39 BR-6). Tagging an activity row offers Project and, once the organization has an active client, Client (39 BR-16). |
+| BR-21 | **Add row → issue:** search; suggestions are issues assigned to me, then issues I logged time on this period. Only issues I can log time on (module 19 BR-1). A row's issue key and title link to the issue (2026-12-26, audit T-7). |
+| BR-22 | **Add row → activity:** search, grouped by category, with favourites and recents. Only active activities (and active categories) visible to my team; an activity visible to a team is also visible to its sub-teams (39 BR-6). Tagging an activity row offers Project and, once the organization has an active client, Client (39 BR-16). When adding an activity, Client is offered as optional on any activity once the organization has a client, and required on a client-required activity (2026-12-26, audit T-4). |
 
 ### Lifecycle (ADR-0059 §4)
 | | |
@@ -73,6 +73,7 @@ API-complete here; the approver's screen comes later).
 | BR-23 | **DRAFT** — editable by the owner. |
 | BR-24 | **Submit is blocked**, with one problem per item, each linking to its cell or row, when: a required note is missing; an activity row lacks a required project or client; a day totals more than 24h; the week is empty. **A required client is enforced once the organization has at least one active client** (39 BR-17, ADR-0084 §4.4, pending founder confirmation); before that it can't be met and is not enforced. |
 | BR-25 | **SUBMITTED** — read-only; approvers listed with their status. |
+| BR-25a | **Recall until approved** (founder decision 2026-12-26, audit T-2). While a week is SUBMITTED and not locked, its owner can **Recall to edit**: the week returns to DRAFT, its frozen expected figure is cleared, the round's still-pending approval slots become SKIPPED ("Not needed" in history), so the week leaves approvers' inboxes, and `TIMESHEET_RECALLED` is audited. Decided slots stay in history. Refused with 409 once approved or locked, when not submitted, or when the version is stale. Submitting again opens the next round, so the inbox marks it Resubmitted (38 BR-9). An approved week offers no edit; its disabled button says why ("Approved — an approved week can't be edited"). No notification is sent yet: that needs a new `NotificationType` value (a schema change, UX-22 in the backlog). |
 | BR-26 | **RETURNED** — only the returned rows are editable, each showing its reason; resubmitting opens a new approval round. |
 | BR-27 | **APPROVED** — read-only; approvers shown with date and time; "View approval history" lists every round. |
 | BR-28 | **Locked** (orthogonal to status) — every write is refused with 409, from every path: grid, issue page, API, bulk. "Edit timesheet" is disabled. Only an org admin's **Unlock week** (BR-34) reopens it. |
@@ -130,6 +131,7 @@ its pinned rows) and lands on the right one.
 | POST | `/timesheets/rows/{rowId}/pin` · DELETE same | Pin / unpin as recurring. |
 | POST | `/timesheets/me/weeks/{periodStart}/copy-previous` | Copy last week's rows. |
 | POST | `/timesheets/me/weeks/{periodStart}/submit` | Submit; 422 with `problems[]` when blocked. |
+| POST | `/timesheets/me/weeks/{periodStart}/recall` | Owner: `{ expectedVersion }`. SUBMITTED → DRAFT (BR-25a); 409 once approved or locked. Returns the week. |
 | GET | `/timesheets/{timesheetId}/history` | Approval rounds and decisions. |
 | POST | `/timesheets/{timesheetId}/approve` | Approver: `{ comment? }`. |
 | POST | `/timesheets/{timesheetId}/return` | Approver: `{ rows: [{ rowId, reason }], comment? }`. |

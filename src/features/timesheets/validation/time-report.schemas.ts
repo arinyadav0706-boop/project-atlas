@@ -71,6 +71,10 @@ export const timeReportItemsQuerySchema = z
   .object({
     ...rangeShape,
     userId: cuid,
+    // The drill-down keeps the report's filters (audit T-19).
+    projectId: cuid.optional(),
+    activityId: cuid.optional(),
+    clientId: cuid.optional(),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(25),
   })

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -36,10 +37,13 @@ export function TimesheetCell({
   editable,
   compact = false,
   onSave,
+  issue = null,
 }: {
   rowId: string;
   cell: TimesheetCellDto;
   label: string;
+  /** An issue row's issue: where several entries in one cell are edited (audit T-5). */
+  issue?: { key: string; href: string } | null;
   editable: boolean;
   compact?: boolean;
   onSave: (duration: string, note?: string | null) => Promise<boolean>;
@@ -146,10 +150,29 @@ export function TimesheetCell({
           <p className="font-semibold text-foreground">
             {cell.logCount} entries · {minutesLabel(cell.minutes)}
           </p>
-          <p className="mt-1 text-muted-foreground">
-            These were logged separately (for example from the issue page). Edit them one by one there, so nothing is
-            merged by accident.
+          {cell.entries && cell.entries.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1">
+              {cell.entries.map((entry, i) => (
+                <li key={i} className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 truncate text-muted-foreground" title={entry.note ?? undefined}>
+                    {entry.note ?? "No note"}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums text-foreground">{minutesLabel(entry.minutes)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-muted-foreground">
+            Logged separately, so they are edited one by one{issue ? " on the issue" : ""} — nothing is merged by accident.
           </p>
+          {issue && (
+            <Link
+              href={issue.href}
+              className="mt-2 inline-block font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              Open {issue.key} to edit them
+            </Link>
+          )}
         </PopoverContent>
       </Popover>
     );

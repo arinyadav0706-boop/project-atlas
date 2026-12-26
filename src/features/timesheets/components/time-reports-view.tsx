@@ -138,7 +138,7 @@ export function TimeReportsView({
       )}
 
       {drill ? (
-        <PersonHeader r={r} back={back} backLabel={backLabel} go={go} countsLabel={countsLabel} exportButton={exportButton} />
+        <PersonHeader r={r} back={back} backLabel={backLabel} go={go} href={href} countsLabel={countsLabel} exportButton={exportButton} />
       ) : (
         <Toolbar r={r} go={go} href={href} />
       )}
@@ -190,9 +190,7 @@ export function TimeReportsView({
 
 // ── Toolbar (31, 31f) ───────────────────────────────────────────────────────
 
-function Toolbar({ r, go, href }: { r: TimeReportDto; go: (next: Next) => void; href: (next: Next) => string }) {
-  const onePerson = r.scope.kind === "me";
-  const groupings: ReportGroupKind[] = onePerson ? ["project", "activity", "client"] : ["person", "project", "activity", "client"];
+function FilterChips({ r, href }: { r: TimeReportDto; href: (next: Next) => string }) {
   const chips = (
     [
       ["projectId", r.filters.project],
@@ -200,6 +198,26 @@ function Toolbar({ r, go, href }: { r: TimeReportDto; go: (next: Next) => void; 
       ["clientId", r.filters.client],
     ] as const
   ).flatMap(([key, ref]) => (ref ? [{ key, label: ref.name }] : []));
+  return chips.map((c) => (
+    <span
+      key={c.key}
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#EAF2FD] pl-3 pr-1 text-xs font-semibold text-[#1C64C8] dark:bg-accent-tint dark:text-primary-ink"
+    >
+      <span>{c.label}</span>
+      <Link
+        href={href({ [c.key]: undefined, page: undefined })}
+        aria-label={`Remove filter ${c.label}`}
+        className="flex size-6 items-center justify-center rounded-full hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:bg-white/10"
+      >
+        ✕
+      </Link>
+    </span>
+  ));
+}
+
+function Toolbar({ r, go, href }: { r: TimeReportDto; go: (next: Next) => void; href: (next: Next) => string }) {
+  const onePerson = r.scope.kind === "me";
+  const groupings: ReportGroupKind[] = onePerson ? ["project", "activity", "client"] : ["person", "project", "activity", "client"];
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -228,21 +246,7 @@ function Toolbar({ r, go, href }: { r: TimeReportDto; go: (next: Next) => void; 
             </button>
           ))}
         </div>
-        {chips.map((c) => (
-          <span
-            key={c.key}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#EAF2FD] pl-3 pr-1 text-xs font-semibold text-[#1C64C8] dark:bg-accent-tint dark:text-primary-ink"
-          >
-            <span>{c.label}</span>
-            <Link
-              href={href({ [c.key]: undefined, page: undefined })}
-              aria-label={`Remove filter ${c.label}`}
-              className="flex size-6 items-center justify-center rounded-full hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:bg-white/10"
-            >
-              ✕
-            </Link>
-          </span>
-        ))}
+        <FilterChips r={r} href={href} />
       </div>
       {!r.canSeeOthers && (
         <p className={cn("flex items-center gap-1.5 pl-0.5 text-xs", MUTED)}>
@@ -410,6 +414,7 @@ function PersonHeader({
   back,
   backLabel,
   go,
+  href,
   countsLabel,
   exportButton,
 }: {
@@ -417,6 +422,7 @@ function PersonHeader({
   back: string | null;
   backLabel: string | null;
   go: (next: Next) => void;
+  href: (next: Next) => string;
   countsLabel: string;
   exportButton: React.ReactNode;
 }) {
@@ -448,6 +454,8 @@ function PersonHeader({
           <Steppers r={r} go={go} />
           <PeriodPicker r={r} go={go} />
           <CountsToggle r={r} go={go} size="md" />
+          {/* The filters the drill-down kept from the list (T-19). */}
+          <FilterChips r={r} href={href} />
           {exportButton}
         </div>
       </div>
@@ -495,6 +503,7 @@ function Tiles({ r }: { r: TimeReportDto }) {
   const days = r.workingWeek.workingDays;
   const daysText = `${days.toLocaleString("en-US")} working day${days === 1 ? "" : "s"}`;
   const nonBillable = t.loggedMinutes - t.billableMinutes;
+  const narrowed = Boolean(r.filters.project || r.filters.activity || r.filters.client);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Tile
@@ -521,9 +530,11 @@ function Tiles({ r }: { r: TimeReportDto }) {
         icon="target:fill=1"
         tint="bg-[#F3F0FF] text-[#7950F2] dark:bg-[color-mix(in_srgb,#7950F2_18%,transparent)] dark:text-[#B197FC]"
         label="Logged vs expected"
-        value={t.expectedMinutes === 0 ? "—" : percentLabel(ratio(t.loggedMinutes, t.expectedMinutes))}
+        value={narrowed || t.expectedMinutes === 0 ? "—" : percentLabel(ratio(t.loggedMinutes, t.expectedMinutes))}
         note={
-          t.expectedMinutes === 0
+          narrowed
+            ? `Expected covers all work, not one ${r.filters.project ? "project" : r.filters.activity ? "activity" : "client"}`
+            : t.expectedMinutes === 0
             ? "Nothing expected in this period yet"
             : partial
               ? `of ${bigHoursLabel(t.expectedMinutes)} expected to date · ${daysText}`
@@ -629,8 +640,10 @@ function PeopleTable({ r, href, go, back }: { r: TimeReportDto; href: (next: Nex
   const { page, limit, total, items } = r.groups;
   const pages = Math.max(1, Math.ceil(total / limit));
   const cell = "px-3 text-right";
+  // The drill-down keeps the project, activity and client filters (T-19).
   const personHref = (g: TimeReportGroup) =>
-    href({ scope: "person", userId: g.id ?? undefined, teamId: undefined, groupBy: undefined, page: undefined, limit: undefined, projectId: undefined, activityId: undefined, clientId: undefined, back });
+    href({ scope: "person", userId: g.id ?? undefined, teamId: undefined, groupBy: undefined, page: undefined, limit: undefined, back });
+  const narrowed = Boolean(r.filters.project || r.filters.activity || r.filters.client);
   return (
     <div className={CARD}>
       <div className="overflow-x-auto">
@@ -664,20 +677,20 @@ function PeopleTable({ r, href, go, back }: { r: TimeReportDto; href: (next: Nex
               <td className="pl-4 pr-3">All {t.peopleInScope.toLocaleString("en-US")} people</td>
               <td className="px-2.5" />
               <td className={cell}>{bigHoursLabel(t.loggedMinutes)}</td>
-              <td className={cell}>{bigHoursLabel(t.expectedMinutes)}</td>
-              <td className={cell}>{percentLabel(t.loggedVsExpected)}</td>
+              <td className={cell}>{narrowed ? <NotMeaningful /> : bigHoursLabel(t.expectedMinutes)}</td>
+              <td className={cell}>{narrowed ? <NotMeaningful /> : percentLabel(t.loggedVsExpected)}</td>
               <td className={cell}>{bigHoursLabel(t.billableMinutes)}</td>
               <td className={cell}>{percentLabel(t.billableShare)}</td>
               <td className={cell}>—</td>
               <td />
             </tr>
             {items.map((g) => {
-              const vs = ratio(g.loggedMinutes, g.expectedMinutes ?? 0);
+              const vs = narrowed ? null : ratio(g.loggedMinutes, g.expectedMinutes ?? 0);
               const link = personHref(g);
               return (
                 <tr
                   key={g.id}
-                  onClick={() => go({ scope: "person", userId: g.id ?? undefined, teamId: undefined, groupBy: undefined, page: undefined, limit: undefined, projectId: undefined, activityId: undefined, clientId: undefined, back })}
+                  onClick={() => go({ scope: "person", userId: g.id ?? undefined, teamId: undefined, groupBy: undefined, page: undefined, limit: undefined, back })}
                   className="h-12 cursor-pointer border-b border-[#E8EAED] transition-colors last:border-b-0 hover:bg-[#F8F9FA] dark:border-border dark:hover:bg-muted"
                 >
                   <td className="pl-4 pr-3">
@@ -694,8 +707,8 @@ function PeopleTable({ r, href, go, back }: { r: TimeReportDto; href: (next: Nex
                   </td>
                   <td className={cn("truncate px-2.5", MUTED)}>{g.sublabel ?? "—"}</td>
                   <td className={cn(cell, "font-medium", INK)}>{bigHoursLabel(g.loggedMinutes)}</td>
-                  <td className={cn(cell, MUTED)}>{bigHoursLabel(g.expectedMinutes ?? 0)}</td>
-                  <td className={cn(cell, vs !== null && vs > 1 ? CORAL : cn("font-medium", INK))}>{percentLabel(vs)}</td>
+                  <td className={cn(cell, MUTED)}>{narrowed ? <NotMeaningful /> : bigHoursLabel(g.expectedMinutes ?? 0)}</td>
+                  <td className={cn(cell, vs !== null && vs > 1 ? CORAL : cn("font-medium", INK))}>{narrowed ? <NotMeaningful /> : percentLabel(vs)}</td>
                   <td className={cn(cell, INK)}>{bigHoursLabel(g.billableMinutes)}</td>
                   <td className={cn(cell, MUTED)}>{percentLabel(ratio(g.billableMinutes, g.loggedMinutes))}</td>
                   <td className={cn(cell, INK)}>{g.daysLogged.toLocaleString("en-US")}</td>
@@ -905,6 +918,9 @@ function WorkItemsCard({ r, initial }: { r: TimeReportDto; initial: TimeReportIt
     load: async (cursor, limit) => {
       const sp = new URLSearchParams({ userId, from: r.period.from, to: r.period.to, limit: String(limit) });
       if (r.counts !== "all") sp.set("counts", r.counts);
+      if (r.filters.project) sp.set("projectId", r.filters.project.id);
+      if (r.filters.activity) sp.set("activityId", r.filters.activity.id);
+      if (r.filters.client) sp.set("clientId", r.filters.client.id);
       if (cursor) sp.set("cursor", cursor);
       const res = await fetch(`/api/timesheets/reports/items?${sp.toString()}`);
       if (!res.ok) throw new Error("Could not load work items.");
@@ -941,7 +957,16 @@ function WorkItemsCard({ r, initial }: { r: TimeReportDto; initial: TimeReportIt
                       {item.issueKey}
                     </span>
                   ) : null}
-                  <span className={cn("truncate font-medium", INK)}>{item.title}</span>
+                  {item.issueId && item.issueProjectId ? (
+                    <Link
+                      href={`/projects/${item.issueProjectId}/issues/${item.issueId}`}
+                      className={cn("truncate rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", INK)}
+                    >
+                      {item.title}
+                    </Link>
+                  ) : (
+                    <span className={cn("truncate font-medium", INK)}>{item.title}</span>
+                  )}
                   {item.kind === "activity" && <span className={cn("shrink-0", MUTED)}>· Activity</span>}
                 </div>
               </td>
@@ -1004,11 +1029,15 @@ function WeeksCard({ r }: { r: TimeReportDto }) {
             const to = w.periodEnd > r.period.to ? r.period.to : w.periodEnd;
             const partial = from !== w.periodStart || to !== w.periodEnd;
             return (
-              <tr key={w.timesheetId} className="h-[46px] border-b border-[#E8EAED] transition-colors hover:bg-[#F8F9FA] dark:border-border dark:hover:bg-muted">
+              // The whole row opens the week (T-21): the name is a stretched link.
+              <tr key={w.timesheetId} className="relative h-[46px] border-b border-[#E8EAED] transition-colors hover:bg-[#F8F9FA] dark:border-border dark:hover:bg-muted">
                 <td className="py-2 pl-4 pr-2.5">
                   <Link
                     href={`/timesheets?timesheet=${w.timesheetId}`}
-                    className={cn("flex flex-col gap-0.5 font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", INK)}
+                    className={cn(
+                      "flex flex-col gap-0.5 font-medium after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                      INK,
+                    )}
                   >
                     <span>{rangeLabel(w.periodStart, w.periodEnd).replace(/ \d{4}$/, "")}</span>
                     {partial && (
@@ -1036,5 +1065,14 @@ function WeeksCard({ r }: { r: TimeReportDto }) {
         </tbody>
       </table>
     </section>
+  );
+}
+
+// Under a project, activity or client filter, expected hours don't apply (T-18).
+function NotMeaningful() {
+  return (
+    <span title="Expected covers all work, not the filtered slice">
+      —<span className="sr-only"> (expected covers all work, not the filtered slice)</span>
+    </span>
   );
 }

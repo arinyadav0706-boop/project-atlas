@@ -97,6 +97,8 @@ export const approvalQueueQuerySchema = z.object({
   view: z.enum(["waiting", "decided"]).default("waiting"),
   periodStart: isoDateSchema.optional(),
   userId: id.optional(),
+  /** view=waiting: the Late or Resubmitted tile in force (38 BR-9a). */
+  flag: z.enum(["late", "resubmitted"]).optional(),
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(5),
 });

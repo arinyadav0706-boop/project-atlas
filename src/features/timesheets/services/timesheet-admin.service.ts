@@ -143,7 +143,8 @@ export const TimesheetAdminService = {
     guard(actor);
     const ctx = await loadContext(actor.organizationId);
     const tz = ctx.policies.at(-1)?.timezone ?? "UTC";
-    const since = fromIsoDate(addDays(todayIn(tz), -29));
+    const today = todayIn(tz);
+    const since = fromIsoDate(addDays(today, -29));
     const [categories, usage, teams] = await Promise.all([
       TimesheetAdminRepository.catalogue(actor.organizationId),
       TimesheetAdminRepository.usageSince(actor.organizationId, since),
@@ -194,6 +195,7 @@ export const TimesheetAdminService = {
         archivedNames: archived.slice(0, 3).map((a) => a.name),
       },
       teams,
+      usageWindow: { from: addDays(today, -29), to: today },
     };
   },
 
