@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { HOME_PANELS, HOME_ROWS } from "@/features/home/lib/home-layout";
 
-// Write is strict (ADR-0068 §3): the six rows once each, and known panel ids
+// Write is strict (ADR-0068 §3): every row once (seven since ADR-0093), and known panel ids
 // without repeats. Shared by the dialog and PUT /api/home/layout.
 export const homeLayoutSchema = z.object({
   rows: z

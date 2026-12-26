@@ -1,7 +1,7 @@
 # Module: Home
 
-**Status:** v4.1 (Stitch 02 panel set, ADR-0067; interaction audit fixes) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26 (v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
-· **Decisions:** ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
+**Status:** v4.2 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
+· **Decisions:** ADR-0093 (My Day: a thirteenth panel in a seventh row; amends ADR-0067 and ADR-0068), ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
 ## Overview
@@ -28,13 +28,15 @@ is fixed by ADR-0057, and every element on it must be backed by real data
 
 ## The panel set (ADR-0067, amending ADR-0057)
 
-Since v4.0 Home has the **twelve panels of the approved Stitch 02 screen**.
-A thirteenth needs a new ADR. Three of them are about other people and the
-server builds them only for the people allowed to see them (BR-22).
+Since v4.0 Home has the **twelve panels of the approved Stitch 02 screen**,
+and since v4.2 a thirteenth, **My Day** (ADR-0093, module 40). Another needs
+a new ADR. Three of them are about other people and the server builds them
+only for the people allowed to see them (BR-22).
 
 | # | Panel | Who sees it | Rule |
 |---|---|---|---|
 | 1 | **Summary** (5 cards) | everyone | BR-10, BR-18 |
+| 1b | **My Day**: my private plan for today, with suggestions | everyone (only the owner's own plan) | BR-27, 40_my_day |
 | 2 | **Sprint burn-up** of my sprint | everyone with a sprint | BR-19 |
 | 3 | **My week** (my timesheet) | everyone whose org has a timesheet policy | BR-20 |
 | 4 | **My work** (Assigned / Reported / Mentioned) | everyone | BR-1, BR-13 |
@@ -304,8 +306,8 @@ never by adding a box.
   `/timesheets?timesheet=<id>`. **"View all →"** opens `/timesheets/approvals`
   (ADR-0083, 38_timesheet_approvals BR-22).
 - **BR-26 (Customize Home, ADR-0068, module 9b):** "Customize" opens a dialog
-  that reorders Home's six **rows** (Summary, Sprint, Work, Team, Projects,
-  Activity) with Move up / Move down, shows or hides each **panel** the viewer
+  that reorders Home's seven **rows** (Summary, My Day, Sprint, Work, Team,
+  Projects, Activity; My Day since ADR-0093) with Move up / Move down, shows or hides each **panel** the viewer
   can have, and resets to the default. A panel hidden beside its pair gives
   the pair the whole row; a row with nothing left disappears. Hidden panels
   are not computed. The layout never widens BR-22: team panels are built only
@@ -313,6 +315,15 @@ never by adding a box.
   only the panels the viewer can have. Saved per person in `home_layouts`;
   reset is a soft delete. The period switch and the header are not part of
   the layout.
+- **BR-27 (My Day, ADR-0093, module 40):** the `myDay` panel in its own
+  `day` row, **second by default** (under Summary, above the sprint row):
+  the plan is what a person acts on first, and Summary stays Stitch 02's
+  first row. It spans the grid: the plan in two thirds, "Add to today"
+  (search and suggestions) in one; below `lg` they stack. Everything about it
+  is in `40_my_day.md`; it is private to its owner and never shown to
+  managers (40 BR-12). My work rows and Upcoming's due-date rows carry an
+  "Add to My Day" button at their end; those rows are no longer one link
+  each but a link plus that button (H-1 still holds for the link).
 - **BR-12 (Real data or nothing):** no element on Home ships with sample,
   estimated or decorative values. An element whose data does not exist is left
   out (see "Mockup elements we cannot back yet"), never imitated.
@@ -357,7 +368,9 @@ No changes to existing entities.
   **`PUT /api/home/layout`** `{ rows, hidden }` (rows: the six row ids, each
   once; hidden: known panel ids, no repeats) → the saved layout;
   **`DELETE /api/home/layout`** → 204, back to the default (BR-26, ADR-0068).
-  The signed-in person's own layout only.
+  The signed-in person's own layout only. Since ADR-0093 `rows` is seven ids
+  (`day` added) and `hidden` may name `myDay`; a layout saved with six rows
+  reads back with `day` in its default place, under Summary.
 - **`GET /api/home?period=week|sprint|30d`** → `HomeDto` (v4.0, ADR-0067):
   composes all panels server-side in parallel, each bounded. Capped lists come
   back as `HomeList` (`{ items, truncated }`, BR-8).
@@ -389,7 +402,8 @@ No changes to existing entities.
     previous { name, completed[] } | null, completedByType[{ type, value }] }
   HomeWeekDto { periodStart, periodEnd, status, dueDate, version, canSubmit,
     targetMinutes, billableMinutes, nonBillableMinutes, days[{ date, minutes }] }
-  ActivityItemDto, UpcomingItemDto: unchanged from v3.
+  ActivityItemDto: unchanged from v3. UpcomingItemDto: v3 plus `issueId` on
+  DUE items (v4.2, for "Add to My Day").
   ```
   `focus`, `continueWorking` and `workload` left in v4.0.
 - **`GET /api/timesheets/approvals?limit=`** → `TimesheetApprovalQueue
@@ -420,6 +434,8 @@ Port of the approved v14 screen (`docs/05_UI/stitch/02-home/`):
   switch (This week · Sprint · 30 days) and Customize (from 9b).
 - **Row 1:** five Summary cards with duotone icon tiles (open blue, due
   orange, in progress violet, blocked pink, completed green).
+- **Row 1b (v4.2, ADR-0093):** My Day, full width, 360px from `lg` up
+  (40_my_day UI). Not in Stitch 02; it uses Stitch 02's card grammar.
 - **Row 2:** Sprint burn-up (8 of 12) beside My week (4 of 12).
 - **Row 3:** My work beside Needs your attention.
 - **Row 4:** Workload by status, Completed by assignee and Team timesheets in
@@ -453,8 +469,8 @@ exception: at most 4 cards that share the row (BR-5).
 `/dashboard` redirects to `/home`.
 
 **Panel ⋯ menus (2026-12-16, Arin: every ⋯ Stitch draws gets one real
-action).** Sprint burn-up, Needs your attention, Workload by status, Upcoming
-and Timesheet approvals carry Stitch 02's ⋯, holding **Hide panel**: it hides
+action).** Sprint burn-up, Needs your attention, Workload by status, Upcoming,
+Timesheet approvals and My Day (v4.2) carry Stitch 02's ⋯, holding **Hide panel**: it hides
 that panel through My Home layout (BR-26, `PUT /api/home/layout`, the same
 call Customize makes), and Customize brings it back. No other panel has a ⋯,
 as in Stitch.
@@ -511,6 +527,10 @@ as in Stitch.
   still does not show them to me (BR-22, BR-26).
 - Given I press "Reset to default", then Home returns to the Stitch 02 order
   with every panel I can have shown.
+- Given a layout saved before My Day, when I open Home, then My Day sits
+  under the Summary cards and Customize lists its row (ADR-0093 §6).
+- Given an issue in My work, when I press its sun button, then it joins My
+  Day's plan without a reload (40_my_day).
 
 ## Validation
 

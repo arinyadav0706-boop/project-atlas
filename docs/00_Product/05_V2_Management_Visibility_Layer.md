@@ -131,7 +131,9 @@ spec + ADRs) before code, per CLAUDE.md.
 - **Why:** the "depth" that makes the product *look* and *be* serious to execs.
 
 ### Epic 5 — Daily execution (bottom-up)
-- **What:** **My Day** (personal "due/started today" list + quick plan),
+- **What:** **My Day** (personal "due/started today" list + quick plan;
+  built 2026-12-27 as Home's My Day row, `docs/02_Modules/40_my_day.md`,
+  ADR-0093),
   **subtasks** (parent/child issues) + lightweight **checklists**, start/due
   dates surfaced everywhere. Makes daily standups trivial.
 - **Why:** the developer/intern layer; also feeds accurate workload.

@@ -9,23 +9,33 @@ describe("normalizeLayout (forgiving read)", () => {
   });
 
   it("keeps a saved order and hidden panels", () => {
-    const rows = ["work", "summary", "sprint", "team", "projects", "activity"];
-    expect(normalizeLayout({ rows, hidden: ["myWeek"] })).toEqual({ rows, hidden: ["myWeek"] });
+    const rows = ["work", "summary", "day", "sprint", "team", "projects", "activity"];
+    expect(normalizeLayout({ rows, hidden: ["myWeek", "myDay"] })).toEqual({ rows, hidden: ["myDay", "myWeek"] });
   });
 
   it("drops unknown ids and repeats", () => {
     const layout = normalizeLayout({
-      rows: ["work", "focus", "work", "summary", "sprint", "team", "projects", "activity"],
+      rows: ["work", "focus", "work", "summary", "day", "sprint", "team", "projects", "activity"],
       hidden: ["continueWorking", "myWeek", "myWeek"],
     });
-    expect(layout.rows).toEqual(["work", "summary", "sprint", "team", "projects", "activity"]);
+    expect(layout.rows).toEqual(["work", "summary", "day", "sprint", "team", "projects", "activity"]);
     expect(layout.hidden).toEqual(["myWeek"]);
   });
 
   it("puts a row missing from an old save back in its default place", () => {
     // Saved before a "team" row existed: it returns ahead of "projects".
     const layout = normalizeLayout({ rows: ["activity", "summary", "sprint", "work", "projects"], hidden: [] });
-    expect(layout.rows).toEqual(["activity", "summary", "sprint", "work", "team", "projects"]);
+    expect(layout.rows).toEqual(["activity", "summary", "day", "sprint", "work", "team", "projects"]);
+  });
+
+  it("gives a six-row save from before My Day the day row under Summary (ADR-0093 §6)", () => {
+    const layout = normalizeLayout({ rows: ["work", "summary", "sprint", "team", "projects", "activity"], hidden: ["myWeek"] });
+    expect(layout.rows).toEqual(["work", "summary", "day", "sprint", "team", "projects", "activity"]);
+    expect(layout.hidden).toEqual(["myWeek"]);
+  });
+
+  it("puts My Day second by default", () => {
+    expect(DEFAULT_LAYOUT.rows.slice(0, 2)).toEqual(["summary", "day"]);
   });
 });
 
@@ -38,16 +48,16 @@ describe("isDefaultLayout", () => {
 });
 
 describe("homeLayoutSchema (strict write)", () => {
-  it("accepts the six rows once each", () => {
+  it("accepts every row once each", () => {
     expect(homeLayoutSchema.safeParse({ rows: [...HOME_ROWS].reverse(), hidden: ["myWeek"] }).success).toBe(true);
   });
   it("refuses a missing, repeated or unknown row", () => {
     expect(homeLayoutSchema.safeParse({ rows: HOME_ROWS.slice(1), hidden: [] }).success).toBe(false);
     expect(
-      homeLayoutSchema.safeParse({ rows: ["work", "work", "sprint", "team", "projects", "activity"], hidden: [] }).success,
+      homeLayoutSchema.safeParse({ rows: ["work", "work", "day", "sprint", "team", "projects", "activity"], hidden: [] }).success,
     ).toBe(false);
     expect(
-      homeLayoutSchema.safeParse({ rows: ["focus", "work", "sprint", "team", "projects", "activity"], hidden: [] }).success,
+      homeLayoutSchema.safeParse({ rows: ["focus", "work", "day", "sprint", "team", "projects", "activity"], hidden: [] }).success,
     ).toBe(false);
   });
   it("refuses an unknown or repeated hidden panel", () => {

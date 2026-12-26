@@ -50,6 +50,8 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   await prisma.comment.deleteMany({ where: inOrgIssue });
   // Watch rows (ADR-0063) point at issues and users with RESTRICT FKs.
   await prisma.issueWatcher.deleteMany({ where: inOrgIssue });
+  // My Day plans (ADR-0093) point at the org, issues and users with RESTRICT FKs.
+  await prisma.dayPlanItem.deleteMany({ where: { organizationId: orgId } });
   // Timesheets (ADR-0059): logs now carry their own organizationId, which
   // also catches activity logs that have no issue. Then the weeks they hang
   // off, children first.

@@ -32,6 +32,7 @@ tags:
   - name: dashboard
   - name: dashboards
   - name: timesheets
+  - name: my-day
 
 paths:
   /users/me:
@@ -606,12 +607,205 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HomeLayout" }
-        "422": { description: Rows are not the six row ids once each, or a hidden id is unknown or repeated }
+        "422": { description: Rows are not the seven row ids once each, or a hidden id is unknown or repeated }
     delete:
       tags: [home]
       summary: Reset my Home layout to the default
       responses:
         "204": { description: Reset }
+
+  /my-day/{date}:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    get:
+      tags: [my-day]
+      summary: My plan for a day (40_my_day, ADR-0093)
+      description: >
+        The signed-in person's own plan; there is no way to read anyone
+        else's (BR-12). `editable` is true only for today in the
+        organization's time zone (BR-2, BR-3). `suggestions` is present only
+        for today. Items whose issue or project was deleted, or is no longer
+        visible, are left out (BR-9).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /my-day/{date}/issues/{issueId}:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+      - { name: issueId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [my-day]
+      summary: Whether an issue is in my plan that day (the issue page's button)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, item]
+                properties:
+                  date: { type: string, format: date }
+                  item:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/MyDayItem" }]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /my-day/{date}/items:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    post:
+      tags: [my-day]
+      summary: Add an issue I can open to today's plan (BR-4)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issueId]
+              properties:
+                issueId: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "201":
+          description: Added (or revived at the end, unticked)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "200":
+          description: Already in today's plan; nothing changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: The issue does not exist or I cannot open it }
+        "409": { description: "`date` is not today (the body carries `today`), or the plan already holds 50 items" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /my-day/{date}/order:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    put:
+      tags: [my-day]
+      summary: Reorder today's plan (BR-5)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds]
+              properties:
+                itemIds:
+                  type: array
+                  description: Every visible item id of today's plan, each once, in the new order.
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: Not today, or the ids are not today's visible items (changed in another tab) }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /my-day/{date}/items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+      - { name: itemId, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [my-day]
+      summary: Tick or untick an item (complete, BR-6), with the Done offer (BR-7)
+      description: >
+        Never changes the issue. When ticking an open issue the caller could
+        move to a reachable DONE-category status, `offer` names that status
+        and the issue's version for `POST /issues/{issueId}/transition`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [day, offer]
+                properties:
+                  day: { $ref: "#/components/schemas/MyDay" }
+                  offer:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/MyDayDoneOffer" }]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Not an item of my plan (including another person's) }
+        "409": { description: Not today, or unticking an issue that is done in its project }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [my-day]
+      summary: Remove an item from today's plan (soft delete, BR-8)
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Not an item of my plan (including another person's) }
+        "409": { description: Not today }
+
+  /my-day/{date}/carry-over:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    post:
+      tags: [my-day]
+      summary: Copy the carry-over suggestions onto today's plan (BR-11)
+      description: >
+        The unfinished, visible items of my most recent plan in the last 7
+        days, in their old order, at the end of today's plan. With
+        `issueIds`, only those among them; a named issue that is no longer a
+        suggestion is skipped. The body is optional.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                issueIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: Not today, or the plan would pass 50 items }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /projects/{projectId}/star:
     parameters:
@@ -4126,6 +4320,15 @@ components:
         (none currently are).
 
   parameters:
+    MyDayDate:
+      name: date
+      in: path
+      required: true
+      description: "`today` (the organization's day, 40_my_day BR-2) or a YYYY-MM-DD date. Writes accept only today."
+      schema:
+        oneOf:
+          - { type: string, enum: [today] }
+          - { type: string, format: date }
     BoardSortParam:
       name: sort
       in: query
@@ -6010,18 +6213,18 @@ components:
       properties:
         rows:
           type: array
-          description: The six row ids, each once, top to bottom.
-          minItems: 6
-          maxItems: 6
+          description: The seven row ids, each once, top to bottom (`day` since ADR-0093).
+          minItems: 7
+          maxItems: 7
           items:
             type: string
-            enum: [summary, sprint, work, team, projects, activity]
+            enum: [summary, day, sprint, work, team, projects, activity]
         hidden:
           type: array
           uniqueItems: true
           items:
             type: string
-            enum: [summary, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
+            enum: [summary, myDay, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
 
     HomeLayout:
       allOf:
@@ -6032,6 +6235,82 @@ components:
             customized:
               type: boolean
               description: False when this is the default (nothing saved, or reset).
+
+    MyDayIssue:
+      type: object
+      required: [id, key, title, projectId, projectName, type, priority, statusName, statusCategory, dueDate, overdue, href]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        type: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] }
+        priority: { type: string, enum: [HIGHEST, HIGH, MEDIUM, LOW, LOWEST] }
+        statusName: { type: string }
+        statusCategory: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+        dueDate: { type: string, format: date, nullable: true }
+        overdue: { type: boolean, description: Open and due before the organization's today. }
+        href: { type: string }
+
+    MyDayItem:
+      type: object
+      required: [id, position, doneAt, done, doneElsewhere, issue]
+      properties:
+        id: { type: string }
+        position: { type: integer }
+        doneAt: { type: string, format: date-time, nullable: true, description: Ticked in My Day. }
+        done: { type: boolean, description: Ticked, or the issue is in a DONE-category status (BR-6). }
+        doneElsewhere: { type: boolean, description: Done in its project without being ticked here. }
+        issue: { $ref: "#/components/schemas/MyDayIssue" }
+
+    MyDay:
+      type: object
+      required: [date, today, timeZone, editable, items, done, total, suggestions]
+      properties:
+        date: { type: string, format: date }
+        today: { type: string, format: date, description: The organization's today (BR-2). }
+        timeZone: { type: string, description: The timesheet policy's zone, or UTC. }
+        editable: { type: boolean, description: "date == today (BR-3)." }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/MyDayItem" }
+        done: { type: integer, description: Items shown as done (BR-10). }
+        total: { type: integer, description: Items shown. }
+        suggestions:
+          type: object
+          nullable: true
+          description: Today only (BR-11). Never added automatically.
+          required: [due, started, carryOver]
+          properties:
+            due:
+              type: array
+              maxItems: 8
+              items: { $ref: "#/components/schemas/MyDayIssue" }
+            started:
+              type: array
+              maxItems: 8
+              items: { $ref: "#/components/schemas/MyDayIssue" }
+            carryOver:
+              type: object
+              nullable: true
+              required: [fromDate, issues]
+              properties:
+                fromDate: { type: string, format: date }
+                issues:
+                  type: array
+                  items: { $ref: "#/components/schemas/MyDayIssue" }
+
+    MyDayDoneOffer:
+      type: object
+      required: [issueId, issueKey, statusId, statusName, version]
+      properties:
+        issueId: { type: string }
+        issueKey: { type: string }
+        statusId: { type: string }
+        statusName: { type: string }
+        version: { type: integer }
 
     HomeResponse:
       type: object
@@ -6192,6 +6471,7 @@ components:
         title: { type: string }
         context: { type: string, description: Issue key or project name. }
         href: { type: string }
+        issueId: { type: string, description: "DUE items only: the issue, for Add to My Day (40_my_day)." }
 
     PersonalWorkload:
       type: object

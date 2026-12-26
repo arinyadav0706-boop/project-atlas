@@ -10,6 +10,8 @@ import { cn } from "@/shared/lib/utils";
 import type { IssueListItemDto, IssuePriorityDto } from "@/features/issues/types/issue.types";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeWorkTab } from "@/features/home/types/home.types";
+import { MyDayService } from "@/features/my-day/services/my-day.service";
+import { AddToMyDayRowButton } from "@/features/my-day/components/add-to-my-day-button";
 
 const TABS: { tab: HomeWorkTab; label: string }[] = [
   { tab: "assigned", label: "Assigned to me" },
@@ -45,7 +47,10 @@ export async function MyWorkSection({
   projectIds: string[];
   tab: HomeWorkTab;
 }) {
-  const lists = await HomeService.workTabs(actor, projectIds);
+  const [lists, inMyDay] = await Promise.all([
+    HomeService.workTabs(actor, projectIds),
+    MyDayService.todayIssueIds(actor).then((ids) => new Set(ids)),
+  ]);
   const me = actor.userId;
   // BR-9: each tab's "View all" lands on the same question, in the same order.
   const viewAll: Record<HomeWorkTab, string> = {
@@ -71,7 +76,7 @@ export async function MyWorkSection({
           count: list.total.toLocaleString("en-US"),
           note: `${list.total.toLocaleString("en-US")} open · ${list.dueThisWeek} due this week`,
           link: list.total > 0 ? { href: viewAll[t.tab], label: "View all" } : undefined,
-          content: <WorkList tab={t.tab} items={list.items} />,
+          content: <WorkList tab={t.tab} items={list.items} inMyDay={inMyDay} />,
         };
       })}
     />
@@ -84,7 +89,7 @@ const COLUMNS = {
   others: "grid-cols-[minmax(0,1fr)_minmax(0,9rem)_8.5rem_6rem_4.5rem_2rem]",
 } as const;
 
-function WorkList({ tab, items }: { tab: HomeWorkTab; items: IssueListItemDto[] }) {
+function WorkList({ tab, items, inMyDay }: { tab: HomeWorkTab; items: IssueListItemDto[]; inMyDay: Set<string> }) {
   if (items.length === 0) {
     return (
       <HomeEmpty icon="task_alt" tone="blue" title={EMPTY[tab].title}>
@@ -99,17 +104,18 @@ function WorkList({ tab, items }: { tab: HomeWorkTab; items: IssueListItemDto[] 
       <div className="min-w-[560px] text-[13px]">
         <div
           aria-hidden
-          className={cn(
-            "sticky top-0 z-10 grid h-8 items-center bg-surface-sunken text-[11.5px] font-medium uppercase tracking-[0.03em] text-muted-foreground",
-            columns,
-          )}
+          className="sticky top-0 z-10 flex h-8 items-center bg-surface-sunken text-[11.5px] font-medium uppercase tracking-[0.03em] text-muted-foreground"
         >
-          <span className="px-3">Issue</span>
-          <span className="px-3">Project</span>
-          <span className="px-3">Status</span>
-          <span className="px-3">Priority</span>
-          <span className="px-3 text-right">Due</span>
-          {showAssignee && <span />}
+          <div className={cn("grid flex-1 items-center", columns)}>
+            <span className="px-3">Issue</span>
+            <span className="px-3">Project</span>
+            <span className="px-3">Status</span>
+            <span className="px-3">Priority</span>
+            <span className="px-3 text-right">Due</span>
+            {showAssignee && <span />}
+          </div>
+          {/* The "Add to My Day" column (40_my_day UI). */}
+          <span className="w-8 shrink-0" />
         </div>
         {/* Each row is one link (H-1). A link stretched over a table row with
             ::after needs the <tr> to be its containing block, which not every
@@ -117,8 +123,11 @@ function WorkList({ tab, items }: { tab: HomeWorkTab; items: IssueListItemDto[] 
             included, and every click opened the same issue. */}
         <ul className="divide-y divide-border-subtle">
           {items.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className="group flex items-center">
               <Row item={item} columns={columns} showAssignee={showAssignee} />
+              <span className="flex w-8 shrink-0 justify-center">
+                <AddToMyDayRowButton issueId={item.id} issueKey={item.key} planned={inMyDay.has(item.id)} />
+              </span>
             </li>
           ))}
         </ul>
@@ -132,7 +141,7 @@ function Row({ item, columns, showAssignee }: { item: IssueListItemDto; columns:
     <Link
       href={`/projects/${item.projectId}/issues/${item.id}`}
       className={cn(
-        "grid h-11 items-center transition-colors hover:bg-surface-sunken",
+        "grid h-11 min-w-0 flex-1 items-center transition-colors hover:bg-surface-sunken",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
         columns,
       )}

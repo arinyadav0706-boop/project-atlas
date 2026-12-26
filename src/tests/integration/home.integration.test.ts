@@ -492,7 +492,7 @@ describe("Customize Home (BR-26, ADR-0068)", () => {
 
     expect(await HomeLayoutService.get(actor)).toMatchObject({ customized: false, hidden: [] });
 
-    const rows = ["work", "summary", "sprint", "team", "projects", "activity"] as const;
+    const rows = ["work", "summary", "day", "sprint", "team", "projects", "activity"] as const;
     const saved = await HomeLayoutService.save(actor, { rows: [...rows], hidden: ["myWeek"] });
     expect(saved).toEqual({ rows: [...rows], hidden: ["myWeek"], customized: true });
     expect(await HomeLayoutService.get(actor)).toEqual(saved);
@@ -501,7 +501,7 @@ describe("Customize Home (BR-26, ADR-0068)", () => {
     const row = await prisma.homeLayout.findUnique({ where: { userId: user.id } });
     expect(row?.deletedAt).not.toBeNull();
     expect(await HomeLayoutService.get(actor)).toMatchObject({ customized: false, rows: [
-      "summary", "sprint", "work", "team", "projects", "activity",
+      "summary", "day", "sprint", "work", "team", "projects", "activity",
     ] });
 
     await HomeLayoutService.save(actor, { rows: [...rows], hidden: [] });
@@ -517,5 +517,7 @@ describe("Customize Home (BR-26, ADR-0068)", () => {
     expect(panels).not.toContain("completedByAssignee");
     expect(panels).not.toContain("teamTimesheets");
     expect(panels).toContain("approvals");
+    // My Day is everyone's own (ADR-0093).
+    expect(panels).toContain("myDay");
   });
 });

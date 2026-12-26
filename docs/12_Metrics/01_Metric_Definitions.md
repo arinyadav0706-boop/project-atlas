@@ -300,6 +300,20 @@ These terms mean exactly this, everywhere:
 - **Where (build):** `src/features/timesheets/lib/` (reuses `planDays`) ·
   **Spec:** `docs/02_Modules/36_time_reports.md` v2.0 · **ADR-0085**
 
+### 11. My Day progress ("3 of 5 done")
+
+- **Question:** how far through today's plan am I?
+- **Scope:** the signed-in person's own plan for the organization's today
+  (40_my_day BR-2); private, never aggregated or shown to anyone else
+  (BR-12).
+- **Formula:** `done / total`, where *total* is the plan items **shown**
+  (issue and project live and visible, BR-9) and *done* is those ticked in My
+  Day **or** whose issue is in a `DONE`-category status (BR-6). An item whose
+  issue was deleted or became invisible is in neither number.
+- **Empty sample:** no pill when the plan is empty.
+- **Where:** `my-day.service.ts → build` · **Tested:**
+  `my-day.service.test.ts`, `my-day.integration.test.ts` · **ADR-0093**
+
 ---
 
 ## Planned metrics — definitions agreed up front
