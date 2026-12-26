@@ -1890,6 +1890,11 @@ enum DashboardWidgetType {
   STAT
   BREAKDOWN
   LIST
+  // Delivery widgets (ADR-0097): options live in `filter` under their own
+  // validated shape, and the data comes from DeliveryService.
+  THROUGHPUT
+  CYCLE_TIME
+  DELIVERY_ROLLUP
 }
 
 enum DashboardWidgetWidth {

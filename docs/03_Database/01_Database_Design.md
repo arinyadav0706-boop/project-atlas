@@ -720,6 +720,12 @@ per issue, so there is no checklist table: items hang off the issue.
 ADR-0090: `NotificationType` + `PROJECT_REQUESTED`, `PROJECT_REQUEST_APPROVED`,
 `PROJECT_REQUEST_DECLINED`; `NotificationEntityType` + `PROJECT_REQUEST`; new
 enums `ProjectCreationPolicy` and `ProjectRequestStatus` (§2.34).
+ADR-0097: `DashboardWidgetType` + `THROUGHPUT`, `CYCLE_TIME`,
+`DELIVERY_ROLLUP` (delivery cards, 25_dashboards BR-15), migration
+`20261227170000_dashboard_delivery_widgets` (additive `ALTER TYPE … ADD
+VALUE`). No column: a delivery card's options (`weeks`, `projectId`,
+`teamId`, and the rollup's `groupBy`) are stored in the existing
+`dashboard_widgets.filter` JSON and validated per type by the application.
 
 ## 3. Enums Reference
 

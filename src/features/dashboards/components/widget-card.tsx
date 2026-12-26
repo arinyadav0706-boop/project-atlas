@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -13,11 +14,13 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
-import { describeWidget, statIcon } from "@/features/dashboards/lib/describe-widget";
+import { describeDeliveryWidget, describeWidget, statIcon } from "@/features/dashboards/lib/describe-widget";
+import { deliveryPageHref } from "@/features/dashboards/lib/delivery-widget";
 import type {
   BreakdownByDto,
   BreakdownSliceDto,
   DashboardWidgetDto,
+  DeliveryWidgetDataDto,
   WidgetDataDto,
 } from "@/features/dashboards/types/dashboard.types";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
@@ -28,6 +31,17 @@ import type { IssuePriorityDto, IssueStatusDto, IssueTypeDto } from "@/features/
 // Every card states what it is counting in its footer. A dashboard number with
 // no definition beside it is what makes dashboards untrusted — nobody can tell
 // whether "42" is open issues, all issues, or their own.
+
+// Charts and the delivery arithmetic load only when a delivery card is on the
+// dashboard (BR-15), as a separate chunk: a dashboard of issue cards pays
+// nothing for them (05_Performance budgets).
+const DeliveryWidgetBody = dynamic(() => import("./delivery-widget-body"), {
+  loading: () => <div className="h-40 animate-pulse rounded-xl bg-muted" />,
+});
+
+function isDeliveryData(data: WidgetDataDto | undefined): data is DeliveryWidgetDataDto {
+  return data?.kind === "throughput" || data?.kind === "cycleTime" || data?.kind === "rollup";
+}
 
 const SPAN_CLASS: Record<DashboardWidgetDto["width"], string> = {
   SMALL: "lg:col-span-1",
@@ -127,11 +141,15 @@ export function WidgetCard({
 }) {
   // The filter that PRODUCED the data, not `widget.filter`: that is empty when
   // the card follows a saved view, and would link to every issue.
-  const filter = data && data.kind !== "unavailable" ? data.filter : widget.filter;
+  const filter = data && "filter" in data ? data.filter : widget.filter;
   const href = useMemo(() => {
     const q = issueFilterToQuery(filter).toString();
     return `/issues${q ? `?${q}` : ""}`;
   }, [filter]);
+  // A delivery card opens the Delivery page under its options, not the Issues list.
+  const menuLink = widget.options
+    ? { href: deliveryPageHref(widget.options), label: "Open the Delivery page" }
+    : { href, label: "Open in Issues" };
 
   return (
     <section
@@ -178,7 +196,7 @@ export function WidgetCard({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
-                  <Link href={href}>Open in Issues</Link>
+                  <Link href={menuLink.href}>{menuLink.label}</Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -225,6 +243,8 @@ function Body({
       </div>
     );
   }
+
+  if (isDeliveryData(data)) return <DeliveryWidgetBody widget={widget} data={data} />;
 
   if (data.kind === "stat") {
     const tile = statIcon(data.filter);
@@ -451,7 +471,9 @@ function Footer({
 }) {
   if (!data || data.kind === "unavailable") return null;
 
-  const text = widget.savedViewName
+  const text = isDeliveryData(data)
+    ? describeDeliveryWidget(data)
+    : widget.savedViewName
     ? `saved view: ${widget.savedViewName}`
     : describeWidget({
         type: widget.type,

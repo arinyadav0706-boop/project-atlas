@@ -27,10 +27,19 @@ import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { ISSUE_SORTS, type IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { SORT_PHRASE } from "@/features/dashboards/lib/describe-widget";
-import { MAX_WIDGETS, MAX_WIDGET_TITLE } from "@/features/dashboards/validation/dashboard.schemas";
+import {
+  MAX_WIDGETS,
+  MAX_WIDGET_TITLE,
+  defaultDeliveryOptions,
+  isDeliveryWidgetType,
+} from "@/features/dashboards/validation/dashboard.schemas";
+import { DELIVERY_RANGES, type DeliveryRange } from "@/features/reports/lib/delivery";
+import type { DeliveryProjectDto, DeliveryTeamDto } from "@/features/reports/types/delivery.types";
 import type {
   BreakdownByDto,
   DashboardWidgetDto,
+  DeliveryGroupByDto,
+  DeliveryWidgetOptionsDto,
   WidgetTypeDto,
   WidgetWidthDto,
 } from "@/features/dashboards/types/dashboard.types";
@@ -42,11 +51,36 @@ import type {
 // choice in the UI is what stops someone setting a filter, pointing at a view,
 // and then wondering which one won.
 
-const TYPES: { value: WidgetTypeDto; label: string; icon: MaterialSymbolName }[] = [
+type TypeOption = { value: WidgetTypeDto; label: string; icon: MaterialSymbolName };
+
+const ISSUE_TYPES: TypeOption[] = [
   { value: "STAT", label: "Number", icon: "tag" },
   { value: "BREAKDOWN", label: "Breakdown", icon: "bar_chart" },
   { value: "LIST", label: "List", icon: "format_list_bulleted" },
 ];
+
+/** The Delivery page's three views (BR-15), over every active project. */
+const DELIVERY_TYPES: TypeOption[] = [
+  { value: "THROUGHPUT", label: "Throughput", icon: "task_alt" },
+  { value: "CYCLE_TIME", label: "Cycle time", icon: "timelapse:fill=1,opsz=24" },
+  { value: "DELIVERY_ROLLUP", label: "Rollup", icon: "table_rows:opsz=24" },
+];
+
+const RANGES = DELIVERY_RANGES.map((weeks) => ({ value: String(weeks) as `${DeliveryRange}`, label: `${weeks} weeks` }));
+
+const GROUP_BY: { value: DeliveryGroupByDto; label: string }[] = [
+  { value: "PROJECT", label: "By project" },
+  { value: "TEAM", label: "By team" },
+];
+
+/** Radix Select can't hold an empty value; "all" is this sentinel. */
+const ALL = "__all";
+
+/** What a delivery card can be narrowed to: what the Delivery page offers. */
+export interface DeliveryChoices {
+  projects: DeliveryProjectDto[];
+  teams: DeliveryTeamDto[];
+}
 
 const WIDTHS: { value: WidgetWidthDto; label: string; hint: string }[] = [
   { value: "SMALL", label: "Small", hint: "Small = 1 of 3 columns" },
@@ -71,6 +105,8 @@ export interface WidgetDraft {
   savedViewId: string | null;
   breakdownBy: BreakdownByDto | null;
   sort: IssueSortDto | null;
+  /** A delivery card's options (BR-15); null on an issue card. */
+  options: DeliveryWidgetOptionsDto | null;
 }
 
 const BLANK: WidgetDraft = {
@@ -81,6 +117,7 @@ const BLANK: WidgetDraft = {
   savedViewId: null,
   breakdownBy: null,
   sort: null,
+  options: null,
 };
 
 const FIELD_LABEL = "mb-1.5 block text-[12px] font-semibold text-foreground-soft";
@@ -103,6 +140,7 @@ export function WidgetDialog({
   currentUserId,
   savedViews,
   filterableFields,
+  deliveryChoices,
   onSave,
   onDelete,
 }: {
@@ -116,6 +154,7 @@ export function WidgetDialog({
   currentUserId: string;
   savedViews: SavedViewDto[];
   filterableFields: CustomFieldDefinitionDto[];
+  deliveryChoices: DeliveryChoices;
   onSave: (draft: WidgetDraft) => void;
   onDelete?: () => void;
 }) {
@@ -137,6 +176,7 @@ export function WidgetDialog({
             savedViewId: widget.savedViewId,
             breakdownBy: widget.breakdownBy,
             sort: widget.sort,
+            options: widget.options,
           }
         : BLANK,
     );
@@ -147,15 +187,57 @@ export function WidgetDialog({
     setDraft((prev) => ({ ...prev, ...next }));
   }
 
+  const options = isDeliveryWidgetType(draft.type) ? (draft.options ?? defaultDeliveryOptions(draft.type)) : null;
+  const delivery = options !== null;
+  function patchOptions(next: Partial<DeliveryWidgetOptionsDto>) {
+    if (options) patch({ options: { ...options, ...next } });
+  }
+
   const trimmed = draft.title.trim();
   const valid =
     trimmed.length > 0 &&
     trimmed.length <= MAX_WIDGET_TITLE &&
     (draft.type === "BREAKDOWN" ? Boolean(draft.breakdownBy) : true) &&
-    (source === "view" ? Boolean(draft.savedViewId) : true);
+    (delivery || source !== "view" || Boolean(draft.savedViewId));
+
+  function changeType(type: WidgetTypeDto) {
+    if (isDeliveryWidgetType(type)) {
+      // Moving between delivery views keeps the weeks, project and team
+      // already chosen; only the rollup groups.
+      const kept = draft.options ?? defaultDeliveryOptions(type);
+      patch({
+        type,
+        breakdownBy: null,
+        options: { ...kept, groupBy: type === "DELIVERY_ROLLUP" ? (kept.groupBy ?? "PROJECT") : null },
+        // A chart or a table needs room.
+        width: draft.width === "SMALL" ? "MEDIUM" : draft.width,
+      });
+      return;
+    }
+    patch({
+      type,
+      options: null,
+      breakdownBy: type === "BREAKDOWN" ? (draft.breakdownBy ?? "STATUS") : null,
+      // A breakdown or a list needs room; a number does not.
+      width: type === "STAT" ? "SMALL" : draft.width === "SMALL" ? "MEDIUM" : draft.width,
+    });
+  }
 
   function submit() {
     if (!valid) return;
+    if (delivery) {
+      onSave({
+        ...draft,
+        title: trimmed,
+        filter: {},
+        savedViewId: null,
+        breakdownBy: null,
+        sort: null,
+        options,
+      });
+      onOpenChange(false);
+      return;
+    }
     onSave({
       ...draft,
       title: trimmed,
@@ -166,6 +248,7 @@ export function WidgetDialog({
       breakdownBy: draft.type === "BREAKDOWN" ? draft.breakdownBy : null,
       // A saved-view list follows the view's order (BR-13).
       sort: draft.type === "LIST" && source === "filter" ? draft.sort : null,
+      options: null,
     });
     onOpenChange(false);
   }
@@ -196,25 +279,15 @@ export function WidgetDialog({
         </div>
         <DialogDescription className="sr-only">
           A card is a saved question about your issues. Everyone who opens this
-          dashboard still sees only the projects they belong to.
+          dashboard still sees only the projects they belong to. Delivery
+          cards are the exception: they count every active project, for
+          everyone, like the Delivery page.
         </DialogDescription>
 
         <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
           <div>
             <span className={FIELD_LABEL} id="widget-type-label">Type</span>
-            <Segmented
-              labelledBy="widget-type-label"
-              value={draft.type}
-              options={TYPES}
-              onChange={(type) =>
-                patch({
-                  type,
-                  breakdownBy: type === "BREAKDOWN" ? (draft.breakdownBy ?? "STATUS") : null,
-                  // A breakdown or a list needs room; a number does not.
-                  width: type === "STAT" ? "SMALL" : draft.width === "SMALL" ? "MEDIUM" : draft.width,
-                })
-              }
-            />
+            <TypePicker labelledBy="widget-type-label" value={draft.type} onChange={changeType} />
           </div>
 
           <div>
@@ -266,6 +339,15 @@ export function WidgetDialog({
             </div>
           )}
 
+          {options && (
+            <DeliveryOptions
+              type={draft.type}
+              options={options}
+              choices={deliveryChoices}
+              onChange={patchOptions}
+            />
+          )}
+
           {draft.type === "LIST" && source === "filter" && (
             <div>
               <label htmlFor="widget-sort" className={FIELD_LABEL}>Sort</label>
@@ -288,6 +370,7 @@ export function WidgetDialog({
             </div>
           )}
 
+          {!delivery && (
           <div>
             <span className={FIELD_LABEL} id="widget-source-label">Source</span>
             <div role="radiogroup" aria-labelledby="widget-source-label" className="grid grid-cols-2 gap-3">
@@ -363,6 +446,7 @@ export function WidgetDialog({
               )}
             </div>
           </div>
+          )}
 
           <p className="text-[12px] tabular-nums text-muted-foreground">
             {count} of {MAX_WIDGETS} cards on this dashboard
@@ -409,6 +493,156 @@ export function WidgetDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The card types as ONE radio group (one value, so a screen reader counts "4
+ * of 6" and the arrows walk all six), drawn as two of Stitch 17c's tracks:
+ * the issue cards, then the delivery cards with what sets them apart.
+ */
+function TypePicker({
+  labelledBy,
+  value,
+  onChange,
+}: {
+  labelledBy: string;
+  value: WidgetTypeDto;
+  onChange: (value: WidgetTypeDto) => void;
+}) {
+  const all = [...ISSUE_TYPES, ...DELIVERY_TYPES];
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  function onKeyDown(event: React.KeyboardEvent, index: number) {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + all.length) % all.length;
+    onChange(all[next]!.value);
+    refs.current[next]?.focus();
+  }
+  const track = (options: TypeOption[], offset: number) => (
+    <div className="flex h-10 gap-1 rounded-full bg-muted p-[3px]">
+      {options.map((option, i) => {
+        const index = offset + i;
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            ref={(el) => {
+              refs.current[index] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(option.value)}
+            onKeyDown={(e) => onKeyDown(e, index)}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              active
+                ? "bg-surface font-semibold text-foreground shadow-[0_1px_2px_rgba(11,13,18,0.08)]"
+                : "font-medium text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <MaterialSymbol name={option.icon} size={16} />
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+  return (
+    <div role="radiogroup" aria-labelledby={labelledBy} className="flex flex-col gap-1.5">
+      {track(ISSUE_TYPES, 0)}
+      <span className="mt-1 text-[12px] text-muted-foreground">Delivery · every active project, the same for everyone</span>
+      {track(DELIVERY_TYPES, ISSUE_TYPES.length)}
+    </div>
+  );
+}
+
+/**
+ * A delivery card's options: the Delivery page's own filters (11_reports
+ * BR-10), so the card shows what the page shows for the same choices.
+ */
+function DeliveryOptions({
+  type,
+  options,
+  choices,
+  onChange,
+}: {
+  type: WidgetTypeDto;
+  options: DeliveryWidgetOptionsDto;
+  choices: DeliveryChoices;
+  onChange: (next: Partial<DeliveryWidgetOptionsDto>) => void;
+}) {
+  return (
+    <>
+      <div>
+        <span className={FIELD_LABEL} id="widget-range-label">Time range</span>
+        <Segmented
+          labelledBy="widget-range-label"
+          value={String(options.weeks) as `${DeliveryRange}`}
+          options={RANGES}
+          onChange={(v) => onChange({ weeks: Number(v) as DeliveryRange })}
+        />
+      </div>
+      {type === "DELIVERY_ROLLUP" && (
+        <div>
+          <span className={FIELD_LABEL} id="widget-group-label">Group by</span>
+          <Segmented
+            labelledBy="widget-group-label"
+            value={options.groupBy ?? "PROJECT"}
+            options={GROUP_BY}
+            onChange={(groupBy) => onChange({ groupBy })}
+          />
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="widget-delivery-project" className={FIELD_LABEL}>Project</label>
+          <Select
+            value={options.projectId ?? ALL}
+            onValueChange={(v) => onChange({ projectId: v === ALL ? null : v })}
+          >
+            <SelectTrigger id="widget-delivery-project" className={SELECT_FIELD}>
+              <SelectValue />
+              <Chevron />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All active projects · {choices.projects.length}</SelectItem>
+              {choices.projects.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.key} · {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <label htmlFor="widget-delivery-team" className={FIELD_LABEL}>Team</label>
+          <Select
+            value={options.teamId ?? ALL}
+            onValueChange={(v) => onChange({ teamId: v === ALL ? null : v })}
+          >
+            <SelectTrigger id="widget-delivery-team" className={SELECT_FIELD}>
+              <SelectValue />
+              <Chevron />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All teams</SelectItem>
+              {choices.teams.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <p className="rounded-2xl bg-muted px-4 py-3 text-[12px] leading-[1.45] text-muted-foreground">
+        Counts every active project for everyone who opens this dashboard — the same numbers as the Delivery page.
+      </p>
+    </>
   );
 }
 

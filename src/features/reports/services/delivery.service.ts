@@ -17,7 +17,12 @@ import {
 } from "@/features/reports/lib/delivery";
 import { orgClock } from "@/shared/lib/org-day.server";
 import type { DeliveryQuery } from "@/features/reports/validation/delivery.schemas";
-import type { DeliveryDto, DeliveryTeamRowDto } from "@/features/reports/types/delivery.types";
+import type {
+  DeliveryDto,
+  DeliveryProjectDto,
+  DeliveryTeamDto,
+  DeliveryTeamRowDto,
+} from "@/features/reports/types/delivery.types";
 
 // The Delivery page (11_reports BR-10, ADR-0092).
 //
@@ -27,6 +32,19 @@ import type { DeliveryDto, DeliveryTeamRowDto } from "@/features/reports/types/d
 // organization delivering", which a membership slice cannot. Tenant scope
 // (F-1) always applies.
 export const DeliveryService = {
+  /**
+   * The filters' choices without the figures: every active project and every
+   * live team. A dashboard's delivery card picks and checks its options from
+   * these (25_dashboards BR-15, ADR-0097), so it offers what this page offers.
+   */
+  async choices(actor: Actor): Promise<{ projects: DeliveryProjectDto[]; teams: DeliveryTeamDto[] }> {
+    const [projects, teams] = await Promise.all([
+      DeliveryRepository.activeProjects(actor.organizationId),
+      DeliveryRepository.teams(actor.organizationId),
+    ]);
+    return { projects, teams };
+  },
+
   async get(actor: Actor, query: DeliveryQuery, now: Date = new Date()): Promise<DeliveryDto> {
     const organizationId = actor.organizationId;
     const [projects, teams, clock] = await Promise.all([

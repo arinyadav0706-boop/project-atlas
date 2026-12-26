@@ -1,5 +1,5 @@
 import type { Actor } from "@/shared/types/actor";
-import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { isOverdue } from "@/shared/lib/day";
 import { dayFromIso } from "@/shared/lib/org-day";
 import { withOrgToday } from "@/shared/lib/org-day.server";
@@ -7,12 +7,22 @@ import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
+import { DeliveryService } from "@/features/reports/services/delivery.service";
+import type { DeliveryDto } from "@/features/reports/types/delivery.types";
 import { DashboardRepository } from "@/features/dashboards/repositories/dashboard.repository";
 import {
   LIST_WIDGET_ROWS,
   MAX_BREAKDOWN_SLICES,
   MAX_WIDGETS,
+  defaultDeliveryOptions,
+  isDeliveryWidgetType,
+  parseStoredDeliveryOptions,
 } from "@/features/dashboards/validation/dashboard.schemas";
+import {
+  deliveryQueryKey,
+  deliveryQueryOf,
+  toDeliveryWidgetData,
+} from "@/features/dashboards/lib/delivery-widget";
 import type {
   CreateDashboardInput,
   SetWidgetsInput,
@@ -34,7 +44,9 @@ import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 
 // Business rules: docs/02_Modules/25_dashboards.md (ADR-0044). No admin
 // capability gates any of this — dashboards are everyone's (§1). The security
-// boundary is the project scope, resolved per VIEWER, exactly as in ADR-0040.
+// boundary is the project scope, resolved per VIEWER, exactly as in ADR-0040 —
+// except the delivery cards (BR-15, ADR-0097), which read every active project
+// for everyone, through DeliveryService, as the Delivery page does.
 
 type DashboardRow = NonNullable<Awaited<ReturnType<typeof DashboardRepository.findById>>>;
 type WidgetRow = DashboardRow["widgets"][number];
@@ -61,6 +73,24 @@ const TITLE_CASE: Record<string, string> = {
 };
 
 function toWidgetDto(row: WidgetRow): DashboardWidgetDto {
+  if (isDeliveryWidgetType(row.type)) {
+    // The `filter` column holds this card's delivery options (ADR-0097).
+    const { options, corrupt } = parseStoredDeliveryOptions(row.type, row.filter);
+    return {
+      id: row.id,
+      title: row.title,
+      type: row.type,
+      width: row.width,
+      position: row.position,
+      filter: {},
+      savedViewId: null,
+      savedViewName: null,
+      breakdownBy: null,
+      sort: null,
+      options,
+      filterCorrupt: corrupt,
+    };
+  }
   const { filter, corrupt } = parseStoredFilter(row.filter);
   return {
     id: row.id,
@@ -73,6 +103,7 @@ function toWidgetDto(row: WidgetRow): DashboardWidgetDto {
     savedViewName: row.savedView?.name ?? null,
     breakdownBy: row.breakdownBy,
     sort: row.sort,
+    options: null,
     filterCorrupt: corrupt,
   };
 }
@@ -148,13 +179,28 @@ export const DashboardService = {
   },
 
   async setWidgets(actor: Actor, id: string, input: SetWidgetsInput): Promise<DashboardDto> {
-    await this.assertCanEdit(actor, id);
+    const current = await this.assertCanEdit(actor, id);
     if (input.widgets.length > MAX_WIDGETS) {
       throw new ConflictError(`A dashboard can hold at most ${MAX_WIDGETS} widgets.`);
     }
+    await this.assertDeliveryOptions(actor, input, current);
     await DashboardRepository.setWidgets(
       id,
-      input.widgets.map((w) => ({
+      input.widgets.map((w) =>
+        w.type === "THROUGHPUT" || w.type === "CYCLE_TIME" || w.type === "DELIVERY_ROLLUP"
+          ? {
+              id: w.id,
+              title: w.title,
+              type: w.type,
+              width: w.width,
+              // A delivery card's options live in the `filter` column
+              // (ADR-0097), stored as parsed so a read round-trips.
+              filter: w.options,
+              savedViewId: null,
+              breakdownBy: null,
+              sort: null,
+            }
+          : {
         // Kept so an edit or a reorder updates the row instead of replacing
         // it; the repository ignores any id this dashboard does not own.
         id: w.id,
@@ -170,9 +216,50 @@ export const DashboardService = {
         // saved-view list follows the view, so storing one would be a second
         // answer to "which ten".
         sort: w.type === "LIST" && !w.savedViewId ? (w.sort ?? null) : null,
-      })),
+            },
+      ),
     );
     return this.get(actor, id);
+  },
+
+  /**
+   * A delivery card's project and team must be an active project and a live
+   * team of this organization when it is set (422 otherwise): the Delivery
+   * report ignores an unknown id, which on a card would read as "every
+   * project" (BR-16).
+   *
+   * Only what this save changes is checked. A card already pointing at a
+   * project archived since stays as it is (it renders unavailable, BR-17), so
+   * reordering or editing the cards beside it is never blocked by it.
+   */
+  async assertDeliveryOptions(actor: Actor, input: SetWidgetsInput, current: DashboardRow): Promise<void> {
+    const stored = new Map(
+      current.widgets.flatMap((w) =>
+        isDeliveryWidgetType(w.type) ? [[w.id, parseStoredDeliveryOptions(w.type, w.filter).options] as const] : [],
+      ),
+    );
+    const options = input.widgets.flatMap((w) => {
+      if (!isDeliveryWidgetType(w.type) || !w.options) return [];
+      const before = w.id ? stored.get(w.id) : undefined;
+      return [
+        {
+          projectId: w.options.projectId && w.options.projectId !== before?.projectId ? w.options.projectId : null,
+          teamId: w.options.teamId && w.options.teamId !== before?.teamId ? w.options.teamId : null,
+        },
+      ];
+    });
+    if (!options.some((o) => o.projectId || o.teamId)) return;
+    const { projects, teams } = await DeliveryService.choices(actor);
+    const projectIds = new Set(projects.map((p) => p.id));
+    const teamIds = new Set(teams.map((t) => t.id));
+    for (const o of options) {
+      if (o.projectId && !projectIds.has(o.projectId)) {
+        throw new ValidationError("A delivery card's project must be an active project in your organization.");
+      }
+      if (o.teamId && !teamIds.has(o.teamId)) {
+        throw new ValidationError("A delivery card's team must be a team in your organization.");
+      }
+    }
   },
 
   /**
@@ -182,19 +269,31 @@ export const DashboardService = {
    * that membership read is the expensive part, and twelve widgets fetching
    * independently would repeat it twelve times.
    */
-  async data(actor: Actor, id: string): Promise<WidgetDataDto[]> {
+  async data(actor: Actor, id: string, now: Date = new Date()): Promise<WidgetDataDto[]> {
     const dashboard = await this.get(actor, id);
     if (dashboard.widgets.length === 0) return [];
 
+    const issueCards = dashboard.widgets.some((w) => !isDeliveryWidgetType(w.type));
     // Resolved ONCE. Everything below narrows within it and can never widen it.
-    const visibleProjects = await this.visibleProjectIds(actor);
+    const visibleProjects = issueCards ? await this.visibleProjectIds(actor) : [];
     // Saved views the viewer may actually see — a widget pointing at someone
     // else's private view must not silently fall back to unfiltered (BR-5).
-    const views = await SavedViewRepository.listViews(actor.organizationId, actor.userId);
+    const views = issueCards ? await SavedViewRepository.listViews(actor.organizationId, actor.userId) : [];
     const viewById = new Map(views.map((v) => [v.id, v]));
+    // One Delivery report per distinct question, all at the same instant, so
+    // a throughput card and a cycle-time card over the same weeks are one read.
+    const reports = new Map<string, Promise<DeliveryDto>>();
 
     const results: WidgetDataDto[] = [];
     for (const widget of dashboard.widgets) {
+      if (isDeliveryWidgetType(widget.type)) {
+        const options = widget.options ?? defaultDeliveryOptions(widget.type);
+        const query = deliveryQueryOf(options);
+        const key = deliveryQueryKey(query);
+        if (!reports.has(key)) reports.set(key, DeliveryService.get(actor, query, now));
+        results.push(toDeliveryWidgetData(widget.id, widget.type, options, await reports.get(key)!));
+        continue;
+      }
       results.push(await this.widgetData(actor, widget, visibleProjects, viewById));
     }
     return results;
@@ -335,7 +434,7 @@ export const DashboardService = {
   },
 
   /** Owner or org admin (BR-2). Sharing never confers write. */
-  async assertCanEdit(actor: Actor, id: string): Promise<void> {
+  async assertCanEdit(actor: Actor, id: string): Promise<DashboardRow> {
     const row = await DashboardRepository.findById(id, actor.organizationId);
     if (!row || (row.visibility === "PRIVATE" && row.ownerId !== actor.userId)) {
       throw new NotFoundError("Dashboard not found.");
@@ -343,6 +442,7 @@ export const DashboardService = {
     if (row.ownerId !== actor.userId && actor.orgRole !== "ADMIN") {
       throw new ForbiddenError("Only the owner can change this dashboard.");
     }
+    return row;
   },
 };
 

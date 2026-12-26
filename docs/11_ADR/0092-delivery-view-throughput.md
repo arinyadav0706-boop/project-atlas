@@ -1,7 +1,8 @@
 # ADR-0092: The Delivery page — throughput, cycle time on the resolution date, and a cross-team status rollup for everyone
 
-**Status:** Accepted (2026-12-27), except §6 (dashboard widgets), which is
-**Proposed** until the schema change it needs is approved.
+**Status:** Accepted (2026-12-27). §6 (dashboard widgets) was Proposed until
+Arin approved its schema change the same day; it is built and recorded in
+ADR-0097.
 **Date:** 2026-12-27
 **Deciders:** Founders (Arin, 2026-12-27: the delivery view is for everyone,
 over all active projects; cycle time to the issue's last Done, counting only
@@ -123,7 +124,11 @@ sub-team indented under its parent. A parent's subtree total, and a team
 filter that includes sub-teams, need an issue-filter extension (RP-23). Every
 live team gets a row, idle ones included: an idle team is an answer.
 
-### 6. Dashboard widgets (DSH-2) — Proposed, needs a schema change
+### 6. Dashboard widgets (DSH-2) — Accepted, built in ADR-0097
+
+*Update 2026-12-27: Arin approved the enum change; ADR-0097 records how the
+three types were built (options sent as `options`, stored in `filter`, data
+from `DeliveryService`). The text below is the original proposal.*
 
 The plan was three widget types — throughput trend, cycle-time trend, status
 rollup by team or project — following §3's scope rather than the dashboard's
