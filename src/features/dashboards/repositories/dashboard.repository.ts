@@ -7,7 +7,7 @@ import {
 } from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
-import type { BreakdownByDto } from "@/features/dashboards/types/dashboard.types";
+import type { BreakdownByDto, DeliveryWidgetOptionsDto } from "@/features/dashboards/types/dashboard.types";
 
 // Dashboards (ADR-0044). Prisma lives only in `*.repository.ts`
 // (Feature Architecture §4).
@@ -124,7 +124,8 @@ export const DashboardRepository = {
       title: string;
       type: string;
       width: string;
-      filter: IssueFilter;
+      /** An issue card's filter, or a delivery card's options (ADR-0097). */
+      filter: IssueFilter | Omit<DeliveryWidgetOptionsDto, "groupBy"> | DeliveryWidgetOptionsDto;
       savedViewId: string | null;
       breakdownBy: string | null;
       sort: IssueSortDto | null;

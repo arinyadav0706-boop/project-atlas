@@ -65,12 +65,12 @@ test("a finished issue shows on Delivery and opens its list", async ({ page }) =
   // The rollup's project row: one open To do, one done.
   const rollup = page.getByRole("region", { name: "Status rollup" });
   const row = rollup.getByRole("row", { name: new RegExp(key) });
-  await expect(row.getByRole("link", { name: "1" }).first()).toHaveAttribute("href", `/projects/${projectId}/issues?status=TODO`);
+  await expect(row.getByRole("link", { name: "1", exact: true }).first()).toHaveAttribute("href", `/projects/${projectId}/issues?status=TODO`);
 
   // The week table carries the same link for the keyboard.
   await page.getByRole("button", { name: "Show the weeks as a table" }).click();
   const thisWeek = page.getByRole("table", { name: "Throughput and cycle time per week" }).getByRole("row").nth(1);
-  await expect(thisWeek.getByRole("link", { name: "1" })).toHaveAttribute(
+  await expect(thisWeek.getByRole("link", { name: "1", exact: true })).toHaveAttribute(
     "href",
     `/projects/${projectId}/issues?completedFrom=${utcMonday()}&completedTo=${to}&group=none`,
   );

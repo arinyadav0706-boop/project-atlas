@@ -1,11 +1,34 @@
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import type { CrossProjectIssueDto } from "@/features/saved-views/types/saved-view.types";
+import type { DeliveryRange, WeekDelivery } from "@/features/reports/lib/delivery";
+import type {
+  DeliveryDto,
+  DeliveryProjectRowDto,
+  DeliveryTeamRowDto,
+} from "@/features/reports/types/delivery.types";
 
 // DTOs for dashboards (ADR-0044, docs/02_Modules/25_dashboards.md).
 
 export type DashboardVisibilityDto = "PRIVATE" | "SHARED";
-export type WidgetTypeDto = "STAT" | "BREAKDOWN" | "LIST";
+/** Cards over the issue query, scoped to the viewer's projects (BR-3). */
+export type IssueWidgetTypeDto = "STAT" | "BREAKDOWN" | "LIST";
+/** Cards over the Delivery report, every active project (BR-15, ADR-0097). */
+export type DeliveryWidgetTypeDto = "THROUGHPUT" | "CYCLE_TIME" | "DELIVERY_ROLLUP";
+export type WidgetTypeDto = IssueWidgetTypeDto | DeliveryWidgetTypeDto;
+export type DeliveryGroupByDto = "PROJECT" | "TEAM";
+
+/**
+ * A delivery card's options, stored in the widget's `filter` JSON (ADR-0097).
+ * The Delivery page's own filters, so a card is that page in one shape.
+ * `groupBy` is the rollup's only; null on the two trends.
+ */
+export interface DeliveryWidgetOptionsDto {
+  weeks: DeliveryRange;
+  projectId: string | null;
+  teamId: string | null;
+  groupBy: DeliveryGroupByDto | null;
+}
 export type WidgetWidthDto = "SMALL" | "MEDIUM" | "LARGE";
 export type BreakdownByDto = "STATUS" | "PRIORITY" | "TYPE" | "ASSIGNEE";
 
@@ -23,7 +46,11 @@ export interface DashboardWidgetDto {
   /** A LIST card's own order (BR-13); null is "recently updated". Always null
    *  on a saved-view card, which follows the view's sort. */
   sort: IssueSortDto | null;
-  /** The stored filter failed validation and was replaced (BR-12). */
+  /** A delivery card's options (BR-15); null on the issue cards, whose
+   *  `filter` is always `{}` for a delivery card. */
+  options: DeliveryWidgetOptionsDto | null;
+  /** The stored filter (or delivery options) failed validation and was
+   *  replaced (BR-12). */
   filterCorrupt: boolean;
 }
 
@@ -89,4 +116,41 @@ export type WidgetDataDto =
       projectsInScope: number;
       filter: IssueFilter;
     }
+  | DeliveryWidgetDataDto
   | { widgetId: string; kind: "unavailable"; reason: string };
+
+/**
+ * What every delivery card carries: the Delivery report's own range and
+ * filters, so the card links exactly as the page does
+ * (`deliveryIssuesHref(filters, …)`, every active project, ADR-0098) and says
+ * what it counted.
+ */
+interface DeliveryWidgetBase {
+  widgetId: string;
+  range: DeliveryDto["range"];
+  filters: DeliveryDto["filters"];
+  /** The filters as names, for the footer: the project's key and name, the team's name. */
+  scope: { project: { key: string; name: string } | null; team: string | null };
+  /** Active projects counted: 1 with a project filter, else every active one. */
+  projectsCounted: number;
+}
+
+/**
+ * A delivery card's data: the Delivery report's own figures for the card's
+ * options, unchanged (BR-15). `weeks` is the report's `weeks` array.
+ */
+export type DeliveryWidgetDataDto =
+  | (DeliveryWidgetBase & { kind: "throughput"; weeks: WeekDelivery[]; throughput: DeliveryDto["throughput"] })
+  | (DeliveryWidgetBase & { kind: "cycleTime"; weeks: WeekDelivery[]; cycleTime: DeliveryDto["cycleTime"] })
+  | (DeliveryWidgetBase & {
+      kind: "rollup";
+      groupBy: "PROJECT";
+      rows: DeliveryProjectRowDto[];
+      totals: DeliveryDto["totals"];
+    })
+  | (DeliveryWidgetBase & {
+      kind: "rollup";
+      groupBy: "TEAM";
+      rows: DeliveryTeamRowDto[];
+      totals: DeliveryDto["totals"];
+    });

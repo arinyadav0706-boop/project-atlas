@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ForbiddenError, NotFoundError } from "@/shared/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { DashboardService } from "@/features/dashboards/services/dashboard.service";
 import { DashboardRepository } from "@/features/dashboards/repositories/dashboard.repository";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
+import { DeliveryService } from "@/features/reports/services/delivery.service";
+import type { DeliveryDto } from "@/features/reports/types/delivery.types";
 import type { Actor } from "@/shared/types/actor";
 
 // The service adds the organization's today to every filter it reads with (ADR-0095).
@@ -34,12 +36,16 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", () => ({
     allProjectIds: vi.fn(),
   },
 }));
+vi.mock("@/features/reports/services/delivery.service", () => ({
+  DeliveryService: { get: vi.fn(), choices: vi.fn() },
+}));
 vi.mock("@/features/custom-fields/services/custom-field.service", () => ({
   CustomFieldService: { resolvePredicates: async () => [] },
 }));
 
 const repo = vi.mocked(DashboardRepository);
 const views = vi.mocked(SavedViewRepository);
+const delivery = vi.mocked(DeliveryService);
 
 const member = { userId: "u1", organizationId: "org-1", orgRole: "MEMBER" } as Actor;
 const admin = { userId: "u-admin", organizationId: "org-1", orgRole: "ADMIN" } as Actor;
@@ -339,5 +345,150 @@ describe("assignee slices", () => {
         { label: "Unassigned", count: 2, avatarUrl: null },
       ],
     });
+  });
+});
+
+// BR-15 / ADR-0097 — delivery cards are the Delivery report for their options.
+describe("delivery cards", () => {
+  const zero = { TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, open: 0, done: 0 };
+  function report(over: Partial<DeliveryDto> = {}): DeliveryDto {
+    return {
+      generatedAt: "2026-12-27T00:00:00.000Z",
+      range: { weeks: 12, from: "2026-10-06", to: "2026-12-28" },
+      filters: { projectId: null, teamId: null },
+      projects: [{ id: "p9", key: "NINE", name: "Not mine" }],
+      teams: [{ id: "t1", name: "Mobile", parentTeamId: null }],
+      weeks: [],
+      throughput: { total: 5, averagePerWeek: 0.5 },
+      cycleTime: { sampleSize: 0, meanDays: null, medianDays: null, p85Days: null, doneCount: 0 },
+      byProject: [],
+      byTeam: [],
+      totals: zero,
+      ...over,
+    };
+  }
+
+  it("reads its options from the filter column and asks DeliveryService, not the member scope", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [widget({ id: "t", type: "THROUGHPUT", filter: { weeks: 12, projectId: null, teamId: null } })],
+      }) as never,
+    );
+    delivery.get.mockResolvedValue(report());
+    const [data] = await DashboardService.data(member, "d1");
+    expect(delivery.get).toHaveBeenCalledWith(member, { weeks: 12 }, expect.any(Date));
+    expect(data).toMatchObject({ kind: "throughput", throughput: { total: 5 } });
+    // Every active project, so no membership read and no issue query.
+    expect(views.memberProjectIds).not.toHaveBeenCalled();
+    expect(repo.countIssues).not.toHaveBeenCalled();
+  });
+
+  it("asks once for cards with the same question, at one instant", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [
+          widget({ id: "a", type: "THROUGHPUT", filter: { weeks: 4, projectId: null, teamId: null } }),
+          widget({ id: "b", type: "CYCLE_TIME", filter: { weeks: 4, projectId: null, teamId: null } }),
+          widget({ id: "c", type: "DELIVERY_ROLLUP", filter: { weeks: 4, projectId: null, teamId: null, groupBy: "TEAM" } }),
+          widget({ id: "d", type: "THROUGHPUT", filter: { weeks: 26, projectId: null, teamId: null } }),
+        ],
+      }) as never,
+    );
+    delivery.get.mockResolvedValue(report());
+    const data = await DashboardService.data(member, "d1");
+    expect(data.map((d) => d.kind)).toEqual(["throughput", "cycleTime", "rollup", "throughput"]);
+    expect(delivery.get).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a corrupt stored option set on the defaults, with the warning", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({ widgets: [widget({ type: "CYCLE_TIME", filter: { type: "BUG" } })] }) as never,
+    );
+    const dto = await DashboardService.get(member, "d1");
+    expect(dto.widgets[0]).toMatchObject({
+      filter: {},
+      options: { weeks: 12, projectId: null, teamId: null, groupBy: null },
+      filterCorrupt: true,
+    });
+  });
+
+  it("stores the options in the filter column and nothing of an issue card", async () => {
+    delivery.choices.mockResolvedValue({ projects: [{ id: "p9", key: "NINE", name: "Not mine" }], teams: [] });
+    await DashboardService.setWidgets(member, "d1", {
+      widgets: [
+        {
+          title: "Rollup",
+          type: "DELIVERY_ROLLUP",
+          width: "LARGE",
+          options: { weeks: 26, projectId: "p9", teamId: null, groupBy: "PROJECT" },
+        },
+      ],
+    });
+    expect(repo.setWidgets.mock.calls[0]![1]).toEqual([
+      {
+        id: undefined,
+        title: "Rollup",
+        type: "DELIVERY_ROLLUP",
+        width: "LARGE",
+        filter: { weeks: 26, projectId: "p9", teamId: null, groupBy: "PROJECT" },
+        savedViewId: null,
+        breakdownBy: null,
+        sort: null,
+      },
+    ]);
+  });
+
+  it("refuses a project that isn't active in the organization, or an unknown team (422)", async () => {
+    delivery.choices.mockResolvedValue({ projects: [{ id: "p9", key: "NINE", name: "Not mine" }], teams: [] });
+    const save = (options: { weeks: 12; projectId: string | null; teamId: string | null }) =>
+      DashboardService.setWidgets(member, "d1", { widgets: [{ title: "T", type: "THROUGHPUT", width: "SMALL", options }] });
+    await expect(save({ weeks: 12, projectId: "elsewhere", teamId: null })).rejects.toBeInstanceOf(ValidationError);
+    await expect(save({ weeks: 12, projectId: null, teamId: "t-gone" })).rejects.toBeInstanceOf(ValidationError);
+    expect(repo.setWidgets).not.toHaveBeenCalled();
+  });
+
+  it("doesn't block a save over a card whose project was archived since", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [widget({ id: "w-old", type: "THROUGHPUT", filter: { weeks: 12, projectId: "p-archived", teamId: null } })],
+      }) as never,
+    );
+    delivery.choices.mockResolvedValue({ projects: [], teams: [] });
+    await DashboardService.setWidgets(member, "d1", {
+      widgets: [
+        { id: "w-old", title: "Renamed", type: "THROUGHPUT", width: "SMALL", options: { weeks: 12, projectId: "p-archived", teamId: null } },
+        { title: "New", type: "STAT", width: "SMALL", filter: {} },
+      ],
+    });
+    expect(repo.setWidgets).toHaveBeenCalled();
+    // Pointing a card at it anew is still refused.
+    await expect(
+      DashboardService.setWidgets(member, "d1", {
+        widgets: [{ title: "Fresh", type: "THROUGHPUT", width: "SMALL", options: { weeks: 12, projectId: "p-archived", teamId: null } }],
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("skips the lookup when no card narrows", async () => {
+    await DashboardService.setWidgets(member, "d1", {
+      widgets: [{ title: "T", type: "THROUGHPUT", width: "SMALL", options: { weeks: 12, projectId: null, teamId: null } }],
+    });
+    expect(delivery.choices).not.toHaveBeenCalled();
+  });
+
+  it("lets a viewer of a shared dashboard read the cards, and no one else's private one", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        visibility: "SHARED",
+        ownerId: "someone",
+        widgets: [widget({ type: "THROUGHPUT", filter: { weeks: 12, projectId: null, teamId: null } })],
+      }) as never,
+    );
+    delivery.get.mockResolvedValue(report());
+    await expect(DashboardService.data(member, "d1")).resolves.toHaveLength(1);
+    repo.findById.mockResolvedValue(
+      dashboard({ ownerId: "someone", widgets: [widget({ type: "THROUGHPUT", filter: { weeks: 12 } })] }) as never,
+    );
+    await expect(DashboardService.data(member, "d1")).rejects.toBeInstanceOf(NotFoundError);
   });
 });

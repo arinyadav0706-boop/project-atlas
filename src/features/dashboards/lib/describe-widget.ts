@@ -1,7 +1,11 @@
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
-import type { BreakdownByDto, WidgetTypeDto } from "@/features/dashboards/types/dashboard.types";
+import type {
+  BreakdownByDto,
+  DeliveryWidgetDataDto,
+  WidgetTypeDto,
+} from "@/features/dashboards/types/dashboard.types";
 
 // What a card counts, in words (25_dashboards §5 Footer). A number with no
 // definition beside it is what makes a dashboard untrustworthy, so every card
@@ -98,6 +102,23 @@ export function describeWidget(input: {
   if (input.type === "BREAKDOWN" && input.breakdownBy) parts.push(BY[input.breakdownBy]);
   if (input.type === "LIST") parts.push(SORT_PHRASE[input.sort ?? "UPDATED_DESC"]);
   parts.push(plural(input.projectsInScope, "project"));
+  return parts.join(" · ");
+}
+
+/**
+ * A delivery card's footer (BR-15): what it draws, over which weeks, and that
+ * it counts every active project — so two viewers of a shared dashboard know
+ * these numbers are the same for both of them, unlike the issue cards beside.
+ */
+export function describeDeliveryWidget(data: DeliveryWidgetDataDto): string {
+  const parts: string[] = [];
+  if (data.kind === "throughput") parts.push("finished per week");
+  else if (data.kind === "cycleTime") parts.push("median and 85th percentile by week finished");
+  else parts.push("open by status · done in range", data.groupBy === "TEAM" ? "by team" : "by project");
+  parts.push(`last ${data.range.weeks} weeks`);
+  if (data.scope.project) parts.push(data.scope.project.key);
+  else parts.push(`all ${plural(data.projectsCounted, "active project")}`);
+  if (data.scope.team) parts.push(`team ${data.scope.team}`);
   return parts.join(" · ");
 }
 
