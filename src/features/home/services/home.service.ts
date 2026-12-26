@@ -93,7 +93,7 @@ const NO_STATS: HomeProjectStatsDto = {
   memberCount: 0,
 };
 
-const NO_SUMMARY: HomeSummaryDto = {
+const NO_SUMMARY: Omit<HomeSummaryDto, "completedFrom" | "completedTo"> = {
   open: 0,
   projects: 0,
   due: 0,
@@ -429,23 +429,24 @@ export const HomeService = {
     period: HomePeriod = "week",
     sprint: HomeSprintRef | null = null,
   ): Promise<HomeSummaryDto> {
-    if (projectIds.length === 0) return NO_SUMMARY;
     const now = new Date();
     const w = periodWindows(period, now, sprint);
-    const [counts, events] = await Promise.all([
+    // The days Completed covers, returned so the card links to exactly them.
+    const days = { from: toDayString(w.completedFrom), to: toDayString(now) };
+    if (projectIds.length === 0) return { ...NO_SUMMARY, completedFrom: days.from, completedTo: days.to };
+    const [counts, completed] = await Promise.all([
       HomeRepository.summaryCounts(projectIds, actor.userId, w.dueFrom, w.dueBefore, startOfDay(now)),
-      HomeRepository.completions(projectIds, actor.userId, w.previousFrom),
+      HomeRepository.completed(projectIds, actor.userId, days, { from: w.previousFrom, to: w.previousTo }),
     ]);
-    // Distinct issues: a reopened-and-redone issue is one completion per window.
-    const distinct = (keep: (at: Date) => boolean) =>
-      new Set(events.filter((e) => keep(e.at)).map((e) => e.issueId)).size;
+    // One resolution date per issue, so a reopened-and-redone issue counts
+    // once, on its latest finish (12_Metrics §11).
     return {
       ...counts,
-      completed: distinct((at) => at >= w.completedFrom && at <= now),
-      completedBefore: distinct((at) => at >= w.previousFrom && at < w.previousTo),
-      completedByDay: w.days.map((day) =>
-        distinct((at) => at >= w.completedFrom && toDayString(at) === day),
-      ),
+      completed: completed.count,
+      completedBefore: completed.before,
+      completedFrom: days.from,
+      completedTo: days.to,
+      completedByDay: w.days.map((day) => completed.at.filter((at) => toDayString(at) === day).length),
     };
   },
 

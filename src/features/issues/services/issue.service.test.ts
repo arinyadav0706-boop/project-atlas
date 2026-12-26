@@ -605,6 +605,8 @@ describe("transition", () => {
       "issue-1",
       0,
       { id: "st-ip", category: "IN_PROGRESS" },
+      // The category read, which decides resolvedAt (04_issues BR-16).
+      "TODO",
       "user-1",
     );
     // The audit line names the STATUS, because "IN_REVIEW -> IN_REVIEW" tells a
@@ -729,7 +731,7 @@ describe("reorder (Board/Backlog, ADR-0009)", () => {
 
     const [, , data] = repo.reorderWithVersion.mock.calls[0]!;
     // Both halves together (30_workflow BR-2).
-    expect(data.status).toEqual({ id: "st-ip", category: "IN_PROGRESS" });
+    expect(data.status).toEqual({ id: "st-ip", category: "IN_PROGRESS", from: "TODO" });
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "ISSUE_STATUS_CHANGED",

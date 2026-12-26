@@ -834,6 +834,8 @@ paths:
         - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] } }
         - { in: query, name: dueFrom, schema: { type: string, format: date } }
         - { in: query, name: dueTo, schema: { type: string, format: date } }
+        - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day `resolvedAt` may fall on, UTC, inclusive (04_issues BR-17, ADR-0088). Implies Done." }
+        - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day `resolvedAt` may fall on, UTC, inclusive." }
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
@@ -2677,6 +2679,8 @@ paths:
         - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
+        - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day the issue was resolved on (`resolvedAt`, UTC), inclusive (04_issues BR-17, ADR-0088). A resolution date implies Done, so no status is needed. Home's Completed card links here." }
+        - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day the issue was resolved on (`resolvedAt`, UTC), inclusive." }
         - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
         - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] } }
         - { in: query, name: blocked, schema: { type: boolean }, description: "Has at least one OPEN blocker (ADR-0046 §7) — the query behind \"what is my team waiting on\". Not \"has any blocker\": an issue blocked by finished work is not blocked." }
@@ -6236,8 +6240,10 @@ components:
         inProgress: { type: integer }
         inReview: { type: integer }
         blocked: { type: integer, description: Open, with an open BLOCKS link pointing at it. }
-        completed: { type: integer, description: Entered a DONE-category status within the period's window (audit log). }
+        completed: { type: integer, description: "Resolved (`Issue.resolvedAt`) on one of the window's UTC days: currently Done, once, on its latest finish (12_Metrics §11, ADR-0088)." }
         completedBefore: { type: integer, description: The same count over the window before. }
+        completedFrom: { type: string, format: date, description: "First UTC day `completed` covers; the card links to the issue list with `completedFrom`/`completedTo` set to these." }
+        completedTo: { type: string, format: date, description: "Last UTC day `completed` covers (today)." }
         completedByDay:
           type: array
           description: Completions per day across the window, oldest first (the sparkline).

@@ -45,6 +45,7 @@ export function issueFilterWhere(
     // Clauses of their own as well: each can hold an OR, and an object has room
     // for one.
     ...dueWhere(filter, now),
+    ...completedWhere(filter),
     ...searchWhere(filter.search),
   ];
   return {
@@ -146,6 +147,24 @@ function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
         ...(filter.dueFrom ? { gte: startOfDay(filter.dueFrom) } : {}),
         // Up to the next midnight, so a due date saved with a time still counts.
         ...(filter.dueTo ? { lt: addDays(startOfDay(filter.dueTo), 1) } : {}),
+      },
+    },
+  ];
+}
+
+/**
+ * 04_issues BR-17: resolved on these UTC days. The same day arithmetic as
+ * Home's Completed count, which is what lets its card link here and agree.
+ */
+export function completedWhere(filter: Pick<IssueFilter, "completedFrom" | "completedTo">): Prisma.IssueWhereInput[] {
+  if (!filter.completedFrom && !filter.completedTo) return [];
+  return [
+    {
+      resolvedAt: {
+        // A bound alone still means "resolved", never "or not resolved".
+        not: null,
+        ...(filter.completedFrom ? { gte: startOfDay(filter.completedFrom) } : {}),
+        ...(filter.completedTo ? { lt: addDays(startOfDay(filter.completedTo), 1) } : {}),
       },
     },
   ];

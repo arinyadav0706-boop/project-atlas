@@ -132,9 +132,9 @@ function dayText(value: string): string {
   return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-function rangeText(from?: string, to?: string): string {
-  if (from && to) return `Due ${dayText(from)} to ${dayText(to)}`;
-  return from ? `Due from ${dayText(from)}` : `Due until ${dayText(to!)}`;
+function rangeText(from?: string, to?: string, word = "Due"): string {
+  if (from && to) return `${word} ${dayText(from)} to ${dayText(to)}`;
+  return from ? `${word} from ${dayText(from)}` : `${word} until ${dayText(to!)}`;
 }
 
 /** One removable chip per filter in force, outside the three pills. */
@@ -186,6 +186,14 @@ export function filterChips(
   if (filter.due) chips.push({ id: "due", label: DUE_TEXT[filter.due], clear: (f) => without(f, "due", "dueFrom", "dueTo") });
   else if (filter.dueFrom || filter.dueTo) {
     chips.push({ id: "due", label: rangeText(filter.dueFrom, filter.dueTo), clear: (f) => without(f, "dueFrom", "dueTo") });
+  }
+  // 04_issues BR-17: Home's Completed card lands here.
+  if (filter.completedFrom || filter.completedTo) {
+    chips.push({
+      id: "completed",
+      label: rangeText(filter.completedFrom, filter.completedTo, "Completed"),
+      clear: (f) => without(f, "completedFrom", "completedTo"),
+    });
   }
   if (filter.blocked !== undefined) chips.push({ id: "blocked", label: filter.blocked ? "Blocked" : "Not blocked", clear: (f) => without(f, "blocked") });
   if (filter.hasEstimate !== undefined) {

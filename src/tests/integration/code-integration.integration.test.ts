@@ -288,6 +288,8 @@ describe("the transition on merge (AC-6, AC-7)", () => {
     const after = await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } });
     expect(after.statusId).toBe(s.byCategory.DONE!.id);
     expect(after.status).toBe("DONE");
+    // The merge finished the work (04_issues BR-16).
+    expect(after.resolvedAt).toBeInstanceOf(Date);
   });
 
   it("does not move it while the merge request is merely open", async () => {

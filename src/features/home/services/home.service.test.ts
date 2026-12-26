@@ -7,7 +7,7 @@ vi.mock("@/features/home/repositories/home.repository", () => ({
     myWork: vi.fn(),
     workTabCounts: vi.fn(),
     summaryCounts: vi.fn(),
-    completions: vi.fn(),
+    completed: vi.fn(),
     mySprintCandidates: vi.fn(),
     statusMix: vi.fn(),
     myReported: vi.fn(),
@@ -145,27 +145,33 @@ describe("myWork", () => {
 describe("summary (BR-10, BR-18)", () => {
   const COUNTS = { open: 3, projects: 2, due: 1, overdue: 0, inProgress: 1, inReview: 1, blocked: 0 };
 
-  it("counts distinct completions in the window and the one before, and per day", async () => {
+  it("reads the resolution-date counts for the window's days and the window before", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-16T10:00:00Z")); // a Wednesday
     try {
       home.summaryCounts.mockResolvedValue(COUNTS);
-      home.completions.mockResolvedValue([
-        { issueId: "a", at: new Date("2026-12-14T09:00:00Z") },
-        // Reopened and done again the same week: still one completion.
-        { issueId: "a", at: new Date("2026-12-16T08:00:00Z") },
-        { issueId: "b", at: new Date("2026-12-16T09:00:00Z") },
-        // Last week, before the same weekday and time: the comparison.
-        { issueId: "c", at: new Date("2026-12-08T09:00:00Z") },
-        // Last week but after that moment: in neither window.
-        { issueId: "d", at: new Date("2026-12-11T09:00:00Z") },
-      ]);
+      home.completed.mockResolvedValue({
+        count: 3,
+        before: 1,
+        at: [new Date("2026-12-14T09:00:00Z"), new Date("2026-12-16T08:00:00Z"), new Date("2026-12-16T09:00:00Z")],
+      });
       const s = await HomeService.summary(actor, IDS, "week");
-      expect(s).toEqual({ ...COUNTS, completed: 2, completedBefore: 1, completedByDay: [1, 0, 2] });
-      // Due is Monday to the end of Sunday, overdue apart; history is read from last Monday.
+      expect(s).toEqual({
+        ...COUNTS,
+        completed: 3,
+        completedBefore: 1,
+        completedFrom: "2026-12-14",
+        completedTo: "2026-12-16",
+        completedByDay: [1, 0, 2],
+      });
+      // Due is Monday to the end of Sunday, overdue apart.
       expect((home.summaryCounts.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-14T00:00:00.000Z");
       expect((home.summaryCounts.mock.calls[0]![3] as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z");
-      expect((home.completions.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-07T00:00:00.000Z");
+      // Completed: this week's days, against last week to the same weekday and time.
+      const [, , days, previous] = home.completed.mock.calls[0]! as [unknown, unknown, unknown, { from: Date; to: Date }];
+      expect(days).toEqual({ from: "2026-12-14", to: "2026-12-16" });
+      expect(previous.from.toISOString()).toBe("2026-12-07T00:00:00.000Z");
+      expect(previous.to.toISOString()).toBe("2026-12-09T10:00:00.000Z");
     } finally {
       vi.useRealTimers();
     }
@@ -175,7 +181,9 @@ describe("summary (BR-10, BR-18)", () => {
     const s = await HomeService.summary(actor, []);
     expect(s.open + s.due + s.completed).toBe(0);
     expect(home.summaryCounts).not.toHaveBeenCalled();
-    expect(home.completions).not.toHaveBeenCalled();
+    expect(home.completed).not.toHaveBeenCalled();
+    // The card still links to the days it would have counted.
+    expect(s.completedFrom <= s.completedTo).toBe(true);
   });
 });
 

@@ -293,6 +293,8 @@ async function seedDemoIssues(
         // Denormalised category, written in the same statement as `statusId` —
         // the invariant module 30 pins.
         status: status.category,
+        // Set exactly when Done (04_issues BR-16).
+        resolvedAt: status.category === "DONE" ? new Date(now) : null,
         priority: seed.priority,
         assigneeId: seed.assignee ? (usersByEmail.get(seed.assignee) ?? null) : null,
         reporterId: adminId,

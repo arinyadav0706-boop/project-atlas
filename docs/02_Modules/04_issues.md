@@ -78,7 +78,7 @@ and Sprint are all views over `Issue`.
     push open work off the screen;
   - "View all" narrows the page to that status.
   Filters (type, status, assignee, priority, labels, epic, sprint, blocked,
-  due, search) and the sort (Rank by default, or updated, created, due,
+  due, completed (BR-17), search) and the sort (Rank by default, or updated, created, due,
   priority, key) live in the URL, so a filtered list can be shared and Back
   restores it. A column header row (Type · Key · Title · Status · Priority ·
   Assignee · Due) sits above the groups; no story-points column. Rows can be
@@ -189,10 +189,32 @@ and Sprint are all views over `Issue`.
 - BR-15a (the Comments tab's count, interaction audit I-4): every comment a
   reader can see, replies included; a reply under a deleted comment is not
   shown and not counted. The "N comments" heading still counts threads.
+- BR-16 (resolution date, ADR-0088): `Issue.resolvedAt` records when the
+  work was finished, like Jira's Resolution date.
+  - Entering a `DONE`-category status from any other category sets it to now;
+    an issue created straight into a Done default status gets its creation
+    time.
+  - Moving between two Done statuses (Done → Shipped) keeps it: the work was
+    already finished.
+  - Leaving Done clears it. Reopened and finished again, it carries the
+    latest finish.
+  - It is written in the same statement as the status by every writer: the
+    status menu, a board drag, bulk edit, an automation, a merge transition,
+    a status category change and a status delete (30_workflow BR-2a), all
+    through one rule (`features/issues/lib/resolution.ts`).
+  - It is non-null exactly when the status category is `DONE`.
+- BR-17 (completed between days, audit H-14): the issue filter takes
+  `completedFrom` and `completedTo`, UTC days, both included, on
+  `resolvedAt`, the same convention as `dueFrom`/`dueTo`. A resolution date
+  implies Done, so no status is needed with it. Home's Completed card links
+  here (02_home BR-10). The workspace list shows it as a "Completed …" chip,
+  and More filters sets it as a range.
 
 ## Database
 
 `Issue`, `Label`, `IssueLabel` — `docs/03_Database/01_Database_Design.md §2.7-2.9`.
+`Issue.resolvedAt DateTime?` with index `(projectId, resolvedAt)` (BR-16,
+BR-17; migration `20261227120000_issue_resolved_at`, ADR-0088).
 
 ## API
 
@@ -312,6 +334,13 @@ all development", is its own page (34_code_integration BR-16).
   "View all 9 subtasks".
 - Given an issue open in the drawer, when the browser's back is pressed, then
   the drawer closes and the board is where it was.
+- Given an issue moved into Done on Monday, when it is dragged from Done to
+  Shipped (also Done) on Wednesday, then its `resolvedAt` is still Monday;
+  when it is reopened, `resolvedAt` is empty; when it is finished again,
+  `resolvedAt` is that moment (BR-16).
+- Given `completedFrom=2026-12-21&completedTo=2026-12-27`, then the list holds
+  exactly the issues whose `resolvedAt` falls on those days, and no open issue
+  (BR-17).
 
 ## Validation
 

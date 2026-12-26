@@ -52,6 +52,10 @@ describe("periodWindows (02_home BR-18)", () => {
     expect(w.days.at(-1)).toBe("2026-12-16");
     expect(iso(w.dueFrom)).toBe("2026-12-16T00:00:00.000Z");
     expect(iso(w.dueBefore)).toBe("2027-01-16T00:00:00.000Z");
+    // Whole days, the sparkline's first day, so the Issues list can name them.
+    expect(iso(w.completedFrom)).toBe("2026-11-17T00:00:00.000Z");
+    expect(w.days[0]).toBe("2026-11-17");
     expect(w.previousTo).toEqual(w.completedFrom);
+    expect(iso(w.previousFrom)).toBe("2026-10-18T00:00:00.000Z");
   });
 });

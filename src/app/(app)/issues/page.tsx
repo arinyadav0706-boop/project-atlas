@@ -79,7 +79,7 @@ export default async function IssuesPage({
 const FILTER_OR_SORT = [
   "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
   "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "teamId", "due", "dueFrom",
-  "dueTo", "parentId", "type", "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
+  "dueTo", "completedFrom", "completedTo", "parentId", "type", "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
 ];
 
 /** All issues and each view the panel shows; a broken view is not counted (BR-16). */

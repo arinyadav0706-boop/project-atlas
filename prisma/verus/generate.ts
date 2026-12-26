@@ -753,6 +753,21 @@ export function generateVerus(): VerusDataset {
     });
   }
 
+  // ---- Resolution dates (04_issues BR-16): the synthesised finish, else the
+  // creation time — the same fallback as migration 20261227120000. ----
+  const finishedAt = new Map<string, Date>();
+  for (const a of auditLogs) {
+    if (a.action === "ISSUE_STATUS_CHANGED" && a.createdAt instanceof Date) {
+      const after = a.afterData as { category?: string } | undefined;
+      if (after?.category === "DONE") finishedAt.set(a.entityId, a.createdAt);
+    }
+  }
+  for (const issue of allIssues) {
+    if (issue.status !== "DONE") continue;
+    const created = issue.createdAt instanceof Date ? issue.createdAt : NOW;
+    issue.resolvedAt = finishedAt.get(issue.id!) ?? created;
+  }
+
   const epics = allIssues.filter((i) => i.type === "EPIC");
   const issues = allIssues.filter((i) => i.type !== "EPIC");
 
