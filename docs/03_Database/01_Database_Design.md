@@ -186,7 +186,7 @@ several components (Jira parity, ADR-0018).
 |---|---|---|
 | id | String (PK) | |
 | userId | String (FK → User) | recipient |
-| type | Enum `NotificationType` | `ASSIGNED` \| `MENTIONED` \| `STATUS_CHANGED` \| `COMMENT_ADDED` |
+| type | Enum `NotificationType` | `ASSIGNED` \| `MENTIONED` \| `STATUS_CHANGED` \| `COMMENT_ADDED` \| `UNBLOCKED` \| `AUTOMATION`, plus the timesheet values in §2.30 |
 | entityType | Enum `NotificationEntityType` | `ISSUE` \| `COMMENT` \| `SPRINT` |
 | entityId | String | id of the referenced entity (not a typed FK — polymorphic by design) |
 | message | String | precomputed display text (avoids re-joining source data just to render the notification list) |
@@ -195,6 +195,7 @@ several components (Jira parity, ADR-0018).
 | createdBy | String? (FK → User) | the actor whose action triggered this notification (may be null for system-generated notifications) |
 | issueId | String? (FK → Issue) | the issue it is about, filled at creation (ADR-0076); null for timesheets. Backfilled from `entityId` for `ISSUE` rows |
 | projectId | String? (FK → Project) | that issue's project, filled at creation (ADR-0076); serves the Inbox project filter. Index `[userId, projectId, createdAt, id]` |
+| commentId | String? (FK → Comment, ON DELETE SET NULL) | the comment that caused a `MENTIONED` or `COMMENT_ADDED` row, so its link is the comment permalink (ADR-0086, 10 BR-8). Null for other types; not backfilled (older rows link to the issue). No index: never queried by comment |
 | createdAt | DateTime | (no `updatedBy`/`deletedAt` — a notification's only mutation is `isRead`, handled via `updatedAt`) |
 | updatedAt | DateTime | |
 
@@ -599,7 +600,8 @@ is strict (Zod). Not mirrored to `audit_logs`: a personal display preference.
 (NONE · BILLABLE · ALL), `AvailabilitySource`, `LeaveStatus` — values above.
 `FavoriteEntityType` + `ACTIVITY`. `NotificationType` + `TIMESHEET_SUBMITTED`,
 `TIMESHEET_RETURNED`, `TIMESHEET_APPROVED`, `TIMESHEET_UNLOCKED`,
-`WORKLOG_REMOVED` (a LEAD removed your time, ADR-0059 Q8).
+`WORKLOG_REMOVED` (a LEAD removed your time, ADR-0059 Q8), `TIMESHEET_RECALLED`
+(the owner recalled a week you were asked to approve, ADR-0086).
 `NotificationEntityType` + `TIMESHEET`.
 
 ## 3. Enums Reference

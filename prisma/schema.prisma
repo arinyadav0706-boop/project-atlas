@@ -132,6 +132,8 @@ enum NotificationType {
   TIMESHEET_UNLOCKED
   /// A project LEAD removed your time from a DRAFT week (ADR-0059 Q8).
   WORKLOG_REMOVED
+  /// The owner recalled a week you were asked to approve (ADR-0086, 37 BR-25a).
+  TIMESHEET_RECALLED
 }
 
 enum NotificationEntityType {
@@ -1365,8 +1367,9 @@ model Comment {
   updatedBy String?
   deletedAt DateTime?
 
-  mentions    CommentMention[]
-  attachments Attachment[]
+  mentions      CommentMention[]
+  attachments   Attachment[]
+  notifications Notification[]
 
   // Ordered, keyset-paginated list per issue.
   @@index([issueId, createdAt])
@@ -1446,6 +1449,11 @@ model Notification {
   issue      Issue?                 @relation(fields: [issueId], references: [id])
   projectId  String?
   project    Project?               @relation(fields: [projectId], references: [id])
+  // The comment that caused a MENTIONED or COMMENT_ADDED row, so the row opens
+  // the comment rather than the top of the issue (ADR-0086). Null for every
+  // other type and for rows written before it.
+  commentId  String?
+  comment    Comment?               @relation(fields: [commentId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -25,6 +25,8 @@ export const NOTIFICATION_TYPES = [
   "TIMESHEET_UNLOCKED",
   /** A project LEAD removed your time from a DRAFT week (ADR-0059 Q8). */
   "WORKLOG_REMOVED",
+  /** The owner recalled a week you were asked to approve (ADR-0086). */
+  "TIMESHEET_RECALLED",
 ] as const;
 
 export type NotificationTypeDto = (typeof NOTIFICATION_TYPES)[number];
@@ -39,8 +41,8 @@ export interface NotificationDto {
   message: string;
   isRead: boolean;
   createdAt: string;
-  // Resolved server-side where possible (e.g. an ISSUE links to its detail
-  // page). Null when the target can't be located (e.g. deleted) — the row
+  // Resolved server-side where possible: a mention or comment opens the
+  // comment (ADR-0086), any other issue row the issue's page. Null when the target can't be located (e.g. deleted) — the row
   // still renders, just isn't clickable.
   link: string | null;
   // For the Inbox's sentence (ADR-0076). Display only: `message` stays the
