@@ -11,8 +11,12 @@ import { mean } from "../geometry";
 export interface VelocitySprint {
   id?: string;
   name: string;
+  /** Completed. */
   points: number;
   issues: number;
+  /** Committed at start and carried over at close; null when not recorded (ADR-0091). */
+  committed?: number | null;
+  carriedOver?: number | null;
 }
 
 // Room reserved on the right for the average callout, which sits OUTSIDE the
@@ -53,6 +57,7 @@ export function velocityOption(
   const showsAverage = average !== null && average > 0;
   const last = sprints.length - 1;
   const fill = (params: { dataIndex: number }) => velocityBarFill(theme, params.dataIndex === last);
+  const showsCommitted = sprints.some((s) => s.committed !== null && s.committed !== undefined);
 
   return {
     animationDuration: 500,
@@ -104,7 +109,7 @@ export function velocityOption(
         const first = rows[0] as { dataIndex?: number } | undefined;
         const sprint = sprints[first?.dataIndex ?? -1];
         if (!sprint) return "";
-        return `${sprint.name} · ${sprint.points} pts · ${sprint.issues} ${sprint.issues === 1 ? "issue" : "issues"}`;
+        return velocityLine(sprint);
       },
     },
     series: [
@@ -190,8 +195,43 @@ export function velocityOption(
             }
           : {}),
       },
+      // Committed (ADR-0091): a ghost bar behind each completed bar, so the
+      // gap between them is the sprint's carry-over and scope change.
+      ...(showsCommitted
+        ? [
+            {
+              type: "bar" as const,
+              name: "Committed",
+              data: sprints.map((s) => s.committed ?? null),
+              barMaxWidth: 40,
+              barGap: "-100%",
+              z: 1,
+              itemStyle: {
+                color: fade(theme.accent, 0.12),
+                borderColor: fade(theme.accent, 0.55),
+                borderWidth: 1,
+                borderType: "dashed" as const,
+                borderRadius: [8, 8, 0, 0],
+              },
+              emphasis: { itemStyle: { color: fade(theme.accent, 0.12) } },
+              silent: true,
+            },
+          ]
+        : []),
     ],
   };
+}
+
+/** "Sprint 5 · 3 of 13 pts committed · 10 carried over · 2 issues", or the v1 line. */
+export function velocityLine(sprint: VelocitySprint): string {
+  const issues = `${sprint.issues} ${sprint.issues === 1 ? "issue" : "issues"}`;
+  if (sprint.committed === null || sprint.committed === undefined) {
+    return `${sprint.name} · ${sprint.points} pts · ${issues}`;
+  }
+  return (
+    `${sprint.name} · ${sprint.points} of ${sprint.committed} pts committed` +
+    `${sprint.carriedOver ? ` · ${sprint.carriedOver} carried over` : ""} · ${issues}`
+  );
 }
 
 /** Screen-reader text; canvas exposes nothing on its own. */
@@ -200,7 +240,13 @@ export function velocitySummary(sprints: VelocitySprint[]): string {
   return (
     `Bar chart of completed story points across ${sprints.length} ` +
     `${sprints.length === 1 ? "sprint" : "sprints"}: ` +
-    sprints.map((s) => `${s.name} ${s.points} points from ${s.issues} issues`).join(", ") +
+    sprints
+      .map((s) =>
+        s.committed === null || s.committed === undefined
+          ? `${s.name} ${s.points} points from ${s.issues} issues`
+          : `${s.name} ${s.points} of ${s.committed} committed points from ${s.issues} issues, ${s.carriedOver ?? 0} carried over`,
+      )
+      .join(", ") +
     (average !== null ? `. Average ${Math.round(average * 10) / 10} points.` : "")
   );
 }

@@ -1,10 +1,14 @@
-// Sprint burndown arithmetic (ADR-0037). Pure — no I/O, no Prisma, no React —
-// because this is the only report that reads *history*, and history is the
-// easiest thing in a product to be quietly wrong about.
+// Sprint burndown arithmetic (ADR-0037, ADR-0091). Pure — no I/O, no Prisma,
+// no React — because this is the only report that reads *history*, and history
+// is the easiest thing in a product to be quietly wrong about.
 //
-// The one approximation is the cohort: sprint membership is not audited, so we
-// burn down the issues in the sprint *now*. Status, by contrast, is replayed
-// exactly — see `statusAt`.
+// Two engines share the days, the ideal and the status replay:
+//   * `buildScopeBurndown` (v2) starts from the scope committed at sprint start
+//     and replays membership, so scope added or removed mid-sprint shows as a
+//     step and a completed sprint ends at what it carried over;
+//   * `buildBurndown` (v1) burns down the issues in the sprint *now*, for
+//     sprints that started before scope was recorded.
+// Status is replayed exactly in both — see `statusAt`.
 
 export type BurndownUnit = "points" | "issues" | "hours";
 
@@ -31,6 +35,17 @@ export interface BurndownPoint {
   remaining: number | null;
   /** Straight reference line, scope → 0 across the same days. */
   ideal: number;
+  /**
+   * The first point: the sprint as it began, before any day's work. Every
+   * other point is the end of its day, so a one-day sprint still has an ideal
+   * that reaches zero (ADR-0091 §4).
+   */
+  start?: true;
+  /** v2: what was in the sprint at this point; null after today. */
+  scope?: number | null;
+  /** v2: scope that joined / left during this day. */
+  added?: number;
+  removed?: number;
 }
 
 // Why a line never moved. A flat burndown reads as a broken chart, so the
@@ -47,6 +62,7 @@ export type BurndownFlatReason =
 
 export interface BurndownSeries {
   unit: BurndownUnit;
+  /** Where the line and the ideal start: committed scope (v2), current contents (v1). */
   scope: number;
   points: BurndownPoint[];
   /** Cohort issues carrying no value for this unit — the line is a floor. */
@@ -134,21 +150,63 @@ export function burndownDays(from: Date, to: Date, now: Date): Date[] {
   return days;
 }
 
-export function buildBurndown(
-  issues: BurndownIssue[],
-  transitions: StatusTransition[],
-  sprint: {
-    startDate: Date;
-    endDate: Date;
-    /**
-     * Still ACTIVE: past its end date it is overdue, and its days run on to
-     * today until someone completes it (12_Metrics §6, decided 2026-12-26).
-     */
-    active?: boolean;
-  },
-  unit: BurndownUnit,
-  now: Date,
-): BurndownSeries {
+export interface SprintWindowInput {
+  startDate: Date;
+  endDate: Date;
+  /**
+   * Still ACTIVE: past its end date it is overdue, and its days run on to
+   * today until someone completes it (12_Metrics §6, decided 2026-12-26).
+   */
+  active?: boolean;
+  /**
+   * When it was completed, if recorded (ADR-0091). The line stops there: a
+   * sprint closed late runs on to that day, one closed early stops short.
+   */
+  completedAt?: Date | null;
+}
+
+interface SprintWindow {
+  /** The days drawn or still to come, one point each. */
+  days: Date[];
+  /** Length of the sprint as planned, which the ideal spans. */
+  plannedLength: number;
+  /** Midnight of the last day that may carry a reading. */
+  lastDrawn: number;
+}
+
+function sprintWindow(sprint: SprintWindowInput, now: Date): SprintWindow {
+  // The points span the sprint as planned, so the ideal reaches zero on the
+  // last day even when today cuts the drawn line short (ADR-0066). A sprint
+  // viewed on day 2 must not show an ideal that hits zero on day 2.
+  const plannedDays = burndownDays(sprint.startDate, sprint.endDate, sprint.endDate);
+  const endDay = startOfUtcDay(sprint.endDate).getTime();
+  const today = startOfUtcDay(now).getTime();
+  const completedDay = sprint.completedAt ? startOfUtcDay(sprint.completedAt).getTime() : null;
+  // Past the planned end the ideal keeps its length and sits at zero.
+  const runsTo =
+    completedDay !== null
+      ? Math.max(completedDay, endDay)
+      : sprint.active === true && today > endDay
+        ? today
+        : endDay;
+  const days = runsTo > endDay ? burndownDays(sprint.startDate, new Date(runsTo), new Date(runsTo)) : plannedDays;
+  return {
+    days,
+    plannedLength: plannedDays.length,
+    lastDrawn: completedDay !== null ? Math.min(completedDay, today) : today,
+  };
+}
+
+/**
+ * The ideal: `scope` at the start point, then the end of each planned day
+ * `scope × (1 − (i+1)/N)`, zero on the last planned day and after it.
+ */
+function idealAt(scope: number, index: number, plannedLength: number): number {
+  if (plannedLength <= 0) return 0;
+  return Math.max(scope - (scope * (index + 1)) / plannedLength, 0);
+}
+
+function groupTransitions(transitions: StatusTransition[]): Map<string, StatusTransition[]> {
   const byIssue = new Map<string, StatusTransition[]>();
   for (const t of transitions) {
     const list = byIssue.get(t.issueId);
@@ -158,42 +216,269 @@ export function buildBurndown(
   // The caller orders by createdAt, but a burndown must not depend on a query's
   // ORDER BY to be correct.
   for (const list of byIssue.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
+  return byIssue;
+}
 
-  const scope = issues.reduce((sum, i) => sum + sizeOf(i, unit), 0);
-  const unsized = issues.filter((i) => isUnsized(i, unit)).length;
-  const untrackedDone = issues.filter(
+function untrackedDoneOf(issues: BurndownIssue[], byIssue: Map<string, StatusTransition[]>): number {
+  return issues.filter(
     (i) => i.status === DONE && !(byIssue.get(i.id) ?? []).some((t) => t.to === DONE),
   ).length;
+}
 
-  // The points span the sprint as planned, so the ideal reaches zero on the
-  // last day even when today cuts the drawn line short (ADR-0066). A sprint
-  // viewed on day 2 must not show an ideal that hits zero on day 2.
-  const plannedDays = burndownDays(sprint.startDate, sprint.endDate, sprint.endDate);
-  const lastIdealIndex = Math.max(plannedDays.length - 1, 1);
-  const today = startOfUtcDay(now).getTime();
-  const overdue = sprint.active === true && today > startOfUtcDay(sprint.endDate).getTime();
-  // The ideal keeps its planned length and sits at zero on the extra days.
-  const days = overdue ? burndownDays(sprint.startDate, now, now) : plannedDays;
+/** v1: the issues in the sprint now (ADR-0037 §1). */
+export function buildBurndown(
+  issues: BurndownIssue[],
+  transitions: StatusTransition[],
+  sprint: SprintWindowInput,
+  unit: BurndownUnit,
+  now: Date,
+): BurndownSeries {
+  const byIssue = groupTransitions(transitions);
+  const scope = issues.reduce((sum, i) => sum + sizeOf(i, unit), 0);
+  const unsized = issues.filter((i) => isUnsized(i, unit)).length;
+  const untrackedDone = untrackedDoneOf(issues, byIssue);
+  const window = sprintWindow(sprint, now);
+  const cap = sprint.completedAt?.getTime() ?? Number.POSITIVE_INFINITY;
 
-  const points: BurndownPoint[] = days.map((day, index) => {
-    const ideal = Math.max(scope - (scope * index) / lastIdealIndex, 0);
-    if (day.getTime() > today) return { day: isoDay(day), remaining: null, ideal };
-    const at = endOfUtcDay(day);
-    const remaining = issues.reduce((sum, issue) => {
+  const remainingAt = (at: Date) =>
+    issues.reduce((sum, issue) => {
       const status = statusAt(issue.status, byIssue.get(issue.id) ?? [], at);
       return status === DONE ? sum : sum + sizeOf(issue, unit);
     }, 0);
-    return { day: isoDay(day), remaining, ideal };
+
+  const startDay = window.days[0];
+  const startPoint: BurndownPoint[] = startDay
+    ? [
+        {
+          day: isoDay(startDay),
+          remaining: startDay.getTime() > window.lastDrawn ? null : remainingAt(sprint.startDate),
+          ideal: scope,
+          start: true,
+        },
+      ]
+    : [];
+  const dayPoints: BurndownPoint[] = window.days.map((day, index) => {
+    const ideal = idealAt(scope, index, window.plannedLength);
+    if (day.getTime() > window.lastDrawn) return { day: isoDay(day), remaining: null, ideal };
+    const at = new Date(Math.min(endOfUtcDay(day).getTime(), cap));
+    return { day: isoDay(day), remaining: remainingAt(at), ideal };
   });
 
   return {
     unit,
     scope,
-    points,
+    points: [...startPoint, ...dayPoints],
     unsized,
     untrackedDone,
     issueCount: issues.length,
-    flatReason: flatReason(points, scope, issues.length),
+    flatReason: flatReason(dayPoints, scope, issues.length),
+  };
+}
+
+// --- v2: committed scope and replayed membership (ADR-0091) -----------------
+
+export type ScopeOutcome = "DONE" | "CARRIED_OVER" | "REMOVED";
+
+/** A `sprint_scope_issues` row: sizes frozen when it was written. */
+export interface ScopeRow {
+  issueId: string;
+  committed: boolean;
+  storyPoints: number | null;
+  estimateMinutes: number | null;
+  outcome: ScopeOutcome | null;
+}
+
+/** An issue that was, or may have been, in the sprint at some point. */
+export interface ScopeIssue extends BurndownIssue {
+  createdAt: Date;
+  deletedAt: Date | null;
+  sprintId: string | null;
+}
+
+/** One recorded ISSUE_SPRINT_CHANGED. */
+export interface MembershipChange {
+  issueId: string;
+  from: string | null;
+  to: string | null;
+  at: Date;
+}
+
+export interface ScopeRecord {
+  /** When the committed scope was recorded: sprint start, or the backfill. */
+  takenAt: Date;
+  rows: ScopeRow[];
+}
+
+export interface ScopeBurndownSeries extends BurndownSeries {
+  committed: number;
+  added: number;
+  removed: number;
+  /** Completed sprints with a recorded outcome: what went back unfinished. */
+  carriedOver: number | null;
+}
+
+function sizeOfRow(row: ScopeRow, unit: BurndownUnit): number {
+  return sizeOf({ id: row.issueId, status: "", storyPoints: row.storyPoints, estimateMinutes: row.estimateMinutes }, unit);
+}
+
+export function buildScopeBurndown(
+  sprintId: string,
+  record: ScopeRecord,
+  issues: ScopeIssue[],
+  transitions: StatusTransition[],
+  changes: MembershipChange[],
+  sprint: SprintWindowInput,
+  unit: BurndownUnit,
+  now: Date,
+): ScopeBurndownSeries {
+  const byIssue = groupTransitions(transitions);
+  const rows = new Map(record.rows.map((r) => [r.issueId, r]));
+  const issueById = new Map(issues.map((i) => [i.id, i]));
+  const changesBy = new Map<string, MembershipChange[]>();
+  for (const c of changes) {
+    if (c.from !== sprintId && c.to !== sprintId) continue;
+    const list = changesBy.get(c.issueId);
+    if (list) list.push(c);
+    else changesBy.set(c.issueId, [c]);
+  }
+  for (const list of changesBy.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
+
+  const taken = record.takenAt.getTime();
+  // A row's size was frozen when it was written; an issue without one (added
+  // and still running) is sized as it is now.
+  const size = (id: string): number => {
+    const row = rows.get(id);
+    if (row) return sizeOfRow(row, unit);
+    const issue = issueById.get(id);
+    return issue ? sizeOf(issue, unit) : 0;
+  };
+
+  const candidates = [...new Set([...rows.keys(), ...issueById.keys()])];
+  const committedIds = record.rows.filter((r) => r.committed).map((r) => r.issueId);
+
+  const memberAt = (id: string, at: number): boolean => {
+    const issue = issueById.get(id);
+    if (issue?.deletedAt && issue.deletedAt.getTime() <= at) return false;
+    const list = changesBy.get(id) ?? [];
+    let latest: MembershipChange | undefined;
+    for (const c of list) {
+      if (c.at.getTime() > at) break;
+      if (c.at.getTime() > taken) latest = c;
+    }
+    if (latest) return latest.to === sprintId;
+    if (rows.get(id)?.committed) return true;
+    if (!issue) return false;
+    // Not committed and not moved since: it can only have entered by being
+    // created here after the snapshot — or by a path that records no move,
+    // which we place at the snapshot rather than invent a day for.
+    const firstAfter = list.find((c) => c.at.getTime() > taken);
+    const inSprintThen = firstAfter ? firstAfter.from === sprintId : issue.sprintId === sprintId;
+    return inSprintThen && Math.max(issue.createdAt.getTime(), taken) <= at;
+  };
+
+  const statusOf = (id: string, at: Date): string => {
+    const issue = issueById.get(id);
+    return statusAt(issue?.status ?? "", byIssue.get(id) ?? [], at);
+  };
+
+  const window = sprintWindow(sprint, now);
+  const completedAt = sprint.completedAt ?? null;
+  // At completion the outcome rows are the truth: the moves that carried work
+  // out are written just after, and must not read as removals.
+  const closed = completedAt !== null && record.rows.some((r) => r.outcome !== null);
+
+  const committed = committedIds.reduce((sum, id) => sum + size(id), 0);
+  const everIn = new Set<string>(committedIds);
+
+  const startDay = window.days[0];
+  const startAt = new Date(Math.min(sprint.startDate.getTime(), taken));
+  const startPoint: BurndownPoint[] = startDay
+    ? [
+        {
+          day: isoDay(startDay),
+          remaining:
+            startDay.getTime() > window.lastDrawn
+              ? null
+              : committedIds.reduce((sum, id) => (statusOf(id, startAt) === DONE ? sum : sum + size(id)), 0),
+          ideal: committed,
+          start: true,
+          scope: startDay.getTime() > window.lastDrawn ? null : committed,
+          added: 0,
+          removed: 0,
+        },
+      ]
+    : [];
+
+  let previous = new Set<string>(committedIds);
+  let added = 0;
+  let removed = 0;
+  const dayPoints: BurndownPoint[] = window.days.map((day, index) => {
+    const ideal = idealAt(committed, index, window.plannedLength);
+    if (day.getTime() > window.lastDrawn) {
+      return { day: isoDay(day), remaining: null, ideal, scope: null, added: 0, removed: 0 };
+    }
+    const end = endOfUtcDay(day).getTime();
+    const final = closed && completedAt !== null && end >= completedAt.getTime();
+    const at = final && completedAt ? completedAt : new Date(end);
+    const members = new Set<string>();
+    const done = new Set<string>();
+    if (final) {
+      for (const r of record.rows) {
+        if (r.outcome === "DONE" || r.outcome === "CARRIED_OVER") members.add(r.issueId);
+        if (r.outcome === "DONE") done.add(r.issueId);
+      }
+    } else {
+      for (const id of candidates) {
+        if (!memberAt(id, at.getTime())) continue;
+        members.add(id);
+        if (statusOf(id, at) === DONE) done.add(id);
+      }
+    }
+    let dayAdded = 0;
+    let dayRemoved = 0;
+    for (const id of members) if (!previous.has(id)) dayAdded += size(id);
+    for (const id of previous) if (!members.has(id)) dayRemoved += size(id);
+    for (const id of members) everIn.add(id);
+    added += dayAdded;
+    removed += dayRemoved;
+    previous = members;
+    let scopeNow = 0;
+    let remaining = 0;
+    for (const id of members) {
+      scopeNow += size(id);
+      if (!done.has(id)) remaining += size(id);
+    }
+    return { day: isoDay(day), remaining, ideal, scope: scopeNow, added: dayAdded, removed: dayRemoved };
+  });
+
+  const counted = [...everIn].map(
+    (id) =>
+      issueById.get(id) ?? {
+        id,
+        status: "",
+        storyPoints: rows.get(id)?.storyPoints ?? null,
+        estimateMinutes: rows.get(id)?.estimateMinutes ?? null,
+      },
+  );
+  const sized = (i: BurndownIssue): BurndownIssue => {
+    const row = rows.get(i.id);
+    return row ? { ...i, storyPoints: row.storyPoints, estimateMinutes: row.estimateMinutes } : i;
+  };
+
+  return {
+    unit,
+    scope: committed,
+    committed,
+    added,
+    removed,
+    carriedOver: closed
+      ? record.rows.filter((r) => r.outcome === "CARRIED_OVER").reduce((sum, r) => sum + sizeOfRow(r, unit), 0)
+      : null,
+    points: [...startPoint, ...dayPoints],
+    unsized: counted.filter((i) => isUnsized(sized(i), unit)).length,
+    untrackedDone: untrackedDoneOf(counted, byIssue),
+    issueCount: counted.length,
+    flatReason: flatReason(dayPoints, Math.max(committed, ...dayPoints.map((p) => p.scope ?? 0)), counted.length),
   };
 }
 
@@ -203,13 +488,7 @@ export function buildBurndown(
  * BR-23) always adds up to the burn-up it sits beside.
  */
 export function doneAt(issues: BurndownIssue[], transitions: StatusTransition[], day: string): Set<string> {
-  const byIssue = new Map<string, StatusTransition[]>();
-  for (const t of transitions) {
-    const list = byIssue.get(t.issueId);
-    if (list) list.push(t);
-    else byIssue.set(t.issueId, [t]);
-  }
-  for (const list of byIssue.values()) list.sort((a, b) => a.at.getTime() - b.at.getTime());
+  const byIssue = groupTransitions(transitions);
   const at = endOfUtcDay(new Date(`${day}T00:00:00.000Z`));
   return new Set(
     issues.filter((i) => statusAt(i.status, byIssue.get(i.id) ?? [], at) === DONE).map((i) => i.id),

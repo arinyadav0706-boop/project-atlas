@@ -127,6 +127,13 @@ enum SprintStatus {
   COMPLETED
 }
 
+// What became of an issue in a sprint's scope at completion (ADR-0091).
+enum SprintScopeOutcome {
+  DONE
+  CARRIED_OVER
+  REMOVED
+}
+
 enum NotificationType {
   ASSIGNED
   MENTIONED
@@ -1058,6 +1065,16 @@ model Sprint {
   // Small integer position, reindexed on reorder (few sprints per project);
   // ACTIVE always sorts first regardless. createdAt is the tiebreaker.
   position  Int          @default(0)
+  // ADR-0091: when the committed scope (sprint_scope_issues) was recorded —
+  // at start. Null: the sprint started before scope tracking, so its burndown
+  // falls back to its current contents (v1).
+  scopeSnapshotAt   DateTime?
+  // The 2026-12-27 migration recorded a running sprint's contents then, not
+  // at its start; the burndown says so.
+  scopeSnapshotLate Boolean   @default(false)
+  // When it was actually completed. Velocity orders by it; the planned end
+  // says nothing about when a sprint closed. Null before 2026-12-27.
+  completedAt       DateTime?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1065,10 +1082,38 @@ model Sprint {
   updatedBy String?
   deletedAt DateTime?
 
-  issues Issue[]
+  issues      Issue[]
+  scopeIssues SprintScopeIssue[]
 
   @@index([projectId, status])
   @@map("sprints")
+}
+
+// One row per issue in a sprint's scope (ADR-0091): written for every issue in
+// the sprint when it starts (`committed`), and at completion for every issue
+// still in it (added mid-sprint: `committed = false`), with what became of it.
+// Sizes are frozen when the row is written, so velocity stops moving when an
+// old sprint's issues are edited. Subtasks are not scope (26_subtasks BR-5).
+model SprintScopeIssue {
+  id              String              @id @default(cuid())
+  sprintId        String
+  sprint          Sprint              @relation(fields: [sprintId], references: [id])
+  issueId         String
+  issue           Issue               @relation(fields: [issueId], references: [id])
+  committed       Boolean
+  storyPoints     Int?
+  estimateMinutes Int?
+  // Null until the sprint completes.
+  outcome         SprintScopeOutcome?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?
+  updatedBy String?
+  deletedAt DateTime?
+
+  @@unique([sprintId, issueId])
+  @@map("sprint_scope_issues")
 }
 
 model Issue {
@@ -1164,6 +1209,7 @@ model Issue {
   pinnedRows        PinnedTimesheetRow[]
   customFieldValues CustomFieldValue[]
   notifications     Notification[]
+  sprintScopes      SprintScopeIssue[]
   /// Dependencies (ADR-0046). Two back-relations for ONE table: a link is
   /// stored once as source→target and read from both ends. The inverse is
   /// derived, never a second row — that is how a link table drifts into

@@ -13,6 +13,12 @@ export interface BurndownDatum {
   /** Null after today: the line stops, the ideal runs on (ADR-0066). */
   remaining: number | null;
   ideal: number;
+  /** The sprint as it began, before the first day's work (ADR-0091 §4). */
+  start?: true;
+  /** What was in the sprint at this point, when scope is tracked (ADR-0091). */
+  scope?: number | null;
+  added?: number;
+  removed?: number;
 }
 
 /** Days with a reading: today and before. */
@@ -48,17 +54,32 @@ export function burndownUnitLabel(unit: BurndownAxisUnit): string {
   return "Remaining issues";
 }
 
+/** "Start" for the start point, else its date. */
+function pointLabel(d: BurndownDatum): string {
+  return d.start ? "Start" : burndownDayLabel(d.day);
+}
+
 export function burndownSummary(all: BurndownDatum[], unit: BurndownAxisUnit): string {
   const data = drawnDays(all);
   if (data.length === 0) return "No days to plot.";
   const first = data[0]!;
   const last = data[data.length - 1]!;
-  const done = first.remaining - last.remaining;
+  const days = data.filter((d) => !d.start).length;
+  const added = data.reduce((sum, d) => sum + (d.added ?? 0), 0);
+  const removed = data.reduce((sum, d) => sum + (d.removed ?? 0), 0);
+  const scopeChange =
+    added > 0 || removed > 0
+      ? ` Scope changed mid-sprint: ${formatBurndownValue(added, unit)} added, ${formatBurndownValue(removed, unit)} removed.`
+      : "";
+  const firstLabel = first.start ? `the start (${burndownDayLabel(first.day)})` : burndownDayLabel(first.day);
+  // Work finished, not the drop in the line: scope that joined or left moves
+  // the line without anyone burning anything down.
+  const done = first.remaining + added - removed - last.remaining;
   return (
-    `${burndownUnitLabel(unit)} from ${formatBurndownValue(first.remaining, unit)} on ` +
-    `${burndownDayLabel(first.day)} to ${formatBurndownValue(last.remaining, unit)} on ` +
+    `${burndownUnitLabel(unit)} from ${formatBurndownValue(first.remaining, unit)} at ` +
+    `${firstLabel} to ${formatBurndownValue(last.remaining, unit)} on ` +
     `${burndownDayLabel(last.day)}; ${formatBurndownValue(Math.max(done, 0), unit)} burned down ` +
-    `across ${data.length} ${data.length === 1 ? "day" : "days"}.`
+    `across ${days} ${days === 1 ? "day" : "days"}.${scopeChange}`
   );
 }
 
@@ -85,8 +106,14 @@ export function burndownLineOption(
   const accent = toneColor(theme, "accent");
   // The ideal is a reference, not a second dataset competing for attention.
   const idealColor = theme.neutral;
-  const todayIndex = todayIso ? data.findIndex((d) => d.day === todayIso) : -1;
+  // The start point shares the first day's date; the marker is the day's end.
+  const todayIndex = todayIso ? data.findIndex((d) => d.day === todayIso && !d.start) : -1;
   const today = todayIndex >= 0 ? data[todayIndex] : undefined;
+  // Scope is drawn only when it is tracked and actually moved (ADR-0091): a
+  // flat scope line on top of the ideal's start says nothing.
+  const tracksScope = data.some((d) => d.scope !== undefined);
+  const scopeMoved = data.some((d) => (d.added ?? 0) > 0 || (d.removed ?? 0) > 0);
+  const scopeColor = toneColor(theme, "review");
 
   return {
     animationDuration: 700,
@@ -95,7 +122,7 @@ export function burndownLineOption(
     xAxis: {
       type: "category",
       boundaryGap: false,
-      data: data.map((d) => burndownDayLabel(d.day)),
+      data: data.map(pointLabel),
       axisLabel: {
         color: theme.muted,
         fontSize: 11,
@@ -133,11 +160,18 @@ export function burndownLineOption(
         const rows = params as { dataIndex?: number }[];
         const d = data[rows?.[0]?.dataIndex ?? -1];
         if (!d) return "";
-        const day = burndownDayLabel(d.day);
+        const day = d.start ? `Start · ${burndownDayLabel(d.day)}` : burndownDayLabel(d.day);
         const ideal = `ideal ${idealLabel(d.ideal, unit)}`;
-        return d.remaining === null
-          ? `${day} · ${ideal}`
-          : `${day} · ${burndownRemainingLabel(d.remaining, unit)} remaining · ${ideal}`;
+        if (d.remaining === null) return `${day} · ${ideal}`;
+        const changes = [
+          (d.added ?? 0) > 0 ? `+${burndownRemainingLabel(d.added!, unit)} added` : null,
+          (d.removed ?? 0) > 0 ? `−${burndownRemainingLabel(d.removed!, unit)} removed` : null,
+        ].filter(Boolean);
+        const scope =
+          tracksScope && d.scope !== undefined && d.scope !== null
+            ? ` · scope ${burndownRemainingLabel(d.scope, unit)}${changes.length > 0 ? ` (${changes.join(", ")})` : ""}`
+            : "";
+        return `${day} · ${burndownRemainingLabel(d.remaining, unit)} remaining${scope} · ${ideal}`;
       },
     },
     series: [
@@ -215,6 +249,43 @@ export function burndownLineOption(
               }
             : undefined,
       },
+      ...(tracksScope && scopeMoved
+        ? [
+            {
+              name: "Scope",
+              type: "line" as const,
+              // A step at the end of the day it changed: points are day ends.
+              step: "end" as const,
+              data: data.map((d) => (d.scope === undefined ? null : d.scope)),
+              symbol: "none",
+              lineStyle: { color: scopeColor, width: 1.5 },
+              itemStyle: { color: scopeColor },
+              emphasis: { disabled: true },
+              z: 1,
+              markPoint: {
+                silent: true,
+                symbol: "circle",
+                symbolSize: 7,
+                itemStyle: { color: theme.surface, borderColor: scopeColor, borderWidth: 2 },
+                label: {
+                  show: true,
+                  position: "top" as const,
+                  color: scopeColor,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  // The net change that day, carried in the point's name.
+                  formatter: (p: { name?: string }) => p.name ?? "",
+                },
+                data: data.flatMap((d, i) => {
+                  const net = (d.added ?? 0) - (d.removed ?? 0);
+                  if (d.scope === null || d.scope === undefined || ((d.added ?? 0) === 0 && (d.removed ?? 0) === 0)) return [];
+                  const text = net === 0 ? "±0" : net > 0 ? `+${idealLabel(net, unit)}` : `−${idealLabel(-net, unit)}`;
+                  return [{ name: text, coord: [i, d.scope] }];
+                }),
+              },
+            },
+          ]
+        : []),
     ],
   };
 }

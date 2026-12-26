@@ -3183,7 +3183,7 @@ paths:
       - $ref: "#/components/parameters/ProjectIdParam"
     get:
       tags: [reports]
-      summary: Velocity report (completed story points per closed sprint)
+      summary: Velocity report (committed vs completed story points and carry-over per completed sprint, ADR-0091)
       responses:
         "200":
           description: OK
@@ -7781,6 +7781,10 @@ components:
 
     VelocityReport:
       type: object
+      description: >-
+        The 8 most recently completed sprints, oldest → newest by `completedAt`
+        (sprints completed before 2026-12-27 have none and come first, by
+        planned end). 11_reports BR-1, 12_Metrics §3, ADR-0091.
       properties:
         sprints:
           type: array
@@ -7789,8 +7793,22 @@ components:
             properties:
               id: { type: string, description: "The sprint, so a bar can open its done issues (11_reports BR-9)." }
               name: { type: string }
-              points: { type: integer, description: "Story points of the sprint's Done issues." }
-              issues: { type: integer, description: "Count of the sprint's Done issues." }
+              completedAt: { type: string, format: date-time, nullable: true, description: "When it was completed; null before 2026-12-27." }
+              points: { type: integer, description: "Completed: story points of its Done issues — from the scope rows, frozen at close, when scope was tracked; otherwise its Done issues now." }
+              issues: { type: integer, description: "Completed: count of its Done issues, on the same basis as points." }
+              committedPoints: { type: integer, nullable: true, description: "Points in the sprint when it started (sizes then). Null when scopeTracking is NONE." }
+              committedIssues: { type: integer, nullable: true }
+              carriedOverPoints: { type: integer, nullable: true, description: "Points still open at completion, moved to the backlog or the next sprint." }
+              carriedOverIssues: { type: integer, nullable: true }
+              addedPoints: { type: integer, nullable: true, description: "Points that joined after the start and were still in at completion." }
+              removedPoints: { type: integer, nullable: true, description: "Committed points taken out (or deleted) before completion." }
+              scopeTracking:
+                type: string
+                enum: [AT_START, LATE, NONE]
+                description: >-
+                  AT_START — scope recorded when the sprint started; LATE —
+                  recorded by the 2026-12-27 migration while it was running;
+                  NONE — started before scope tracking (committed fields null).
 
     StatusBreakdownReport:
       type: object
@@ -7915,7 +7933,12 @@ components:
 
     BurndownReport:
       type: object
-      description: Sprint burndown (ADR-0037, ADR-0066). `series` is null when no line can be drawn; `reasonCode` says why.
+      description: >-
+        Sprint burndown (ADR-0037, ADR-0066, ADR-0091). `series` is null when
+        no line can be drawn; `reasonCode` says why. With scope tracking the
+        line starts from the committed scope and steps with scope added or
+        removed; a completed sprint ends at what it carried over. Without it
+        (`scopeTracking: NONE`) the line uses the sprint's current contents.
       properties:
         unit: { type: string, enum: [points, issues, hours] }
         sprints:
@@ -7935,16 +7958,33 @@ components:
           type: object
           nullable: true
           properties:
-            scope: { type: number }
+            scope: { type: number, description: "Where the line and the ideal start: committed scope, or (NONE) the contents now." }
             points:
               type: array
-              description: Start to planned end, UTC days. `remaining` is null after today.
+              description: >-
+                A start point (`start: true`, the sprint as it began), then the
+                end of each UTC day to the planned end — on to today for an
+                overdue active sprint, to the completion day for one completed
+                late; stopping at the completion day for one completed early.
+                `remaining` is null after the line stops. The ideal runs from
+                `scope` at the start point to 0 at the end of the last planned
+                day, so a one-day sprint's ideal reaches zero.
               items:
                 type: object
                 properties:
                   day: { type: string, format: date }
                   remaining: { type: number, nullable: true }
                   ideal: { type: number }
+                  start: { type: boolean, enum: [true], description: Present on the start point only. }
+                  scope: { type: number, nullable: true, description: "Scope tracking only: what was in the sprint at this point." }
+                  added: { type: number, description: "Scope tracking only: scope that joined during this day." }
+                  removed: { type: number, description: "Scope tracking only: scope that left (moved out or deleted) during this day." }
+            committed: { type: number, nullable: true, description: "Scope tracking only (else null)." }
+            added: { type: number, nullable: true }
+            removed: { type: number, nullable: true }
+            carriedOver: { type: number, nullable: true, description: "Completed with scope tracking: what went back unfinished — where the line ends." }
+        scopeTracking: { type: string, nullable: true, enum: [AT_START, LATE, NONE] }
+        scopeRecordedOn: { type: string, format: date, nullable: true, description: "LATE only: the day the scope was recorded." }
         reason: { type: string, nullable: true }
         reasonCode: { type: string, nullable: true, enum: [NO_SPRINT, NO_DATES, NOT_STARTED] }
         issueCount: { type: integer }

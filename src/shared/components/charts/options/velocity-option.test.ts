@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   velocityBarFill,
   velocityOption,
+  velocityLine,
   velocitySummary,
   type VelocitySprint,
 } from "./velocity-option";
@@ -197,5 +198,30 @@ describe("velocitySummary — the accessible text", () => {
     expect(wide.grid.right).toBeGreaterThan(12);
     expect(compact.series[0].markLine.label.show).toBe(false);
     expect(compact.series[0].markLine.data).toEqual(wide.series[0].markLine.data);
+  });
+});
+
+describe("velocityOption — committed vs completed (ADR-0091)", () => {
+  const tracked: VelocitySprint[] = [
+    { name: "S0", points: 5, issues: 1, committed: null, carriedOver: null },
+    { name: "S1", points: 3, issues: 1, committed: 13, carriedOver: 10 },
+  ];
+
+  it("draws committed as a ghost bar behind each completed bar", () => {
+    const option = asAny(velocityOption(tracked, theme));
+    expect(option.series[1].name).toBe("Committed");
+    expect(option.series[1].data).toEqual([null, 13]);
+    expect(option.series[1].barGap).toBe("-100%");
+    expect(option.series[1].z).toBeLessThan(option.series[0].z ?? 2);
+  });
+
+  it("draws no committed series when no sprint recorded scope", () => {
+    expect(asAny(velocityOption(sprints, theme)).series).toHaveLength(1);
+  });
+
+  it("states committed, completed and carry-over in the tooltip and the summary", () => {
+    expect(velocityLine(tracked[1]!)).toBe("S1 · 3 of 13 pts committed · 10 carried over · 1 issue");
+    expect(velocityLine(tracked[0]!)).toBe("S0 · 5 pts · 1 issue");
+    expect(velocitySummary(tracked)).toContain("S1 3 of 13 committed points from 1 issues, 10 carried over");
   });
 });

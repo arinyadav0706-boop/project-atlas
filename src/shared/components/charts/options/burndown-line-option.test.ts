@@ -132,3 +132,47 @@ describe("burndownUnitLabel", () => {
     expect(burndownUnitLabel("hours")).toBe("Remaining hours");
   });
 });
+
+describe("the start point and scope steps (ADR-0091)", () => {
+  const tracked: BurndownDatum[] = [
+    { day: "2026-12-07", remaining: 13, ideal: 13, start: true, scope: 13, added: 0, removed: 0 },
+    { day: "2026-12-07", remaining: 13, ideal: 6.5, scope: 13, added: 0, removed: 0 },
+    { day: "2026-12-08", remaining: 15, ideal: 0, scope: 18, added: 5, removed: 0 },
+  ];
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const option = burndownLineOption(tracked, "points", theme, "2026-12-07") as any;
+
+  it("labels the start point Start, not a second copy of the first day", () => {
+    expect(option.xAxis.data).toEqual(["Start", "Dec 7", "Dec 8"]);
+  });
+
+  it("puts the today marker on the day's end, not on the start point", () => {
+    expect(option.series[1].markLine.data[0].xAxis).toBe(1);
+  });
+
+  it("draws scope as a step line with the day's net change marked", () => {
+    const scope = option.series.find((s: { name: string }) => s.name === "Scope");
+    expect(scope.step).toBe("end");
+    expect(scope.data).toEqual([13, 13, 18]);
+    expect(scope.markPoint.data).toEqual([{ name: "+5", coord: [2, 18] }]);
+  });
+
+  it("draws no scope line when scope never moved", () => {
+    const flat = tracked.map((d) => ({ ...d, added: 0, removed: 0 }));
+    const series = (burndownLineOption(flat, "points", theme) as any).series as { name: string }[];
+    expect(series.map((s) => s.name)).toEqual(["Ideal", "Remaining"]);
+  });
+
+  it("tells a screen reader what changed and what was actually burned down", () => {
+    const summary = burndownSummary(tracked, "points");
+    expect(summary).toContain("at the start (Dec 7)");
+    expect(summary).toContain("3 pts burned down");
+    expect(summary).toContain("5 pts added");
+    expect(summary).toContain("across 2 days");
+  });
+
+  it("says added and removed in the tooltip", () => {
+    const text = option.tooltip.formatter([{ dataIndex: 2 }]);
+    expect(text).toContain("scope 18 pts (+5 pts added)");
+  });
+});

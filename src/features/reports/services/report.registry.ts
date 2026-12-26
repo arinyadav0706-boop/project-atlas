@@ -1,11 +1,21 @@
 import { ReportRepository } from "@/features/reports/repositories/report.repository";
-import { buildBurndown, drawnPoints, type BurndownUnit } from "@/features/reports/lib/burndown";
+import {
+  buildBurndown,
+  buildScopeBurndown,
+  drawnPoints,
+  type BurndownSeries,
+  type BurndownUnit,
+  type ScopeBurndownSeries,
+} from "@/features/reports/lib/burndown";
+import { SprintScopeRepository } from "@/features/reports/repositories/sprint-scope.repository";
+import { velocitySprint } from "@/features/reports/lib/velocity";
 import { buildWorkFlow } from "@/features/reports/lib/work-flow";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
 import { cycleTimeOf } from "@/features/reports/lib/delivery";
 import { addDays, startOfDay, toDayString } from "@/shared/lib/day";
 import type {
+  BurndownData,
   BurndownReasonCode,
   ReportCategory,
   ReportChartType,
@@ -54,12 +64,22 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 const velocity: ReportDefinition = {
   id: "velocity",
   name: "Velocity",
-  description: "Completed story points per completed sprint.",
+  description: "Committed and completed story points per completed sprint, and what carried over.",
   category: "delivery",
   chartType: "bar",
   async compute(projectId) {
-    const sprints = await ReportRepository.completedSprintVelocity(projectId, 8);
-    return envelope(velocity, { sprints });
+    const rows = await ReportRepository.completedSprintVelocity(projectId, 8);
+    const groups = await SprintScopeRepository.outcomesBySprint(
+      rows.filter((r) => r.scopeSnapshotAt).map((r) => r.id),
+    );
+    const outcomes = groups.map((g) => ({
+      sprintId: g.sprintId,
+      committed: g.committed,
+      outcome: g.outcome,
+      points: g._sum.storyPoints ?? 0,
+      issues: g._count._all,
+    }));
+    return envelope(velocity, { sprints: rows.map((r) => velocitySprint(r, outcomes)) });
   },
 };
 
@@ -128,14 +148,75 @@ interface BurndownSprintRow {
   status: string;
   startDate: Date | null;
   endDate: Date | null;
+  completedAt?: Date | null;
+}
+
+const historyOf = (rows: Awaited<ReturnType<typeof ReportRepository.statusHistory>>) =>
+  rows.map((h) => ({
+    issueId: h.entityId,
+    from: statusCategoryOf(h.beforeData),
+    to: statusCategoryOf(h.afterData),
+    at: h.createdAt,
+  }));
+
+// v2 when the sprint's committed scope was recorded (ADR-0091), else v1 over
+// its current contents with the note that says so.
+async function sprintSeries(
+  projectId: string,
+  sprint: BurndownSprintRow & { startDate: Date; endDate: Date },
+  unit: BurndownUnit,
+): Promise<{
+  series: BurndownSeries | ScopeBurndownSeries;
+  tracked: ScopeBurndownSeries | null;
+  scopeTracking: NonNullable<BurndownData["scopeTracking"]>;
+  scopeRecordedOn: string | null;
+}> {
+  const window = {
+    startDate: sprint.startDate,
+    endDate: sprint.endDate,
+    active: sprint.status === "ACTIVE",
+    completedAt: sprint.completedAt ?? null,
+  };
+  const record = await SprintScopeRepository.scopeRecord(sprint.id);
+  if (!record) {
+    const cohort = await ReportRepository.sprintCohort(sprint.id);
+    const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
+    const series = buildBurndown(cohort, historyOf(history), window, unit, new Date());
+    return { series, tracked: null, scopeTracking: "NONE", scopeRecordedOn: null };
+  }
+  const [changes, current] = await Promise.all([
+    SprintScopeRepository.membershipChanges(projectId, sprint.id, record.takenAt),
+    SprintScopeRepository.currentMemberIds(sprint.id),
+  ]);
+  const ids = [...new Set([...record.rows.map((r) => r.issueId), ...current, ...changes.map((c) => c.issueId)])];
+  const [issues, history] = await Promise.all([
+    SprintScopeRepository.scopeIssues(ids),
+    ReportRepository.statusHistory(ids),
+  ]);
+  const series = buildScopeBurndown(
+    sprint.id,
+    record,
+    issues,
+    historyOf(history),
+    changes,
+    { ...window, completedAt: record.completedAt ?? window.completedAt },
+    unit,
+    new Date(),
+  );
+  return {
+    series,
+    tracked: series,
+    scopeTracking: record.late ? "LATE" : "AT_START",
+    scopeRecordedOn: record.late ? isoDate(record.takenAt) : null,
+  };
 }
 
 const burndown: ReportDefinition = {
   id: "burndown",
   name: "Sprint burndown",
-  // Says "by due date"-style what it is, not what a reader might wish it were:
-  // the cohort caveat is stated on the chart itself (ADR-0037 §1).
-  description: "Remaining work per day across a sprint, against an ideal line.",
+  // Says what it is, not what a reader might wish it were: how the sprint's
+  // scope is known is stated on the chart itself (ADR-0037 §1, ADR-0091).
+  description: "Remaining work per day across a sprint, from the scope committed at its start, against an ideal line.",
   category: "delivery",
   chartType: "line",
   async compute(projectId, params) {
@@ -163,6 +244,8 @@ const burndown: ReportDefinition = {
         startDate: isoDate(selected?.startDate),
         endDate: isoDate(selected?.endDate),
         series: null,
+        scopeTracking: null,
+        scopeRecordedOn: null,
         reason,
         reasonCode,
         issueCount,
@@ -203,24 +286,14 @@ const burndown: ReportDefinition = {
       return empty("This sprint has no start and end date, so there is nothing to plot.", "NO_DATES", sprint);
     }
 
-    const cohort = await ReportRepository.sprintCohort(sprint.id);
-    const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
-
-    const series = buildBurndown(
-      cohort,
-      history.map((h) => ({
-        issueId: h.entityId,
-        from: statusCategoryOf(h.beforeData),
-        to: statusCategoryOf(h.afterData),
-        at: h.createdAt,
-      })),
-      { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" },
+    const { series, tracked, scopeTracking, scopeRecordedOn } = await sprintSeries(
+      projectId,
+      { ...sprint, startDate: sprint.startDate, endDate: sprint.endDate },
       unit,
-      new Date(),
     );
 
     if (drawnPoints(series.points).length === 0) {
-      return empty("This sprint hasn't started yet.", "NOT_STARTED", sprint, cohort.length);
+      return empty("This sprint hasn't started yet.", "NOT_STARTED", sprint, series.issueCount);
     }
 
     return envelope(burndown, {
@@ -231,7 +304,16 @@ const burndown: ReportDefinition = {
       sprintStatus: sprint.status,
       startDate: isoDate(sprint.startDate),
       endDate: isoDate(sprint.endDate),
-      series: { scope: series.scope, points: series.points },
+      series: {
+        scope: series.scope,
+        points: series.points,
+        committed: tracked?.committed ?? null,
+        added: tracked?.added ?? null,
+        removed: tracked?.removed ?? null,
+        carriedOver: tracked?.carriedOver ?? null,
+      },
+      scopeTracking,
+      scopeRecordedOn,
       reason: null,
       reasonCode: null,
       issueCount: series.issueCount,

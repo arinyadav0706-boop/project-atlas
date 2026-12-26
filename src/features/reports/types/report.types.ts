@@ -17,10 +17,36 @@ export interface ReportMetaDto {
 
 // --- Per-report data shapes (extend the union as reports are added) ---
 
+/**
+ * How a sprint's scope is known (ADR-0091): recorded at its start; recorded
+ * late, by the 2026-12-27 backfill, while it was running; or not at all — it
+ * started before scope tracking, so only its current contents are known.
+ */
+export type ScopeTracking = "AT_START" | "LATE" | "NONE";
+
+export interface VelocitySprint {
+  id: string;
+  name: string;
+  /** When it was completed (ISO); null for sprints completed before 2026-12-27. */
+  completedAt: string | null;
+  /** Completed: story points / count of its Done issues. */
+  points: number;
+  issues: number;
+  /** What it set out to do, and what went back unfinished. Null when `scopeTracking` is NONE. */
+  committedPoints: number | null;
+  committedIssues: number | null;
+  carriedOverPoints: number | null;
+  carriedOverIssues: number | null;
+  /** Scope that joined after the start and was still in at the close; and committed scope taken out. */
+  addedPoints: number | null;
+  removedPoints: number | null;
+  scopeTracking: ScopeTracking;
+}
+
 export interface VelocityData {
-  // Oldest → newest completed sprint (chart reads left→right).
+  // Oldest → newest completed sprint, by completion (chart reads left→right).
   // `id` so a bar can open that sprint's done issues (audit A-9).
-  sprints: { id: string; name: string; points: number; issues: number }[];
+  sprints: VelocitySprint[];
 }
 
 export interface StatusBreakdownData {
@@ -62,10 +88,33 @@ export interface BurndownData {
   startDate: string | null;
   endDate: string | null;
   series: {
+    /** Where the line and the ideal start: committed scope, or (NONE) the contents now. */
     scope: number;
-    /** Start to planned end; `remaining` is null after today. */
-    points: { day: string; remaining: number | null; ideal: number }[];
+    /**
+     * A start point (`start: true`), then the end of each day to the planned
+     * end; `remaining` is null after today. With scope tracking each point
+     * also carries the scope then and what joined or left that day.
+     */
+    points: {
+      day: string;
+      remaining: number | null;
+      ideal: number;
+      start?: true;
+      scope?: number | null;
+      added?: number;
+      removed?: number;
+    }[];
+    /** Scope tracking only (null for NONE): totals across the sprint. */
+    committed: number | null;
+    added: number | null;
+    removed: number | null;
+    /** Completed with tracking: what went back unfinished — where the line ends. */
+    carriedOver: number | null;
   } | null;
+  /** How this sprint's scope is known (ADR-0091); null without a selected sprint. */
+  scopeTracking: ScopeTracking | null;
+  /** LATE: when the scope was recorded (YYYY-MM-DD). */
+  scopeRecordedOn: string | null;
   reason: string | null;
   reasonCode: BurndownReasonCode | null;
   // Honesty counters that travel with every result (ADR-0037 §4).
