@@ -154,9 +154,13 @@ export function ProjectHeader({
 
         <div className="flex shrink-0 items-center gap-4">
           {shown.length > 0 && (
-            <div
-              className="flex items-center -space-x-1.5"
-              aria-label={`${members.length} members`}
+            // The people are the project's members list (audit P-22); every
+            // role can read it, only a lead changes it (ADR-0078).
+            <Link
+              href={`/projects/${project.id}/settings/members`}
+              aria-label={`${members.length} members — see all`}
+              title="See all members"
+              className="flex items-center -space-x-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             >
               {shown.map((m) => (
                 <span
@@ -186,7 +190,7 @@ export function ProjectHeader({
                   +{more}
                 </span>
               )}
-            </div>
+            </Link>
           )}
           {canWrite && (
             <LazyCreateIssueDialog

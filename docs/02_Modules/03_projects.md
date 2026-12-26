@@ -51,6 +51,8 @@ membership. Every other module operates inside a project's scope.
   Timesheets resolve billable through them (37 BR-10). An archived client
   stays linked and shows "(archived)"; it can be replaced but not chosen anew.
   `Project.currency` is not exposed (null = the client's).
+- BR-12 (audit P-22): the project header's member faces link to Settings ›
+  Members, which every member can read and only a lead changes (ADR-0078).
 
 ## Database
 

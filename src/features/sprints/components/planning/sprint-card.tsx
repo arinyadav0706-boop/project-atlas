@@ -88,7 +88,7 @@ export function SprintCard({
   children: React.ReactNode;
 }) {
   const active = sprint.status === "ACTIVE";
-  const { totalIssues, doneIssues } = sprint.progress;
+  const { totalIssues, doneIssues, totalStoryPoints, doneStoryPoints } = sprint.progress;
   const clock = active && sprint.endDate ? timeLeft(sprint.endDate) : null;
   const range = sprintRange(sprint.startDate, sprint.endDate);
 
@@ -138,6 +138,14 @@ export function SprintCard({
           <div className="flex items-center gap-2">
             <span className={cn("text-xs font-medium", active ? "text-foreground-soft" : "text-muted-foreground")}>
               {NUMBERS.format(doneIssues)} of {NUMBERS.format(totalIssues)} done
+              {/* Velocity and the burndown count points, so the card says
+                  them too (audit P-10); omitted when nothing is estimated. */}
+              {totalStoryPoints > 0 && (
+                <span className="tabular-nums">
+                  {" · "}
+                  {NUMBERS.format(doneStoryPoints)} of {NUMBERS.format(totalStoryPoints)} pts
+                </span>
+              )}
             </span>
             {active && <StatusBar progress={sprint.progress} className="w-40" />}
           </div>

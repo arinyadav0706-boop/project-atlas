@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
@@ -42,7 +44,10 @@ export function UnscheduledPanel({
   dragHandlers,
   draggingId,
   onSchedule,
+  listHref,
 }: {
+  /** The project's Issues list of these same undated issues. */
+  listHref: string;
   items: CalendarEventDto[];
   /** The true count (BR-17); `items` holds at most the first 50. */
   total: number;
@@ -93,6 +98,7 @@ export function UnscheduledPanel({
       {items.length > 0 && (
         <p className="mt-3 text-[12px] text-muted-foreground">
           Showing {shown.length} of {total.toLocaleString()}
+          {/* The button says how many it shows, the rest are a link (audit P-18). */}
           {items.length > SHOWN && (
             <>
               {" · "}
@@ -101,11 +107,21 @@ export function UnscheduledPanel({
                 onClick={() => setExpanded((v) => !v)}
                 className="font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                {expanded ? "Show fewer" : `View all ${total.toLocaleString()} →`}
+                {expanded ? "Show fewer" : `Show ${items.length.toLocaleString()}`}
               </button>
             </>
           )}
-          {expanded && items.length < total && " — narrow the filters to see the rest"}
+          {total > items.length && (
+            <>
+              {" · "}
+              <Link
+                href={listHref}
+                className="font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                All {total.toLocaleString()} in Issues →
+              </Link>
+            </>
+          )}
         </p>
       )}
     </aside>
@@ -127,6 +143,7 @@ function PanelRow({
 }) {
   const [day, setDay] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const link = useIssueDrawerLink()(item.key);
 
   function pick(value: string) {
     setDay(value);
@@ -168,7 +185,15 @@ function PanelRow({
         )}
         <TypeIcon type={item.type} size={16} />
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.key}</span>
-        <span className="truncate text-[12px] font-medium text-foreground">{item.title}</span>
+        {/* A link too, so a viewer and the keyboard can open it (audit P-4);
+            for an editor a press on the row is still the drag-or-click above. */}
+        <a
+          href={link.href}
+          onClick={link.onClick}
+          className="truncate text-[12px] font-medium text-foreground hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {item.title}
+        </a>
       </div>
 
       {item.startDate && (

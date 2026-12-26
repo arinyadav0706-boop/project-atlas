@@ -1,5 +1,6 @@
 "use client";
 
+import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -660,7 +661,17 @@ export function SprintPlanningView({
                     : `Drag issues here to plan ${sprint.name}`,
                   {
                     sizes: false,
-                    onViewAll: () => router.push(`/projects/${projectId}/issues?sprintId=${sprint.id}`),
+                    // The same issues the card counts: this page's filter, and
+                    // no subtasks, which a sprint card never lists (audit P-11).
+                    onViewAll: () => {
+                      const q = issueFilterToQuery({
+                        ...query.filter,
+                        sprintId: sprint.id,
+                        subtask: "exclude",
+                      });
+                      q.set("group", "none");
+                      router.push(`/projects/${projectId}/issues?${q.toString()}`);
+                    },
                   },
                 )}
               </SprintCard>
@@ -728,6 +739,7 @@ export function SprintPlanningView({
             onToggle={() => setOpenState((o) => ({ ...o, [COMPLETED]: !isOpen(COMPLETED, false) }))}
             canManage={canManage}
             onDelete={(sprint) => setDialog({ kind: "delete", sprint })}
+            reportHref={(sprintId) => `/projects/${projectId}/reports?sprintId=${sprintId}`}
           />
         )}
 
@@ -796,6 +808,9 @@ export function SprintPlanningView({
           projectId={projectId}
           lockProject
           sprintId={createIn ? sprintIdOf(createIn as ListId) : null}
+          // "+ Create issue" inside an epic group makes an issue of that epic
+          // (audit P-7).
+          epicId={createIn && isBacklogGroup(createIn) ? epicOfGroup(createIn as ListId) : null}
           trigger={null}
           open={createIn !== null}
           onOpenChange={(open) => {

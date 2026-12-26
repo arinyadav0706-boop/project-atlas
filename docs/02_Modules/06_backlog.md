@@ -102,6 +102,8 @@ New scopes (e.g. `sprint`) are added without touching existing callers.
 - BR-12 (**URL state**): the filter and the group live in the page URL, like
   the Board (05_board BR-13), so a filtered, grouped backlog can be shared and
   Back restores it.
+- BR-12a (**Create in a group**, audit P-7): "+ Create issue" under an epic's
+  group opens the create dialog with that epic chosen; under "No epic", none.
 - BR-13 (**Bulk bar, Stitch 08b**): selecting rows (in any section) shows the
   Issues page bulk bar with **Move to sprint** (any open sprint, or Backlog),
   Assignee, Priority and Delete, all through the bulk-edit endpoint

@@ -645,6 +645,7 @@ export function BoardView({
                 >
                   <BoardLaneHeader
                     lane={lane.head}
+                    onlyStatusId={statuses.length === 1 && statuses[0]?.id === query.statusId ? query.statusId : null}
                     group={board.group as Exclude<BoardGroupDto, "NONE">}
                     open={lane.open}
                     loading={busy.has(`lane:${lane.head.key}`)}

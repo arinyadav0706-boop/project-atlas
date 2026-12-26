@@ -80,13 +80,22 @@ test("a due date picked in Unscheduled draws the issue", async ({ page }) => {
   await expect(bar(page, undated.key)).toBeVisible({ timeout: 20000 });
 });
 
-test("clicking a bar opens its issue", async ({ page }) => {
+test("clicking a bar opens its issue in the drawer; Enter does too (P-3, P-15)", async ({ page }) => {
   const name = `CAL open ${Date.now()}`;
   const { projectId, dated } = await calendarWith(page, name);
   await bar(page, dated.key).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues/${dated.id}`), {
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/calendar\\?.*issue=${dated.key}`), {
     timeout: 20000,
   });
+  await expect(page.getByRole("dialog").getByText(`${name} dated`).first()).toBeVisible({
+    timeout: 20000,
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20000 });
+
+  await bar(page, dated.key).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`issue=${dated.key}`), { timeout: 20000 });
 });
 
 test("Next, Previous and Today move between months", async ({ page }) => {

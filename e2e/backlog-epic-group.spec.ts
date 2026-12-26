@@ -92,4 +92,15 @@ test("group the backlog by epic: child under its parent, orphan under No epic, c
 
   await epicGroup.click();
   await expect(page.getByRole("link", { name: childTitle })).toBeVisible();
+
+  // "+ Create issue" under an epic's group makes an issue of that epic (P-7).
+  // With "No epic" collapsed, the epic group's is the backlog's only one.
+  await noEpicGroup.click();
+  await expect(noEpicGroup).toHaveAttribute("aria-expanded", "false");
+  const create = page.getByRole("region", { name: "Backlog" }).getByRole("button", { name: "Create issue", exact: true });
+  await expect(create).toHaveCount(1);
+  await create.click();
+  const dialog = page.getByRole("dialog", { name: "Create issue" });
+  await expect(dialog.locator("#ci-epic")).toContainText(epicTitle, { timeout: 15000 });
+  await page.keyboard.press("Escape");
 });

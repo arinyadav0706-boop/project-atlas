@@ -39,6 +39,12 @@ export default async function ProjectCalendarPage(props: {
       fields={fields}
       currentUserId={actor.userId}
       initialFilter={parseFilterFromParams(search)}
+      initialMode={search.mode === "WEEK" ? "WEEK" : "MONTH"}
+      initialDate={
+        typeof search.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.date)
+          ? search.date
+          : null
+      }
     />
   );
 }
@@ -71,6 +77,8 @@ function parseFilterFromParams(
   const fallback: IssueFilter = { openOnly: true };
   try {
     const parsed = parseIssueFilter(query);
+    // `all=1`: the page's own way of writing "no filter" (audit P-16).
+    if (query.get("all") === "1") return parsed;
     return Object.keys(parsed).length === 0 ? fallback : parsed;
   } catch {
     return fallback;

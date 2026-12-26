@@ -241,10 +241,14 @@ export function TimelineBar({
         role="button"
         tabIndex={0}
         aria-label={`${row.key} ${row.title}`}
+        data-row-id={row.id}
         onPointerDown={onPointerDown("move")}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
+        // A bar that can't be dragged (a viewer's, a rolled-up epic) never
+        // starts a gesture, so its click is read here (audit P-1).
+        onClick={draggable ? undefined : () => onSelect(row)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();

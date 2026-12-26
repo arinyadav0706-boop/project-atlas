@@ -88,16 +88,24 @@ export const TimelineService = {
 
     const datedRows = datedPlusOne.map((r) => toRow(r));
 
-    // Combined, then sorted, then capped — in that order. Capping the dated
-    // query alone would let a rolled-up epic push a real bar off the chart, or
-    // leave the epic itself off while its children are drawn.
-    const all = [...datedRows, ...rolledRows].sort((a, b) => {
+    // Combined, cut, then sorted for display — in that order. The cut is by
+    // due date, which is what the banner promises ("the 200 due soonest"); a
+    // rolled-up epic is due when its last child is. Cutting after the display
+    // sort by start dropped the latest-STARTING rows instead, so an issue due
+    // tomorrow that starts late could fall off while one due in a year stayed
+    // (audit P-17). Capping the dated query alone would let a rolled-up epic
+    // push a real bar off, or leave the epic off while its children are drawn.
+    const byDue = [...datedRows, ...rolledRows].sort((a, b) => {
+      const aDue = a.dueDate ?? "";
+      const bDue = b.dueDate ?? "";
+      return aDue === bDue ? a.key.localeCompare(b.key) : aDue.localeCompare(bDue);
+    });
+    const truncated = byDue.length > MAX_TIMELINE_ROWS;
+    const rows = (truncated ? byDue.slice(0, MAX_TIMELINE_ROWS) : byDue).sort((a, b) => {
       const aStart = a.startDate ?? a.dueDate ?? "";
       const bStart = b.startDate ?? b.dueDate ?? "";
       return aStart === bStart ? a.key.localeCompare(b.key) : aStart.localeCompare(bStart);
     });
-    const truncated = all.length > MAX_TIMELINE_ROWS;
-    const rows = truncated ? all.slice(0, MAX_TIMELINE_ROWS) : all;
 
     // Arrows only between bars that are actually drawn (BR-7).
     const spanById = new Map<string, Span | null>(

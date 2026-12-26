@@ -8,6 +8,7 @@ import { CustomFieldService } from "@/features/custom-fields/services/custom-fie
 import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
 import { TimelineView } from "@/features/timeline/components/timeline-view";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import type { ZoomDto } from "@/features/timeline/lib/scale";
 import { loadPageData } from "@/shared/lib/load-page-data";
 
 // Timeline (28_timeline.md §5, ADR-0047, Stitch 14 / ADR-0070).
@@ -39,6 +40,7 @@ export default async function ProjectTimelinePage(props: {
       fields={fields}
       currentUserId={actor.userId}
       initialFilter={parseFilterFromParams(search)}
+      initialZoom={parseZoom(search.zoom)}
     />
   );
 }
@@ -66,8 +68,20 @@ function parseFilterFromParams(
   }
   try {
     const parsed = parseIssueFilter(query);
+    // `all=1` is how the page writes "no filter at all" into its own address
+    // (audit P-16), so a reload doesn't put "Open only" back.
+    if (query.get("all") === "1") return parsed;
     return Object.keys(parsed).length === 0 ? { openOnly: true } : parsed;
   } catch {
     return { openOnly: true };
   }
+}
+
+const ZOOMS: readonly ZoomDto[] = ["DAY", "WEEK", "MONTH"];
+
+/** `?zoom=` as the page writes it; anything else is the default, Week. */
+function parseZoom(value: string | string[] | undefined): ZoomDto {
+  return typeof value === "string" && (ZOOMS as readonly string[]).includes(value)
+    ? (value as ZoomDto)
+    : "WEEK";
 }

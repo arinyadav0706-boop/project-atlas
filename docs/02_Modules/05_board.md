@@ -75,7 +75,14 @@ visualization**; any scoping (Sprint, Epic, Assignee, Labels, …) is an optiona
   this; without enforcement every column accepts the card.
 - **BR-13 (state in the URL):** Filters, group and sort live in the board's
   URL (as on the Issues page, 04_issues BR-10), so a board can be shared and
-  Back restores it. The Status filter narrows the board to that one column.
+  Back restores it. The Status filter narrows the board to that one column,
+  and each swimlane's count is then that column's count, not the lane's whole
+  total (audit P-12).
+- **BR-14 (the card is the link, audit P-13/P-14):** a click anywhere on a
+  card opens its issue in the drawer; a drag (past 5px) never does. "Blocked by
+  N" is a link of its own to the same drawer at its Linked issues
+  (`#linked-issues`), where the blockers are listed: the card carries how many
+  open issues block it, not which, so the list is where "the blocker" is.
 
 ## Database
 

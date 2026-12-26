@@ -22,8 +22,11 @@ export function BoardLaneHeader({
   loading,
   dimmed,
   onToggle,
+  onlyStatusId = null,
 }: {
   lane: Omit<BoardLaneDto, "columns">;
+  /** The Status filter's one column: count only what the lane shows (audit P-12). */
+  onlyStatusId?: string | null;
   group: Exclude<BoardGroupDto, "NONE">;
   open: boolean;
   loading: boolean;
@@ -32,6 +35,7 @@ export function BoardLaneHeader({
   onToggle: () => void;
 }) {
   const priority = group === "PRIORITY" ? PRIORITY_META[lane.key as IssuePriorityDto] : null;
+  const count = onlyStatusId ? (lane.counts[onlyStatusId] ?? 0) : lane.count;
   return (
     <button
       type="button"
@@ -66,7 +70,7 @@ export function BoardLaneHeader({
       )}
       <span className="truncate text-sm font-semibold text-foreground">{lane.label}</span>
       <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-        {NUMBERS.format(lane.count)}
+        {NUMBERS.format(count)}
       </span>
       {loading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
     </button>

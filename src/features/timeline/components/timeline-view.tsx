@@ -1,8 +1,11 @@
 "use client";
 
+import { openIssueDrawer, replaceViewQuery } from "@/features/issues/lib/issue-drawer-url";
+import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
+import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
+import { useToday } from "@/shared/hooks/use-today";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -33,7 +36,6 @@ import {
   buildTicks,
   isConflict,
   spanOf,
-  startOfDay,
   toDayString,
   xFor,
   type Span,
@@ -76,16 +78,18 @@ export function TimelineView({
   fields,
   currentUserId,
   initialFilter,
+  initialZoom = "WEEK",
 }: {
   projectId: string;
   people: PersonOption[];
   fields: CustomFieldDefinitionDto[];
   currentUserId: string;
   initialFilter: IssueFilter;
+  /** `?zoom=` from the address (audit P-16). */
+  initialZoom?: ZoomDto;
 }) {
-  const router = useRouter();
   const [filter, setFilter] = useState<IssueFilter>(initialFilter);
-  const [zoom, setZoom] = useState<ZoomDto>("WEEK");
+  const [zoom, setZoom] = useState<ZoomDto>(initialZoom);
   const [data, setData] = useState<TimelineDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -121,9 +125,29 @@ export function TimelineView({
     void load(filter);
   }, [filter, load]);
 
+  // The filters and zoom live in the address, so a reload, a shared link or
+  // Back from an issue returns to the same chart (audit P-16). An empty filter
+  // is written as `all=1`: with no parameters the page opens on open work.
+  // Written only once the user changes something: the address they arrived on
+  // already describes the first chart, and a write during the first render
+  // lands before Next records its own history state, leaving an entry Back
+  // can't return to.
+  const arrived = useRef({ filter, zoom });
+  useEffect(() => {
+    if (filter === arrived.current.filter && zoom === arrived.current.zoom) return;
+    const q = issueFilterToQuery(filter);
+    if (q.toString() === "") q.set("all", "1");
+    if (zoom !== "WEEK") q.set("zoom", zoom);
+    replaceViewQuery(q);
+  }, [filter, zoom]);
+
+  // The drawer says when it changed an issue; the chart re-reads its dates.
+  const reloadAfterDrawer = useCallback(() => void load(filter), [load, filter]);
+  useIssueChanged(reloadAfterDrawer);
+
   // One clock for the whole render. Reading `new Date()` in several places
   // could put the today-marker and a bar on different days across midnight.
-  const today = useMemo(() => startOfDay(new Date()), []);
+  const today = useToday();
 
   const spanById = useMemo(() => {
     const map = new Map<string, Span>();
@@ -202,6 +226,30 @@ export function TimelineView({
     );
   }, [data, axis, today, spanById, grouped]);
 
+  // "N scheduling conflicts" walks the red arrows (audit P-21): each press
+  // brings the next waiting bar into view and focuses it, wrapping round.
+  const conflictStep = useRef(0);
+  function showNextConflict() {
+    const el = scrollRef.current;
+    const list = (data?.links ?? []).filter((l) => l.conflict);
+    if (!el || list.length === 0) return;
+    const link = list[conflictStep.current % list.length]!;
+    conflictStep.current += 1;
+    const span = spanById.get(link.dependentId);
+    const index = rowIndexById.get(link.dependentId);
+    if (!span || index === undefined) return;
+    const visible = el.clientWidth - (railRef.current?.offsetWidth ?? 0);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      left: Math.max(0, xFor(axis, span.start) - visible / 3),
+      top: Math.max(0, index * TIMELINE_ROW_HEIGHT - 2 * TIMELINE_ROW_HEIGHT),
+      behavior: reduce ? "auto" : "smooth",
+    });
+    el.querySelector<HTMLElement>(`[data-row-id="${link.dependentId}"]`)?.focus({
+      preventScroll: true,
+    });
+  }
+
   function scrollToToday() {
     const el = scrollRef.current;
     if (!el) return;
@@ -251,10 +299,9 @@ export function TimelineView({
     }
   }
 
-  const openIssue = useCallback(
-    (row: TimelineRowDto) => router.push(`/projects/${projectId}/issues/${row.id}`),
-    [router, projectId],
-  );
+  // In the drawer, like Board and Backlog: the chart stays where it was
+  // scrolled, and Back closes the issue (audit P-15).
+  const openIssue = useCallback((row: TimelineRowDto) => openIssueDrawer(row.key), []);
 
   const rows = data?.rows ?? [];
   const gridHeight = rows.length * TIMELINE_ROW_HEIGHT;
@@ -286,13 +333,17 @@ export function TimelineView({
           // The count, not just the colour: a red arrow somewhere off-screen
           // is not a warning anybody receives (BR-8).
           conflicts > 0 && (
-            <span
-              title="A blocking issue finishes after the work waiting on it is due to start. Those arrows are red."
-              className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FFD8D8] bg-[#FFF0F0] px-2.5 text-[12px] font-semibold text-danger-ink dark:border-danger-line dark:bg-danger-tint"
+            <button
+              type="button"
+              onClick={showNextConflict}
+              disabled={Boolean(moving)}
+              title="A blocking issue finishes after the work waiting on it is due to start. Those arrows are red. Click to go to the next one."
+              aria-label={`${conflicts} scheduling ${conflicts === 1 ? "conflict" : "conflicts"}. Show the next`}
+              className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FFD8D8] bg-[#FFF0F0] px-2.5 text-[12px] font-semibold text-danger-ink transition-colors hover:bg-[#FFE4E4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-danger-line dark:bg-danger-tint"
             >
               <MaterialSymbol name="warning" size={15} />
               {conflicts} scheduling {conflicts === 1 ? "conflict" : "conflicts"}
-            </span>
+            </button>
           )
         }
         end={
@@ -319,13 +370,15 @@ export function TimelineView({
               Showing {rows.length} of {data.scheduledTotal.toLocaleString()} issues — the{" "}
               {rows.length} due soonest. Narrow the filters to see the rest.
             </span>
-            <button
-              type="button"
-              onClick={() => setFilter({})}
+            {/* "Clear filters" used to drop "Open only" too, which put more
+                rows over the cap, not fewer (audit P-6). The whole set is a
+                list, so the way to see all of it is the Issues page. */}
+            <Link
+              href={issuesListHref(projectId, filter)}
               className="font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              Clear filters
-            </button>
+              Open the list by due date
+            </Link>
           </div>
         )}
 
@@ -386,7 +439,6 @@ export function TimelineView({
                     {grouped.map((g) => (
                       <RailRow
                         key={g.row.id}
-                        projectId={projectId}
                         grouped={g}
                         moving={moving?.id === g.row.id}
                       />
@@ -515,6 +567,7 @@ export function TimelineView({
         total={data?.unscheduledTotal ?? 0}
         canEdit={data?.canEdit ?? false}
         onScheduled={() => load(filter)}
+        listHref={unscheduledListHref(projectId, filter)}
       />
     </div>
   );
@@ -611,20 +664,21 @@ function AxisHeader({
 }
 
 function RailRow({
-  projectId,
   grouped,
   moving,
 }: {
-  projectId: string;
   grouped: GroupedRow;
   /** Its bar is being dragged (Stitch 14e). */
   moving: boolean;
 }) {
   const { row, head, child } = grouped;
   const done = row.status === "DONE";
+  // Opens the drawer, as the bar does; still a real link for a new tab.
+  const link = useIssueDrawerLink()(row.key);
   return (
-    <Link
-      href={`/projects/${projectId}/issues/${row.id}`}
+    <a
+      href={link.href}
+      onClick={link.onClick}
       style={{ height: TIMELINE_ROW_HEIGHT }}
       className={cn(
         "flex items-center gap-2 overflow-hidden border-b border-border-subtle pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
@@ -684,7 +738,7 @@ function RailRow({
           )}
         </>
       )}
-    </Link>
+    </a>
   );
 }
 
@@ -771,4 +825,21 @@ function conflictText(
       : `Ends after ${keyOf(link.dependentId)} is due to start (${dayText(dependent.start)})`;
   }
   return null;
+}
+
+/**
+ * The project's Issues list with the chart's filters, nearest due first: where
+ * to see every dated issue when the chart stops at its cap (audit P-6).
+ */
+function unscheduledListHref(projectId: string, filter: IssueFilter): string {
+  const q = issueFilterToQuery({ ...filter, due: "NONE" });
+  q.set("group", "none");
+  return `/projects/${projectId}/issues?${q.toString()}`;
+}
+
+function issuesListHref(projectId: string, filter: IssueFilter): string {
+  const q = issueFilterToQuery(filter);
+  q.set("sort", "DUE_DATE_ASC");
+  q.set("group", "none");
+  return `/projects/${projectId}/issues?${q.toString()}`;
 }

@@ -1,7 +1,7 @@
 "use client";
 
+import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { useState } from "react";
-import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {
@@ -88,7 +88,7 @@ export function CalendarGrid({
   dragHandlers,
   draggingId,
   overDay,
-  projectId,
+  onOpen,
 }: {
   events: CalendarEventDto[];
   from: Date;
@@ -102,8 +102,8 @@ export function CalendarGrid({
   dragHandlers: (payload: DragPayload) => Record<string, unknown>;
   draggingId: string | null;
   overDay: string | null;
-  /** For the "+N more" list's links. */
-  projectId: string;
+  /** Open an issue, by key, in the drawer (audit P-2, P-3, P-15). */
+  onOpen: (key: string) => void;
 }) {
   const weeks = buildCalendar(events, from, to, maxLanes);
   const todayKey = toDayString(today);
@@ -176,7 +176,7 @@ export function CalendarGrid({
           key={toDayString(week.row.start)}
           week={week}
           events={events}
-          projectId={projectId}
+          onOpen={onOpen}
           todayKey={todayKey}
           anchorMonth={anchorMonth}
           canEdit={canEdit}
@@ -194,7 +194,7 @@ export function CalendarGrid({
 function WeekRow({
   week,
   events,
-  projectId,
+  onOpen,
   todayKey,
   anchorMonth,
   canEdit,
@@ -206,7 +206,7 @@ function WeekRow({
 }: {
   week: CalendarWeek<CalendarEventDto>;
   events: CalendarEventDto[];
-  projectId: string;
+  onOpen: (key: string) => void;
   todayKey: string;
   anchorMonth: number | undefined;
   canEdit: boolean;
@@ -284,7 +284,6 @@ function WeekRow({
                 more={more}
                 top={headerH + lanes * laneH + 2}
                 events={events}
-                projectId={projectId}
               />
             )}
           </div>
@@ -313,6 +312,7 @@ function WeekRow({
             canEdit={canEdit}
             dragging={draggingId === seg.item.id}
             dragHandlers={dragHandlers}
+            onOpen={onOpen}
           />
         ))}
       </div>
@@ -332,7 +332,9 @@ function EventBar({
   canEdit,
   dragging,
   dragHandlers,
+  onOpen,
 }: {
+  onOpen: (key: string) => void;
   event: CalendarEventDto;
   startCol: number;
   length: number;
@@ -364,6 +366,15 @@ function EventBar({
       aria-label={`${event.key} ${event.title}`}
       data-event-key={event.key}
       {...(canEdit ? dragHandlers({ id: event.id, grabOffsetDays }) : {})}
+      // A viewer's bar starts no gesture, so its click opens the issue here;
+      // Enter and Space open it for everyone (audit P-2, P-3).
+      onClick={canEdit ? undefined : () => onOpen(event.key)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(event.key);
+        }
+      }}
       className={cn(
         "pointer-events-auto absolute flex items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border-l-[3px] px-2 text-[12px] text-foreground transition-colors",
         week ? "h-7 font-medium" : "h-6",
@@ -423,15 +434,14 @@ function MoreButton({
   more,
   top,
   events,
-  projectId,
 }: {
   day: Date;
   more: number;
   top: number;
   events: CalendarEventDto[];
-  projectId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const drawerLink = useIssueDrawerLink();
   const dayStart = startOfDay(day).getTime();
   // Computed only when open: the list is the whole day, not just the hidden part.
   const onDay = open
@@ -486,10 +496,16 @@ function MoreButton({
           </button>
         </div>
         <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">
-          {onDay.map((e) => (
+          {onDay.map((e) => {
+            const link = drawerLink(e.key);
+            return (
             <li key={e.id}>
-              <Link
-                href={`/projects/${projectId}/issues/${e.id}`}
+              <a
+                href={link.href}
+                onClick={(ev) => {
+                  link.onClick(ev);
+                  setOpen(false);
+                }}
                 className="flex items-center justify-between gap-1.5 rounded text-[12px] text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
               >
                 <span className="flex min-w-0 items-center gap-1.5">
@@ -500,9 +516,10 @@ function MoreButton({
                 <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
                   {STATUS_TEXT[e.status] ?? e.status}
                 </span>
-              </Link>
+              </a>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </PopoverContent>
     </Popover>

@@ -56,7 +56,7 @@ async function seed() {
     });
 
   const actor: Actor = { userId: lead.id, orgRole: "MEMBER", organizationId: org.id };
-  return { project, issue, actor };
+  return { project, issue, actor, lead };
 }
 
 describe("Timeline read (ADR-0070)", () => {
@@ -105,5 +105,35 @@ describe("Timeline read (ADR-0070)", () => {
     const tasks = await TimelineService.get(s.actor, s.project.id, { type: "TASK" });
     expect(tasks.scheduledTotal).toBe(2);
     expect(tasks.unscheduledTotal).toBe(1);
+  });
+
+  it("keeps the 200 due soonest when it truncates, whatever their start (P-17)", async () => {
+    const s = await seed();
+    const statusId = await statusFor(s.project.id, "TODO");
+    // 200 issues that start early but are due late in the year…
+    await prisma.issue.createMany({
+      data: Array.from({ length: 200 }, (_, i) => ({
+        projectId: s.project.id,
+        key: `TL-${i + 10}`,
+        type: "TASK" as const,
+        title: `late ${i}`,
+        status: "TODO" as const,
+        statusId,
+        priority: "MEDIUM" as const,
+        reporterId: s.lead.id,
+        rank: nextRank(),
+        startDate: new Date("2026-08-01T00:00:00Z"),
+        dueDate: new Date(`2026-12-${String((i % 28) + 1).padStart(2, "0")}T00:00:00Z`),
+      })),
+    });
+    // …and one that starts last but is due before all of them.
+    await s.issue({ key: "TL-1", startDate: "2026-08-20", dueDate: "2026-08-21" });
+
+    const res = await TimelineService.get(s.actor, s.project.id, {});
+    expect(res.truncated).toBe(true);
+    expect(res.rows).toHaveLength(200);
+    expect(res.rows.map((r) => r.key)).toContain("TL-1");
+    // Still drawn in start order: the late starter is last.
+    expect(res.rows.at(-1)!.key).toBe("TL-1");
   });
 });

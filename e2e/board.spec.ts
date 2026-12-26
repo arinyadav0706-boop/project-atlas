@@ -35,7 +35,8 @@ function column(page: Page, name: string) {
 
 /** Cards in a column, located by their title link (it opens the drawer). */
 function cards(col: Locator) {
-  return col.locator('a[href*="issue="]');
+  // Not the "Blocked by N" chip, which links to the same drawer's Linked issues.
+  return col.locator('a[href*="issue="]:not([href*="#"])');
 }
 
 // dnd-kit uses a PointerSensor with a 5px activation distance, so `dragTo()`
@@ -262,4 +263,81 @@ test("an enforced workflow veils the columns a card can't reach", async ({ page 
   // Dropping on a veiled column changes nothing.
   await page.reload();
   await expect(column(page, "To Do").getByText(`${name} card`)).toBeVisible({ timeout: 20000 });
+});
+
+test("the whole card opens its issue, and Blocked by opens its Linked issues (P-13, P-14)", async ({
+  page,
+}) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const name = `Clicky ${Date.now()}`;
+  const projectId = await createProject(page, name);
+  const make = async (title: string) => {
+    const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+      data: { type: "TASK", title, priority: "MEDIUM" },
+    });
+    expect(res.status()).toBe(201);
+    return (await res.json()) as { id: string; key: string };
+  };
+  const card = await make(`${name} card`);
+  const { key: blockerKey } = await make(`${name} blocker`);
+  const link = await page.request.post(`/api/issues/${card.id}/links`, {
+    data: { type: "BLOCKS", direction: "inward", targetKey: blockerKey },
+  });
+  expect(link.status(), await link.text()).toBe(201);
+
+  await page.goto(`/projects/${projectId}/board`);
+  const cardTitle = page.getByRole("link", { name: `${name} card`, exact: true });
+  await expect(cardTitle).toBeVisible({ timeout: 20000 });
+
+  // Clicking the card's foot, not its title, opens the drawer.
+  const box = await cardTitle.boundingBox();
+  if (!box) throw new Error("card not on screen");
+  await page.mouse.click(box.x + 4, box.y + box.height + 48);
+  await expect(page).toHaveURL(new RegExp(`issue=${card.key}`));
+  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15000 });
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.getByRole("link", { name: "Blocked by 1" }).click();
+  await expect(page).toHaveURL(new RegExp(`issue=${card.key}#linked-issues`));
+  const linked = page.getByRole("dialog").getByRole("region", { name: "Linked issues" });
+  await expect(linked).toBeInViewport({ timeout: 15000 });
+  await expect(linked.getByText(`${name} blocker`)).toBeVisible();
+});
+
+test("with a Status filter a lane counts only that column's cards (P-12)", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const name = `Lanes ${Date.now()}`;
+  const projectId = await projectWithCard(page, name);
+  const second = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `${name} second`, priority: "MEDIUM" },
+  });
+  expect(second.status()).toBe(201);
+  // The project's own In Progress status, to move one card into it.
+  const workflow = await page.request.get(`/api/projects/${projectId}/statuses`);
+  const { statuses } = (await workflow.json()) as { statuses: { id: string; name: string }[] };
+  const inProgress = statuses.find((s) => s.name === "In Progress")!;
+  const { id: secondId, version } = (await second.json()) as { id: string; version: number };
+  const moved = await page.request.post(`/api/issues/${secondId}/transition`, {
+    data: { statusId: inProgress.id, expectedVersion: version },
+  });
+  expect(moved.ok(), await moved.text()).toBeTruthy();
+
+  await page.goto(`/projects/${projectId}/board?group=PRIORITY`);
+  const lane = page.getByRole("region", { name: "Medium lane" });
+  await expect(lane.getByRole("button", { expanded: true })).toContainText("2", { timeout: 20000 });
+
+  // Grouped, the column heads are not regions; the lane's own count is the check.
+  await page.goto(`/projects/${projectId}/board?group=PRIORITY&statusId=${inProgress.id}`);
+  await expect(lane.getByRole("button", { expanded: true })).not.toContainText("2", { timeout: 20000 });
+  await expect(lane.getByRole("button", { expanded: true })).toContainText("1");
+  await expect(lane.getByText(`${name} second`)).toBeVisible();
+  await expect(lane.getByText(`${name} card`)).toHaveCount(0);
+});
+
+test("the header's member faces open the project's members (P-22)", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  await openBoard(page);
+  await page.getByRole("link", { name: /members — see all$/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/settings/members`));
 });

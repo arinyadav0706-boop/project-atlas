@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
+import { LINKS_ANCHOR } from "@/features/issues/lib/issue-drawer-url";
 import {
   PRIORITY_META,
   TYPE_META,
@@ -75,7 +76,7 @@ export function BoardCard({
       className={cn(
         // Stitch's `shadow-2xs` is not a class in its Tailwind, so the card
         // sits flat on its hairline.
-        "flex flex-col gap-2 rounded-[10px] border border-border bg-surface p-3 transition-all hover:border-border-strong",
+        "relative flex flex-col gap-2 rounded-[10px] border border-border bg-surface p-3 transition-all hover:border-border-strong",
         canWrite && "cursor-grab active:cursor-grabbing",
         sortable.isDragging && !overlay && "opacity-40",
         // Stitch's lifted card: a blue edge, a slight tilt and a deep shadow.
@@ -116,7 +117,9 @@ export function BoardCard({
           else open.onClick(e);
         }}
         className={cn(
-          "line-clamp-2 rounded text-sm font-medium leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          // Stretched over the card, so a click anywhere on it opens the issue
+          // (audit P-13); the blocked chip sits above it.
+          "line-clamp-2 rounded text-sm font-medium leading-snug after:absolute after:inset-0 after:z-[1] after:rounded-[10px] after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
           done
             ? "text-muted-foreground line-through decoration-muted-foreground/60"
             : cn("text-foreground", !overlay && "hover:underline"),
@@ -129,10 +132,24 @@ export function BoardCard({
       {(item.blockedBy || chips.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {!!item.blockedBy && (
-            <span className={cn(CHIP, "gap-1 bg-danger-tint font-semibold text-danger-ink")}>
+            <a
+              href={`${open.href}#${LINKS_ANCHOR}`}
+              draggable={false}
+              onClick={(e) => {
+                if (sortable.isDragging) return e.preventDefault();
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                window.history.pushState(null, "", `${open.href}#${LINKS_ANCHOR}`);
+              }}
+              title={`See what is blocking ${item.key}`}
+              className={cn(
+                CHIP,
+                "relative z-10 gap-1 bg-danger-tint font-semibold text-danger-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              )}
+            >
               <MaterialSymbol name="link_off:wght=450" size={12} />
               Blocked by {item.blockedBy}
-            </span>
+            </a>
           )}
           {chips.map((chip) => (
             <span

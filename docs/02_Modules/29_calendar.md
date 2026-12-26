@@ -28,7 +28,7 @@ recurring issues.
 | BR-8 | Every write goes through `PATCH /api/issues/{id}/schedule` (ADR-0048 §7), so version checks (ADR-0011), RBAC, the archived-project refusal and BR-4 of 28_timeline all apply unchanged. |
 | BR-9 | Reading needs only same-organization; a project in another org is a **404**, never a 403 (F-1). Writing needs MEMBER or LEAD on the project, or org ADMIN (ADR-0024), enforced **server-side**. |
 | BR-10 | Weeks start **Monday**, consistently with the Timeline's week ticks. |
-| BR-11 | All day arithmetic is **UTC**. A day is a day; local time puts an issue due the 14th into the 13th's cell for half the org. |
+| BR-11 | All day arithmetic is **UTC**. A day is a day; local time puts an issue due the 14th into the 13th's cell for half the org. Which day is *today* — the highlighted cell, the Today button — is the viewer's local calendar day, carried as that UTC date (28_timeline BR-24, audit P-20). |
 | BR-12 | At most **500 events** in the visible window. Beyond that the view says it truncated and points at the filter, rather than quietly showing a subset. |
 | BR-13 | A rolled-up Epic is **not** drawn. The Timeline computes an epic's span from its children because a Gantt is about hierarchy; a calendar is about what lands on a day, and a derived six-week band across every cell is noise. Epics with their own dates appear normally. |
 | BR-14 | Clicking a bar opens the issue; **dragging one never does** (28_timeline BR-15, same rule, same reason). |
@@ -36,6 +36,9 @@ recurring issues.
 | BR-16 | The calendar opens on the **whole project's open work** (`openOnly`), never on a narrowed scope. It briefly defaulted to assigned-to-me to thin out a crowded month; that reads as an app losing data and was reverted. Density is solved in the layout (BR-5), not by quietly changing what the page is about. `openOnly` stays because a month of finished work is the archive, and it is written on the filter bar, one click from off. See ADR-0048 §12. |
 | BR-17 | **The Unscheduled total is true and capped** (ADR-0071 §1). The response says how many matching issues have no due date (`unscheduledTotal`), capped at 10,000, so the panel can say "Unscheduled 12" while holding the first 50. |
 | BR-18 | **An issue with a start but no due date waits in the panel** (ADR-0071 §2). Picking a due date, or dropping it on a day, sets only the due date and keeps the start; a day before the start is refused, naming the start. |
+| BR-19 | **Every bar opens its issue, by mouse or keyboard** (audit P-2, P-3, P-15): a viewer's bar opens on click (only the drag is gated), Enter or Space on a focused bar opens it, and "+N more" lists links. All open the project drawer (`?issue=KEY`), so Back closes it; the Unscheduled panel's titles are drawer links (P-4). After an edit in the drawer the calendar reads itself again. |
+| BR-20 | **The view is its address** (audit P-16): the filter, `mode=WEEK` when not Month, and `date` once the user has stepped away from today are in the URL. An emptied filter writes `all=1` (28_timeline BR-20). Until the user steps, the calendar follows today. |
+| BR-21 | **The panel says what it holds and where the rest is** (audit P-18): "Show 50", and "All N in Issues →" to the list under the page's filter with no due date when more exist. |
 
 ## 3. Database
 

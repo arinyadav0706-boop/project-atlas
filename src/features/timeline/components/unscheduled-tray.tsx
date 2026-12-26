@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { DateField } from "@/features/timeline/components/date-field";
-import { addDays, startOfDay, toDayString } from "@/features/timeline/lib/scale";
+import { addDays, toDayString } from "@/features/timeline/lib/scale";
+import { localToday, startOfWeek } from "@/shared/lib/day";
+import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import type { TimelineRowDto } from "@/features/timeline/types/timeline.types";
 
 // Issues with no due date, and the fastest route onto the chart (BR-12) —
@@ -30,12 +33,15 @@ export function UnscheduledTray({
   total,
   canEdit,
   onScheduled,
+  listHref,
 }: {
   items: TimelineRowDto[];
   /** The true count (BR-17); `items` holds at most the first 50. */
   total: number;
   canEdit: boolean;
   onScheduled: () => void;
+  /** The project's Issues list of these same undated issues. */
+  listHref: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   if (items.length === 0) return null;
@@ -101,17 +107,28 @@ export function UnscheduledTray({
         <span className="text-muted-foreground">
           Showing {shown.length} of {total.toLocaleString()} unscheduled{" "}
           {total === 1 ? "issue" : "issues"}
-          {expanded && items.length < total && " — narrow the filters to see the rest"}
         </span>
-        {items.length > SHOWN && (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="flex items-center gap-1 font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            {expanded ? "Show fewer" : `View all ${total.toLocaleString()} →`}
-          </button>
-        )}
+        {/* "View all 236" opened 50 (audit P-18): the button says how many it
+            shows, and the rest are a link to the list. */}
+        <span className="flex items-center gap-4">
+          {items.length > SHOWN && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="flex items-center gap-1 font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              {expanded ? "Show fewer" : `Show ${items.length.toLocaleString()}`}
+            </button>
+          )}
+          {total > items.length && (
+            <Link
+              href={listHref}
+              className="flex items-center gap-1 font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              All {total.toLocaleString()} in Issues →
+            </Link>
+          )}
+        </span>
       </div>
     </section>
   );
@@ -146,11 +163,19 @@ function TrayRow({
     }
   }
 
-  /** The common case in one click: starts today, due a week out. */
+  /**
+   * "This week", in one click: due on this week's Sunday, the end of the
+   * week the button names (audit P-19). A start already set is kept (BR-18);
+   * otherwise the work starts today. A start after this week makes it due
+   * that day instead, so the dates never cross.
+   */
   function thisWeek() {
-    const today = startOfDay(new Date());
-    void schedule(toDayString(today), toDayString(addDays(today, 6)));
+    const today = localToday();
+    const sunday = toDayString(addDays(startOfWeek(today), 6));
+    const begin = item.startDate ?? toDayString(today);
+    void schedule(begin, begin > sunday ? begin : sunday);
   }
+  const link = useIssueDrawerLink()(item.key);
 
   const valid = due !== "" && (start === "" || start <= due);
 
@@ -159,9 +184,20 @@ function TrayRow({
       <td className="px-5">
         <TypeIcon type={item.type} size={17} />
       </td>
-      <td className="px-3 font-mono text-[12px] font-medium text-muted-foreground">{item.key}</td>
+      {/* Key and title open the issue, in the drawer (audit P-5). */}
+      <td className="px-3 font-mono text-[12px] font-medium text-muted-foreground">
+        <a href={link.href} onClick={link.onClick} tabIndex={-1} className="hover:text-accent hover:underline">
+          {item.key}
+        </a>
+      </td>
       <td className="max-w-0 truncate px-3 text-[13px] font-medium text-foreground">
-        {item.title}
+        <a
+          href={link.href}
+          onClick={link.onClick}
+          className="hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {item.title}
+        </a>
       </td>
       <td className="px-3">
         {canEdit ? (

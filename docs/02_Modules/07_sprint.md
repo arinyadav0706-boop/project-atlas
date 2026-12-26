@@ -84,6 +84,14 @@ themselves), follow-up-sprint at close, burndown/velocity.
   current order"). "Show n open issues" lists them (the sprint issue read with
   `openOnly=true`). A note says a completed sprint can't be reopened and done
   issues stay with it for reports.
+- **BR-16 (what a sprint card says, audit P-8…P-11):** an open sprint's
+  header gives issues done of total and, when anything is estimated, points
+  done of total. A completed sprint's row says what it delivered — "N
+  completed", its points, and "M not done" only if some of its issues have
+  since been reopened — because closing moves open work out, which made "n of n done" true
+  of every sprint. Its name opens that sprint in Reports
+  (`/reports?sprintId=`). "View all →" opens the Issues list under the page's
+  filter, that sprint, and no subtasks, so its total is the card's.
 
 ## Database
 

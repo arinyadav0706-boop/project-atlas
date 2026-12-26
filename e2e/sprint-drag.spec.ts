@@ -154,6 +154,12 @@ test("completing a sprint moves it to history and re-syncs the panel", async ({ 
   await expect(page.getByRole("region", { name: "Backlog" }).getByRole("link", { name: issueTitle })).toBeVisible();
   const history = page.getByRole("region", { name: "Completed sprints" });
   await history.getByRole("button", { name: "Expand completed sprints" }).click();
+  // What it delivered, not "n of n done" (P-8); the name opens its report (P-9).
+  await expect(history.getByText("0 completed")).toBeVisible();
+  await expect(history.getByRole("link", { name: sprintName })).toHaveAttribute(
+    "href",
+    /\/reports\?sprintId=/,
+  );
   await history.getByRole("button", { name: `Delete ${sprintName}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(/sprint deleted/i)).toBeVisible({ timeout: 15000 });

@@ -79,11 +79,30 @@ test("dates typed into the tray schedule the issue", async ({ page }) => {
   await expect(bar(page, undated.key)).toBeVisible({ timeout: 20000 });
 });
 
-test("clicking a bar opens its issue", async ({ page }) => {
+test("clicking a bar opens its issue in the drawer, and Back closes it (P-15)", async ({ page }) => {
   const name = `TL open ${Date.now()}`;
   const { projectId, dated } = await timelineWith(page, name);
   await bar(page, dated.key).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues/${dated.id}`), {
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/timeline\\?.*issue=${dated.key}`), {
+    timeout: 20000,
+  });
+  await expect(page.getByRole("dialog").getByText(`${name} dated`).first()).toBeVisible({
+    timeout: 20000,
+  });
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20000 });
+  await expect(bar(page, dated.key)).toBeVisible();
+});
+
+test("the zoom and filters stay in the address across a reload (P-16)", async ({ page }) => {
+  const name = `TL url ${Date.now()}`;
+  const { dated } = await timelineWith(page, name);
+  await expect(bar(page, dated.key)).toBeVisible({ timeout: 20000 });
+  await page.getByRole("radio", { name: "Month" }).click();
+  await expect(page).toHaveURL(/zoom=MONTH/);
+  await expect(page).toHaveURL(/openOnly=true/);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Month" })).toHaveAttribute("aria-checked", "true", {
     timeout: 20000,
   });
 });

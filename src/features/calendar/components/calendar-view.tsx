@@ -1,5 +1,8 @@
 "use client";
 
+import { openIssueDrawer, replaceViewQuery } from "@/features/issues/lib/issue-drawer-url";
+import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
+import { useToday } from "@/shared/hooks/use-today";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
@@ -45,7 +48,8 @@ import type {
 
 // The Calendar (29_calendar.md §5, ADR-0048; Stitch 15, ADR-0071).
 
-type Mode = "MONTH" | "WEEK";
+export type CalendarMode = "MONTH" | "WEEK";
+type Mode = CalendarMode;
 
 const MODES = [
   { value: "MONTH", label: "Month" },
@@ -61,20 +65,31 @@ export function CalendarView({
   fields,
   currentUserId,
   initialFilter,
+  initialMode = "MONTH",
+  initialDate = null,
 }: {
   projectId: string;
   people: PersonOption[];
   fields: CustomFieldDefinitionDto[];
   currentUserId: string;
   initialFilter: IssueFilter;
+  /** `?mode=` and `?date=` from the address (audit P-16). */
+  initialMode?: Mode;
+  initialDate?: string | null;
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<IssueFilter>(initialFilter);
-  const [mode, setMode] = useState<Mode>("MONTH");
+  const [mode, setMode] = useState<Mode>(initialMode);
   // One clock for the whole render: reading `new Date()` in several places
   // could put the today-pill and an event on different days across midnight.
-  const today = useMemo(() => startOfDay(new Date()), []);
-  const [anchor, setAnchor] = useState<Date>(today);
+  const today = useToday();
+  // The day shown: a day the reader moved to, or null to follow today, which
+  // can change under the page (local midnight, or the server's UTC day
+  // giving way to the reader's on hydration).
+  const [pinned, setPinned] = useState<Date | null>(() =>
+    initialDate ? startOfDay(`${initialDate}T00:00:00.000Z`) : null,
+  );
+  const anchor = pinned ?? today;
   const [data, setData] = useState<CalendarDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -112,6 +127,29 @@ export function CalendarView({
   useEffect(() => {
     void load(filter, window.from, window.to);
   }, [filter, window, load]);
+
+  // Filters, Month or Week, and the day shown live in the address, so a
+  // reload or Back from an issue returns to the same month (audit P-16). The
+  // day is left out while it is today, so a bookmark keeps opening on now.
+  // Only after a change of the user's (28_timeline: the arrival address is
+  // already right, and a first-render write breaks Back).
+  const arrived = useRef({ filter, mode, pinned });
+  useEffect(() => {
+    const a = arrived.current;
+    if (filter === a.filter && mode === a.mode && pinned === a.pinned) return;
+    const q = issueFilterToQuery(filter);
+    if (q.toString() === "") q.set("all", "1");
+    if (mode !== "MONTH") q.set("mode", mode);
+    if (pinned) q.set("date", toDayString(pinned));
+    replaceViewQuery(q);
+  }, [filter, mode, pinned]);
+
+  // The drawer says when it changed an issue; the grid re-reads its dates.
+  const reloadAfterDrawer = useCallback(
+    () => void load(filter, window.from, window.to),
+    [load, filter, window],
+  );
+  useIssueChanged(reloadAfterDrawer);
 
   const byId = useMemo(() => {
     const map = new Map<string, CalendarEventDto>();
@@ -182,12 +220,13 @@ export function CalendarView({
     [byId, commit],
   );
 
+  // In the drawer, like Board and Backlog (audit P-15).
   const onClickEvent = useCallback(
     (payload: DragPayload) => {
       const event = byId.get(payload.id);
-      if (event) router.push(`/projects/${projectId}/issues/${event.id}`);
+      if (event) openIssueDrawer(event.key);
     },
-    [byId, projectId, router],
+    [byId],
   );
 
   const { handlers, preview } = useDayDrag({ onDrop, onClick: onClickEvent });
@@ -199,7 +238,7 @@ export function CalendarView({
       : weekTitle(window.from, window.to);
 
   const step = (dir: 1 | -1) =>
-    setAnchor((a) => (mode === "MONTH" ? addMonths(a, dir) : addDays(a, dir * 7)));
+    setPinned(mode === "MONTH" ? addMonths(anchor, dir) : addDays(anchor, dir * 7));
 
   return (
     <div className="flex flex-col gap-4">
@@ -220,7 +259,7 @@ export function CalendarView({
           </div>
           <button
             type="button"
-            onClick={() => setAnchor(today)}
+            onClick={() => setPinned(null)}
             className={cn(PILL, "px-3.5 text-[12px]")}
           >
             Today
@@ -294,7 +333,7 @@ export function CalendarView({
                 dragHandlers={handlers}
                 draggingId={preview?.id ?? null}
                 overDay={preview?.overDay ?? null}
-                projectId={projectId}
+                onOpen={openIssueDrawer}
               />
             </>
           )}
@@ -309,6 +348,11 @@ export function CalendarView({
             canEdit={Boolean(data?.canEdit)}
             dragHandlers={handlers}
             draggingId={preview?.id ?? null}
+            listHref={`/projects/${projectId}/issues?${(() => {
+              const q = issueFilterToQuery({ ...filter, due: "NONE" });
+              q.set("group", "none");
+              return q.toString();
+            })()}`}
             onSchedule={(event, day) =>
               void commit(event, startOfDay(`${day}T00:00:00.000Z`), null)
             }

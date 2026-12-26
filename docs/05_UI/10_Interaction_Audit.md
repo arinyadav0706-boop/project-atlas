@@ -135,7 +135,7 @@ change before code (CLAUDE.md rule 2).
 | P-11 | Sprint "View all →" | `sprint-planning-view.tsx` | PARTIAL | Carry the filter; exclude subtasks so totals match | — |
 | P-12 | Board lane count with a Status filter | `board-lane.tsx` | MISLEADING | Count only the visible status | — |
 | P-13 | Board card body | `board-card.tsx` | PARTIAL | Whole card opens the drawer | — |
-| P-14 | Board "Blocked by KEY" chip | `board-card.tsx` | PARTIAL | Opens the blocker | — |
+| P-14 | Board "Blocked by N" chip | `board-card.tsx` | PARTIAL | Opens the issue at its Linked issues, where the N blockers are | — |
 | P-15 | Timeline / Calendar issue clicks | `timeline-view.tsx`, `calendar-view.tsx` | PARTIAL | Open the drawer, like Board and Backlog | — |
 | P-16 | Timeline / Calendar view state | same | PARTIAL | Filters, zoom, mode and month in the URL | — |
 | P-17 | Timeline "the 200 due soonest" | `timeline.service.ts` | CALC-WRONG (edge) | Cut by due date, then sort by start | — |
@@ -267,7 +267,7 @@ Status per item is tracked in the table below as fixes land.
 |---|---|---|
 | 1 — Home and shell | H-1…H-20, A-1…A-8 | Fixed 2026-12-26 (UX-13), except H-9 for the Inbox and bell (UX-14, needs `notifications.commentId`), H-14 (UX-15, needs a completed-at source) and A-6/A-7 (UX-16, moved to batch 5 with T-1) |
 | 2 — Issues | I-1…I-21 | Fixed 2026-12-26 (UX-17), except I-12 (UX-18, attachment preview) and I-21 (UX-19, editable reporter needs `reporterId` on PATCH). Notes: I-1 keeps the arrows when the page wasn't opened from a list, since 04_issues BR-14 (founder decision 2026-12-15) has them walk the project's list then; the position now links to that list and names it. Found while fixing I-13: Home's mention link for a reply went to a thread page that 404s for replies; it now opens the root's thread at the reply. |
-| 3 — Planning views | P-1…P-22 | Open |
+| 3 — Planning views | P-1…P-22 | Fixed 2026-12-26 (UX-20). Notes: P-14 — the chip carries a count of open blockers, not a key, so it opens the issue at its Linked issues (`#linked-issues`) rather than one blocker. P-17 restores 28_timeline BR-10 as written; the code had drifted to cutting by start. P-6 now links to the Issues list sorted by due date instead of offering a weaker "Clear filters". |
 | 4 — Reports, Dashboards, Workload | A-9…A-18 | Open |
 | 5 — Timesheets | T-1…T-24 | Open |
 | 6 — Settings, admin, developer | S-1…S-19 | Open |

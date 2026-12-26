@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LINKS_ANCHOR } from "@/features/issues/lib/issue-drawer-url";
 import { IssueLink } from "@/features/issues/components/detail/issue-link";
 import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
@@ -70,6 +71,14 @@ export function LinkPanel({
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  // A board card's "Blocked by N" opens the issue here (audit P-14): the
+  // blockers are this list, so it is what that chip points at.
+  useEffect(() => {
+    if (window.location.hash === `#${LINKS_ANCHOR}`) {
+      sectionRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, []);
 
   async function add() {
     const typed = key.trim();
@@ -124,6 +133,8 @@ export function LinkPanel({
 
   return (
     <section
+      ref={sectionRef}
+      id={LINKS_ANCHOR}
       aria-labelledby="links-heading"
       className={cn("flex flex-col", drawer ? "gap-2.5" : "gap-3")}
     >

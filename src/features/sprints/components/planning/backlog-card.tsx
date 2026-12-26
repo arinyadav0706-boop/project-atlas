@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import type { SprintWithProgressDto } from "@/features/sprints/types/sprint.types";
@@ -84,12 +85,15 @@ export function CompletedSprints({
   onToggle,
   canManage,
   onDelete,
+  reportHref,
 }: {
   sprints: SprintWithProgressDto[];
   open: boolean;
   onToggle: () => void;
   canManage: boolean;
   onDelete: (sprint: SprintWithProgressDto) => void;
+  /** That sprint's burndown in Reports (audit P-9). */
+  reportHref: (sprintId: string) => string;
 }) {
   return (
     <section aria-label="Completed sprints" className={CARD}>
@@ -126,15 +130,29 @@ export function CompletedSprints({
               className="flex h-12 items-center justify-between gap-3 border-b border-border-subtle px-4 text-xs last:border-b-0"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="truncate text-sm font-medium text-foreground">{s.name}</span>
+                <Link
+                  href={reportHref(s.id)}
+                  title={`${s.name} in Reports`}
+                  className="truncate text-sm font-medium text-foreground hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  {s.name}
+                </Link>
                 <span className="shrink-0 rounded-[6px] bg-muted px-2 py-0.5 font-medium text-foreground-soft">
                   Completed
                 </span>
                 <span className="shrink-0 text-muted-foreground">{sprintRange(s.startDate, s.endDate)}</span>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <span className="text-muted-foreground">
-                  {NUMBERS.format(s.progress.doneIssues)} of {NUMBERS.format(s.progress.totalIssues)} done
+                {/* Closing a sprint moves its open work out, so "12 of 12 done"
+                    was true of every sprint and said nothing (audit P-8). What
+                    it delivered is the number; anything left behind since is
+                    named. */}
+                <span className="tabular-nums text-muted-foreground">
+                  {NUMBERS.format(s.progress.doneIssues)} completed
+                  {s.progress.doneStoryPoints > 0 &&
+                    ` · ${NUMBERS.format(s.progress.doneStoryPoints)} pts`}
+                  {s.progress.totalIssues > s.progress.doneIssues &&
+                    ` · ${NUMBERS.format(s.progress.totalIssues - s.progress.doneIssues)} not done`}
                 </span>
                 {canManage && (
                   <button
