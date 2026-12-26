@@ -142,3 +142,52 @@ test("velocity, status and cycle time open the issues they count (A-9, A-10, A-1
   await page.getByRole("region", { name: "Work flow" }).getByRole("link", { name: /^Task: 1 issues/ }).click();
   await page.waitForURL(/\/issues\?.*type=TASK/);
 });
+
+test("a completed sprint shows what it committed and what carried over (ADR-0091)", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const key = ("C" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `Carry ${stamp}`, key);
+
+  const sprint = await page.request.post(`/api/projects/${projectId}/sprints`, { data: { name: "Sprint C" } });
+  const { id: sprintId } = (await sprint.json()) as { id: string };
+  const today = new Date();
+  const day = (d: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + d)).toISOString();
+  expect((await page.request.patch(`/api/sprints/${sprintId}`, { data: { startDate: day(-3), endDate: day(7) } })).ok()).toBe(true);
+  const create = async (title: string, storyPoints: number) => {
+    const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+      data: { type: "TASK", title, priority: "MEDIUM", sprintId, storyPoints },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    return (await res.json()) as { id: string; version: number };
+  };
+  const finished = await create(`Finished ${stamp}`, 3);
+  await create(`Unfinished ${stamp}`, 10);
+  expect((await page.request.post(`/api/sprints/${sprintId}/start`)).ok()).toBe(true);
+  const workflow = (await (await page.request.get(`/api/projects/${projectId}/statuses`)).json()) as {
+    statuses: { id: string; category: string }[];
+  };
+  const done = workflow.statuses.find((s) => s.category === "DONE")!;
+  const moved = await page.request.post(`/api/issues/${finished.id}/transition`, {
+    data: { statusId: done.id, expectedVersion: finished.version },
+  });
+  expect(moved.ok(), await moved.text()).toBe(true);
+  expect((await page.request.post(`/api/sprints/${sprintId}/complete`, { data: {} })).ok()).toBe(true);
+
+  // The API: 13 committed, 3 completed, 10 carried over — not "3 pts, burned to 0".
+  const velocity = (await (await page.request.get(`/api/projects/${projectId}/reports/velocity`)).json()) as {
+    data: { sprints: Record<string, unknown>[] };
+  };
+  expect(velocity.data.sprints[0]).toMatchObject({
+    points: 3,
+    committedPoints: 13,
+    carriedOverPoints: 10,
+  });
+
+  await page.goto(`/projects/${projectId}/reports`);
+  const burndown = page.getByRole("region", { name: "Sprint burndown" });
+  await expect(burndown.getByText(/13 pts committed · 10 pts carried over/)).toBeVisible({ timeout: 15000 });
+  await expect(burndown.getByText(/Starts from the scope committed at sprint start/)).toBeVisible();
+  const velocityCard = page.getByRole("region", { name: "Velocity" });
+  await expect(velocityCard.getByText(/outlined = committed: 3 of 13 pts done, 10 carried over/)).toBeVisible();
+});

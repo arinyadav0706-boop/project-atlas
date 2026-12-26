@@ -14,6 +14,8 @@ import {
 // pinned here rather than only through the registry.
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+// The day-end points, without the start point (ADR-0091 §4).
+const dayPoints = <T extends { start?: true }>(points: T[]) => points.filter((p) => !p.start);
 const at = (iso: string) => new Date(iso);
 
 const issue = (over: Partial<BurndownIssue> = {}): BurndownIssue => ({
@@ -134,12 +136,15 @@ describe("buildBurndown draws the real curve", () => {
   it("runs the ideal to the planned end and stops the line at today (ADR-0066)", () => {
     // Viewed on day 2, the ideal must not already be at zero.
     const partial = buildBurndown(issues, transitions, SPRINT, "points", utc("2026-08-04"));
-    expect(partial.points).toHaveLength(12);
-    expect(partial.points[1]!.ideal).toBeCloseTo(10 - 10 / 11, 5);
-    expect(partial.points[1]!.remaining).toBe(10);
-    expect(partial.points[2]!.remaining).toBeNull();
-    expect(partial.points[11]!.ideal).toBe(0);
-    expect(drawnPoints(partial.points)).toHaveLength(2);
+    const days = dayPoints(partial.points);
+    expect(partial.points[0]).toMatchObject({ start: true, day: "2026-08-03", remaining: 10, ideal: 10 });
+    expect(days).toHaveLength(12);
+    // The end of day 1 is one twelfth of the way down.
+    expect(days[0]!.ideal).toBeCloseTo(10 - 10 / 12, 5);
+    expect(days[1]!.remaining).toBe(10);
+    expect(days[2]!.remaining).toBeNull();
+    expect(days[11]!.ideal).toBe(0);
+    expect(drawnPoints(partial.points)).toHaveLength(3);
   });
 
   it("draws no line for a sprint that hasn't started", () => {
@@ -269,7 +274,7 @@ describe("edge cases that must not produce a misleading chart", () => {
     const series = buildBurndown([], [], SPRINT, "points", AFTER);
     expect(series.scope).toBe(0);
     expect(series.issueCount).toBe(0);
-    expect(series.points).toHaveLength(12);
+    expect(dayPoints(series.points)).toHaveLength(12);
     expect(series.points.every((p) => p.remaining === 0)).toBe(true);
   });
 
@@ -322,7 +327,7 @@ describe("an active sprint past its end date (12_Metrics §6)", () => {
   it("runs on to today while the sprint is active, the ideal staying at zero after the planned end", () => {
     const series = buildBurndown(issues, history, { ...SPRINT, active: true }, "points", utc("2026-08-21"));
     // 3 Aug to 21 Aug inclusive: the 12 planned days and 7 overdue ones.
-    expect(series.points).toHaveLength(19);
+    expect(dayPoints(series.points)).toHaveLength(19);
     expect(series.points.at(-1)).toEqual({ day: "2026-08-21", remaining: 5, ideal: 0 });
     expect(series.points.find((p) => p.day === "2026-08-14")!.ideal).toBe(0);
     expect(series.points.find((p) => p.day === "2026-08-03")!.ideal).toBe(8);
@@ -331,14 +336,14 @@ describe("an active sprint past its end date (12_Metrics §6)", () => {
 
   it("stops at the end date once the sprint is completed", () => {
     const series = buildBurndown(issues, history, { ...SPRINT, active: false }, "points", utc("2026-08-21"));
-    expect(series.points).toHaveLength(12);
+    expect(dayPoints(series.points)).toHaveLength(12);
     expect(series.points.at(-1)!.day).toBe("2026-08-14");
   });
 
   it("changes nothing for an active sprint that is still running", () => {
     const running = buildBurndown(issues, history, { ...SPRINT, active: true }, "points", utc("2026-08-05"));
-    expect(running.points).toHaveLength(12);
-    expect(running.points.filter((p) => p.remaining !== null)).toHaveLength(3);
+    expect(dayPoints(running.points)).toHaveLength(12);
+    expect(dayPoints(running.points).filter((p) => p.remaining !== null)).toHaveLength(3);
   });
 });
 
@@ -363,6 +368,6 @@ describe("doneAt (02_home BR-19, BR-23)", () => {
       "points",
       new Date("2026-12-03T12:00:00Z"),
     );
-    expect(series.points.map((p) => series.scope - (p.remaining ?? 0))).toEqual([0, 8, 3]);
+    expect(dayPoints(series.points).map((p) => series.scope - (p.remaining ?? 0))).toEqual([0, 8, 3]);
   });
 });

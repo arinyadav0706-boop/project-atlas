@@ -21,6 +21,51 @@ const sprintSelect = {
   endDate: true,
 } as const;
 
+// At completion (ADR-0091): what became of each issue in the sprint's scope.
+// Issues still here are Done or carried over; issues added mid-sprint get their
+// row now, sized as they stand; committed issues no longer here were removed.
+// Skipped for a sprint that started before scope was recorded (v1).
+async function recordOutcomes(tx: Prisma.TransactionClient, sprintId: string, actorId: string) {
+  const sprint = await tx.sprint.findUnique({ where: { id: sprintId }, select: { scopeSnapshotAt: true } });
+  if (!sprint?.scopeSnapshotAt) return;
+  const [members, rows] = await Promise.all([
+    tx.issue.findMany({
+      where: { sprintId, deletedAt: null, type: { not: "SUBTASK" } },
+      select: { id: true, status: true, storyPoints: true, estimateMinutes: true },
+    }),
+    tx.sprintScopeIssue.findMany({ where: { sprintId, deletedAt: null }, select: { issueId: true } }),
+  ]);
+  const known = new Set(rows.map((r) => r.issueId));
+  const outcomeOf = (status: string) => (status === "DONE" ? ("DONE" as const) : ("CARRIED_OVER" as const));
+  await tx.sprintScopeIssue.createMany({
+    data: members
+      .filter((m) => !known.has(m.id))
+      .map((m) => ({
+        sprintId,
+        issueId: m.id,
+        committed: false,
+        storyPoints: m.storyPoints,
+        estimateMinutes: m.estimateMinutes,
+        outcome: outcomeOf(m.status),
+        createdBy: actorId,
+      })),
+    skipDuplicates: true,
+  });
+  for (const outcome of ["DONE", "CARRIED_OVER"] as const) {
+    const ids = members.filter((m) => known.has(m.id) && outcomeOf(m.status) === outcome).map((m) => m.id);
+    if (ids.length > 0) {
+      await tx.sprintScopeIssue.updateMany({
+        where: { sprintId, issueId: { in: ids } },
+        data: { outcome, updatedBy: actorId },
+      });
+    }
+  }
+  await tx.sprintScopeIssue.updateMany({
+    where: { sprintId, outcome: null, issueId: { notIn: members.map((m) => m.id) } },
+    data: { outcome: "REMOVED", updatedBy: actorId },
+  });
+}
+
 export const SprintRepository = {
   async create(input: { projectId: string; name: string; goal: string | null; actorId: string }) {
     // Append to the end of the queue (FUT-8): one past the current max position.
@@ -125,9 +170,26 @@ export const SprintRepository = {
         where: { projectId, status: "ACTIVE", deletedAt: null, id: { not: id } },
       });
       if (activeCount > 0) return { ok: false as const, reason: "ANOTHER_ACTIVE" as const };
+      // The committed scope (ADR-0091): what the team took on, frozen with its
+      // sizes, in the same transaction as the start so the two cannot differ.
+      const committed = await tx.issue.findMany({
+        where: { sprintId: id, deletedAt: null, type: { not: "SUBTASK" } },
+        select: { id: true, storyPoints: true, estimateMinutes: true },
+      });
+      await tx.sprintScopeIssue.createMany({
+        data: committed.map((issue) => ({
+          sprintId: id,
+          issueId: issue.id,
+          committed: true,
+          storyPoints: issue.storyPoints,
+          estimateMinutes: issue.estimateMinutes,
+          createdBy: actorId,
+        })),
+        skipDuplicates: true,
+      });
       const sprint = await tx.sprint.update({
         where: { id },
-        data: { status: "ACTIVE", updatedBy: actorId },
+        data: { status: "ACTIVE", scopeSnapshotAt: new Date(), scopeSnapshotLate: false, updatedBy: actorId },
         select: sprintSelect,
       });
       return { ok: true as const, sprint };
@@ -146,13 +208,14 @@ export const SprintRepository = {
         where: { ...where, type: { not: "SUBTASK" } },
         select: { id: true },
       });
+      await recordOutcomes(tx, id, actorId);
       await tx.issue.updateMany({
         where,
         data: { sprintId: targetSprintId, updatedBy: actorId },
       });
       const sprint = await tx.sprint.update({
         where: { id },
-        data: { status: "COMPLETED", updatedBy: actorId },
+        data: { status: "COMPLETED", completedAt: new Date(), updatedBy: actorId },
         select: sprintSelect,
       });
       return { sprint, movedIssueIds: moved.map((i) => i.id) };

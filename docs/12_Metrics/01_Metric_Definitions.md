@@ -97,20 +97,39 @@ These terms mean exactly this, everywhere:
   `lib/capacity.ts` · **Spec:** `docs/02_Modules/21_workload.md` · **ADR-0034**
 - **Tested:** `workload.service.test.ts`, `workload.integration.test.ts`
 
-### 3. Velocity
+### 3. Velocity (committed vs completed, ADR-0091)
 
-- **Question:** how much does this project actually complete per sprint?
-- **Scope:** one project; the **8 most recent COMPLETED sprints**, ordered
-  oldest → newest for the chart.
-- **Formula per sprint:** `points = Σ storyPoints` and `issues = count(*)` over
-  issues **currently** in that sprint with `status = DONE`, `deletedAt IS NULL`.
-  `storyPoints = null` contributes 0.
-- **Known caveat (read before quoting it):** this is computed from the *present*
-  state, not a snapshot taken when the sprint closed. Moving an issue into a
-  finished sprint, or reopening one, retroactively changes history. A
-  point-in-time snapshot is the fix and is planned (see below).
+- **Question:** how much did this project set out to do each sprint, how much
+  did it complete, and how much carried over?
+- **Scope:** one project; the **8 most recently completed** sprints by
+  `Sprint.completedAt` (when it was actually completed — not its planned end),
+  ordered oldest → newest for the chart. Sprints completed before 2026-12-27
+  have no `completedAt`; they rank below every recorded one, by planned end.
+- **Inputs:** `sprint_scope_issues` rows (03_Database §2.6a): written for every
+  live non-subtask issue when the sprint **starts** (`committed`), and at
+  **completion** with an `outcome` (an issue that joined mid-sprint gets its row
+  then, `committed = false`). Sizes are frozen when the row is written.
+- **Formulas per sprint** (points = `Σ storyPoints`, `null` → 0; issues = count):
+  - `committed` = rows with `committed = true`;
+  - `completed` = rows with `outcome = DONE`;
+  - `carriedOver` = rows with `outcome = CARRIED_OVER` — open at completion and
+    moved to the backlog or the next sprint;
+  - `added` = rows with `committed = false`; `removed` = committed rows with
+    `outcome = REMOVED` (moved out or deleted before completion);
+  - identity: `committed + added − removed = completed + carriedOver`.
+- **History stops moving** for these sprints: reopening, re-estimating or
+  deleting an issue after the close changes none of the figures.
+- **Sprints without recorded scope** (`scopeTracking = NONE`: started before
+  2026-12-27, or completed before it): `committed`, `carriedOver`, `added`,
+  `removed` are **null**, never 0, and `completed` is the v1 figure — issues
+  **currently** in the sprint with `status = DONE`, live. That figure keeps v1's
+  caveat: it is present state, so reopening an issue changes it.
+- **Average velocity** (Reports KPI tile and the chart's dashed line): the mean of
+  `completed` over the bars shown.
 - **Where:** `report.repository.ts → completedSprintVelocity`,
-  `report.registry.ts → velocity`
+  `sprint-scope.repository.ts → outcomesBySprint`, `lib/velocity.ts` (pure),
+  `report.registry.ts → velocity` · **Tested:** `velocity.test.ts`,
+  `sprint-scope.integration.test.ts`
 
 ### 4. Status breakdown
 
@@ -149,32 +168,63 @@ These terms mean exactly this, everywhere:
 ### 6. Sprint burndown
 
 - **Question:** how much work was still open on each day of the sprint?
-- **Scope:** one sprint in one project, `startDate → endDate`, UTC days
-  inclusive. Days after today carry no `remaining` (null), so the line stops
-  at today while the ideal runs to the planned end (ADR-0066). A sprint without both dates has no burndown (`null`, with a
-  reason) — never a chart drawn over invented dates.
+- **Scope:** one sprint in one project: a **start point** (the sprint as it
+  began, at `startDate`, or when its scope was recorded if earlier), then the end
+  of each UTC day `startDate → endDate` inclusive (ADR-0091 §4). Days after
+  today carry no `remaining` (null), so the line stops at today while the ideal
+  runs to the planned end (ADR-0066). A sprint without both dates has no
+  burndown (`null`, with a reason) — never a chart drawn over invented dates.
 - **An ACTIVE sprint past its end date is overdue, not ended** (decided
   2026-12-26, 10_Interaction_Audit A-1/A-2). Its days run on past `endDate`
   up to today, until someone completes the sprint, so the line shows the work
   still being done; the ideal keeps its planned length and stays at zero after
-  `endDate`. A COMPLETED sprint stops at its end date as before. Every
-  surface calls it "overdue by N days", where N is today minus `endDate`.
-- **Cohort:** the issues **currently** in the sprint. This is the metric's one
-  approximation and it is stated on the chart (ADR-0037 §1): sprint membership
-  changes are not audited, so an issue added or removed mid-sprint is counted
-  as if it were there all along, or not at all.
+  `endDate`. Every surface calls it "overdue by N days", where N is today minus
+  `endDate`, in calendar days (ADR-0037 §5).
+- **A COMPLETED sprint runs to its completion day** (`completedAt`, ADR-0091): on
+  past `endDate` if it closed late (ideal at zero), stopping on the completion
+  day if it closed early. A sprint completed before 2026-12-27 has no
+  `completedAt` and stops at its end date as before.
+- **Scope (v2, ADR-0091)**, when the sprint's committed scope was recorded:
+  - the line and the ideal **start from `committed`** — Σ size of the rows
+    written at start (sizes as they were then);
+  - **membership at time T**, per issue: the latest `ISSUE_SPRINT_CHANGED` into
+    or out of this sprint after the snapshot and at or before T; else in if
+    committed; else in from its `createdAt` if it was created straight into the
+    sprint after the snapshot. Soft-deleted at or before T ⇒ out (a scope
+    change that day). Subtasks are not scope;
+  - each point carries `scope(D)` (Σ size of members), `added(D)` and
+    `removed(D)` (Σ size of members that joined / left since the previous
+    point), and `remaining(D) = committed + Σadded − Σremoved − done(D)`, where
+    `done(D)` is Σ size of members Done at D;
+  - a **completed** sprint's last point is the outcome rows: members = `DONE` ∪
+    `CARRIED_OVER`, `remaining = Σ CARRIED_OVER` = `carriedOver`. The line ends
+    at what carried over, never at zero because work was moved out;
+  - sizes: a row's frozen size where one exists, else (an added issue in a
+    running sprint) its size now. Re-estimates mid-sprint are not scope
+    changes (backlog RP-11).
+  - `scopeTracking`: `AT_START`, or `LATE` for sprints running when the
+    2026-12-27 migration snapshotted them (`scopeRecordedOn`): moves before the
+    snapshot are not replayed, so earlier days hold the recorded scope.
+- **Cohort (v1, `scopeTracking = NONE`):** the issues **currently** in the
+  sprint, subtasks included, for sprints that started before scope tracking.
+  Stated on the chart: "Started before scope tracking; shows current contents."
+  An issue added or removed mid-sprint is counted as if it were there all
+  along, or not at all.
 - **Unit** (viewer-selectable, default points):
   `points = storyPoints ?? 0` · `issues = 1` · `hours = estimateMinutes ?? 0`.
-- **Formula:** `remaining(D) = Σ size(i) for each cohort issue i whose replayed
-  status at 23:59:59.999Z on day D is not DONE`.
+- **Formula:** `remaining(D) = Σ size(i) for each member i whose replayed
+  status at 23:59:59.999Z on day D (or at `completedAt` on the completion day) is
+  not DONE`; the start point samples at the start.
 - **Status replay is exact, not assumed.** For issue `i` at time `T`:
   1. the `afterData` category of the latest `ISSUE_STATUS_CHANGED` at or before `T`; else
   2. the `beforeData` category of the **earliest** recorded transition — the true
      prior state, which is why no starting status is ever guessed; else
   3. the issue's current status (it has never changed).
-- **Ideal line:** straight, `scope → 0` across the planned days, reaching zero
-  on `endDate` and staying there on an overdue sprint's extra days. A reference, not a
-  target; not working-day-aware (ADR-0037 §5).
+- **Ideal line:** straight from `scope` (committed, in v2) at the start point to
+  zero at the end of the last planned day: at the end of planned day `i` of `N`,
+  `scope × (1 − (i+1)/N)` — so a one-day sprint's ideal is `[scope, 0]` — and
+  zero on any day after `endDate`. A reference, not a target; not
+  working-day-aware (ADR-0037 §5).
 - **Honesty counters, always returned:**
   - `unsized` — cohort issues with no value for the chosen unit. The line is a
     **floor**, not a reading.
@@ -191,12 +241,16 @@ These terms mean exactly this, everywhere:
 - **No sprint has run:** the next planned sprint (head of the Backlog queue) is
   selected and returned with its dates and `reasonCode = NOT_STARTED` (or
   `NO_DATES`), so the page can say when the burndown begins (Stitch 16b).
-- **Sprint progress** (the Reports KPI tile): `(scope − remaining on the last
-  drawn day) / scope`, in points; in issues when no issue in the sprint has
-  points.
-- **Where:** `src/features/reports/lib/burndown.ts` (pure),
-  `report.repository.ts → sprintBurndownInputs`, `report.registry.ts → burndown`
-- **Tested:** `burndown.test.ts` · **ADR-0037**
+- **Sprint progress** (the Reports KPI tile): `(scope(D) − remaining(D)) /
+  scope(D)` on the last drawn day D, where `scope(D)` is what is in the sprint
+  that day (v2) or the cohort's scope (v1); in points, or in issues when no
+  issue in the sprint has points.
+- **Where:** `src/features/reports/lib/burndown.ts` (pure: `buildScopeBurndown`
+  v2, `buildBurndown` v1), `sprint-scope.repository.ts`,
+  `report.repository.ts → sprintCohort, statusHistory`,
+  `report.registry.ts → burndown`
+- **Tested:** `burndown.test.ts`, `burndown.scope.test.ts`,
+  `sprint-scope.integration.test.ts` · **ADR-0037, ADR-0091**
 
 ### 7. Time tracking totals (per issue)
 
@@ -310,13 +364,13 @@ builds a chart, and so two reports never disagree.
 | Metric | Definition to implement |
 |---|---|
 | ~~**Sprint burndown**~~ | **Implemented 2026-08-07 — see §6** (ADR-0037). Resolved by replaying `ISSUE_STATUS_CHANGED`, which turned out to be *exact* because those rows carry `beforeData` as well as `afterData`. The residual gap was sprint **membership** history, which is not audited — so v1 states its cohort on the chart, and `ISSUE_SPRINT_CHANGED` now accrues for v2. |
-| **Sprint burndown v2 (true membership)** | Replay `ISSUE_SPRINT_CHANGED` so issues enter and leave the cohort on the day they actually did, and draw scope-change markers. Available once the event has accumulated over a full sprint. |
-| **Velocity (point-in-time)** | Supersedes §3's caveat: capture completed points at sprint close into a snapshot row, so history stops moving. Needs a doc + schema change first. A `sprint_daily_snapshot` would serve this **and** burndown v2 at once. |
+| ~~**Sprint burndown v2 (true membership)**~~ | **Implemented 2026-12-27 — see §6** (ADR-0091): committed scope recorded at start, membership replayed from `ISSUE_SPRINT_CHANGED`, scope steps on the chart. |
+| ~~**Velocity (point-in-time)**~~ | **Implemented 2026-12-27 — see §3** (ADR-0091): outcomes recorded at completion, so history stops moving for tracked sprints. Done with per-issue scope rows rather than a `sprint_daily_snapshot` job. |
 | **Throughput** | Count of issues reaching Done per UTC week. No estimates required, so it works for teams that don't estimate — the honest companion to velocity. |
 | **Lead time** | `created → first DONE`, distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
 | **Aging work in progress** | For each open issue currently In Progress/In Review: days since it entered that status. Surfaces stuck work that averages hide. |
 | **WIP per person** | Count of issues In Progress per person; pairs with Workload (effort) to show *spread* as well as *volume*. |
-| **Sprint predictability** | `completed ÷ committed` per sprint, where "committed" is the sprint's contents at start — needs the same snapshot as burndown. |
+| **Sprint predictability** | `completed ÷ committed` per sprint, where "committed" is the sprint's contents at start. **Unblocked** by ADR-0091: both figures are in §3's response; showing the ratio is backlog RP-13. |
 | **Team capacity forecast** | `Σ remaining ÷ (team size × weekly capacity)` → "this team is booked for N weeks". Blocked on per-person capacity (backlog WL-1). |
 
 ---

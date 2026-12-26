@@ -1,7 +1,7 @@
 # Module: Sprint
 
-**Status:** v2.4 (Stitch 08/09 port) · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
-· **Decisions:** ADR-0009 (rank), ADR-0011 (OCC), ADR-0013 (unified rank + scoped reorder), ADR-0014 (sprint assignment + backlog-page section), ADR-0065 (paging, status split, dialogs)
+**Status:** v2.5 (committed scope, ADR-0091) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27
+· **Decisions:** ADR-0009 (rank), ADR-0011 (OCC), ADR-0013 (unified rank + scoped reorder), ADR-0014 (sprint assignment + backlog-page section), ADR-0065 (paging, status split, dialogs), ADR-0091 (committed scope and outcomes)
 
 ## Overview
 
@@ -37,12 +37,21 @@ themselves), follow-up-sprint at close, burndown/velocity.
 - **BR-3 (complete, FR-4.3):** completing (`ACTIVE → COMPLETED`) moves every issue
   not in `DONE` status to the Backlog (`sprintId = null`) **or** to a chosen follow-up
   `PLANNED` sprint (`moveIncompleteToSprintId`), keeping its existing `rank`.
+- **BR-3a (committed scope and outcomes, ADR-0091):** **starting** a sprint
+  records its committed scope — a `sprint_scope_issues` row per live
+  non-subtask issue in it, with its story points and estimate frozen — and
+  `scopeSnapshotAt`, in the same transaction as the status change.
+  **Completing** it records, before unfinished work is moved out, each issue's
+  outcome: `DONE` or `CARRIED_OVER` for issues still in it (a row is added, sized
+  at close, for issues that joined mid-sprint), `REMOVED` for committed issues no
+  longer in it; and `completedAt`. Velocity and burndown read these
+  (`11_reports` BR-1, BR-4). Subtasks are not scope (26_subtasks BR-5).
 - **BR-4 (RBAC):** only `LEAD` can create, edit, start, or complete a sprint, and
   only `MEMBER`/`LEAD` can move issues in/out of a sprint. `VIEWER` and non-members
   get a read-only view (they still *see* the sprint — projects are org-visible).
 - **BR-5 (immutability):** a `COMPLETED` sprint is frozen — no issue may be moved
-  into or out of it. Its issue set at completion is the historical record for the
-  future velocity report (`11_reports.md`).
+  into or out of it. Its scope rows (BR-3a) are the historical record velocity
+  reads (`11_reports.md`).
 - **BR-6 (assignment, ADR-0014):** moving an issue between Backlog and a sprint (or
   repositioning it within a sprint) is one atomic `sprintId` + `rank` write, guarded
   by optimistic concurrency (ADR-0011); the target sprint must be in the same
@@ -95,8 +104,10 @@ themselves), follow-up-sprint at close, burndown/velocity.
 
 ## Database
 
-Reads/writes `Sprint` (existing) and `Issue` (`sprintId`, `rank`, `version`) —
-**no new tables, no schema change**. The sprint issue list query
+Reads/writes `Sprint` and `Issue` (`sprintId`, `rank`, `version`). v2.5
+(ADR-0091, migration `20261227140000_sprint_scope_snapshot`) adds
+`Sprint.scopeSnapshotAt`, `Sprint.scopeSnapshotLate`, `Sprint.completedAt` and
+the `sprint_scope_issues` table (BR-3a), written only by start and complete. The sprint issue list query
 (`WHERE projectId, sprintId = X ORDER BY rank`) is covered by the existing
 `issues(projectId, sprintId, rank)` index (ADR-0013); `Sprint` has
 `@@index([projectId, status])` for the active/planned lookup. See
@@ -151,6 +162,13 @@ list (ADR-0014):
 - Given a `VIEWER`, when they attempt any sprint action or drag, then it is disabled;
   a direct API call returns `403`.
 - Given a sprint with 5 issues (2 DONE), when it is read, then progress shows 2/5 (BR-7).
+- Given a planned sprint with two tasks and a subtask, when it starts, then two
+  committed scope rows are written with the tasks' points, and `scopeSnapshotAt`
+  is set (BR-3a).
+- Given an active sprint where one committed issue is Done, one is open, one was
+  moved out and one was added, when it is completed, then their outcomes are
+  `DONE`, `CARRIED_OVER`, `REMOVED`, and `CARRIED_OVER` with `committed = false`,
+  and `completedAt` is set (BR-3a).
 
 ## Validation
 
@@ -186,6 +204,6 @@ unfiltered backlog size the complete dialog quotes.
 - **Follow-up sprint at completion** (`moveIncompleteIssuesToSprintId`) instead of
   always returning to the Backlog.
 - **Multi-sprint planning** — several `PLANNED` sprints visible/orderable at once.
-- **Reports** — velocity (completed story points per closed sprint) and burndown,
-  consuming the `COMPLETED` record (`11_reports.md`).
+- ~~**Reports**~~ — velocity (committed vs completed) and burndown consume the
+  scope rows (BR-3a, `11_reports.md` v3.1).
 - Sprint templates / recurring cadence; sprint-level goals as a checklist.

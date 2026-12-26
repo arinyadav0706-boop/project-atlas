@@ -27,6 +27,8 @@ erDiagram
     PROJECT ||--o{ ISSUE : "contains"
 
     SPRINT ||--o{ ISSUE : "scopes (optional)"
+    SPRINT ||--o{ SPRINT_SCOPE_ISSUE : "records scope (ADR-0091)"
+    ISSUE ||--o{ SPRINT_SCOPE_ISSUE : "committed / added"
 
     ISSUE ||--o{ COMMENT : "has"
     ISSUE ||--o{ ATTACHMENT : "has"
@@ -76,6 +78,18 @@ erDiagram
         string status
         datetime startDate
         datetime endDate
+        datetime scopeSnapshotAt
+        boolean scopeSnapshotLate
+        datetime completedAt
+    }
+    SPRINT_SCOPE_ISSUE {
+        string id PK
+        string sprintId FK
+        string issueId FK
+        boolean committed
+        int storyPoints
+        int estimateMinutes
+        string outcome
     }
     ISSUE {
         string id PK

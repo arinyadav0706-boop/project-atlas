@@ -68,7 +68,8 @@ export const ReportService = {
       },
       unit,
       scope: series.scope,
-      points: series.points.map((p) => ({
+      // Home's burn-up is one point per day; the burndown's start point is not a day.
+      points: series.points.filter((p) => !p.start).map((p) => ({
         day: p.day,
         completed: p.remaining === null ? null : series.scope - p.remaining,
       })),

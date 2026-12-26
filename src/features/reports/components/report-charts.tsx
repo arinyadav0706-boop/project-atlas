@@ -32,7 +32,14 @@ import type {
   StatusBreakdownData,
   VelocityData,
 } from "@/features/reports/types/report.types";
-import { averageVelocity, overdueText, sprintProgress, sprintRange, weekdayDate } from "@/features/reports/lib/report-kpis";
+import {
+  averageVelocity,
+  overdueText,
+  sprintProgress,
+  sprintRange,
+  velocityCommitment,
+  weekdayDate,
+} from "@/features/reports/lib/report-kpis";
 import { CardMenu, ReportEmpty, ReportPanel } from "./report-parts";
 
 // The Stitch 16 chart cards. Each draws through the shared ECharts wrapper
@@ -59,6 +66,41 @@ const FLAT_REASON: Record<NonNullable<BurndownData["flatReason"]>, string> = {
 function amount(value: number, unit: BurndownAxisUnit): string {
   if (unit === "issues") return `${value} ${value === 1 ? "issue" : "issues"}`;
   return formatBurndownValue(value, unit);
+}
+
+/** How the sprint's scope is known (ADR-0091), said whenever a line is drawn. */
+function scopeNote(data: BurndownData): string | null {
+  if (!data.series) return null;
+  if (data.scopeTracking === "LATE") {
+    const on = data.scopeRecordedOn ? `, on ${weekdayDate(data.scopeRecordedOn)}` : "";
+    return `Scope recorded late${on}, when scope tracking began — changes before then are not shown.`;
+  }
+  if (data.scopeTracking === "AT_START") {
+    return "Starts from the scope committed at sprint start; scope added or removed mid-sprint shows as steps.";
+  }
+  return "Started before scope tracking; shows current contents.";
+}
+
+/** "Sprint 5 · Dec 7–18 · 13 pts committed · +5 added · 10 pts carried over". */
+function burndownBasis(data: BurndownData): string | null {
+  if (!data.sprintName) return null;
+  const range = data.startDate && data.endDate ? sprintRange(data.startDate, data.endDate) : null;
+  const series = data.series;
+  if (!series) {
+    return [data.sprintName, data.sprintStatus === "PLANNED" ? "planned" : range, amount(data.issueCount, "issues")]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const scope =
+    series.committed === null
+      ? [`${amount(series.scope, data.unit)} in the sprint now`]
+      : [
+          `${amount(series.committed, data.unit)} committed`,
+          series.added ? `+${amount(series.added, data.unit)} added` : null,
+          series.removed ? `−${amount(series.removed, data.unit)} removed` : null,
+          series.carriedOver !== null ? `${amount(series.carriedOver, data.unit)} carried over` : null,
+        ];
+  return [data.sprintName, range, overdueText(data), ...scope].filter(Boolean).join(" · ");
 }
 
 /** Stitch 16: a 36px ring by the card title. */
@@ -148,17 +190,8 @@ export function BurndownCard({
   );
   const progress = sprintProgress(data);
   const selected = data.sprints.find((s) => s.id === data.selectedSprintId);
-  const range = data.startDate && data.endDate ? sprintRange(data.startDate, data.endDate) : null;
-
-  const basis = !data.sprintName
-    ? null
-    : data.series
-      ? [data.sprintName, range, overdueText(data), `${amount(data.series.scope, data.unit)} in the sprint now`]
-          .filter(Boolean)
-          .join(" · ")
-      : [data.sprintName, data.sprintStatus === "PLANNED" ? "planned" : range, amount(data.issueCount, "issues")]
-          .filter(Boolean)
-          .join(" · ");
+  const basis = burndownBasis(data);
+  const scopeMoved = points.some((p) => (p.added ?? 0) > 0 || (p.removed ?? 0) > 0);
 
   return (
     <ReportPanel
@@ -211,10 +244,8 @@ export function BurndownCard({
       footer={
         <div className="mt-2 flex flex-col gap-1.5 border-t border-border-subtle pt-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* The cohort caveat (ADR-0037 §1), every time. */}
-            <span className="text-[11px] text-muted-foreground">
-              Uses the sprint&apos;s issues now — issues added or removed mid-sprint are not reflected.
-            </span>
+            {/* How the scope is known (ADR-0037 §1, ADR-0091), every time. */}
+            <span className="text-[11px] text-muted-foreground">{scopeNote(data)}</span>
             {data.series && (data.unsized > 0 || data.untrackedDone > 0) && (
               <span className="flex flex-wrap gap-1.5">
                 {data.unsized > 0 && <span className={CHIP}>{data.unsized} unsized</span>}
@@ -243,6 +274,12 @@ export function BurndownCard({
                 <span className="w-2.5 border-t-2 border-dashed border-neutral" />
                 Ideal
               </span>
+              {scopeMoved && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-cat-violet-tint px-2 py-0.5 text-[11px] font-medium text-cat-violet-ink">
+                  <span className="h-[1.5px] w-2.5 bg-cat-violet" />
+                  Scope
+                </span>
+              )}
             </div>
             <Chart buildOption={buildOption} height={260} summary={burndownSummary(points, data.unit)} />
           </>
@@ -383,12 +420,25 @@ export function VelocityCard({
 }) {
   // Memoised so the canvas is not torn down and rebuilt on every parent render.
   const compact = useIsPhone();
+  const bars = useMemo(
+    () =>
+      data.sprints.map((s) => ({
+        id: s.id,
+        name: s.name,
+        points: s.points,
+        issues: s.issues,
+        committed: s.committedPoints,
+        carriedOver: s.carriedOverPoints,
+      })),
+    [data.sprints],
+  );
   const buildOption = useCallback(
-    (theme: ChartTheme) => velocityOption(data.sprints, theme, { compact }),
-    [data.sprints, compact],
+    (theme: ChartTheme) => velocityOption(bars, theme, { compact }),
+    [bars, compact],
   );
   const n = data.sprints.length;
   const avg = averageVelocity(data).points;
+  const commitment = velocityCommitment(data);
   // A bar is one sprint's done issues (audit A-9): that list, not every done
   // issue in the project. The menu carries the same links for the keyboard.
   const doneIn = useCallback(
@@ -413,9 +463,17 @@ export function VelocityCard({
       actions={menu.length > 0 ? <CardMenu card="Velocity" items={menu} /> : null}
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Completed points · {n} completed {n === 1 ? "sprint" : "sprints"}
+          Completed points · {n} completed {n === 1 ? "sprint" : "sprints"}, by completion
           {/* On a phone the chart has no room for the average callout. */}
           {compact && avg !== null && avg > 0 && <> · dashed line = avg {avg} pts</>}
+          {/* ADR-0091: what was committed, for the sprints that recorded it. */}
+          {commitment && (
+            <>
+              {" "}· outlined = committed: {commitment.completed} of {commitment.committed} pts done,{" "}
+              {commitment.carriedOver} carried over
+              {commitment.sprints < n && <> ({commitment.sprints} of {n} sprints recorded scope)</>}
+            </>
+          )}
         </p>
       }
     >
@@ -428,7 +486,7 @@ export function VelocityCard({
           <Chart
             buildOption={buildOption}
             height={270}
-            summary={velocitySummary(data.sprints)}
+            summary={velocitySummary(bars)}
             onSelect={openBar}
             selectBy="column"
           />

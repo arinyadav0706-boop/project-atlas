@@ -102,10 +102,33 @@ least one `LEAD` (enforced in the service layer, not the DB — see
 | status | Enum `SprintStatus` | `PLANNED` \| `ACTIVE` \| `COMPLETED` |
 | startDate | DateTime? | required to transition to `ACTIVE` |
 | endDate | DateTime? | required to transition to `ACTIVE` |
+| position | Int | order of the planned queue (FUT-8) |
+| scopeSnapshotAt | DateTime? | when the committed scope (§2.6a) was recorded — at start; null = started before scope tracking (ADR-0091) |
+| scopeSnapshotLate | Boolean | default false; true when the 2026-12-27 migration recorded a running sprint's contents, not its start |
+| completedAt | DateTime? | when it was actually completed; null for sprints completed before 2026-12-27 (velocity orders by it) |
 | + audit fields | | |
 
 BR: only one `ACTIVE` sprint per project at a time (PRD FR-4.1) — enforced
 in the service layer via a transactional check.
+
+### 2.6a SprintScopeIssue (`sprint_scope_issues`, ADR-0091)
+A sprint's scope as recorded by its lifecycle: one row per issue committed at
+start, plus, at completion, one per issue that joined mid-sprint and was still
+in. Read by velocity and burndown (11_reports BR-1, BR-4); written only by
+sprint start and complete (07_sprint BR-3a).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | String (PK) | cuid (random UUID text for rows written by the backfill) |
+| sprintId | String (FK → Sprint) | |
+| issueId | String (FK → Issue) | never a subtask (26_subtasks BR-5) |
+| committed | Boolean | true = in the sprint when its scope was recorded |
+| storyPoints | Int? | frozen when the row is written: at start (committed), at close (added) |
+| estimateMinutes | Int? | frozen likewise |
+| outcome | Enum `SprintScopeOutcome`? | `DONE` \| `CARRIED_OVER` \| `REMOVED`; null until the sprint completes |
+| + audit fields | | |
+
+Unique `(sprintId, issueId)`. No hard deletes; the rows are history.
 
 ### 2.7 Issue
 The core entity.
@@ -630,6 +653,7 @@ one-line, reviewed addition.
 - `Project` 1—* `ProjectMember`, `Sprint`, `Issue`
 - `User` 1—* `ProjectMember`, `Issue` (as assignee/reporter), `Comment`, `Attachment`, `Notification`
 - `Sprint` 1—* `Issue` (optional — null while in backlog)
+- `Sprint` 1—* `SprintScopeIssue` *—1 `Issue` (ADR-0091)
 - `Issue` 1—* `Comment`, `Attachment`, `IssueLabel`; self-relation to `Epic` (an `Issue` of type `EPIC`)
 - `Comment` 1—* `Comment` (self-relation via `parentCommentId`, one level of replies only)
 - `Label` *—* `Issue` via `IssueLabel`

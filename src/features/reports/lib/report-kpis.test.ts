@@ -1,13 +1,32 @@
 import { describe, expect, it } from "vitest";
-import type { BurndownData } from "@/features/reports/types/report.types";
+import type { BurndownData, VelocitySprint } from "@/features/reports/types/report.types";
 import {
   averageVelocity,
   openIssues,
   sprintChip,
   sprintProgress,
   sprintRange,
+  velocityCommitment,
   weekdayDate,
 } from "./report-kpis";
+
+const NO_SCOPE = { committed: null, added: null, removed: null, carriedOver: null };
+
+const bar = (points: number, over: Partial<VelocitySprint> = {}): VelocitySprint => ({
+  id: `s${points}`,
+  name: "s",
+  completedAt: null,
+  points,
+  issues: 1,
+  committedPoints: null,
+  committedIssues: null,
+  carriedOverPoints: null,
+  carriedOverIssues: null,
+  addedPoints: null,
+  removedPoints: null,
+  scopeTracking: "NONE",
+  ...over,
+});
 
 const burndown = (over: Partial<BurndownData> = {}): BurndownData => ({
   unit: "points",
@@ -24,7 +43,10 @@ const burndown = (over: Partial<BurndownData> = {}): BurndownData => ({
       { day: "2026-11-17", remaining: 20, ideal: 23 },
       { day: "2026-11-18", remaining: null, ideal: 17 },
     ],
+    ...NO_SCOPE,
   },
+  scopeTracking: "NONE",
+  scopeRecordedOn: null,
   reason: null,
   reasonCode: null,
   issueCount: 30,
@@ -51,12 +73,31 @@ describe("sprintProgress", () => {
   });
 
   it("falls back to issues when no issue in the sprint has points", () => {
-    const pointsless = burndown({ series: { scope: 0, points: [{ day: "2026-11-10", remaining: 0, ideal: 0 }] } });
+    const pointsless = burndown({ series: { scope: 0, points: [{ day: "2026-11-10", remaining: 0, ideal: 0 }], ...NO_SCOPE } });
     const issues = burndown({
       unit: "issues",
-      series: { scope: 10, points: [{ day: "2026-11-10", remaining: 4, ideal: 10 }] },
+      series: { scope: 10, points: [{ day: "2026-11-10", remaining: 4, ideal: 10 }], ...NO_SCOPE },
     });
     expect(sprintProgress(pointsless, issues)).toMatchObject({ percent: 60, done: 6, unit: "issues" });
+  });
+
+  it("measures against what is in the sprint that day when scope is tracked (ADR-0091)", () => {
+    // 13 committed, 5 added: 18 in the sprint, 8 left → 10 of 18 done.
+    const tracked = burndown({
+      series: {
+        scope: 13,
+        points: [
+          { day: "2026-11-10", remaining: 13, ideal: 13, start: true, scope: 13 },
+          { day: "2026-11-11", remaining: 8, ideal: 10, scope: 18, added: 5, removed: 0 },
+        ],
+        committed: 13,
+        added: 5,
+        removed: 0,
+        carriedOver: null,
+      },
+      scopeTracking: "AT_START",
+    });
+    expect(sprintProgress(tracked)).toMatchObject({ done: 10, scope: 18, percent: 56 });
   });
 
   it("has no percent before the sprint starts, and says when it starts", () => {
@@ -72,11 +113,21 @@ describe("sprintProgress", () => {
 
 describe("the other tiles", () => {
   it("averages the velocity bars shown", () => {
-    expect(averageVelocity({ sprints: [48, 52, 55, 51, 58, 60].map((p, i) => ({ id: `s${i}`, name: "s", points: p, issues: 1 })) })).toEqual({
+    expect(averageVelocity({ sprints: [48, 52, 55, 51, 58, 60].map((p) => bar(p)) })).toEqual({
       points: 54,
       sprints: 6,
     });
     expect(averageVelocity({ sprints: [] })).toEqual({ points: null, sprints: 0 });
+  });
+
+  it("totals committed, completed and carried over across the sprints that recorded scope", () => {
+    const sprints = [
+      bar(5),
+      bar(3, { committedPoints: 13, carriedOverPoints: 10, scopeTracking: "AT_START" }),
+      bar(8, { committedPoints: 8, carriedOverPoints: 0, scopeTracking: "LATE" }),
+    ];
+    expect(velocityCommitment({ sprints })).toEqual({ committed: 21, completed: 11, carriedOver: 10, sprints: 2 });
+    expect(velocityCommitment({ sprints: [bar(5)] })).toBeNull();
   });
 
   it("counts open issues as every live issue not Done", () => {
