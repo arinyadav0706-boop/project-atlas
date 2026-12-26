@@ -65,6 +65,7 @@ export function auditIdsOf(rows: (AuditRowInput & { actorId: string | null })[])
     for (const data of [before, after]) {
       add(sets.users, data.userId);
       add(sets.users, data.assigneeId);
+      add(sets.users, data.requesterId);
       add(sets.issues, data.issueId);
       add(sets.projects, data.projectId);
       add(sets.sprints, data.sprintId);

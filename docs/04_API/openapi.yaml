@@ -683,13 +683,125 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/CreateProjectInput" }
+      description: >-
+        Allowed for everyone while the organization's project creation policy is
+        EVERYONE; under RESTRICTED only for holders of CREATE_PROJECTS (admins and
+        granted members) — 03_projects BR-14, ADR-0090.
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
+        "403": { description: "Creation is restricted and the caller lacks CREATE_PROJECTS (BR-14). Message: Your organization limits who can create projects. Use Request a project to ask for one." }
         "409": { description: The key belongs to another project, or did before that project was deleted (BR-10) }
+
+  /project-requests:
+    get:
+      tags: [projects]
+      summary: Project requests — the caller's own, or (reviewers) the organization's
+      description: >-
+        `view=mine` (default) lists the caller's requests; `view=review` lists every
+        request in the caller's organization and needs CREATE_PROJECTS (03_projects
+        BR-17, BR-20). Newest first.
+      parameters:
+        - name: view
+          in: query
+          schema: { type: string, enum: [mine, review], default: mine }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ProjectRequestStatus" }
+        - $ref: "#/components/parameters/PageParam"
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequestPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [projects]
+      summary: Request a project (only while creation is restricted, by someone who can't create)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectRequestInput" }
+      responses:
+        "201":
+          description: Created; every reviewer is notified (PROJECT_REQUESTED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "409": { description: "Creation isn't restricted, the caller can create projects, the suggested key is taken, or the caller already has 5 pending requests (BR-15, BR-16)" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /project-requests/{requestId}/approve:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Approve — create the project with the requester as LEAD (CREATE_PROJECTS)
+      description: >-
+        The body is the (possibly corrected) create form. Same validation and key
+        rules as POST /projects; the request becomes APPROVED in the same
+        transaction, only if still PENDING (03_projects BR-19). The requester is
+        notified (PROJECT_REQUEST_APPROVED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectInput" }
+      responses:
+        "201":
+          description: The new project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The key is taken (request stays pending), the request was already decided, or the requester is deactivated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /project-requests/{requestId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Decline a pending request, optionally with a reason (CREATE_PROJECTS)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeclineProjectRequestInput" }
+      responses:
+        "200":
+          description: Declined; the requester is notified (PROJECT_REQUEST_DECLINED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The request was already decided }
+
+  /project-requests/{requestId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Cancel your own pending request
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "403": { description: A reviewer who didn't make the request }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The request was already decided }
 
   /projects/{projectId}:
     parameters:
@@ -4181,6 +4293,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    ProjectRequestIdParam:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string }
 
   responses:
     Forbidden:
@@ -4484,7 +4601,13 @@ components:
       enum:
         [ASSIGNED, MENTIONED, STATUS_CHANGED, COMMENT_ADDED, UNBLOCKED, AUTOMATION,
          TIMESHEET_SUBMITTED, TIMESHEET_RETURNED, TIMESHEET_APPROVED, TIMESHEET_UNLOCKED,
-         WORKLOG_REMOVED]
+         WORKLOG_REMOVED,
+         PROJECT_REQUESTED, PROJECT_REQUEST_APPROVED, PROJECT_REQUEST_DECLINED]
+
+    ProjectCreationPolicy:
+      type: string
+      enum: [EVERYONE, RESTRICTED]
+      description: Who may create projects (13_admin BR-7, ADR-0090). EVERYONE is the default.
 
     Organization:
       type: object
@@ -4492,6 +4615,9 @@ components:
         id: { type: string }
         name: { type: string }
         domain: { type: string }
+        workingHoursPerDay: { type: number }
+        workingDaysPerWeek: { type: integer }
+        projectCreationPolicy: { $ref: "#/components/schemas/ProjectCreationPolicy" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -4515,7 +4641,7 @@ components:
 
     GrantableCapability:
       type: string
-      enum: [VIEW_TIME_REPORTS]
+      enum: [VIEW_TIME_REPORTS, CREATE_PROJECTS]
       description: The allow-list of capabilities an admin may grant to a MEMBER (ADR-0083 §1).
 
     ProfileDto:
@@ -4618,9 +4744,15 @@ components:
 
     UpdateOrganizationInput:
       type: object
+      required: [name]
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
         domain: { type: string }
+        workingHoursPerDay: { type: number, minimum: 1, maximum: 24 }
+        workingDaysPerWeek: { type: integer, minimum: 1, maximum: 7 }
+        projectCreationPolicy:
+          $ref: "#/components/schemas/ProjectCreationPolicy"
+          description: Omitted keeps the current value. Changing it is audited (ORG_SETTINGS_CHANGED).
 
     AuditLogEntry:
       type: object
@@ -4784,6 +4916,79 @@ components:
         key: { type: string, description: "Short uppercase code, e.g. ENG" }
         name: { type: string }
         description: { type: string }
+
+    ProjectRequestStatus:
+      type: string
+      enum: [PENDING, APPROVED, DECLINED, CANCELLED]
+
+    CreateProjectRequestInput:
+      type: object
+      required: [name, reason]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        key: { type: string, description: "Optional suggestion; empty or ^[A-Z][A-Z0-9]{1,9}$" }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    DeclineProjectRequestInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
+
+    ProjectRequest:
+      type: object
+      required: [id, name, key, reason, status, createdAt, requester, decidedBy, decidedAt, declineReason, project]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        key: { type: string, nullable: true }
+        reason: { type: string }
+        status: { $ref: "#/components/schemas/ProjectRequestStatus" }
+        createdAt: { type: string, format: date-time }
+        requester:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        decidedBy:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        declineReason: { type: string, nullable: true }
+        project:
+          type: object
+          nullable: true
+          description: The project an approval created, while it isn't deleted.
+          properties:
+            id: { type: string }
+            key: { type: string }
+            name: { type: string }
+
+    ProjectRequestPage:
+      type: object
+      required: [data, pagination, counts]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectRequest" }
+        pagination:
+          type: object
+          properties:
+            page: { type: integer }
+            pageSize: { type: integer }
+            total: { type: integer }
+        counts:
+          type: object
+          description: Requests per status in this view, whatever the status filter.
+          properties:
+            PENDING: { type: integer }
+            APPROVED: { type: integer }
+            DECLINED: { type: integer }
+            CANCELLED: { type: integer }
 
     UpdateProjectInput:
       type: object

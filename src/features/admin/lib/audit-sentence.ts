@@ -123,6 +123,8 @@ export function entityNameOf(row: AuditRowInput, names: AuditNameMaps): string |
       return names.organization;
     case "Sprint":
       return names.sprints.get(row.entityId) ?? own;
+    case "ProjectRequest":
+      return own;
     default:
       return null;
   }
@@ -243,11 +245,23 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
     }
     case "USER_STATUS_CHANGED":
       return summary([t(`${after.isActive === true ? "reactivated" : "deactivated"} ${named("a removed user")}`)]);
-    // ADR-0083: today the only grantable capability is time reports.
+    // ADR-0083, ADR-0090: the grantable capabilities, in words.
     case "CAPABILITY_GRANTED":
-      return summary([t(`gave ${named("a removed user")} access to time reports`)]);
+      return summary([
+        t(
+          after.capability === "CREATE_PROJECTS"
+            ? `let ${named("a removed user")} create projects`
+            : `gave ${named("a removed user")} access to time reports`,
+        ),
+      ]);
     case "CAPABILITY_REVOKED":
-      return summary([t(`removed ${named("a removed user")}'s access to time reports`)]);
+      return summary([
+        t(
+          after.capability === "CREATE_PROJECTS"
+            ? `stopped ${named("a removed user")} creating projects`
+            : `removed ${named("a removed user")}'s access to time reports`,
+        ),
+      ]);
     case "SIGNIN_RATE_LIMITED":
       return summary([t(`slowed down repeated sign-ins for ${row.entityId}`)]);
     case "SIGNIN_REJECTED_DOMAIN":
@@ -284,6 +298,23 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
     }
     case "ROLE_CHANGED":
       return summary([t(`changed ${entity ?? "a member"}'s project role`)], word(before.role), word(after.role), "blue");
+    // ADR-0090: the request's own name and key travel in the row.
+    case "PROJECT_REQUESTED":
+      return summary([t(`asked for the project ${named("a project")}`)]);
+    case "PROJECT_REQUEST_APPROVED": {
+      const key = str(after.key);
+      const requester = user(after.requesterId);
+      return summary([
+        t(`approved ${requester ? `${requester}'s` : "a"} request and created ${named("a project")}`),
+        ...(key ? [code(key)] : []),
+      ]);
+    }
+    case "PROJECT_REQUEST_DECLINED": {
+      const requester = user(after.requesterId);
+      return summary([t(`declined ${requester ? `${requester}'s` : "a"} request for ${named("a project")}`)]);
+    }
+    case "PROJECT_REQUEST_CANCELLED":
+      return summary([t(`cancelled their request for ${named("a project")}`)]);
     case "LABEL_CREATED":
     case "COMPONENT_CREATED":
     case "CUSTOM_FIELD_CREATED":
@@ -313,7 +344,9 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
       const words = changed.map((k) =>
         k === "workingMinutesPerDay" || k === "workingHoursPerDay" || k === "workingDaysPerWeek"
           ? "working week"
-          : k,
+          : k === "projectCreationPolicy"
+            ? "who can create projects"
+            : k,
       );
       const unique = [...new Set(words)];
       return summary([t(unique.length ? `changed the organization's ${list(unique)}` : "saved the organization settings")]);

@@ -1,6 +1,6 @@
 # Module: Notifications
 
-**Status:** v2.2 (Inbox, ADR-0076) · **Owner:** Founding CTO · **Last Updated:** 2026-12-16
+**Status:** v2.3 (project requests, ADR-0090) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27
 
 ## Overview
 
@@ -48,11 +48,24 @@ email digest, per-type preferences, explicit watch/follow.
 - BR-7 (ADR-0076): Inbox counts (per tab, type and project) cover the
   window shown, the last 14 days; the unread count and the Unread tab are
   never windowed.
+- BR-8 (ADR-0090, 03_projects BR-17/BR-18): **project requests.** A new
+  request notifies every active reviewer (admins and holders of
+  `CREATE_PROJECTS`) with `PROJECT_REQUESTED` ("Priya Sharma asked for a
+  project: Mobile App"), linking to `/projects/requests`. The decision notifies
+  the requester: `PROJECT_REQUEST_APPROVED` ("Arin approved your project request:
+  Mobile App (MOB). You're its lead."), which records the new project as
+  `projectId` and links to it, or `PROJECT_REQUEST_DECLINED` ("Arin declined your
+  project request: Mobile App", plus the reason when given), linking to "Your
+  requests". Entity type `PROJECT_REQUEST`, entity id the request. These rows
+  have no issue, so they show their stored message (BR-4).
 
 ## Database
 
 `Notification` — `docs/03_Database/01_Database_Design.md §2.12`, with
-`issueId` and `projectId` (ADR-0076).
+`issueId` and `projectId` (ADR-0076). ADR-0090 adds the types
+`PROJECT_REQUESTED`, `PROJECT_REQUEST_APPROVED`, `PROJECT_REQUEST_DECLINED`
+and the entity type `PROJECT_REQUEST` (migration
+`20261227130000_project_creation_policy_and_requests`).
 
 ## API
 
@@ -109,6 +122,11 @@ Clicking a notification marks it read and opens the issue.
   the dot goes, the unread pill drops by one, and the row stays in All.
 - Given no unread notifications, when the user opens the Unread tab, then
   it says "You're all caught up" and offers View all notifications.
+- Given an organization with two admins and a member granted
+  `CREATE_PROJECTS`, when a member requests a project, then each of the three
+  gets one `PROJECT_REQUESTED` notification and the requester gets none; when one
+  approves it, then the requester gets one `PROJECT_REQUEST_APPROVED` that opens
+  the new project.
 
 ## Validation
 

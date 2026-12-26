@@ -41,8 +41,9 @@ it("a MEMBER holds granted capabilities on the allow-list only (ADR-0083)", () =
   expect(hasCapability(granted, AdminCapability.MANAGE_USERS)).toBe(false);
 });
 
-it("only VIEW_TIME_REPORTS is grantable", () => {
-  expect(GRANTABLE_CAPABILITIES).toEqual(["VIEW_TIME_REPORTS"]);
+it("only VIEW_TIME_REPORTS and CREATE_PROJECTS are grantable (ADR-0083, ADR-0090)", () => {
+  expect(GRANTABLE_CAPABILITIES).toEqual(["VIEW_TIME_REPORTS", "CREATE_PROJECTS"]);
   expect(isGrantableCapability("VIEW_TIME_REPORTS")).toBe(true);
+  expect(isGrantableCapability("CREATE_PROJECTS")).toBe(true);
   expect(isGrantableCapability("MANAGE_USERS")).toBe(false);
 });

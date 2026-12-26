@@ -1,6 +1,6 @@
 # Module: Admin (Platform Control Plane)
 
-**Status:** Accepted v2.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-18 (Timesheets section, ADR-0084)
+**Status:** Accepted v2.4 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (Project creation card, ADR-0090)
 
 ## Overview
 
@@ -30,7 +30,8 @@ land.
   inline `orgRole` check at the call site (ADR-0022 §1, Coding Standards §7). An
   org ADMIN holds every capability. **Since ADR-0083** a MEMBER also holds the
   capabilities granted to them that are on the allow-list
-  (`GRANTABLE_CAPABILITIES`, today only `VIEW_TIME_REPORTS`); the admin-console
+  (`GRANTABLE_CAPABILITIES`: `VIEW_TIME_REPORTS`, and `CREATE_PROJECTS` since
+  ADR-0090); the admin-console
   capabilities are never grantable. `resolveCapabilities` stays the only place
   that decides, reading the grants loaded with the actor.
 - BR-2: `AuditLog` is **append-only** — this module exposes read (`list`, with
@@ -58,16 +59,25 @@ land.
 - BR-6: The flag **catalog** is code (typed registry); the DB stores only
   explicit per-org overrides. "Reset to default" deletes the override row
   (ADR-0023 §1).
+- BR-7 (ADR-0090): **Who can create projects** is an org setting,
+  `Organization.projectCreationPolicy`: `EVERYONE` (the default, every member)
+  or `RESTRICTED` (admins and members granted `CREATE_PROJECTS`). It is part of
+  the org settings (`MANAGE_ORGANIZATION`) and changing it is audited as
+  `ORG_SETTINGS_CHANGED` with `projectCreationPolicy` before/after (BR-3).
+  Enforcement and project requests are `03_projects.md` BR-14–BR-22.
 
 ## Database
 
 - `Organization`, `AuditLog` (append-only) — `docs/03_Database/01_Database_Design.md §2`.
+  `Organization.projectCreationPolicy` (enum `ProjectCreationPolicy`, default
+  `EVERYONE`) since `20261227130000_project_creation_policy_and_requests`.
 - `FeatureFlag` (new, `20260723140000_feature_flags`): per-org override rows,
   `@@unique([organizationId, key])` — §2 + §5.
 
 ## API (`docs/04_API/openapi.yaml`)
 
-- `GET/PATCH /admin/organization` — org settings (audited).
+- `GET/PATCH /admin/organization` — org settings (audited), including
+  `projectCreationPolicy` (ADR-0090).
 - `GET /admin/feature-flags` — catalog + effective state per flag.
 - `PATCH /admin/feature-flags/{key}` — set/reset an override (audited).
 - `GET /admin/audit-log` — paginated, filterable (action/entityType/date), newest first.
@@ -102,6 +112,11 @@ has a Material Symbol; the open one is a blue pill with its icon filled.
     only. Sign-in restriction is controlled by the deployment's
     ALLOWED_EMAIL_DOMAINS environment variable."
   - **Working week:** Hours per day × Days per week = a live "40h week".
+  - **Project creation** (ADR-0090): "Who can create projects", two choice
+    cards — **Everyone** ("Anyone in the organization can create a project.")
+    and **Admins and people granted "Create projects"** ("Everyone else sees
+    Request a project, and you approve or decline."). Under them: "Grant Create
+    projects on the Users page" and "Review project requests" links.
   - Save changes sits under the cards, right-aligned, disabled until
     something changes.
 - **Users (24b–24d)** — see `14_user_management.md` UI.
@@ -131,6 +146,10 @@ Screen #14 in `docs/05_UI/02_Screens_and_Information_Architecture.md`.
 - Given a non-ADMIN, when they load `/admin` or call any admin endpoint, they
   are redirected / receive `403`.
 - Given an ADMIN edits the org name, an `AuditLog` entry records before/after.
+- Given an ADMIN switches "Who can create projects" to the restricted choice and
+  saves, an `ORG_SETTINGS_CHANGED` entry records `projectCreationPolicy`
+  `EVERYONE` → `RESTRICTED`, and the audit sentence says "changed the
+  organization's who can create projects".
 - Given an ADMIN toggles a feature flag, the override persists, an `AuditLog`
   entry records before/after, and `FeatureFlagService.isEnabled` reflects it for
   that org only.
@@ -148,7 +167,9 @@ Screen #14 in `docs/05_UI/02_Screens_and_Information_Architecture.md`.
 ## Validation
 
 - `UpdateOrganizationInput`: `name` (1–200), `domain` (valid domain, optional,
-  informational per BR-4).
+  informational per BR-4), `workingHoursPerDay`, `workingDaysPerWeek`,
+  `projectCreationPolicy` (`EVERYONE` | `RESTRICTED`, optional; omitted keeps
+  the current value).
 - `SetFeatureFlagInput`: `enabled` (boolean) **or** `reset: true`; `key` must be
   a registered flag (unknown keys → `422`/`404`).
 - `AuditLogQuery`: `page`/`pageSize` (bounded), optional `action`,

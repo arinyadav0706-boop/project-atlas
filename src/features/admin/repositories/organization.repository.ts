@@ -1,9 +1,18 @@
 import { prisma } from "@/shared/lib/db";
+import type { ProjectCreationPolicy } from "@prisma/client";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §2).
 export const OrganizationRepository = {
   findById(id: string) {
     return prisma.organization.findUnique({ where: { id } });
+  },
+
+  async findProjectCreationPolicy(id: string): Promise<ProjectCreationPolicy | null> {
+    const row = await prisma.organization.findUnique({
+      where: { id },
+      select: { projectCreationPolicy: true },
+    });
+    return row?.projectCreationPolicy ?? null;
   },
 
   update(
@@ -13,6 +22,7 @@ export const OrganizationRepository = {
       domain?: string;
       workingMinutesPerDay?: number;
       workingDaysPerWeek?: number;
+      projectCreationPolicy?: ProjectCreationPolicy;
       updatedBy: string;
     },
   ) {
@@ -26,6 +36,9 @@ export const OrganizationRepository = {
           : {}),
         ...(data.workingDaysPerWeek !== undefined
           ? { workingDaysPerWeek: data.workingDaysPerWeek }
+          : {}),
+        ...(data.projectCreationPolicy !== undefined
+          ? { projectCreationPolicy: data.projectCreationPolicy }
           : {}),
         updatedBy: data.updatedBy,
       },

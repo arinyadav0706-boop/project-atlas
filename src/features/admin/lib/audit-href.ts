@@ -32,6 +32,8 @@ const ADMIN_PAGE: Record<string, string> = {
   ActivityCategory: "/admin/timesheets/activities",
   Client: "/admin/timesheets/clients",
   TimesheetPolicy: "/admin/timesheets/policy",
+  // Reviewers' list (ADR-0090); the audit log's readers are admins, who review.
+  ProjectRequest: "/projects/requests?view=review",
 };
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);

@@ -33,6 +33,7 @@ Multi-tenancy anchor (Vision §8 A1). V1 has exactly one row.
 | id | String (PK) | |
 | name | String | |
 | domain | String | e.g. `consint.ai` — used by ADR-0005's `ALLOWED_EMAIL_DOMAINS` config, not enforced at the DB level |
+| projectCreationPolicy | Enum `ProjectCreationPolicy` | `EVERYONE` (default) \| `RESTRICTED` — who may create projects (ADR-0090, §2.34) |
 | + audit fields | | `createdBy`/`updatedBy` nullable (bootstrap row has no creator) |
 
 ### 2.2 User
@@ -592,6 +593,44 @@ is strict (Zod). Not mirrored to `audit_logs`: a personal display preference.
 `(approverId, decidedAt DESC, id)` for the approvals inbox's Decided list
 (§2.26's `(approverId, status)` keeps serving the waiting list).
 
+### 2.34 `ProjectRequest` and `Organization.projectCreationPolicy` (ADR-0090)
+
+Migration `20261227130000_project_creation_policy_and_requests`, purely
+additive.
+
+`organizations.projectCreationPolicy` — enum `ProjectCreationPolicy`
+(`EVERYONE` · `RESTRICTED`), NOT NULL, default `EVERYONE`, so every existing
+organization keeps today's behaviour (03_projects BR-14).
+
+`project_requests` — a member asking for a project while creation is restricted
+(03_projects BR-15–BR-22).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String (PK) | |
+| organizationId | String FK → Organization | tenant scope (F-1) |
+| requesterId | String FK → User | who asked; becomes the LEAD on approval |
+| name | String | 1–100 |
+| key | String? | suggested key, the project-key rule; the reviewer may change it |
+| reason | String | why, 1–500 |
+| status | Enum `ProjectRequestStatus` | `PENDING` (default) · `APPROVED` · `DECLINED` · `CANCELLED`; final once left |
+| decidedById | String? FK → User | the reviewer (approve/decline); null for cancel |
+| decidedAt | DateTime? | when it was approved, declined or cancelled |
+| declineReason | String? | ≤ 500, shown to the requester |
+| projectId | String? FK → Project, **unique** | the project an approval created |
+| createdAt, updatedAt | | |
+| createdBy, updatedBy | String? | requester; the last person to change it |
+| deletedAt | DateTime? | soft delete (never written by the app today) |
+
+- Indexes `(organizationId, status, createdAt)` (the review list and its
+  counts) and `(requesterId, status, createdAt)` (Your requests, the Projects
+  page strip, the 5-pending cap).
+- Approval writes `status`, `decidedById`, `decidedAt`, `projectId` in the
+  project-creating transaction, conditional on `status = 'PENDING'`.
+- Back-relations: `Organization.projectRequests`, `User.projectRequests`
+  (`"ProjectRequester"`), `User.decidedRequests`
+  (`"ProjectRequestDecider"`), `Project.request`.
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,
@@ -601,6 +640,9 @@ is strict (Zod). Not mirrored to `audit_logs`: a personal display preference.
 `TIMESHEET_RETURNED`, `TIMESHEET_APPROVED`, `TIMESHEET_UNLOCKED`,
 `WORKLOG_REMOVED` (a LEAD removed your time, ADR-0059 Q8).
 `NotificationEntityType` + `TIMESHEET`.
+ADR-0090: `NotificationType` + `PROJECT_REQUESTED`, `PROJECT_REQUEST_APPROVED`,
+`PROJECT_REQUEST_DECLINED`; `NotificationEntityType` + `PROJECT_REQUEST`; new
+enums `ProjectCreationPolicy` and `ProjectRequestStatus` (§2.34).
 
 ## 3. Enums Reference
 
@@ -648,6 +690,7 @@ Full visual: `02_ER_Diagram.md`.
 | `Notification` | index `(userId, isRead)` | notification bell query |
 | `AuditLog` | index `(organizationId, createdAt)` | audit review, newest-first |
 | `FeatureFlag` | unique `(organizationId, key)` | per-org flag override lookup (ADR-0023) |
+| `ProjectRequest` | index `(organizationId, status, createdAt)`; index `(requesterId, status, createdAt)`; unique `projectId` | review list + counts; a person's requests; one request per project (ADR-0090) |
 | Full-text search | `GIN` expression indexes: `to_tsvector('english', title \|\| description)` on `Issue`, `to_tsvector('english', name \|\| key)` on `Project` (migration `20260723130000_search_fts`) | PRD FR-6.1, `docs/02_Modules/12_search.md`, ADR-0021 |
 
 ## 6. Formerly Open Items — Now Decided

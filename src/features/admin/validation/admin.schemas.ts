@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isTimeZone } from "@/features/admin/lib/audit-range";
+import { PROJECT_CREATION_POLICIES } from "@/features/admin/types/admin.types";
 
 // Org settings (13_admin.md Validation). `domain` is informational config
 // (BR-4) — validated for shape, but editing it never flips sign-in restriction.
@@ -25,6 +26,8 @@ export const updateOrganizationSchema = z.object({
     .min(1, "At least 1 day")
     .max(7, "A week has 7 days")
     .optional(),
+  // Who can create projects (ADR-0090). Omitted keeps what is stored.
+  projectCreationPolicy: z.enum(PROJECT_CREATION_POLICIES).optional(),
 });
 export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;
 

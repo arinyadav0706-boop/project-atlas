@@ -1,8 +1,12 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { CircleAlert, X } from "lucide-react";
 import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
+import { ProjectRequestStrip } from "@/features/projects/components/project-request-strip";
+import { RequestProjectDialog } from "@/features/projects/components/request-project-dialog";
+import type { ProjectCreationContextDto } from "@/features/projects/types/project-request.types";
 import { DOTS_BUTTON } from "@/features/projects/components/project-actions";
 import { ProjectCard } from "@/features/projects/components/project-card";
 import { ProjectsTable } from "@/features/projects/components/projects-table";
@@ -41,7 +45,14 @@ const LINK =
 const plural = (n: number, word: string) =>
   `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-export function ProjectsView({ initial }: { initial: ProjectDirectoryInitial }) {
+export function ProjectsView({
+  initial,
+  creation,
+}: {
+  initial: ProjectDirectoryInitial;
+  /** Create or Request, and the waiting strip (ADR-0090, BR-15, BR-22). */
+  creation: ProjectCreationContextDto;
+}) {
   const directory = useProjectDirectory(initial);
   const { query, page, starred, layout, loading, failed } = directory;
   const { counts } = page;
@@ -100,9 +111,25 @@ export function ProjectsView({ initial }: { initial: ProjectDirectoryInitial }) 
             ]}
             onChange={directory.setLayout}
           />
-          <CreateProjectDialog withHotkey />
+          {/* Reviewers' way to the requests, while there are any to answer
+              or creation is restricted (BR-17). */}
+          {creation.canReview && (creation.policy === "RESTRICTED" || creation.pendingToReview > 0) && (
+            <Button asChild variant="outline" size="sm" className="text-xs">
+              <Link href="/projects/requests?view=review">
+                Requests
+                {creation.pendingToReview > 0 && (
+                  <span className="rounded-full bg-accent-tint px-1.5 text-[11px] font-semibold tabular-nums text-eagle">
+                    {creation.pendingToReview.toLocaleString()}
+                  </span>
+                )}
+              </Link>
+            </Button>
+          )}
+          {creation.canCreate ? <CreateProjectDialog withHotkey /> : <RequestProjectDialog withHotkey />}
         </div>
       </section>
+
+      {creation.mine.length > 0 && <ProjectRequestStrip requests={creation.mine} />}
 
       {/* Not in the grid, where the same cards come first anyway. */}
       {showStarred && (
@@ -200,7 +227,7 @@ export function ProjectsView({ initial }: { initial: ProjectDirectoryInitial }) 
             }
           />
         ) : page.items.length === 0 ? (
-          <NothingHere directory={directory} />
+          <NothingHere directory={directory} canCreate={creation.canCreate} />
         ) : (
           <div className={cn("transition-opacity duration-150", loading && "opacity-50")}>
             {layout === "list" ? (
@@ -366,7 +393,7 @@ function EmptyBlock({
   );
 }
 
-function NothingHere({ directory }: { directory: Directory }) {
+function NothingHere({ directory, canCreate }: { directory: Directory; canCreate: boolean }) {
   const { query, page, show } = directory;
   const archived = query.status === "ARCHIVED";
   const folder = <FolderPlusLine className="size-12" />;
@@ -424,8 +451,12 @@ function NothingHere({ directory }: { directory: Directory }) {
       tall
       icon={folder}
       title={page.counts.archived > 0 ? "No active projects" : "No projects yet"}
-      description="Create a project to start tracking issues and sprints."
-      action={<CreateProjectDialog large />}
+      description={
+        canCreate
+          ? "Create a project to start tracking issues and sprints."
+          : "Request a project to start tracking issues and sprints."
+      }
+      action={canCreate ? <CreateProjectDialog large /> : <RequestProjectDialog large />}
     />
   );
 }

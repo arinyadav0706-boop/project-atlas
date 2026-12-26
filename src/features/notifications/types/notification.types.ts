@@ -25,11 +25,15 @@ export const NOTIFICATION_TYPES = [
   "TIMESHEET_UNLOCKED",
   /** A project LEAD removed your time from a DRAFT week (ADR-0059 Q8). */
   "WORKLOG_REMOVED",
+  // Project requests (ADR-0090, 10_notifications BR-8).
+  "PROJECT_REQUESTED",
+  "PROJECT_REQUEST_APPROVED",
+  "PROJECT_REQUEST_DECLINED",
 ] as const;
 
 export type NotificationTypeDto = (typeof NOTIFICATION_TYPES)[number];
 
-export type NotificationEntityTypeDto = "ISSUE" | "COMMENT" | "SPRINT" | "TIMESHEET";
+export type NotificationEntityTypeDto = "ISSUE" | "COMMENT" | "SPRINT" | "TIMESHEET" | "PROJECT_REQUEST";
 
 export interface NotificationDto {
   id: string;
