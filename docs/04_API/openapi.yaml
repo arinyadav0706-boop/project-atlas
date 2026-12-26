@@ -1739,7 +1739,9 @@ paths:
         schema: { type: string }
     delete:
       tags: [attachments]
-      summary: Delete an attachment (uploader, or a project LEAD). Soft-deletes the row; blob removal is best-effort (BR-6).
+      summary: >-
+        Delete an attachment (uploader, or a project LEAD). Soft-deletes the row; blob removal is best-effort (BR-6).
+        The UI's Undo holds this call until its toast closes (ADR-0089 §4); there is no restore endpoint.
       responses:
         "200": { description: Deleted }
         "403": { description: Caller is neither the uploader nor a project LEAD }
@@ -1758,11 +1760,54 @@ paths:
         A signed-URL redirect is a documented future scale seam.
       responses:
         "200":
-          description: The file bytes, with Content-Type and Content-Disposition set
+          description: >-
+            The file bytes. Always `Content-Disposition: attachment`, with the
+            stored (allow-listed) Content-Type, `X-Content-Type-Options: nosniff`
+            and `Content-Security-Policy: default-src 'none'; frame-ancestors
+            'none'; sandbox` (09_attachments BR-10).
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
-        "404": { description: Attachment not found, or its blob is no longer available }
+        "404": { description: Attachment not found, its issue is deleted, or its blob is no longer available }
+
+  /attachments/{attachmentId}/preview:
+    parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [attachments]
+      summary: >-
+        The file for the in-page viewer and image thumbnails (09_attachments
+        BR-8–BR-11, ADR-0089). Same RBAC as download (org scope, live issue,
+        live file; any project reader). Proxied through the StorageAdapter so
+        the headers are ours on every provider; no signed URL is issued.
+      description: >-
+        Served inline only when the stored type is image/png, image/jpeg,
+        image/gif, image/webp or application/pdf, the file extension belongs
+        to that type, and the bytes' magic number sniffs as that same type.
+        Inline responses carry the verified Content-Type,
+        `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`,
+        `Content-Security-Policy: default-src 'none'; img-src 'self';
+        style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self';
+        sandbox`, `X-Frame-Options: SAMEORIGIN` and `Cache-Control: private,
+        max-age=300`. Anything else, SVG/HTML/XML and spoofed types included,
+        is sent as `application/octet-stream` with `Content-Disposition:
+        attachment`, `frame-ancestors 'none'` and `Cache-Control: private,
+        no-store`. It is never rendered.
+      responses:
+        "200":
+          description: The file bytes, inline or as an attachment per the rule above
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/gif: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        "401": { description: Not signed in }
+        "404": { description: Attachment not found (or in another organization), its issue is deleted, or its blob is no longer available }
 
   /labels:
     get:
@@ -5762,6 +5807,19 @@ components:
         downloadUrl:
           type: string
           description: Path to the RBAC-gated download route (never a public URL)
+        previewKind:
+          type: string
+          enum: [image, pdf]
+          nullable: true
+          description: >-
+            Set when the stored type and the file extension agree on a raster
+            image or PDF (09_attachments BR-8/BR-9). Worked out from metadata
+            only: the preview route re-checks the bytes and refuses a
+            mismatch. Null means the viewer shows "No preview".
+        previewUrl:
+          type: string
+          nullable: true
+          description: Path to `GET /attachments/{id}/preview` when previewKind is set, else null
         canDelete:
           type: boolean
           description: Whether the viewer may delete this attachment (uploader or LEAD)

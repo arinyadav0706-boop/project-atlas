@@ -36,10 +36,11 @@ export const AttachmentRepository = {
   },
 
   // A single attachment plus the owning issue's projectId — the service needs the
-  // project for tenant scope (F-1) and RBAC without a second query.
+  // project for tenant scope (F-1) and RBAC without a second query. A deleted
+  // issue's files are as gone as the issue: nobody can open the page they sit on.
   findById(id: string) {
     return prisma.attachment.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, issue: { deletedAt: null } },
       select: { ...attachmentSelect, issue: { select: { projectId: true } } },
     });
   },
