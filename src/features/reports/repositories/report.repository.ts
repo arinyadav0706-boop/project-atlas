@@ -30,6 +30,7 @@ export const ReportRepository = {
     return sprints
       .reverse()
       .map((s) => ({
+        id: s.id,
         name: s.name,
         points: bySprint.get(s.id)?._sum.storyPoints ?? 0,
         issues: bySprint.get(s.id)?._count._all ?? 0,

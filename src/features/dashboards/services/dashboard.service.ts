@@ -54,6 +54,8 @@ const TITLE_CASE: Record<string, string> = {
   STORY: "Story",
   TASK: "Task",
   BUG: "Bug",
+  // Read as a word like the others, never the enum (audit A-13).
+  SUBTASK: "Subtask",
 };
 
 function toWidgetDto(row: WidgetRow): DashboardWidgetDto {

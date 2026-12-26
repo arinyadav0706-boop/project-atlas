@@ -51,7 +51,16 @@ function SprintBadge({ className }: { className?: string }) {
   );
 }
 
-function Cell({ cell, label }: { cell: WorkloadGridCellDto; label: string }) {
+function Cell({
+  cell,
+  label,
+  basis = "of a week",
+}: {
+  cell: WorkloadGridCellDto;
+  label: string;
+  /** What the percentage is of, for a screen reader. */
+  basis?: string;
+}) {
   if (cell.minutes === 0) return <Dash label={label} />;
   const over = cell.percentOfCapacity > 100;
   return (
@@ -67,7 +76,7 @@ function Cell({ cell, label }: { cell: WorkloadGridCellDto; label: string }) {
       >
         <span className="sr-only">
           {label}: {formatDuration(cell.minutes)},{" "}
-          {formatCapacityPercent(cell.minutes, cell.percentOfCapacity)} of a week
+          {formatCapacityPercent(cell.minutes, cell.percentOfCapacity)} {basis}
           {cell.inferred ? ", placed from sprint dates" : ""}
           {over ? ", over capacity" : ""}
         </span>
@@ -89,6 +98,11 @@ function Cell({ cell, label }: { cell: WorkloadGridCellDto; label: string }) {
       </div>
     </td>
   );
+}
+
+function daysLeft(capacityMinutes: number, minutesPerDay: number): string {
+  const days = minutesPerDay > 0 ? Math.round(capacityMinutes / minutesPerDay) : 0;
+  return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
 function hoursOrDash(minutes: number): string {
@@ -148,8 +162,11 @@ export function WorkloadGrid({
                 <th key={w.start} scope="col" className={cn(head, "py-1")}>
                   <div>{w.label}</div>
                   {w.isCurrent && (
-                    <div className="mt-0.5 inline-block rounded-full bg-accent-tint px-1.5 py-px text-[10px] font-semibold normal-case text-accent">
-                      this week
+                    <div
+                      title="This column's percentages are of the working days left this week, today included"
+                      className="mt-0.5 inline-block rounded-full bg-accent-tint px-1.5 py-px text-[10px] font-semibold normal-case text-accent"
+                    >
+                      this week · {daysLeft(w.capacityMinutes, workingWeek.minutesPerDay)} left
                     </div>
                   )}
                 </th>
@@ -190,6 +207,7 @@ export function WorkloadGrid({
                     key={grid.weeks[i]!.start}
                     cell={cell}
                     label={`${row.name}, ${grid.weeks[i]!.label}`}
+                    basis={grid.weeks[i]!.isCurrent ? "of the working days left this week" : "of a week"}
                   />
                 ))}
                 {grid.hasLater && <Cell cell={row.later} label={`${row.name}, later`} />}

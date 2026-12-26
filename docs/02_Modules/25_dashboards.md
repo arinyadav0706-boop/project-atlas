@@ -31,6 +31,7 @@ scheduled digests, not free pixel layout.
 | BR-11 | Deleting is a soft delete, like everything else. |
 | BR-12 | A stored widget filter that fails validation yields an empty filter and a visible warning on that widget — the dashboard still opens (same posture as ADR-0040 BR-8). |
 | BR-13 | **A LIST card can choose its order** (ADR-0072 §1): any of the saved-view sorts, stored in `sort`; null is "Recently updated", the order before it existed. A LIST card on a saved view uses **the view's** sort, read live like its filter. `sort` on any other card is ignored and not stored. The footer names the order ("oldest first"). |
+| BR-14 | **Every number opens its list** (audit A-12…A-14). A breakdown bar opens the Issues list under the card's filter narrowed to that value — status, priority, type, the assignee, or unassigned; "Other" names several values and has no link. The breakdown's total opens the card's whole list. A LIST card ends "10 of 87 · View all" for every viewer (not only in an editor's ⋯ menu); View all keeps the card's order, and a saved-view card opens as that view (`/issues?view=`). Type labels are words: "Subtask", never `SUBTASK`. |
 
 ## 3. Database
 

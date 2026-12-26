@@ -88,6 +88,11 @@ export interface WorkloadWeekDto {
   // "+2 wk" (ADR-0035 §3).
   label: string;
   isCurrent: boolean;
+  /**
+   * What this column's percentages are of: a whole working week, or for the
+   * current week the working days left from today (21_workload BR-13a).
+   */
+  capacityMinutes: number;
 }
 
 export interface WorkloadGridCellDto {

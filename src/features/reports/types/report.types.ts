@@ -19,7 +19,8 @@ export interface ReportMetaDto {
 
 export interface VelocityData {
   // Oldest → newest completed sprint (chart reads left→right).
-  sprints: { name: string; points: number; issues: number }[];
+  // `id` so a bar can open that sprint's done issues (audit A-9).
+  sprints: { id: string; name: string; points: number; issues: number }[];
 }
 
 export interface StatusBreakdownData {
@@ -29,7 +30,15 @@ export interface StatusBreakdownData {
 
 export interface CycleTimeData {
   averageDays: number | null; // null when the sample is empty
+  /** Beside the mean, which a few long-lived issues drag up (audit A-10). */
+  medianDays: number | null;
   sampleSize: number;
+  /**
+   * Issues that reached Done in the window, measured or not. `doneCount −
+   * sampleSize` went straight to Done or before status history was kept, so
+   * an empty sample can say which of those it is.
+   */
+  doneCount: number;
   windowDays: number;
 }
 

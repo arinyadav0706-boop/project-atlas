@@ -3,6 +3,7 @@ import { stableTinted } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import { CARD, hours, STATUS_META } from "@/features/workload/components/status-meta";
 import type { WorkloadProjectDto } from "@/features/workload/types/workload.types";
+import { projectWorkHref } from "@/features/workload/lib/project-work-href";
 
 const MAX_ROWS = 5;
 // A sliver under 2% is a hairline between two white gaps: noise, not a person.
@@ -19,8 +20,10 @@ function plural(n: number, one: string, many: string): string {
 export function ProjectBalanceCard({
   projects,
   viewAllHref,
+  teamId,
 }: {
   projects: WorkloadProjectDto[];
+  teamId: string | null;
   /** The full list, /workload/projects (ProjectBalanceTable). */
   viewAllHref: string;
 }) {
@@ -50,7 +53,7 @@ export function ProjectBalanceCard({
       ) : (
         <ul className="flex flex-col gap-3.5">
           {shown.map((project) => (
-            <ProjectRow key={project.projectId} project={project} heaviest={heaviest} />
+            <ProjectRow key={project.projectId} project={project} heaviest={heaviest} teamId={teamId} />
           ))}
         </ul>
       )}
@@ -74,7 +77,15 @@ export function ProjectBalanceCard({
   );
 }
 
-function ProjectRow({ project, heaviest }: { project: WorkloadProjectDto; heaviest: number }) {
+function ProjectRow({
+  project,
+  heaviest,
+  teamId,
+}: {
+  project: WorkloadProjectDto;
+  heaviest: number;
+  teamId: string | null;
+}) {
   const width = heaviest === 0 ? 0 : (project.remainingMinutes / heaviest) * 100;
   const segments =
     project.remainingMinutes === 0
@@ -85,8 +96,10 @@ function ProjectRow({ project, heaviest }: { project: WorkloadProjectDto; heavie
 
   return (
     <li className="grid grid-cols-[150px_1fr] items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(150px,190px)_1fr_320px]">
+      {/* The team's open work in this project — what the row counts (audit
+          A-15) — not every issue in the project. */}
       <Link
-        href={`/projects/${project.projectId}/issues`}
+        href={projectWorkHref(project.projectId, teamId)}
         className="group flex min-w-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <span

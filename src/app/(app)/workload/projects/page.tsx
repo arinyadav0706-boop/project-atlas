@@ -37,7 +37,7 @@ export default async function WorkloadProjectsPage({
       teamName={team ? teamLabel(team) : undefined}
       backHref={backHref}
     >
-      <ProjectBalanceTable projects={data.projects} />
+      <ProjectBalanceTable projects={data.projects} teamId={data.selectedTeamId} />
     </WorkloadDetailShell>
   );
 }

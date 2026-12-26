@@ -33,6 +33,12 @@ is the documented scale seam.
   `IN_PROGRESS` and their first entry transitioning *into* `DONE`;
   average across the sample, report `sampleSize` alongside so a
   small-sample average isn't presented as if it were statistically solid.
+  Also returned (audit A-10): `medianDays`, shown beside the mean because a
+  few long-lived issues drag the mean up; and `doneCount`, every issue that
+  reached Done in the window, so an empty sample says why — "12 reached Done
+  but none has a recorded move into In Progress" is not "nothing was done".
+  The card's ⋯ says "Open all done issues, recently updated first": the list
+  has no done-date filter (UX-15), so it does not pretend to be the sample.
 - BR-4 (Sprint Burndown, **ADR-0037**): remaining work per UTC day across a
   sprint's `startDate → min(endDate, today)`, against a straight ideal line.
   - **Cohort:** the issues in the sprint **now**. Sprint membership is not
@@ -74,6 +80,13 @@ is the documented scale seam.
   points), average velocity (mean of the bars shown), cycle time, and open
   issues (status breakdown). The header chip names the burndown's sprint and
   dates, or "planned · starts Mon Dec 7".
+- BR-9 (**Click-through**, audit A-9, A-11, A-18; 05_UI/03 rule 11): a
+  velocity bar (anywhere in its column) opens that sprint's done issues, and
+  the ⋯ menu lists the same link per sprint, newest first — not every done
+  issue in the project. A status slice or legend row opens that status's
+  issues. Work flow's type and stage nodes are hit across their label and bar,
+  at least 24px tall, so a pointer reaches them (they were keyboard-only).
+  The velocity response carries each sprint's `id` for this.
 - BR-8 (**Motion**, v3.0, ADR-0066): charts draw in once on first paint
   (700 ms at most, never on refetch); Work flow's dots drift along its
   ribbons. All motion stops under reduced motion, off screen and in print.

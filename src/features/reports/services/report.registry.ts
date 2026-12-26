@@ -112,14 +112,19 @@ const cycleTime: ReportDefinition = {
       }
     }
     const sampleSize = durationsMs.length;
+    const days = (ms: number) => Math.round((ms / 86_400_000) * 10) / 10;
     const averageDays =
+      sampleSize === 0 ? null : days(durationsMs.reduce((a, b) => a + b, 0) / sampleSize);
+    const sorted = [...durationsMs].sort((a, b) => a - b);
+    const mid = Math.floor(sampleSize / 2);
+    const medianDays =
       sampleSize === 0
         ? null
-        : Math.round(
-            (durationsMs.reduce((a, b) => a + b, 0) / sampleSize / 86_400_000) * 10,
-          ) / 10;
+        : days(sampleSize % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
+    // Every issue the repository returned reached Done in the window.
+    const doneCount = new Set(logs.map((l) => l.entityId)).size;
 
-    return envelope(cycleTime, { averageDays, sampleSize, windowDays });
+    return envelope(cycleTime, { averageDays, medianDays, sampleSize, doneCount, windowDays });
   },
 };
 

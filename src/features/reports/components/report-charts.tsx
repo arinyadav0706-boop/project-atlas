@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -196,8 +198,12 @@ export function BurndownCard({
           {data.selectedSprintId && (
             <CardMenu
               card="Sprint burndown"
-              label="Open sprint in Issues"
-              href={`/projects/${projectId}/issues?sprintId=${encodeURIComponent(data.selectedSprintId)}`}
+              items={[
+                {
+                  label: "Open sprint in Issues",
+                  href: `/projects/${projectId}/issues?sprintId=${encodeURIComponent(data.selectedSprintId)}`,
+                },
+              ]}
             />
           )}
         </>
@@ -291,13 +297,25 @@ export function StatusCard({
     (theme: ChartTheme) => statusDonutOption(segments, data.total, theme),
     [segments, data.total],
   );
+  // A slice or a legend row opens that status's issues (audit A-11).
+  const router = useRouter();
+  const statusHref = (status: string) => `/projects/${projectId}/issues?status=${status}&group=none`;
+  const openSlice = useCallback(
+    (index: number) => {
+      const status = segments[index]?.status;
+      if (status) router.push(`/projects/${projectId}/issues?status=${status}&group=none`);
+    },
+    [segments, router, projectId],
+  );
 
   return (
     <ReportPanel
       id="report-status"
       title="Status breakdown"
       className={className}
-      actions={<CardMenu card="Status breakdown" label="Open in Issues" href={`/projects/${projectId}/issues`} />}
+      actions={
+        <CardMenu card="Status breakdown" items={[{ label: "Open in Issues", href: `/projects/${projectId}/issues` }]} />
+      }
       footer={<p className="mt-2 text-[11px] text-muted-foreground">All live issues, Done included</p>}
     >
       {data.total === 0 ? (
@@ -307,7 +325,12 @@ export function StatusCard({
       ) : (
         <div className="flex flex-1 flex-col justify-center gap-3">
           <div className="relative mx-auto my-1.5 size-[172px]">
-            <Chart buildOption={buildOption} height={172} summary={statusDonutSummary(segments, data.total)} />
+            <Chart
+              buildOption={buildOption}
+              height={172}
+              summary={statusDonutSummary(segments, data.total)}
+              onSelect={openSlice}
+            />
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
               <span className="text-2xl font-semibold leading-[1.1] text-foreground tabular-nums">
                 {data.total.toLocaleString("en-US")}
@@ -317,15 +340,21 @@ export function StatusCard({
           </div>
           <ul className="flex flex-col gap-2 text-xs tabular-nums">
             {rows.map((r) => (
-              <li key={r.status} className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-foreground-soft">
-                  <span className={cn("size-2 rounded-full", r.dot)} aria-hidden />
-                  {r.label}
-                </span>
-                <span className="flex items-center gap-3.5">
-                  <span className="font-semibold text-foreground">{r.count.toLocaleString("en-US")}</span>
-                  <span className="w-[34px] text-right text-muted-foreground">{percentOf(r.count, data.total)}%</span>
-                </span>
+              <li key={r.status}>
+                <Link
+                  href={statusHref(r.status)}
+                  aria-label={`${r.label}: ${r.count.toLocaleString("en-US")} issues — open them`}
+                  className="-mx-1.5 flex items-center justify-between rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <span className="flex items-center gap-2 text-foreground-soft">
+                    <span className={cn("size-2 rounded-full", r.dot)} aria-hidden />
+                    {r.label}
+                  </span>
+                  <span className="flex items-center gap-3.5">
+                    <span className="font-semibold text-foreground">{r.count.toLocaleString("en-US")}</span>
+                    <span className="w-[34px] text-right text-muted-foreground">{percentOf(r.count, data.total)}%</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -360,13 +389,28 @@ export function VelocityCard({
   );
   const n = data.sprints.length;
   const avg = averageVelocity(data).points;
+  // A bar is one sprint's done issues (audit A-9): that list, not every done
+  // issue in the project. The menu carries the same links for the keyboard.
+  const doneIn = useCallback(
+    (sprintId: string) => `/projects/${projectId}/issues?sprintId=${encodeURIComponent(sprintId)}&status=DONE&group=none`,
+    [projectId],
+  );
+  const router = useRouter();
+  const openBar = useCallback(
+    (index: number) => {
+      const sprint = data.sprints[index];
+      if (sprint) router.push(doneIn(sprint.id));
+    },
+    [data.sprints, router, doneIn],
+  );
+  const menu = [...data.sprints].reverse().map((s) => ({ label: `${s.name} · done issues`, href: doneIn(s.id) }));
 
   return (
     <ReportPanel
       id="report-velocity"
       title="Velocity"
       className={className}
-      actions={<CardMenu card="Velocity" label="Open done issues" href={`/projects/${projectId}/issues?status=DONE`} />}
+      actions={menu.length > 0 ? <CardMenu card="Velocity" items={menu} /> : null}
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
           Completed points · {n} completed {n === 1 ? "sprint" : "sprints"}
@@ -381,7 +425,13 @@ export function VelocityCard({
         </ReportEmpty>
       ) : (
         <div className="mt-2 flex-1">
-          <Chart buildOption={buildOption} height={270} summary={velocitySummary(data.sprints)} />
+          <Chart
+            buildOption={buildOption}
+            height={270}
+            summary={velocitySummary(data.sprints)}
+            onSelect={openBar}
+            selectBy="column"
+          />
         </div>
       )}
     </ReportPanel>

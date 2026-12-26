@@ -497,15 +497,31 @@ describe("time-phased grid (BR-13, ADR-0035)", () => {
     expect(grid.hasLater).toBe(false);
   });
 
-  it("colours by share of the person's own weekly capacity", async () => {
-    // A full 40-hour week due this Friday.
+  it("measures this week against the working days left, not a whole week (A-16)", async () => {
+    // Thursday: 40 hours due Friday has two working days to fit into. That is
+    // 250% of what is left, which "100% of a week" hid.
     repo.openIssuesForUsers.mockResolvedValue([
       issue({ id: "i1", estimateMinutes: 2400, dueDate: utc("2026-08-07") }),
     ] as never);
 
     const { grid, row } = await gridRow();
     expect(grid.weeklyCapacityMinutes).toBe(2400);
-    expect(row.weeks[0]!.percentOfCapacity).toBe(100);
+    expect(grid.weeks[0]!.capacityMinutes).toBe(960);
+    expect(row.weeks[0]!.percentOfCapacity).toBe(250);
+  });
+
+  it("colours a later week by share of the person's whole weekly capacity", async () => {
+    // Due next Friday: Thu, Fri this week, then all five next week — 7 days.
+    repo.openIssuesForUsers.mockResolvedValue([
+      issue({ id: "i1", estimateMinutes: 2800, dueDate: utc("2026-08-14") }),
+    ] as never);
+
+    const { grid, row } = await gridRow();
+    expect(grid.weeks[1]!.capacityMinutes).toBe(2400);
+    expect(row.weeks[1]!.minutes).toBe(2000);
+    expect(row.weeks[1]!.percentOfCapacity).toBe(83);
+    // This week's 800 minutes are of Thursday and Friday's 960.
+    expect(row.weeks[0]!.percentOfCapacity).toBe(83);
   });
 
   it("rescales those percentages for a six-day company", async () => {
@@ -517,8 +533,11 @@ describe("time-phased grid (BR-13, ADR-0035)", () => {
       issue({ id: "i1", estimateMinutes: 2400, dueDate: utc("2026-08-07") }),
     ] as never);
 
-    const { row } = await gridRow();
-    expect(row.weeks[0]!.percentOfCapacity).toBe(83); // 2400 of a 2880-minute week
+    const { grid, row } = await gridRow();
+    // Thursday to Saturday are left in a six-day week: 2400 of 1440 minutes.
+    expect(grid.weeks[0]!.capacityMinutes).toBe(1440);
+    expect(row.weeks[0]!.percentOfCapacity).toBe(167);
+    expect(grid.weeks[1]!.capacityMinutes).toBe(2880);
   });
 
   it("never invents or drops a minute — the row sums to the list's number", async () => {

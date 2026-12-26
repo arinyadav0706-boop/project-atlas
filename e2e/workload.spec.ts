@@ -95,3 +95,24 @@ test("someone who manages no team is told so", async ({ page }) => {
     timeout: 15000,
   });
 });
+
+// Audit A-15: a project row opens what it counts — the team's open work there.
+test("a Project balance row opens the team's open issues in that project", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const team = await makeTeam(page);
+  const api = (await (await page.request.get(`/api/workload?teamId=${team.id}`)).json()) as {
+    projects: { projectId: string; name: string }[];
+  };
+  test.skip(api.projects.length === 0, "the team carries no open work in the seed");
+  const first = api.projects[0]!;
+
+  await page.goto(`/workload/projects?teamId=${team.id}`);
+  const link = page.getByRole("table", { name: "Project balance" }).getByRole("link", { name: new RegExp(first.name) }).first();
+  await expect(link).toHaveAttribute(
+    "href",
+    `/projects/${first.projectId}/issues?openOnly=true&teamId=${team.id}&group=none`,
+    { timeout: 15000 },
+  );
+  await link.click();
+  await page.waitForURL(new RegExp(`/projects/${first.projectId}/issues\\?openOnly=true&teamId=${team.id}`));
+});

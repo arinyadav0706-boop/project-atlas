@@ -67,13 +67,78 @@ test("a new project's Reports: KPI strip, Work flow and the 16b empty states", a
   );
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Cycle time options" }).click();
-  await expect(page.getByRole("menuitem", { name: "Open done issues" })).toHaveAttribute(
+  // The list can't narrow to the last 30 days, so the item says what it opens (A-10).
+  await expect(page.getByRole("menuitem", { name: "Open all done issues, recently updated first" })).toHaveAttribute(
     "href",
-    `/projects/${projectId}/issues?status=DONE`,
+    `/projects/${projectId}/issues?status=DONE&sort=UPDATED_DESC&group=none`,
   );
   await page.keyboard.press("Escape");
 
   // A stage node opens the issue list filtered to that stage.
   await flow.getByRole("link", { name: /^To do: 1 issues/ }).click();
   await page.waitForURL(/\/issues\?status=TODO/);
+});
+
+test("velocity, status and cycle time open the issues they count (A-9, A-10, A-11, A-18)", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const key = ("V" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `Velocity ${stamp}`, key);
+
+  // One sprint, run and completed with one issue Done in it — straight from
+  // To do, so cycle time has a done issue it cannot measure.
+  const sprint = await page.request.post(`/api/projects/${projectId}/sprints`, { data: { name: "Sprint V" } });
+  const { id: sprintId } = (await sprint.json()) as { id: string };
+  const today = new Date();
+  const day = (d: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + d)).toISOString();
+  expect((await page.request.patch(`/api/sprints/${sprintId}`, { data: { startDate: day(-7), endDate: day(7) } })).ok()).toBe(true);
+  const created = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `Velocity issue ${stamp}`, priority: "MEDIUM", sprintId },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const issue = (await created.json()) as { id: string; version: number };
+  const workflow = (await (await page.request.get(`/api/projects/${projectId}/statuses`)).json()) as {
+    statuses: { id: string; category: string }[];
+  };
+  const done = workflow.statuses.find((s) => s.category === "DONE")!;
+  const moved = await page.request.post(`/api/issues/${issue.id}/transition`, {
+    data: { statusId: done.id, expectedVersion: issue.version },
+  });
+  expect(moved.ok(), await moved.text()).toBe(true);
+  expect((await page.request.post(`/api/sprints/${sprintId}/start`)).ok()).toBe(true);
+  const completed = await page.request.post(`/api/sprints/${sprintId}/complete`, { data: {} });
+  expect(completed.ok(), await completed.text()).toBe(true);
+
+  await page.goto(`/projects/${projectId}/reports`);
+  const doneInSprint = `/projects/${projectId}/issues?sprintId=${sprintId}&status=DONE&group=none`;
+
+  // The ⋯ lists each sprint's done issues — not every done issue (A-9).
+  await page.getByRole("button", { name: "Velocity options" }).click({ timeout: 15000 });
+  await expect(page.getByRole("menuitem", { name: "Sprint V · done issues" })).toHaveAttribute("href", doneInSprint);
+  await page.keyboard.press("Escape");
+
+  // A click in the bar's column opens the same list (A-17).
+  const chart = page.getByRole("region", { name: "Velocity" }).locator("canvas");
+  await expect(chart).toBeVisible();
+  const box = (await chart.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.6);
+  await page.waitForURL((url) => url.pathname.endsWith("/issues") && url.searchParams.get("sprintId") === sprintId);
+  expect(new URL(page.url()).searchParams.get("status")).toBe("DONE");
+  await page.goBack();
+
+  // Cycle time says why it has no number (A-10).
+  await expect(page.getByText(/1 issue reached Done in the last 30 days, but none has a recorded move into In Progress/)).toBeVisible({
+    timeout: 15000,
+  });
+
+  // A status legend row opens that status (A-11).
+  const status = page.getByRole("region", { name: "Status breakdown" });
+  await expect(status.getByRole("link", { name: /^Done: 1 issues/ })).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/issues?status=DONE&group=none`,
+  );
+
+  // A Work flow type node takes a real pointer click (A-18).
+  await page.getByRole("region", { name: "Work flow" }).getByRole("link", { name: /^Task: 1 issues/ }).click();
+  await page.waitForURL(/\/issues\?.*type=TASK/);
 });

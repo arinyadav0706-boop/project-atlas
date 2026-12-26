@@ -72,7 +72,7 @@ describe("sprintProgress", () => {
 
 describe("the other tiles", () => {
   it("averages the velocity bars shown", () => {
-    expect(averageVelocity({ sprints: [48, 52, 55, 51, 58, 60].map((p) => ({ name: "s", points: p, issues: 1 })) })).toEqual({
+    expect(averageVelocity({ sprints: [48, 52, 55, 51, 58, 60].map((p, i) => ({ id: `s${i}`, name: "s", points: p, issues: 1 })) })).toEqual({
       points: 54,
       sprints: 6,
     });

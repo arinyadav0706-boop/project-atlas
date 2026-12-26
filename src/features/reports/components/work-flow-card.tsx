@@ -39,6 +39,16 @@ const STAGES: { id: IssueStatusDto; label: string; color: string }[] = [
   { id: "DONE", label: "Done", color: "hsl(var(--cat-green))" },
 ];
 const ALL_COLOR = "hsl(var(--foreground-soft))";
+
+// A node link's hit area (audit A-18). An SVG <a> is hit only where its
+// children paint, so the gap between label and bar, and a bar a couple of
+// pixels tall, were holes a pointer fell through to the ribbons. One
+// transparent rect spans the label and the bar, at least HIT_MIN tall.
+const HIT_MIN = 24;
+const CHAR_PX = 7.4; // 13px Inter, digits and lower case, generously
+function labelWidth(...parts: string[]): number {
+  return parts.join("  ").length * CHAR_PX;
+}
 const N = (n: number) => n.toLocaleString("en-US");
 
 interface Totals {
@@ -294,12 +304,17 @@ function WorkFlowChart({
                   href={hrefFor({ type: t.id })}
                   onClick={go(hrefFor({ type: t.id }))}
                   aria-label={`${t.label}: ${N(n.value)} issues, ${pct(n.value)}. Open them.`}
-                  className="focus:outline-none [&:focus-visible>rect]:[stroke:hsl(var(--focus-ring))] [&:focus-visible>rect]:[stroke-width:3px]"
+                  className="focus:outline-none [&:focus-visible>rect:first-of-type]:[stroke:hsl(var(--focus-ring))] [&:focus-visible>rect:first-of-type]:[stroke-width:2px]"
                   onMouseEnter={() => setFocus({ mode: "node", tags, text: `${t.label} · ${N(n.value)} issues · ${pct(n.value)}` })}
                   onMouseMove={point}
                   onFocus={() => setFocus({ mode: "node", tags, text: `${t.label} · ${N(n.value)} issues` })}
                   onBlur={clear}
                 >
+                  {(() => {
+                    const w = labelWidth(t.label, N(n.value), pct(n.value)) + 14;
+                    const h = Math.max(n.height, HIT_MIN);
+                    return <rect x={n.x - w} y={cy - h / 2} width={w + BOX.nodeWidth} height={h} rx={6} fill="transparent" className="cursor-pointer" />;
+                  })()}
                   <rect x={n.x} y={n.y} width={BOX.nodeWidth} height={n.height} rx={5} fill={t.color} className="cursor-pointer" />
                   <text x={n.x - 10} y={cy + 4.5} textAnchor="end" className="cursor-pointer text-[13px]" style={halo}>
                     <tspan className="fill-foreground font-medium">{t.label}</tspan>
@@ -341,12 +356,17 @@ function WorkFlowChart({
                 href={hrefFor({ status: s.id })}
                 onClick={go(hrefFor({ status: s.id }))}
                 aria-label={`${s.label}: ${N(n.value)} issues, ${pct(n.value)}. Open them.`}
-                className="focus:outline-none [&:focus-visible>rect]:[stroke:hsl(var(--focus-ring))] [&:focus-visible>rect]:[stroke-width:3px]"
+                className="focus:outline-none [&:focus-visible>rect:first-of-type]:[stroke:hsl(var(--focus-ring))] [&:focus-visible>rect:first-of-type]:[stroke-width:2px]"
                 onMouseEnter={() => setFocus({ mode: "node", tags: { stage: s.id }, text: `${s.label} · ${N(n.value)} issues · ${pct(n.value)}` })}
                 onMouseMove={point}
                 onFocus={() => setFocus({ mode: "node", tags: { stage: s.id }, text: `${s.label} · ${N(n.value)} issues` })}
                 onBlur={clear}
               >
+                {(() => {
+                  const w = labelWidth(s.label, N(n.value), pct(n.value)) + 16;
+                  const h = Math.max(n.height, HIT_MIN);
+                  return <rect x={n.x} y={cy - h / 2} width={BOX.nodeWidth + w} height={h} rx={6} fill="transparent" className="cursor-pointer" />;
+                })()}
                 <rect x={n.x} y={n.y} width={BOX.nodeWidth} height={n.height} rx={5} fill={s.color} className="cursor-pointer" />
                 <text x={n.x + BOX.nodeWidth + 12} y={cy + 4.5} className="cursor-pointer text-[13px]" style={halo}>
                   <tspan className="fill-foreground font-medium">{s.label}</tspan>

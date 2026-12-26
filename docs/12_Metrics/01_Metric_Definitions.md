@@ -82,6 +82,9 @@ These terms mean exactly this, everywhere:
   - `unestimated = count(open issues with estimate = null)`
   - bands: `IDLE` (no open issues) · `LIGHT` (< 0.5 wk) · `BALANCED`
     (0.5–2 wk inclusive) · `OVERLOADED` (> 2 wk)
+- **The time-phased grid's current week** is measured against the working
+  days left in it, today included, not a whole week: effort is spread from
+  today, so that column cannot hold more (21_workload BR-13a, audit A-16).
 - **Excludes:** Done issues, soft-deleted issues and work logs, deactivated
   accounts, and issues in other organizations.
 - **Deliberately not counted:** unestimated issues contribute **no** effort, so
@@ -128,10 +131,15 @@ These terms mean exactly this, everywhere:
 - **Formula:** for each qualifying issue, `first IN_PROGRESS → first DONE`
   transition timestamps from the audit log; duration = difference; the metric is
   the **mean**, in days, to 1 decimal place. `sampleSize` is always returned
-  alongside.
+  alongside, with the **median** (`medianDays`, same rounding; the middle
+  pair's mean for an even sample), shown beside the mean because a few
+  long-lived issues drag it up, and `doneCount`, every issue that reached Done
+  in the window whether measured or not (audit A-10).
 - **Excludes:** issues that never entered In Progress (e.g. To Do → Done
   directly), and any issue whose Done precedes its In Progress.
 - **Empty sample:** `averageDays = null` with `sampleSize = 0` — never `0`.
+  When `doneCount > 0` the card says those issues skipped In Progress (or
+  predate status history), rather than "no issues done".
 - **Depends on:** `AuditLog` rows with action `ISSUE_STATUS_CHANGED`. Issues
   transitioned before audit logging existed have no history and are invisible
   to this metric.

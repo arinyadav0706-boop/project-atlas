@@ -92,10 +92,40 @@ it("cycle time averages In-Progress→Done and reports sample size", async () =>
   expect(data.averageDays).toBe(2);
 });
 
+it("cycle time gives the median beside the mean, and counts done issues it could not measure (A-10)", async () => {
+  const at = (d: number) => new Date(Date.UTC(2026, 6, d));
+  repo.cycleTimeTransitions.mockResolvedValue([
+    // 1, 2 and 9 days: mean 4, median 2.
+    { entityId: "a", status: "IN_PROGRESS", createdAt: at(1) },
+    { entityId: "a", status: "DONE", createdAt: at(2) },
+    { entityId: "b", status: "IN_PROGRESS", createdAt: at(1) },
+    { entityId: "b", status: "DONE", createdAt: at(3) },
+    { entityId: "c", status: "IN_PROGRESS", createdAt: at(1) },
+    { entityId: "c", status: "DONE", createdAt: at(10) },
+    // Straight from To do: done, but not in the sample.
+    { entityId: "d", status: "DONE", createdAt: at(5) },
+  ] as never);
+  const data = (await ReportService.runReport(actor, "p-1", "cycle-time")).data as CycleTimeData;
+  expect(data).toMatchObject({ averageDays: 4, medianDays: 2, sampleSize: 3, doneCount: 4 });
+});
+
+it("cycle time's median of an even sample is the middle pair's mean", async () => {
+  const at = (d: number) => new Date(Date.UTC(2026, 6, d));
+  repo.cycleTimeTransitions.mockResolvedValue([
+    { entityId: "a", status: "IN_PROGRESS", createdAt: at(1) },
+    { entityId: "a", status: "DONE", createdAt: at(2) },
+    { entityId: "b", status: "IN_PROGRESS", createdAt: at(1) },
+    { entityId: "b", status: "DONE", createdAt: at(5) },
+  ] as never);
+  const data = (await ReportService.runReport(actor, "p-1", "cycle-time")).data as CycleTimeData;
+  expect(data.medianDays).toBe(2.5);
+});
+
 it("cycle time is null when nothing qualifies", async () => {
   repo.cycleTimeTransitions.mockResolvedValue([] as never);
   const result = await ReportService.runReport(actor, "p-1", "cycle-time");
   expect((result.data as CycleTimeData).averageDays).toBeNull();
+  expect((result.data as CycleTimeData)).toMatchObject({ medianDays: null, doneCount: 0 });
 });
 
 it("rejects an unknown report", async () => {

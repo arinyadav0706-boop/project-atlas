@@ -9,6 +9,7 @@ import { fade, type ChartTheme } from "../chart-theme";
 import { mean } from "../geometry";
 
 export interface VelocitySprint {
+  id?: string;
   name: string;
   points: number;
   issues: number;

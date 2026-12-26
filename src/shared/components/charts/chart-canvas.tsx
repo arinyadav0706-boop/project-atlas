@@ -15,6 +15,15 @@ export interface ChartCanvasProps {
   /** Read by screen readers; canvas exposes no DOM of its own. */
   summary: string;
   className?: string;
+  /**
+   * A click on a datum opens what it counts (audit A-17). `item` is a hit on
+   * the mark itself (a donut slice); `column` is anywhere in a category's
+   * column, so a short bar is as easy to hit as a tall one. Canvas marks are
+   * not focusable: give keyboard users the same destinations as links
+   * elsewhere on the card.
+   */
+  onSelect?: (dataIndex: number) => void;
+  selectBy?: "item" | "column";
 }
 
 export default function ChartCanvas({
@@ -22,10 +31,18 @@ export default function ChartCanvas({
   height,
   summary,
   className,
+  onSelect,
+  selectBy = "item",
 }: ChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
   const drawnRef = useRef(false);
+  // The latest handler, so a new closure each render doesn't rebind events.
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+  const selectable = Boolean(onSelect);
   // Bumped when the document's theme class changes, to re-resolve colours.
   const [themeEpoch, setThemeEpoch] = useState(0);
 
@@ -79,6 +96,42 @@ export default function ChartCanvas({
       resizeObserver.disconnect();
     };
   }, [buildOption, themeEpoch]);
+
+  useEffect(() => {
+    const chart = instanceRef.current;
+    if (!chart || !selectable) return;
+    if (selectBy === "item") {
+      const onClick = (params: { dataIndex?: number }) => {
+        if (typeof params.dataIndex === "number") onSelectRef.current?.(params.dataIndex);
+      };
+      chart.on("click", onClick);
+      return () => {
+        chart.off("click", onClick);
+      };
+    }
+    const zr = chart.getZr();
+    const indexAt = (x: number, y: number): number | null => {
+      if (!chart.containPixel({ gridIndex: 0 }, [x, y])) return null;
+      const value = chart.convertFromPixel({ xAxisIndex: 0 }, [x, y]);
+      const index = Array.isArray(value) ? value[0] : value;
+      return typeof index === "number" && Number.isFinite(index) ? Math.round(index) : null;
+    };
+    const onClick = (e: { offsetX: number; offsetY: number }) => {
+      const index = indexAt(e.offsetX, e.offsetY);
+      if (index !== null) onSelectRef.current?.(index);
+    };
+    const onMove = (e: { offsetX: number; offsetY: number }) => {
+      zr.setCursorStyle(indexAt(e.offsetX, e.offsetY) === null ? "default" : "pointer");
+    };
+    zr.on("click", onClick);
+    zr.on("mousemove", onMove);
+    return () => {
+      zr.off("click", onClick);
+      zr.off("mousemove", onMove);
+    };
+    // themeEpoch and buildOption re-create nothing here: the instance lives
+    // for the component's life. Re-run only if the mode changes.
+  }, [selectable, selectBy]);
 
   // Dispose only on unmount — a re-render must reuse the instance, or every
   // update leaks a canvas.

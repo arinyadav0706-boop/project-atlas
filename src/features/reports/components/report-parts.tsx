@@ -67,7 +67,14 @@ export function ReportPanel({
  * list on the card's own question (11_reports UI), through the list's existing
  * URL filters.
  */
-export function CardMenu({ card, label, href }: { card: string; label: string; href: string }) {
+export function CardMenu({
+  card,
+  items,
+}: {
+  card: string;
+  /** Each opens the Issues list on a question the card answers. */
+  items: { label: string; href: string }[];
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -77,9 +84,11 @@ export function CardMenu({ card, label, href }: { card: string; label: string; h
         <MaterialSymbol name="more_horiz:opsz=24" size={18} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link href={href}>{label}</Link>
-        </DropdownMenuItem>
+        {items.map((item) => (
+          <DropdownMenuItem key={item.href} asChild>
+            <Link href={item.href}>{item.label}</Link>
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -213,8 +222,10 @@ export function KpiStrip({
       <Kpi icon="timelapse:fill=1,opsz=24" tone="orange" label="Cycle time" value={cycleTimeText(cycleTime)}>
         <span className={SUB}>
           {cycleTime.averageDays === null
-            ? `no issues done in the last ${cycleTime.windowDays} days`
-            : `avg In Progress → Done · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
+            ? cycleTime.doneCount > 0
+              ? `none of ${cycleTime.doneCount} done issues went through In Progress`
+              : `no issues done in the last ${cycleTime.windowDays} days`
+            : `mean · median ${cycleTime.medianDays} d · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
         </span>
       </Kpi>
       <Kpi icon="task_alt:fill=1,opsz=24" tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
@@ -239,15 +250,30 @@ export function CycleTimeCard({
   className?: string;
 }) {
   const empty = data.averageDays === null;
+  const unmeasured = data.doneCount - data.sampleSize;
   return (
     <ReportPanel
       id="report-cycle-time"
       title="Cycle time"
       className={className}
-      actions={<CardMenu card="Cycle time" label="Open done issues" href={`/projects/${projectId}/issues?status=DONE`} />}
+      // The list can't narrow to "done in the last 30 days" (no done-date
+      // filter yet, UX-15), so the item says it is every done issue.
+      actions={
+        <CardMenu
+          card="Cycle time"
+          items={[
+            {
+              label: "Open all done issues, recently updated first",
+              href: `/projects/${projectId}/issues?status=DONE&sort=UPDATED_DESC&group=none`,
+            },
+          ]}
+        />
+      }
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
           Trailing {data.windowDays} days · from status history
+          {unmeasured > 0 &&
+            ` · ${unmeasured} done ${unmeasured === 1 ? "issue" : "issues"} skipped In Progress`}
         </p>
       }
     >
@@ -291,9 +317,18 @@ export function CycleTimeCard({
         <p className="text-[13px] font-medium text-foreground">
           {empty ? "Not enough data" : "Average In Progress → Done"}
         </p>
+        {!empty && (
+          <p className="mt-0.5 text-xs font-medium text-foreground-soft tabular-nums">
+            Median {data.medianDays} {data.medianDays === 1 ? "day" : "days"}
+          </p>
+        )}
         <p className="mt-0.5 text-xs text-muted-foreground">
           {empty
-            ? `No issues reached Done in the last ${data.windowDays} days.`
+            ? data.doneCount > 0
+              ? // Done, but never recorded in In Progress: the honest reason
+                // the ring is empty, not "nothing happened".
+                `${data.doneCount} ${data.doneCount === 1 ? "issue" : "issues"} reached Done in the last ${data.windowDays} days, but none has a recorded move into In Progress — they went straight from To do, or before status history was kept.`
+              : `No issues reached Done in the last ${data.windowDays} days.`
             : `based on ${data.sampleSize} ${data.sampleSize === 1 ? "issue" : "issues"} done in the last ${data.windowDays} days`}
         </p>
       </div>

@@ -14,7 +14,14 @@ import {
 } from "@/features/workload/lib/capacity";
 import { distributeAcrossWeeks } from "@/features/scheduling/lib/distribute";
 import { resolveWindow } from "@/features/scheduling/lib/resolve-window";
-import { buildHorizon, formatWeekLabel, startOfUtcWeek } from "@/features/scheduling/lib/weeks";
+import {
+  addUtcDays,
+  buildHorizon,
+  countWorkingDays,
+  formatWeekLabel,
+  startOfUtcDay,
+  startOfUtcWeek,
+} from "@/features/scheduling/lib/weeks";
 import type {
   PersonalWorkloadDto,
   WorkloadDto,
@@ -79,11 +86,22 @@ function toWorkingWeekDto(week: WorkingWeek): WorkingWeekDto {
 // calendar instead of counting forward from "+2 wk" (ADR-0035 §3).
 function weekColumns(now: Date, week: WorkingWeek) {
   const thisWeek = startOfUtcWeek(now).getTime();
-  return buildHorizon(now, HORIZON_WEEKS).map((start) => ({
-    start: start.toISOString(),
-    label: formatWeekLabel(start, week.daysPerWeek),
-    isCurrent: start.getTime() === thisWeek,
-  }));
+  const full = weeklyCapacityMinutes(week);
+  return buildHorizon(now, HORIZON_WEEKS).map((start) => {
+    const isCurrent = start.getTime() === thisWeek;
+    return {
+      start: start.toISOString(),
+      label: formatWeekLabel(start, week.daysPerWeek),
+      isCurrent,
+      // Effort is spread from today (BR-13), so the current column holds only
+      // the working days left; measuring it against a whole week made a full
+      // Thursday read as 40% (audit A-16, 21_workload BR-13a).
+      capacityMinutes: isCurrent
+        ? countWorkingDays(startOfUtcDay(now), addUtcDays(start, 6), week.daysPerWeek) *
+          week.minutesPerDay
+        : full,
+    };
+  });
 }
 
 function emptyGrid(now: Date, week: WorkingWeek): WorkloadGridDto {
@@ -97,10 +115,11 @@ function emptyGrid(now: Date, week: WorkingWeek): WorkloadGridDto {
   };
 }
 
-function cell(minutes: number, inferred: boolean, weeklyCapacity: number): WorkloadGridCellDto {
+function cell(minutes: number, inferred: boolean, capacity: number): WorkloadGridCellDto {
   return {
     minutes,
-    percentOfCapacity: Math.round((minutes / weeklyCapacity) * 100),
+    // No working day left (a weekend) holds no effort; never divide by zero.
+    percentOfCapacity: capacity > 0 ? Math.round((minutes / capacity) * 100) : minutes > 0 ? 100 : 0,
     inferred: inferred && minutes > 0,
   };
 }
@@ -376,6 +395,7 @@ export const WorkloadService = {
 
     // The grid follows the list's order, so a person occupies the same position
     // in both views and the toggle doesn't shuffle the team.
+    const columns = weekColumns(now, week);
     const gridRows: WorkloadGridRowDto[] = rows.map((r) => {
       const p = byUser.get(r.userId)!.phasing;
       return {
@@ -383,7 +403,7 @@ export const WorkloadService = {
         name: r.name,
         avatarUrl: r.avatarUrl,
         overdue: cell(p.overdue, p.overdueInferred, weeklyCapacity),
-        weeks: p.weeks.map((m, i) => cell(m, p.weeksInferred[i]!, weeklyCapacity)),
+        weeks: p.weeks.map((m, i) => cell(m, p.weeksInferred[i]!, columns[i]?.capacityMinutes ?? weeklyCapacity)),
         later: cell(p.later, p.laterInferred, weeklyCapacity),
         unscheduledMinutes: p.unscheduled,
         totalMinutes: r.remainingMinutes,
@@ -429,7 +449,7 @@ export const WorkloadService = {
       rows,
       projects,
       grid: {
-        weeks: weekColumns(now, week),
+        weeks: columns,
         rows: gridRows,
         hasOverdue: gridRows.some((r) => r.overdue.minutes > 0),
         hasLater: gridRows.some((r) => r.later.minutes > 0),

@@ -97,6 +97,13 @@ canvas per table row would be slow and absurd.
    the first frame.
 10. **Accessible.** A chart is a `figure` with a caption, has a text summary
     for screen readers, and every interactive cell is keyboard-reachable.
+11. **A datum opens what it counts** (decided 2026-12-26, 10_Interaction_Audit
+    A-17). A bar, slice or legend row that stands for a set of issues links to
+    that set, through the shared chart's `onSelect` (`item`: the mark itself;
+    `column`: anywhere in a category's column, so a short bar is as easy to
+    hit as a tall one). Canvas marks are not focusable, so the same
+    destinations are also real links on the card: a legend row, or the card's
+    ⋯ menu. A slice that stands for several values ("Other") has no link.
 
 ## 5. Chart specifications
 

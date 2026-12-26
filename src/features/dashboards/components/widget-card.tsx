@@ -15,10 +15,13 @@ import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import { describeWidget, statIcon } from "@/features/dashboards/lib/describe-widget";
 import type {
+  BreakdownByDto,
   BreakdownSliceDto,
   DashboardWidgetDto,
   WidgetDataDto,
 } from "@/features/dashboards/types/dashboard.types";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
+import type { IssuePriorityDto, IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // One card (25_dashboards §5, Stitch 17).
 //
@@ -61,6 +64,30 @@ const NATURAL_ORDER: string[] = [
   "HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST",
   "EPIC", "STORY", "TASK", "BUG", "SUBTASK",
 ];
+
+/**
+ * The list one slice counts (audit A-12): the card's filter narrowed by that
+ * slice's value. "Other" is several values the filter language can't name at
+ * once, so it has no link. A status slice replaces any open-only on the card:
+ * the specific answer wins (IssueFilter.openOnly).
+ */
+export function sliceHref(filter: IssueFilter, by: BreakdownByDto, key: string): string | null {
+  if (key === "__other__") return null;
+  const next: IssueFilter = { ...filter };
+  if (by === "STATUS") next.status = key as IssueStatusDto;
+  else if (by === "PRIORITY") next.priority = key as IssuePriorityDto;
+  else if (by === "TYPE") next.type = key as IssueTypeDto;
+  else if (key === "__none__") {
+    delete next.assigneeId;
+    next.unassigned = true;
+  } else {
+    delete next.unassigned;
+    next.assigneeId = key;
+  }
+  const q = issueFilterToQuery(next);
+  q.set("group", "none");
+  return `/issues?${q.toString()}`;
+}
 
 function inNaturalOrder(slices: BreakdownSliceDto[]): BreakdownSliceDto[] {
   const rank = (key: string) => {
@@ -131,9 +158,12 @@ export function WidgetCard({
         <div className="flex shrink-0 items-center gap-3">
           {/* Stitch 17 totals only the two-column breakdowns; a small card has no room. */}
           {data?.kind === "breakdown" && widget.width !== "SMALL" && (
-            <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
+            <Link
+              href={href}
+              className="rounded text-[13px] font-medium tabular-nums text-muted-foreground hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            >
               {data.total.toLocaleString()} {data.total === 1 ? "issue" : "issues"}
-            </span>
+            </Link>
           )}
           {editing ? (
             <button type="button" onClick={onEdit} aria-label={`Edit ${widget.title}`} className={ICON_BUTTON}>
@@ -216,10 +246,13 @@ function Body({
 
   if (data.kind === "breakdown") {
     if (data.slices.length === 0) return <Empty />;
-    return widget.breakdownBy === "ASSIGNEE" ? (
-      <PeopleBars slices={data.slices} />
+    const by = (widget.breakdownBy ?? "STATUS") as BreakdownByDto;
+    const linkOf = (key: string) => sliceHref(data.filter, by, key);
+    return by === "ASSIGNEE" ? (
+      <PeopleBars slices={data.slices} linkOf={linkOf} />
     ) : (
       <Bars
+        linkOf={linkOf}
         slices={inNaturalOrder(data.slices)}
         roomy={widget.width !== "SMALL"}
         // Stitch 17: status bars are each group's share of the whole, so they
@@ -230,7 +263,12 @@ function Body({
   }
 
   if (data.items.length === 0) return <Empty />;
+  // The whole list in the card's own order: a saved view opens as itself.
+  const listHref = widget.savedViewId
+    ? `/issues?view=${encodeURIComponent(widget.savedViewId)}`
+    : `${href}${href.includes("?") ? "&" : "?"}sort=${widget.sort ?? "UPDATED_DESC"}&group=none`;
   return (
+    <>
     <ul className="self-stretch">
       {data.items.map((item) => (
         <li key={item.id}>
@@ -261,6 +299,20 @@ function Body({
         </li>
       ))}
     </ul>
+    {/* For every viewer, not only an editor's ⋯ menu (audit A-14): the card
+        holds the first rows of a longer list, and says so. */}
+    <p className="mt-2 flex items-center justify-between text-[12px] text-muted-foreground tabular-nums">
+      <span>
+        {data.items.length.toLocaleString()} of {data.total.toLocaleString()}
+      </span>
+      <Link
+        href={listHref}
+        className="font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        View all
+      </Link>
+    </p>
+    </>
   );
 }
 
@@ -275,41 +327,86 @@ function width(count: number, scale: number): string {
   return `${scale > 0 ? Math.max((count / scale) * 100, count > 0 ? 2 : 0) : 0}%`;
 }
 
+/** A slice row: a link to its issues when it has one, else plain. */
+function SliceRow({
+  href,
+  label,
+  count,
+  className,
+  children,
+}: {
+  href: string | null;
+  label: string;
+  count: number;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (!href) return <div className={className}>{children}</div>;
+  return (
+    <Link
+      href={href}
+      aria-label={`${label}: ${count.toLocaleString()} — open these issues`}
+      className={cn(
+        className,
+        "-mx-1.5 rounded-lg px-1.5 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
 function Bars({
   slices,
   roomy,
   scale,
+  linkOf,
 }: {
   slices: BreakdownSliceDto[];
   roomy: boolean;
   scale: number;
+  linkOf: (key: string) => string | null;
 }) {
   return (
-    <ul className={cn("flex flex-col self-stretch", roomy ? "gap-4" : "gap-2.5")}>
+    <ul className={cn("flex flex-col self-stretch", roomy ? "gap-3" : "gap-1.5")}>
       {slices.map((s) => (
-        <li key={s.key} className={cn("flex flex-col", roomy ? "gap-1.5" : "gap-1")}>
-          <div className={cn("flex justify-between", roomy ? "text-[13px]" : "text-[12px]")}>
-            <span className="truncate font-medium text-foreground-soft">{s.label}</span>
-            <span className="font-semibold tabular-nums text-foreground">{s.count.toLocaleString()}</span>
-          </div>
-          <div className="h-3.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div
-              className={cn("h-full rounded-full", BAR_TONE[s.key] ?? "bg-cat-blue")}
-              style={{ width: width(s.count, scale) }}
-            />
-          </div>
+        <li key={s.key}>
+          <SliceRow
+            href={linkOf(s.key)}
+            label={s.label}
+            count={s.count}
+            className={cn("flex flex-col", roomy ? "gap-1.5" : "gap-1")}
+          >
+            <div className={cn("flex justify-between", roomy ? "text-[13px]" : "text-[12px]")}>
+              <span className="truncate font-medium text-foreground-soft">{s.label}</span>
+              <span className="font-semibold tabular-nums text-foreground">{s.count.toLocaleString()}</span>
+            </div>
+            <div className="h-3.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div
+                className={cn("h-full rounded-full", BAR_TONE[s.key] ?? "bg-cat-blue")}
+                style={{ width: width(s.count, scale) }}
+              />
+            </div>
+          </SliceRow>
         </li>
       ))}
     </ul>
   );
 }
 
-function PeopleBars({ slices }: { slices: BreakdownSliceDto[] }) {
+function PeopleBars({
+  slices,
+  linkOf,
+}: {
+  slices: BreakdownSliceDto[];
+  linkOf: (key: string) => string | null;
+}) {
   const max = Math.max(...slices.map((s) => s.count));
   return (
-    <ul className="flex flex-col gap-2 self-stretch">
+    <ul className="flex flex-col gap-1 self-stretch">
       {slices.map((s) => (
-        <li key={s.key} className="flex items-center gap-2.5">
+        <li key={s.key}>
+          <SliceRow href={linkOf(s.key)} label={s.label} count={s.count} className="flex items-center gap-2.5">
           <span className="flex w-[150px] shrink-0 items-center gap-2">
             {s.key.startsWith("__") ? (
               <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -326,6 +423,7 @@ function PeopleBars({ slices }: { slices: BreakdownSliceDto[] }) {
           <span className="w-6 shrink-0 text-right text-[12px] font-semibold tabular-nums text-foreground">
             {s.count.toLocaleString()}
           </span>
+          </SliceRow>
         </li>
       ))}
     </ul>

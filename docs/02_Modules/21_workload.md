@@ -37,9 +37,11 @@ the existing Issues/Board UI; Workload is the instrument, not the lever.
 | BR-12 | With no `teamId` given, the view opens on the **largest team in scope** (most direct members). An org chart carries thin parent teams ("Engineering · 1 person"); landing on one because it sorts first alphabetically wastes the first screen. The picker itself stays alphabetical for scanning. |
 | BR-11 | The person drill-in lists that person's open issues (key, title, project, status, priority, remaining), most-remaining first, capped at 50, and is subject to the same scope check as the summary. |
 | BR-13 | **Time phasing (ADR-0035).** Each open issue's remaining effort is placed in time by the scheduling chain, first match wins: (1) the issue's own `startDate`+`dueDate` — *dormant, the column does not exist yet (WL-4)*; (2) `dueDate` alone → spread from **today** to the due date; (3) the issue's sprint `startDate`+`endDate`; (4) none of these → **Unscheduled**. A window is clamped to today, and a window whose end has already passed becomes **Overdue** — that covers both a missed due date and work still open in a sprint that has ended. Effort divides evenly across the **working days** of the window (BR-5's week), then sums into UTC Monday-start week buckets. |
+| BR-13a | **This week's percentages are of the working days left** (audit A-16, decided with 12_Metrics §2). Effort is spread from today, so the current column can only hold today and the working days after it; dividing it by a whole week made a full Thursday read as 40%. Each week column carries `capacityMinutes` — `working days left this week (today included) × workingMinutesPerDay` for the current week, the whole working week for the others — and its cells are percentages of that. The header says "this week · 2 days left". Weeks of work (BR-5) and the bands are unchanged. |
 | BR-14 | **The grid never invents or drops effort.** A person's Overdue + four week columns + Later + Unscheduled always sums exactly to the `remainingMinutes` the list view shows for them. `Later` exists precisely to hold effort spreading beyond the fourth week, so the horizon cannot silently swallow it. |
 | BR-15 | **Inference is visible.** Effort placed from *sprint* dates rather than the issue's own is marked in the UI (`S`), because a manager must be able to tell a real date from a guess. |
 | BR-16 | **Project balance.** The same open issues, regrouped by their project: for each project the team has open work in, `remainingMinutes`, `openIssues`, the number of *distinct team members* carrying that work, and `weeksPerPerson = (remainingMinutes ÷ people) ÷ weeklyCapacity`. Per-project effort is broken down per person, so a project bar shows *whose* load it is. Projects sort by remaining effort descending. This is a regrouping of the rows, not a second query: the totals reconcile with `totals.remainingMinutes` by construction. **`weeksPerPerson` is a spread, not a forecast** — it says how the queue would sit if that project's work were split evenly among the people already on it, and the UI must label it as such. |
+| BR-16a | **A project row opens what it counts** (audit A-15): the team's open issues in that project (`/projects/{id}/issues?openOnly=true&teamId=`), not the whole project. On the full table the whole row is the link, and each person's segment opens that person's open issues there. |
 
 ## 3. Database
 
@@ -97,7 +99,7 @@ workload cannot function without it.
   // The same effort as `rows`, redistributed across weeks (BR-13, ADR-0035).
   // One service call feeds both views, so they cannot disagree.
   "grid": {
-    "weeks": [{ "start": "2026-08-03T00:00:00.000Z", "label": "Aug 3–7", "isCurrent": true }],
+    "weeks": [{ "start": "2026-08-03T00:00:00.000Z", "label": "Aug 3–7", "isCurrent": true, "capacityMinutes": 960 }],
     "rows": [{
       "userId": "…", "name": "…", "avatarUrl": null,
       "overdue": { "minutes": 360, "percentOfCapacity": 15, "inferred": false },

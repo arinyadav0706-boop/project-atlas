@@ -134,6 +134,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
             <CapacityCard rows={rows} personHref={personHref} />
             <ProjectBalanceCard
               projects={data.projects}
+              teamId={data.selectedTeamId}
               viewAllHref={`/workload/projects${teamQuery}`}
             />
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">

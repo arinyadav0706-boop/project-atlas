@@ -185,3 +185,48 @@ test("a list card sorts oldest first and says so", async ({ page }) => {
     })
     .toBe("CREATED_DESC");
 });
+
+// Audit A-12…A-14: a bar opens its slice, a list says how much it holds and
+// links to the rest — for a reader of someone else's dashboard too.
+test("a breakdown bar opens its slice and a list card links to all of it, for a reader too", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const json = await api(page);
+  const name = `Slices ${Date.now()}`;
+  const dashboard = await json("post", "/api/dashboards", { name, visibility: "SHARED" });
+  await json("put", `/api/dashboards/${dashboard.id}/widgets`, {
+    widgets: [
+      { title: "Open by status", type: "BREAKDOWN", width: "MEDIUM", breakdownBy: "STATUS", filter: { openOnly: true } },
+      { title: "By type", type: "BREAKDOWN", width: "MEDIUM", breakdownBy: "TYPE" },
+      { title: "Newest", type: "LIST", width: "MEDIUM", sort: "CREATED_DESC" },
+    ],
+  });
+  await page.context().clearCookies();
+  await signInAs(page, DEMO_USERS.member);
+  // Read as the reader: a shared dashboard counts each viewer's own projects
+  // (25_dashboards), so the owner's total is not theirs.
+  const data = (await (await page.request.get(`/api/dashboards/${dashboard.id}/data`)).json()) as {
+    kind: string;
+    total?: number;
+    items?: unknown[];
+  }[];
+  const list = data.find((d) => d.kind === "list")!;
+  await page.goto(`/dashboards?d=${dashboard.id}`);
+
+  const byStatus = page.getByRole("region", { name: "Open by status" });
+  const todo = byStatus.getByRole("link", { name: /^To do: [\d,]+ — open these issues$/ });
+  await expect(todo).toBeVisible({ timeout: 15000 });
+  // The slice's value replaces the card's open-only: the specific answer wins.
+  const href = new URL((await todo.getAttribute("href"))!, "http://x");
+  expect(href.pathname).toBe("/issues");
+  expect(href.searchParams.get("status")).toBe("TODO");
+
+  // Type labels are words, never the enum (A-13).
+  await expect(page.getByRole("region", { name: "By type" }).getByText("SUBTASK", { exact: true })).toHaveCount(0);
+
+  const newest = page.getByRole("region", { name: "Newest" });
+  await expect(newest.getByText(`${list.items!.length} of ${list.total!.toLocaleString("en-US")}`)).toBeVisible();
+  const all = newest.getByRole("link", { name: "View all" });
+  await expect(all).toHaveAttribute("href", /\/issues\?.*sort=CREATED_DESC/);
+  await all.click();
+  await page.waitForURL(/\/issues\?.*sort=CREATED_DESC/);
+});

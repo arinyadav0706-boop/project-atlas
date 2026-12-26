@@ -5776,7 +5776,7 @@ components:
       description: >-
         A computed report. `data` is a per-report shape selected by `chartType`
         (velocity → {sprints[]}, status-breakdown → {total,segments[]},
-        cycle-time → {averageDays,sampleSize,windowDays}, burndown →
+        cycle-time → {averageDays,medianDays,sampleSize,doneCount,windowDays}, burndown →
         BurndownReport, work-flow → WorkFlowReport).
       properties:
         id: { type: string }
@@ -6655,10 +6655,10 @@ components:
           items:
             type: object
             properties:
-              sprintId: { type: string }
-              sprintName: { type: string }
-              committedPoints: { type: integer }
-              completedPoints: { type: integer }
+              id: { type: string, description: "The sprint, so a bar can open its done issues (11_reports BR-9)." }
+              name: { type: string }
+              points: { type: integer, description: "Story points of the sprint's Done issues." }
+              issues: { type: integer, description: "Count of the sprint's Done issues." }
 
     StatusBreakdownReport:
       type: object
@@ -6670,8 +6670,10 @@ components:
     CycleTimeReport:
       type: object
       properties:
-        averageDays: { type: number }
+        averageDays: { type: number, nullable: true }
+        medianDays: { type: number, nullable: true, description: "Median In Progress → Done, days to 1 dp (audit A-10)." }
         sampleSize: { type: integer }
+        doneCount: { type: integer, description: "Issues that reached Done in the window, measured or not." }
         windowDays: { type: integer }
 
     BurndownReport:

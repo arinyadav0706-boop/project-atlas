@@ -8,6 +8,7 @@ import { cn } from "@/shared/lib/utils";
 import { CARD, hours, SECTION_ORDER, STATUS_META } from "@/features/workload/components/status-meta";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import type { WorkloadProjectDto } from "@/features/workload/types/workload.types";
+import { projectWorkHref } from "@/features/workload/lib/project-work-href";
 
 // PROJECT · REMAINING · WHO CARRIES IT · PEOPLE · ISSUES · WEEKS PER PERSON (Stitch 19b).
 const COLS = "grid-cols-[220px_110px_1fr_90px_90px_140px]";
@@ -16,7 +17,13 @@ const MIN_SEGMENT_PERCENT = 2;
 // The full Project balance list. The overview card shows five rows as
 // sentences; here every project gets a row and the numbers get columns, so a
 // lead can scan "issues" down the page without reading prose.
-export function ProjectBalanceTable({ projects }: { projects: WorkloadProjectDto[] }) {
+export function ProjectBalanceTable({
+  projects,
+  teamId,
+}: {
+  projects: WorkloadProjectDto[];
+  teamId: string | null;
+}) {
   const pager = usePagination({ items: projects, initialPageSize: 25, itemLabel: "projects" });
   // Bars share one scale across pages, so page 2's bars aren't stretched to
   // look as heavy as page 1's.
@@ -50,7 +57,7 @@ export function ProjectBalanceTable({ projects }: { projects: WorkloadProjectDto
               <span role="columnheader" className="text-right">Weeks per person</span>
             </div>
             {pager.paginatedItems.map((project) => (
-              <Row key={project.projectId} project={project} heaviest={heaviest} />
+              <Row key={project.projectId} project={project} heaviest={heaviest} teamId={teamId} />
             ))}
           </div>
         </div>
@@ -85,7 +92,15 @@ export function ProjectBalanceTable({ projects }: { projects: WorkloadProjectDto
   );
 }
 
-function Row({ project, heaviest }: { project: WorkloadProjectDto; heaviest: number }) {
+function Row({
+  project,
+  heaviest,
+  teamId,
+}: {
+  project: WorkloadProjectDto;
+  heaviest: number;
+  teamId: string | null;
+}) {
   const estimated = project.remainingMinutes > 0;
   const width = heaviest === 0 ? 0 : (project.remainingMinutes / heaviest) * 100;
   const segments = estimated
@@ -98,14 +113,16 @@ function Row({ project, heaviest }: { project: WorkloadProjectDto; heaviest: num
     <div
       role="row"
       className={cn(
-        "grid h-16 items-center border-b border-muted px-5 text-[13px] text-foreground last:border-b-0",
+        // The whole row opens what it counts (audit A-15); the person
+        // segments sit above that link and open their own share.
+        "relative grid h-16 items-center border-b border-muted px-5 text-[13px] text-foreground transition-colors last:border-b-0 hover:bg-surface-sunken",
         COLS,
       )}
     >
       <span role="cell" className="min-w-0">
         <Link
-          href={`/projects/${project.projectId}/issues`}
-          className="group flex min-w-0 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          href={projectWorkHref(project.projectId, teamId)}
+          className="group flex min-w-0 items-center gap-2.5 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <span className={cn("shrink-0 rounded-full px-2 py-[3px] text-[11px] font-semibold", stableTinted(project.key))}>
             {project.key}
@@ -118,13 +135,13 @@ function Row({ project, heaviest }: { project: WorkloadProjectDto; heaviest: num
       </span>
       <span role="cell" className="flex items-center pr-6">
         {estimated ? (
-          <span className="flex h-3 items-center gap-0.5" style={{ width: `${width}%` }}>
+          <span className="relative z-[1] flex h-3 items-center gap-0.5" style={{ width: `${width}%` }}>
             {segments.map((segment, i) => (
               <Tooltip key={segment.userId}>
                 <TooltipTrigger asChild>
-                  <span
-                    tabIndex={0}
-                    aria-label={`${segment.name} · ${hours(segment.minutes)}`}
+                  <Link
+                    href={projectWorkHref(project.projectId, null, segment.userId)}
+                    aria-label={`${segment.name} · ${hours(segment.minutes)} — open their issues in ${project.name}`}
                     className={cn(
                       "h-3 rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                       STATUS_META[segment.status].dot,
