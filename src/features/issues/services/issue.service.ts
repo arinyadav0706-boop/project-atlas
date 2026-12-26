@@ -117,7 +117,7 @@ function pageSizeOf(take: number | undefined): number {
   return Math.min(Math.floor(take), MAX_PAGE_SIZE);
 }
 
-/** Most urgent first, as the Priority sort reads (04_issues BR-16). */
+/** Most urgent first, as the Priority sort reads (04_issues BR-19). */
 const PRIORITY_ORDER: readonly IssuePriorityDto[] = ["HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST"];
 
 /** Assignee or priority groups read on one page; the rest are only counted. */
@@ -153,6 +153,7 @@ export function changedFields(
     type: string;
     parentId: string | null;
     priority: string;
+    reporterId: string;
     epicId: string | null;
     storyPoints: number | null;
     dueDate: Date | null;
@@ -163,6 +164,7 @@ export function changedFields(
     type?: string;
     parentId?: string | null;
     priority?: string;
+    reporterId?: string;
     epicId?: string | null;
     storyPoints?: number | null;
     dueDate?: Date | null;
@@ -183,6 +185,7 @@ export function changedFields(
   track("type", existing.type, write.type);
   track("parentId", existing.parentId, write.parentId);
   track("priority", existing.priority, write.priority);
+  track("reporterId", existing.reporterId, write.reporterId);
   track("epicId", existing.epicId, write.epicId);
   track("storyPoints", existing.storyPoints, write.storyPoints);
   track("dueDate", dateOnly(existing.dueDate), write.dueDate === undefined ? undefined : dateOnly(write.dueDate));
@@ -270,6 +273,7 @@ async function toDetailDto(
     createdAt: row.createdAt.toISOString(),
     canEdit: canWrite(role),
     canDelete: canWrite(role) && canDelete,
+    canChangeReporter: canManageProject(role),
     workflowStatus: row.workflowStatus,
     allowedStatuses: await WorkflowService.reachableStatuses(row.projectId, row.statusId),
   };
@@ -297,6 +301,18 @@ async function validateAssignee(
   const role = await ProjectService.getMemberRole(projectId, assigneeId);
   if (!role) {
     throw new ValidationError("Assignee must be a member of this project.");
+  }
+}
+
+// 04_issues BR-16. One message for "not a member", "deactivated" and "another
+// org", so the answer never confirms a user exists elsewhere.
+async function validateReporter(
+  projectId: string,
+  organizationId: string,
+  reporterId: string,
+): Promise<void> {
+  if (!(await IssueRepository.isActiveProjectMember(projectId, organizationId, reporterId))) {
+    throw new ValidationError("Reporter must be an active member of this project.");
   }
 }
 
@@ -460,7 +476,7 @@ export const IssueService = {
   },
 
   /**
-   * The Issues page grouped by assignee or by priority (04_issues BR-16): one
+   * The Issues page grouped by assignee or by priority (04_issues BR-19): one
    * count query, then one bounded page per group, like `listGrouped`.
    *
    * Assignee groups come most-loaded first, Unassigned last: "due today, by
@@ -730,7 +746,7 @@ export const IssueService = {
         "A subtask can't carry story points — estimate the parent instead.",
       );
     }
-    // BR-17, the schedule endpoint's rule (28_timeline BR-4) at creation.
+    // BR-20, the schedule endpoint's rule (28_timeline BR-4) at creation.
     if (input.startDate && input.dueDate && input.startDate.slice(0, 10) > input.dueDate.slice(0, 10)) {
       throw new ValidationError("The start date can't be after the due date.");
     }
@@ -870,6 +886,16 @@ export const IssueService = {
     if (input.assigneeId !== undefined) {
       await validateAssignee(existing.projectId, input.assigneeId);
     }
+    // Re-sending the current reporter is a no-op, not a lead-only act, so a
+    // form that posts every field doesn't 403 a member (BR-16).
+    const reporterIdWrite =
+      input.reporterId !== existing.reporterId ? input.reporterId : undefined;
+    if (reporterIdWrite !== undefined) {
+      if (!canManageProject(role)) {
+        throw new ForbiddenError("Only a project lead can change the reporter.");
+      }
+      await validateReporter(existing.projectId, context.organizationId, reporterIdWrite);
+    }
     // ── Subtask conversions (BR-10, ADR-0045 §10) ─────────────────────────
     //
     // `parentId` and `type` are decided together, here, so the pair can never
@@ -982,6 +1008,7 @@ export const IssueService = {
         ...(sprintIdWrite !== undefined ? { sprintId: sprintIdWrite } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
+        ...(reporterIdWrite !== undefined ? { reporterId: reporterIdWrite } : {}),
         ...(epicIdWrite !== undefined ? { epicId: epicIdWrite } : {}),
         ...(storyPointsWrite !== undefined ? { storyPoints: storyPointsWrite } : {}),
         ...(input.dueDate !== undefined
@@ -1109,6 +1136,7 @@ export const IssueService = {
       issueId,
       expectedVersion,
       { id: target.id, category: target.category },
+      existing.status,
       actor.userId,
     );
     if (!row) {
@@ -1255,7 +1283,7 @@ export const IssueService = {
       {
         rank,
         status: statusChanged
-          ? { id: destStatus.id, category: destStatus.category }
+          ? { id: destStatus.id, category: destStatus.category, from: existing.status }
           : undefined,
       },
       actor.userId,

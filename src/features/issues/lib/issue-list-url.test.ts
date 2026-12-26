@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { issueListSearch, readListQuery } from "./issue-list-url";
 
-describe("the Issues page's URL state (04_issues BR-10, BR-16, BR-17)", () => {
+describe("the Issues page's URL state (04_issues BR-10, BR-19, BR-20)", () => {
   it.each(["assignee", "priority", "none"] as const)("round-trips group=%s", (group) => {
     const query = readListQuery(new URLSearchParams(`group=${group}`));
     expect(query.group).toBe(group);

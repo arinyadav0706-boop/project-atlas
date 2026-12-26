@@ -1,6 +1,6 @@
 # Module: Issues
 
-**Status:** Draft v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-15
+**Status:** Draft v1.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27
 
 ## Overview
 
@@ -78,7 +78,7 @@ and Sprint are all views over `Issue`.
     push open work off the screen;
   - "View all" narrows the page to that status.
   Filters (type, status, assignee, priority, labels, epic, sprint, blocked,
-  due, search) and the sort (Rank by default, or updated, created, due,
+  due, completed (BR-17), search) and the sort (Rank by default, or updated, created, due,
   priority, key) live in the URL, so a filtered list can be shared and Back
   restores it. A column header row (Type · Key · Title · Status · Priority ·
   Assignee · Due) sits above the groups; no story-points column. Rows can be
@@ -189,7 +189,60 @@ and Sprint are all views over `Issue`.
 - BR-15a (the Comments tab's count, interaction audit I-4): every comment a
   reader can see, replies included; a reply under a deleted comment is not
   shown and not counted. The "N comments" heading still counts threads.
-- BR-16 (what's due today, and by whom — V2 Epics 5–6, 2026-12-27): the
+- BR-16 (changing the reporter, interaction audit I-21, UX-19, 2026-12-27):
+  the reporter is set to the creator at creation and may be changed later
+  only by a `LEAD` of the issue's project. An org admin counts, since admins
+  act as `LEAD` on every project of their org (ADR-0024), the same gate as the
+  estimate (19_time_tracking BR-5).
+  - The change goes through the issue PATCH as `reporterId`. A `MEMBER` who
+    sends a different reporter gets `403`; re-sending the current reporter
+    changes nothing and is not refused.
+  - The new reporter must be an active member of the project: a live
+    `ProjectMember` row, a user of the caller's organization, not deactivated
+    and not deleted. Anyone else, including a user of another organization,
+    is refused with `422` "Reporter must be an active member of this
+    project.", the same shape as the assignee check (BR-3), so the answer
+    never reveals whether a user exists in another org. The reporter can't be
+    cleared (`reporterId` is required on the issue).
+  - It is recorded as an `ISSUE_FIELDS_CHANGED` event with `reporterId`
+    before and after, and the Activity tab reads "changed the reporter from A
+    to B" (BR-13).
+  - Watching and notifications: the reporter is a participant (ADR-0063,
+    10_notifications BR-5), so the new reporter hears about status changes
+    and comments from then on, unless they had unwatched the issue, and the
+    old one stops unless they commented or pressed Watch. Nobody is sent a
+    notification of the change: unlike an assignment it gives no one work,
+    and a notification of its own would need a new `NotificationType`
+    (logged as UX-24).
+  - UI: in the page's Details card and the drawer's meta column, the
+    Reporter row is a people picker (the assignee picker's menu, without
+    "Unassigned") for a viewer who may change it, read from the detail's
+    `canChangeReporter`; everyone else sees plain text. The picker lists the
+    project's members; a deactivated member is refused by the server.
+  - Bulk edit doesn't offer it (23_bulk_edit): re-crediting who reported
+    many issues at once isn't a task anyone has asked for, and bulk edit's
+    gate is `MEMBER`.
+- BR-17 (resolution date, ADR-0088): `Issue.resolvedAt` records when the
+  work was finished, like Jira's Resolution date.
+  - Entering a `DONE`-category status from any other category sets it to now;
+    an issue created straight into a Done default status gets its creation
+    time.
+  - Moving between two Done statuses (Done → Shipped) keeps it: the work was
+    already finished.
+  - Leaving Done clears it. Reopened and finished again, it carries the
+    latest finish.
+  - It is written in the same statement as the status by every writer: the
+    status menu, a board drag, bulk edit, an automation, a merge transition,
+    a status category change and a status delete (30_workflow BR-2a), all
+    through one rule (`features/issues/lib/resolution.ts`).
+  - It is non-null exactly when the status category is `DONE`.
+- BR-18 (completed between days, audit H-14): the issue filter takes
+  `completedFrom` and `completedTo`, UTC days, both included, on
+  `resolvedAt`, the same convention as `dueFrom`/`dueTo`. A resolution date
+  implies Done, so no status is needed with it. Home's Completed card links
+  here (02_home BR-10). The workspace list shows it as a "Completed …" chip,
+  and More filters sets it as a range.
+- BR-19 (what's due today, and by whom — V2 Epics 5–6, 2026-12-27): the
   Issues lists answer it in one click.
   - Due today, Overdue and Due this week are one-click toggles in the filter
     row of the project Issues page and of the cross-project Issues page. They
@@ -208,7 +261,7 @@ and Sprint are all views over `Issue`.
     when the list is grouped by assignee or priority (FILT-11).
   - "Due today by assignee" beside Group opens exactly that: open issues due
     today, grouped by assignee, with every other filter cleared.
-- BR-17 (the start date is visible): the create dialog has a Start date
+- BR-20 (the start date is visible): the create dialog has a Start date
   (refused after the due date, as the schedule endpoint refuses it —
   28_timeline BR-4); the Issues page has an optional Start column (the ⋯ menu's
   "Show start date", kept in the link as `cols=start`); and the issue filter
@@ -217,7 +270,7 @@ and Sprint are all views over `Issue`.
   project row's "+ Filter → Start date" offers Starts today and Starts this
   week (the browser's day, FILT-13); the cross-project More filters panel has
   the two day inputs.
-- BR-18 (inline edit on the list — Asana's default table, V2 Epic 6): on the
+- BR-21 (inline edit on the list — Asana's default table, V2 Epic 6): on the
   project Issues page a member or lead edits status, assignee, priority and
   due date in the row.
   - Each cell opens the issue page's own menu (StatusItems, AssigneeItems,
@@ -237,15 +290,18 @@ and Sprint are all views over `Issue`.
 ## Database
 
 `Issue`, `Label`, `IssueLabel` — `docs/03_Database/01_Database_Design.md §2.7-2.9`.
+`Issue.resolvedAt DateTime?` with index `(projectId, resolvedAt)` (BR-16,
+BR-17; migration `20261227120000_issue_resolved_at`, ADR-0088).
 
 ## API
 
 `GET/POST /projects/{projectId}/issues` (the GET takes the full issue filter,
 `statusId`, `sort` and returns per-status totals — BR-10, including
-`due=TODAY` and `startFrom`/`startTo` — BR-16, BR-17; the POST takes
-`sprintId`, `labelIds`, `componentIds` — BR-12 — and `startDate` — BR-17;
-list rows carry `startDate`),
-`GET/PATCH/DELETE /issues/{issueId}`, `GET /issues/{issueId}/activity`
+`due=TODAY`, `startFrom`/`startTo` — BR-19, BR-20 — and
+`completedFrom`/`completedTo` — BR-18; the POST takes `sprintId`,
+`labelIds`, `componentIds` — BR-12 — and `startDate` — BR-20; list rows
+carry `startDate`),
+`GET/PATCH/DELETE /issues/{issueId}` (the PATCH takes `reporterId` — BR-16), `GET /issues/{issueId}/activity`
 (BR-13), `GET /projects/{projectId}/issues/neighbours` (BR-14),
 `GET /projects/{projectId}/issues/drawer?key=` (BR-15: the drawer's one read,
 by key, from the same services as the page),
@@ -282,11 +338,11 @@ overdue). Selecting rows raises the floating bulk bar (06b). When filters match
 nothing the card shows "No issues match these filters" with Clear filters
 (06c); a project with no issues at all offers Create issue instead.
 After the "+ Filter" pill come the Due today, Overdue and Due this week
-toggles (BR-16); on the right, "Due today by assignee", Group (Status,
+toggles (BR-19); on the right, "Due today by assignee", Group (Status,
 Assignee, Priority, None) and Sort. An assignee group's header is the person's
 avatar and name, a priority group's the priority mark. Status, priority,
-assignee and due date edit in place (BR-18); the ⋯ menu adds an optional
-Start column (BR-17).
+assignee and due date edit in place (BR-21); the ⋯ menu adds an optional
+Start column (BR-20).
 
 **Create issue dialog (v1.2, Stitch 12, 12b, 12c):** a 680px dialog opened from
 the project header, a group's "Create issue" row, the top bar's "+ Create" and
@@ -295,7 +351,7 @@ a member or lead), Type as four segments (Epic, Story, Task, Bug; subtasks are
 made from their parent), Title with a 200 counter, Description with a small
 Markdown toolbar (bold, italic, code, link, list), Priority, Assignee with
 "Assign to me" (members only), Epic (hidden for an epic), Start date and Due
-date (BR-17) and the
+date (BR-20) and the
 Hours/Minutes estimate (leads; others see it locked with the reason). "More
 fields" folds Sprint, Components and Labels (BR-12) and counts what is set.
 The project's custom fields follow under "Project fields", required ones
@@ -365,6 +421,13 @@ all development", is its own page (34_code_integration BR-16).
   "View all 9 subtasks".
 - Given an issue open in the drawer, when the browser's back is pressed, then
   the drawer closes and the board is where it was.
+- Given an issue moved into Done on Monday, when it is dragged from Done to
+  Shipped (also Done) on Wednesday, then its `resolvedAt` is still Monday;
+  when it is reopened, `resolvedAt` is empty; when it is finished again,
+  `resolvedAt` is that moment (BR-16).
+- Given `completedFrom=2026-12-21&completedTo=2026-12-27`, then the list holds
+  exactly the issues whose `resolvedAt` falls on those days, and no open issue
+  (BR-17).
 - Given open issues due today for Asha (2), Ravi (1) and nobody (1), when "Due
   today by assignee" is pressed, then the page shows Asha 2, Ravi 1, then
   Unassigned 1, and an issue due tomorrow or one done today is not listed.
@@ -386,9 +449,10 @@ required), `description` (optional, sanitized on render, not on write —
 raw Markdown source stored per `docs/03_Database/01_Database_Design.md §6`
 open item), `priority` (enum, defaults `MEDIUM`), `storyPoints` (optional,
 0–100 int), `startDate` (optional ISO date-time, not after `dueDate` —
-BR-17), `sprintId` (optional, nullable), `labelIds` and `componentIds`
+BR-20), `sprintId` (optional, nullable), `labelIds` and `componentIds`
 (optional, at most 50 each, duplicates ignored — BR-12). `UpdateIssueInput` mirrors the same field constraints,
-all optional.
+all optional, and adds `reporterId` (optional, non-empty, not nullable;
+`LEAD` only and an active project member — BR-16).
 
 ## Future Scope
 

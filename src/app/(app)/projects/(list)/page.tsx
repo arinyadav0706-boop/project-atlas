@@ -4,6 +4,7 @@ import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectsView } from "@/features/projects/components/projects-view";
 import { readDirectoryUrl } from "@/features/projects/lib/project-directory-query";
 import { ProjectDirectoryService } from "@/features/projects/services/project-directory.service";
+import { ProjectRequestService } from "@/features/projects/services/project-request.service";
 import {
   PROJECT_PAGE_SIZE,
   STARRED_CARDS,
@@ -26,12 +27,15 @@ export default async function ProjectsPage(props: {
   }
   const { query, layout } = readDirectoryUrl(params);
 
-  const page = await ProjectDirectoryService.list(actor, {
-    status: query.status,
-    q: query.q,
-    starred: query.starredOnly,
-    take: PROJECT_PAGE_SIZE,
-  });
+  const [page, creation] = await Promise.all([
+    ProjectDirectoryService.list(actor, {
+      status: query.status,
+      q: query.q,
+      starred: query.starredOnly,
+      take: PROJECT_PAGE_SIZE,
+    }),
+    ProjectRequestService.context(actor),
+  ]);
   // Starred projects come first, so the plain page already holds them.
   const plain = query.status === "ACTIVE" && !query.q;
   const starred = plain
@@ -48,6 +52,7 @@ export default async function ProjectsPage(props: {
   return (
     <ProjectsView
       initial={{ query, layout, page, starred: starred.slice(0, STARRED_CARDS) }}
+      creation={creation}
     />
   );
 }

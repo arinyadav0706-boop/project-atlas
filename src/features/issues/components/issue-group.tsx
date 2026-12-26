@@ -68,7 +68,7 @@ export function ColumnHeader({
 }: {
   selectable: boolean;
   look?: Exclude<IssueListLook, "board">;
-  /** The Issues page's optional Start column (04_issues BR-17). */
+  /** The Issues page's optional Start column (04_issues BR-20). */
   showStart?: boolean;
   /** The backlog's select-all circle (Stitch 08) acts on these rows. */
   rows?: readonly IssueListItemDto[];
@@ -136,7 +136,7 @@ export function IssueGroup({
 }: {
   /** Null when the list is not grouped by status. */
   status: WorkflowStatusDto | null;
-  /** An assignee or priority group's header (04_issues BR-16), when not by status. */
+  /** An assignee or priority group's header (04_issues BR-19), when not by status. */
   heading?: { label: string; node: React.ReactNode };
   state: GroupState;
   /** The card's border closes the last group; a second line would double it. */
@@ -597,7 +597,7 @@ export function IssueRow({
   );
 
   const due = item.dueDate ? formatDue(item.dueDate, thisYear) : "—";
-  // The Issues page edits in place (BR-18); elsewhere the row is read-only.
+  // The Issues page edits in place (BR-21); elsewhere the row is read-only.
   const editing = useRowEditing();
   const statusPill = (
     <span

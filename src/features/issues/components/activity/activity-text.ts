@@ -92,6 +92,10 @@ function fieldClause(change: ActivityChangeDto, thisYear: number): ActivitySegme
       return from
         ? [text("removed the parent"), strong(from)]
         : [text("changed the parent")];
+    case "reporter":
+      if (from && to)
+        return [text("changed the reporter from"), strong(from), text("to"), strong(to)];
+      return to ? [text("changed the reporter to"), strong(to)] : [text("changed the reporter")];
     default:
       return [text(`changed the ${humanize(field).toLowerCase()}`)];
   }

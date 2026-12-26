@@ -73,7 +73,7 @@ test("groups by workflow status, filters through the URL, and clears", async ({ 
   await expect(group(page, "Done").getByRole("button", { expanded: false })).toBeVisible();
 
   // A filter is a URL, and shows as a chip.
-  // Exact: each row's priority cell is a button too (BR-18).
+  // Exact: each row's priority cell is a button too (BR-21).
   await page.getByRole("button", { name: "Priority", exact: true }).click();
   await page.getByRole("menuitem", { name: "Highest" }).click();
   await expect(page).toHaveURL(/priority=HIGHEST/);
@@ -145,7 +145,7 @@ test("answers due today, by whom, in one click and edits a row in place", async 
   }
   await page.reload();
 
-  // 04_issues BR-16: the quick window is a pressed toggle on the `due=` keyword.
+  // 04_issues BR-19: the quick window is a pressed toggle on the `due=` keyword.
   await page.getByRole("button", { name: "Due today", exact: true }).click();
   await expect(page).toHaveURL(/due=TODAY/);
   await expect(page.getByRole("button", { name: "Due today", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -156,13 +156,13 @@ test("answers due today, by whom, in one click and edits a row in place", async 
   await expect(page).toHaveURL(/group=assignee/);
   await expect(group(page, "Unassigned")).toContainText(`${tag} due today`);
 
-  // BR-17: the Start column is an option of the list, kept in the link.
+  // BR-20: the Start column is an option of the list, kept in the link.
   await page.getByRole("button", { name: "List options" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Show start date" }).click();
   await expect(page).toHaveURL(/cols=start/);
   await expect(page.locator("main").getByText("Start", { exact: true }).first()).toBeVisible();
 
-  // BR-18: a cell edits in place, from the keyboard, without opening the row.
+  // BR-21: a cell edits in place, from the keyboard, without opening the row.
   const priority = page.getByRole("button", { name: /priority: medium$/ });
   await priority.focus();
   await page.keyboard.press("Enter");

@@ -17,6 +17,7 @@ import type {
   BulkResultItemDto,
 } from "@/features/bulk-edit/types/bulk-edit.types";
 import { SUBTASK_PARENT_TYPES } from "@/features/issues/types/issue.types";
+import { statusWrite } from "@/features/issues/lib/resolution";
 
 // Business rules: docs/02_Modules/23_bulk_edit.md (ADR-0041). Every rule is
 // re-evaluated PER ISSUE, server-side: the client's selection is a request, not
@@ -256,9 +257,11 @@ export const BulkEditService = {
         issueId,
         issue.version,
         {
-          // Both halves of the invariant, in the one update (BR-2).
+          // Both halves of the invariant and the resolution date, in the one
+          // update (BR-2, 04_issues BR-17). `issue.status` is the category at
+          // the version this write checks.
           ...(pending.statusId !== undefined && targetStatus
-            ? { statusId: targetStatus.id, status: targetStatus.category }
+            ? statusWrite(targetStatus, issue.status, new Date())
             : {}),
           ...(pending.priority !== undefined ? { priority: pending.priority } : {}),
           ...(pending.assigneeId !== undefined ? { assigneeId: pending.assigneeId } : {}),

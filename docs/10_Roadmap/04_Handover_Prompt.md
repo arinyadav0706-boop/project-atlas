@@ -119,7 +119,10 @@ A trial merge conflicts in 14 files: `src/app/(app)/home/page.tsx`,
 2. **HR time reports** (module 36: `docs/02_Modules/36_time_reports.md`,
    ADR-0056): doc done; repository + service with RBAC scope, then UI + CSV
    export, are not built.
-3. **"Who can create projects"** — agreed in principle as one codebase with a
+3. ~~**"Who can create projects"**~~ — ✅ DONE 2026-12-27 (ADR-0090, backlog
+   RBAC-3): Admin → Organization "Who can create projects" (Everyone, the
+   default, or admins and people granted "Create projects"), and Request a
+   project for everyone else. *Was:* agreed in principle as one codebase with a
    per-organisation setting; needs a deep dive with me first (what "project
    leads can do that" means). Unblocks Home Quick Actions (HOME-9).
 4. **Commercial readiness** (later): Jira importer, email notifications,

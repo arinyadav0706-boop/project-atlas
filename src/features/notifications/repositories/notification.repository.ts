@@ -18,6 +18,7 @@ const notificationSelect = {
   createdBy: true,
   issue: { select: { id: true, key: true, title: true, projectId: true, deletedAt: true } },
   project: { select: { id: true, key: true, name: true } },
+  comment: { select: { id: true, parentCommentId: true, deletedAt: true } },
 } as const;
 
 type Cursor = { createdAt: Date; id: string };
@@ -130,6 +131,7 @@ export const NotificationRepository = {
       createdBy: string;
       issueId: string | null;
       projectId: string | null;
+      commentId: string | null;
     }[],
   ) {
     return prisma.notification.createMany({ data: rows });

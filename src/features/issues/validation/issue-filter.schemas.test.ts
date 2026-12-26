@@ -53,6 +53,7 @@ describe("what it does keep", () => {
     { dueFrom: "2026-12-01", dueTo: "2026-12-31" },
     { startFrom: "2026-12-16", startTo: "2026-12-16" },
     { startTo: "2026-12-31" },
+    { completedFrom: "2026-12-21", completedTo: "2026-12-27", assigneeId: "u1" },
     { unassigned: true },
     { noEpic: true },
     { parentId: "i1", search: "VWP-42" },
@@ -76,7 +77,7 @@ describe("what it does keep", () => {
   });
 
   it("refuses a value it doesn't know, so an API client never gets an unfiltered list", () => {
-    for (const bad of ["due=SOON", "dueFrom=2026-02-31", "dueTo=tomorrow", "type=EPICFAIL"]) {
+    for (const bad of ["due=SOON", "dueFrom=2026-02-31", "dueTo=tomorrow", "type=EPICFAIL", "completedFrom=last-week"]) {
       expect(() => parseIssueFilter(new URLSearchParams(bad)), bad).toThrow();
     }
   });
@@ -123,7 +124,7 @@ describe("parseIssueFilterLeniently (22_saved_views BR-19)", () => {
   });
 });
 
-describe("start dates (04_issues BR-17)", () => {
+describe("start dates (04_issues BR-20)", () => {
   it("refuses a start day that is not a real date", () => {
     expect(() => parseIssueFilter(new URLSearchParams("startFrom=2026-02-31"))).toThrow();
   });

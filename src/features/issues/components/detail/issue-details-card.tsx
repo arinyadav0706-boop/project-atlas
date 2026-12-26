@@ -17,6 +17,7 @@ import {
   Picker,
   PriorityItems,
   PriorityValue,
+  ReporterItems,
   SprintItems,
   StatusItems,
   StoryPointItems,
@@ -112,8 +113,16 @@ export function IssueDetailsCard({
         </Picker>
       </DetailRow>
 
+      {/* Leads only (BR-16); the server checks again. */}
       <DetailRow label="Reporter">
-        <Person person={issue.reporter} empty="—" />
+        <Picker
+          label="Reporter"
+          enabled={canEdit && issue.canChangeReporter}
+          busy={locked}
+          value={<Person person={issue.reporter} empty="—" />}
+        >
+          <ReporterItems issue={issue} members={members} onPick={patch} />
+        </Picker>
       </DetailRow>
 
       <DetailRow label="Priority">

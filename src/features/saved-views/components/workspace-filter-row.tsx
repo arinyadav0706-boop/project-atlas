@@ -191,6 +191,14 @@ export function filterChips(
   if (filter.startFrom || filter.startTo) {
     chips.push({ id: "start", label: rangeText(filter.startFrom, filter.startTo, "Starts"), clear: (f) => without(f, "startFrom", "startTo") });
   }
+  // 04_issues BR-18: Home's Completed card lands here.
+  if (filter.completedFrom || filter.completedTo) {
+    chips.push({
+      id: "completed",
+      label: rangeText(filter.completedFrom, filter.completedTo, "Completed"),
+      clear: (f) => without(f, "completedFrom", "completedTo"),
+    });
+  }
   if (filter.blocked !== undefined) chips.push({ id: "blocked", label: filter.blocked ? "Blocked" : "Not blocked", clear: (f) => without(f, "blocked") });
   if (filter.hasEstimate !== undefined) {
     chips.push({ id: "estimate", label: filter.hasEstimate ? "Estimated" : "No estimate", clear: (f) => without(f, "hasEstimate") });

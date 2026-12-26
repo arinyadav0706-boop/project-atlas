@@ -43,21 +43,6 @@ export const WorkloadRepository = {
     });
   },
 
-  // Direct-member user ids across several teams, in one query (scope checks).
-  memberUserIdsByTeams(teamIds: string[]) {
-    return prisma.teamMembership.findMany({
-      where: { teamId: { in: teamIds } },
-      select: { userId: true },
-    });
-  },
-
-  userInOrg(userId: string, organizationId: string) {
-    return prisma.user.findFirst({
-      where: { id: userId, organizationId, deletedAt: null },
-      select: { id: true },
-    });
-  },
-
   // Open issues (BR-2) assigned to these people, across every live project in
   // the organization (BR-3). Minimal columns — this is an aggregation input.
   // The dates feed the scheduling chain (BR-13, ADR-0035); the sprint join is

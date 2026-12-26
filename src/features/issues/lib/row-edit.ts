@@ -2,7 +2,7 @@ import { isOverdue } from "@/shared/lib/day";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type { IssueListItemDto, IssuePriorityDto } from "@/features/issues/types/issue.types";
 
-// Inline edit on the Issues list (04_issues BR-18). Pure, so the optimistic
+// Inline edit on the Issues list (04_issues BR-21). Pure, so the optimistic
 // row, the request it sends and what the menu offers are each one tested
 // function rather than three inline closures in a component.
 

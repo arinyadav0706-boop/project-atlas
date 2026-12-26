@@ -323,6 +323,11 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
                 : `Starts ${filter.startFrom ?? "…"} – ${filter.startTo ?? "…"}`}
             </Chip>
           )}
+          {(filter.completedFrom || filter.completedTo) && (
+            <Chip label="Completed dates" onRemove={() => setFilter({ completedFrom: undefined, completedTo: undefined })}>
+              Completed {filter.completedFrom ?? "…"} – {filter.completedTo ?? "…"}
+            </Chip>
+          )}
           {filter.parentId && (
             <Chip label="Parent" onRemove={() => setFilter({ parentId: undefined })}>
               Subtasks of one issue
@@ -446,7 +451,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Start date</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  {/* 04_issues BR-17: "started today" as exact days, as dueFrom/dueTo. */}
+                  {/* 04_issues BR-20: "started today" as exact days, as dueFrom/dueTo. */}
                   <DropdownMenuItem
                     onSelect={() => {
                       const today = toDayString(localToday());

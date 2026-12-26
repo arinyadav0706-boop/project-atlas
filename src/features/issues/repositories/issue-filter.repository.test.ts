@@ -71,7 +71,7 @@ describe("due dates (22_saved_views BR-13)", () => {
     ]);
   });
 
-  it("reads today as one whole day, in every status (04_issues BR-16)", () => {
+  it("reads today as one whole day, in every status (04_issues BR-19)", () => {
     expect(where({ due: "TODAY" })).toEqual([
       { dueDate: { gte: new Date("2026-12-16T00:00:00.000Z"), lt: new Date("2026-12-17T00:00:00.000Z") } },
     ]);
@@ -106,7 +106,7 @@ describe("due dates (22_saved_views BR-13)", () => {
   });
 });
 
-describe("start dates (04_issues BR-17)", () => {
+describe("start dates (04_issues BR-20)", () => {
   it("includes both ends, so from and to the same day is that day", () => {
     expect(where({ startFrom: "2026-12-16", startTo: "2026-12-16" })).toEqual([
       { startDate: { gte: new Date("2026-12-16T00:00:00.000Z"), lt: new Date("2026-12-17T00:00:00.000Z") } },
@@ -123,6 +123,27 @@ describe("start dates (04_issues BR-17)", () => {
 
   it("constrains nothing when neither end is set", () => {
     expect(where({})).toBeUndefined();
+  });
+});
+
+describe("completed between days (04_issues BR-18)", () => {
+  it("includes both ends on resolvedAt, and either end alone still means resolved", () => {
+    expect(where({ completedFrom: "2026-12-21", completedTo: "2026-12-27" })).toEqual([
+      {
+        resolvedAt: {
+          not: null,
+          gte: new Date("2026-12-21T00:00:00.000Z"),
+          lt: new Date("2026-12-28T00:00:00.000Z"),
+        },
+      },
+    ]);
+    expect(where({ completedTo: "2026-12-27" })).toEqual([
+      { resolvedAt: { not: null, lt: new Date("2026-12-28T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("sits beside a due range rather than replacing it", () => {
+    expect(where({ dueTo: "2026-12-31", completedFrom: "2026-12-21" })).toHaveLength(2);
   });
 });
 

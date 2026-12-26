@@ -80,11 +80,18 @@ export interface IssueFilter {
   dueTo?: string;
   /**
    * Exact start days (`YYYY-MM-DD`), both included — the same convention as
-   * `dueFrom`/`dueTo`, so "started today" is one question (04_issues BR-17).
+   * `dueFrom`/`dueTo`, so "started today" is one question (04_issues BR-20).
    * An issue with no start date never matches a start range.
    */
   startFrom?: string;
   startTo?: string;
+  /**
+   * Resolved on these UTC days (`YYYY-MM-DD`), both included (04_issues
+   * BR-17). A resolution date implies Done, so no status is needed with it.
+   * Home's Completed card links here with the days it counted.
+   */
+  completedFrom?: string;
+  completedTo?: string;
   type?: IssueTypeDto;
   /**
    * Whether subtasks take part in this query (ADR-0045 §6) — Jira's

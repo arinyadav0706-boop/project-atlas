@@ -170,6 +170,26 @@ describe("IssueActivityService.list", () => {
     expect(page.items[1]!.commentId).toBeNull();
   });
 
+  it("names the old and new reporter (04_issues BR-16)", async () => {
+    pageOf([
+      row({
+        action: "ISSUE_FIELDS_CHANGED",
+        beforeData: { reporterId: "u2", priority: "LOW" },
+        afterData: { reporterId: "gone", priority: "HIGH" },
+      }),
+    ]);
+    repo.users.mockResolvedValue([
+      { id: "u1", name: "Arin", avatarUrl: null },
+      { id: "u2", name: "Maya", avatarUrl: null },
+    ]);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 20 });
+    expect(repo.users).toHaveBeenCalledWith("org", expect.arrayContaining(["u1", "u2", "gone"]));
+    expect(page.items[0]!.changes).toEqual([
+      { field: "priority", from: "LOW", to: "HIGH" },
+      { field: "reporter", from: "Maya", to: "a removed user" },
+    ]);
+  });
+
   it("returns a cursor only when there is another page", async () => {
     pageOf([row({ id: "a2" }), row({ id: "a1" })]);
     const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 1 });

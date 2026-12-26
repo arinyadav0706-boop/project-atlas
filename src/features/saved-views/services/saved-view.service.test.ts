@@ -4,6 +4,8 @@ import { SavedViewService } from "@/features/saved-views/services/saved-view.ser
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
 import { COUNT_CAP } from "@/features/saved-views/types/saved-view.types";
 import type { Actor } from "@/shared/types/actor";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 
 vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig) => {
   const actual = await orig<typeof import("@/features/saved-views/repositories/saved-view.repository")>();
@@ -16,6 +18,7 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
       countIssues: vi.fn(),
       matchedProjectCount: vi.fn(),
       assigneeOptions: vi.fn(),
+      projectIdsWorkedIn: vi.fn(),
       listViews: vi.fn(),
       findById: vi.fn(),
       create: vi.fn(),
@@ -25,7 +28,17 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
   };
 });
 
+vi.mock("@/features/authorization/services/people-visibility.service", async (orig) => ({
+  ...(await orig<typeof import("@/features/authorization/services/people-visibility.service")>()),
+  PeopleVisibility: { canViewUserWork: vi.fn(), scope: vi.fn(), reports: vi.fn() },
+}));
+vi.mock("@/features/authorization/services/management-view-audit.service", () => ({
+  ManagementViewAudit: { record: vi.fn() },
+}));
+
 const repo = vi.mocked(SavedViewRepository);
+const visibility = vi.mocked(PeopleVisibility);
+const audit = vi.mocked(ManagementViewAudit);
 
 const member: Actor = {
   userId: "u-member",
@@ -54,6 +67,10 @@ beforeEach(() => {
   repo.countIssues.mockResolvedValue(0 as never);
   repo.matchedProjectCount.mockResolvedValue(0 as never);
   repo.assigneeOptions.mockResolvedValue([] as never);
+  repo.projectIdsWorkedIn.mockResolvedValue([{ id: "p2" }, { id: "p7" }] as never);
+  visibility.canViewUserWork.mockResolvedValue(false);
+  visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
+  visibility.reports.mockResolvedValue(new Set());
 });
 
 // ADR-0040 §1 — the one rule that makes a shared view safe.
@@ -104,6 +121,68 @@ describe("project scope", () => {
     const result = await SavedViewService.queryIssues(member, { projectIds: ["p3"] });
     expect(result.projectsInScope).toBe(0);
     expect(repo.listIssues).not.toHaveBeenCalled();
+  });
+});
+
+// BR-2a (ADR-0096 §3): My team's and Workload's links count what Workload counts.
+describe("manager reach", () => {
+  it("reads every active project a report works in, and audits the open", async () => {
+    visibility.canViewUserWork.mockResolvedValue(true);
+    await SavedViewService.queryIssues(member, { assigneeId: "report-1", openOnly: true });
+    expect(visibility.canViewUserWork).toHaveBeenCalledWith(member, "report-1", "MANAGE_TEAMS");
+    expect(repo.projectIdsWorkedIn).toHaveBeenCalledWith("org-1", { userId: "report-1" });
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p7"]);
+    expect(audit.record).toHaveBeenCalledWith(member, "report-1", "ISSUES");
+  });
+
+  it("adds nothing for a person the viewer does not manage", async () => {
+    await SavedViewService.queryIssues(member, { assigneeId: "colleague" });
+    expect(repo.projectIdsWorkedIn).not.toHaveBeenCalled();
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("adds nothing without a person or team term — the general list stays the viewer's projects", async () => {
+    visibility.canViewUserWork.mockResolvedValue(true);
+    await SavedViewService.queryIssues(member, { openOnly: true });
+    expect(visibility.canViewUserWork).not.toHaveBeenCalled();
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+  });
+
+  it("adds nothing for the viewer's own work or for an admin", async () => {
+    await SavedViewService.queryIssues(member, { assigneeId: member.userId });
+    await SavedViewService.queryIssues(admin, { assigneeId: "anyone" });
+    expect(visibility.canViewUserWork).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("still lets the view's projects narrow the reach", async () => {
+    visibility.canViewUserWork.mockResolvedValue(true);
+    await SavedViewService.queryIssues(member, { assigneeId: "report-1", projectIds: ["p7"] });
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p7"]);
+  });
+
+  it("reads a managed team's projects for a team filter (BR-14a)", async () => {
+    visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(["t1"]), reports: new Set() });
+    await SavedViewService.queryIssues(member, { teamId: "t1", hasEstimate: false });
+    expect(visibility.scope).toHaveBeenCalledWith(member, "MANAGE_TEAMS");
+    expect(repo.projectIdsWorkedIn).toHaveBeenCalledWith("org-1", { teamId: "t1" });
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p7"]);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("does not widen for a team the viewer does not manage", async () => {
+    await SavedViewService.queryIssues(member, { teamId: "t9" });
+    expect(repo.projectIdsWorkedIn).not.toHaveBeenCalled();
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+  });
+
+  it("counts a view with the same reach as its list (BR-16)", async () => {
+    visibility.canViewUserWork.mockResolvedValue(true);
+    await SavedViewService.countFilters(member, [{}, { assigneeId: "report-1" }]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.countIssues.mock.calls[1]![0]).toEqual(["p1", "p2", "p7"]);
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });
 
@@ -315,7 +394,14 @@ describe("countFilters (BR-16)", () => {
 describe("assigneeOptions (BR-18)", () => {
   it("offers a member the people in their projects", async () => {
     await SavedViewService.assigneeOptions(member);
-    expect(repo.assigneeOptions).toHaveBeenCalledWith("org-1", ["p1", "p2"]);
+    expect(repo.assigneeOptions).toHaveBeenCalledWith("org-1", ["p1", "p2"], []);
+  });
+
+  it("offers a manager their reports too, on projects or not (BR-2a)", async () => {
+    visibility.reports.mockResolvedValue(new Set(["report-1"]));
+    repo.memberProjectIds.mockResolvedValue([] as never);
+    await SavedViewService.assigneeOptions(member);
+    expect(repo.assigneeOptions).toHaveBeenCalledWith("org-1", [], ["report-1"]);
   });
 
   it("offers an org admin everyone active in the org", async () => {

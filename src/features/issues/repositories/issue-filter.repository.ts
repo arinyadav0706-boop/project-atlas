@@ -46,6 +46,7 @@ export function issueFilterWhere(
     // for one.
     ...dueWhere(filter, now),
     ...startWhere(filter),
+    ...completedWhere(filter),
     ...searchWhere(filter.search),
   ];
   return {
@@ -156,7 +157,7 @@ function dueWhere(filter: IssueFilter, now: Date): Prisma.IssueWhereInput[] {
   ];
 }
 
-/** 04_issues BR-17: exact start days, both included, as `dueFrom`/`dueTo`. */
+/** 04_issues BR-20: exact start days, both included, as `dueFrom`/`dueTo`. */
 function startWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
   if (!filter.startFrom && !filter.startTo) return [];
   return [
@@ -164,6 +165,24 @@ function startWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
       startDate: {
         ...(filter.startFrom ? { gte: startOfDay(filter.startFrom) } : {}),
         ...(filter.startTo ? { lt: addDays(startOfDay(filter.startTo), 1) } : {}),
+      },
+    },
+  ];
+}
+
+/**
+ * 04_issues BR-18: resolved on these UTC days. The same day arithmetic as
+ * Home's Completed count, which is what lets its card link here and agree.
+ */
+export function completedWhere(filter: Pick<IssueFilter, "completedFrom" | "completedTo">): Prisma.IssueWhereInput[] {
+  if (!filter.completedFrom && !filter.completedTo) return [];
+  return [
+    {
+      resolvedAt: {
+        // A bound alone still means "resolved", never "or not resolved".
+        not: null,
+        ...(filter.completedFrom ? { gte: startOfDay(filter.completedFrom) } : {}),
+        ...(filter.completedTo ? { lt: addDays(startOfDay(filter.completedTo), 1) } : {}),
       },
     },
   ];

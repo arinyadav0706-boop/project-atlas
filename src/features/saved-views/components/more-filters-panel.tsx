@@ -112,7 +112,7 @@ export function MoreFiltersPanel({
         )}
       </Field>
 
-      {/* 04_issues BR-17: exact days, so "started today" is from and to today. */}
+      {/* 04_issues BR-20: exact days, so "started today" is from and to today. */}
       <Field label="Start">
         <div className="grid grid-cols-2 gap-2">
           <DayInput
@@ -126,6 +126,24 @@ export function MoreFiltersPanel({
             value={filter.startTo}
             min={filter.startFrom}
             onChange={(day) => onChange(day ? { ...filter, startTo: day } : without(filter, "startTo"))}
+          />
+        </div>
+      </Field>
+
+      {/* 04_issues BR-18: resolved on these days. */}
+      <Field label="Completed">
+        <div className="grid grid-cols-2 gap-2">
+          <DayInput
+            label="Completed from"
+            value={filter.completedFrom}
+            max={filter.completedTo}
+            onChange={(day) => onChange(day ? { ...filter, completedFrom: day } : without(filter, "completedFrom"))}
+          />
+          <DayInput
+            label="Completed to"
+            value={filter.completedTo}
+            min={filter.completedFrom}
+            onChange={(day) => onChange(day ? { ...filter, completedTo: day } : without(filter, "completedTo"))}
           />
         </div>
       </Field>

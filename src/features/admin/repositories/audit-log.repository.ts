@@ -51,6 +51,36 @@ export const AuditLogRepository = {
     return prisma.auditLog.createMany({ data: inputs.map(toRow) });
   },
 
+  /**
+   * Whether this actor already wrote this action about this entity since
+   * `since` — the once-a-day dedupe of management views (ADR-0096 §4). Served
+   * by the (entityType, entityId, createdAt) index; `afterKey` narrows to one
+   * value of the row's afterData.
+   */
+  async existsSince(q: {
+    organizationId: string;
+    actorId: string;
+    action: string;
+    entityType: string;
+    entityId: string;
+    since: Date;
+    afterKey?: { path: string; equals: string };
+  }): Promise<boolean> {
+    const row = await prisma.auditLog.findFirst({
+      where: {
+        entityType: q.entityType,
+        entityId: q.entityId,
+        createdAt: { gte: q.since },
+        organizationId: q.organizationId,
+        actorId: q.actorId,
+        action: q.action,
+        ...(q.afterKey ? { afterData: { path: [q.afterKey.path], equals: q.afterKey.equals } } : {}),
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  },
+
   // Filterable, paginated read (13_admin.md BR-2 read path). Org-scoped (F-1),
   // newest first, served by the (organizationId, createdAt) index. Returns the
   // page plus the total so the viewer can render pagination without loading all.

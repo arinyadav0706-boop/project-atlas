@@ -1,6 +1,6 @@
 # Module: Projects
 
-**Status:** v1.4 · **Owner:** Founding CTO · **Last Updated:** 2026-12-25 (BR-6 add-by-email scoped to the org, GL-14)
+**Status:** v1.5 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (who can create projects and project requests, BR-14–BR-22, ADR-0090)
 
 ## Overview
 
@@ -11,7 +11,8 @@ membership. Every other module operates inside a project's scope.
 
 - BR-1: Creating a project requires a unique `key` (per organization) and
   a `name`; the creator is automatically added as a `ProjectMember` with
-  `role = LEAD`.
+  `role = LEAD` (an approved request makes the **requester** the LEAD instead,
+  BR-19). Who may create at all is BR-14.
 - BR-2: `key` is immutable after creation — issue keys (`<key>-<n>`) are
   generated from it, and changing it after issues exist would break
   existing issue keys/links.
@@ -57,15 +58,73 @@ membership. Every other module operates inside a project's scope.
   that project's open issues (`/issues?openOnly=true&group=none`) and the
   active sprint's name opens the Board on that sprint (`/board?sprintId=`).
 
+### Who can create projects (ADR-0090, 2026-12-27)
+
+- BR-14: The organization's **project creation policy**
+  (`Organization.projectCreationPolicy`, set on Admin → Organization, 13_admin)
+  decides who may create a project. **Everyone** (`EVERYONE`, the default):
+  every member, as before. **Admins and people granted "Create projects"**
+  (`RESTRICTED`): org admins and members holding the `CREATE_PROJECTS` grant
+  (14_user_management BR-10). `ProjectService.create` checks it on every create
+  and refuses anyone else with `403` ("Your organization limits who can create
+  projects. Use Request a project to ask for one."). The check is
+  `canCreateProjects(actor, policy)`, the one place this is decided.
+- BR-15: While the policy is `RESTRICTED`, a member who can't create sees
+  **Request a project** wherever Create project would be (the Projects header
+  button and its C key, the empty state). Under `EVERYONE` the request UI is
+  hidden and `POST /project-requests` answers `409`; so does a request from
+  someone who can create.
+- BR-16: A request carries a **name**, an optional **suggested key** and a
+  required **why** (≤ 500 characters). A suggested key already used by a project
+  (live or deleted, BR-10) is refused with `409` under Key. A person may have at
+  most **5** pending requests (`409` beyond that).
+- BR-17: **Reviewers** are everyone holding `CREATE_PROJECTS` (admins and
+  grantees), whatever the policy, so requests made before the policy went back
+  to Everyone can still be answered. A new request notifies every active
+  reviewer (`PROJECT_REQUESTED`, 10_notifications).
+- BR-18: A request is `PENDING` until it is **approved**, **declined** (by a
+  reviewer, optional reason ≤ 500 that the requester sees) or **cancelled** (by
+  the requester only). Each of those is final, and a second decision gets `409`.
+  Approve and decline notify the requester (`PROJECT_REQUEST_APPROVED` /
+  `PROJECT_REQUEST_DECLINED`); cancel notifies nobody.
+- BR-19: **Approve** opens the Create project form prefilled with the requested
+  name and key (or the key suggested from the name). Submitting creates the
+  project through the same path as Create project — same validation, same key
+  rules (BR-10), same transaction — with the **requester as LEAD** and the
+  reviewer as `createdBy`. The request becomes `APPROVED` (with `decidedBy`,
+  `decidedAt`, `projectId`) in that transaction, only if it is still `PENDING`,
+  so two reviewers approving at once make one project. A taken key leaves the
+  request pending and shows under Key. A requester deactivated since can't be
+  made a lead (`409`; decline instead).
+- BR-20: Every request read and write is scoped to the caller's organization
+  (F-1): another organization's request is a `404`. A requester sees only their
+  own requests; reviewers see all of the organization's.
+- BR-21: Requests are audited: `PROJECT_REQUESTED`, `PROJECT_REQUEST_APPROVED`
+  (with the project), `PROJECT_REQUEST_DECLINED`, `PROJECT_REQUEST_CANCELLED`,
+  entity `ProjectRequest`. Rows are never deleted (`deletedAt` exists, as on every
+  entity).
+- BR-22: A requester's own pending requests show on the Projects page
+  ("Your request for *X* is waiting for an admin", with View and Cancel), whatever
+  the policy, until they are decided.
+
 ## Database
 
 `Project`, `ProjectMember` — `docs/03_Database/01_Database_Design.md §2.4-2.5`.
+`ProjectRequest` and `Organization.projectCreationPolicy` — §2.34 (ADR-0090).
 
 ## API
 
 `GET/POST /projects`, `GET/PATCH/DELETE /projects/{projectId}`,
 `GET/POST /projects/{projectId}/members`,
 `PATCH/DELETE /projects/{projectId}/members/{memberId}` — `docs/04_API/openapi.yaml`.
+
+**Project requests (ADR-0090).** `GET/POST /project-requests`,
+`POST /project-requests/{requestId}/approve` (body: `CreateProjectInput`;
+returns the new project, `201`), `POST /project-requests/{requestId}/decline`
+(body: `{ reason? }`), `POST /project-requests/{requestId}/cancel`.
+`GET` takes `view=mine|review` (review is reviewers only, else `403`), `status`
+and `page`/`pageSize`, and returns the page with a count per status.
+`POST /projects` answers `403` when BR-14 refuses.
 
 **`GET /projects` (changed 2026-12-14).** It returned every project in one
 array. It now returns one page with what the Projects page shows: lead, members,
@@ -96,6 +155,10 @@ behaviour.
 - **Header:** "9 projects · 4 starred", a filter field, Active and Archived with
   their counts, a list or grid switch, and "New project" (or the C key). All of
   it is kept in the address bar, so a link or the Back button shows the same list.
+  Since ADR-0090: "Request a project" instead of "New project" for someone who
+  can't create (BR-15); a **Requests** button with the pending count for a
+  reviewer while creation is restricted or requests wait (BR-17); and under the
+  header, the reader's own pending requests (BR-22).
 - **Starred:** a card holding up to 4 project cards, most recently opened first.
   Each card has its star and no menu (the row below has it). Its ⋯ menu narrows
   the list below to starred projects ("View all 6 starred" when there are more
@@ -121,6 +184,33 @@ behaviour.
 - **Nothing found:** the same block, smaller. It says so, offers to clear the
   filter, and says when the other tab has matches.
 - What each number means: `docs/12_Metrics/01_Metric_Definitions.md` §8.
+
+### Request a project (ADR-0090)
+
+Shown instead of Create project to someone BR-15 applies to. The same Stitch
+05b dialog frame: **Name**, **Suggested key (optional)** in the key's mono
+capitals, and **Why do you need it?** (a textarea with a live "0/500"). The note
+box says "An admin reviews your request. When it's approved you'll be the
+project lead." Send request → toast "Request sent", and the request appears in
+the Projects page's waiting strip (BR-22). A taken key shows under Key.
+
+### Project requests (`/projects/requests`)
+
+Two views, in the address bar as `?view=`:
+
+- **To review** (reviewers only, the default for them): status tabs Pending ·
+  Approved · Declined · Cancelled with counts, then a table — requester (avatar,
+  name), project (name over the key chip), why (two lines), asked (date), and on
+  a pending row **Decline** (a dialog with an optional reason) and **Approve**
+  (the Create project dialog titled "Approve request", prefilled, with the
+  requester and their reason above the form; the note says the requester will be
+  the lead; button "Approve and create"). Decided rows say who decided, when, and
+  link the project.
+- **Your requests**: the same table without the requester column; a pending row
+  has **Cancel request** (confirmed); a declined one shows the reason.
+
+Paged 25 (50/100). Admin → Organization links here, and so does every
+`PROJECT_REQUESTED` notification.
 
 ### Create project
 
@@ -185,6 +275,24 @@ the shell's top bar. Archived and view-only badges sit beside the name.
   each project appears exactly once.
 - Given a Member of a project, when they open its row menu, then there is no
   Archive, and the API refuses the request if they send it themselves.
+- Given the policy is Everyone, when any member creates a project, then it is
+  created and no request UI appears anywhere.
+- Given the policy is Restricted, when a member without the grant calls
+  `POST /projects`, then it is refused with `403`; an admin and a member granted
+  `CREATE_PROJECTS` both succeed.
+- Given the policy is Restricted, when a member opens Projects, then the header
+  and the empty state say Request a project, and the C key opens that form.
+- Given a pending request, when a reviewer approves it (changing the key), then
+  the project exists with that key, the requester is its only LEAD, the request
+  is `APPROVED` with the project's id, the requester is notified, and the audit
+  log has `PROJECT_REQUEST_APPROVED`.
+- Given a request whose key is taken, when a reviewer approves it unchanged,
+  then `409` shows under Key and the request stays pending.
+- Given a pending request, when the reviewer declines it with a reason, then the
+  requester is notified with the reason; when the requester cancels it instead,
+  then nobody can approve it afterwards (`409`).
+- Given a member without the grant, when they call approve or decline, then
+  `403`; given a request in another organization, then `404`.
 
 ## Validation
 
@@ -195,6 +303,13 @@ required. `UpdateProjectInput`: `name`/`description` optional,
 `defaultBillable` (boolean or null) since ADR-0084. Same Zod schema drives
 both the create form and the server-side check (Coding Standards §3).
 
+Project requests (`project-request.schemas.ts`): `CreateProjectRequestInput` —
+`name` 1–100 (trimmed), `key` optional (empty, or the project-key rule above),
+`reason` 1–500 (trimmed). `ApproveProjectRequestInput` is `CreateProjectInput`
+(the approve form is the create form). `DeclineProjectRequestInput` — `reason`
+optional, ≤ 500. `ProjectRequestListQuery` — `view` (`mine` | `review`, default
+`mine`), `status` (optional), `page` ≥ 1, `pageSize` 1–100 (default 25).
+
 ## Future Scope
 
 - Project templates (pre-populated labels/workflow for common project
@@ -204,3 +319,5 @@ both the create form and the server-side check (Coding Standards §3).
 - Configurable per-project workflows (currently one fixed workflow,
   PRD non-goals).
 - Archival retention policy automation.
+- A third creation policy, "project leads too" (the enum leaves room).
+- Reminders for stale requests, and requests by email (PROJ-REQ-1).

@@ -2,6 +2,7 @@ import type { Prisma, StatusCategory } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import { DEFAULT_STATUSES } from "@/features/workflow/lib/defaults";
 import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+import { resolutionWrite, statusWrite } from "@/features/issues/lib/resolution";
 
 // Workflow statuses and transitions (ADR-0049). Prisma lives only in
 // `*.repository.ts` (Feature Architecture §4).
@@ -117,6 +118,10 @@ export const WorkflowRepository = {
    * Update one status, and when the category changes bring its issues' cached
    * category with it — the invariant in BR-2 is not optional just because the
    * change came from the status side.
+   *
+   * Their resolution date moves with it (BR-2a), and their version is bumped:
+   * the category really changed, and a transition read before this commit
+   * must not land with the category it read.
    */
   update(
     id: string,
@@ -124,15 +129,21 @@ export const WorkflowRepository = {
     actorId: string,
   ) {
     return prisma.$transaction(async (tx) => {
+      const before = await tx.workflowStatus.findUniqueOrThrow({ where: { id }, select: { category: true } });
       const status = await tx.workflowStatus.update({
         where: { id },
         data: { ...data, updatedBy: actorId },
         select: { ...statusSelect, projectId: true },
       });
-      if (data.category) {
+      if (data.category && data.category !== before.category) {
         await tx.issue.updateMany({
           where: { statusId: id, deletedAt: null },
-          data: { status: data.category, updatedBy: actorId },
+          data: {
+            status: data.category,
+            ...resolutionWrite(before.category, data.category, new Date()),
+            version: { increment: 1 },
+            updatedBy: actorId,
+          },
         });
       }
       return status;
@@ -182,9 +193,15 @@ export const WorkflowRepository = {
     actorId: string,
   ) {
     return prisma.$transaction(async (tx) => {
+      // BR-6 keeps the category, so this leaves resolvedAt alone; the shared
+      // rule still decides, so that doesn't rest on a check in the service.
+      const from = await tx.workflowStatus.findUniqueOrThrow({ where: { id }, select: { category: true } });
       const moved = await tx.issue.updateMany({
         where: { statusId: id, deletedAt: null },
-        data: { statusId: replacementId, status: replacementCategory, updatedBy: actorId },
+        data: {
+          ...statusWrite({ id: replacementId, category: replacementCategory }, from.category, new Date()),
+          updatedBy: actorId,
+        },
       });
       // A transition pointing at a status nobody can reach is dead weight, and
       // it would resurrect if the name were ever reused (BR-12).

@@ -60,7 +60,7 @@ import type {
 export interface ListGroup {
   /** Null when the list is not grouped by status. */
   statusId: string | null;
-  /** The assignee id (null is Unassigned) or priority, when grouped by those (BR-16). */
+  /** The assignee id (null is Unassigned) or priority, when grouped by those (BR-19). */
   key?: string | null;
   total: number;
   items: IssueListItemDto[];
@@ -93,7 +93,7 @@ const UNASSIGNED = "unassigned";
 const keyOf = (group: { statusId: string | null; key?: string | null }) =>
   group.statusId ?? (group.key !== undefined ? `by:${group.key ?? UNASSIGNED}` : ALL);
 
-/** "Due today, by whom" (BR-16): one click from any state of the list. */
+/** "Due today, by whom" (BR-19): one click from any state of the list. */
 function dueTodayByAssignee(query: IssueListQuery): IssueListQuery {
   return { ...query, filter: { due: "TODAY", openOnly: true }, statusId: undefined, group: "assignee" };
 }
@@ -295,7 +295,7 @@ export function IssuesView({
     });
   }, []);
 
-  // Inline edit (BR-18): the row changes at once, the write follows, and a
+  // Inline edit (BR-21): the row changes at once, the write follows, and a
   // refusal puts the row back and says why. One write per row at a time, so a
   // second edit never races the first's version. The row stays where it is
   // until the list is next loaded, so it doesn't jump from under the pointer.
@@ -679,7 +679,7 @@ export function IssuesView({
 }
 
 /**
- * An assignee or priority group's header (BR-16). The person's name comes from
+ * An assignee or priority group's header (BR-19). The person's name comes from
  * the project's members, or from the group's own rows for someone who has
  * since left the project.
  */

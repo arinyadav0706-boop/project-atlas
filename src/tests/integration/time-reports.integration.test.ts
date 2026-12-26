@@ -196,6 +196,15 @@ describe("scope (BR-11–BR-13)", () => {
     // Their own time is still theirs to see.
     const me = await TimeReportService.report(s.a.mgr, q({ scope: "me" }));
     expect(me.totals.loggedMinutes).toBe(300);
+
+    // Opening cy's time is a management read: one row however often it's
+    // opened that day, and none for the team roll-ups or for their own time
+    // (ADR-0096 §4). The refused hr never got that far.
+    await TimeReportService.report(s.a.mgr, q({ scope: "person", userId: s.cy.id }));
+    const views = await prisma.auditLog.findMany({ where: { action: "MANAGEMENT_VIEW" } });
+    expect(views.map((v) => [v.actorId, v.entityId, v.afterData])).toEqual([
+      [s.mgr.id, s.cy.id, { surface: "TIME_REPORT" }],
+    ]);
   });
 
   it("a VIEW_TIME_REPORTS holder sees everyone; another organization's ids are 404", async () => {

@@ -22,6 +22,7 @@ import { addDays, fromIsoDate, toIsoDate, todayIn, deadlineFor, type IsoDate } f
 import { planApprovers } from "@/features/timesheets/lib/approvers";
 import { planDays, resolveBillable } from "@/features/timesheets/lib/rules";
 import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
@@ -142,6 +143,25 @@ function periodLabel(start: IsoDate, end: IsoDate): string {
     return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`;
   };
   return `${fmt(start)} – ${fmt(end)}`;
+}
+
+// Who hears about a round's slots: each holder, except that any org admin may
+// decide a slot an admin holds as a stand-in, so every admin hears about it
+// (ADR-0059 §6.3). One rule for submit and recall (ADR-0086).
+function slotAudience(
+  slots: { approverId: string; fallbackFrom: string | null }[],
+  orgAdminIds: string[],
+  ownerId: string,
+): string[] {
+  return [
+    ...new Set(
+      slots.flatMap((s) =>
+        s.fallbackFrom !== null && orgAdminIds.includes(s.approverId)
+          ? orgAdminIds.filter((id) => id !== ownerId)
+          : [s.approverId],
+      ),
+    ),
+  ];
 }
 
 async function audit(
@@ -320,8 +340,8 @@ export const TimesheetService = {
     const ctx = await loadContext(actor.organizationId);
     const latest = ctx.policies.at(-1)!;
     const period = requirePeriod(ctx, todayIn(latest.timezone));
-    const managed = await TeamService.getManagedUserIds(actor);
-    const ids = userIds.filter((id) => id !== actor.userId && managed.has(id));
+    const managed = await PeopleVisibility.reports(actor);
+    const ids = userIds.filter((id) => managed.has(id));
     if (ids.length === 0) return { periodStart: period.start, periodEnd: period.end, people: [] };
     const from = fromIsoDate(period.start);
     const to = fromIsoDate(period.end);
@@ -757,17 +777,7 @@ export const TimesheetService = {
       const owner = await TimesheetRepository.userName(actor.userId);
       await NotificationService.timesheetSubmitted(actor, {
         timesheetId: sheet.id,
-        // A slot an admin holds as a stand-in can be decided by any admin, so
-        // every admin hears about it (ADR-0059 §6.3).
-        approverIds: [
-          ...new Set(
-            plan.slots.flatMap((s) =>
-              s.fallbackFrom !== null && orgAdminIds.includes(s.approverId)
-                ? orgAdminIds.filter((id) => id !== actor.userId)
-                : [s.approverId],
-            ),
-          ),
-        ],
+        approverIds: slotAudience(plan.slots, orgAdminIds, actor.userId),
         ownerName: owner?.name ?? "Someone",
         periodLabel: periodLabel(period.start, period.end),
       });
@@ -793,14 +803,30 @@ export const TimesheetService = {
     if (sheet.version !== expectedVersion) {
       throw new ConflictError("This week changed since you opened it — refresh and try again.");
     }
-    const ok = await TimesheetRepository.recall({
+    const skipped = await TimesheetRepository.recall({
       timesheetId: sheet.id,
       expectedVersion: sheet.version,
       round: sheet.round,
       actorId: actor.userId,
     });
-    if (!ok) throw new ConflictError("This week changed since you opened it — refresh and try again.");
+    if (!skipped) throw new ConflictError("This week changed since you opened it — refresh and try again.");
     await audit(actor, "TIMESHEET_RECALLED", "Timesheet", sheet.id, { round: sheet.round }, { status: "SUBMITTED" });
+    // Only the slots still waiting: whoever already decided has nothing left
+    // to do until the week comes back, and the resubmission tells them.
+    if (skipped.length > 0) {
+      const [owner, orgAdminIds] = await Promise.all([
+        TimesheetRepository.userName(actor.userId),
+        skipped.some((s) => s.fallbackFrom !== null)
+          ? TimesheetRepository.orgAdminIds(actor.organizationId)
+          : Promise.resolve([]),
+      ]);
+      await NotificationService.timesheetRecalled(actor, {
+        timesheetId: sheet.id,
+        approverIds: slotAudience(skipped, orgAdminIds, actor.userId),
+        ownerName: owner?.name ?? "Someone",
+        periodLabel: periodLabel(period.start, period.end),
+      });
+    }
     return weekFor(actor, ctx, period);
   },
 

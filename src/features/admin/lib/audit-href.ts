@@ -32,6 +32,8 @@ const ADMIN_PAGE: Record<string, string> = {
   ActivityCategory: "/admin/timesheets/activities",
   Client: "/admin/timesheets/clients",
   TimesheetPolicy: "/admin/timesheets/policy",
+  // Reviewers' list (ADR-0090); the audit log's readers are admins, who review.
+  ProjectRequest: "/projects/requests?view=review",
 };
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
@@ -64,7 +66,16 @@ export function auditEntityHref(row: AuditHrefInput, refs: AuditHrefRefs): strin
     case "User": {
       // A refused sign-in's entityId is the email typed, not a user.
       const name = refs.users.get(id);
-      return name ? `/admin/users?${new URLSearchParams({ q: name }).toString()}` : null;
+      if (!name) return null;
+      // A management read links to what was opened, where that has an address
+      // of its own (ADR-0096 §4). The Workload drill-in doesn't: it opens
+      // inside a team, and the row doesn't know which.
+      const surface = text(row.afterData?.surface);
+      const timesheetId = text(row.afterData?.timesheetId);
+      if (surface === "TIMESHEET" && timesheetId) return `/timesheets?${new URLSearchParams({ timesheet: timesheetId }).toString()}`;
+      if (surface === "TIME_REPORT") return `/timesheets/reports?${new URLSearchParams({ scope: "person", userId: id }).toString()}`;
+      if (surface === "ISSUES") return `/issues?${new URLSearchParams({ assigneeId: id }).toString()}`;
+      return `/admin/users?${new URLSearchParams({ q: name }).toString()}`;
     }
     case "Team":
       return refs.teams.has(id) ? `/admin/teams?${new URLSearchParams({ team: id }).toString()}` : null;

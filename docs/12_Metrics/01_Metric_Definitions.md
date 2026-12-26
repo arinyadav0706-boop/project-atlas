@@ -45,9 +45,10 @@ These terms mean exactly this, everywhere:
 | **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
 | **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. Days are UTC days, as on the Timeline and Calendar (ADR-0048 §1). |
-| **Due today** | An issue whose `dueDate` falls on **today** (one UTC day; "today" becomes the organization's day with ADR-0095). Every status counts, as with Due this week: the filter `due=TODAY` leaves "open" to `openOnly`, and "due today, by whom" on the Issues page is `due=TODAY&openOnly=true` grouped by assignee (04_issues BR-16). Work due earlier is **Overdue**, not due today. |
+| **Due today** | An issue whose `dueDate` falls on **today** (one UTC day; "today" becomes the organization's day with ADR-0095). Every status counts, as with Due this week: the filter `due=TODAY` leaves "open" to `openOnly`, and "due today, by whom" on the Issues page is `due=TODAY&openOnly=true` grouped by assignee (04_issues BR-19). Work due earlier is **Overdue**, not due today. |
 | **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday (UTC days). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
+| **Resolved at** | `Issue.resolvedAt`: when the issue last entered Done from another category (ADR-0088). A move between two Done statuses keeps it; leaving Done clears it, so it is non-null exactly when the issue is Done. Jira's Resolution date. The issue filter's `completedFrom`/`completedTo` are UTC days on it, both included. |
 | **Status in history** | The **category** in an `ISSUE_STATUS_CHANGED` row, never the status name. Rows since 2026-08-22 store `{status: name, category}`; older rows store the category in `status`. Both are permanent, so always read them through `statusCategoryOf` (`features/workflow/lib/status-history.ts`). |
 | **Estimate** | `Issue.estimateMinutes` — original effort in **minutes**, set by a project LEAD (ADR-0030). May be `null`. |
 | **Logged** | `SUM(WorkLog.minutes)` for live work logs on the issue. Time actually spent. |
@@ -127,25 +128,53 @@ These terms mean exactly this, everywhere:
 ### 5. Cycle time
 
 - **Question:** once we start an issue, how long until it's finished?
-- **Scope:** one project; issues that reached Done within the last
-  `windowDays` (default 30, clamped 1–365).
-- **Formula:** for each qualifying issue, `first IN_PROGRESS → first DONE`
-  transition timestamps from the audit log; duration = difference; the metric is
-  the **mean**, in days, to 1 decimal place. `sampleSize` is always returned
-  alongside, with the **median** (`medianDays`, same rounding; the middle
-  pair's mean for an even sample), shown beside the mean because a few
-  long-lived issues drag it up, and `doneCount`, every issue that reached Done
-  in the window whether measured or not (audit A-10).
-- **Excludes:** issues that never entered In Progress (e.g. To Do → Done
-  directly), and any issue whose Done precedes its In Progress.
-- **Empty sample:** `averageDays = null` with `sampleSize = 0` — never `0`.
-  When `doneCount > 0` the card says those issues skipped In Progress (or
-  predate status history), rather than "no issues done".
-- **Depends on:** `AuditLog` rows with action `ISSUE_STATUS_CHANGED`. Issues
-  transitioned before audit logging existed have no history and are invisible
-  to this metric.
-- **Where:** `report.repository.ts → cycleTimeTransitions`,
-  `report.registry.ts → cycleTime`
+- **Changed 2026-12-27** (Arin's decision, interaction audit; ADR-0092). It
+  used to measure `first IN_PROGRESS → first DONE` over issues with *any*
+  audit move into Done in the window. Two failures: an issue started 60 days
+  ago, finished 50 days ago, reopened and finished again 5 days ago was
+  measured to its **first** finish (10 days, and sampled in the wrong window);
+  an issue finished, reopened and **open today** still counted as done.
+- **Sample:** issues **Done now** whose **Resolved at** (ADR-0088) falls in the
+  window. One project and the last `windowDays` whole UTC days, today
+  included (default 30, clamped 1–365), on its Reports tab; every active
+  project, by week, on the Delivery page (§12). Each issue counts once, on its
+  latest finish, exactly as throughput counts it.
+- **Start:** the issue's **first** recorded move into an In Progress-category
+  status (`ISSUE_STATUS_CHANGED`, read through `statusCategoryOf`). First, not
+  latest: rework after a reopen is part of how long the work took.
+- **End:** the **last** move into Done, which is **Resolved at**: set on
+  entering a Done-category status from another category, kept on Done → Done,
+  cleared on leaving (ADR-0088). The audit's issue above measures 55 days.
+- **Formula:** `duration = resolvedAt − startedAt` per measured issue. Reported
+  in days to 1 decimal place:
+  - `averageDays` (mean) — the Reports tab's headline, as before;
+  - `medianDays` — the middle value; the middle pair's mean for an even sample;
+  - `p85Days` — the **nearest-rank** 85th percentile: sort the durations and
+    take the one at rank `ceil(0.85 × n)`. Always a duration some issue really
+    took; "85% of issues finished within this many days". The Delivery page's
+    headline is the median, with the 85th percentile beside it;
+  - `sampleSize` — the measured issues, always returned;
+  - `doneCount` — every issue in the sample's population (Done now, resolved
+    in the window), measured or not (audit A-10).
+- **Excludes from the measurement (still in `doneCount`):** issues with no
+  recorded move into In Progress (To do → Done directly, or older than status
+  history), and any whose start is not before its end.
+- **Empty sample:** `averageDays`, `medianDays`, `p85Days` all `null` with
+  `sampleSize = 0` — never `0`. When `doneCount > 0` the card says those issues
+  skipped In Progress (or predate status history), rather than "no issues done".
+- **The list:** the card's ⋯ opens
+  `/projects/:id/issues?completedFrom=<first day>&completedTo=<today>`: the
+  same days and the same "Done now" rule, so it lists exactly `doneCount`
+  issues; the label says how many of them were measured (RP-5).
+- **Depends on:** `Issue.resolvedAt`, and `ISSUE_STATUS_CHANGED` rows for the
+  start. An issue resolved by a status category change has an estimated
+  Resolved at (ADR-0088 §5), so its duration is a bound, not exact.
+- **Where:** `reports/lib/delivery.ts → cycleTimeStats, cycleTimeOf`
+  (arithmetic), `delivery.repository.ts → finishedIssues` (one row per
+  finished issue with its start), `report.registry.ts → cycleTime`,
+  `delivery.service.ts` · **Tested:** `delivery.test.ts`,
+  `report.service.test.ts`, `delivery.integration.test.ts`,
+  `reports.integration.test.ts`
 
 ### 6. Sprint burndown
 
@@ -312,6 +341,107 @@ These terms mean exactly this, everywhere:
 
 ---
 
+### 11. Completed (Home)
+
+- **Question:** how much of my work did I finish in this period?
+- **Scope:** live issues assigned to me, in my member projects (02_home BR-7),
+  all types, subtasks included.
+- **Formula:** count of those issues whose **Resolved at** falls on one of the
+  period's UTC days: since Monday; since my sprint's first day; the last 30
+  days including today. Each issue counts **once, on its latest finish**:
+  - reopened and finished again in the window: once;
+  - finished last week, reopened and finished again this week: this week only;
+  - finished, then moved between two Done statuses: on its first finish;
+  - finished in the window and reopened since: not counted (it is not done).
+- **Compared with:** the same count over the window before (last week up to
+  the same weekday and time; the same span before the sprint; the 30 days
+  before). Same rule, so an issue finished then and reopened since is not in
+  the comparison either.
+- **Sparkline:** the same issues by the UTC day of Resolved at.
+- **The list:** the card opens `/issues?assigneeId=<me>&completedFrom=…&completedTo=…`
+  over the same days and projects, so the number and the list are one query
+  (audit H-14).
+- **Why not "moves into Done":** until 2026-12-27 this counted issues
+  currently Done with any audit move into Done in the window. That has no
+  list a filter can express, counted a re-finished issue in two windows, and
+  counted a Done → Done drag as finishing again. The burndown (§6) still
+  replays the audit log, because it asks about the path, not the current
+  state. Cycle time (§5) reads the audit log only for its start, and throughput
+  (§12) not at all (since 2026-12-27).
+- **Where:** `home.repository.ts → completed`, `home.service.ts → summary`,
+  `home-period.ts` · **Spec:** `02_home` BR-10, BR-18 · **ADR-0088**
+
+### 12. Throughput
+
+- **Question:** how many issues does the team finish per week, and is that
+  rising or falling? No estimates needed, so it works for teams that don't
+  estimate: the honest companion to velocity.
+- **Scope:** every **active** project in the caller's organization (Arin,
+  2026-12-27: everyone sees all active projects, as 03_projects BR-7 lets
+  everyone read each project's Reports), optionally one project and the
+  assignees of one team (the team's **direct** members, as the issue filter's
+  `teamId` reads it). All issue types, subtasks and epics included, as
+  Completed (§11) and the `completedFrom/To` filter include them.
+- **Formula:** per week, `count(issues Done now whose Resolved at falls in the
+  week)`. Live and soft-deleted rules as everywhere (rule 6).
+- **The week:** Monday 00:00 to Sunday 24:00 **UTC** (rule 8), computed by
+  `shared/lib/day.ts → startOfWeek`, the same day arithmetic the issue filter's
+  `completedFrom`/`completedTo` uses, so a week's bar and the list it opens
+  cover the same instants. Organization time zone is coming (ADR-0095); when
+  "today" moves, the weeks move with it through the same helper.
+- **Range:** the last 4, 12 (default) or 26 weeks, ending with the current
+  week. The current week is **partial**: drawn lighter, labelled "so far",
+  and left out of the average.
+- **Reopens:** an issue counts **once, in the week of its latest finish**.
+  Finished in week 1, reopened, finished again in week 3: week 3 only.
+  Finished and reopened since: in no week (it is not done). Moved between two
+  Done statuses: still its first finish (Resolved at is kept on Done → Done).
+  Earlier weeks therefore change when work is reopened — a deliberate choice
+  of "what is finished" over a frozen history; a point-in-time snapshot would
+  need the snapshot table of the planned metrics below.
+- **Average:** `avg = Σ completed ÷ number of whole weeks`, 1 decimal place;
+  `null` when the range has no whole week.
+- **Not audit moves:** counting moves into Done would count a re-finished
+  issue twice and a Done → Done drag as finishing, and has no list a filter
+  can open (the same reasons as §11).
+- **The list:** a week opens `/issues?completedFrom=<Monday>&completedTo=<Sunday>`
+  (with `teamId`), or the project's own Issues page when one project is in
+  scope. See §13 for whose list that is.
+- **Where:** `reports/lib/delivery.ts → deliveryWeeks, weeklyDelivery,
+  averageThroughput`, `delivery.repository.ts → finishedIssues`,
+  `delivery.service.ts` · **Spec:** 11_reports BR-10 · **ADR-0092** ·
+  **Tested:** `delivery.test.ts`, `delivery.integration.test.ts`
+
+### 13. Status rollup (Delivery)
+
+- **Question:** where is the open work across the organization, and who has
+  it?
+- **Scope:** as §12.
+- **Formula:** per project, and per the assignee's team: live open issues
+  counted by status **now** (To do, In progress, In review; Open = their sum),
+  and **Done = throughput over the range** (§12). Rows:
+  - a project row for each active project with any open or finished work,
+    most open work first;
+  - a team row for **every** live team, nested under its parent, counting the
+    team's **direct members' issues only**; a parent's row does not include its
+    sub-teams (the issue filter's `teamId` can't say "and below", RP-23);
+  - **No team** (assigned to someone in no team) and **Unassigned** rows.
+  Both groupings sum the same per-(project, team, status) counts, so their
+  totals are always equal.
+- **The list:** each count opens the issue list under the same filter
+  (`status`, `openOnly` or `completedFrom/To`, with `teamId` or `unassigned`);
+  a project row opens that project's Issues page. **No team** has no filter
+  yet and no link (RP-22).
+- **Whose list:** a project's Issues page is open to everyone (03_projects
+  BR-7). The cross-project Issues workspace lists the caller's member projects
+  (ADR-0040; org admins: all active). When those are fewer than the projects
+  counted, the page says so above the numbers (RP-21).
+- **Where:** `delivery.repository.ts → openCells, finishedIssues`,
+  `reports/lib/delivery.ts → rollup, deliveryIssuesHref`,
+  `delivery.service.ts`
+
+---
+
 ## Planned metrics — definitions agreed up front
 
 Not implemented. Recorded here so the arithmetic is settled before anyone
@@ -322,8 +452,8 @@ builds a chart, and so two reports never disagree.
 | ~~**Sprint burndown**~~ | **Implemented 2026-08-07 — see §6** (ADR-0037). Resolved by replaying `ISSUE_STATUS_CHANGED`, which turned out to be *exact* because those rows carry `beforeData` as well as `afterData`. The residual gap was sprint **membership** history, which is not audited — so v1 states its cohort on the chart, and `ISSUE_SPRINT_CHANGED` now accrues for v2. |
 | **Sprint burndown v2 (true membership)** | Replay `ISSUE_SPRINT_CHANGED` so issues enter and leave the cohort on the day they actually did, and draw scope-change markers. Available once the event has accumulated over a full sprint. |
 | **Velocity (point-in-time)** | Supersedes §3's caveat: capture completed points at sprint close into a snapshot row, so history stops moving. Needs a doc + schema change first. A `sprint_daily_snapshot` would serve this **and** burndown v2 at once. |
-| **Throughput** | Count of issues reaching Done per UTC week. No estimates required, so it works for teams that don't estimate — the honest companion to velocity. |
-| **Lead time** | `created → first DONE`, distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
+| ~~**Throughput**~~ | **Implemented 2026-12-27 — see §12** (ADR-0092). "Reaching Done" is `resolvedAt` (§11's rule), not audit moves: a re-finished issue counts once, in its latest week. |
+| **Lead time** | `created → Resolved at` (the last move into Done, as cycle time now ends), distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
 | **Aging work in progress** | For each open issue currently In Progress/In Review: days since it entered that status. Surfaces stuck work that averages hide. |
 | **WIP per person** | Count of issues In Progress per person; pairs with Workload (effort) to show *spread* as well as *volume*. |
 | **Sprint predictability** | `completed ÷ committed` per sprint, where "committed" is the sprint's contents at start — needs the same snapshot as burndown. |

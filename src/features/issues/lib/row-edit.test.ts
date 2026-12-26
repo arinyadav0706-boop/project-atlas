@@ -52,7 +52,7 @@ describe("allowedStatuses (30_workflow BR-6)", () => {
   });
 });
 
-describe("applyRowEdit (04_issues BR-18)", () => {
+describe("applyRowEdit (04_issues BR-21)", () => {
   it("moves the category with the status, and a done issue is no longer overdue", () => {
     const next = applyRowEdit(item, { field: "status", to: DONE }, members, NOW);
     expect(next).toMatchObject({ status: "DONE", workflowStatus: DONE, dueOverdue: false });

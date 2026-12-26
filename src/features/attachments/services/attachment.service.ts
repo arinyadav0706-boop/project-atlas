@@ -19,6 +19,11 @@ import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/error
 import type { Actor } from "@/shared/types/actor";
 import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import { elevate, canWriteContent } from "@/features/authorization/permission";
+import {
+  previewKindOf,
+  resolveServeMode,
+  type ServeMode,
+} from "@/features/attachments/validation/attachment-preview.rules";
 import type {
   AttachmentDto,
   AttachmentListDto,
@@ -52,6 +57,7 @@ function toDto(
   projectStatus: ProjectContext["status"],
 ): AttachmentDto {
   const writable = canWrite(role) && projectStatus !== "ARCHIVED";
+  const previewKind = previewKindOf(row.fileName, row.mimeType);
   return {
     id: row.id,
     issueId: row.issueId,
@@ -62,6 +68,8 @@ function toDto(
     uploadedBy: row.uploadedBy,
     createdAt: row.createdAt.toISOString(),
     downloadUrl: `/api/attachments/${row.id}/download`,
+    previewKind,
+    previewUrl: previewKind ? `/api/attachments/${row.id}/preview` : null,
     canDelete: writable && (row.uploadedById === actor.userId || role === "LEAD"),
   };
 }
@@ -136,6 +144,16 @@ export const AttachmentService = {
     const body = await getStorageAdapter().getObject(existing.storageKey);
     if (!body) throw new NotFoundError("File is no longer available.");
     return { fileName: existing.fileName, mimeType: existing.mimeType, body };
+  },
+
+  // BR-8–BR-10: the same read check as download (tenant scope, a live issue,
+  // a live file), then the bytes decide whether they may render inline.
+  async preview(
+    actor: Actor,
+    attachmentId: string,
+  ): Promise<{ fileName: string; mode: ServeMode; body: Buffer }> {
+    const { fileName, mimeType, body } = await AttachmentService.download(actor, attachmentId);
+    return { fileName, mode: resolveServeMode(fileName, mimeType, body), body };
   },
 
   // BR-1/BR-6: uploader or LEAD deletes; row removed, blob best-effort.

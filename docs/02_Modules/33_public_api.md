@@ -1,7 +1,7 @@
 # 33 — Public REST API and webhooks
 
-- **Status:** v1.1 — V2 module (v1.1: Stitch 26 UI, ADR-0082)
-- **ADR:** `docs/11_ADR/0052-public-api-and-webhooks.md`, `0082-developer-stitch-26.md`
+- **Status:** v1.2 — V2 module (v1.1: Stitch 26 UI, ADR-0082; v1.2: Redeliver, BR-16, ADR-0087)
+- **ADR:** `docs/11_ADR/0052-public-api-and-webhooks.md`, `0082-developer-stitch-26.md`, `0087-webhook-redelivery.md`
 - **Depends on:** every module it exposes (04_issues, 03_projects, 08_comments,
   14_user_management), 15_roles, ADR-0028 (rate limiting), ADR-0051 (the tick)
 
@@ -38,6 +38,7 @@ cannot.
 | BR-13 | Every write goes through the **same service** the UI calls, so required custom fields, transition rules, the subtask-done guard and every notification still apply. |
 | BR-14 | `lastUsedAt` is recorded per token. An API surface with no way to answer "is this token still in use" cannot be safely cleaned up. |
 | BR-15 | **An expired token is not active**: it isn't counted in "Active tokens" or under the 20-token cap, and shows an Expired pill with no Revoke (it already can't authenticate). Revoking a token and deleting a webhook each ask first. A webhook's URL and events can be edited (`PATCH`); its signing secret stays the same (2026-12-26, audit S-17–S-19). |
+| BR-16 | **A delivery can be redelivered** by an org ADMIN (2026-12-27, API-10, ADR-0087). Redelivering writes a **new** delivery row with the stored payload plus `redeliveryOf: <the original delivery id>`; the original row is never changed. It is signed when it is sent, like every attempt, so it carries a **fresh timestamp and signature** — an old signature is never replayed (BR-8) — and its own `X-Eagles-Delivery` id. `occurredAt` keeps the original event time. Any status can be redelivered. **Active webhook:** the new row is a normal delivery — one inline attempt, then retries and the failure count (BR-9, BR-10). **Disabled webhook:** allowed, because testing a fix before switching the webhook back on is the main use; it is **one attempt, no retries**, and changes neither the webhook's failure count nor its switch — re-enabling stays a separate, deliberate act. **Deleted webhook**, a delivery of another webhook, or another organization's: `404`. **Rate limit:** 10 redeliveries per webhook per minute (`429` with `Retry-After`), counted after the permission check so a refused caller can't spend the bucket. Not written to the audit log: no webhook administration is (create, edit, delete), and the delivery log already records it. |
 
 ## 3. Database
 
@@ -111,6 +112,13 @@ Base `/api/v1`. `Authorization: Bearer eag_…`.
 Issues are addressable by **id or key** (`VWP-1301`), because the key is what a
 human has in front of them.
 
+The Developer page's own routes live under the app's `/api/developer/*`
+(session-authenticated, org ADMIN for webhooks; not part of the v1 contract,
+BR-1). Among them `POST /api/developer/webhooks/{id}/deliveries/{deliveryId}/redeliver`
+(BR-16): no body; `201` with the new delivery after its inline attempt, so its
+status says how it went; `403` for a non-admin, `404` for a deleted webhook or
+an unknown delivery, `429` past the rate limit.
+
 ## 5. Events
 
 | Event | Fires when |
@@ -131,6 +139,10 @@ Payload:
   "data": { "…the resource, as it was at event time (BR-11)…" }
 }
 ```
+
+A redelivery (BR-16) adds `"redeliveryOf": "<original deliveryId>"` and has its
+own `deliveryId`, so a receiver that de-duplicates on `deliveryId` processes it,
+and one that wants to can link it to the original.
 
 Verification, in full:
 
@@ -172,6 +184,11 @@ Stitch 26–26g, ADR-0082. One page, no tabs:
   Retrying / Failed), event, response code, attempts, error, when. A row opens
   to the delivery id (matches `X-Eagles-Delivery`), "n of 6" attempts, the
   next attempt and the created time. No bodies: they are not stored.
+  Each row has a **Redeliver** button (a `replay` icon, BR-16): it sends that
+  delivery's payload again as a new delivery, toasts the outcome (Delivered /
+  failed and will be retried / failed, with the error; for a switched-off
+  webhook, that it was sent once and the webhook stays off) and reloads the
+  rows, so the new attempt appears at the top.
 
 ## 7. Acceptance Criteria
 
@@ -192,9 +209,16 @@ Stitch 26–26g, ADR-0082. One page, no tabs:
 10. `lastUsedAt` advances when a token is used.
 11. Writes over the API obey every rule the UI obeys — required custom fields,
     transition restrictions, the subtask-done guard.
+12. Redelivering a delivery creates a new delivery with the same payload plus
+    `redeliveryOf`, signed with a fresh timestamp that verifies; a non-admin is
+    `403`; another organization's delivery and a deleted webhook are `404`; a
+    disabled webhook gets one attempt and stays disabled with its failure count
+    unchanged; the 11th redelivery of one webhook in a minute is `429` (BR-16).
 
 ## 8. Future Scope
 
 OAuth 2.0 and third-party apps, GraphQL, `Idempotency-Key` on writes, per-field
 scopes, bulk endpoints, official SDKs, a sandbox org, webhook event filtering by
-query, and org-level (rather than personal) service tokens.
+query, org-level (rather than personal) service tokens, and Redeliver on
+`/api/v1` (BR-16 is on the app's routes only; adding it to v1 is a contract we
+would owe forever, so it waits for someone to ask).

@@ -61,6 +61,9 @@ export function filterPhrases(filter: IssueFilter, currentUserId: string): strin
     out.push(filter.startFrom === filter.startTo ? `starts ${day(filter.startFrom)}` : `starts ${day(filter.startFrom)} to ${day(filter.startTo)}`);
   } else if (filter.startFrom) out.push(`starts from ${day(filter.startFrom)}`);
   else if (filter.startTo) out.push(`starts by ${day(filter.startTo)}`);
+  if (filter.completedFrom && filter.completedTo) out.push(`completed ${day(filter.completedFrom)} to ${day(filter.completedTo)}`);
+  else if (filter.completedFrom) out.push(`completed from ${day(filter.completedFrom)}`);
+  else if (filter.completedTo) out.push(`completed by ${day(filter.completedTo)}`);
   if (filter.status) out.push(`status = ${STATUS[filter.status]}`);
   else if (filter.openOnly) out.push("not Done");
   if (filter.priority) out.push(`priority = ${PRIORITY[filter.priority]}`);

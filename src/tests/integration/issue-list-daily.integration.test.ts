@@ -7,7 +7,7 @@ import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
-// "What's due today, and by whom?" against real Postgres (04_issues BR-16..18):
+// "What's due today, and by whom?" against real Postgres (04_issues BR-19..21):
 // the due-today and start-day filters, the Issues page grouped by assignee
 // and priority, the start date at creation, and the writes inline edit sends.
 
@@ -71,7 +71,7 @@ async function seed() {
   return { project, lead, asha, ravi, viewer, issue, actor, titles };
 }
 
-describe("due today and start days (BR-16, BR-17)", () => {
+describe("due today and start days (BR-19, BR-20)", () => {
   it("answers due today in every status, and leaves yesterday to Overdue", async () => {
     const s = await seed();
     await s.issue({ title: "today", due: new Date("2026-12-16T00:00:00Z") });
@@ -100,7 +100,7 @@ describe("due today and start days (BR-16, BR-17)", () => {
   });
 });
 
-describe("the Issues page grouped by assignee and priority (BR-16)", () => {
+describe("the Issues page grouped by assignee and priority (BR-19)", () => {
   it("answers due today, by whom: most-loaded first, Unassigned last, each with its first page", async () => {
     const s = await seed();
     const today = startOfDay(new Date());
@@ -154,7 +154,7 @@ describe("the Issues page grouped by assignee and priority (BR-16)", () => {
   });
 });
 
-describe("start date at creation (BR-17)", () => {
+describe("start date at creation (BR-20)", () => {
   it("saves the start day with the issue and shows it on the list row", async () => {
     const s = await seed();
     const created = await IssueService.create(s.actor(s.lead.id), s.project.id, {
@@ -183,7 +183,7 @@ describe("start date at creation (BR-17)", () => {
   });
 });
 
-describe("the writes inline edit sends (BR-18)", () => {
+describe("the writes inline edit sends (BR-21)", () => {
   it("lets a member change priority and assignee with the row's version, and refuses a stale one", async () => {
     const s = await seed();
     const row = await s.issue({ title: "edit me" });

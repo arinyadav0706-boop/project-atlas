@@ -642,7 +642,7 @@ export function CreateIssueDialog({
                 />
               </Field>
             )}
-            {/* BR-17: the start is set where the issue is made, not only on Timeline. */}
+            {/* BR-20: the start is set where the issue is made, not only on Timeline. */}
             <Field label="Start date" htmlFor="ci-start" id="ci-start-field" error={problemAt("ci-start-field")}>
               <DateField
                 id="ci-start"

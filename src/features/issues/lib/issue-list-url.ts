@@ -13,7 +13,7 @@ import { parseIssueFilter } from "@/features/issues/validation/issue-filter.sche
 
 /**
  * How the Issues page groups its rows (04_issues BR-10). Assignee answers
- * "due today, by whom" in one click (BR-16); priority is the same read keyed
+ * "due today, by whom" in one click (BR-19); priority is the same read keyed
  * by another column.
  */
 export const ISSUE_GROUPINGS = ["status", "assignee", "priority", "none"] as const;
@@ -25,7 +25,7 @@ export interface IssueListQuery {
   statusId?: string;
   sort: ProjectIssueSortDto;
   group: IssueGrouping;
-  /** The optional Start column (BR-17), kept in the link like the rest. */
+  /** The optional Start column (BR-20), kept in the link like the rest. */
   showStart?: boolean;
 }
 

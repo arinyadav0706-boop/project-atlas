@@ -7,9 +7,14 @@ export interface OrgSettingsDto {
   // Working week (ADR-0034 amendment). Hours for the UI; the DB stores minutes.
   workingHoursPerDay: number;
   workingDaysPerWeek: number;
+  /** Who may create projects (ADR-0090, 13_admin BR-7). */
+  projectCreationPolicy: ProjectCreationPolicyDto;
   createdAt: string;
   updatedAt: string;
 }
+
+export const PROJECT_CREATION_POLICIES = ["EVERYONE", "RESTRICTED"] as const;
+export type ProjectCreationPolicyDto = (typeof PROJECT_CREATION_POLICIES)[number];
 
 // A registered flag plus its effective state for one org (ADR-0023). `enabled`
 // is the resolved value; `isOverridden` distinguishes an explicit per-org

@@ -614,7 +614,14 @@ export const TimesheetRepository = {
   // skipped, in one transaction, only while still SUBMITTED and unlocked and
   // at the version the owner saw. Decided slots stay as history; the next
   // submit opens a new round. The frozen expected time thaws with it.
-  recall(input: { timesheetId: string; expectedVersion: number; round: number; actorId: string }): Promise<boolean> {
+  // Returns the slots it skipped (whose holders are told, ADR-0086), or null
+  // when the week had moved on.
+  recall(input: {
+    timesheetId: string;
+    expectedVersion: number;
+    round: number;
+    actorId: string;
+  }): Promise<{ approverId: string; fallbackFrom: ApproverRelation | null }[] | null> {
     return prisma.$transaction(async (tx) => {
       const result = await tx.timesheet.updateMany({
         where: {
@@ -631,12 +638,14 @@ export const TimesheetRepository = {
           updatedBy: input.actorId,
         },
       });
-      if (result.count === 0) return false;
-      await tx.timesheetApproval.updateMany({
-        where: { timesheetId: input.timesheetId, round: input.round, status: "PENDING" },
-        data: { status: "SKIPPED", decidedAt: new Date() },
-      });
-      return true;
+      if (result.count === 0) return null;
+      // RETURNING, not a read then a write: a slot approved concurrently (a
+      // non-final approval moves no version) must not be named as skipped.
+      return tx.$queryRaw<{ approverId: string; fallbackFrom: ApproverRelation | null }[]>`
+        UPDATE "timesheet_approvals"
+        SET "status" = 'SKIPPED', "decidedAt" = ${new Date()}
+        WHERE "timesheetId" = ${input.timesheetId} AND "round" = ${input.round} AND "status" = 'PENDING'
+        RETURNING "approverId", "fallbackFrom"`;
     });
   },
 

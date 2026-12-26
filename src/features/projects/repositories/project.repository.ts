@@ -1,7 +1,16 @@
 import { prisma } from "@/shared/lib/db";
 import type { ProjectRole, ProjectStatus } from "@prisma/client";
 import { WorkflowRepository } from "@/features/workflow/repositories/workflow.repository";
+import { ProjectRequestRepository } from "@/features/projects/repositories/project-request.repository";
 import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+
+/** Thrown inside the create transaction when the request is no longer PENDING. */
+export class RequestAlreadyDecided extends Error {
+  constructor() {
+    super("The project request was already decided.");
+    this.name = "RequestAlreadyDecided";
+  }
+}
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §2).
 export const ProjectRepository = {
@@ -49,6 +58,10 @@ export const ProjectRepository = {
     name: string;
     description: string | null;
     creatorId: string;
+    /** The LEAD, when it isn't the creator: an approved request's requester (BR-19). */
+    leadId?: string;
+    /** Approving this request is part of the same transaction (ADR-0090). */
+    requestId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       const project = await tx.project.create({
@@ -63,7 +76,7 @@ export const ProjectRepository = {
       await tx.projectMember.create({
         data: {
           projectId: project.id,
-          userId: input.creatorId,
+          userId: input.leadId ?? input.creatorId,
           role: "LEAD",
           createdBy: input.creatorId,
         },
@@ -77,6 +90,16 @@ export const ProjectRepository = {
         input.organizationId,
         input.creatorId,
       );
+      if (input.requestId) {
+        const claimed = await ProjectRequestRepository.markApproved(tx, {
+          id: input.requestId,
+          organizationId: input.organizationId,
+          projectId: project.id,
+          actorId: input.creatorId,
+        });
+        // Someone else decided it first: throwing rolls the project back.
+        if (!claimed) throw new RequestAlreadyDecided();
+      }
       return project;
     });
   },

@@ -121,6 +121,9 @@ erDiagram
         string type
         string entityType
         string entityId
+        string issueId FK "ADR-0076"
+        string projectId FK "ADR-0076"
+        string commentId FK "ADR-0086"
         boolean isRead
     }
     AUDIT_LOG {
@@ -210,5 +213,32 @@ erDiagram
         enum relation
         string approverId FK
         enum status
+    }
+```
+
+## Project requests (ADR-0090)
+
+`Organization.projectCreationPolicy` (`EVERYONE` · `RESTRICTED`) decides who may
+create projects; a member who can't asks with a `ProjectRequest`.
+
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ PROJECT_REQUEST : has
+    USER ||--o{ PROJECT_REQUEST : "asks (requester)"
+    USER |o--o{ PROJECT_REQUEST : "decides (reviewer)"
+    PROJECT_REQUEST |o--o| PROJECT : "approval creates"
+
+    PROJECT_REQUEST {
+        string id PK
+        string organizationId FK
+        string requesterId FK
+        string name
+        string key "optional suggestion"
+        string reason
+        enum status "PENDING APPROVED DECLINED CANCELLED"
+        string decidedById FK
+        datetime decidedAt
+        string declineReason
+        string projectId FK "unique"
     }
 ```

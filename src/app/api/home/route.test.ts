@@ -47,6 +47,8 @@ it("200 with the composed home payload", async () => {
       blocked: 0,
       completed: 0,
       completedBefore: 0,
+      completedFrom: "2026-12-14",
+      completedTo: "2026-12-16",
       completedByDay: [],
     },
     sprint: null,

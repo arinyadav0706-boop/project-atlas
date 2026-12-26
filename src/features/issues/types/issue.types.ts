@@ -64,7 +64,7 @@ export interface IssueListItemDto {
    * about the same instant.
    */
   dueOverdue?: boolean;
-  /** `YYYY-MM-DD`; the list's optional Start column (04_issues BR-17). */
+  /** `YYYY-MM-DD`; the list's optional Start column (04_issues BR-20). */
   startDate?: string | null;
   /**
    * The owning project's name — Home's My work Project column. Optional like
@@ -203,7 +203,7 @@ export interface IssueGroupsDto {
 }
 
 /**
- * One assignee or priority group on the project Issues page (04_issues BR-16):
+ * One assignee or priority group on the project Issues page (04_issues BR-19):
  * its total under the filter and its first page.
  */
 export interface IssueKeyedGroupDto {
@@ -263,6 +263,8 @@ export interface IssueDetailDto extends IssueListItemDto {
   // never guesses.
   canEdit: boolean;
   canDelete: boolean;
+  /** LEAD of the project, or an org admin (04_issues BR-16). */
+  canChangeReporter: boolean;
   /** The project-defined status this issue is on (30_workflow BR-1). */
   workflowStatus: WorkflowStatusDto;
   /**

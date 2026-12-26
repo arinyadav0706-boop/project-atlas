@@ -14,7 +14,7 @@ import { allowedStatuses, type RowEdit, type RowMember } from "@/features/issues
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
-// The Issues list's editable cells (04_issues BR-18): status, assignee,
+// The Issues list's editable cells (04_issues BR-21): status, assignee,
 // priority and due date, each opening the issue page's own menu so the two
 // can't offer different choices. The page owns the write; a cell only says
 // what was picked.
@@ -33,7 +33,7 @@ export interface RowEditing {
   /** Rows with a write in flight; their cells wait. */
   pending: ReadonlySet<string>;
   onEdit: (item: IssueListItemDto, edit: RowEdit) => void;
-  /** The optional Start column (BR-17). */
+  /** The optional Start column (BR-20). */
   showStart: boolean;
 }
 

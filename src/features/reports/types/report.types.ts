@@ -29,17 +29,23 @@ export interface StatusBreakdownData {
 }
 
 export interface CycleTimeData {
-  averageDays: number | null; // null when the sample is empty
+  /** Mean days, first In Progress → last move into Done; null for an empty sample (12_Metrics §5). */
+  averageDays: number | null;
   /** Beside the mean, which a few long-lived issues drag up (audit A-10). */
   medianDays: number | null;
+  /** Nearest rank: 85% of the sample finished within this many days. */
+  p85Days: number | null;
   sampleSize: number;
   /**
-   * Issues that reached Done in the window, measured or not. `doneCount −
-   * sampleSize` went straight to Done or before status history was kept, so
-   * an empty sample can say which of those it is.
+   * Issues Done now whose Resolved at is in the window, measured or not.
+   * `doneCount − sampleSize` have no recorded move into In Progress, so an
+   * empty sample can say which of those it is.
    */
   doneCount: number;
   windowDays: number;
+  /** The window as UTC days, both included: the `completedFrom/To` of the card's list. */
+  completedFrom: string;
+  completedTo: string;
 }
 
 // Sprint burndown (ADR-0037). `series` is null when the chart cannot honestly

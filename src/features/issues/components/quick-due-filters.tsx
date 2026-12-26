@@ -3,7 +3,7 @@
 import { cn } from "@/shared/lib/utils";
 import type { DueWindow, IssueFilter } from "@/features/issues/types/issue-filter.types";
 
-// One-click due windows (04_issues BR-16): the three a manager asks every
+// One-click due windows (04_issues BR-19): the three a manager asks every
 // morning, without opening a menu. They write the same `due=` keyword the
 // menus do, so the server decides what "today" is (12_Metrics §1) and a
 // saved view or a shared link keeps meaning today, not the day it was saved.
