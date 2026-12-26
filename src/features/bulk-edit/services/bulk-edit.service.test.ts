@@ -176,6 +176,8 @@ describe("no-op detection (BR-7)", () => {
     expect(issues.updateWithVersion.mock.calls[0]![2]).toEqual({
       statusId: "st-ip",
       status: "IN_PROGRESS",
+      // Not Done, so no resolution date (04_issues BR-17).
+      resolvedAt: null,
     });
   });
 });

@@ -47,6 +47,7 @@ These terms mean exactly this, everywhere:
 | **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. Days are UTC days, as on the Timeline and Calendar (ADR-0048 §1). |
 | **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday (UTC days). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
+| **Resolved at** | `Issue.resolvedAt`: when the issue last entered Done from another category (ADR-0088). A move between two Done statuses keeps it; leaving Done clears it, so it is non-null exactly when the issue is Done. Jira's Resolution date. The issue filter's `completedFrom`/`completedTo` are UTC days on it, both included. |
 | **Status in history** | The **category** in an `ISSUE_STATUS_CHANGED` row, never the status name. Rows since 2026-08-22 store `{status: name, category}`; older rows store the category in `status`. Both are permanent, so always read them through `statusCategoryOf` (`features/workflow/lib/status-history.ts`). |
 | **Estimate** | `Issue.estimateMinutes` — original effort in **minutes**, set by a project LEAD (ADR-0030). May be `null`. |
 | **Logged** | `SUM(WorkLog.minutes)` for live work logs on the issue. Time actually spent. |
@@ -302,6 +303,37 @@ These terms mean exactly this, everywhere:
 
 ---
 
+### 11. Completed (Home)
+
+- **Question:** how much of my work did I finish in this period?
+- **Scope:** live issues assigned to me, in my member projects (02_home BR-7),
+  all types, subtasks included.
+- **Formula:** count of those issues whose **Resolved at** falls on one of the
+  period's UTC days: since Monday; since my sprint's first day; the last 30
+  days including today. Each issue counts **once, on its latest finish**:
+  - reopened and finished again in the window: once;
+  - finished last week, reopened and finished again this week: this week only;
+  - finished, then moved between two Done statuses: on its first finish;
+  - finished in the window and reopened since: not counted (it is not done).
+- **Compared with:** the same count over the window before (last week up to
+  the same weekday and time; the same span before the sprint; the 30 days
+  before). Same rule, so an issue finished then and reopened since is not in
+  the comparison either.
+- **Sparkline:** the same issues by the UTC day of Resolved at.
+- **The list:** the card opens `/issues?assigneeId=<me>&completedFrom=…&completedTo=…`
+  over the same days and projects, so the number and the list are one query
+  (audit H-14).
+- **Why not "moves into Done":** until 2026-12-27 this counted issues
+  currently Done with any audit move into Done in the window. That has no
+  list a filter can express, counted a re-finished issue in two windows, and
+  counted a Done → Done drag as finishing again. Cycle time (§5) and the
+  burndown (§6) still replay the audit log, because they ask about the path,
+  not the current state.
+- **Where:** `home.repository.ts → completed`, `home.service.ts → summary`,
+  `home-period.ts` · **Spec:** `02_home` BR-10, BR-18 · **ADR-0088**
+
+---
+
 ## Planned metrics — definitions agreed up front
 
 Not implemented. Recorded here so the arithmetic is settled before anyone
@@ -312,7 +344,7 @@ builds a chart, and so two reports never disagree.
 | ~~**Sprint burndown**~~ | **Implemented 2026-08-07 — see §6** (ADR-0037). Resolved by replaying `ISSUE_STATUS_CHANGED`, which turned out to be *exact* because those rows carry `beforeData` as well as `afterData`. The residual gap was sprint **membership** history, which is not audited — so v1 states its cohort on the chart, and `ISSUE_SPRINT_CHANGED` now accrues for v2. |
 | **Sprint burndown v2 (true membership)** | Replay `ISSUE_SPRINT_CHANGED` so issues enter and leave the cohort on the day they actually did, and draw scope-change markers. Available once the event has accumulated over a full sprint. |
 | **Velocity (point-in-time)** | Supersedes §3's caveat: capture completed points at sprint close into a snapshot row, so history stops moving. Needs a doc + schema change first. A `sprint_daily_snapshot` would serve this **and** burndown v2 at once. |
-| **Throughput** | Count of issues reaching Done per UTC week. No estimates required, so it works for teams that don't estimate — the honest companion to velocity. |
+| **Throughput** | Count of issues reaching Done per UTC week. No estimates required, so it works for teams that don't estimate — the honest companion to velocity. Decide when building whether "reaching Done" is audit moves or `resolvedAt` (§11's rule); backlog RP-5. |
 | **Lead time** | `created → first DONE`, distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
 | **Aging work in progress** | For each open issue currently In Progress/In Review: days since it entered that status. Surfaces stuck work that averages hide. |
 | **WIP per person** | Count of issues In Progress per person; pairs with Workload (effort) to show *spread* as well as *volume*. |

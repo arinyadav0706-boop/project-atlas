@@ -50,6 +50,7 @@ describe("what it does keep", () => {
   it.each<IssueFilter>([
     { due: "THIS_WEEK" },
     { dueFrom: "2026-12-01", dueTo: "2026-12-31" },
+    { completedFrom: "2026-12-21", completedTo: "2026-12-27", assigneeId: "u1" },
     { unassigned: true },
     { noEpic: true },
     { parentId: "i1", search: "VWP-42" },
@@ -73,7 +74,7 @@ describe("what it does keep", () => {
   });
 
   it("refuses a value it doesn't know, so an API client never gets an unfiltered list", () => {
-    for (const bad of ["due=SOON", "dueFrom=2026-02-31", "dueTo=tomorrow", "type=EPICFAIL"]) {
+    for (const bad of ["due=SOON", "dueFrom=2026-02-31", "dueTo=tomorrow", "type=EPICFAIL", "completedFrom=last-week"]) {
       expect(() => parseIssueFilter(new URLSearchParams(bad)), bad).toThrow();
     }
   });

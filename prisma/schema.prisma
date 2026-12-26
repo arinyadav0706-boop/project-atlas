@@ -1104,6 +1104,10 @@ model Issue {
   startDate       DateTime?
   /// null = the project's default (37_timesheets BR-10).
   defaultBillable Boolean?
+  /// When the issue entered a DONE-category status (ADR-0088): kept on a
+  /// Done → Done move, null once it leaves Done, so it is set exactly when
+  /// `status` is DONE. Written with the status through `resolutionWrite`.
+  resolvedAt      DateTime?
   // Original effort estimate in MINUTES (ADR-0030, time-tracking feature). Owned
   // by the time-tracking service, not the issue-edit path; not OCC-bound.
   estimateMinutes Int?
@@ -1155,6 +1159,9 @@ model Issue {
   // Timeline (ADR-0047): the chart reads one project's dated issues ordered by
   // start. Covers both the filter and the sort.
   @@index([projectId, startDate])
+  // "Completed between these days" (ADR-0088): every list is scoped by
+  // project, and the filter is a range on resolvedAt inside it.
+  @@index([projectId, resolvedAt])
   @@index([statusId])
   @@index([recurrenceId])
   @@map("issues")

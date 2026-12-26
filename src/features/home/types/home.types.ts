@@ -151,10 +151,13 @@ export interface HomeSummaryDto {
   inReview: number;
   /** Open, with an open BLOCKS link pointing at it (ADR-0046 §3). */
   blocked: number;
-  /** Entered a DONE-category status within the period's window. */
+  /** Resolved (`resolvedAt`) on one of the window's UTC days (12_Metrics §11). */
   completed: number;
   /** The same count over the window before. */
   completedBefore: number;
+  /** The days `completed` covers, both included: the card's list filter (BR-10). */
+  completedFrom: string;
+  completedTo: string;
   /** Completions per UTC day across the window, oldest first. */
   completedByDay: number[];
 }

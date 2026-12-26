@@ -1056,6 +1056,7 @@ export const IssueService = {
       issueId,
       expectedVersion,
       { id: target.id, category: target.category },
+      existing.status,
       actor.userId,
     );
     if (!row) {
@@ -1202,7 +1203,7 @@ export const IssueService = {
       {
         rank,
         status: statusChanged
-          ? { id: destStatus.id, category: destStatus.category }
+          ? { id: destStatus.id, category: destStatus.category, from: existing.status }
           : undefined,
       },
       actor.userId,

@@ -93,7 +93,7 @@ dependency.
 | Trust the stored `mimeType` for inline | It came from the uploader's browser. One forged request makes an HTML file "a PDF". |
 | Reject mismatched bytes at upload | The right long-term fix (logged as SEC-8). It changes upload for every client, and existing rows still need the render-time check, so the check lives at render either way. |
 | Sandboxed `<iframe>` for PDF | Chrome blocks its PDF viewer there (verified). Firefox renders, Chrome shows a blocked plugin. |
-| Server-side restore endpoint (`POST /attachments/{id}/restore`) | Delete removes the blob (BR-6). Keeping it for an undo window needs a sweep that tracks purged rows (a schema change) on a scheduler that isn't configured in prod (GL-10). Without the sweep, every deleted file would stay in storage forever. Logged as UX-24. |
+| Server-side restore endpoint (`POST /attachments/{id}/restore`) | Delete removes the blob (BR-6). Keeping it for an undo window needs a sweep that tracks purged rows (a schema change) on a scheduler that isn't configured in prod (GL-10). Without the sweep, every deleted file would stay in storage forever. Logged as UX-26. |
 | A thumbnail pipeline (sharp, derived objects) | A native dependency and a write path for a 36 px square. The original image downloads once and is reused by the viewer (5-minute private cache). |
 
 ## Consequences

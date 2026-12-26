@@ -96,6 +96,27 @@ describe("due dates (22_saved_views BR-13)", () => {
   });
 });
 
+describe("completed between days (04_issues BR-18)", () => {
+  it("includes both ends on resolvedAt, and either end alone still means resolved", () => {
+    expect(where({ completedFrom: "2026-12-21", completedTo: "2026-12-27" })).toEqual([
+      {
+        resolvedAt: {
+          not: null,
+          gte: new Date("2026-12-21T00:00:00.000Z"),
+          lt: new Date("2026-12-28T00:00:00.000Z"),
+        },
+      },
+    ]);
+    expect(where({ completedTo: "2026-12-27" })).toEqual([
+      { resolvedAt: { not: null, lt: new Date("2026-12-28T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("sits beside a due range rather than replacing it", () => {
+    expect(where({ dueTo: "2026-12-31", completedFrom: "2026-12-21" })).toHaveLength(2);
+  });
+});
+
 describe("people and parents (BR-14)", () => {
   it("finds unassigned work, unless a person is named", () => {
     expect(issueFilterWhere(scope, { unassigned: true }).assigneeId).toBeNull();

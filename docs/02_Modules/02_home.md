@@ -60,7 +60,7 @@ never by adding a box.
 
 | # | Panel | Phase | Data |
 |---|---|---|---|
-| 1 | **Summary**: open, due this week, in progress (+ in review), blocked, completed (30 days) | 1 | `Issue`, `IssueLink`, `AuditLog` (BR-10) |
+| 1 | **Summary**: open, due this week, in progress (+ in review), blocked, completed (30 days) | 1 | `Issue` (incl. `resolvedAt`), `IssueLink` (BR-10) |
 | 2 | **My Work**: Assigned to me (phase 1); Reported by me, Mentioned (phase 2) | 1 / 2 | `Issue`, `CommentMention` |
 | 3 | **Needs your attention**: the unified `AttentionSource` stream (BR-2) | 1 | existing sources |
 | 4 | **Your focus**: due soon first, then my highest-priority open work (BR-11). Absorbs "Due soon" | 1 | `Issue` |
@@ -160,11 +160,17 @@ never by adding a box.
   - *Blocked*: open, with at least one open `BLOCKS` link pointing at it
     (ADR-0046 §3). "Blocked" is a question asked of the link table, never a
     status.
-  - *Completed* (the period's window, BR-18): currently in a `DONE`-category status, and an
-    `ISSUE_STATUS_CHANGED` audit row moved it into category `DONE` within the
-    last 30 days. Candidates are limited to issues updated in that window, so
-    the audit read stays bounded. Counted for the current assignee, so an issue
-    reassigned after completion counts for its new assignee.
+  - *Completed* (the period's window, BR-18): `resolvedAt` falls on one of
+    the window's UTC days (12_Metrics "Completed", ADR-0088). That means
+    currently Done, counted once, on its latest finish: an issue reopened and
+    finished again counts on the second day only, and one moved between two
+    Done statuses keeps its first. Counted for the current assignee, so an
+    issue reassigned after completion counts for its new assignee. The card
+    links to `/issues?assigneeId=<me>&completedFrom=<first day>&completedTo=<today>`
+    (04_issues BR-18), with the same projects as the count (BR-9), so the
+    number and the list agree (audit H-14). *(Until 2026-12-27: issues
+    currently Done with an audit move into Done in the window, which had no
+    list to open.)*
   - No trend arrows until weekly history exists (BR-12).
 - **BR-11 (Your focus)** *(retired in v4.0, ADR-0067)*: my open issues due within 7 days or overdue, soonest
   first; then my highest-priority open issues without a near due date, to fill
@@ -228,9 +234,11 @@ never by adding a box.
     sprint's start to its end / from today to 30 days ahead. Overdue is shown
     beside it, never inside it.
   - *Completed*: since Monday / since my sprint started, across all my
-    projects / the last 30 days, compared with the window before it (last week
-    to the same weekday / the same number of days before the sprint started /
-    the 30 days before).
+    projects / the last 30 UTC days including today, compared with the window
+    before it (last week to the same weekday / the same number of days before
+    the sprint started / the 30 days before). The 30-day window is whole days
+    (until 2026-12-27 it was the last 30 × 24 hours), so the list it opens can
+    name its days.
   - *Workload by status*: only my sprint's issues on "Sprint".
 
   "Sprint" is disabled without a sprint (BR-19). Card second lines: "across N
@@ -238,7 +246,7 @@ never by adding a box.
   week" (or the period's wording). Only Completed has a sparkline
   (completions per day); the others have no history (BR-12). Each card links
   to the issue list filtered the same way where a filter exists (BR-9; Due →
-  `due=THIS_WEEK` on This week). My week and Team timesheets ignore the switch
+  `due=THIS_WEEK` on This week; Completed → `completedFrom`/`completedTo`). My week and Team timesheets ignore the switch
   (BR-20, BR-24).
 - **BR-19 (My sprint and the burn-up):** my sprint is the ACTIVE sprint with
   both dates set, in my member projects, holding the most issues assigned to
@@ -383,7 +391,10 @@ No changes to existing entities.
     recentProjects: HomeProjectDto[]      // starred + recent ≤ 4 in total (BR-5)
   }
   HomeSummaryDto { open, projects, due, overdue, inProgress, inReview, blocked,
-    completed, completedBefore, completedByDay[] }
+    completed, completedBefore, completedFrom, completedTo, completedByDay[] }
+                                          // completedFrom/To: the UTC days
+                                          // `completed` covers, which the
+                                          // card's list link uses (BR-10)
   HomeSprintDto { id, name, projectId, day, days, ended, unit, scope,
     completed, unsized, untrackedDone, points[{ date, completed | null }],
     previous { name, completed[] } | null, completedByType[{ type, value }] }
@@ -501,6 +512,9 @@ as in Stitch.
   still approved and I am told which one failed.
 - Given the period is "Sprint", then Due counts open issues due by my sprint's
   end or overdue, and Completed counts those finished since it started.
+- Given I finished three issues this week and reopened one of them, when I
+  open Home, then Completed says 2, and pressing it opens the Issues list
+  with exactly those two (audit H-14).
 - Given my sprint is on day 7 of 15, then the burn-up's today point is on day
   7 and the header says "day 7 of 15".
 - Given I hide My week and move the Work row to the top in Customize, when I
