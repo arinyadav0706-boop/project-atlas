@@ -89,21 +89,6 @@ export const WorkloadRepository = {
     });
   },
 
-  // Direct-member user ids across several teams, in one query (scope checks).
-  memberUserIdsByTeams(teamIds: string[]) {
-    return prisma.teamMembership.findMany({
-      where: { teamId: { in: teamIds } },
-      select: { userId: true },
-    });
-  },
-
-  userInOrg(userId: string, organizationId: string) {
-    return prisma.user.findFirst({
-      where: { id: userId, organizationId, deletedAt: null },
-      select: { id: true },
-    });
-  },
-
   // Active projects in which this person holds an explicit LEAD membership —
   // the project-lead scopes (BR-17). The count is the people a lead's view
   // lists by membership: active LEAD/MEMBER accounts (viewers can't be

@@ -84,6 +84,43 @@ describe("fan-out", () => {
     expect(issues.findProjectIdsByIds).toHaveBeenCalledTimes(1);
   });
 
+  it("records the comment on mention and comment rows only (ADR-0086)", async () => {
+    await NotificationService.commentPosted(actor, {
+      issueId: "i-1",
+      issueKey: "ENG-1",
+      commentId: "c-1",
+      preview: "hello",
+      mentionedIds: ["u2"],
+      participantIds: ["u3"],
+    });
+    await NotificationService.issueAssigned(actor, { issueId: "i-1", issueKey: "ENG-1", issueTitle: "x", assigneeId: "u4" });
+    expect(repo.createMany.mock.calls.map((c) => c[0][0])).toEqual([
+      expect.objectContaining({ type: "MENTIONED", commentId: "c-1" }),
+      expect.objectContaining({ type: "COMMENT_ADDED", commentId: "c-1" }),
+      expect.objectContaining({ type: "ASSIGNED", commentId: null }),
+    ]);
+  });
+
+  it("tells the skipped approvers a week was recalled (ADR-0086)", async () => {
+    await NotificationService.timesheetRecalled(actor, {
+      timesheetId: "t-1",
+      approverIds: ["u2", "actor-1"],
+      ownerName: "Ana",
+      periodLabel: "1 Dec – 7 Dec",
+    });
+    expect(repo.createMany.mock.calls[0]![0]).toEqual([
+      expect.objectContaining({
+        userId: "u2",
+        type: "TIMESHEET_RECALLED",
+        entityType: "TIMESHEET",
+        entityId: "t-1",
+        message: "Ana recalled their timesheet for 1 Dec – 7 Dec",
+        issueId: null,
+        commentId: null,
+      }),
+    ]);
+  });
+
   it("issueAssigned is a no-op when there's no assignee", async () => {
     await NotificationService.issueAssigned(actor, {
       issueId: "i-1",
@@ -159,6 +196,36 @@ describe("list", () => {
     expect(item!.link).toBeNull();
     expect(item!.issue).toBeNull();
     expect(item!.actor).toBeNull();
+  });
+
+  it("opens the comment a row names; a reply inside its root's thread (ADR-0086)", async () => {
+    const row = (id: string, comment: { id: string; parentCommentId: string | null; deletedAt: Date | null } | null) => ({
+      id,
+      type: "MENTIONED",
+      entityType: "ISSUE",
+      entityId: "i-1",
+      message: "You were mentioned on ENG-1: hi",
+      isRead: false,
+      createdAt: new Date(),
+      createdBy: null,
+      issue: { id: "i-1", key: "ENG-1", title: "Fix it", projectId: "p-1", deletedAt: null },
+      project: { id: "p-1", key: "ENG", name: "Engine" },
+      comment,
+    });
+    repo.listByUser.mockResolvedValue([
+      row("root", { id: "c-1", parentCommentId: null, deletedAt: null }),
+      row("reply", { id: "c-2", parentCommentId: "c-1", deletedAt: null }),
+      row("deleted", { id: "c-3", parentCommentId: null, deletedAt: new Date() }),
+      row("older", null),
+    ] as never);
+    repo.unreadCount.mockResolvedValue(0);
+    const links = (await NotificationService.list(actor, {})).items.map((i) => i.link);
+    expect(links).toEqual([
+      "/projects/p-1/issues/i-1/comments/c-1",
+      "/projects/p-1/issues/i-1/comments/c-1#comment-c-2",
+      "/projects/p-1/issues/i-1",
+      "/projects/p-1/issues/i-1",
+    ]);
   });
 
   it("passes the Inbox filter through", async () => {

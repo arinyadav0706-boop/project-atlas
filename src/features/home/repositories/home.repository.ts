@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
-import { statusCategoryOf } from "@/features/workflow/lib/status-history";
+import { completedWhere } from "@/features/issues/repositories/issue-filter.repository";
 
 // Prisma is imported ONLY in *.repository.ts. Home reads existing entities
 // (issues/projects) scoped to the caller; personalization tables have their own
@@ -23,9 +23,9 @@ const issueCardSelect = {
   project: { select: { name: true } },
 } as const;
 
-// A safety bound, not a page size: one person finishing more than this many
-// issues in 30 days is not a real workload, so below it the count is exact.
-const COMPLETED_CANDIDATE_CAP = 1000;
+// A safety bound on the sparkline's read, not on the count: one person
+// finishing more than this many issues in 30 days is not a real workload.
+const COMPLETED_SPARK_CAP = 1000;
 
 // "Blocked" (ADR-0046 §3): an open BLOCKS link from a live, unfinished issue.
 const BLOCKED = {
@@ -106,41 +106,22 @@ export const HomeRepository = {
     return { open: openCount, due, overdue, inProgress, inReview, blocked, projects: projects.length };
   },
 
-  // BR-10 "Completed": each of my issues' moves into DONE since `since`. Issue
-  // has no completed-at column, so the audit log is the record. Candidates are
-  // my DONE issues touched since then (a transition bumps updatedAt), which
-  // keeps the audit read to ids that can possibly match.
-  async completions(projectIds: string[], userId: string, since: Date) {
-    const candidates = await prisma.issue.findMany({
-      where: {
-        projectId: { in: projectIds },
-        assigneeId: userId,
-        deletedAt: null,
-        status: "DONE",
-        updatedAt: { gte: since },
-      },
-      select: { id: true },
-      take: COMPLETED_CANDIDATE_CAP,
-    });
-    if (candidates.length === 0) return [];
-    const rows = await prisma.auditLog.findMany({
-      where: {
-        entityType: "Issue",
-        action: "ISSUE_STATUS_CHANGED",
-        entityId: { in: candidates.map((c) => c.id) },
-        createdAt: { gte: since },
-        // Both row shapes; statusCategoryOf then rules out a status that is
-        // only NAMED "DONE" (projects rename their columns).
-        OR: [
-          { afterData: { path: ["category"], equals: "DONE" } },
-          { afterData: { path: ["status"], equals: "DONE" } },
-        ],
-      },
-      select: { entityId: true, afterData: true, createdAt: true },
-    });
-    return rows
-      .filter((r) => statusCategoryOf(r.afterData) === "DONE")
-      .map((r) => ({ issueId: r.entityId, at: r.createdAt }));
+  // BR-10 "Completed" (12_Metrics §11): my issues resolved on the window's
+  // UTC days, through the Issues filter's own predicate, so the card and the
+  // list it opens are one query (audit H-14).
+  async completed(projectIds: string[], userId: string, days: { from: string; to: string }, previous: { from: Date; to: Date }) {
+    const mine = { projectId: { in: projectIds }, assigneeId: userId, deletedAt: null };
+    const [count, before, rows] = await Promise.all([
+      prisma.issue.count({ where: { ...mine, AND: completedWhere({ completedFrom: days.from, completedTo: days.to }) } }),
+      prisma.issue.count({ where: { ...mine, resolvedAt: { gte: previous.from, lt: previous.to } } }),
+      // The sparkline's points only; the number above is the exact count.
+      prisma.issue.findMany({
+        where: { ...mine, AND: completedWhere({ completedFrom: days.from, completedTo: days.to }) },
+        select: { resolvedAt: true },
+        take: COMPLETED_SPARK_CAP,
+      }),
+    ]);
+    return { count, before, at: rows.flatMap((r) => (r.resolvedAt ? [r.resolvedAt] : [])) };
   },
 
   // BR-19: ACTIVE, dated sprints in my projects, with my issues in each split open/done.

@@ -314,6 +314,11 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               Due {filter.dueFrom ?? "…"} – {filter.dueTo ?? "…"}
             </Chip>
           )}
+          {(filter.completedFrom || filter.completedTo) && (
+            <Chip label="Completed dates" onRemove={() => setFilter({ completedFrom: undefined, completedTo: undefined })}>
+              Completed {filter.completedFrom ?? "…"} – {filter.completedTo ?? "…"}
+            </Chip>
+          )}
           {filter.parentId && (
             <Chip label="Parent" onRemove={() => setFilter({ parentId: undefined })}>
               Subtasks of one issue

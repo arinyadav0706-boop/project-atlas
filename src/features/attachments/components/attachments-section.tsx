@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { Download, FileText, ImageIcon, Trash2 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
@@ -11,15 +11,25 @@ import {
 } from "@/features/issues/components/detail/detail-ui";
 import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import {
+  isDeletePending,
+  onAttachmentRestored,
+  scheduleAttachmentDelete,
+} from "@/features/attachments/hooks/deferred-delete";
 import type {
   AttachmentDto,
   AttachmentListDto,
 } from "@/features/attachments/types/attachment.types";
 
+const AttachmentViewer = lazy(() =>
+  import("@/features/attachments/components/attachment-viewer").then((m) => ({ default: m.AttachmentViewer })),
+);
+
 // The Attachments panel on an issue (09_attachments.md). File picker + drag-drop
 // upload, a bounded list, and RBAC-gated download/delete. Bytes never touch a
-// public URL — download goes through the proxy route (ADR-0017). Bulk upload,
-// previews, and versioning are documented seams, not built here. Drawn as
+// public URL — download goes through the proxy route (ADR-0017). A tile opens
+// the viewer; images show a thumbnail; delete offers Undo (ADR-0089). Bulk
+// upload and versioning are documented seams, not built here. Drawn as
 // Stitch 11's tiles.
 
 const SHOWN = 4;
@@ -30,7 +40,12 @@ export function AttachmentsSection({
   issueId: string;
   initial: AttachmentListDto;
 }) {
-  const [items, setItems] = useState<AttachmentDto[]>(initial.items);
+  // A file deleted moments ago on another visit to this issue is still
+  // waiting for its Undo window; it stays hidden.
+  const [items, setItems] = useState<AttachmentDto[]>(() =>
+    initial.items.filter((a) => !isDeletePending(a.id)),
+  );
+  const [viewing, setViewing] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -78,19 +93,33 @@ export function AttachmentsSection({
     }
   }
 
-  async function remove(id: string) {
-    try {
-      const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Couldn't delete the file.");
-      setItems((prev) => prev.filter((a) => a.id !== id));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't delete the file.");
-    }
+  // Undo, or a delete the server refused, puts the file back where it was.
+  useEffect(
+    () =>
+      onAttachmentRestored(({ attachment }) => {
+        if (attachment.issueId !== issueId) return;
+        setItems((prev) =>
+          prev.some((a) => a.id === attachment.id)
+            ? prev
+            : [...prev, attachment].sort(
+                (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+              ),
+        );
+      }),
+    [issueId],
+  );
+
+  function remove(attachment: AttachmentDto) {
+    setItems((prev) => prev.filter((a) => a.id !== attachment.id));
+    if (viewing === attachment.id) setViewing(null);
+    scheduleAttachmentDelete(attachment);
   }
 
   // 04_issues BR-15: four tiles, the rest behind "View all".
   const shown = expanded ? items : items.slice(0, SHOWN);
   const drawer = useIssueSurface() === "drawer";
+  // By id, so an upload or an Undo while it is open keeps the same file shown.
+  const viewingIndex = viewing ? items.findIndex((a) => a.id === viewing) : -1;
 
   return (
     <section
@@ -167,10 +196,21 @@ export function AttachmentsSection({
               key={att.id}
               attachment={att}
               drawer={drawer}
-              onDelete={() => remove(att.id)}
+              onOpen={() => setViewing(att.id)}
+              onDelete={() => remove(att)}
             />
           ))}
         </ul>
+      )}
+      {viewingIndex >= 0 && (
+        <Suspense fallback={null}>
+          <AttachmentViewer
+            items={items}
+            index={viewingIndex}
+            onIndexChange={(i) => setViewing(items[i]?.id ?? null)}
+            onClose={() => setViewing(null)}
+          />
+        </Suspense>
       )}
     </section>
   );
@@ -179,15 +219,21 @@ export function AttachmentsSection({
 function AttachmentTile({
   attachment,
   drawer,
+  onOpen,
   onDelete,
 }: {
   attachment: AttachmentDto;
   /** Stitch 10's smaller tile: 12px in, a 32px grey box, a 12px name. */
   drawer: boolean;
+  onOpen: () => void;
   onDelete: () => void;
 }) {
   const image = attachment.mimeType.startsWith("image/");
   const Icon = image ? ImageIcon : FileText;
+  // The original, scaled by CSS: there is no thumbnail pipeline (ADR-0089), and
+  // the preview route sends it only once the bytes prove it's an image.
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const thumb = attachment.previewKind === "image" && attachment.previewUrl && !thumbFailed;
   return (
     <li
       className={cn(
@@ -195,34 +241,55 @@ function AttachmentTile({
         drawer ? "gap-2.5 p-3" : "gap-3 px-4 py-3",
       )}
     >
-      <div className={cn("flex min-w-0 items-center", drawer ? "gap-2.5" : "gap-3")}>
+      {/* The whole name area opens the viewer (I-12); Download and Delete
+          stay separate controls beside it. */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${attachment.fileName}`}
+        className={cn(
+          "-m-1 flex min-w-0 flex-1 items-center rounded-lg p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          drawer ? "gap-2.5" : "gap-3",
+        )}
+      >
         <span
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-lg text-muted-foreground",
+            "flex shrink-0 items-center justify-center overflow-hidden rounded-lg text-muted-foreground",
             drawer ? "size-8 bg-muted" : "size-9 bg-surface-sunken",
           )}
         >
-          {drawer ? (
+          {thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a private, RBAC-gated route; next/image would proxy and cache it.
+            <img
+              src={attachment.previewUrl ?? undefined}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={() => setThumbFailed(true)}
+              className="size-full object-cover"
+            />
+          ) : drawer ? (
             <MaterialSymbol name={image ? "image" : "description"} size={18} />
           ) : (
             <Icon className="size-[18px]" aria-hidden />
           )}
         </span>
-        <div className="min-w-0">
-          <p
+        {/* Spans, not <div>/<p>: a button may hold phrasing content only. */}
+        <span className="block min-w-0">
+          <span
             className={cn(
-              "truncate text-foreground",
+              "block truncate text-foreground",
               drawer ? "text-[12px] font-medium" : "text-[13px] font-semibold",
             )}
             title={attachment.fileName}
           >
             {attachment.fileName}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
+          </span>
+          <span className="block text-[11px] text-muted-foreground">
             {formatBytes(attachment.sizeBytes)} · {attachment.uploadedBy.name}
-          </p>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
       <div className="flex shrink-0 items-center">
         <a
           href={attachment.downloadUrl}

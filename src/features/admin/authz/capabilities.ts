@@ -30,6 +30,10 @@ export const AdminCapability = {
   // (ADR-0059 §6.4, ADR-0083 §2). Admins hold it; a MEMBER holds it only by a
   // grant (GRANTABLE_CAPABILITIES).
   VIEW_TIME_REPORTS: "VIEW_TIME_REPORTS",
+  // Not an admin-console capability either (ADR-0090): create projects while
+  // the organization restricts it, and review project requests. Admins hold
+  // it; a MEMBER only by a grant.
+  CREATE_PROJECTS: "CREATE_PROJECTS",
 } as const;
 
 export type AdminCapability = (typeof AdminCapability)[keyof typeof AdminCapability];
@@ -41,7 +45,10 @@ const ALL_CAPABILITIES: readonly AdminCapability[] = Object.values(AdminCapabili
  * capabilities stay with the ADMIN role and are never grantable; a value that
  * later leaves this list stops working at once, whatever the table holds.
  */
-export const GRANTABLE_CAPABILITIES = [AdminCapability.VIEW_TIME_REPORTS] as const;
+export const GRANTABLE_CAPABILITIES = [
+  AdminCapability.VIEW_TIME_REPORTS,
+  AdminCapability.CREATE_PROJECTS,
+] as const;
 export type GrantableCapability = (typeof GRANTABLE_CAPABILITIES)[number];
 
 export function isGrantableCapability(value: string): value is GrantableCapability {

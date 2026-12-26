@@ -33,6 +33,7 @@ tags:
   - name: dashboards
   - name: timesheets
   - name: workload
+  - name: developer
 
 paths:
   /users/me:
@@ -566,6 +567,45 @@ paths:
                   repositories: { type: integer }
         "422": { description: "Not connected, or no repository chosen" }
 
+  /developer/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver:
+    post:
+      tags: [developer]
+      summary: Send a delivery's payload again, as a new delivery (org ADMIN; 33_public_api BR-16, ADR-0087)
+      description: >
+        Writes a new delivery with the stored payload plus `redeliveryOf` and
+        attempts it once inline. It is signed at send time with a fresh
+        `X-Eagles-Timestamp` — an old signature is never replayed (BR-8). On an
+        active webhook a failure is retried like any delivery (BR-9); on a
+        disabled one it is a single attempt that leaves the webhook off and its
+        failure count unchanged. The original delivery is not modified. No
+        request body. Rate-limited to 10 per webhook per minute.
+      parameters:
+        - { name: webhookId, in: path, required: true, schema: { type: string } }
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: The new delivery, after its inline attempt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, description: "Sent as X-Eagles-Delivery and as the payload's deliveryId" }
+                  event: { type: string }
+                  status:
+                    type: string
+                    enum: [PENDING, SUCCEEDED, FAILED]
+                    description: SUCCEEDED delivered; PENDING failed and will be retried; FAILED will not be retried.
+                  attempts: { type: integer }
+                  nextAttemptAt: { type: string, format: date-time, nullable: true }
+                  responseCode: { type: integer, nullable: true }
+                  error: { type: string, nullable: true }
+                  createdAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Deleted webhook, unknown delivery, a delivery of another webhook, or another organization's" }
+        "429": { description: "Over 10 redeliveries for this webhook in the current minute; `Retry-After` says when to try again" }
+
   /home:
     get:
       tags: [home]
@@ -684,13 +724,125 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/CreateProjectInput" }
+      description: >-
+        Allowed for everyone while the organization's project creation policy is
+        EVERYONE; under RESTRICTED only for holders of CREATE_PROJECTS (admins and
+        granted members) — 03_projects BR-14, ADR-0090.
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
+        "403": { description: "Creation is restricted and the caller lacks CREATE_PROJECTS (BR-14). Message: Your organization limits who can create projects. Use Request a project to ask for one." }
         "409": { description: The key belongs to another project, or did before that project was deleted (BR-10) }
+
+  /project-requests:
+    get:
+      tags: [projects]
+      summary: Project requests — the caller's own, or (reviewers) the organization's
+      description: >-
+        `view=mine` (default) lists the caller's requests; `view=review` lists every
+        request in the caller's organization and needs CREATE_PROJECTS (03_projects
+        BR-17, BR-20). Newest first.
+      parameters:
+        - name: view
+          in: query
+          schema: { type: string, enum: [mine, review], default: mine }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ProjectRequestStatus" }
+        - $ref: "#/components/parameters/PageParam"
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequestPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [projects]
+      summary: Request a project (only while creation is restricted, by someone who can't create)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectRequestInput" }
+      responses:
+        "201":
+          description: Created; every reviewer is notified (PROJECT_REQUESTED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "409": { description: "Creation isn't restricted, the caller can create projects, the suggested key is taken, or the caller already has 5 pending requests (BR-15, BR-16)" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /project-requests/{requestId}/approve:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Approve — create the project with the requester as LEAD (CREATE_PROJECTS)
+      description: >-
+        The body is the (possibly corrected) create form. Same validation and key
+        rules as POST /projects; the request becomes APPROVED in the same
+        transaction, only if still PENDING (03_projects BR-19). The requester is
+        notified (PROJECT_REQUEST_APPROVED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectInput" }
+      responses:
+        "201":
+          description: The new project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The key is taken (request stays pending), the request was already decided, or the requester is deactivated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /project-requests/{requestId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Decline a pending request, optionally with a reason (CREATE_PROJECTS)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeclineProjectRequestInput" }
+      responses:
+        "200":
+          description: Declined; the requester is notified (PROJECT_REQUEST_DECLINED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The request was already decided }
+
+  /project-requests/{requestId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Cancel your own pending request
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "403": { description: A reviewer who didn't make the request }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The request was already decided }
 
   /projects/{projectId}:
     parameters:
@@ -835,6 +987,8 @@ paths:
         - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] } }
         - { in: query, name: dueFrom, schema: { type: string, format: date } }
         - { in: query, name: dueTo, schema: { type: string, format: date } }
+        - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day `resolvedAt` may fall on, UTC, inclusive (04_issues BR-18, ADR-0088). Implies Done." }
+        - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day `resolvedAt` may fall on, UTC, inclusive." }
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
@@ -1000,6 +1154,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Issue" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     delete:
       tags: [issues]
       summary: Soft-delete an issue
@@ -1697,7 +1854,9 @@ paths:
         schema: { type: string }
     delete:
       tags: [attachments]
-      summary: Delete an attachment (uploader, or a project LEAD). Soft-deletes the row; blob removal is best-effort (BR-6).
+      summary: >-
+        Delete an attachment (uploader, or a project LEAD). Soft-deletes the row; blob removal is best-effort (BR-6).
+        The UI's Undo holds this call until its toast closes (ADR-0089 §4); there is no restore endpoint.
       responses:
         "200": { description: Deleted }
         "403": { description: Caller is neither the uploader nor a project LEAD }
@@ -1716,11 +1875,54 @@ paths:
         A signed-URL redirect is a documented future scale seam.
       responses:
         "200":
-          description: The file bytes, with Content-Type and Content-Disposition set
+          description: >-
+            The file bytes. Always `Content-Disposition: attachment`, with the
+            stored (allow-listed) Content-Type, `X-Content-Type-Options: nosniff`
+            and `Content-Security-Policy: default-src 'none'; frame-ancestors
+            'none'; sandbox` (09_attachments BR-10).
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
-        "404": { description: Attachment not found, or its blob is no longer available }
+        "404": { description: Attachment not found, its issue is deleted, or its blob is no longer available }
+
+  /attachments/{attachmentId}/preview:
+    parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [attachments]
+      summary: >-
+        The file for the in-page viewer and image thumbnails (09_attachments
+        BR-8–BR-11, ADR-0089). Same RBAC as download (org scope, live issue,
+        live file; any project reader). Proxied through the StorageAdapter so
+        the headers are ours on every provider; no signed URL is issued.
+      description: >-
+        Served inline only when the stored type is image/png, image/jpeg,
+        image/gif, image/webp or application/pdf, the file extension belongs
+        to that type, and the bytes' magic number sniffs as that same type.
+        Inline responses carry the verified Content-Type,
+        `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`,
+        `Content-Security-Policy: default-src 'none'; img-src 'self';
+        style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self';
+        sandbox`, `X-Frame-Options: SAMEORIGIN` and `Cache-Control: private,
+        max-age=300`. Anything else, SVG/HTML/XML and spoofed types included,
+        is sent as `application/octet-stream` with `Content-Disposition:
+        attachment`, `frame-ancestors 'none'` and `Cache-Control: private,
+        no-store`. It is never rendered.
+      responses:
+        "200":
+          description: The file bytes, inline or as an attachment per the rule above
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/gif: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        "401": { description: Not signed in }
+        "404": { description: Attachment not found (or in another organization), its issue is deleted, or its blob is no longer available }
 
   /labels:
     get:
@@ -2665,6 +2867,10 @@ paths:
         Project scope is NOT a parameter. It is resolved server-side from the
         caller's project membership (org admins get their whole org);
         `projectIds` can only NARROW that set, never widen it (ADR-0040 §1).
+        One exception: an `assigneeId` the caller manages, or a `teamId` they
+        manage, also reads every active project that person or team works in
+        (22_saved_views BR-2a, ADR-0096 §3); the term still narrows the rows to
+        that work. Opening a report's work this way is audited.
       parameters:
         - { in: query, name: projectIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: status, schema: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] } }
@@ -2674,10 +2880,12 @@ paths:
         - { in: query, name: unassigned, schema: { type: boolean }, description: "Only `true` counts: nobody is assigned. Ignored when `assigneeId` is set." }
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
-        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
+        - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope; widens it only for a team the caller manages, to its members' active projects (BR-2a). Another org's team matches nothing." }
         - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request, so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
+        - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day the issue was resolved on (`resolvedAt`, UTC), inclusive (04_issues BR-18, ADR-0088). A resolution date implies Done, so no status is needed. Home's Completed card links here." }
+        - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day the issue was resolved on (`resolvedAt`, UTC), inclusive." }
         - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
         - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] } }
         - { in: query, name: blocked, schema: { type: boolean }, description: "Has at least one OPEN blocker (ADR-0046 §7) — the query behind \"what is my team waiting on\". Not \"has any blocker\": an issue blocked by finished work is not blocked." }
@@ -3465,8 +3673,9 @@ paths:
       description: >
         SUBMITTED and not locked → DRAFT. Clears the frozen expected figure,
         marks the round's pending approval slots SKIPPED (the week leaves
-        approvers' inboxes) and audits TIMESHEET_RECALLED. Submitting again
-        opens the next round.
+        approvers' inboxes), audits TIMESHEET_RECALLED and notifies those
+        slots' holders (notification TIMESHEET_RECALLED, ADR-0086). Submitting
+        again opens the next round.
       parameters: [{ $ref: "#/components/parameters/PeriodStartParam" }]
       requestBody:
         required: true
@@ -3596,7 +3805,9 @@ paths:
         manage (and descendants); `everyone` for VIEW_TIME_REPORTS holders.
         Approvers get nothing extra (BR-12). Out of scope is 404. Expected
         counts days up to and including today in the policy's time zone (12_Metrics
-        §10). Every grouping reconciles to `totals` (BR-4). Read-only.
+        §10). Every grouping reconciles to `totals` (BR-4). Read-only, except
+        that a `person` report of someone else writes one `MANAGEMENT_VIEW`
+        audit row per viewer, person and day (ADR-0096 §4).
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date }, description: "Inclusive; at most 366 days after `from` (422 beyond)" }
@@ -4232,6 +4443,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    ProjectRequestIdParam:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string }
 
   responses:
     Forbidden:
@@ -4535,7 +4751,13 @@ components:
       enum:
         [ASSIGNED, MENTIONED, STATUS_CHANGED, COMMENT_ADDED, UNBLOCKED, AUTOMATION,
          TIMESHEET_SUBMITTED, TIMESHEET_RETURNED, TIMESHEET_APPROVED, TIMESHEET_UNLOCKED,
-         WORKLOG_REMOVED]
+         WORKLOG_REMOVED, TIMESHEET_RECALLED,
+         PROJECT_REQUESTED, PROJECT_REQUEST_APPROVED, PROJECT_REQUEST_DECLINED]
+
+    ProjectCreationPolicy:
+      type: string
+      enum: [EVERYONE, RESTRICTED]
+      description: Who may create projects (13_admin BR-7, ADR-0090). EVERYONE is the default.
 
     Organization:
       type: object
@@ -4543,6 +4765,9 @@ components:
         id: { type: string }
         name: { type: string }
         domain: { type: string }
+        workingHoursPerDay: { type: number }
+        workingDaysPerWeek: { type: integer }
+        projectCreationPolicy: { $ref: "#/components/schemas/ProjectCreationPolicy" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -4566,7 +4791,7 @@ components:
 
     GrantableCapability:
       type: string
-      enum: [VIEW_TIME_REPORTS]
+      enum: [VIEW_TIME_REPORTS, CREATE_PROJECTS]
       description: The allow-list of capabilities an admin may grant to a MEMBER (ADR-0083 §1).
 
     ProfileDto:
@@ -4669,9 +4894,15 @@ components:
 
     UpdateOrganizationInput:
       type: object
+      required: [name]
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
         domain: { type: string }
+        workingHoursPerDay: { type: number, minimum: 1, maximum: 24 }
+        workingDaysPerWeek: { type: integer, minimum: 1, maximum: 7 }
+        projectCreationPolicy:
+          $ref: "#/components/schemas/ProjectCreationPolicy"
+          description: Omitted keeps the current value. Changing it is audited (ORG_SETTINGS_CHANGED).
 
     AuditLogEntry:
       type: object
@@ -4835,6 +5066,79 @@ components:
         key: { type: string, description: "Short uppercase code, e.g. ENG" }
         name: { type: string }
         description: { type: string }
+
+    ProjectRequestStatus:
+      type: string
+      enum: [PENDING, APPROVED, DECLINED, CANCELLED]
+
+    CreateProjectRequestInput:
+      type: object
+      required: [name, reason]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        key: { type: string, description: "Optional suggestion; empty or ^[A-Z][A-Z0-9]{1,9}$" }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    DeclineProjectRequestInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
+
+    ProjectRequest:
+      type: object
+      required: [id, name, key, reason, status, createdAt, requester, decidedBy, decidedAt, declineReason, project]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        key: { type: string, nullable: true }
+        reason: { type: string }
+        status: { $ref: "#/components/schemas/ProjectRequestStatus" }
+        createdAt: { type: string, format: date-time }
+        requester:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        decidedBy:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        declineReason: { type: string, nullable: true }
+        project:
+          type: object
+          nullable: true
+          description: The project an approval created, while it isn't deleted.
+          properties:
+            id: { type: string }
+            key: { type: string }
+            name: { type: string }
+
+    ProjectRequestPage:
+      type: object
+      required: [data, pagination, counts]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectRequest" }
+        pagination:
+          type: object
+          properties:
+            page: { type: integer }
+            pageSize: { type: integer }
+            total: { type: integer }
+        counts:
+          type: object
+          description: Requests per status in this view, whatever the status filter.
+          properties:
+            PENDING: { type: integer }
+            APPROVED: { type: integer }
+            DECLINED: { type: integer }
+            CANCELLED: { type: integer }
 
     UpdateProjectInput:
       type: object
@@ -5012,6 +5316,9 @@ components:
           nullable: true
           description: The Timeline bar's left edge (ADR-0047). Set through /issues/{id}/schedule.
         labelIds: { type: array, items: { type: string } }
+        canChangeReporter:
+          type: boolean
+          description: On the issue detail. The viewer may change the reporter (04_issues BR-16).
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -5621,6 +5928,15 @@ components:
         description: { type: string }
         priority: { $ref: "#/components/schemas/IssuePriority" }
         assigneeId: { type: string, nullable: true }
+        reporterId:
+          type: string
+          description: >
+            Change the reporter (04_issues BR-16). Project LEAD only (an org
+            admin acts as LEAD); a MEMBER who sends a different reporter gets
+            403, while re-sending the current one changes nothing. Must be an
+            active member of the project in the caller's organization, else
+            422. Not nullable: an issue always has a reporter. Recorded as
+            ISSUE_FIELDS_CHANGED.
         sprintId: { type: string, nullable: true }
         epicId: { type: string, nullable: true }
         parentId:
@@ -5757,6 +6073,19 @@ components:
         downloadUrl:
           type: string
           description: Path to the RBAC-gated download route (never a public URL)
+        previewKind:
+          type: string
+          enum: [image, pdf]
+          nullable: true
+          description: >-
+            Set when the stored type and the file extension agree on a raster
+            image or PDF (09_attachments BR-8/BR-9). Worked out from metadata
+            only: the preview route re-checks the bytes and refuses a
+            mismatch. Null means the viewer shows "No preview".
+        previewUrl:
+          type: string
+          nullable: true
+          description: Path to `GET /attachments/{id}/preview` when previewKind is set, else null
         canDelete:
           type: boolean
           description: Whether the viewer may delete this attachment (uploader or LEAD)
@@ -5799,7 +6128,13 @@ components:
         link:
           type: string
           nullable: true
-          description: Resolved target URL (e.g. the issue detail page); null if unresolvable.
+          description: >-
+            Resolved target URL; null if unresolvable. A MENTIONED or
+            COMMENT_ADDED row opens its comment's permalink (ADR-0086: a root
+            at /projects/{p}/issues/{i}/comments/{c}, a reply at its root's
+            thread with #comment-{reply}); older rows, a deleted comment and
+            other issue types open the issue; timesheet rows open
+            /timesheets?timesheet={id}.
         actor:
           description: Who caused it (`createdBy`); null for system rows or a removed user.
           nullable: true
@@ -6434,8 +6769,10 @@ components:
         inProgress: { type: integer }
         inReview: { type: integer }
         blocked: { type: integer, description: Open, with an open BLOCKS link pointing at it. }
-        completed: { type: integer, description: Entered a DONE-category status within the period's window (audit log). }
+        completed: { type: integer, description: "Resolved (`Issue.resolvedAt`) on one of the window's UTC days: currently Done, once, on its latest finish (12_Metrics §11, ADR-0088)." }
         completedBefore: { type: integer, description: The same count over the window before. }
+        completedFrom: { type: string, format: date, description: "First UTC day `completed` covers; the card links to the issue list with `completedFrom`/`completedTo` set to these." }
+        completedTo: { type: string, format: date, description: "Last UTC day `completed` covers (today)." }
         completedByDay:
           type: array
           description: Completions per day across the window, oldest first (the sparkline).

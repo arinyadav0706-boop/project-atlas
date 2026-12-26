@@ -151,6 +151,48 @@ describe("download", () => {
   });
 });
 
+describe("preview (BR-8–BR-10)", () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+
+  it("inlines a PNG whose bytes match, with the same read check as download", async () => {
+    projects.getMemberRole.mockResolvedValue("VIEWER");
+    repo.findById.mockResolvedValue(detailRow({ fileName: "shot.png", mimeType: "image/png" }) as never);
+    storage.getObject.mockResolvedValue(PNG);
+    const out = await AttachmentService.preview(actor, "att-1");
+    expect(out.mode).toEqual({ inline: true, kind: "image", contentType: "image/png" });
+  });
+
+  it("serves a spoofed image (SVG bytes) as an untyped attachment", async () => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    repo.findById.mockResolvedValue(detailRow({ fileName: "shot.png", mimeType: "image/png" }) as never);
+    storage.getObject.mockResolvedValue(Buffer.from("<svg onload=alert(1)>"));
+    const out = await AttachmentService.preview(actor, "att-1");
+    expect(out.mode).toEqual({ inline: false, contentType: "application/octet-stream" });
+  });
+
+  it("treats another org's file as absent (F-1)", async () => {
+    projects.getContext.mockResolvedValue({ ...ctx, organizationId: "org-2" });
+    repo.findById.mockResolvedValue(detailRow() as never);
+    await expect(AttachmentService.preview(actor, "att-1")).rejects.toBeInstanceOf(NotFoundError);
+    expect(storage.getObject).not.toHaveBeenCalled();
+  });
+
+  it("offers a preview URL only for an image or PDF the name agrees with", async () => {
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    repo.listByIssue.mockResolvedValue([
+      row({ id: "a", fileName: "spec.pdf", mimeType: "application/pdf" }),
+      row({ id: "b", fileName: "notes.txt", mimeType: "text/plain" }),
+      row({ id: "c", fileName: "evil.svg", mimeType: "image/png" }),
+    ] as never);
+    const { items } = await AttachmentService.list(actor, "issue-1");
+    expect(items.map((a) => [a.previewKind, a.previewUrl])).toEqual([
+      ["pdf", "/api/attachments/a/preview"],
+      [null, null],
+      [null, null],
+    ]);
+  });
+});
+
 describe("delete", () => {
   it("lets the uploader delete (row + best-effort blob)", async () => {
     projects.getMemberRole.mockResolvedValue("MEMBER");

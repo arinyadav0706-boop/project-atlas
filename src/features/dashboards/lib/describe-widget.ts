@@ -57,6 +57,9 @@ export function filterPhrases(filter: IssueFilter, currentUserId: string): strin
   else if (filter.dueFrom && filter.dueTo) out.push(`due ${day(filter.dueFrom)} to ${day(filter.dueTo)}`);
   else if (filter.dueFrom) out.push(`due from ${day(filter.dueFrom)}`);
   else if (filter.dueTo) out.push(`due by ${day(filter.dueTo)}`);
+  if (filter.completedFrom && filter.completedTo) out.push(`completed ${day(filter.completedFrom)} to ${day(filter.completedTo)}`);
+  else if (filter.completedFrom) out.push(`completed from ${day(filter.completedFrom)}`);
+  else if (filter.completedTo) out.push(`completed by ${day(filter.completedTo)}`);
   if (filter.status) out.push(`status = ${STATUS[filter.status]}`);
   else if (filter.openOnly) out.push("not Done");
   if (filter.priority) out.push(`priority = ${PRIORITY[filter.priority]}`);

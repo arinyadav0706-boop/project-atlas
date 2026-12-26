@@ -65,6 +65,7 @@ export function auditIdsOf(rows: (AuditRowInput & { actorId: string | null })[])
     for (const data of [before, after]) {
       add(sets.users, data.userId);
       add(sets.users, data.assigneeId);
+      add(sets.users, data.requesterId);
       add(sets.issues, data.issueId);
       add(sets.projects, data.projectId);
       add(sets.sprints, data.sprintId);
@@ -115,6 +116,11 @@ export const AuditLogService = {
 
   async recordMany(inputs: AuditLogInput[]) {
     if (inputs.length > 0) await AuditLogRepository.createMany(inputs.map(withIssue));
+  },
+
+  /** Has this actor already recorded this about this entity since `since`? (ADR-0096 §4) */
+  existsSince(q: Parameters<typeof AuditLogRepository.existsSince>[0]): Promise<boolean> {
+    return AuditLogRepository.existsSince(q);
   },
 
   // The read path (13_admin.md BR-2, VIEW_AUDIT_LOG). Org-scoped (F-1),

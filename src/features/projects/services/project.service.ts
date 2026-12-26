@@ -1,7 +1,15 @@
 import { TimesheetAdminService } from "@/features/timesheets/services/timesheet-admin.service";
 import { resolveEmailMatches } from "@/features/authentication/lib/email";
-import { ProjectRepository } from "@/features/projects/repositories/project.repository";
+import {
+  ProjectRepository,
+  RequestAlreadyDecided,
+} from "@/features/projects/repositories/project.repository";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { OrganizationService } from "@/features/admin/services/organization.service";
+import {
+  canCreateProjects,
+  CREATE_REFUSED_MESSAGE,
+} from "@/features/projects/lib/project-creation";
 import { AuditAction } from "@/features/admin/audit/audit-actions";
 import {
   ConflictError,
@@ -63,6 +71,45 @@ async function requireLead(projectId: string, actor: Actor) {
   const membership = await ProjectRepository.findMember(projectId, actor.userId);
   if (!canManageProject(elevate(actor, membership?.role ?? null))) {
     throw new ForbiddenError("Only a project LEAD can perform this action.");
+  }
+}
+
+// BR-1, BR-2, BR-10: key unique per org for good. The one create path: a direct
+// create and an approved request (BR-19) both come through here, so they share
+// the key rules, the messages and the workflow-seeding transaction.
+async function createProject(
+  actor: Actor,
+  input: CreateProjectInput,
+  fromRequest?: { requestId: string; requesterId: string },
+): Promise<ProjectRecord> {
+  const organizationId = actor.organizationId;
+  const existing = await ProjectRepository.findByKey(organizationId, input.key);
+  if (existing) {
+    throw new ConflictError(
+      existing.deletedAt
+        ? `${input.key} belonged to a project that was deleted. Choose another key.`
+        : `${input.key} is already used by another project.`,
+    );
+  }
+  try {
+    return await ProjectRepository.createWithLead({
+      organizationId,
+      key: input.key,
+      name: input.name,
+      description: input.description || null,
+      creatorId: actor.userId,
+      leadId: fromRequest?.requesterId,
+      requestId: fromRequest?.requestId,
+    });
+  } catch (error) {
+    if (error instanceof RequestAlreadyDecided) {
+      throw new ConflictError("Someone already answered this request.");
+    }
+    // Two people chose the same key at the same moment.
+    if ((error as { code?: string }).code === "P2002") {
+      throw new ConflictError(`${input.key} is already used by another project.`);
+    }
+    throw error;
   }
 }
 
@@ -133,33 +180,25 @@ export const ProjectService = {
     );
   },
 
-  // BR-1: creator becomes LEAD. BR-2, BR-10: key immutable, unique per org for good.
+  // BR-1: creator becomes LEAD. BR-14 (ADR-0090): the org's policy decides
+  // who may create at all.
   async create(actor: Actor, input: CreateProjectInput): Promise<ProjectDto> {
-    const organizationId = actor.organizationId;
-    const existing = await ProjectRepository.findByKey(organizationId, input.key);
-    if (existing) {
-      throw new ConflictError(
-        existing.deletedAt
-          ? `${input.key} belonged to a project that was deleted. Choose another key.`
-          : `${input.key} is already used by another project.`,
-      );
-    }
-    try {
-      const project = await ProjectRepository.createWithLead({
-        organizationId,
-        key: input.key,
-        name: input.name,
-        description: input.description || null,
-        creatorId: actor.userId,
-      });
-      return toDto(project, "LEAD");
-    } catch (error) {
-      // Two people chose the same key at the same moment.
-      if ((error as { code?: string }).code === "P2002") {
-        throw new ConflictError(`${input.key} is already used by another project.`);
-      }
-      throw error;
-    }
+    const policy = await OrganizationService.projectCreationPolicy(actor.organizationId);
+    if (!canCreateProjects(actor, policy)) throw new ForbiddenError(CREATE_REFUSED_MESSAGE);
+    return toDto(await createProject(actor, input), "LEAD");
+  },
+
+  // BR-19: an approved request. The caller (ProjectRequestService) has checked
+  // the reviewer and the request; the requester becomes LEAD and the request is
+  // marked APPROVED in the same transaction. The reviewer's view of the new
+  // project is their effective role, which is LEAD only for an admin.
+  async createForRequest(
+    actor: Actor,
+    input: CreateProjectInput,
+    request: { requestId: string; requesterId: string },
+  ): Promise<ProjectDto> {
+    const project = await createProject(actor, input, request);
+    return toDto(project, elevate(actor, null));
   },
 
   async get(actor: Actor, projectId: string): Promise<ProjectDto> {

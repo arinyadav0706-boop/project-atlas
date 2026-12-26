@@ -27,6 +27,18 @@ const row = (r: Partial<AuditRowInput> & Pick<AuditRowInput, "action" | "entityT
 const text = (s: ReturnType<typeof auditSummary>) => s.parts.map((p) => p.text).join(" ");
 
 describe("the audit sentence (Stitch 25d, ADR-0081 §2)", () => {
+  it("says whose work a manager opened, and where (ADR-0096 §4)", () => {
+    const view = (afterData: Record<string, unknown>, entityId = "u-priya") =>
+      text(auditSummary(row({ action: "MANAGEMENT_VIEW", entityType: "User", entityId, afterData }), names));
+    expect(view({ surface: "WORKLOAD" })).toBe("viewed Priya Sharma's workload");
+    expect(view({ surface: "TIME_REPORT" })).toBe("viewed Priya Sharma's time report");
+    expect(view({ surface: "ISSUES" })).toBe("viewed Priya Sharma's issues");
+    expect(view({ surface: "TIMESHEET", timesheetId: "ts-1", periodStart: "2026-12-21" })).toBe(
+      "viewed Priya Sharma's timesheet for the week of 21 Dec 2026",
+    );
+    expect(view({ surface: "SOMETHING_NEW" }, "u-gone")).toBe("viewed a removed user's work");
+  });
+
   it("changed status of PL-163 To do → In progress", () => {
     const s = auditSummary(
       row({
@@ -152,5 +164,54 @@ describe("the audit sentence (Stitch 25d, ADR-0081 §2)", () => {
     expect(entityNameOf(row({ action: "X", entityType: "Organization", entityId: "org" }), names)).toBe("Atlas Works");
     expect(entityNameOf(row({ action: "X", entityType: "User", entityId: "neha@gmail.com" }), names)).toBe("neha@gmail.com");
     expect(entityNameOf(row({ action: "X", entityType: "Timesheet", entityId: "ts" }), names)).toBeNull();
+  });
+});
+
+describe("who can create projects, in the audit log (ADR-0090)", () => {
+  it("names the policy change and the grant", () => {
+    const policy = auditSummary(
+      row({
+        action: "ORG_SETTINGS_CHANGED",
+        entityType: "Organization",
+        entityId: "org",
+        beforeData: { name: "A", projectCreationPolicy: "EVERYONE" },
+        afterData: { name: "A", projectCreationPolicy: "RESTRICTED" },
+      }),
+      names,
+    );
+    expect(text(policy)).toBe("changed the organization's who can create projects");
+    const granted = auditSummary(
+      row({ action: "CAPABILITY_GRANTED", entityType: "User", entityId: "u-neha", afterData: { capability: "CREATE_PROJECTS" } }),
+      names,
+    );
+    expect(text(granted)).toBe("let Neha Kapoor create projects");
+    const timeReports = auditSummary(
+      row({ action: "CAPABILITY_REVOKED", entityType: "User", entityId: "u-neha", afterData: { capability: "VIEW_TIME_REPORTS" } }),
+      names,
+    );
+    expect(text(timeReports)).toBe("removed Neha Kapoor's access to time reports");
+  });
+
+  it("tells a request's story with its name and key", () => {
+    const base = { entityType: "ProjectRequest", entityId: "r-1" } as const;
+    expect(text(auditSummary(row({ ...base, action: "PROJECT_REQUESTED", afterData: { name: "Mobile App" } }), names))).toBe(
+      "asked for the project Mobile App",
+    );
+    const approved = auditSummary(
+      row({
+        ...base,
+        action: "PROJECT_REQUEST_APPROVED",
+        afterData: { name: "Mobile App", key: "MOB", requesterId: "u-priya", projectId: "p-x" },
+      }),
+      names,
+    );
+    expect(text(approved)).toBe("approved Priya Sharma's request and created Mobile App MOB");
+    expect(approved.parts.at(-1)).toEqual({ text: "MOB", mono: true });
+    expect(
+      text(auditSummary(row({ ...base, action: "PROJECT_REQUEST_DECLINED", afterData: { name: "Mobile App", requesterId: "u-priya" } }), names)),
+    ).toBe("declined Priya Sharma's request for Mobile App");
+    expect(
+      text(auditSummary(row({ ...base, action: "PROJECT_REQUEST_CANCELLED", afterData: { name: "Mobile App" } }), names)),
+    ).toBe("cancelled their request for Mobile App");
   });
 });

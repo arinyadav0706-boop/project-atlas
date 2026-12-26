@@ -25,6 +25,8 @@ import {
   DayValue,
   EpicValue,
   Person,
+  Picker,
+  ReporterItems,
   canHaveEpic,
   useIssueWrites,
 } from "@/features/issues/components/detail/issue-fields";
@@ -384,8 +386,16 @@ function MetaColumn({
       className="flex flex-col gap-4 border-t border-border bg-[#FAFBFD] px-6 pb-10 pt-5 dark:bg-surface-sunken sm:min-w-0 sm:flex-1 sm:overflow-y-auto sm:border-t-0 sm:px-5"
     >
       <StackedDetailRows>
+        {/* Leads only (04_issues BR-16); the server checks again. */}
         <DetailRow label="Reporter">
-          <Person person={issue.reporter} empty="—" />
+          <Picker
+            label="Reporter"
+            enabled={canEdit && issue.canChangeReporter}
+            busy={locked}
+            value={<Person person={issue.reporter} empty="—" />}
+          >
+            <ReporterItems issue={issue} members={data.members} onPick={patch} />
+          </Picker>
         </DetailRow>
         <IssueClassification
           variant="rows"

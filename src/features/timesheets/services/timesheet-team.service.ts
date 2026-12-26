@@ -5,7 +5,7 @@ import { scopeIsEmpty, timeScope } from "@/features/timesheets/services/time-sco
 import { addDays, deadlineFor, fromIsoDate, toIsoDate, todayIn, type IsoDate } from "@/features/timesheets/lib/period";
 import { expectedFigures, planDays } from "@/features/timesheets/lib/rules";
 import { isOverdue, teamSummary } from "@/features/timesheets/lib/team-week";
-import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import type { TimesheetTeamPersonDto, TimesheetTeamWeekDto } from "@/features/timesheets/types/timesheet.types";
@@ -47,7 +47,7 @@ export const TimesheetTeamService = {
     const today = todayIn(policy.timezone);
     const deadline = deadlineFor(period.end, policy);
     const deadlinePassed = Date.now() > deadline.getTime();
-    const teams = await TeamService.timeScopeTeams(actor, scope.orgWide);
+    const teams = await PeopleVisibility.teamsInScope(actor, scope.orgWide);
 
     // BR-15: a team includes its descendants; "none" is for org-wide viewers.
     let userIds: string[] | null = scope.orgWide ? null : [...scope.managed];
@@ -57,7 +57,7 @@ export const TimesheetTeamService = {
       noTeam = true;
     } else if (query.teamId) {
       if (!teams.some((t) => t.id === query.teamId)) throw new NotFoundError("Team not found.");
-      const members = (await TeamService.memberIdsOfTeamTree(actor, query.teamId)) ?? new Set<string>();
+      const members = (await PeopleVisibility.memberIdsOfTeamTree(actor, query.teamId)) ?? new Set<string>();
       userIds = userIds ? userIds.filter((id) => members.has(id)) : [...members];
     }
 

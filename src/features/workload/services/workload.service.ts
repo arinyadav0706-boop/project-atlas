@@ -1,7 +1,7 @@
 import type { Actor } from "@/shared/types/actor";
 import { NotFoundError } from "@/shared/lib/errors";
-import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
-import { TeamService } from "@/features/teams/services/team.service";
+import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { WorkloadRepository } from "@/features/workload/repositories/workload.repository";
 import {
   DEFAULT_WORKING_WEEK,
@@ -103,10 +103,11 @@ function only(ids: Set<string>): string | null {
 
 // The team ids the caller may inspect. `null` means "every team in the org"
 // (an admin holding MANAGE_TEAMS); an array means exactly those teams; an empty
-// array means no scope at all (BR-8).
+// array means no scope at all (BR-8). The people-visibility rule decides
+// (ADR-0096); Workload only names its org-wide capability.
 async function resolveScope(actor: Actor): Promise<string[] | null> {
-  if (hasCapability(actor, AdminCapability.MANAGE_TEAMS)) return null;
-  return TeamService.getManagedTeamIds(actor);
+  const scope = await PeopleVisibility.scope(actor, OrgWide.WORK);
+  return scope.orgWide ? null : [...scope.teamIds];
 }
 
 // The projects the caller leads, each a scope of its own (BR-17). Explicit
@@ -637,6 +638,10 @@ export const WorkloadService = {
     selection: WorkloadUserQuery = {},
   ): Promise<WorkloadIssueDto[]> {
     await this.assertCanSeeUser(actor, userId, selection.projectId);
+    // A management read is on the trail (ADR-0096 §4). A lead's project view
+    // is not one: it is granted by the project, whose issues every employee
+    // may already read (03_projects BR-7), not by the people rule.
+    if (!selection.projectId) await ManagementViewAudit.record(actor, userId, "WORKLOAD");
 
     // Rank first, cut second. Remaining effort needs logged time, which the
     // issue query can't sort by, so taking 50 there by priority could leave out
@@ -730,7 +735,8 @@ export const WorkloadService = {
   // in their scope. Admins with MANAGE_TEAMS may see anyone in their own org —
   // still org-checked, so a cross-tenant id 404s rather than returning empty.
   // With a project (BR-17), the caller must lead it and the person must be in
-  // it; the issues returned are then that project's only.
+  // it; the issues returned are then that project's only. That path is a
+  // project scope beside the people rule (ADR-0096 matrix), not part of it.
   async assertCanSeeUser(actor: Actor, userId: string, projectId?: string): Promise<void> {
     if (projectId) {
       const led = await ledProjectsFor(actor);
@@ -745,17 +751,7 @@ export const WorkloadService = {
       return;
     }
 
-    if (userId === actor.userId) return;
-
-    const inOrg = await WorkloadRepository.userInOrg(userId, actor.organizationId);
-    if (!inOrg) throw new NotFoundError("Person not found.");
-
-    const scope = await resolveScope(actor);
-    if (scope === null) return; // org-wide admin scope
-    if (scope.length === 0) throw new NotFoundError("Person not found.");
-
-    const members = await WorkloadRepository.memberUserIdsByTeams(scope);
-    if (!members.some((m) => m.userId === userId)) {
+    if (!(await PeopleVisibility.canViewUserWork(actor, userId, OrgWide.WORK))) {
       throw new NotFoundError("Person not found.");
     }
   },

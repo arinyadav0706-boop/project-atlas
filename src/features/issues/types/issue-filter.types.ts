@@ -78,6 +78,13 @@ export interface IssueFilter {
   /** Exact days (`YYYY-MM-DD`), both included. Ignored when `due` is set. */
   dueFrom?: string;
   dueTo?: string;
+  /**
+   * Resolved on these UTC days (`YYYY-MM-DD`), both included (04_issues
+   * BR-17). A resolution date implies Done, so no status is needed with it.
+   * Home's Completed card links here with the days it counted.
+   */
+  completedFrom?: string;
+  completedTo?: string;
   type?: IssueTypeDto;
   /**
    * Whether subtasks take part in this query (ADR-0045 §6) — Jira's

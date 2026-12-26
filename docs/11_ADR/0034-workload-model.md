@@ -186,5 +186,8 @@ No schema change.
 - A lead sees a smaller number than that person's manager does — by design,
   and stated on screen.
 - The Issues list has one `sprintId` and no multi-assignee key, so a few links
-  can only approximate the page's scope; those cases are labelled (21_workload
-  BR-18) and logged (backlog WL-10, WL-11).
+  under the Active sprints filter can only approximate the page's scope; those
+  cases are labelled (21_workload BR-18) and logged (backlog WL-11). The
+  manager-reach gap on "View unestimated" (WL-10) was closed by ADR-0096 §3.
+- Team-path access goes through the one people-visibility rule (ADR-0096);
+  the lead path is a project scope beside it, recorded in ADR-0096's matrix.

@@ -35,6 +35,7 @@ import {
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
 import { lastLoginLabel } from "@/features/user-management/lib/last-login";
 import { InviteUserDialog } from "./invite-user-dialog";
+import type { GrantableCapability } from "@/features/admin/authz/capabilities";
 import type {
   ManagedUserDto,
   ManagedUserPageDto,
@@ -44,8 +45,40 @@ import type {
 
 type Filters = { q: string; role: string; status: string; capability: string };
 
-// The one grant there is (ADR-0083); the Role filter offers it as a third role.
-const TIME_REPORTS = "VIEW_TIME_REPORTS";
+// The grants there are (ADR-0083, ADR-0090); the Role filter offers each as a
+// role of its own.
+const GRANTS: {
+  capability: GrantableCapability;
+  filter: string;
+  chip: string;
+  chipIcon: MaterialSymbolName;
+  chipTone: string;
+  menu: string;
+  hint: string;
+}[] = [
+  {
+    capability: "VIEW_TIME_REPORTS",
+    filter: "Time reports",
+    chip: "Time reports",
+    chipIcon: "visibility",
+    chipTone:
+      "bg-[#E6F5F4] text-[#12766F] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]",
+    menu: "Can view time reports",
+    hint: "See everyone's timesheets, read-only",
+  },
+  {
+    capability: "CREATE_PROJECTS",
+    filter: "Creates projects",
+    chip: "Creates projects",
+    chipIcon: "layers",
+    // #1C6EC9 on #EAF3FD passes (the admin blue, UI-73 a).
+    chipTone: "bg-[#EAF3FD] text-[#1C6EC9] dark:bg-accent-tint dark:text-primary-ink",
+    menu: "Can create projects",
+    hint: "Create projects and review requests when creation is limited",
+  },
+];
+const isGrant = (value: string): value is GrantableCapability =>
+  GRANTS.some((g) => g.capability === value);
 
 type TileId = "all" | "active" | "deactivated" | "admins";
 
@@ -132,10 +165,10 @@ export function UsersView({
     router.push(qs ? `/admin/users?${qs}` : "/admin/users");
   }
 
-  async function setGrant(userId: string, on: boolean) {
+  async function setGrant(userId: string, capability: GrantableCapability, on: boolean) {
     setPending(userId);
     try {
-      await apiRequest(`/api/admin/users/${userId}/capabilities/${TIME_REPORTS}`, {
+      await apiRequest(`/api/admin/users/${userId}/capabilities/${capability}`, {
         method: on ? "PUT" : "DELETE",
       });
       router.refresh();
@@ -232,14 +265,14 @@ export function UsersView({
           </form>
           <FilterPill
             label="Role"
-            value={filters.capability ? TIME_REPORTS : filters.role}
+            value={filters.capability || filters.role}
             options={[
               { value: "ADMIN", label: "Admin" },
               { value: "MEMBER", label: "Member" },
-              { value: TIME_REPORTS, label: "Time reports" },
+              ...GRANTS.map((g) => ({ value: g.capability, label: g.filter })),
             ]}
             onChange={(v) =>
-              v === TIME_REPORTS
+              isGrant(v)
                 ? setParams({ role: undefined, capability: v, page: undefined })
                 : setParams({ role: v, capability: undefined, page: undefined })
             }
@@ -299,7 +332,7 @@ export function UsersView({
                   onActive={(isActive) =>
                     isActive ? void mutate(user.id, { isActive }) : setConfirming({ user, change: { isActive: false } })
                   }
-                  onGrant={(on) => setGrant(user.id, on)}
+                  onGrant={(capability, on) => setGrant(user.id, capability, on)}
                 />
               ))
             )}
@@ -380,9 +413,9 @@ function UserRow({
   lastLogin: string;
   onRole: (role: OrgRoleDto) => void;
   onActive: (isActive: boolean) => void;
-  onGrant: (on: boolean) => void;
+  onGrant: (capability: GrantableCapability, on: boolean) => void;
 }) {
-  const timeReports = user.grantedCapabilities.includes(TIME_REPORTS);
+  const held = GRANTS.filter((g) => user.grantedCapabilities.includes(g.capability));
   return (
     <tr
       onAnimationEnd={onShaken}
@@ -441,12 +474,18 @@ function UserRow({
             <span className="shrink-0 whitespace-nowrap text-[13px] text-[#2E3440] dark:text-foreground-soft">
               Member
             </span>
-            {timeReports && (
-              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#E6F5F4] px-2 py-0.5 text-xs font-semibold text-[#12766F] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
-                <MaterialSymbol name="visibility" size={13} />
-                Time reports
+            {held.map((g) => (
+              <span
+                key={g.capability}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold",
+                  g.chipTone,
+                )}
+              >
+                <MaterialSymbol name={g.chipIcon} size={13} />
+                {g.chip}
               </span>
-            )}
+            ))}
           </div>
         )}
       </td>
@@ -495,24 +534,30 @@ function UserRow({
                 />
                 {user.orgRole === "ADMIN" ? "Make member" : "Make admin"}
               </DropdownMenuItem>
-              {/* Admins already see everyone's time, and a deactivated person
+              {/* Admins already hold every grant, and a deactivated person
                   can't be granted (14 BR-11); revoking stays possible. */}
-              {user.orgRole === "MEMBER" && (user.isActive || timeReports) && (
-                <DropdownMenuCheckboxItem
-                  checked={timeReports}
-                  onCheckedChange={(on) => onGrant(on === true)}
-                  className="items-start gap-2.5 py-2 [&>span:first-child]:mt-0.5"
-                >
-                  <span>
-                    <span className="block text-[13px] font-medium leading-[1.3] text-[#0B0D12] dark:text-foreground">
-                      Can view time reports
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-[1.35] text-[#5F6672] dark:text-muted-foreground">
-                      See everyone&apos;s timesheets, read-only
-                    </span>
-                  </span>
-                </DropdownMenuCheckboxItem>
-              )}
+              {user.orgRole === "MEMBER" &&
+                GRANTS.map((g) => {
+                  const on = held.includes(g);
+                  if (!user.isActive && !on) return null;
+                  return (
+                    <DropdownMenuCheckboxItem
+                      key={g.capability}
+                      checked={on}
+                      onCheckedChange={(next) => onGrant(g.capability, next === true)}
+                      className="items-start gap-2.5 py-2 [&>span:first-child]:mt-0.5"
+                    >
+                      <span>
+                        <span className="block text-[13px] font-medium leading-[1.3] text-[#0B0D12] dark:text-foreground">
+                          {g.menu}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-[1.35] text-[#5F6672] dark:text-muted-foreground">
+                          {g.hint}
+                        </span>
+                      </span>
+                    </DropdownMenuCheckboxItem>
+                  );
+                })}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => onActive(!user.isActive)}
