@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
 import { cn } from "@/shared/lib/utils";
 import { MAX_ISSUE_SEARCH_LENGTH, type IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { QuickDueFilters, hasQuickDue } from "@/features/issues/components/quick-due-filters";
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { ISSUE_TYPES, TYPE_META, TypeIcon } from "@/features/issues/components/issue-list-parts";
 import type { SavedViewSortDto } from "@/features/saved-views/types/saved-view.types";
@@ -126,15 +127,15 @@ const PRIORITY_TEXT = {
   LOWEST: "Lowest",
 } as const;
 
-const DUE_TEXT = { OVERDUE: "Overdue", THIS_WEEK: "Due this week", NONE: "No due date" } as const;
+const DUE_TEXT = { TODAY: "Due today", OVERDUE: "Overdue", THIS_WEEK: "Due this week", NONE: "No due date" } as const;
 
 function dayText(value: string): string {
   return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-function rangeText(from?: string, to?: string): string {
-  if (from && to) return `Due ${dayText(from)} to ${dayText(to)}`;
-  return from ? `Due from ${dayText(from)}` : `Due until ${dayText(to!)}`;
+function rangeText(from?: string, to?: string, word = "Due"): string {
+  if (from && to) return from === to ? `${word} ${dayText(from)}` : `${word} ${dayText(from)} to ${dayText(to)}`;
+  return from ? `${word} from ${dayText(from)}` : `${word} until ${dayText(to!)}`;
 }
 
 /** One removable chip per filter in force, outside the three pills. */
@@ -186,6 +187,9 @@ export function filterChips(
   if (filter.due) chips.push({ id: "due", label: DUE_TEXT[filter.due], clear: (f) => without(f, "due", "dueFrom", "dueTo") });
   else if (filter.dueFrom || filter.dueTo) {
     chips.push({ id: "due", label: rangeText(filter.dueFrom, filter.dueTo), clear: (f) => without(f, "dueFrom", "dueTo") });
+  }
+  if (filter.startFrom || filter.startTo) {
+    chips.push({ id: "start", label: rangeText(filter.startFrom, filter.startTo, "Starts"), clear: (f) => without(f, "startFrom", "startTo") });
   }
   if (filter.blocked !== undefined) chips.push({ id: "blocked", label: filter.blocked ? "Blocked" : "Not blocked", clear: (f) => without(f, "blocked") });
   if (filter.hasEstimate !== undefined) {
@@ -305,7 +309,11 @@ export function WorkspaceFilterRow({
   className?: string;
 }) {
   const style = LOOKS[look];
-  const chips = filterChips(filter, people, currentUserId, names).filter((c) => c.id !== "assignee");
+  const quickDue = look === "pill";
+  // A quick window that is on shows as pressed; a chip for it too would say it twice.
+  const chips = filterChips(filter, people, currentUserId, names).filter(
+    (c) => c.id !== "assignee" && !(quickDue && c.id === "due" && hasQuickDue(filter)),
+  );
   const assigned = Boolean(filter.assigneeId || filter.unassigned);
   // Stitch 15 puts the chips after "+ More filters"; 13 and 14 before Assignee.
   const chipsLast = look === "calendar";
@@ -367,6 +375,8 @@ export function WorkspaceFilterRow({
       {chipsLast && chipList}
 
       {after}
+
+      {quickDue && <QuickDueFilters filter={filter} onChange={onChange} pill={PILL} on={CHIP} />}
 
       {look !== "calendar" && <div className="flex-1" />}
 

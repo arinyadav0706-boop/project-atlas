@@ -78,6 +78,13 @@ export interface IssueFilter {
   /** Exact days (`YYYY-MM-DD`), both included. Ignored when `due` is set. */
   dueFrom?: string;
   dueTo?: string;
+  /**
+   * Exact start days (`YYYY-MM-DD`), both included — the same convention as
+   * `dueFrom`/`dueTo`, so "started today" is one question (04_issues BR-17).
+   * An issue with no start date never matches a start range.
+   */
+  startFrom?: string;
+  startTo?: string;
   type?: IssueTypeDto;
   /**
    * Whether subtasks take part in this query (ADR-0045 §6) — Jira's
@@ -122,8 +129,8 @@ export interface IssueFilter {
   customFields?: CustomFieldPredicate[];
 }
 
-/** Defined once, in 12_Metrics: Overdue, Due this week. NONE is "no due date". */
-export const DUE_WINDOWS = ["OVERDUE", "THIS_WEEK", "NONE"] as const;
+/** Defined once, in 12_Metrics: Due today, Overdue, Due this week. NONE is "no due date". */
+export const DUE_WINDOWS = ["TODAY", "OVERDUE", "THIS_WEEK", "NONE"] as const;
 export type DueWindow = (typeof DUE_WINDOWS)[number];
 
 // Longest reasonable free-text query. Bounded so a filter can never become an

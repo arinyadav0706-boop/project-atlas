@@ -125,7 +125,8 @@ export function StatusItems({
   issue,
   onPick,
 }: {
-  issue: IssueDetailDto;
+  /** Structural, so the Issues list's inline edit (BR-18) offers the same menu. */
+  issue: Pick<IssueDetailDto, "allowedStatuses" | "workflowStatus">;
   onPick: (to: WorkflowStatusDto) => void;
 }) {
   return (
@@ -150,7 +151,7 @@ export function AssigneeItems({
   members,
   onPick,
 }: {
-  issue: IssueDetailDto;
+  issue: Pick<IssueDetailDto, "assignee">;
   members: DetailMember[];
   onPick: (body: { assigneeId: string | null }) => void;
 }) {
@@ -187,7 +188,7 @@ export function PriorityItems({
   issue,
   onPick,
 }: {
-  issue: IssueDetailDto;
+  issue: Pick<IssueDetailDto, "priority">;
   onPick: (body: { priority: IssuePriorityDto }) => void;
 }) {
   return (

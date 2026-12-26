@@ -27,6 +27,8 @@ import {
   type IssueListLook,
 } from "./issue-list-parts";
 import { MAX_ISSUE_SEARCH_LENGTH, type IssueFilter } from "@/features/issues/types/issue-filter.types";
+import { addDays, localToday, startOfWeek, toDayString } from "@/shared/lib/day";
+import { QuickDueFilters, hasQuickDue } from "./quick-due-filters";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
 // Stitch 06's filter row. The four common facets are always-visible pills;
@@ -57,7 +59,7 @@ export interface FilterOptions {
   sprints: { id: string; name: string; status: string }[];
 }
 
-const DUE_LABEL = { OVERDUE: "Overdue", THIS_WEEK: "Due this week", NONE: "No due date" } as const;
+const DUE_LABEL = { TODAY: "Due today", OVERDUE: "Overdue", THIS_WEEK: "Due this week", NONE: "No due date" } as const;
 
 const MENU_LIST = "max-h-72 overflow-y-auto";
 
@@ -304,7 +306,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               {filter.blocked ? "Blocked" : "Not blocked"}
             </Chip>
           )}
-          {filter.due && (
+          {filter.due && !(look === "issues" && hasQuickDue(filter)) && (
             <Chip label="Due" onRemove={() => setFilter({ due: undefined })}>
               {DUE_LABEL[filter.due]}
             </Chip>
@@ -312,6 +314,13 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
           {(filter.dueFrom || filter.dueTo) && !filter.due && (
             <Chip label="Due dates" onRemove={() => setFilter({ dueFrom: undefined, dueTo: undefined })}>
               Due {filter.dueFrom ?? "…"} – {filter.dueTo ?? "…"}
+            </Chip>
+          )}
+          {(filter.startFrom || filter.startTo) && (
+            <Chip label="Start dates" onRemove={() => setFilter({ startFrom: undefined, startTo: undefined })}>
+              {filter.startFrom && filter.startFrom === filter.startTo
+                ? `Starts ${filter.startFrom}`
+                : `Starts ${filter.startFrom ?? "…"} – ${filter.startTo ?? "…"}`}
             </Chip>
           )}
           {filter.parentId && (
@@ -434,12 +443,43 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>Start date</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {/* 04_issues BR-17: "started today" as exact days, as dueFrom/dueTo. */}
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      const today = toDayString(localToday());
+                      setFilter({ startFrom: today, startTo: today });
+                    }}
+                  >
+                    Starts today
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      const monday = startOfWeek(localToday());
+                      setFilter({ startFrom: toDayString(monday), startTo: toDayString(addDays(monday, 6)) });
+                    }}
+                  >
+                    Starts this week
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setFilter({ type: undefined, subtask: "exclude" })}>
                 Hide subtasks
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {look === "issues" && (
+            <QuickDueFilters
+              filter={filter}
+              onChange={(next) => onChange({ ...query, filter: next })}
+              pill={PILL}
+              on={cn(CHIP, "pr-3")}
+            />
+          )}
 
           {narrowed && (
             <button

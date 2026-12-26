@@ -11,7 +11,7 @@ import type { BreakdownByDto, WidgetTypeDto } from "@/features/dashboards/types/
 const TYPE = { EPIC: "Epic", STORY: "Story", TASK: "Task", BUG: "Bug", SUBTASK: "Subtask" } as const;
 const STATUS = { TODO: "To do", IN_PROGRESS: "In progress", IN_REVIEW: "In review", DONE: "Done" } as const;
 const PRIORITY = { HIGHEST: "Highest", HIGH: "High", MEDIUM: "Medium", LOW: "Low", LOWEST: "Lowest" } as const;
-const DUE = { OVERDUE: "overdue", THIS_WEEK: "due this week", NONE: "no due date" } as const;
+const DUE = { TODAY: "due today", OVERDUE: "overdue", THIS_WEEK: "due this week", NONE: "no due date" } as const;
 const BY = { STATUS: "by status", PRIORITY: "by priority", TYPE: "by type", ASSIGNEE: "by assignee" } as const;
 
 /** How a list card is ordered, as its footer says it. */
@@ -57,6 +57,10 @@ export function filterPhrases(filter: IssueFilter, currentUserId: string): strin
   else if (filter.dueFrom && filter.dueTo) out.push(`due ${day(filter.dueFrom)} to ${day(filter.dueTo)}`);
   else if (filter.dueFrom) out.push(`due from ${day(filter.dueFrom)}`);
   else if (filter.dueTo) out.push(`due by ${day(filter.dueTo)}`);
+  if (filter.startFrom && filter.startTo) {
+    out.push(filter.startFrom === filter.startTo ? `starts ${day(filter.startFrom)}` : `starts ${day(filter.startFrom)} to ${day(filter.startTo)}`);
+  } else if (filter.startFrom) out.push(`starts from ${day(filter.startFrom)}`);
+  else if (filter.startTo) out.push(`starts by ${day(filter.startTo)}`);
   if (filter.status) out.push(`status = ${STATUS[filter.status]}`);
   else if (filter.openOnly) out.push("not Done");
   if (filter.priority) out.push(`priority = ${PRIORITY[filter.priority]}`);

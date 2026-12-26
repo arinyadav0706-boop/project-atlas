@@ -10,8 +10,11 @@ import {
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 // One card shape + mapper for every list surface (ADR-0018/0026).
 import { toIssueCardDto } from "@/features/issues/services/issue-card.mapper";
+import { rollUp } from "@/features/issues/lib/subtask-rollup";
+import { WorkLogRepository } from "@/features/time-tracking/repositories/work-log.repository";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { rankBetween } from "@/shared/lib/rank";
+import { startOfDay } from "@/shared/lib/day";
 import { RecentItemService } from "@/features/home/services/recent-item.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import {
@@ -29,6 +32,8 @@ import {
   type IssueDetailDto,
   type IssueNeighboursDto,
   type IssueGroupsDto,
+  type IssueKeyedGroupsDto,
+  type IssuePriorityDto,
   type IssueListPageDto,
   type IssueParentDto,
   type IssueStatusCounts,
@@ -36,7 +41,6 @@ import {
   type IssueTypeDto,
   type SubtaskDto,
   type SubtaskListDto,
-  type SubtaskProgressDto,
 } from "@/features/issues/types/issue.types";
 import type {
   CreateIssueInput,
@@ -56,6 +60,7 @@ import { ComponentRepository } from "@/features/components/repositories/componen
 import { SprintRepository } from "@/features/sprints/repositories/sprint.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
+import type { IssueGrouping } from "@/features/issues/lib/issue-list-url";
 import { DependencyService } from "@/features/dependencies/services/dependency.service";
 import { AutomationService } from "@/features/automations/services/automation.service";
 import { RecurrenceService } from "@/features/recurrence/services/recurrence.service";
@@ -111,6 +116,12 @@ function pageSizeOf(take: number | undefined): number {
   if (take === undefined || !Number.isFinite(take) || take < 1) return DEFAULT_PAGE_SIZE;
   return Math.min(Math.floor(take), MAX_PAGE_SIZE);
 }
+
+/** Most urgent first, as the Priority sort reads (04_issues BR-16). */
+const PRIORITY_ORDER: readonly IssuePriorityDto[] = ["HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST"];
+
+/** Assignee or priority groups read on one page; the rest are only counted. */
+export const MAX_KEYED_GROUPS = 30;
 
 /** Category totals (the status chips) and per-status totals (the groups). */
 function tally(
@@ -200,27 +211,12 @@ const canParentSubtask = (type: IssueTypeDto): boolean =>
   (SUBTASK_PARENT_TYPES as readonly string[]).includes(type);
 
 /**
- * Roll up a parent + its subtasks (BR-11).
- *
- * Counts and minutes only. Story points are absent by design, not by omission:
- * a subtask cannot carry them (BR-6), because a 5-point story split into a 3
- * and a 2 would make velocity read 10.
+ * Σ logged on a parent and its subtasks (BR-11), or null with no subtasks —
+ * then the roll-up would only repeat the Time card, so no read is spent on it.
  */
-function rollUp(
-  parentEstimate: number | null,
-  subtasks: { status: IssueStatusDto; estimateMinutes: number | null }[],
-): SubtaskProgressDto {
-  const estimates = [parentEstimate, ...subtasks.map((s) => s.estimateMinutes)].filter(
-    (m): m is number => m !== null,
-  );
-  return {
-    total: subtasks.length,
-    done: subtasks.filter((s) => s.status === "DONE").length,
-    // Null rather than 0 when nothing is estimated — "0 minutes of work left"
-    // and "nobody has estimated this" are different claims, and showing the
-    // first when you mean the second is how a plan quietly lies.
-    estimateMinutes: estimates.length ? estimates.reduce((a, b) => a + b, 0) : null,
-  };
+async function treeLoggedMinutes(parentId: string, subtasks: { id: string }[]): Promise<number | null> {
+  if (subtasks.length === 0) return null;
+  return WorkLogRepository.sumMinutesByIssues([parentId, ...subtasks.map((s) => s.id)]);
 }
 
 /**
@@ -264,7 +260,7 @@ async function toDetailDto(
     parentId: row.parentId,
     parent,
     subtasks,
-    subtaskProgress: rollUp(row.estimateMinutes, subtasks),
+    subtaskProgress: rollUp(row.estimateMinutes, subtasks, await treeLoggedMinutes(row.id, subtasks)),
     canHaveSubtasks: canParentSubtask(row.type),
     links: dependencies.links,
     openBlockerKeys: dependencies.openBlockerKeys,
@@ -464,6 +460,83 @@ export const IssueService = {
   },
 
   /**
+   * The Issues page grouped by assignee or by priority (04_issues BR-16): one
+   * count query, then one bounded page per group, like `listGrouped`.
+   *
+   * Assignee groups come most-loaded first, Unassigned last: "due today, by
+   * whom" is read top-down. Past `MAX_KEYED_GROUPS` the rest are counted, not
+   * read, so a 500-person project can't turn one page into 500 queries.
+   */
+  async listGroupedBy(
+    actor: Actor,
+    projectId: string,
+    options: {
+      by: "assignee" | "priority";
+      filter?: IssueFilter;
+      statusId?: string;
+      sort?: ProjectIssueSortDto;
+      take?: number;
+    },
+  ): Promise<IssueKeyedGroupsDto> {
+    await resolve(projectId, actor);
+    const filter = options.filter ?? {};
+    const pageSize = pageSizeOf(options.take);
+    const predicates = await predicatesOf(actor, filter);
+    const scoped = { ...filter, statusId: options.statusId };
+    const [statuses, grouped, keyed] = await Promise.all([
+      WorkflowService.listStatuses(actor, projectId),
+      IssueRepository.countByStatus(projectId, withoutStatus(filter), predicates),
+      options.by === "assignee"
+        ? IssueRepository.countByAssignee(projectId, scoped, predicates).then((rows) =>
+            rows.map((r) => ({ key: r.assigneeId, total: r._count._all })),
+          )
+        : IssueRepository.countByPriority(projectId, scoped, predicates).then((rows) =>
+            rows.map((r) => ({ key: r.priority as string, total: r._count._all })),
+          ),
+    ]);
+    const ordered =
+      options.by === "assignee"
+        ? [...keyed].sort((a, b) =>
+            a.key === null ? 1 : b.key === null ? -1 : b.total - a.total || a.key.localeCompare(b.key),
+          )
+        : PRIORITY_ORDER.flatMap((p) => keyed.filter((k) => k.key === p));
+    const read = ordered.slice(0, MAX_KEYED_GROUPS);
+    const now = new Date();
+    const groups = await Promise.all(
+      read.map(async ({ key, total }) => {
+        const narrowed: IssueFilter =
+          options.by === "priority"
+            ? { ...filter, priority: key as IssuePriorityDto }
+            : key === null
+              ? { ...filter, assigneeId: undefined, unassigned: true }
+              : { ...filter, assigneeId: key, unassigned: undefined };
+        const rows = await IssueRepository.listByProject(
+          projectId,
+          { ...narrowed, statusId: options.statusId },
+          { take: pageSize },
+          options.sort,
+          predicates,
+        );
+        const hasMore = rows.length > pageSize;
+        const items = hasMore ? rows.slice(0, pageSize) : rows;
+        return {
+          key,
+          total,
+          items: items.map((row) => toIssueCardDto(row, now)),
+          nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
+        };
+      }),
+    );
+    return {
+      by: options.by,
+      statuses,
+      groups,
+      counts: tally(grouped).counts,
+      more: ordered.length - read.length,
+    };
+  },
+
+  /**
    * Previous and next in the list the issue was opened from, and its place in
    * it (04_issues BR-14). Grouped by status, the list is each status's rows in
    * workflow order, one status after another, as the Issues page draws it.
@@ -474,7 +547,7 @@ export const IssueService = {
     actor: Actor,
     projectId: string,
     issueId: string,
-    options: { filter: IssueFilter; statusId?: string; sort: ProjectIssueSortDto; group: "status" | "none" },
+    options: { filter: IssueFilter; statusId?: string; sort: ProjectIssueSortDto; group: IssueGrouping },
   ): Promise<IssueNeighboursDto> {
     await resolve(projectId, actor);
     const { filter, sort } = options;
@@ -490,7 +563,9 @@ export const IssueService = {
     const outside: IssueNeighboursDto = { position: null, total, previousId: null, nextId: null };
     if (!issue || issue.projectId !== projectId) return outside;
 
-    if (options.group === "none") {
+    // Grouped by assignee or priority, the arrows walk the flat sorted list
+    // (FILT-11): stepping across person groups needs their order server-side.
+    if (options.group !== "status") {
       const at = await IssueRepository.neighbours(
         projectId,
         { ...filter, statusId: options.statusId },
@@ -593,7 +668,7 @@ export const IssueService = {
     const items = canParentSubtask(row.type)
       ? await IssueRepository.listSubtasks(parentId)
       : [];
-    return { items, progress: rollUp(row.estimateMinutes, items) };
+    return { items, progress: rollUp(row.estimateMinutes, items, await treeLoggedMinutes(row.id, items)) };
   },
 
   /**
@@ -655,6 +730,10 @@ export const IssueService = {
         "A subtask can't carry story points — estimate the parent instead.",
       );
     }
+    // BR-17, the schedule endpoint's rule (28_timeline BR-4) at creation.
+    if (input.startDate && input.dueDate && input.startDate.slice(0, 10) > input.dueDate.slice(0, 10)) {
+      throw new ValidationError("The start date can't be after the due date.");
+    }
     await validateAssignee(projectId, input.assigneeId);
     await validateEpic(projectId, input.epicId, { type: input.type });
     // A subtask's sprint is its parent's (BR-4), already checked by the caller.
@@ -695,6 +774,7 @@ export const IssueService = {
       sprintId: input.sprintId ?? null,
       storyPoints: input.storyPoints ?? null,
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
+      startDate: input.startDate ? startOfDay(input.startDate) : null,
       estimateMinutes: input.estimateMinutes ?? null,
       creatorId: actor.userId,
       labelIds,

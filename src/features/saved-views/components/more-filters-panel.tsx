@@ -87,6 +87,7 @@ export function MoreFiltersPanel({
           }}
           options={[
             [ANY, "Any due date"],
+            ["TODAY", "Due today"],
             ["OVERDUE", "Overdue"],
             ["THIS_WEEK", "Due this week"],
             ["NONE", "No due date"],
@@ -109,6 +110,24 @@ export function MoreFiltersPanel({
             />
           </div>
         )}
+      </Field>
+
+      {/* 04_issues BR-17: exact days, so "started today" is from and to today. */}
+      <Field label="Start">
+        <div className="grid grid-cols-2 gap-2">
+          <DayInput
+            label="Starts from"
+            value={filter.startFrom}
+            max={filter.startTo}
+            onChange={(day) => onChange(day ? { ...filter, startFrom: day } : without(filter, "startFrom"))}
+          />
+          <DayInput
+            label="Starts to"
+            value={filter.startTo}
+            min={filter.startFrom}
+            onChange={(day) => onChange(day ? { ...filter, startTo: day } : without(filter, "startTo"))}
+          />
+        </div>
       </Field>
 
       <div className="grid grid-cols-2 gap-3">

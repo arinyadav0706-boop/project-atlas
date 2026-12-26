@@ -28,6 +28,8 @@ export function issueFilterToQuery(filter: IssueFilter): URLSearchParams {
     if (filter.dueFrom) q.set("dueFrom", filter.dueFrom);
     if (filter.dueTo) q.set("dueTo", filter.dueTo);
   }
+  if (filter.startFrom) q.set("startFrom", filter.startFrom);
+  if (filter.startTo) q.set("startTo", filter.startTo);
   if (filter.parentId) q.set("parentId", filter.parentId);
   if (filter.type) q.set("type", filter.type);
   if (filter.subtask) q.set("subtask", filter.subtask);
