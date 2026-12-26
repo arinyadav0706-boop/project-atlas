@@ -3719,7 +3719,13 @@ paths:
               schema: { $ref: "#/components/schemas/DashboardDto" }
         "403": { description: Not the owner }
         "409": { description: More than 12 widgets (BR-7) }
-        "422": { description: A BREAKDOWN with no dimension, or a dimension on a non-BREAKDOWN }
+        "422":
+          description: >
+            A BREAKDOWN with no dimension, or a dimension on a non-BREAKDOWN; a
+            delivery card with invalid or unknown option keys, issue-card
+            fields, or a project/team that isn't an active project/live team
+            of the organization; `options` on an issue card (25_dashboards
+            BR-16, ADR-0097).
 
   /dashboards/{dashboardId}/data:
     get:
@@ -3730,7 +3736,10 @@ paths:
         and is resolved once for the whole dashboard; twelve widgets fetching
         independently would repeat it twelve times. Results are scoped to the
         VIEWER, so two people opening the same shared dashboard can legitimately
-        see different numbers (BR-3).
+        see different numbers (BR-3) — except the delivery cards (THROUGHPUT,
+        CYCLE_TIME, DELIVERY_ROLLUP), which carry the Delivery report
+        (`GET /reports/delivery`) for their options, over every active project,
+        the same for every viewer (BR-15, ADR-0097).
       parameters:
         - { in: path, name: dashboardId, required: true, schema: { type: string } }
       responses:
@@ -5000,6 +5009,11 @@ components:
     DashboardWidgetInput:
       type: object
       required: [title, type]
+      description: >
+        A union on `type` (ADR-0097). Issue cards (STAT, BREAKDOWN, LIST) use
+        `filter`, `savedViewId`, `breakdownBy` and `sort`. Delivery cards
+        (THROUGHPUT, CYCLE_TIME, DELIVERY_ROLLUP) require `options` and may
+        send the issue-card fields only empty (`filter: {}`, the others null).
       properties:
         id:
           type: string
@@ -5007,13 +5021,25 @@ components:
             Present when editing an existing widget. An id this dashboard does
             not own is treated as a create, never as an update.
         title: { type: string, minLength: 1, maxLength: 60 }
-        type: { type: string, enum: [STAT, BREAKDOWN, LIST] }
+        type: { type: string, enum: [STAT, BREAKDOWN, LIST, THROUGHPUT, CYCLE_TIME, DELIVERY_ROLLUP] }
         width: { type: string, enum: [SMALL, MEDIUM, LARGE], default: SMALL }
         filter:
           type: object
           description: >
             An IssueFilter, same schema as the /issues query string. Ignored —
-            and not stored — when `savedViewId` is set (BR-4).
+            and not stored — when `savedViewId` is set (BR-4). On a delivery
+            card only `{}` is accepted, and the DTO returns `{}`.
+        options:
+          nullable: true
+          description: >
+            Delivery cards only (required there; null or absent on issue
+            cards): the Delivery page's filters, stored in the widget's filter
+            column (25_dashboards BR-16). THROUGHPUT and CYCLE_TIME take
+            DeliveryTrendOptions; DELIVERY_ROLLUP takes DeliveryRollupOptions.
+            Strict: an unknown key is a 422.
+          oneOf:
+            - $ref: "#/components/schemas/DeliveryTrendOptions"
+            - $ref: "#/components/schemas/DeliveryRollupOptions"
         savedViewId: { type: string, nullable: true }
         breakdownBy:
           type: string
@@ -5029,11 +5055,36 @@ components:
             recently updated. A LIST on a saved view uses the view's sort.
             Ignored — and not stored — for any other widget.
 
+    DeliveryTrendOptions:
+      type: object
+      additionalProperties: false
+      description: A THROUGHPUT or CYCLE_TIME card's options (ADR-0097).
+      properties:
+        weeks: { type: integer, enum: [4, 12, 26], default: 12 }
+        projectId:
+          type: string
+          nullable: true
+          default: null
+          description: An active project of the organization (checked on save); null = every active project.
+        teamId:
+          type: string
+          nullable: true
+          default: null
+          description: A live team of the organization (checked on save); null = every team. The assignee's team, direct members.
+
+    DeliveryRollupOptions:
+      allOf:
+        - $ref: "#/components/schemas/DeliveryTrendOptions"
+        - type: object
+          properties:
+            groupBy: { type: string, enum: [PROJECT, TEAM], default: PROJECT }
+      description: A DELIVERY_ROLLUP card's options; still strict (no other keys).
+
     DashboardWidgetDto:
       allOf:
         - $ref: "#/components/schemas/DashboardWidgetInput"
         - type: object
-          required: [id, position, filterCorrupt]
+          required: [id, position, filterCorrupt, options]
           properties:
             position: { type: integer }
             savedViewName:
@@ -5043,9 +5094,21 @@ components:
             filterCorrupt:
               type: boolean
               description: >
-                The stored filter failed validation and was replaced with an
-                empty one; the widget renders with a warning rather than
-                breaking the dashboard (BR-12).
+                The stored filter (or a delivery card's stored options) failed
+                validation and was replaced with an empty one (the defaults);
+                the widget renders with a warning rather than breaking the
+                dashboard (BR-12, BR-16).
+            options:
+              type: object
+              nullable: true
+              description: >
+                A delivery card's options with every key present (`groupBy` null
+                on the trends); null on issue cards.
+              properties:
+                weeks: { type: integer, enum: [4, 12, 26] }
+                projectId: { type: string, nullable: true }
+                teamId: { type: string, nullable: true }
+                groupBy: { type: string, nullable: true, enum: [PROJECT, TEAM] }
 
     WidgetDataDto:
       type: object
@@ -5056,7 +5119,7 @@ components:
         fallback to unfiltered, which would be a WIDER set than intended.
       properties:
         widgetId: { type: string }
-        kind: { type: string, enum: [stat, breakdown, list, unavailable] }
+        kind: { type: string, enum: [stat, breakdown, list, throughput, cycleTime, rollup, unavailable] }
         projectsInScope:
           type: integer
           description: Projects actually read after the membership intersection.
@@ -5078,7 +5141,58 @@ components:
           description: "kind=list. At most 10 rows (BR-10), in the widget's sort (BR-13); each carries createdAt for its age."
           items: { $ref: "#/components/schemas/Issue" }
         total: { type: integer, description: "kind=breakdown|list — everything matching, not just what is shown." }
-        reason: { type: string, description: "kind=unavailable — why, in words a reader can act on." }
+        reason: { type: string, description: "kind=unavailable — why, in words a reader can act on. Also a delivery card whose project was archived or team deleted (BR-17)." }
+        range:
+          type: object
+          description: "kind=throughput|cycleTime|rollup — DeliveryReport.range for the card's options."
+          properties:
+            weeks: { type: integer, enum: [4, 12, 26] }
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        filters:
+          type: object
+          description: "Delivery kinds — DeliveryReport.filters; links are built from these with the Delivery page's rules (BR-18)."
+          properties:
+            projectId: { type: string, nullable: true }
+            teamId: { type: string, nullable: true }
+        scope:
+          type: object
+          description: "Delivery kinds — the filters as names, for the footer."
+          properties:
+            project:
+              type: object
+              nullable: true
+              properties: { key: { type: string }, name: { type: string } }
+            team: { type: string, nullable: true }
+        listScope:
+          type: object
+          description: "Delivery kinds — DeliveryReport.listScope (RP-21)."
+          properties:
+            counted: { type: integer }
+            listed: { type: integer }
+        weeks:
+          type: array
+          description: "kind=throughput|cycleTime — DeliveryReport.weeks, unchanged."
+          items: { type: object }
+        throughput:
+          type: object
+          description: "kind=throughput — DeliveryReport.throughput."
+          properties:
+            total: { type: integer }
+            averagePerWeek: { type: number, nullable: true }
+        cycleTime:
+          description: "kind=cycleTime — DeliveryReport.cycleTime."
+          allOf:
+            - $ref: "#/components/schemas/DeliveryCycleStats"
+            - type: object
+              properties:
+                doneCount: { type: integer }
+        groupBy: { type: string, enum: [PROJECT, TEAM], description: "kind=rollup" }
+        rows:
+          type: array
+          description: "kind=rollup — DeliveryReport.byProject (groupBy PROJECT) or byTeam (TEAM), unchanged and uncapped (BR-17)."
+          items: { type: object }
+        totals: { $ref: "#/components/schemas/DeliveryCounts" }
 
     SavedViewDto:
       type: object

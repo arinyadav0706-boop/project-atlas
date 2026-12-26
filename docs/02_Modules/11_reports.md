@@ -329,8 +329,9 @@ input.
   nodes can link too (ADR-0066).
 - Custom/user-selectable date ranges (today: fixed trailing windows; the
   Delivery page offers 4, 12 or 26 weeks).
-- Delivery widgets on dashboards (DSH-2): designed in ADR-0092 §6, needs a
-  `DashboardWidgetType` enum change, awaiting approval.
+- ~~Delivery widgets on dashboards (DSH-2)~~ — built 2026-12-27 (ADR-0097,
+  25_dashboards BR-15): Throughput, Cycle time and Rollup cards carry this
+  page's figures for their options. Per-project velocity/burndown cards: DSH-20.
 - A team and its sub-teams as one row and one filter (RP-23); a "No team"
   list (RP-22).
 - Lead time and aging work in progress (12_Metrics, planned).

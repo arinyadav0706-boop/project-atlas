@@ -129,6 +129,10 @@ spec + ADRs) before code, per CLAUDE.md.
   cycle time, status breakdowns, per-person/per-team/per-project. A composable
   dashboard surface (builds on the existing `reports` feature).
 - **Why:** the "depth" that makes the product *look* and *be* serious to execs.
+- **Status (2026-12-27):** throughput, cycle time and the status rollup across
+  every active project are the Delivery page (ADR-0092), and the same three
+  are dashboard cards (ADR-0097, 25_dashboards BR-15), so an exec can put them
+  on one dashboard. Per-project velocity/burndown cards remain (DSH-20).
 
 ### Epic 5 — Daily execution (bottom-up)
 - **What:** **My Day** (personal "due/started today" list + quick plan;
@@ -200,6 +204,7 @@ is **clean, fast, secure, self-hostable** — not maximal surface area.
 - A manager opens EAGLES and immediately sees their team's workload and who's
   overloaded — **without building a report.**
 - An exec sees delivery trends (throughput/cycle time) across teams on one
-  dashboard.
+  dashboard. *(Met 2026-12-27: Throughput, Cycle time and Rollup cards,
+  ADR-0097.)*
 - A developer plans their day in EAGLES instead of a notebook.
 - The demo that made the CEO say "basic" now answers every question he raised.

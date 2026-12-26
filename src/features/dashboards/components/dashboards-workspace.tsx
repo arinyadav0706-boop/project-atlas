@@ -35,7 +35,9 @@ import {
   WidgetDialog,
   type WidgetDraft,
 } from "@/features/dashboards/components/widget-dialog";
-import { MAX_WIDGETS } from "@/features/dashboards/validation/dashboard.schemas";
+import { MAX_WIDGETS, defaultDeliveryOptions, isDeliveryWidgetType } from "@/features/dashboards/validation/dashboard.schemas";
+import { deliveryOptionsPayload } from "@/features/dashboards/lib/delivery-widget";
+import type { DeliveryChoices } from "@/features/dashboards/components/widget-dialog";
 import type {
   DashboardDto,
   DashboardSummaryDto,
@@ -51,6 +53,16 @@ import type {
 // widget ids survive a save, so the data already on screen stays correct.
 
 function toPayload(w: DashboardWidgetDto | WidgetDraft) {
+  if (isDeliveryWidgetType(w.type)) {
+    // A delivery card sends its options and nothing of an issue card's.
+    return {
+      id: w.id,
+      title: w.title,
+      type: w.type,
+      width: w.width,
+      options: deliveryOptionsPayload(w.type, w.options ?? defaultDeliveryOptions(w.type)),
+    };
+  }
   return {
     id: w.id,
     title: w.title,
@@ -70,6 +82,7 @@ export function DashboardsWorkspace({
   currentUserId,
   savedViews,
   filterableFields,
+  deliveryChoices,
 }: {
   initialDashboards: DashboardSummaryDto[];
   /** Resolved server-side from `?d=`, so a link opens on the right one. */
@@ -78,6 +91,8 @@ export function DashboardsWorkspace({
   currentUserId: string;
   savedViews: SavedViewDto[];
   filterableFields: CustomFieldDefinitionDto[];
+  /** A delivery card's project and team choices: the Delivery page's (BR-15). */
+  deliveryChoices: DeliveryChoices;
 }) {
   const [dashboards, setDashboards] = useState(initialDashboards);
   const [dashboard, setDashboard] = useState<DashboardDto | null>(initialDashboard);
@@ -389,6 +404,7 @@ export function DashboardsWorkspace({
         currentUserId={currentUserId}
         savedViews={savedViews}
         filterableFields={filterableFields}
+        deliveryChoices={deliveryChoices}
         onSave={saveWidget}
         onDelete={
           widgetDialog.widget

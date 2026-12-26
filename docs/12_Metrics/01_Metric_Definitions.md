@@ -218,6 +218,10 @@ These terms mean exactly this, everywhere:
   `delivery.service.ts` · **Tested:** `delivery.test.ts`,
   `report.service.test.ts`, `delivery.integration.test.ts`,
   `reports.integration.test.ts`
+- **Shown:** each project's Reports (Cycle time card), the Delivery page, and
+  a dashboard's Cycle time card (25_dashboards BR-15, ADR-0097), which carries
+  the Delivery page's figures for its options unchanged
+  (`dashboard-delivery.integration.test.ts` compares them).
 
 ### 6. Sprint burndown
 
@@ -503,6 +507,9 @@ These terms mean exactly this, everywhere:
   averageThroughput`, `delivery.repository.ts → finishedIssues`,
   `delivery.service.ts` · **Spec:** 11_reports BR-10 · **ADR-0092** ·
   **Tested:** `delivery.test.ts`, `delivery.integration.test.ts`
+- **Shown:** the Delivery page and a dashboard's Throughput card
+  (25_dashboards BR-15, ADR-0097), which carries the page's figures for its
+  options unchanged (`dashboard-delivery.integration.test.ts` compares them).
 
 ### 13. Status rollup (Delivery)
 
@@ -531,6 +538,9 @@ These terms mean exactly this, everywhere:
 - **Where:** `delivery.repository.ts → openCells, finishedIssues`,
   `reports/lib/delivery.ts → rollup, deliveryIssuesHref`,
   `delivery.service.ts`
+- **Shown:** the Delivery page and a dashboard's Rollup card (by project or
+  by team; 25_dashboards BR-15, ADR-0097), with the page's rows, totals and
+  links for its options, uncapped.
 
 ---
 
