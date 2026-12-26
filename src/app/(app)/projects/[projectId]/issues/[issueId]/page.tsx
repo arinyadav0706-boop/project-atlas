@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
@@ -11,6 +10,9 @@ import { ComponentService } from "@/features/components/services/component.servi
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { CodeIntegrationService } from "@/features/code-integration/services/code-integration.service";
+import { ChecklistService } from "@/features/checklists/services/checklist.service";
+import { ChecklistProvider } from "@/features/checklists/components/checklist-provider";
+import { ChecklistPanel } from "@/features/checklists/components/checklist-panel";
 import { IssueClassification } from "@/features/issues/components/issue-classification";
 import { IssueDescription } from "@/features/issues/components/issue-description";
 import { SubtaskPanel } from "@/features/issues/components/subtask-panel";
@@ -62,6 +64,7 @@ export default async function IssueDetailPage(props: {
     timeTracking,
     customFields,
     development,
+    checklist,
   ] = await loadPageData(() =>
     Promise.all([
       IssueService.get(actor, params.issueId, { asPage: true }),
@@ -77,6 +80,7 @@ export default async function IssueDetailPage(props: {
       WorkLogService.list(actor, params.issueId, {}),
       CustomFieldService.forIssue(params.projectId, params.issueId),
       CodeIntegrationService.summaryForIssue(actor, params.issueId),
+      ChecklistService.get(actor, params.issueId),
     ]),
   );
 
@@ -107,9 +111,12 @@ export default async function IssueDetailPage(props: {
         // Keyed: an element made here and placed among siblings on the client
         // is checked for a key there.
         sections={
-          <Fragment key="sections">
+          // The title's "3/7" chip and the Checklist section share one list.
+          <ChecklistProvider key="sections" initial={checklist}>
             <IssueTitle key="title" issue={issue} />
             <IssueDescription key="description" issue={issue} />
+            {/* The issue's own steps first, then what it was broken into. */}
+            <ChecklistPanel key="checklist" projectId={params.projectId} />
             {issue.type === "EPIC" && (
               <EpicChildren
                 key="children"
@@ -153,7 +160,7 @@ export default async function IssueDetailPage(props: {
               issueId={issue.id}
               initial={attachments}
             />
-          </Fragment>
+          </ChecklistProvider>
         }
         comments={
           <CommentsSection

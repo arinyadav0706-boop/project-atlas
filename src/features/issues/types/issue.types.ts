@@ -93,6 +93,8 @@ export interface IssueListItemDto {
   parentId?: string | null;
   /** Present when the issue has subtasks. */
   subtaskProgress?: { done: number; total: number };
+  /** Present when the issue has checklist items (41_checklists BR-12). */
+  checklistProgress?: { done: number; total: number };
   /**
    * How many unfinished issues are blocking this one (ADR-0046 §7).
    *

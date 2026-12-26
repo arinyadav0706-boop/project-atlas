@@ -312,6 +312,7 @@ model User {
   pinnedRows         PinnedTimesheetRow[]  @relation("PinnedRowOwner")
   leaves             EmployeeLeave[]       @relation("LeaveUser")
   capabilityGrants   UserCapabilityGrant[] @relation("CapabilityGrantUser")
+  checkedItems       IssueChecklistItem[]  @relation("ChecklistItemDoneBy")
 
   @@index([organizationId])
   @@map("users")
@@ -1134,6 +1135,9 @@ model Issue {
   /// "A blocks B" while B is blocked by nothing.
   linksOut          IssueLink[]          @relation("LinkSource")
   linksIn           IssueLink[]          @relation("LinkTarget")
+  /// Checklist items (ADR-0094). One list per issue, not named checklists:
+  /// the issue IS the container, so there is no parent row to create first.
+  checklistItems    IssueChecklistItem[]
 
   @@unique([projectId, key])
   // Covers the board/list query (filter by projectId[,status] + sort by rank)
@@ -1243,6 +1247,41 @@ model IssueLink {
   @@index([sourceId, type])
   @@index([organizationId])
   @@map("issue_links")
+}
+
+/// One step inside an issue (41_checklists.md, ADR-0094). Not an issue: no
+/// key, no assignee, no status of its own. Anything that needs those is a
+/// subtask (ADR-0045 §1), and an item can be converted into one.
+model IssueChecklistItem {
+  id      String @id @default(cuid())
+  issueId String
+  issue   Issue  @relation(fields: [issueId], references: [id])
+
+  /// ≤ 500 characters, trimmed (BR-4). Checked by Zod; the column type backs it.
+  text     String  @db.VarChar(500)
+  done     Boolean @default(false)
+  /// 0-based order among the issue's live items. Dense integers rather than a
+  /// fractional rank: an issue holds at most 100 items (BR-3), so a move
+  /// rewrites at most 100 small rows in one transaction, and there is no
+  /// collation to get wrong (compare `issues.rank`, ADR-0009).
+  position Int
+
+  /// Who ticked it and when. Both null while unchecked; cleared on untick.
+  doneById String?
+  doneBy   User?     @relation("ChecklistItemDoneBy", fields: [doneById], references: [id])
+  doneAt   DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?
+  updatedBy String?
+  /// Soft delete; what Undo reverses (BR-8).
+  deletedAt DateTime?
+
+  /// The panel's read and every card's progress: one issue's items in order.
+  @@index([issueId, position])
+  @@index([doneById])
+  @@map("issue_checklist_items")
 }
 
 model Label {

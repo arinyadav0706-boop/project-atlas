@@ -135,7 +135,9 @@ The detail response (`GET /api/issues/{id}`) gains `parent`, `subtasks` and
 
 ## 8. Future Scope
 
-Issue dependencies (blocks / blocked by), drag-reordering subtasks within a
+The lightweight half of "subtasks + checklists" is `41_checklists.md`
+(ADR-0094): steps with no owner, any of which can be converted into a subtask
+here. Issue dependencies (blocks / blocked by), drag-reordering subtasks within a
 parent, subtask templates ("every story gets Design / Build / Test"), a board
 toggle to hide subtasks, bulk "convert selection to subtasks of…", and unifying
 `epicId` into `parentId` as Jira did in 2023 (backlog ST-7).

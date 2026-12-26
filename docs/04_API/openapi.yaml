@@ -943,7 +943,7 @@ paths:
                 type: object
                 required:
                   [issue, comments, attachments, labels, labelCatalog, components,
-                   componentCatalog, timeTracking, customFields, development, members, sprints]
+                   componentCatalog, timeTracking, customFields, development, checklist, members, sprints]
                 properties:
                   issue: { $ref: "#/components/schemas/Issue" }
                   comments: { type: object, description: "As GET /issues/{issueId}/comments?order=newest" }
@@ -955,6 +955,7 @@ paths:
                   timeTracking: { type: object, description: "As GET /issues/{issueId}/worklogs" }
                   customFields: { type: array, items: { type: object } }
                   development: { type: object, description: "As GET /issues/{issueId}/code-links/summary" }
+                  checklist: { $ref: "#/components/schemas/Checklist" }
                   members:
                     type: array
                     items:
@@ -1158,6 +1159,167 @@ paths:
                   mergeRequests: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/CodeLink" } }
                   branches: { type: array, maxItems: 1, items: { $ref: "#/components/schemas/CodeLink" } }
                   commits: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/CodeLink" } }
+
+  # ── Checklists (ADR-0094, 41_checklists.md) ────────────────────────────────
+  # Every write answers with the whole checklist as it now stands, so the client
+  # never replays a write locally to know where a move or restore left things.
+  /issues/{issueId}/checklist:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: The issue's checklist, progress and the caller's rights
+      description: >
+        Anyone who can see the issue reads it (BR-5). `canEdit` is false for a
+        VIEWER and on an archived project; `canConvert` is also false where a
+        subtask can't live (an Epic or a Subtask).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [issues]
+      summary: Add an item at the end of the checklist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistItemCreate" }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above (BR-5) }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Archived project, or the issue already has 100 items (BR-3) }
+        "422": { description: Blank text, or over 500 characters (BR-4) }
+
+  /checklist-items/{itemId}:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    patch:
+      tags: [issues]
+      summary: Edit an item's text and/or tick it
+      description: >
+        Ticking records who and when; unticking clears both (BR-6). Sending
+        the value the item already has writes nothing and records nothing.
+        Items carry no version: concurrent edits are last-write-wins (ADR-0094 §4).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                text: { type: string, minLength: 1, maxLength: 500 }
+                done: { type: boolean }
+      responses:
+        "200":
+          description: The checklist after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, deleted, or another tenant's item }
+        "409": { description: Archived project }
+        "422": { description: Neither field sent, or invalid text }
+    delete:
+      tags: [issues]
+      summary: Delete an item (soft — Undo is `restore`)
+      description: 200 with the checklist rather than 204, because the client redraws from the answer.
+      responses:
+        "200":
+          description: The checklist without the item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, already deleted, or another tenant's item }
+        "409": { description: Archived project }
+
+  /checklist-items/{itemId}/restore:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    post:
+      tags: [issues]
+      summary: Undo a delete, back in the item's old place (BR-8)
+      description: Restoring an item that is not deleted returns the checklist unchanged.
+      responses:
+        "200":
+          description: The checklist with the item back
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, or another tenant's item }
+        "409": { description: Archived project, or the checklist filled up meanwhile (BR-3) }
+
+  /checklist-items/{itemId}/move:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    post:
+      tags: [issues]
+      summary: Move an item to an index among the live items (BR-7)
+      description: >
+        The item ends up at `toIndex` (an index past the end means last), and
+        positions are renumbered 0..n-1. Not recorded in Activity (BR-10).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toIndex]
+              properties:
+                toIndex: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: The checklist in its new order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, deleted, or another tenant's item }
+        "409": { description: Archived project }
+        "422": { description: A negative or fractional index }
+
+  /checklist-items/{itemId}/convert:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    post:
+      tags: [issues]
+      summary: Turn an unchecked item into a subtask (BR-9)
+      description: >
+        Creates the subtask through `POST /issues/{issueId}/subtasks`'s rules
+        (cap, required custom fields, the parent's sprint), then removes the
+        item. The title is the item's text, cut at 200 characters with the full
+        text in the description. A refusal leaves the item in place.
+      responses:
+        "201":
+          description: The new subtask and the checklist without the item
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subtask, checklist]
+                properties:
+                  subtask:
+                    type: object
+                    required: [id, key]
+                    properties:
+                      id: { type: string }
+                      key: { type: string }
+                  checklist: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, deleted, or another tenant's item }
+        "409": { description: Archived project, a checked item, or the parent already has 50 subtasks }
+        "422": { description: The issue is an Epic or a Subtask, or a required custom field has no value }
 
   # ── Subtasks (ADR-0045, 26_subtasks.md) ────────────────────────────────────
   /issues/{issueId}/subtasks:
@@ -5470,6 +5632,50 @@ components:
             projectId: { type: string }
             projectKey: { type: string }
 
+    ChecklistItemCreate:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Plain text. Line breaks are folded into spaces and the result trimmed (BR-4).
+
+    ChecklistItem:
+      type: object
+      required: [id, text, done, position, doneBy, doneAt]
+      properties:
+        id: { type: string }
+        text: { type: string }
+        done: { type: boolean }
+        position: { type: integer, description: 0-based order among live items. }
+        doneBy:
+          type: object
+          nullable: true
+          description: Who ticked it, while ticked.
+          properties:
+            id: { type: string }
+            name: { type: string }
+        doneAt: { type: string, format: date-time, nullable: true }
+
+    Checklist:
+      type: object
+      required: [issueId, items, progress, canEdit, canConvert, max]
+      description: One issue's checklist (ADR-0094). One list per issue.
+      properties:
+        issueId: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/ChecklistItem" } }
+        progress:
+          type: object
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        canEdit: { type: boolean, description: MEMBER/LEAD on an active project (BR-5). }
+        canConvert: { type: boolean, description: "`canEdit`, and the issue is a Story, Task or Bug (BR-9)." }
+        max: { type: integer, example: 100 }
+
     Subtask:
       type: object
       required: [id, key, title, status, priority, version]
@@ -5877,6 +6083,13 @@ components:
         subtaskProgress:
           type: object
           description: Present when the issue has subtasks.
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        checklistProgress:
+          type: object
+          description: Present when the issue has checklist items (41_checklists BR-12).
           required: [done, total]
           properties:
             done: { type: integer }

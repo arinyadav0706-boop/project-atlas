@@ -37,6 +37,7 @@ export interface IssueCardRow {
   parentId?: string | null;
   parent?: { id?: string; key: string } | null;
   subtasks?: { status: IssueStatusDto }[];
+  checklistItems?: { done: boolean }[];
   _count?: { linksIn: number };
   labels?: { label: { id: string; name: string; color: string } }[];
   components?: { component: { id: string; name: string } }[];
@@ -49,6 +50,7 @@ export interface IssueCardRow {
  */
 export function toIssueCardDto(row: IssueCardRow, now: Date): IssueListItemDto {
   const subtasks = row.subtasks ?? [];
+  const checklist = row.checklistItems ?? [];
   return {
     id: row.id,
     projectId: row.projectId,
@@ -71,6 +73,9 @@ export function toIssueCardDto(row: IssueCardRow, now: Date): IssueListItemDto {
     parentKey: row.parent?.key,
     subtaskProgress: subtasks.length
       ? { done: subtasks.filter((s) => s.status === "DONE").length, total: subtasks.length }
+      : undefined,
+    checklistProgress: checklist.length
+      ? { done: checklist.filter((i) => i.done).length, total: checklist.length }
       : undefined,
     blockedBy: row._count?.linksIn ?? 0,
     // Flattened out of their join rows so the DTO carries the entity, not the

@@ -109,6 +109,42 @@ function changeOf(item: IssueActivityDto, field: string): ActivityChangeDto | un
   return item.changes.find((c) => c.field === field);
 }
 
+/** One checklist change, by the item's text at the time (41_checklists BR-10). */
+function checklistLine(item: IssueActivityDto): ActivityLine {
+  const c = changeOf(item, "checklistItem");
+  const was = c?.to ?? null;
+  const named = (verb: string, fallback: string): ActivitySegment[] =>
+    was ? [text(verb), strong(was)] : [text(fallback)];
+  switch (item.action) {
+    case "CHECKLIST_ITEM_ADDED":
+      return { icon: "edit", segments: named("added checklist item", "added a checklist item") };
+    case "CHECKLIST_ITEM_UPDATED":
+      return {
+        icon: "edit",
+        segments:
+          c?.from && c.to
+            ? [text("changed checklist item"), strong(c.from), text("to"), strong(c.to)]
+            : [text("edited a checklist item")],
+      };
+    case "CHECKLIST_ITEM_CHECKED":
+      return { icon: "edit", segments: named("checked", "checked a checklist item") };
+    case "CHECKLIST_ITEM_UNCHECKED":
+      return { icon: "edit", segments: named("unchecked", "unchecked a checklist item") };
+    case "CHECKLIST_ITEM_DELETED":
+      return { icon: "delete", segments: named("deleted checklist item", "deleted a checklist item") };
+    case "CHECKLIST_ITEM_RESTORED":
+      return { icon: "edit", segments: named("restored checklist item", "restored a checklist item") };
+    default: {
+      const key = changeOf(item, "subtask")?.to;
+      const segments: ActivitySegment[] = [
+        ...named("turned", "turned a checklist item"),
+        ...(key ? [text("into subtask"), strong(key)] : [text("into a subtask")]),
+      ];
+      return { icon: "created", segments };
+    }
+  }
+}
+
 function segmentsOf(item: IssueActivityDto, thisYear: number): ActivityLine {
   const minutes = item.minutes;
   switch (item.action) {
@@ -228,6 +264,14 @@ function segmentsOf(item: IssueActivityDto, thisYear: number): ActivityLine {
           : [text(`removed all ${name}`)],
       };
     }
+    case "CHECKLIST_ITEM_ADDED":
+    case "CHECKLIST_ITEM_UPDATED":
+    case "CHECKLIST_ITEM_CHECKED":
+    case "CHECKLIST_ITEM_UNCHECKED":
+    case "CHECKLIST_ITEM_DELETED":
+    case "CHECKLIST_ITEM_RESTORED":
+    case "CHECKLIST_ITEM_CONVERTED":
+      return checklistLine(item);
     case "ISSUE_FIELDS_CHANGED": {
       const clauses = item.changes.map((c) => fieldClause(c, thisYear));
       return {

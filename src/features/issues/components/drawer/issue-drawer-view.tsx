@@ -31,6 +31,8 @@ import {
 import { IssueDescription } from "@/features/issues/components/issue-description";
 import { IssueClassification } from "@/features/issues/components/issue-classification";
 import { SubtaskPanel } from "@/features/issues/components/subtask-panel";
+import { ChecklistProvider } from "@/features/checklists/components/checklist-provider";
+import { ChecklistPanel } from "@/features/checklists/components/checklist-panel";
 import { EpicChildren } from "@/features/issues/components/detail/epic-children";
 import { ActivityFeed } from "@/features/issues/components/activity/activity-feed";
 import { LinkPanel } from "@/features/dependencies/components/link-panel";
@@ -121,6 +123,8 @@ export function IssueDrawerView({
       <IssueEditLockProvider>
         <TimeTrackingProvider issueId={issue.id} initial={data.timeTracking}>
           <IssueSurfaceProvider surface="drawer" projectId={projectId}>
+            {/* The title's "3/7" chip and the Checklist section share one list. */}
+            <ChecklistProvider initial={data.checklist}>
             {/* Names the dialog; a span, as the visible title is the heading. */}
             <DialogPrimitive.Title asChild>
               <span className="sr-only">
@@ -280,6 +284,7 @@ export function IssueDrawerView({
             >
               <div className="flex flex-col gap-6 px-6 pb-10 pt-5 sm:w-[380px] sm:min-w-[380px] sm:overflow-y-auto sm:border-r sm:border-border sm:pl-6 sm:pr-5">
                 <IssueDescription issue={issue} />
+                <ChecklistPanel projectId={projectId} />
                 {issue.type === "EPIC" && (
                   <EpicChildren
                     projectId={projectId}
@@ -358,6 +363,7 @@ export function IssueDrawerView({
               {/* The tab has its own summary at the top (Stitch 10c). */}
               {tab === "time" && <TimeTab />}
             </div>
+            </ChecklistProvider>
           </IssueSurfaceProvider>
         </TimeTrackingProvider>
       </IssueEditLockProvider>

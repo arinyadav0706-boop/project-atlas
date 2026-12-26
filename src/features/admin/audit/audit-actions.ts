@@ -106,6 +106,14 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   COMMENT_DELETED: "Comment deleted",
   ATTACHMENT_UPLOADED: "File uploaded",
   ATTACHMENT_DELETED: "File deleted",
+  // Checklists (41_checklists BR-10)
+  CHECKLIST_ITEM_ADDED: "Checklist item added",
+  CHECKLIST_ITEM_UPDATED: "Checklist item edited",
+  CHECKLIST_ITEM_CHECKED: "Checklist item checked",
+  CHECKLIST_ITEM_UNCHECKED: "Checklist item unchecked",
+  CHECKLIST_ITEM_DELETED: "Checklist item deleted",
+  CHECKLIST_ITEM_RESTORED: "Checklist item restored",
+  CHECKLIST_ITEM_CONVERTED: "Checklist item turned into a subtask",
   // Time
   WORKLOG_CREATED: "Time logged",
   WORKLOG_UPDATED: "Logged time changed",
@@ -175,6 +183,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   Issue: "Issue",
   Comment: "Comment",
   Attachment: "File",
+  ChecklistItem: "Checklist item",
   Sprint: "Sprint",
   WorkLog: "Work log",
   Timesheet: "Timesheet",

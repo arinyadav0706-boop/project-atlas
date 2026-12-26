@@ -30,6 +30,7 @@ erDiagram
 
     ISSUE ||--o{ COMMENT : "has"
     ISSUE ||--o{ ATTACHMENT : "has"
+    ISSUE ||--o{ ISSUE_CHECKLIST_ITEM : "has steps (ADR-0094)"
     ISSUE ||--o{ ISSUE_LABEL : "tagged with"
     ISSUE ||--o{ ISSUE : "epic parent of"
     COMMENT ||--o{ COMMENT : "replies to (one level)"
@@ -114,6 +115,15 @@ erDiagram
         string uploadedById FK
         string fileName
         string storageKey
+    }
+    ISSUE_CHECKLIST_ITEM {
+        string id PK
+        string issueId FK
+        string text
+        boolean done
+        int position
+        string doneById FK
+        datetime doneAt
     }
     NOTIFICATION {
         string id PK

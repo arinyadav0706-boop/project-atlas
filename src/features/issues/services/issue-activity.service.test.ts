@@ -178,6 +178,44 @@ describe("IssueActivityService.list", () => {
   });
 });
 
+describe("checklist lines (41_checklists BR-10)", () => {
+  it("names the item by the text it had, and the subtask a conversion made", async () => {
+    pageOf([
+      row({
+        id: "a3",
+        action: "CHECKLIST_ITEM_UPDATED",
+        entityId: "ci1",
+        beforeData: { text: "Write tests" },
+        afterData: { issueId: "i1", text: "Write unit tests" },
+      }),
+      row({
+        id: "a2",
+        action: "CHECKLIST_ITEM_CONVERTED",
+        entityId: "ci2",
+        afterData: { issueId: "i1", text: "Ping security", subtaskId: "s1", subtaskKey: "VWP-9" },
+      }),
+      row({
+        id: "a1",
+        action: "CHECKLIST_ITEM_CHECKED",
+        entityId: "ci1",
+        afterData: { issueId: "i1", text: "Write tests" },
+      }),
+    ]);
+    const page = await IssueActivityService.list(actor, "i1", { type: "all", limit: 20 });
+    expect(page.items[0]!.changes).toEqual([
+      { field: "checklistItem", from: "Write tests", to: "Write unit tests" },
+    ]);
+    expect(page.items[1]!.changes).toEqual([
+      { field: "checklistItem", from: null, to: "Ping security" },
+      { field: "subtask", from: null, to: "VWP-9" },
+    ]);
+    expect(page.items[2]!.changes).toEqual([
+      { field: "checklistItem", from: null, to: "Write tests" },
+    ]);
+    expect(page.items.every((i) => i.category === "other")).toBe(true);
+  });
+});
+
 describe("activity cursor", () => {
   it("round-trips and rejects garbage", () => {
     const c = encodeActivityCursor({ createdAt: at, id: "x" });

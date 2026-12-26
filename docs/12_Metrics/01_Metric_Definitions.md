@@ -300,6 +300,22 @@ These terms mean exactly this, everywhere:
 - **Where (build):** `src/features/timesheets/lib/` (reuses `planDays`) ·
   **Spec:** `docs/02_Modules/36_time_reports.md` v2.0 · **ADR-0085**
 
+### 11. Checklist progress (per issue)
+
+- **Question:** how many of this issue's steps are ticked?
+- **Scope:** one issue, live. **Formula:** `done / total` over the issue's live
+  checklist items (`deletedAt IS NULL`); `done` = items with `done = true`.
+  A count, never a percentage of effort — items are not sized. The section
+  header also shows `round(done / total × 100)`%.
+- **Empty:** an issue with no items has **no** progress (absent from the card,
+  not `0/0`), per rule 4.
+- **Not an input to anything:** workload, velocity, cycle time, burndown and
+  Done are all computed without it (41_checklists BR-12). Subtask progress
+  (26_subtasks BR-11) is a separate count with its own chip.
+- **Where:** `issue-card.mapper.ts` (cards, list rows), `checklist.service.ts`
+  (the section and the title chip) · **Spec:** `docs/02_Modules/41_checklists.md`
+  · **ADR-0094**
+
 ---
 
 ## Planned metrics — definitions agreed up front

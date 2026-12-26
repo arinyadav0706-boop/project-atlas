@@ -592,6 +592,30 @@ is strict (Zod). Not mirrored to `audit_logs`: a personal display preference.
 `(approverId, decidedAt DESC, id)` for the approvals inbox's Decided list
 (§2.26's `(approverId, status)` keeps serving the waiting list).
 
+### 2.34 `IssueChecklistItem` (ADR-0094)
+
+`issue_checklist_items` — one step inside an issue (41_checklists). One list
+per issue, so there is no checklist table: items hang off the issue.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String (PK) | |
+| issueId | String FK → Issue | the issue; tenant reached through its project |
+| text | VARCHAR(500) | plain text, one line, trimmed (BR-4); `CHECK (char_length(btrim(text)) > 0)` |
+| done | Boolean | default false |
+| position | Int | dense 0-based order among live items; renumbered on move (BR-7) |
+| doneById | String? FK → User | who ticked it; `SET NULL` on user delete |
+| doneAt | DateTime? | when; `CHECK ("done" = ("doneAt" IS NOT NULL))` (BR-6) |
+| createdAt, updatedAt, createdBy, updatedBy | | |
+| deletedAt | DateTime? | soft delete; Undo clears it (BR-8) |
+
+- Indexes `(issueId, position)` (the panel, and every card's `3/7`) and
+  `(doneById)` (the FK).
+- At most 100 live rows per issue, enforced in the service under
+  `SELECT … FOR UPDATE` on the issue row (BR-3).
+- Back-relations: `Issue.checklistItems`, `User.checkedItems`.
+- Migration `20261227160000_issue_checklists`.
+
 ### 2.30 Enum and value additions
 
 `TimesheetStatus`, `ApproverRelation`, `TimesheetApprovalStatus`,
@@ -630,7 +654,7 @@ one-line, reviewed addition.
 - `Project` 1—* `ProjectMember`, `Sprint`, `Issue`
 - `User` 1—* `ProjectMember`, `Issue` (as assignee/reporter), `Comment`, `Attachment`, `Notification`
 - `Sprint` 1—* `Issue` (optional — null while in backlog)
-- `Issue` 1—* `Comment`, `Attachment`, `IssueLabel`; self-relation to `Epic` (an `Issue` of type `EPIC`)
+- `Issue` 1—* `Comment`, `Attachment`, `IssueLabel`, `IssueChecklistItem`; self-relation to `Epic` (an `Issue` of type `EPIC`)
 - `Comment` 1—* `Comment` (self-relation via `parentCommentId`, one level of replies only)
 - `Label` *—* `Issue` via `IssueLabel`
 
@@ -645,6 +669,7 @@ Full visual: `02_ER_Diagram.md`.
 | `ProjectMember` | unique `(projectId, userId)`; index `userId` | membership checks, "my projects" queries |
 | `Issue` | unique `(projectId, key)`; unique `(projectId, status, rank)` (ADR-0010, `COLLATE "C"`); index `(projectId, sprintId, rank)` (backlog, ADR-0013); index `(sprintId)`; index `(assigneeId, status)` | board (per-status, rank order), backlog (unscheduled, rank order), "my issues" |
 | `Comment` | index `issueId` | issue detail view |
+| `IssueChecklistItem` | index `(issueId, position)`; index `doneById` | checklist panel + card progress (ADR-0094) |
 | `Notification` | index `(userId, isRead)` | notification bell query |
 | `AuditLog` | index `(organizationId, createdAt)` | audit review, newest-first |
 | `FeatureFlag` | unique `(organizationId, key)` | per-org flag override lookup (ADR-0023) |
