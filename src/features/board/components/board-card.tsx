@@ -15,6 +15,7 @@ import {
 } from "@/features/issues/components/issue-list-parts";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import { ChecklistProgressChip } from "@/features/checklists/components/checklist-progress-chip";
 
 // A board card, from Stitch 07: type and key; the title in two lines; the
 // blocked badge, labels, components and epic; then priority, due date,
@@ -188,6 +189,12 @@ export function BoardCard({
               <MaterialSymbol name="check_box:wght=450" size={13} />
               {item.subtaskProgress.done}/{item.subtaskProgress.total}
             </span>
+          )}
+          {item.checklistProgress && (
+            <ChecklistProgressChip
+              done={item.checklistProgress.done}
+              total={item.checklistProgress.total}
+            />
           )}
         </div>
         {item.assignee && (

@@ -4,7 +4,7 @@ import { isActivePath, navItems } from "./nav-items";
 const labels = (isOrgAdmin: boolean, managesTeam: boolean) =>
   navItems({ isOrgAdmin, managesTeam }).map((item) => item.label);
 
-const EVERYONE = ["Home", "Projects", "Issues", "Inbox", "Dashboards", "Timesheets"];
+const EVERYONE = ["Home", "Projects", "Issues", "Inbox", "Dashboards", "Delivery", "Timesheets"];
 
 describe("navItems", () => {
   it.each([
@@ -14,6 +14,11 @@ describe("navItems", () => {
     ["an org admin who manages a team", true, true, [...EVERYONE, "My team", "Workload"]],
   ])("%s", (_who, isOrgAdmin, managesTeam, expected) => {
     expect(labels(isOrgAdmin, managesTeam)).toEqual(expected);
+  });
+
+  it("offers Workload to a project lead who manages no team (21_workload BR-17)", () => {
+    const items = navItems({ isOrgAdmin: false, managesTeam: false, hasWorkloadScope: true });
+    expect(items.map((item) => item.label)).toEqual([...EVERYONE, "Workload"]);
   });
 
   it("offers no Approvals link while it has no page (TS-9)", () => {

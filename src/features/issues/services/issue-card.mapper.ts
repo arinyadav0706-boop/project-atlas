@@ -1,4 +1,4 @@
-import { isOverdue } from "@/shared/lib/day";
+import { isOverdue, toDayString } from "@/shared/lib/day";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type {
   IssueListItemDto,
@@ -29,6 +29,7 @@ export interface IssueCardRow {
   priority: IssuePriorityDto;
   storyPoints: number | null;
   dueDate: Date | null;
+  startDate?: Date | null;
   updatedAt: Date;
   version: number;
   assignee: { id: string; name: string; avatarUrl: string | null } | null;
@@ -37,6 +38,7 @@ export interface IssueCardRow {
   parentId?: string | null;
   parent?: { id?: string; key: string } | null;
   subtasks?: { status: IssueStatusDto }[];
+  checklistItems?: { done: boolean }[];
   _count?: { linksIn: number };
   labels?: { label: { id: string; name: string; color: string } }[];
   components?: { component: { id: string; name: string } }[];
@@ -50,6 +52,7 @@ export interface IssueCardRow {
  */
 export function toIssueCardDto(row: IssueCardRow, today: Date): IssueListItemDto {
   const subtasks = row.subtasks ?? [];
+  const checklist = row.checklistItems ?? [];
   return {
     id: row.id,
     projectId: row.projectId,
@@ -62,6 +65,7 @@ export function toIssueCardDto(row: IssueCardRow, today: Date): IssueListItemDto
     storyPoints: row.storyPoints,
     dueDate: row.dueDate?.toISOString() ?? null,
     dueOverdue: isOverdue(row.dueDate, row.status === "DONE", today),
+    startDate: row.startDate ? toDayString(row.startDate) : null,
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     assignee: row.assignee,
@@ -72,6 +76,9 @@ export function toIssueCardDto(row: IssueCardRow, today: Date): IssueListItemDto
     parentKey: row.parent?.key,
     subtaskProgress: subtasks.length
       ? { done: subtasks.filter((s) => s.status === "DONE").length, total: subtasks.length }
+      : undefined,
+    checklistProgress: checklist.length
+      ? { done: checklist.filter((i) => i.done).length, total: checklist.length }
       : undefined,
     blockedBy: row._count?.linksIn ?? 0,
     // Flattened out of their join rows so the DTO carries the entity, not the

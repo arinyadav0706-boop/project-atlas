@@ -226,6 +226,7 @@ export function IssueFilterBar({
       },
       options: [
         { value: ALL, label: "Any due date" },
+        { value: "TODAY", label: "Due today" },
         { value: "OVERDUE", label: "Overdue" },
         { value: "THIS_WEEK", label: "Due this week" },
         { value: "NONE", label: "No due date" },

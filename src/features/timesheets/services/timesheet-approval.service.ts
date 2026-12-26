@@ -9,6 +9,7 @@ import { fromIsoDate, toIsoDate, todayIn } from "@/features/timesheets/lib/perio
 import { scopeCovers, scopeIsEmpty, timeScope } from "@/features/timesheets/services/time-scope";
 import { TeamService } from "@/features/teams/services/team.service";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
@@ -152,10 +153,13 @@ async function requireDecider(actor: Actor, sheet: TimesheetRecord): Promise<voi
 // 38 BR-1: the owner, anyone ever asked to approve the week, and anyone whose
 // time scope covers the owner (a manager of their team, or a holder of
 // VIEW_TIME_REPORTS — every admin included). Everyone else: 404 (BR-32).
-async function requireViewer(actor: Actor, sheet: TimesheetRecord): Promise<void> {
-  if (sheet.userId === actor.userId) return;
-  if (scopeCovers(await timeScope(actor), sheet.userId)) return;
-  if ((await TimesheetRepository.isApproverOf(sheet.id, actor.userId)) > 0) return;
+// Says which of those let the caller in: only "scope" is a management read
+// (ADR-0096 §4); an approver reading the week they were asked to decide is the
+// approval itself, which the trail already records.
+async function requireViewer(actor: Actor, sheet: TimesheetRecord): Promise<"owner" | "scope" | "approver"> {
+  if (sheet.userId === actor.userId) return "owner";
+  if (scopeCovers(await timeScope(actor), sheet.userId)) return "scope";
+  if ((await TimesheetRepository.isApproverOf(sheet.id, actor.userId)) > 0) return "approver";
   throw new NotFoundError("Timesheet not found.");
 }
 
@@ -358,7 +362,12 @@ export const TimesheetApprovalService = {
   // see it (38 BR-1); deciding is a separate check (canDecide).
   async viewWeek(actor: Actor, timesheetId: string): Promise<{ week: TimesheetWeekDto; ownerName: string }> {
     const sheet = await loadSheet(actor, timesheetId);
-    await requireViewer(actor, sheet);
+    if ((await requireViewer(actor, sheet)) === "scope") {
+      await ManagementViewAudit.record(actor, sheet.userId, "TIMESHEET", {
+        timesheetId: sheet.id,
+        periodStart: toIsoDate(sheet.periodStart),
+      });
+    }
     const owner = await TimesheetRepository.userName(sheet.userId);
     return { week: await weekForViewer(actor, sheet), ownerName: owner?.name ?? "" };
   },

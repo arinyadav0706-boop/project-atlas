@@ -105,6 +105,15 @@ describe("formatCapacityPercent never reports real work as 0%", () => {
     expect(formatCapacityPercent(0, 0)).toBe("0%");
   });
 
+  it("never reads exactly full when the minutes are over (BR-13a)", () => {
+    expect(formatCapacityPercent(2401, 100, true)).toBe(">100%");
+    expect(formatCapacityPercent(3000, 125, true)).toBe("125%");
+  });
+
+  it("has no percentage for a column with no working days left", () => {
+    expect(formatCapacityPercent(480, null, true)).toBe("no days left");
+  });
+
   it("leaves ordinary percentages alone", () => {
     expect(formatCapacityPercent(700, 26)).toBe("26%");
     expect(formatCapacityPercent(2400, 100)).toBe("100%");

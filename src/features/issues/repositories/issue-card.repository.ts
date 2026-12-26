@@ -32,6 +32,8 @@ export const issueCardSelect = {
   priority: true,
   storyPoints: true,
   dueDate: true,
+  // The list's optional Start column (04_issues BR-20).
+  startDate: true,
   updatedAt: true,
   version: true,
   assignee: { select: { id: true, name: true, avatarUrl: true } },
@@ -46,6 +48,9 @@ export const issueCardSelect = {
   // For "2 of 5 done". The rows rather than two counts: Prisma can count a
   // relation once per query, and this is one indexed read for the whole page.
   subtasks: { where: { deletedAt: null }, select: { status: true } },
+  // Checklist "3/7" (ADR-0094 §8). Booleans, not two counts, for the same
+  // reason as subtasks; at most 100 per issue (41_checklists BR-3).
+  checklistItems: { where: { deletedAt: null }, select: { done: true } },
   // Open blockers (ADR-0046). A filtered relation count, not a column on
   // Issue: "blocked" is a question asked of the link table, and a cached flag
   // would go stale the moment a blocker closed. One grouped sub-query per

@@ -7,10 +7,11 @@ import { ReportService } from "@/features/reports/services/report.service";
 import { TeamService } from "@/features/teams/services/team.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { TimesheetApprovalService } from "@/features/timesheets/services/timesheet-approval.service";
-import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
+import { hasCapability } from "@/features/admin/authz/capabilities";
+import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { HOME_PANELS, type HomePanelId } from "@/features/home/lib/home-layout";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
-import { addDays, daysBetween } from "@/shared/lib/day";
+import { addDays, daysBetween, toDayString } from "@/shared/lib/day";
 import { plainPreview } from "@/features/comments/lib/mentions";
 import { relativeTime } from "@/shared/lib/relative-time";
 import { isOverdue } from "@/shared/lib/day";
@@ -95,7 +96,7 @@ const NO_STATS: HomeProjectStatsDto = {
   memberCount: 0,
 };
 
-const NO_SUMMARY: HomeSummaryDto = {
+const NO_SUMMARY: Omit<HomeSummaryDto, "completedFrom" | "completedTo"> = {
   open: 0,
   projects: 0,
   due: 0,
@@ -121,11 +122,15 @@ export interface HomeSprintRef {
 // replay; cache() makes that one read per request.
 const replayOf = cache((actor: Actor, sprintId: string) => ReportService.sprintReplay(actor, sprintId));
 
-/** BR-22: who may see the team panels, decided here and nowhere else. */
+/**
+ * BR-22: who may see the team panels, decided here and nowhere else. Whose
+ * bars and rows they hold is the people-visibility rule's (ADR-0096), with
+ * Workload's org-wide capability.
+ */
 const teamAccess = cache(async (actor: Actor) => {
   const [manages, admin] = await Promise.all([
     TeamService.managesAnyTeam(actor),
-    Promise.resolve(hasCapability(actor, AdminCapability.MANAGE_TEAMS)),
+    Promise.resolve(hasCapability(actor, OrgWide.WORK)),
   ]);
   return { manages, admin };
 });
@@ -372,6 +377,7 @@ export const HomeService = {
                 title: i.title,
                 context: i.key,
                 href: `/projects/${i.projectId}/issues/${i.id}`,
+                issueId: i.id,
               },
             ]
           : [],
@@ -434,24 +440,26 @@ export const HomeService = {
     period: HomePeriod = "week",
     sprint: HomeSprintRef | null = null,
   ): Promise<HomeSummaryDto> {
-    if (projectIds.length === 0) return NO_SUMMARY;
     const clock = await orgClock(actor.organizationId);
     const { now, timeZone } = clock;
     const w = periodWindows(period, now, sprint, timeZone);
-    const [counts, events] = await Promise.all([
+    // The org days Completed covers (ADR-0095), returned so the card links to
+    // exactly them.
+    const days = { from: w.days[0] ?? toDayString(w.dueFrom), to: clock.todayIso };
+    if (projectIds.length === 0) return { ...NO_SUMMARY, completedFrom: days.from, completedTo: days.to };
+    const [counts, completed] = await Promise.all([
       HomeRepository.summaryCounts(projectIds, actor.userId, w.dueFrom, w.dueBefore, clock.today),
-      HomeRepository.completions(projectIds, actor.userId, w.previousFrom),
+      HomeRepository.completed(projectIds, actor.userId, days, { from: w.previousFrom, to: w.previousTo }, timeZone),
     ]);
-    // Distinct issues: a reopened-and-redone issue is one completion per window.
-    const distinct = (keep: (at: Date) => boolean) =>
-      new Set(events.filter((e) => keep(e.at)).map((e) => e.issueId)).size;
+    // One resolution date per issue, so a reopened-and-redone issue counts
+    // once, on its latest finish (12_Metrics §12).
     return {
       ...counts,
-      completed: distinct((at) => at >= w.completedFrom && at <= now),
-      completedBefore: distinct((at) => at >= w.previousFrom && at < w.previousTo),
-      completedByDay: w.days.map((day) =>
-        distinct((at) => at >= w.completedFrom && zonedDayString(timeZone, at) === day),
-      ),
+      completed: completed.count,
+      completedBefore: completed.before,
+      completedFrom: days.from,
+      completedTo: days.to,
+      completedByDay: w.days.map((day) => completed.at.filter((at) => zonedDayString(timeZone, at) === day).length),
     };
   },
 
@@ -534,7 +542,8 @@ export const HomeService = {
     if (!access.manages && !access.admin) return undefined;
     const replay = sprint ? await replayOf(actor, sprint.id) : null;
     if (!replay) return { unit: "points", total: 0, people: [] };
-    const visible = access.admin ? null : await TeamService.getManagedUserIds(actor);
+    const scope = await PeopleVisibility.scope(actor, OrgWide.WORK);
+    const visible = scope.orgWide ? null : new Set([...scope.reports, actor.userId]);
     const byPerson = new Map<string, number>();
     let total = 0;
     for (const issue of replay.issues) {
@@ -564,7 +573,7 @@ export const HomeService = {
   // BR-22 / BR-24: team managers only; undefined for everyone else.
   async teamTimesheets(actor: Actor): Promise<HomeTeamTimesheetsDto | undefined> {
     if (!(await teamAccess(actor)).manages) return undefined;
-    const managed = [...(await TeamService.getManagedUserIds(actor))].filter((id) => id !== actor.userId);
+    const managed = [...(await PeopleVisibility.reports(actor))];
     const team = await TimesheetService.teamPeriod(actor, managed);
     const sorted = [...team.people].sort(
       (a, b) =>

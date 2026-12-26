@@ -2,7 +2,11 @@ import Link from "next/link";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import { CARD, hours } from "@/features/workload/components/status-meta";
-import type { WorkloadTotalsDto } from "@/features/workload/types/workload.types";
+import { unassignedHref, unestimatedHref } from "@/features/workload/lib/workload-links";
+import type {
+  WorkloadTotalsDto,
+  WorkloadUnassignedDto,
+} from "@/features/workload/types/workload.types";
 
 // The four headline figures (Stitch 18).
 //
@@ -71,6 +75,13 @@ export function WorkloadSummary({ totals }: { totals: WorkloadTotalsDto }) {
             >
               {values[i]}
             </p>
+            {/* Points beside the count rather than a fifth tile (BR-20): the
+                same work in the other unit, and four tiles already fill the row. */}
+            {tile.label === "Open issues" && totals.points > 0 && (
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {totals.points} {totals.points === 1 ? "point" : "points"}
+              </p>
+            )}
           </div>
         </div>
       ))}
@@ -85,21 +96,30 @@ export function WorkloadSummary({ totals }: { totals: WorkloadTotalsDto }) {
  * comfortable purely because nobody has estimated anything. Every figure below
  * this line is a floor, not a measurement, and the banner says so.
  *
- * The link carries the team (ADR-0073 §1): the sentence counts this team's
+ * The link carries the scope (ADR-0073 §1): the sentence counts this team's
  * open unestimated issues, so the list it opens must too. `openOnly=true` for
  * the same reason — without it the destination disagreed with the number that
- * sent you there.
+ * sent you there. Under the Active sprints filter the Issues list can only
+ * narrow to one sprint; when the work spans several, the link says it opens
+ * all of them (BR-18).
  */
 export function EstimateCoverageBanner({
   totals,
   teamId,
+  projectId,
+  sprintFilter,
+  sprintId,
 }: {
   totals: WorkloadTotalsDto;
   teamId: string | null;
+  projectId: string | null;
+  sprintFilter: boolean;
+  sprintId: string | null;
 }) {
   if (totals.unestimated === 0) return null;
 
-  const href = `/issues?${teamId ? `teamId=${encodeURIComponent(teamId)}&` : ""}hasEstimate=false&openOnly=true`;
+  const href = unestimatedHref({ teamId, projectId, sprintId });
+  const label = sprintFilter && !sprintId ? "View all unestimated →" : "View unestimated →";
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[14px] bg-cat-blue-tint px-4 py-[11px] text-[13px] text-foreground-soft">
@@ -114,7 +134,44 @@ export function EstimateCoverageBanner({
         href={href}
         className="whitespace-nowrap font-semibold text-cat-blue-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        View unestimated →
+        {label}
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Open work nobody is assigned is in no row, so it is stated here (BR-19):
+ * otherwise a team can look comfortable while a pile of work waits for an
+ * owner. Same tint family as the banner above, neutral rather than blue.
+ */
+export function UnassignedNotice({
+  unassigned,
+  sprintFilter,
+}: {
+  unassigned: WorkloadUnassignedDto;
+  sprintFilter: boolean;
+}) {
+  if (unassigned.openIssues === 0) return null;
+  const n = unassigned.openIssues;
+  const projects = unassigned.projectIds.length;
+  const label = sprintFilter && !unassigned.sprintId ? "View all unassigned →" : "View unassigned →";
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[14px] bg-surface-sunken px-4 py-[11px] text-[13px] text-foreground-soft">
+      <p className="flex min-w-0 items-center gap-2.5">
+        <MaterialSymbol name="person_off" size={18} className="text-muted-foreground" />
+        <span>
+          {n} open {n === 1 ? "issue" : "issues"} in{" "}
+          {projects === 1 ? "this project" : `these ${projects} projects`} {n === 1 ? "has" : "have"}{" "}
+          no assignee, so {n === 1 ? "it is" : "they are"} in nobody&rsquo;s load.
+        </span>
+      </p>
+      <Link
+        href={unassignedHref(unassigned)}
+        className="whitespace-nowrap font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        {label}
       </Link>
     </div>
   );

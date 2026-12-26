@@ -77,7 +77,10 @@ async function invariantHolds(): Promise<boolean> {
     SELECT count(*) AS wrong
     FROM "issues" i
     JOIN "workflow_statuses" w ON w."id" = i."statusId"
-    WHERE i."deletedAt" IS NULL AND w."category" <> i."status"
+    WHERE i."deletedAt" IS NULL
+      AND (w."category" <> i."status"
+        -- and its resolution date (BR-2a): set exactly when Done.
+        OR (i."status" = 'DONE') <> (i."resolvedAt" IS NOT NULL))
   `;
   return Number(rows[0]!.wrong) === 0;
 }

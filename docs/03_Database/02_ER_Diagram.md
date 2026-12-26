@@ -27,9 +27,12 @@ erDiagram
     PROJECT ||--o{ ISSUE : "contains"
 
     SPRINT ||--o{ ISSUE : "scopes (optional)"
+    SPRINT ||--o{ SPRINT_SCOPE_ISSUE : "records scope (ADR-0091)"
+    ISSUE ||--o{ SPRINT_SCOPE_ISSUE : "committed / added"
 
     ISSUE ||--o{ COMMENT : "has"
     ISSUE ||--o{ ATTACHMENT : "has"
+    ISSUE ||--o{ ISSUE_CHECKLIST_ITEM : "has steps (ADR-0094)"
     ISSUE ||--o{ ISSUE_LABEL : "tagged with"
     ISSUE ||--o{ ISSUE : "epic parent of"
     COMMENT ||--o{ COMMENT : "replies to (one level)"
@@ -76,6 +79,18 @@ erDiagram
         string status
         datetime startDate
         datetime endDate
+        datetime scopeSnapshotAt
+        boolean scopeSnapshotLate
+        datetime completedAt
+    }
+    SPRINT_SCOPE_ISSUE {
+        string id PK
+        string sprintId FK
+        string issueId FK
+        boolean committed
+        int storyPoints
+        int estimateMinutes
+        string outcome
     }
     ISSUE {
         string id PK
@@ -115,12 +130,24 @@ erDiagram
         string fileName
         string storageKey
     }
+    ISSUE_CHECKLIST_ITEM {
+        string id PK
+        string issueId FK
+        string text
+        boolean done
+        int position
+        string doneById FK
+        datetime doneAt
+    }
     NOTIFICATION {
         string id PK
         string userId FK
         string type
         string entityType
         string entityId
+        string issueId FK "ADR-0076"
+        string projectId FK "ADR-0076"
+        string commentId FK "ADR-0086"
         boolean isRead
     }
     AUDIT_LOG {
@@ -210,5 +237,32 @@ erDiagram
         enum relation
         string approverId FK
         enum status
+    }
+```
+
+## Project requests (ADR-0090)
+
+`Organization.projectCreationPolicy` (`EVERYONE` · `RESTRICTED`) decides who may
+create projects; a member who can't asks with a `ProjectRequest`.
+
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ PROJECT_REQUEST : has
+    USER ||--o{ PROJECT_REQUEST : "asks (requester)"
+    USER |o--o{ PROJECT_REQUEST : "decides (reviewer)"
+    PROJECT_REQUEST |o--o| PROJECT : "approval creates"
+
+    PROJECT_REQUEST {
+        string id PK
+        string organizationId FK
+        string requesterId FK
+        string name
+        string key "optional suggestion"
+        string reason
+        enum status "PENDING APPROVED DECLINED CANCELLED"
+        string decidedById FK
+        datetime decidedAt
+        string declineReason
+        string projectId FK "unique"
     }
 ```

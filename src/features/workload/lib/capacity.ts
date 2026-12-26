@@ -40,16 +40,20 @@ export function remainingMinutes(
   return Math.max(estimateMinutes - loggedMinutes, 0);
 }
 
-// Weeks of queued work, rounded to one decimal for display stability. The
-// status band is computed from this same rounded value, so the label always
-// agrees with the number on screen.
+// Weeks of queued work, rounded to one decimal — for display only. Bands are
+// judged on the unrounded value (`exactWeeks`): banding the rounded one moved
+// the Overloaded line to about 82 h of a 40 h week (21_workload BR-6).
 export function weeksOfWork(remaining: number, weeklyCapacity: number): number {
-  return Math.round((remaining / weeklyCapacity) * 10) / 10;
+  return Math.round(exactWeeks(remaining, weeklyCapacity) * 10) / 10;
 }
 
-// Status band (BR-6). `openIssues` distinguishes "nothing assigned" from
-// "assigned but nothing estimated" — both have zero remaining effort, and a
-// manager needs to tell them apart.
+export function exactWeeks(remaining: number, weeklyCapacity: number): number {
+  return remaining / weeklyCapacity;
+}
+
+// Status band (BR-6), from UNROUNDED weeks. `openIssues` distinguishes
+// "nothing assigned" from "assigned but nothing estimated" — both have zero
+// remaining effort, and a manager needs to tell them apart.
 export function workloadStatus(weeks: number, openIssues: number): WorkloadStatus {
   if (openIssues === 0) return "IDLE";
   if (weeks > OVERLOADED_WEEKS) return "OVERLOADED";
@@ -66,8 +70,17 @@ export function loadFraction(weeks: number): number {
 // 45-hour week rounds to zero, and a cell reading "9m / 0%" tells a manager
 // there is nothing there when there is something — the empty/zero/unknown
 // distinction the visualisation rules insist on
-// (docs/05_UI/03_Data_Visualisation.md §4 rule 6).
-export function formatCapacityPercent(minutes: number, percent: number): string {
+// (docs/05_UI/03_Data_Visualisation.md §4 rule 6). The same rule the other way
+// round: an over-capacity cell that rounds to 100% must not read as exactly
+// full, and a column with no working days left has no percentage at all
+// (21_workload BR-13a).
+export function formatCapacityPercent(
+  minutes: number,
+  percent: number | null,
+  overCapacity = false,
+): string {
+  if (percent === null) return "no days left";
+  if (overCapacity && percent <= 100) return ">100%";
   return minutes > 0 && percent === 0 ? "<1%" : `${percent}%`;
 }
 

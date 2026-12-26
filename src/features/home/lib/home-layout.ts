@@ -2,11 +2,13 @@
 // panels; this is the vocabulary and the default. Pure, so the page, the
 // service and the dialog all read the same rules.
 
-export const HOME_ROWS = ["summary", "sprint", "work", "team", "projects", "activity"] as const;
+// "day" (My Day, ADR-0093 §6) sits under the Summary cards by default.
+export const HOME_ROWS = ["summary", "day", "sprint", "work", "team", "projects", "activity"] as const;
 export type HomeRowId = (typeof HOME_ROWS)[number];
 
 export const HOME_PANELS = [
   "summary",
+  "myDay",
   "burnUp",
   "myWeek",
   "myWork",
@@ -24,6 +26,7 @@ export type HomePanelId = (typeof HOME_PANELS)[number];
 /** Which panels share a row, wide one first, in Stitch 02's order. */
 export const ROW_PANELS: Record<HomeRowId, readonly HomePanelId[]> = {
   summary: ["summary"],
+  day: ["myDay"],
   sprint: ["burnUp", "myWeek"],
   work: ["myWork", "attention"],
   team: ["statusMix", "completedByAssignee", "teamTimesheets"],
@@ -33,6 +36,7 @@ export const ROW_PANELS: Record<HomeRowId, readonly HomePanelId[]> = {
 
 export const ROW_LABEL: Record<HomeRowId, string> = {
   summary: "Summary",
+  day: "My Day",
   sprint: "Sprint and my week",
   work: "My work and attention",
   team: "Workload and team",
@@ -42,6 +46,7 @@ export const ROW_LABEL: Record<HomeRowId, string> = {
 
 export const PANEL_LABEL: Record<HomePanelId, string> = {
   summary: "Summary cards",
+  myDay: "My Day",
   burnUp: "Sprint burn-up",
   myWeek: "My week",
   myWork: "My work",

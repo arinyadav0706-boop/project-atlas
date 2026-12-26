@@ -10,6 +10,7 @@ import { SetBreadcrumb, type Crumb } from "@/shared/components/app-shell/breadcr
 import { TopBarActions } from "@/shared/components/app-shell/top-bar-slot";
 import { BAR_BUTTON, IssueActionsMenu } from "./issue-actions-menu";
 import { WatchButton } from "./watch-button";
+import { AddToMyDayButton } from "@/features/my-day/components/add-to-my-day-button";
 import type {
   IssueDetailDto,
   IssueNeighboursDto,
@@ -125,6 +126,7 @@ export function IssuePageHeader({
           )}
           {/* Stitch 11's order: watchers, then copy link, then ⋯. */}
           <WatchButton issueId={issue.id} version={issue.version} />
+          <AddToMyDayButton issueId={issue.id} className={BAR_BUTTON} />
           <button
             type="button"
             aria-label="Copy link"

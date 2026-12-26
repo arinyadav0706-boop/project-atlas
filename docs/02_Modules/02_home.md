@@ -1,7 +1,7 @@
 # Module: Home
 
-**Status:** v4.1 (Stitch 02 panel set, ADR-0067; interaction audit fixes) · **Owner:** Founding CTO · **Last Updated:** 2026-12-26 (v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
-· **Decisions:** ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
+**Status:** v4.2 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
+· **Decisions:** ADR-0093 (My Day: a thirteenth panel in a seventh row; amends ADR-0067 and ADR-0068), ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
 ## Overview
@@ -28,13 +28,15 @@ is fixed by ADR-0057, and every element on it must be backed by real data
 
 ## The panel set (ADR-0067, amending ADR-0057)
 
-Since v4.0 Home has the **twelve panels of the approved Stitch 02 screen**.
-A thirteenth needs a new ADR. Three of them are about other people and the
-server builds them only for the people allowed to see them (BR-22).
+Since v4.0 Home has the **twelve panels of the approved Stitch 02 screen**,
+and since v4.2 a thirteenth, **My Day** (ADR-0093, module 40). Another needs
+a new ADR. Three of them are about other people and the server builds them
+only for the people allowed to see them (BR-22).
 
 | # | Panel | Who sees it | Rule |
 |---|---|---|---|
 | 1 | **Summary** (5 cards) | everyone | BR-10, BR-18 |
+| 1b | **My Day**: my private plan for today, with suggestions | everyone (only the owner's own plan) | BR-27, 40_my_day |
 | 2 | **Sprint burn-up** of my sprint | everyone with a sprint | BR-19 |
 | 3 | **My week** (my timesheet) | everyone whose org has a timesheet policy | BR-20 |
 | 4 | **My work** (Assigned / Reported / Mentioned) | everyone | BR-1, BR-13 |
@@ -60,7 +62,7 @@ never by adding a box.
 
 | # | Panel | Phase | Data |
 |---|---|---|---|
-| 1 | **Summary**: open, due this week, in progress (+ in review), blocked, completed (30 days) | 1 | `Issue`, `IssueLink`, `AuditLog` (BR-10) |
+| 1 | **Summary**: open, due this week, in progress (+ in review), blocked, completed (30 days) | 1 | `Issue` (incl. `resolvedAt`), `IssueLink` (BR-10) |
 | 2 | **My Work**: Assigned to me (phase 1); Reported by me, Mentioned (phase 2) | 1 / 2 | `Issue`, `CommentMention` |
 | 3 | **Needs your attention**: the unified `AttentionSource` stream (BR-2) | 1 | existing sources |
 | 4 | **Your focus**: due soon first, then my highest-priority open work (BR-11). Absorbs "Due soon" | 1 | `Issue` |
@@ -160,11 +162,17 @@ never by adding a box.
   - *Blocked*: open, with at least one open `BLOCKS` link pointing at it
     (ADR-0046 §3). "Blocked" is a question asked of the link table, never a
     status.
-  - *Completed* (the period's window, BR-18): currently in a `DONE`-category status, and an
-    `ISSUE_STATUS_CHANGED` audit row moved it into category `DONE` within the
-    last 30 days. Candidates are limited to issues updated in that window, so
-    the audit read stays bounded. Counted for the current assignee, so an issue
-    reassigned after completion counts for its new assignee.
+  - *Completed* (the period's window, BR-18): `resolvedAt` falls on one of
+    the window's days on the organization's clock (12_Metrics "Completed", ADR-0088, ADR-0095). That means
+    currently Done, counted once, on its latest finish: an issue reopened and
+    finished again counts on the second day only, and one moved between two
+    Done statuses keeps its first. Counted for the current assignee, so an
+    issue reassigned after completion counts for its new assignee. The card
+    links to `/issues?assigneeId=<me>&completedFrom=<first day>&completedTo=<today>`
+    (04_issues BR-18), with the same projects as the count (BR-9), so the
+    number and the list agree (audit H-14). *(Until 2026-12-27: issues
+    currently Done with an audit move into Done in the window, which had no
+    list to open.)*
   - No trend arrows until weekly history exists (BR-12).
 - **BR-11 (Your focus)** *(retired in v4.0, ADR-0067)*: my open issues due within 7 days or overdue, soonest
   first; then my highest-priority open issues without a near due date, to fill
@@ -232,9 +240,11 @@ never by adding a box.
     sprint's start to its end / from today to 30 days ahead. Overdue is shown
     beside it, never inside it.
   - *Completed*: since Monday / since my sprint started, across all my
-    projects / the last 30 days, compared with the window before it (last week
-    to the same weekday / the same number of days before the sprint started /
-    the 30 days before).
+    projects / the last 30 days including today (the organization's days, ADR-0095), compared with the window
+    before it (last week to the same weekday / the same number of days before
+    the sprint started / the 30 days before). The 30-day window is whole days
+    (until 2026-12-27 it was the last 30 × 24 hours), so the list it opens can
+    name its days.
   - *Workload by status*: only my sprint's issues on "Sprint".
 
   "Sprint" is disabled without a sprint (BR-19). Card second lines: "across N
@@ -242,7 +252,7 @@ never by adding a box.
   week" (or the period's wording). Only Completed has a sparkline
   (completions per day); the others have no history (BR-12). Each card links
   to the issue list filtered the same way where a filter exists (BR-9; Due →
-  `due=THIS_WEEK` on This week). My week and Team timesheets ignore the switch
+  `due=THIS_WEEK` on This week; Completed → `completedFrom`/`completedTo`). My week and Team timesheets ignore the switch
   (BR-20, BR-24).
 - **BR-19 (My sprint and the burn-up):** my sprint is the ACTIVE sprint with
   both dates set, in my member projects, holding the most issues assigned to
@@ -281,8 +291,10 @@ never by adding a box.
   stay reserved. No "Dismiss all" (UI-31).
 - **BR-22 (Team panels follow Workload BR-8, server-side):** a *team manager*
   manages at least one team, directly or through a parent team
-  (`managesAnyTeam`, ADR-0032) and sees the people `getManagedUserIds`
-  returns; an *org admin* here holds `MANAGE_TEAMS` and sees everyone.
+  (`managesAnyTeam`, ADR-0032) and sees the people the people-visibility rule
+  returns (`PeopleVisibility`, ADR-0096); an *org admin* here holds
+  `MANAGE_TEAMS` — the rule's org-wide capability for this panel, as for
+  Workload — and sees everyone.
   Completed by assignee is built for both; Team timesheets for team managers
   only. For anyone else the service never computes the panel and the response
   has no field for it. A saved layout (9b) is filtered by the same check.
@@ -309,8 +321,8 @@ never by adding a box.
   `/timesheets?timesheet=<id>`. **"View all →"** opens `/timesheets/approvals`
   (ADR-0083, 38_timesheet_approvals BR-22).
 - **BR-26 (Customize Home, ADR-0068, module 9b):** "Customize" opens a dialog
-  that reorders Home's six **rows** (Summary, Sprint, Work, Team, Projects,
-  Activity) with Move up / Move down, shows or hides each **panel** the viewer
+  that reorders Home's seven **rows** (Summary, My Day, Sprint, Work, Team,
+  Projects, Activity; My Day since ADR-0093) with Move up / Move down, shows or hides each **panel** the viewer
   can have, and resets to the default. A panel hidden beside its pair gives
   the pair the whole row; a row with nothing left disappears. Hidden panels
   are not computed. The layout never widens BR-22: team panels are built only
@@ -318,6 +330,15 @@ never by adding a box.
   only the panels the viewer can have. Saved per person in `home_layouts`;
   reset is a soft delete. The period switch and the header are not part of
   the layout.
+- **BR-27 (My Day, ADR-0093, module 40):** the `myDay` panel in its own
+  `day` row, **second by default** (under Summary, above the sprint row):
+  the plan is what a person acts on first, and Summary stays Stitch 02's
+  first row. It spans the grid: the plan in two thirds, "Add to today"
+  (search and suggestions) in one; below `lg` they stack. Everything about it
+  is in `40_my_day.md`; it is private to its owner and never shown to
+  managers (40 BR-12). My work rows and Upcoming's due-date rows carry an
+  "Add to My Day" button at their end; those rows are no longer one link
+  each but a link plus that button (H-1 still holds for the link).
 - **BR-12 (Real data or nothing):** no element on Home ships with sample,
   estimated or decorative values. An element whose data does not exist is left
   out (see "Mockup elements we cannot back yet"), never imitated.
@@ -362,7 +383,9 @@ No changes to existing entities.
   **`PUT /api/home/layout`** `{ rows, hidden }` (rows: the six row ids, each
   once; hidden: known panel ids, no repeats) → the saved layout;
   **`DELETE /api/home/layout`** → 204, back to the default (BR-26, ADR-0068).
-  The signed-in person's own layout only.
+  The signed-in person's own layout only. Since ADR-0093 `rows` is seven ids
+  (`day` added) and `hidden` may name `myDay`; a layout saved with six rows
+  reads back with `day` in its default place, under Summary.
 - **`GET /api/home?period=week|sprint|30d`** → `HomeDto` (v4.0, ADR-0067):
   composes all panels server-side in parallel, each bounded. Capped lists come
   back as `HomeList` (`{ items, truncated }`, BR-8).
@@ -388,13 +411,17 @@ No changes to existing entities.
     recentProjects: HomeProjectDto[]      // starred + recent ≤ 4 in total (BR-5)
   }
   HomeSummaryDto { open, projects, due, overdue, inProgress, inReview, blocked,
-    completed, completedBefore, completedByDay[] }
+    completed, completedBefore, completedFrom, completedTo, completedByDay[] }
+                                          // completedFrom/To: the org days
+                                          // `completed` covers, which the
+                                          // card's list link uses (BR-10)
   HomeSprintDto { id, name, projectId, day, days, ended, unit, scope,
     completed, unsized, untrackedDone, points[{ date, completed | null }],
     previous { name, completed[] } | null, completedByType[{ type, value }] }
   HomeWeekDto { periodStart, periodEnd, status, dueDate, version, canSubmit,
     targetMinutes, billableMinutes, nonBillableMinutes, days[{ date, minutes }] }
-  ActivityItemDto, UpcomingItemDto: unchanged from v3.
+  ActivityItemDto: unchanged from v3. UpcomingItemDto: v3 plus `issueId` on
+  DUE items (v4.2, for "Add to My Day").
   ```
   `focus`, `continueWorking` and `workload` left in v4.0.
 - **`GET /api/timesheets/approvals?limit=`** → `TimesheetApprovalQueue
@@ -425,6 +452,8 @@ Port of the approved v14 screen (`docs/05_UI/stitch/02-home/`):
   switch (This week · Sprint · 30 days) and Customize (from 9b).
 - **Row 1:** five Summary cards with duotone icon tiles (open blue, due
   orange, in progress violet, blocked pink, completed green).
+- **Row 1b (v4.2, ADR-0093):** My Day, full width, 360px from `lg` up
+  (40_my_day UI). Not in Stitch 02; it uses Stitch 02's card grammar.
 - **Row 2:** Sprint burn-up (8 of 12) beside My week (4 of 12).
 - **Row 3:** My work beside Needs your attention.
 - **Row 4:** Workload by status, Completed by assignee and Team timesheets in
@@ -458,8 +487,8 @@ exception: at most 4 cards that share the row (BR-5).
 `/dashboard` redirects to `/home`.
 
 **Panel ⋯ menus (2026-12-16, Arin: every ⋯ Stitch draws gets one real
-action).** Sprint burn-up, Needs your attention, Workload by status, Upcoming
-and Timesheet approvals carry Stitch 02's ⋯, holding **Hide panel**: it hides
+action).** Sprint burn-up, Needs your attention, Workload by status, Upcoming,
+Timesheet approvals and My Day (v4.2) carry Stitch 02's ⋯, holding **Hide panel**: it hides
 that panel through My Home layout (BR-26, `PUT /api/home/layout`, the same
 call Customize makes), and Customize brings it back. No other panel has a ⋯,
 as in Stitch.
@@ -506,6 +535,9 @@ as in Stitch.
   still approved and I am told which one failed.
 - Given the period is "Sprint", then Due counts open issues due by my sprint's
   end or overdue, and Completed counts those finished since it started.
+- Given I finished three issues this week and reopened one of them, when I
+  open Home, then Completed says 2, and pressing it opens the Issues list
+  with exactly those two (audit H-14).
 - Given my sprint is on day 7 of 15, then the burn-up's today point is on day
   7 and the header says "day 7 of 15".
 - Given I hide My week and move the Work row to the top in Customize, when I
@@ -516,6 +548,10 @@ as in Stitch.
   still does not show them to me (BR-22, BR-26).
 - Given I press "Reset to default", then Home returns to the Stitch 02 order
   with every panel I can have shown.
+- Given a layout saved before My Day, when I open Home, then My Day sits
+  under the Summary cards and Customize lists its row (ADR-0093 §6).
+- Given an issue in My work, when I press its sun button, then it joins My
+  Day's plan without a reload (40_my_day).
 
 ## Validation
 

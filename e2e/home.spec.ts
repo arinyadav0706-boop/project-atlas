@@ -37,6 +37,7 @@ test("every panel renders, including the ones that are empty", async ({ page }) 
   // rather than leaving a hole in the grid.
   for (const name of [
     "Summary",
+    "My Day",
     /burn-up/,
     "My week",
     "My work",

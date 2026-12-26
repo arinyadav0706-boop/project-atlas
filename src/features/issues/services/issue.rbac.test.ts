@@ -39,6 +39,7 @@ vi.mock("@/features/issues/repositories/issue.repository", () => ({
     detachChildren: async () => ({ count: 0 }),
     createWithKey: vi.fn(),
     updateWithVersion: vi.fn(),
+    isActiveProjectMember: vi.fn(),
     setStatusWithVersion: vi.fn(),
     findRankInColumn: vi.fn(),
     findRankInBacklog: vi.fn(),
@@ -86,7 +87,8 @@ vi.mock("@/features/notifications/services/notification.service", () => ({
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { IssueService } from "./issue.service";
-import { ForbiddenError } from "@/shared/lib/errors";
+import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 
 // The seeded four (30_workflow BR-7). Statuses are per-project data now, so the
 // service asks the workflow layer instead of consulting a constant.
@@ -256,6 +258,81 @@ describe("Issues RBAC matrix (15_roles.md)", () => {
       await expect(
         IssueService.delete({ userId: "acting-user", orgRole: "MEMBER", organizationId: "org-1" }, "issue-1"),
       ).resolves.not.toThrow();
+    });
+  });
+
+  // 04_issues BR-16: only a LEAD (or an org admin, an effective LEAD) changes
+  // the reporter, and only to an active member of the project.
+  describe("change reporter (BR-16)", () => {
+    beforeEach(() => vi.resetAllMocks());
+
+    const changeTo = (actor: Actor, reporterId: string) =>
+      IssueService.update(actor, "issue-1", { reporterId, expectedVersion: 0 });
+    const as = (orgRole: Actor["orgRole"]): Actor => ({
+      userId: "acting-user",
+      orgRole,
+      organizationId: "org-1",
+    });
+
+    it("LEAD → allowed, written and audited as a field change", async () => {
+      arrange("LEAD");
+      repo.isActiveProjectMember.mockResolvedValue(true);
+      await changeTo(as("MEMBER"), "new-reporter");
+      expect(repo.isActiveProjectMember).toHaveBeenCalledWith("proj-1", "org-1", "new-reporter");
+      expect(repo.updateWithVersion).toHaveBeenCalledWith(
+        "issue-1",
+        0,
+        expect.objectContaining({ reporterId: "new-reporter" }),
+        "acting-user",
+      );
+      expect(vi.mocked(AuditLogService).record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "ISSUE_FIELDS_CHANGED",
+          beforeData: { reporterId: "other-user" },
+          afterData: { reporterId: "new-reporter" },
+        }),
+      );
+    });
+
+    it("org ADMIN with no project role → allowed (ADR-0024)", async () => {
+      arrange(null);
+      repo.isActiveProjectMember.mockResolvedValue(true);
+      await expect(changeTo(as("ADMIN"), "new-reporter")).resolves.not.toThrow();
+    });
+
+    it.each(["MEMBER", "VIEWER"] as const)("%s → Forbidden, nothing written", async (role) => {
+      arrange(role);
+      repo.isActiveProjectMember.mockResolvedValue(true);
+      await expect(changeTo(as("MEMBER"), "new-reporter")).rejects.toBeInstanceOf(ForbiddenError);
+      expect(repo.updateWithVersion).not.toHaveBeenCalled();
+    });
+
+    it("MEMBER re-sending the current reporter → no-op, not refused", async () => {
+      arrange("MEMBER");
+      await expect(changeTo(as("MEMBER"), "other-user")).resolves.not.toThrow();
+      expect(repo.isActiveProjectMember).not.toHaveBeenCalled();
+      expect(repo.updateWithVersion).toHaveBeenCalledWith(
+        "issue-1",
+        0,
+        expect.not.objectContaining({ reporterId: expect.anything() }),
+        "acting-user",
+      );
+    });
+
+    it("LEAD naming someone who isn't an active member (or is in another org) → 422", async () => {
+      arrange("LEAD");
+      repo.isActiveProjectMember.mockResolvedValue(false);
+      const attempt = changeTo(as("MEMBER"), "outsider");
+      await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+      await expect(attempt).rejects.toThrow("Reporter must be an active member of this project.");
+      expect(repo.updateWithVersion).not.toHaveBeenCalled();
+    });
+
+    it("the detail says who may change it", async () => {
+      arrange("LEAD");
+      expect((await IssueService.get(as("MEMBER"), "issue-1")).canChangeReporter).toBe(true);
+      arrange("MEMBER");
+      expect((await IssueService.get(as("MEMBER"), "issue-1")).canChangeReporter).toBe(false);
     });
   });
 });

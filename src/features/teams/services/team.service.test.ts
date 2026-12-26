@@ -10,7 +10,6 @@ vi.mock("@/features/teams/repositories/team.repository", () => ({
     create: vi.fn(),
     update: vi.fn(),
     deleteWithReparent: vi.fn(),
-    membershipsByTeamIds: vi.fn(),
     addMember: vi.fn(),
     removeMember: vi.fn(),
     reportsByUserIds: vi.fn(),
@@ -22,12 +21,17 @@ vi.mock("@/features/teams/repositories/team.repository", () => ({
 vi.mock("@/features/admin/services/audit-log.service", () => ({
   AuditLogService: { record: vi.fn() },
 }));
+vi.mock("@/features/authorization/services/people-visibility.service", () => ({
+  PeopleVisibility: { reports: vi.fn() },
+}));
 
 import { TeamRepository } from "@/features/teams/repositories/team.repository";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { TeamService } from "./team.service";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 
 const repo = vi.mocked(TeamRepository);
+const visibility = vi.mocked(PeopleVisibility);
 const admin: Actor = { userId: "admin-1", orgRole: "ADMIN", organizationId: "org-1" };
 const member: Actor = { userId: "u-1", orgRole: "MEMBER", organizationId: "org-1" };
 
@@ -88,46 +92,11 @@ describe("hierarchy integrity", () => {
   });
 });
 
-describe("getManagedUserIds (manager visibility, ADR-0032)", () => {
-  it("includes members of managed teams and all descendants, plus the manager", async () => {
-    // mgr manages t1; t2 is a child of t1; t3 is unrelated (other manager).
-    repo.hierarchyRows.mockResolvedValue([
-      { id: "t1", parentTeamId: null, managerId: "mgr" },
-      { id: "t2", parentTeamId: "t1", managerId: null },
-      { id: "t3", parentTeamId: null, managerId: "other" },
-    ] as never);
-    repo.membershipsByTeamIds.mockResolvedValue([
-      { userId: "u1" },
-      { userId: "u2" },
-    ] as never);
-
-    const mgr: Actor = { userId: "mgr", orgRole: "MEMBER", organizationId: "org-1" };
-    const ids = await TeamService.getManagedUserIds(mgr);
-
-    expect(repo.membershipsByTeamIds).toHaveBeenCalledWith(
-      expect.arrayContaining(["t1", "t2"]),
-    );
-    expect([...ids].sort()).toEqual(["mgr", "u1", "u2"]);
-    // t3 (unrelated) never queried
-    expect(repo.membershipsByTeamIds.mock.calls[0]![0]).not.toContain("t3");
-  });
-
-  it("returns only the actor when they manage nothing", async () => {
-    repo.hierarchyRows.mockResolvedValue([
-      { id: "t1", parentTeamId: null, managerId: "someone-else" },
-    ] as never);
-    const ids = await TeamService.getManagedUserIds(member);
-    expect([...ids]).toEqual(["u-1"]);
-    expect(repo.membershipsByTeamIds).not.toHaveBeenCalled();
-  });
-});
-
 describe("getMyTeam", () => {
-  it("lists reports (managed users minus self) with team names", async () => {
-    repo.hierarchyRows.mockResolvedValue([
-      { id: "t1", parentTeamId: null, managerId: "mgr" },
-    ] as never);
-    repo.membershipsByTeamIds.mockResolvedValue([{ userId: "u1" }] as never);
+  // Who counts as a report is the people-visibility rule's, tested with it
+  // (people-visibility.service.test.ts); this is only the page built on it.
+  it("lists the reports the visibility rule returns, with team names", async () => {
+    visibility.reports.mockResolvedValue(new Set(["u1"]));
     repo.reportsByUserIds.mockResolvedValue([
       { user: { id: "u1", name: "Ana", email: "a@x.com", avatarUrl: null }, team: { name: "T1" } },
     ] as never);
@@ -138,14 +107,12 @@ describe("getMyTeam", () => {
     expect(res.reports).toEqual([
       { userId: "u1", name: "Ana", email: "a@x.com", avatarUrl: null, teamName: "T1" },
     ]);
+    expect(repo.reportsByUserIds).toHaveBeenCalledWith(["u1"]);
   });
 
   it("manages=true for a manager whose team has no members yet", async () => {
     // The nav shows "My team" to them, so the page must not say they manage nothing.
-    repo.hierarchyRows.mockResolvedValue([
-      { id: "t1", parentTeamId: null, managerId: "mgr" },
-    ] as never);
-    repo.membershipsByTeamIds.mockResolvedValue([] as never);
+    visibility.reports.mockResolvedValue(new Set());
     repo.managesAnyTeam.mockResolvedValue(true);
     const mgr: Actor = { userId: "mgr", orgRole: "MEMBER", organizationId: "org-1" };
     expect(await TeamService.getMyTeam(mgr)).toEqual({ manages: true, reports: [] });

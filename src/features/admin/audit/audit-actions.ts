@@ -22,6 +22,11 @@ export const AuditAction = {
   // which predates this list.
   PROJECT_MEMBER_ADDED: "PROJECT_MEMBER_ADDED",
   PROJECT_MEMBER_REMOVED: "PROJECT_MEMBER_REMOVED",
+  // Project requests (03_projects.md BR-21, ADR-0090).
+  PROJECT_REQUESTED: "PROJECT_REQUESTED",
+  PROJECT_REQUEST_APPROVED: "PROJECT_REQUEST_APPROVED",
+  PROJECT_REQUEST_DECLINED: "PROJECT_REQUEST_DECLINED",
+  PROJECT_REQUEST_CANCELLED: "PROJECT_REQUEST_CANCELLED",
   // Custom fields (24_custom_fields.md). Definitions are audited; individual
   // VALUE changes are not — those are issue history, not control-plane
   // changes, and one audit row per keystroke-saved field would drown the log.
@@ -45,6 +50,9 @@ export const AuditAction = {
   TIMESHEET_POLICY_UPDATED: "TIMESHEET_POLICY_UPDATED",
   TIMESHEET_POLICY_CANCELLED: "TIMESHEET_POLICY_CANCELLED",
   TIME_EXPORTED: "TIME_EXPORTED",
+  // A manager or org-wide viewer opened someone else's work (ADR-0096 §4):
+  // one row per viewer, person, surface and UTC day.
+  MANAGEMENT_VIEW: "MANAGEMENT_VIEW",
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -82,6 +90,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   PROJECT_UPDATED: "Project client or billable changed",
   PROJECT_MEMBER_ADDED: "Project member added",
   PROJECT_MEMBER_REMOVED: "Project member removed",
+  PROJECT_REQUESTED: "Project requested",
+  PROJECT_REQUEST_APPROVED: "Project request approved",
+  PROJECT_REQUEST_DECLINED: "Project request declined",
+  PROJECT_REQUEST_CANCELLED: "Project request cancelled",
   ROLE_CHANGED: "Project role changed",
   LABEL_CREATED: "Label created",
   LABEL_UPDATED: "Label updated",
@@ -106,6 +118,14 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   COMMENT_DELETED: "Comment deleted",
   ATTACHMENT_UPLOADED: "File uploaded",
   ATTACHMENT_DELETED: "File deleted",
+  // Checklists (41_checklists BR-10)
+  CHECKLIST_ITEM_ADDED: "Checklist item added",
+  CHECKLIST_ITEM_UPDATED: "Checklist item edited",
+  CHECKLIST_ITEM_CHECKED: "Checklist item checked",
+  CHECKLIST_ITEM_UNCHECKED: "Checklist item unchecked",
+  CHECKLIST_ITEM_DELETED: "Checklist item deleted",
+  CHECKLIST_ITEM_RESTORED: "Checklist item restored",
+  CHECKLIST_ITEM_CONVERTED: "Checklist item turned into a subtask",
   // Time
   WORKLOG_CREATED: "Time logged",
   WORKLOG_UPDATED: "Logged time changed",
@@ -144,6 +164,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   TIMESHEET_POLICY_UPDATED: "Scheduled policy change edited",
   TIMESHEET_POLICY_CANCELLED: "Scheduled policy change cancelled",
   TIME_EXPORTED: "Time exported",
+  // Management reads (ADR-0096 §4)
+  MANAGEMENT_VIEW: "Someone's work viewed",
 };
 
 /** "TIMESHEET_ROW_ADDED" → "Timesheet row added", for an action not (yet) listed. */
@@ -169,12 +191,14 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   Team: "Team",
   Project: "Project",
   ProjectMember: "Project member",
+  ProjectRequest: "Project request",
   Label: "Label",
   Component: "Component",
   CustomFieldDefinition: "Custom field",
   Issue: "Issue",
   Comment: "Comment",
   Attachment: "File",
+  ChecklistItem: "Checklist item",
   Sprint: "Sprint",
   WorkLog: "Work log",
   Timesheet: "Timesheet",

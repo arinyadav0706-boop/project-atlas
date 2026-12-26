@@ -21,10 +21,12 @@ import { ADMIN_ITEM, isActivePath, navItems, type NavItem } from "./nav-items";
 export function Sidebar({
   isOrgAdmin,
   managesTeam = false,
+  hasWorkloadScope = false,
   user,
 }: {
   isOrgAdmin: boolean;
   managesTeam?: boolean;
+  hasWorkloadScope?: boolean;
   user: { name: string; email: string; image?: string | null };
 }) {
   const pathname = usePathname();
@@ -89,7 +91,7 @@ export function Sidebar({
 
         {/* 11.5px each side of the 63px strip leaves Stitch's 40px tiles. */}
         <ul className="mt-6 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-[11.5px]">
-          {navItems({ isOrgAdmin, managesTeam }).map((item) => (
+          {navItems({ isOrgAdmin, managesTeam, hasWorkloadScope }).map((item) => (
             <li key={item.href}>
               <RailLink
                 item={item}

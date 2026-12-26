@@ -160,3 +160,30 @@ Report widgets (velocity, burndown, cycle time — per-project, each with its ow
 config), drill-through from a chart segment into `/issues` with that filter
 applied, scheduled email digests, per-widget refresh, free pixel layout, and
 dashboards over entities other than issues.
+
+## 9. Proposed: delivery widgets (DSH-2, ADR-0092 §6) — not built
+
+**Status: proposed, awaiting approval of a schema change.** Nothing in this
+section exists in code.
+
+Three widget types so an exec can put the Delivery page's trends on one
+dashboard (11_reports BR-10):
+
+| Type | Draws | Options |
+|---|---|---|
+| `THROUGHPUT` | Issues finished per week, bars, dashed average (12_Metrics §13) | project (one or all), team, range 4/12/26 weeks |
+| `CYCLE_TIME` | Median and 85th percentile per week (12_Metrics §5) | as above |
+| `DELIVERY_ROLLUP` | Open by status + done in range, by project or by team (12_Metrics §14) | as above, plus group by project or team |
+
+- **Scope exception to BR-3 (ADR-0044 §2).** These three read **every active
+  project in the organization**, for every viewer, as the Delivery page does
+  (Arin, 2026-12-27; ADR-0092 §3), not the viewer's member projects. The
+  generic `STAT`/`BREAKDOWN`/`LIST` cards keep BR-3. A card's footer would
+  say "all active projects" so two viewers of a shared dashboard know they see
+  the same delivery numbers but possibly different issue cards.
+- **Data:** each widget calls `DeliveryService` with its options, so a widget
+  and the Delivery page cannot disagree; links follow ADR-0092 §4.
+- **Schema change needed:** `DashboardWidgetType` is a Postgres enum, so the
+  three values are a migration (`ALTER TYPE … ADD VALUE`). The options would
+  live in the existing `filter` JSON under their own validated shape (no new
+  column). Proposed in ADR-0092 §6; DSH-2 stays open until it is approved.

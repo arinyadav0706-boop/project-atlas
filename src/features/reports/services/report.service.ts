@@ -1,6 +1,6 @@
 import { ProjectService } from "@/features/projects/services/project.service";
 import { NotFoundError } from "@/shared/lib/errors";
-import { orgToday } from "@/shared/lib/org-day.server";
+import { orgClock, orgToday } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import type { ReportMetaDto, ReportResultDto, SprintReplay } from "@/features/reports/types/report.types";
 import { REPORTS, REPORTS_BY_ID, reportMeta } from "@/features/reports/services/report.registry";
@@ -32,7 +32,7 @@ export const ReportService = {
     await requireProject(actor, projectId);
     const definition = REPORTS_BY_ID[reportId];
     if (!definition) throw new NotFoundError("Report not found.");
-    return definition.compute(projectId, params, { today: await orgToday(actor.organizationId) });
+    return definition.compute(projectId, params, await orgClock(actor.organizationId));
   },
 
   /**
@@ -71,7 +71,8 @@ export const ReportService = {
       },
       unit,
       scope: series.scope,
-      points: series.points.map((p) => ({
+      // Home's burn-up is one point per day; the burndown's start point is not a day.
+      points: series.points.filter((p) => !p.start).map((p) => ({
         day: p.day,
         completed: p.remaining === null ? null : series.scope - p.remaining,
       })),

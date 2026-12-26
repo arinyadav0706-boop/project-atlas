@@ -225,7 +225,7 @@ export function KpiStrip({
             ? cycleTime.doneCount > 0
               ? `none of ${cycleTime.doneCount} done issues went through In Progress`
               : `no issues done in the last ${cycleTime.windowDays} days`
-            : `mean · median ${cycleTime.medianDays} d · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
+            : `mean · median ${cycleTime.medianDays} d · 85% ≤ ${cycleTime.p85Days} d · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
         </span>
       </Kpi>
       <Kpi icon="task_alt:fill=1,opsz=24" tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
@@ -256,22 +256,24 @@ export function CycleTimeCard({
       id="report-cycle-time"
       title="Cycle time"
       className={className}
-      // The list can't narrow to "done in the last 30 days" (no done-date
-      // filter yet, UX-15), so the item says it is every done issue.
+      // The list is the window's finished issues, the same days and the same
+      // "Done now" rule (RP-5); the measured sample is those with a start.
       actions={
         <CardMenu
           card="Cycle time"
           items={[
             {
-              label: "Open all done issues, recently updated first",
-              href: `/projects/${projectId}/issues?status=DONE&sort=UPDATED_DESC&group=none`,
+              label:
+                `Open the ${data.doneCount} ${data.doneCount === 1 ? "issue" : "issues"} done in the last ${data.windowDays} days` +
+                (unmeasured > 0 ? ` (${data.sampleSize} measured)` : ""),
+              href: `/projects/${projectId}/issues?completedFrom=${data.completedFrom}&completedTo=${data.completedTo}&sort=UPDATED_DESC&group=none`,
             },
           ]}
         />
       }
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Trailing {data.windowDays} days · from status history
+          Last {data.windowDays} days · first In Progress → last Done · issues Done now
           {unmeasured > 0 &&
             ` · ${unmeasured} done ${unmeasured === 1 ? "issue" : "issues"} skipped In Progress`}
         </p>
@@ -319,7 +321,8 @@ export function CycleTimeCard({
         </p>
         {!empty && (
           <p className="mt-0.5 text-xs font-medium text-foreground-soft tabular-nums">
-            Median {data.medianDays} {data.medianDays === 1 ? "day" : "days"}
+            Median {data.medianDays} {data.medianDays === 1 ? "day" : "days"} · 85% within {data.p85Days}{" "}
+            {data.p85Days === 1 ? "day" : "days"}
           </p>
         )}
         <p className="mt-0.5 text-xs text-muted-foreground">

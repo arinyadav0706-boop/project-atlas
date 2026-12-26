@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { PlusLine } from "@/shared/components/icons/line-icons";
 import { suggestProjectKey } from "@/features/projects/lib/project-key";
+import { useCHotkey } from "@/features/projects/hooks/use-c-hotkey";
 import type { ProjectDto } from "@/features/projects/types/project.types";
 import {
   createProjectSchema,
@@ -36,28 +37,7 @@ export function CreateProjectDialog({
   large?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!withHotkey) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key.toLowerCase() !== "c" || event.repeat) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const target = event.target as HTMLElement | null;
-      // Not while typing, and not in an open menu or dialog, where a letter
-      // already means something.
-      if (
-        target?.closest(
-          "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog], [role=alertdialog]",
-        )
-      ) {
-        return;
-      }
-      event.preventDefault();
-      setOpen(true);
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [withHotkey]);
+  useCHotkey(withHotkey, useCallback(() => setOpen(true), []));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -85,33 +65,10 @@ export function CreateProjectDialog({
       {/* Stitch 05b, class for class. */}
       <DialogContent
         closeButton={false}
-        overlayClassName="bg-[rgba(16,24,40,0.24)] backdrop-blur-[1px]"
-        className="flex w-[calc(100%-2rem)] max-w-[560px] flex-col rounded-2xl border-0 bg-surface p-6 shadow-[0_20px_48px_-12px_rgba(16,24,40,0.2),0_0_0_1px_rgba(16,24,40,0.06)]"
+        overlayClassName={PROJECT_DIALOG_OVERLAY}
+        className={PROJECT_DIALOG}
       >
-        <div className="flex items-center justify-between border-b border-border pb-4">
-          <DialogTitle className="text-lg font-semibold leading-7 tracking-normal text-foreground">
-            Create project
-          </DialogTitle>
-          <DialogClose
-            title="Close"
-            className="flex size-8 items-center justify-center rounded-lg text-hint transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-              className="size-4"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-            <span className="sr-only">Close</span>
-          </DialogClose>
-        </div>
+        <ProjectDialogHeader title="Create project" />
         {/* Inside the dialog, so every opening starts with an empty form. */}
         <CreateProjectForm onCancel={() => setOpen(false)} />
       </DialogContent>
@@ -119,36 +76,103 @@ export function CreateProjectDialog({
   );
 }
 
-function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
+/** Stitch 05b's frame, shared by Request a project and Approve request (ADR-0090). */
+export const PROJECT_DIALOG_OVERLAY = "bg-[rgba(16,24,40,0.24)] backdrop-blur-[1px]";
+export const PROJECT_DIALOG =
+  "flex w-[calc(100%-2rem)] max-w-[560px] flex-col rounded-2xl border-0 bg-surface p-6 shadow-[0_20px_48px_-12px_rgba(16,24,40,0.2),0_0_0_1px_rgba(16,24,40,0.06)]";
+
+export function ProjectDialogHeader({ title }: { title: string }) {
+  return (
+    <div className="flex items-center justify-between border-b border-border pb-4">
+      <DialogTitle className="text-lg font-semibold leading-7 tracking-normal text-foreground">
+        {title}
+      </DialogTitle>
+      <DialogClose
+        title="Close"
+        className="flex size-8 items-center justify-center rounded-lg text-hint transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          className="size-4"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+        <span className="sr-only">Close</span>
+      </DialogClose>
+    </div>
+  );
+}
+
+/**
+ * The create form. Approve request (BR-19) reuses it whole: prefilled, posted
+ * to the approve endpoint, with its own note and button, so a reviewer gets the
+ * same fields, checks and key messages as Create project.
+ */
+export function CreateProjectForm({
+  onCancel,
+  defaults,
+  submitUrl = "/api/projects",
+  submitLabel = "Create project",
+  note = "You’ll be the project lead. Everyone in the organization can view active projects.",
+  keyIsOwn = Boolean(defaults?.key),
+  onCreated,
+  onFailed,
+}: {
+  onCancel: () => void;
+  defaults?: Partial<CreateProjectInput>;
+  submitUrl?: string;
+  submitLabel?: string;
+  note?: string;
+  /** A prefilled key that only suggests stays false, so it follows the name. */
+  keyIsOwn?: boolean;
+  /** Instead of opening the new project. */
+  onCreated?: (project: ProjectDto) => void;
+  /** After a refusal that isn't the key's, e.g. a request answered meanwhile. */
+  onFailed?: () => void;
+}) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  // The key follows the name until the person writes their own.
-  const ownKey = useRef(false);
+  // The key follows the name until the person writes their own (a requested
+  // key counts as their own; one suggested from the name doesn't).
+  const ownKey = useRef(keyIsOwn);
 
   const form = useForm<CreateProjectInput>({
     resolver: zodResolver(createProjectSchema),
-    defaultValues: { key: "", name: "", description: "" },
+    defaultValues: { key: "", name: "", description: "", ...defaults },
   });
   const { errors, isSubmitted } = form.formState;
 
   async function onSubmit(input: CreateProjectInput) {
     setSaving(true);
     try {
-      const response = await fetch("/api/projects", {
+      const response = await fetch(submitUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
       });
       const body = (await response.json().catch(() => null)) as
         (ProjectDto & { message?: string }) | null;
-      if (response.status === 409 && body?.message) {
-        // The only conflict there is: the key (BR-10).
+      // A key conflict (BR-10) names the key. Approving can also conflict on
+      // the request itself (already answered), which isn't the key's fault.
+      if (response.status === 409 && body?.message?.startsWith(input.key)) {
         form.setError("key", { message: body.message }, { shouldFocus: true });
         setSaving(false);
         return;
       }
       if (!response.ok || !body) {
         throw new Error(body?.message ?? "Couldn't create the project.");
+      }
+      if (onCreated) {
+        onCreated(body);
+        setSaving(false);
+        return;
       }
       toast.success(`${body.name} created`);
       // Still "saving" until the new page replaces this one.
@@ -158,6 +182,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
         error instanceof Error ? error.message : "Couldn't create the project.",
       );
       setSaving(false);
+      onFailed?.();
     }
   }
 
@@ -264,8 +289,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
             />
           </svg>
           <DialogDescription className="mt-0 text-xs leading-relaxed text-eagle">
-            You’ll be the project lead. Everyone in the organization can view active
-            projects.
+            {note}
           </DialogDescription>
         </div>
       </div>
@@ -286,7 +310,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
           className="inline-flex items-center gap-1.5 rounded-full bg-brand px-5 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-eagle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:cursor-default"
         >
           {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          Create project
+          {submitLabel}
         </button>
       </div>
     </form>
@@ -298,7 +322,7 @@ const FIELD =
   "w-full rounded-lg border bg-surface px-3.5 py-2.5 text-sm text-gray-900 transition-colors focus:outline-none";
 
 /** Stitch 05b's error line: a solid alert icon, then the words, in red. */
-function InlineError({ id, children }: { id: string; children?: React.ReactNode }) {
+export function InlineError({ id, children }: { id: string; children?: React.ReactNode }) {
   if (!children) return null;
   return (
     <div

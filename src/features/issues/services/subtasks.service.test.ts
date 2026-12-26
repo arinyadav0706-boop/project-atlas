@@ -57,6 +57,9 @@ vi.mock("@/features/dependencies/services/dependency.service", () => ({
     notifyUnblocked: async () => undefined,
   },
 }));
+vi.mock("@/features/time-tracking/repositories/work-log.repository", () => ({
+  WorkLogRepository: { sumMinutesByIssues: vi.fn() },
+}));
 vi.mock("@/features/issues/services/issue-audience", () => ({
   issueAudience: vi.fn().mockResolvedValue([]),
 }));
@@ -66,6 +69,7 @@ vi.mock("@/features/notifications/services/notification.service", () => ({
 
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
 import { ProjectService } from "@/features/projects/services/project.service";
+import { WorkLogRepository } from "@/features/time-tracking/repositories/work-log.repository";
 import { IssueService } from "./issue.service";
 import { ConflictError, ValidationError } from "@/shared/lib/errors";
 import { MAX_SUBTASKS_PER_PARENT } from "@/features/issues/validation/issue.schemas";
@@ -84,6 +88,7 @@ const STATUS_BY_ID: Record<string, { id: string; name: string; category: "TODO" 
 
 const repo = vi.mocked(IssueRepository);
 const projects = vi.mocked(ProjectService);
+const workLogs = vi.mocked(WorkLogRepository);
 
 const actor: Actor = { userId: "user-1", orgRole: "MEMBER", organizationId: "org-1" };
 
@@ -150,6 +155,7 @@ beforeEach(() => {
   projects.getMemberRole.mockResolvedValue("MEMBER" as never);
   repo.findDetail.mockResolvedValue(row() as never);
   repo.listSubtasks.mockResolvedValue([] as never);
+  workLogs.sumMinutesByIssues.mockResolvedValue(0);
   repo.listChildren.mockResolvedValue([] as never);
   repo.countSubtasks.mockResolvedValue(0 as never);
   repo.countOpenSubtasks.mockResolvedValue(0 as never);
@@ -423,7 +429,47 @@ describe("the parent roll-up", () => {
       total: 3,
       done: 1,
       estimateMinutes: 180,
+      loggedMinutes: 0,
+      remainingMinutes: 180,
     });
+  });
+
+  it("subtracts time logged on the parent and every subtask (the BR-11 example)", async () => {
+    // A 60m parent and a 120m subtask with 90m logged: 90m is left, not "180 estimated".
+    repo.findDetail.mockResolvedValue(row({ estimateMinutes: 60 }) as never);
+    repo.listSubtasks.mockResolvedValue([subtask({ id: "a", estimateMinutes: 120 })] as never);
+    workLogs.sumMinutesByIssues.mockResolvedValue(90);
+
+    const detail = await IssueService.get(actor, "issue-1");
+
+    expect(workLogs.sumMinutesByIssues).toHaveBeenCalledWith(["issue-1", "a"]);
+    expect(detail.subtaskProgress).toMatchObject({
+      estimateMinutes: 180,
+      loggedMinutes: 90,
+      remainingMinutes: 90,
+    });
+  });
+
+  it("keeps an overrun negative rather than clamping it to zero", async () => {
+    repo.findDetail.mockResolvedValue(row({ estimateMinutes: 60 }) as never);
+    repo.listSubtasks.mockResolvedValue([subtask({ id: "a", estimateMinutes: 60 })] as never);
+    workLogs.sumMinutesByIssues.mockResolvedValue(150);
+    const detail = await IssueService.get(actor, "issue-1");
+    expect(detail.subtaskProgress.remainingMinutes).toBe(-30);
+  });
+
+  it("spends no work-log read when there are no subtasks", async () => {
+    const detail = await IssueService.get(actor, "issue-1");
+    expect(workLogs.sumMinutesByIssues).not.toHaveBeenCalled();
+    expect(detail.subtaskProgress).toMatchObject({ loggedMinutes: null, remainingMinutes: null });
+  });
+
+  it("rolls the same figures up on the panel's own refresh", async () => {
+    repo.findDetail.mockResolvedValue(row({ estimateMinutes: 60 }) as never);
+    repo.listSubtasks.mockResolvedValue([subtask({ id: "a", estimateMinutes: 120 })] as never);
+    workLogs.sumMinutesByIssues.mockResolvedValue(90);
+    const list = await IssueService.listSubtasks(actor, "issue-1");
+    expect(list.progress).toMatchObject({ estimateMinutes: 180, loggedMinutes: 90, remainingMinutes: 90 });
   });
 
   it("reports null minutes when nothing in the tree is estimated", async () => {

@@ -9,6 +9,7 @@ import type {
 import type { WorkLogPageDto } from "@/features/time-tracking/types/time-tracking.types";
 import type { IssueCustomFieldDto } from "@/features/custom-fields/types/custom-field.types";
 import type { CodeLinkSummaryDto } from "@/features/code-integration/types/code-integration.types";
+import type { ChecklistDto } from "@/features/checklists/types/checklist.types";
 
 export interface IssueDrawerMemberDto {
   userId: string;
@@ -28,6 +29,7 @@ export interface IssueDrawerDto {
   timeTracking: WorkLogPageDto;
   customFields: IssueCustomFieldDto[];
   development: CodeLinkSummaryDto;
+  checklist: ChecklistDto;
   members: IssueDrawerMemberDto[];
   sprints: IssueSprintDto[];
 }

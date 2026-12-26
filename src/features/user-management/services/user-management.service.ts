@@ -232,7 +232,13 @@ export const UserManagementService = {
     }
     const target = await UserManagementRepository.findInOrg(actor.organizationId, userId);
     if (!target) throw new NotFoundError("User not found.");
-    if (target.orgRole === "ADMIN") throw new ConflictError("Admins already see everyone's time.");
+    if (target.orgRole === "ADMIN") {
+      throw new ConflictError(
+        capability === AdminCapability.CREATE_PROJECTS
+          ? "Admins can already create projects."
+          : "Admins already see everyone's time.",
+      );
+    }
     if (!target.isActive) throw new ConflictError(`Reactivate ${target.name} first.`);
     const written = await UserManagementRepository.grant({
       organizationId: actor.organizationId,

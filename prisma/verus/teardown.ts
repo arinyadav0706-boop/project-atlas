@@ -34,6 +34,8 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   await prisma.auditLog.deleteMany({ where: { organizationId: orgId } });
   // Capability grants (ADR-0083) point at the org and the user with RESTRICT FKs.
   await prisma.userCapabilityGrant.deleteMany({ where: { organizationId: orgId } });
+  // Project requests (ADR-0090) point at the org, users and projects.
+  await prisma.projectRequest.deleteMany({ where: { organizationId: orgId } });
   // Personal signal rows are keyed by user, not org: clear them for everyone in
   // VERUS (an adopted account loses its starred/recent list — a preference, not
   // domain data).
@@ -50,6 +52,10 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   await prisma.comment.deleteMany({ where: inOrgIssue });
   // Watch rows (ADR-0063) point at issues and users with RESTRICT FKs.
   await prisma.issueWatcher.deleteMany({ where: inOrgIssue });
+  // My Day plans (ADR-0093) point at the org, issues and users with RESTRICT FKs.
+  await prisma.dayPlanItem.deleteMany({ where: { organizationId: orgId } });
+  // Sprint scope rows (ADR-0091) point at issues and sprints, RESTRICT both.
+  await prisma.sprintScopeIssue.deleteMany({ where: inOrgIssue });
   // Timesheets (ADR-0059): logs now carry their own organizationId, which
   // also catches activity logs that have no issue. Then the weeks they hang
   // off, children first.
@@ -65,6 +71,7 @@ export async function teardownVerus(prisma: PrismaClient, orgId: string = ORG_ID
   await prisma.activity.deleteMany({ where: { organizationId: orgId } });
   await prisma.activityCategory.deleteMany({ where: { organizationId: orgId } });
   await prisma.attachment.deleteMany({ where: inOrgIssue });
+  await prisma.issueChecklistItem.deleteMany({ where: inOrgIssue });
   await prisma.issueComponent.deleteMany({ where: inOrgIssue });
   await prisma.issueLabel.deleteMany({ where: inOrgIssue });
   // ── Everything added AFTER this teardown was first written ───────────────

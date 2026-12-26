@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  dateToDay,
   dayFromIso,
+  dayToDate,
+  isIsoDay,
+  safeTimeZone,
+  shiftDay,
+  zonedDayBounds,
   isTimeZone,
   zoneInForce,
   zonedDayEnd,
@@ -113,5 +119,37 @@ describe("overdue on the org's day", () => {
 describe("dayFromIso", () => {
   it("reads a resolved day as its UTC midnight", () => {
     expect(iso(dayFromIso("2026-12-29"))).toBe("2026-12-29T00:00:00.000Z");
+  });
+});
+
+// Folded in from My Day's copy (HOME-23, ADR-0093 §2).
+describe("calendar-day utilities", () => {
+  it("shifts across month and year ends", () => {
+    expect(shiftDay("2026-12-31", 1)).toBe("2027-01-01");
+    expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
+    expect(shiftDay("2028-03-01", -1)).toBe("2028-02-29");
+  });
+
+  it("validates real calendar dates only", () => {
+    expect(isIsoDay("2026-12-27")).toBe(true);
+    expect(isIsoDay("2026-02-30")).toBe(false);
+    expect(isIsoDay("27-12-2026")).toBe(false);
+    expect(isIsoDay("today")).toBe(false);
+  });
+
+  it("round-trips a DATE column value", () => {
+    expect(dateToDay(dayToDate("2026-12-28"))).toBe("2026-12-28");
+  });
+
+  it("falls back to UTC for an unknown zone", () => {
+    expect(safeTimeZone("Mars/Olympus")).toBe("UTC");
+    expect(safeTimeZone(IST)).toBe(IST);
+  });
+
+  it("makes a DST day 23 or 25 hours long", () => {
+    const spring = zonedDayBounds("2026-03-08", "America/New_York");
+    expect((spring.end.getTime() - spring.start.getTime()) / 3_600_000).toBe(23);
+    const autumn = zonedDayBounds("2026-11-01", "America/New_York");
+    expect((autumn.end.getTime() - autumn.start.getTime()) / 3_600_000).toBe(25);
   });
 });

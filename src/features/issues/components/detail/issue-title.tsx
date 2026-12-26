@@ -5,6 +5,8 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { TypeTile } from "./detail-ui";
 import { useIssueEdit } from "./issue-edit-lock";
+import { useChecklist } from "@/features/checklists/components/checklist-provider";
+import { ChecklistProgressChip } from "@/features/checklists/components/checklist-progress-chip";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
 
 // The title row of Stitch 11 (36px type tile, 28px title) and the drawer's
@@ -24,6 +26,8 @@ export function IssueTitle({
   // would carry the same version and be refused. One save per edit.
   const saving = useRef(false);
   const Heading = size === "page" ? "h1" : "h2";
+  // The checklist's "3/7" (41_checklists BR-12), live as items are ticked below.
+  const checklist = useChecklist()?.checklist.progress;
 
   const text =
     size === "page"
@@ -99,6 +103,16 @@ export function IssueTitle({
         >
           {issue.title}
         </Heading>
+      )}
+      {!editing && checklist && checklist.total > 0 && (
+        <ChecklistProgressChip
+          done={checklist.done}
+          total={checklist.total}
+          className={cn(
+            "rounded-full bg-muted px-2 py-0.5 font-semibold text-muted-foreground",
+            size === "page" ? "text-[12px]" : "mt-1.5",
+          )}
+        />
       )}
       {!editing && issue.canEdit && !locked && (
         // The click target above is for the mouse; this is the keyboard's way in.

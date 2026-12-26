@@ -44,29 +44,52 @@ export interface SprintProgress {
   startsOn: string | null;
 }
 
+/** The scope on the last drawn day: what is in the sprint then (ADR-0091), else the series' scope. */
+function lastScope(data: BurndownData): { scope: number; remaining: number | null } {
+  const drawn = data.series?.points.filter((p) => p.remaining !== null) ?? [];
+  const last = drawn[drawn.length - 1];
+  return { scope: last?.scope ?? data.series?.scope ?? 0, remaining: last?.remaining ?? null };
+}
+
 /**
- * Progress on the burndown's last drawn day. Points by default; `fallback`
- * (the same sprint in issues) is used when no issue in it has points.
+ * Progress on the burndown's last drawn day, against what is in the sprint
+ * that day — work added mid-sprint is work to do. Points by default;
+ * `fallback` (the same sprint in issues) is used when no issue has points.
  */
 export function sprintProgress(points: BurndownData, fallback?: BurndownData): SprintProgress {
-  const source = points.series && points.series.scope === 0 && fallback?.series ? fallback : points;
+  const source = points.series && lastScope(points).scope === 0 && fallback?.series ? fallback : points;
   const unit: ProgressUnit = source.unit === "issues" ? "issues" : "points";
   const base = {
     sprintName: points.sprintName,
     unit,
     startsOn: points.reasonCode === "NOT_STARTED" ? points.startDate : null,
   };
-  const drawn = source.series?.points.filter((p) => p.remaining !== null) ?? [];
-  const last = drawn[drawn.length - 1];
-  if (!source.series || !last || source.series.scope === 0) {
-    return { ...base, percent: null, done: 0, scope: source.series?.scope ?? 0 };
+  const { scope, remaining } = lastScope(source);
+  if (!source.series || remaining === null || scope === 0) {
+    return { ...base, percent: null, done: 0, scope };
   }
-  const scope = source.series.scope;
-  const done = Math.max(scope - (last.remaining ?? scope), 0);
+  const done = Math.max(scope - remaining, 0);
   return { ...base, percent: Math.round((done / scope) * 100), done, scope };
 }
 
 /** Mean of the bars the velocity card shows, to the nearest point. */
+/** Points committed and carried over across the bars that recorded scope (ADR-0091). */
+export function velocityCommitment(data: VelocityData): {
+  committed: number;
+  completed: number;
+  carriedOver: number;
+  sprints: number;
+} | null {
+  const tracked = data.sprints.filter((s) => s.committedPoints !== null);
+  if (tracked.length === 0) return null;
+  return {
+    committed: tracked.reduce((sum, s) => sum + (s.committedPoints ?? 0), 0),
+    completed: tracked.reduce((sum, s) => sum + s.points, 0),
+    carriedOver: tracked.reduce((sum, s) => sum + (s.carriedOverPoints ?? 0), 0),
+    sprints: tracked.length,
+  };
+}
+
 export function averageVelocity(data: VelocityData): { points: number | null; sprints: number } {
   const n = data.sprints.length;
   if (n === 0) return { points: null, sprints: 0 };

@@ -1,6 +1,6 @@
 # ADR-0032: Manager visibility (a third authorization axis)
 
-**Status:** Accepted
+**Status:** Accepted — carried out by ADR-0096 (the rule now lives in `PeopleVisibility`, `src/features/authorization`; reads audited `MANAGEMENT_VIEW`)
 **Date:** 2026-07-30
 **Deciders:** Founding CTO
 **Relates to:** ADR-0031 (teams), ADR-0024 (permission engine), security F-1.

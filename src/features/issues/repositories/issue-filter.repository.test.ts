@@ -72,6 +72,16 @@ describe("due dates (22_saved_views BR-13)", () => {
     ]);
   });
 
+  it("reads today as one whole day, in every status (04_issues BR-19)", () => {
+    expect(where({ due: "TODAY" })).toEqual([
+      { dueDate: { gte: new Date("2026-12-16T00:00:00.000Z"), lt: new Date("2026-12-17T00:00:00.000Z") } },
+    ]);
+    // A due date is a day, not an instant: the service's org day decides.
+    expect(issueFilterWhere(scope, { due: "TODAY", today: "2026-12-17" }).AND).toEqual([
+      { dueDate: { gte: new Date("2026-12-17T00:00:00.000Z"), lt: new Date("2026-12-18T00:00:00.000Z") } },
+    ]);
+  });
+
   it("includes both ends of an exact range, and either end alone", () => {
     expect(where({ dueFrom: "2026-12-01", dueTo: "2026-12-05" })).toEqual([
       {
@@ -115,6 +125,47 @@ describe("due dates on the organization's clock", () => {
   it("ignores a today the request tried to send: the schema has no such key", async () => {
     const { issueFilterSchema } = await import("@/features/issues/validation/issue-filter.schemas");
     expect(issueFilterSchema.parse({ due: "OVERDUE", today: "2099-01-01" })).not.toHaveProperty("today");
+  });
+});
+
+describe("start dates (04_issues BR-20)", () => {
+  it("includes both ends, so from and to the same day is that day", () => {
+    expect(where({ startFrom: "2026-12-16", startTo: "2026-12-16" })).toEqual([
+      { startDate: { gte: new Date("2026-12-16T00:00:00.000Z"), lt: new Date("2026-12-17T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("takes either end alone, and leaves the due constraint its own clause", () => {
+    expect(where({ startFrom: "2026-12-01" })).toEqual([{ startDate: { gte: new Date("2026-12-01T00:00:00.000Z") } }]);
+    expect(where({ startTo: "2026-12-05", due: "OVERDUE" })).toEqual([
+      { dueDate: { lt: new Date("2026-12-16T00:00:00.000Z") }, status: { not: "DONE" } },
+      { startDate: { lt: new Date("2026-12-06T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("constrains nothing when neither end is set", () => {
+    expect(where({})).toBeUndefined();
+  });
+});
+
+describe("completed between days (04_issues BR-18)", () => {
+  it("includes both ends on resolvedAt, and either end alone still means resolved", () => {
+    expect(where({ completedFrom: "2026-12-21", completedTo: "2026-12-27" })).toEqual([
+      {
+        resolvedAt: {
+          not: null,
+          gte: new Date("2026-12-21T00:00:00.000Z"),
+          lt: new Date("2026-12-28T00:00:00.000Z"),
+        },
+      },
+    ]);
+    expect(where({ completedTo: "2026-12-27" })).toEqual([
+      { resolvedAt: { not: null, lt: new Date("2026-12-28T00:00:00.000Z") } },
+    ]);
+  });
+
+  it("sits beside a due range rather than replacing it", () => {
+    expect(where({ dueTo: "2026-12-31", completedFrom: "2026-12-21" })).toHaveLength(2);
   });
 });
 

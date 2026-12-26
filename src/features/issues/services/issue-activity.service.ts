@@ -42,6 +42,7 @@ const FIELD_ORDER = [
   "type",
   "parentId",
   "priority",
+  "reporterId",
   "epicId",
   "storyPoints",
   "startDate",
@@ -124,6 +125,8 @@ function collectIds(rows: Row[]) {
           add(ids.issues, before[key]);
           add(ids.issues, after[key]);
         }
+        add(ids.users, before.reporterId);
+        add(ids.users, after.reporterId);
         break;
       case "WORKLOG_DELETED":
         add(ids.users, after.removedFrom);
@@ -267,6 +270,12 @@ export const IssueActivityService = {
                   from: issue(before.parentId),
                   to: issue(after.parentId),
                 };
+              if (field === "reporterId")
+                return {
+                  field: "reporter",
+                  from: personName(before.reporterId),
+                  to: personName(after.reporterId),
+                };
               const show = (v: unknown) =>
                 v === null || v === undefined ? null : String(v);
               return { field, from: show(before[field]), to: show(after[field]) };
@@ -275,6 +284,20 @@ export const IssueActivityService = {
           const from = personName(after.removedFrom);
           return from ? [{ field: "removedFrom", from, to: null }] : [];
         }
+        // The item's text as it was when the change happened (41_checklists
+        // BR-10), so the line survives later edits and deletes.
+        case "CHECKLIST_ITEM_ADDED":
+        case "CHECKLIST_ITEM_UPDATED":
+        case "CHECKLIST_ITEM_CHECKED":
+        case "CHECKLIST_ITEM_UNCHECKED":
+        case "CHECKLIST_ITEM_DELETED":
+        case "CHECKLIST_ITEM_RESTORED":
+          return [{ field: "checklistItem", from: str(before.text), to: str(after.text) }];
+        case "CHECKLIST_ITEM_CONVERTED":
+          return [
+            { field: "checklistItem", from: null, to: str(after.text) },
+            { field: "subtask", from: null, to: str(after.subtaskKey) },
+          ];
         default:
           return [];
       }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { workloadQuerySchema, workloadUserParamsSchema } from "./workload.schemas";
+import {
+  workloadQueryFromSearchParams,
+  workloadQuerySchema,
+  workloadUserParamsSchema,
+  workloadUserQuerySchema,
+} from "./workload.schemas";
 
 // Regression: these schemas originally used `.cuid()`, which rejected every id
 // EAGLES did not mint itself — seeded demo data and anything imported during a
@@ -41,5 +46,34 @@ describe("id validation still rejects junk", () => {
 
   it("rejects a missing userId", () => {
     expect(() => workloadUserParamsSchema.parse({})).toThrow();
+  });
+});
+
+describe("scope and filter (21_workload §7)", () => {
+  it("accepts a project scope and the Active sprints filter", () => {
+    expect(workloadQuerySchema.parse({ projectId: "p1", sprint: "active" })).toEqual({
+      projectId: "p1",
+      sprint: "active",
+    });
+  });
+
+  it("refuses a team and a project at once", () => {
+    expect(() => workloadQuerySchema.parse({ teamId: "t1", projectId: "p1" })).toThrow();
+  });
+
+  it("refuses any sprint value but 'active'", () => {
+    expect(() => workloadQuerySchema.parse({ sprint: "planned" })).toThrow();
+    expect(() => workloadUserQuerySchema.parse({ sprint: "true" })).toThrow();
+  });
+
+  it("reads a page link leniently: junk drops out, the team wins a tie", () => {
+    expect(workloadQueryFromSearchParams({ teamId: "t1", projectId: "p1", sprint: "yes" })).toEqual({
+      teamId: "t1",
+    });
+    expect(workloadQueryFromSearchParams({ teamId: "", projectId: "p1", sprint: "active" })).toEqual({
+      projectId: "p1",
+      sprint: "active",
+    });
+    expect(workloadQueryFromSearchParams({ teamId: "x".repeat(65) })).toEqual({});
   });
 });

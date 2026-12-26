@@ -21,7 +21,11 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   ancestor); the manager/parent must be in the same org.
 - **BR-5** **Manager visibility** (ADR-0032): a manager sees the users in every
   team they manage **plus all descendant teams**. Read-only, report-scoped,
-  org-bound. Exposed as `getManagedUserIds(actor)` for Workload/reports.
+  org-bound. Computed in one place, the people-visibility rule
+  (`PeopleVisibility`, `src/features/authorization`, ADR-0096), which Workload,
+  Timesheets, Home, the issue list and My team all ask; each surface passes its
+  own org-wide capability. Person-level management reads are audited
+  `MANAGEMENT_VIEW`.
 - **BR-6** Deleting a team soft-deletes it and detaches its memberships;
   children are re-parented to the deleted team's parent (no orphan islands).
 - **BR-7** All writes are audited (`TEAM_CREATED/UPDATED/DELETED`,

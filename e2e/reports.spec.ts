@@ -67,10 +67,14 @@ test("a new project's Reports: KPI strip, Work flow and the 16b empty states", a
   );
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Cycle time options" }).click();
-  // The list can't narrow to the last 30 days, so the item says what it opens (A-10).
-  await expect(page.getByRole("menuitem", { name: "Open all done issues, recently updated first" })).toHaveAttribute(
+  // Exactly the window's finished issues: the last 30 UTC days, today included (RP-5).
+  const utcDay = (offset: number) => {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset)).toISOString().slice(0, 10);
+  };
+  await expect(page.getByRole("menuitem", { name: "Open the 0 issues done in the last 30 days" })).toHaveAttribute(
     "href",
-    `/projects/${projectId}/issues?status=DONE&sort=UPDATED_DESC&group=none`,
+    `/projects/${projectId}/issues?completedFrom=${utcDay(-29)}&completedTo=${utcDay(0)}&sort=UPDATED_DESC&group=none`,
   );
   await page.keyboard.press("Escape");
 
@@ -126,10 +130,13 @@ test("velocity, status and cycle time open the issues they count (A-9, A-10, A-1
   expect(new URL(page.url()).searchParams.get("status")).toBe("DONE");
   await page.goBack();
 
-  // Cycle time says why it has no number (A-10).
+  // Cycle time says why it has no number (A-10), and its ⋯ opens that issue.
   await expect(page.getByText(/1 issue reached Done in the last 30 days, but none has a recorded move into In Progress/)).toBeVisible({
     timeout: 15000,
   });
+  await page.getByRole("button", { name: "Cycle time options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open the 1 issue done in the last 30 days (0 measured)" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // A status legend row opens that status (A-11).
   const status = page.getByRole("region", { name: "Status breakdown" });
@@ -141,4 +148,53 @@ test("velocity, status and cycle time open the issues they count (A-9, A-10, A-1
   // A Work flow type node takes a real pointer click (A-18).
   await page.getByRole("region", { name: "Work flow" }).getByRole("link", { name: /^Task: 1 issues/ }).click();
   await page.waitForURL(/\/issues\?.*type=TASK/);
+});
+
+test("a completed sprint shows what it committed and what carried over (ADR-0091)", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const key = ("C" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `Carry ${stamp}`, key);
+
+  const sprint = await page.request.post(`/api/projects/${projectId}/sprints`, { data: { name: "Sprint C" } });
+  const { id: sprintId } = (await sprint.json()) as { id: string };
+  const today = new Date();
+  const day = (d: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + d)).toISOString();
+  expect((await page.request.patch(`/api/sprints/${sprintId}`, { data: { startDate: day(-3), endDate: day(7) } })).ok()).toBe(true);
+  const create = async (title: string, storyPoints: number) => {
+    const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+      data: { type: "TASK", title, priority: "MEDIUM", sprintId, storyPoints },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    return (await res.json()) as { id: string; version: number };
+  };
+  const finished = await create(`Finished ${stamp}`, 3);
+  await create(`Unfinished ${stamp}`, 10);
+  expect((await page.request.post(`/api/sprints/${sprintId}/start`)).ok()).toBe(true);
+  const workflow = (await (await page.request.get(`/api/projects/${projectId}/statuses`)).json()) as {
+    statuses: { id: string; category: string }[];
+  };
+  const done = workflow.statuses.find((s) => s.category === "DONE")!;
+  const moved = await page.request.post(`/api/issues/${finished.id}/transition`, {
+    data: { statusId: done.id, expectedVersion: finished.version },
+  });
+  expect(moved.ok(), await moved.text()).toBe(true);
+  expect((await page.request.post(`/api/sprints/${sprintId}/complete`, { data: {} })).ok()).toBe(true);
+
+  // The API: 13 committed, 3 completed, 10 carried over — not "3 pts, burned to 0".
+  const velocity = (await (await page.request.get(`/api/projects/${projectId}/reports/velocity`)).json()) as {
+    data: { sprints: Record<string, unknown>[] };
+  };
+  expect(velocity.data.sprints[0]).toMatchObject({
+    points: 3,
+    committedPoints: 13,
+    carriedOverPoints: 10,
+  });
+
+  await page.goto(`/projects/${projectId}/reports`);
+  const burndown = page.getByRole("region", { name: "Sprint burndown" });
+  await expect(burndown.getByText(/13 pts committed · 10 pts carried over/)).toBeVisible({ timeout: 15000 });
+  await expect(burndown.getByText(/Starts from the scope committed at sprint start/)).toBeVisible();
+  const velocityCard = page.getByRole("region", { name: "Velocity" });
+  await expect(velocityCard.getByText(/outlined = committed: 3 of 13 pts done, 10 carried over/)).toBeVisible();
 });

@@ -21,16 +21,21 @@ import {
 } from "@/features/issues/components/detail/issue-actions-menu";
 import { IssueTitle } from "@/features/issues/components/detail/issue-title";
 import { WatchButton } from "@/features/issues/components/detail/watch-button";
+import { AddToMyDayButton } from "@/features/my-day/components/add-to-my-day-button";
 import {
   DayValue,
   EpicValue,
   Person,
+  Picker,
+  ReporterItems,
   canHaveEpic,
   useIssueWrites,
 } from "@/features/issues/components/detail/issue-fields";
 import { IssueDescription } from "@/features/issues/components/issue-description";
 import { IssueClassification } from "@/features/issues/components/issue-classification";
 import { SubtaskPanel } from "@/features/issues/components/subtask-panel";
+import { ChecklistProvider } from "@/features/checklists/components/checklist-provider";
+import { ChecklistPanel } from "@/features/checklists/components/checklist-panel";
 import { EpicChildren } from "@/features/issues/components/detail/epic-children";
 import { ActivityFeed } from "@/features/issues/components/activity/activity-feed";
 import { LinkPanel } from "@/features/dependencies/components/link-panel";
@@ -121,6 +126,8 @@ export function IssueDrawerView({
       <IssueEditLockProvider>
         <TimeTrackingProvider issueId={issue.id} initial={data.timeTracking}>
           <IssueSurfaceProvider surface="drawer" projectId={projectId}>
+            {/* The title's "3/7" chip and the Checklist section share one list. */}
+            <ChecklistProvider initial={data.checklist}>
             {/* Names the dialog; a span, as the visible title is the heading. */}
             <DialogPrimitive.Title asChild>
               <span className="sr-only">
@@ -181,6 +188,7 @@ export function IssueDrawerView({
                     />
                   </button>
                   <WatchButton issueId={issue.id} version={issue.version} />
+                  <AddToMyDayButton issueId={issue.id} className={BAR_BUTTON} />
                   <Link
                     href={fullPageHref}
                     aria-label="Open full page"
@@ -280,6 +288,7 @@ export function IssueDrawerView({
             >
               <div className="flex flex-col gap-6 px-6 pb-10 pt-5 sm:w-[380px] sm:min-w-[380px] sm:overflow-y-auto sm:border-r sm:border-border sm:pl-6 sm:pr-5">
                 <IssueDescription issue={issue} />
+                <ChecklistPanel projectId={projectId} />
                 {issue.type === "EPIC" && (
                   <EpicChildren
                     projectId={projectId}
@@ -358,6 +367,7 @@ export function IssueDrawerView({
               {/* The tab has its own summary at the top (Stitch 10c). */}
               {tab === "time" && <TimeTab />}
             </div>
+            </ChecklistProvider>
           </IssueSurfaceProvider>
         </TimeTrackingProvider>
       </IssueEditLockProvider>
@@ -384,8 +394,16 @@ function MetaColumn({
       className="flex flex-col gap-4 border-t border-border bg-[#FAFBFD] px-6 pb-10 pt-5 dark:bg-surface-sunken sm:min-w-0 sm:flex-1 sm:overflow-y-auto sm:border-t-0 sm:px-5"
     >
       <StackedDetailRows>
+        {/* Leads only (04_issues BR-16); the server checks again. */}
         <DetailRow label="Reporter">
-          <Person person={issue.reporter} empty="—" />
+          <Picker
+            label="Reporter"
+            enabled={canEdit && issue.canChangeReporter}
+            busy={locked}
+            value={<Person person={issue.reporter} empty="—" />}
+          >
+            <ReporterItems issue={issue} members={data.members} onPick={patch} />
+          </Picker>
         </DetailRow>
         <IssueClassification
           variant="rows"

@@ -1,8 +1,22 @@
 import { ReportRepository } from "@/features/reports/repositories/report.repository";
-import { buildBurndown, drawnPoints, type BurndownUnit } from "@/features/reports/lib/burndown";
+import {
+  buildBurndown,
+  buildScopeBurndown,
+  drawnPoints,
+  type BurndownSeries,
+  type BurndownUnit,
+  type ScopeBurndownSeries,
+} from "@/features/reports/lib/burndown";
+import { SprintScopeRepository } from "@/features/reports/repositories/sprint-scope.repository";
+import { velocitySprint } from "@/features/reports/lib/velocity";
 import { buildWorkFlow } from "@/features/reports/lib/work-flow";
 import { statusCategoryOf } from "@/features/workflow/lib/status-history";
+import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
+import { cycleTimeOf } from "@/features/reports/lib/delivery";
+import { addDays, toDayString } from "@/shared/lib/day";
+import { zonedDayStart } from "@/shared/lib/org-day";
 import type {
+  BurndownData,
   BurndownReasonCode,
   ReportCategory,
   ReportChartType,
@@ -22,7 +36,7 @@ export interface ReportDefinition {
   chartType: ReportChartType;
   // `projectId` is already authorized by the service; params come from the query.
   // `today` is the organization's (ADR-0095), resolved by the service.
-  compute(projectId: string, params: Record<string, string>, clock: { today: Date }): Promise<ReportResultDto>;
+  compute(projectId: string, params: Record<string, string>, clock: { today: Date; timeZone: string }): Promise<ReportResultDto>;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -52,12 +66,22 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 const velocity: ReportDefinition = {
   id: "velocity",
   name: "Velocity",
-  description: "Completed story points per completed sprint.",
+  description: "Committed and completed story points per completed sprint, and what carried over.",
   category: "delivery",
   chartType: "bar",
   async compute(projectId) {
-    const sprints = await ReportRepository.completedSprintVelocity(projectId, 8);
-    return envelope(velocity, { sprints });
+    const rows = await ReportRepository.completedSprintVelocity(projectId, 8);
+    const groups = await SprintScopeRepository.outcomesBySprint(
+      rows.filter((r) => r.scopeSnapshotAt).map((r) => r.id),
+    );
+    const outcomes = groups.map((g) => ({
+      sprintId: g.sprintId,
+      committed: g.committed,
+      outcome: g.outcome,
+      points: g._sum.storyPoints ?? 0,
+      issues: g._count._all,
+    }));
+    return envelope(velocity, { sprints: rows.map((r) => velocitySprint(r, outcomes)) });
   },
 };
 
@@ -85,47 +109,33 @@ const statusBreakdown: ReportDefinition = {
 const cycleTime: ReportDefinition = {
   id: "cycle-time",
   name: "Cycle time",
-  description: "Average time from In Progress to Done for recently completed issues.",
+  description: "Time from first In Progress to the last move into Done, for issues finished recently.",
   category: "flow",
   chartType: "kpi",
-  async compute(projectId, params) {
+  // 12_Metrics §5 (ADR-0092): the sample is the issues Done now whose Resolved
+  // at falls on one of the last `windowDays` days, today included, on the
+  // organization's clock (ADR-0095) — the same days as the list the card's ⋯
+  // opens, whose `completedFrom/To` are read in that zone too.
+  async compute(projectId, params, clock) {
     const windowDays = clampInt(params.windowDays, 30, 1, 365);
-    const since = new Date(Date.now() - windowDays * 86_400_000);
-    const logs = await ReportRepository.cycleTimeTransitions(projectId, since);
-
-    const firstInProgress = new Map<string, Date>();
-    const firstDone = new Map<string, Date>();
-    for (const log of logs) {
-      // logs are createdAt-ascending, so the first seen is the earliest.
-      if (log.status === "IN_PROGRESS" && !firstInProgress.has(log.entityId)) {
-        firstInProgress.set(log.entityId, log.createdAt);
-      }
-      if (log.status === "DONE" && !firstDone.has(log.entityId)) {
-        firstDone.set(log.entityId, log.createdAt);
-      }
-    }
-
-    const durationsMs: number[] = [];
-    for (const [entityId, done] of firstDone) {
-      const started = firstInProgress.get(entityId);
-      if (started && done.getTime() > started.getTime()) {
-        durationsMs.push(done.getTime() - started.getTime());
-      }
-    }
-    const sampleSize = durationsMs.length;
-    const days = (ms: number) => Math.round((ms / 86_400_000) * 10) / 10;
-    const averageDays =
-      sampleSize === 0 ? null : days(durationsMs.reduce((a, b) => a + b, 0) / sampleSize);
-    const sorted = [...durationsMs].sort((a, b) => a - b);
-    const mid = Math.floor(sampleSize / 2);
-    const medianDays =
-      sampleSize === 0
-        ? null
-        : days(sampleSize % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
-    // Every issue the repository returned reached Done in the window.
-    const doneCount = new Set(logs.map((l) => l.entityId)).size;
-
-    return envelope(cycleTime, { averageDays, medianDays, sampleSize, doneCount, windowDays });
+    const today = clock.today;
+    const from = addDays(today, -(windowDays - 1));
+    const finished = await DeliveryRepository.finishedIssues(
+      { kind: "project", projectId },
+      zonedDayStart(from, clock.timeZone),
+      zonedDayStart(addDays(today, 1), clock.timeZone),
+    );
+    const stats = cycleTimeOf(finished);
+    return envelope(cycleTime, {
+      averageDays: stats.meanDays,
+      medianDays: stats.medianDays,
+      p85Days: stats.p85Days,
+      sampleSize: stats.sampleSize,
+      doneCount: stats.doneCount,
+      windowDays,
+      completedFrom: toDayString(from),
+      completedTo: toDayString(today),
+    });
   },
 };
 
@@ -141,14 +151,77 @@ interface BurndownSprintRow {
   status: string;
   startDate: Date | null;
   endDate: Date | null;
+  completedAt?: Date | null;
+}
+
+const historyOf = (rows: Awaited<ReturnType<typeof ReportRepository.statusHistory>>) =>
+  rows.map((h) => ({
+    issueId: h.entityId,
+    from: statusCategoryOf(h.beforeData),
+    to: statusCategoryOf(h.afterData),
+    at: h.createdAt,
+  }));
+
+// v2 when the sprint's committed scope was recorded (ADR-0091), else v1 over
+// its current contents with the note that says so.
+async function sprintSeries(
+  projectId: string,
+  sprint: BurndownSprintRow & { startDate: Date; endDate: Date },
+  unit: BurndownUnit,
+  /** The organization's today (ADR-0095): where the drawn line stops. */
+  today: Date,
+): Promise<{
+  series: BurndownSeries | ScopeBurndownSeries;
+  tracked: ScopeBurndownSeries | null;
+  scopeTracking: NonNullable<BurndownData["scopeTracking"]>;
+  scopeRecordedOn: string | null;
+}> {
+  const window = {
+    startDate: sprint.startDate,
+    endDate: sprint.endDate,
+    active: sprint.status === "ACTIVE",
+    completedAt: sprint.completedAt ?? null,
+  };
+  const record = await SprintScopeRepository.scopeRecord(sprint.id);
+  if (!record) {
+    const cohort = await ReportRepository.sprintCohort(sprint.id);
+    const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
+    const series = buildBurndown(cohort, historyOf(history), window, unit, today);
+    return { series, tracked: null, scopeTracking: "NONE", scopeRecordedOn: null };
+  }
+  const [changes, current] = await Promise.all([
+    SprintScopeRepository.membershipChanges(projectId, sprint.id, record.takenAt),
+    SprintScopeRepository.currentMemberIds(sprint.id),
+  ]);
+  const ids = [...new Set([...record.rows.map((r) => r.issueId), ...current, ...changes.map((c) => c.issueId)])];
+  const [issues, history] = await Promise.all([
+    SprintScopeRepository.scopeIssues(ids),
+    ReportRepository.statusHistory(ids),
+  ]);
+  const series = buildScopeBurndown(
+    sprint.id,
+    record,
+    issues,
+    historyOf(history),
+    changes,
+    { ...window, completedAt: record.completedAt ?? window.completedAt },
+    unit,
+    today,
+  );
+  return {
+    series,
+    tracked: series,
+    scopeTracking: record.late ? "LATE" : "AT_START",
+    scopeRecordedOn: record.late ? isoDate(record.takenAt) : null,
+  };
 }
 
 const burndown: ReportDefinition = {
   id: "burndown",
   name: "Sprint burndown",
-  // Says "by due date"-style what it is, not what a reader might wish it were:
-  // the cohort caveat is stated on the chart itself (ADR-0037 §1).
-  description: "Remaining work per day across a sprint, against an ideal line.",
+  // Says what it is, not what a reader might wish it were: how the sprint's
+  // scope is known is stated on the chart itself (ADR-0037 §1, ADR-0091).
+  description: "Remaining work per day across a sprint, from the scope committed at its start, against an ideal line.",
   category: "delivery",
   chartType: "line",
   async compute(projectId, params, clock) {
@@ -176,6 +249,8 @@ const burndown: ReportDefinition = {
         startDate: isoDate(selected?.startDate),
         endDate: isoDate(selected?.endDate),
         series: null,
+        scopeTracking: null,
+        scopeRecordedOn: null,
         reason,
         reasonCode,
         issueCount,
@@ -216,18 +291,9 @@ const burndown: ReportDefinition = {
       return empty("This sprint has no start and end date, so there is nothing to plot.", "NO_DATES", sprint);
     }
 
-    const cohort = await ReportRepository.sprintCohort(sprint.id);
-    const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
-
-    const series = buildBurndown(
-      cohort,
-      history.map((h) => ({
-        issueId: h.entityId,
-        from: statusCategoryOf(h.beforeData),
-        to: statusCategoryOf(h.afterData),
-        at: h.createdAt,
-      })),
-      { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" },
+    const { series, tracked, scopeTracking, scopeRecordedOn } = await sprintSeries(
+      projectId,
+      { ...sprint, startDate: sprint.startDate, endDate: sprint.endDate },
       unit,
       // Cut at the organization's today (ADR-0095). Each day is still sampled
       // at its UTC end — TZ-3.
@@ -235,7 +301,7 @@ const burndown: ReportDefinition = {
     );
 
     if (drawnPoints(series.points).length === 0) {
-      return empty("This sprint hasn't started yet.", "NOT_STARTED", sprint, cohort.length);
+      return empty("This sprint hasn't started yet.", "NOT_STARTED", sprint, series.issueCount);
     }
 
     return envelope(burndown, {
@@ -246,7 +312,16 @@ const burndown: ReportDefinition = {
       sprintStatus: sprint.status,
       startDate: isoDate(sprint.startDate),
       endDate: isoDate(sprint.endDate),
-      series: { scope: series.scope, points: series.points },
+      series: {
+        scope: series.scope,
+        points: series.points,
+        committed: tracked?.committed ?? null,
+        added: tracked?.added ?? null,
+        removed: tracked?.removed ?? null,
+        carriedOver: tracked?.carriedOver ?? null,
+      },
+      scopeTracking,
+      scopeRecordedOn,
       reason: null,
       reasonCode: null,
       issueCount: series.issueCount,

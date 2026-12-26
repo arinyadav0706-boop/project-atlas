@@ -1,14 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
-vi.mock("@/features/teams/services/team.service", () => ({
-  TeamService: { getManagedUserIds: vi.fn() },
+// The real people-visibility rule runs (ADR-0096); only its reads are faked.
+vi.mock("@/features/authorization/repositories/people-visibility.repository", () => ({
+  PeopleVisibilityRepository: { hierarchyRows: vi.fn(), memberIdsOfTeams: vi.fn(), userInOrg: vi.fn() },
 }));
 
-import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibilityRepository } from "@/features/authorization/repositories/people-visibility.repository";
 import { scopeCovers, scopeIsEmpty, timeScope } from "./time-scope";
 
-const teams = vi.mocked(TeamService);
+const vis = vi.mocked(PeopleVisibilityRepository);
 const member: Actor = { userId: "m", orgRole: "MEMBER", organizationId: "org" };
 
 beforeEach(() => vi.resetAllMocks());
@@ -17,7 +18,7 @@ it("an admin sees the whole org without asking the teams (38 BR-1)", async () =>
   const scope = await timeScope({ ...member, orgRole: "ADMIN" });
   expect(scope.orgWide).toBe(true);
   expect(scopeCovers(scope, "anyone")).toBe(true);
-  expect(teams.getManagedUserIds).not.toHaveBeenCalled();
+  expect(vis.hierarchyRows).not.toHaveBeenCalled();
 });
 
 it("a member granted VIEW_TIME_REPORTS sees the whole org", async () => {
@@ -26,7 +27,8 @@ it("a member granted VIEW_TIME_REPORTS sees the whole org", async () => {
 });
 
 it("a manager sees their managed people but never counts themselves", async () => {
-  teams.getManagedUserIds.mockResolvedValue(new Set(["m", "a", "b"]));
+  vis.hierarchyRows.mockResolvedValue([{ id: "t1", name: "T", parentTeamId: null, managerId: "m" }] as never);
+  vis.memberIdsOfTeams.mockResolvedValue([{ userId: "m" }, { userId: "a" }, { userId: "b" }] as never);
   const scope = await timeScope(member);
   expect(scope.orgWide).toBe(false);
   expect([...scope.managed].sort()).toEqual(["a", "b"]);
@@ -35,6 +37,7 @@ it("a manager sees their managed people but never counts themselves", async () =
 });
 
 it("a plain member's scope is empty", async () => {
-  teams.getManagedUserIds.mockResolvedValue(new Set(["m"]));
+  vis.hierarchyRows.mockResolvedValue([{ id: "t1", name: "T", parentTeamId: null, managerId: "other" }] as never);
   expect(scopeIsEmpty(await timeScope(member))).toBe(true);
+  expect(vis.memberIdsOfTeams).not.toHaveBeenCalled();
 });

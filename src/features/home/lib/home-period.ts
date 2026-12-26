@@ -59,15 +59,16 @@ export function periodWindows(
     };
   }
   if (period === "30d") {
-    const from = new Date(now.getTime() - 30 * MS_PER_DAY);
+    // Thirty whole org days ending today, the sparkline's own days.
+    const from = addDays(today, -29);
     return {
       // Today and the 30 days after it.
       dueFrom: today,
       dueBefore: addDays(today, 31),
-      completedFrom: from,
-      previousFrom: new Date(from.getTime() - 30 * MS_PER_DAY),
-      previousTo: from,
-      days: dayRange(addDays(today, -29), today),
+      completedFrom: at(from),
+      previousFrom: at(addDays(from, -30)),
+      previousTo: at(from),
+      days: dayRange(from, today),
     };
   }
   const monday = startOfWeek(today);

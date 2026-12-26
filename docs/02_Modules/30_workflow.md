@@ -22,10 +22,11 @@ limits.
 |---|---|
 | BR-1 | A status belongs to **one project** and carries `name`, `category`, `color`, `position`, `isDefault`. |
 | BR-2 | **`Issue.status` is the CATEGORY, not the status** (ADR-0049 §1). It is denormalised from `Issue.statusId` and must always equal that status's category — the invariant everything downstream rests on. Written in one place, in one update. |
+| BR-2a | **`Issue.resolvedAt` travels with the category** (ADR-0088, 04_issues BR-17): set when an issue enters a `DONE`-category status, kept on a move between two Done statuses, cleared when it leaves Done. Every write of `status` writes `resolvedAt` in the same statement, through one rule (`resolutionWrite`). **Changing a status's category** rewrites both on every live issue on it in the same transaction (`resolvedAt` = now into Done, `null` out of it) and bumps their `version` (ADR-0011), because their category really changed. |
 | BR-3 | Categories are fixed: `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`. Teams add statuses, never categories — a category is what reports, metrics, the dependency guard and the subtask roll-up reason about, and a user-defined one would mean nothing to them. |
 | BR-4 | Status names are unique per project, case-insensitively. "Done" and "done" in one board is a data-entry bug, not a choice. |
 | BR-5 | A project has exactly **one default status**, and new issues get it. Clearing the default is impossible; setting a new one moves the flag in the same write. |
-| BR-6 | Deleting a status **requires a replacement** in the **same category**, and every issue on it moves there in one transaction. Refused for: the last status in a category, the default status, and a replacement in a different category (which would silently redefine "done" for that work). |
+| BR-6 | Deleting a status **requires a replacement** in the **same category**, and every issue on it moves there in one transaction, keeping its `resolvedAt` (same category, BR-2a). Refused for: the last status in a category, the default status, and a replacement in a different category (which would silently redefine "done" for that work). |
 | BR-7 | Every project starts with the four seeded statuses — To Do, In Progress, In Review, Done — so a team that never opens the editor sees exactly what it saw before. Their colours are slate, sky, violet and emerald. In Review was amber until 2026-12-15, when it took Stitch 06's violet; a migration moved every project still on the seeded amber and left recoloured statuses alone (backlog UI-50). |
 | BR-8 | Reordering is a whole-list operation: the client sends the ordered ids and the server rewrites positions. Sending one moved id invites two clients to interleave into an order neither chose. |
 | BR-9 | Statuses are administered by **LEAD** on the project, or an org ADMIN (ADR-0024), enforced server-side. Everyone who can see the project can read them. |
@@ -69,8 +70,9 @@ model StatusTransition {
 }
 
 model Issue {
-  status   StatusCategory   // the CATEGORY (BR-2) — column unchanged
-  statusId String           // the project status a human sees
+  status     StatusCategory   // the CATEGORY (BR-2) — column unchanged
+  statusId   String           // the project status a human sees
+  resolvedAt DateTime?        // entered Done; null outside Done (BR-2a, ADR-0088)
 }
 
 model Project {
@@ -125,6 +127,10 @@ matching its category, then set `NOT NULL`.
 7. `Issue.status` always equals the category of `Issue.statusId` — after a
    create, a board drag, a status change, a delete-with-reassign, and a category
    change on the status itself.
+7a. `Issue.resolvedAt` is set exactly when `Issue.status` is `DONE`, after the
+   same writes, plus bulk edit, an automation and a merge transition. Changing
+   a status from In Review to Done stamps its issues' `resolvedAt` with the
+   time of the change; changing it back clears them.
 8. With enforcement off, any status can follow any status.
 9. With enforcement on, a disallowed move is refused with a message naming what
    is reachable.

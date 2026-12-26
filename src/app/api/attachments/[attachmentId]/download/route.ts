@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { handleRoute } from "@/shared/lib/api";
 import { requireActor } from "@/features/authentication/services/actor.service";
 import { AttachmentService } from "@/features/attachments/services/attachment.service";
+import { fileResponseHeaders } from "@/features/attachments/validation/attachment-preview.rules";
 
 type Params = { params: Promise<{ attachmentId: string }> };
 
@@ -17,17 +18,14 @@ export async function GET(_request: NextRequest, props: Params) {
       actor,
       params.attachmentId,
     );
-    // Content-Disposition uses the RFC 5987 filename* form so non-ASCII names
-    // survive; `attachment` forces a download rather than inline rendering.
-    const encoded = encodeURIComponent(fileName);
+    // Always `attachment` (never rendered on our origin), with nosniff and a
+    // sandboxing CSP in case a browser opens it anyway (BR-10).
     return new NextResponse(new Uint8Array(body), {
-      headers: {
-        "Content-Type": mimeType,
-        "Content-Length": String(body.byteLength),
-        "Content-Disposition": `attachment; filename="${encoded}"; filename*=UTF-8''${encoded}`,
-        // Blobs are immutable and access is per-request authorized; no caching.
-        "Cache-Control": "private, no-store",
-      },
+      headers: fileResponseHeaders(
+        { inline: false, contentType: mimeType },
+        fileName,
+        body.byteLength,
+      ),
     });
   });
 }

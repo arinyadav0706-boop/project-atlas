@@ -80,6 +80,8 @@ export async function SummarySection({
         glyph="completed"
         tone="green"
         value={s.completed}
+        // The days the count covers, as the service counted them (H-14).
+        href={link({ completedFrom: s.completedFrom, completedTo: s.completedTo })}
         spark={sparkPath(s.completedByDay)}
       >
         <Sub tone={diff > 0 ? "success" : undefined}>

@@ -18,6 +18,7 @@ import {
 } from "@/features/issues/types/issue-sort.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+import { statusWrite } from "@/features/issues/lib/resolution";
 
 // Prisma is imported ONLY in *.repository.ts files. Key generation reads
 // and increments the owning Project row in the same transaction, so keys
@@ -151,6 +152,32 @@ export const IssueRepository = {
   ) {
     return prisma.issue.groupBy({
       by: ["status", "statusId"],
+      where: projectListWhere(projectId, filter, customFields),
+      _count: { _all: true },
+    });
+  },
+
+  /** Totals per assignee under the filter (04_issues BR-19); `null` is Unassigned. */
+  countByAssignee(
+    projectId: string,
+    filter: ProjectIssueFilter = {},
+    customFields: ResolvedPredicate[] = [],
+  ) {
+    return prisma.issue.groupBy({
+      by: ["assigneeId"],
+      where: projectListWhere(projectId, filter, customFields),
+      _count: { _all: true },
+    });
+  },
+
+  /** Totals per priority under the filter (04_issues BR-19). */
+  countByPriority(
+    projectId: string,
+    filter: ProjectIssueFilter = {},
+    customFields: ResolvedPredicate[] = [],
+  ) {
+    return prisma.issue.groupBy({
+      by: ["priority"],
       where: projectListWhere(projectId, filter, customFields),
       _count: { _all: true },
     });
@@ -412,6 +439,8 @@ export const IssueRepository = {
     sprintId?: string | null;
     storyPoints: number | null;
     dueDate: Date | null;
+    /** Absent for a subtask created from its panel, which has no start field. */
+    startDate?: Date | null;
     estimateMinutes: number | null;
     creatorId: string;
     /** Written in the same transaction as the issue (04_issues BR-12). */
@@ -446,11 +475,10 @@ export const IssueRepository = {
         data: {
           projectId: input.projectId,
           key,
-          statusId: status.id,
-          // The cached category (BR-2), written in the same statement as the
-          // status it is derived from — never in a second update that could
-          // fail on its own.
-          status: status.category,
+          // The cached category (BR-2) and the resolution date (04_issues
+          // BR-16), written in the same statement as the status they are
+          // derived from — never in a second update that could fail on its own.
+          ...statusWrite(status, null, new Date()),
           type: input.type,
           title: input.title,
           description: input.description,
@@ -462,6 +490,7 @@ export const IssueRepository = {
           sprintId: input.sprintId ?? null,
           storyPoints: input.storyPoints,
           dueDate: input.dueDate,
+          startDate: input.startDate ?? null,
           estimateMinutes: input.estimateMinutes,
           rank: rankAppend(last?.rank ?? null, input.creatorId),
           createdBy: input.creatorId,
@@ -518,6 +547,29 @@ export const IssueRepository = {
     return IssueRepository.findDetail(id);
   },
 
+  /**
+   * Whether a user may be named reporter (04_issues BR-16): a live membership
+   * of the project, held by a live, active user of the caller's org. The org
+   * is checked on the user, not trusted from the membership, so a stray
+   * cross-tenant row still can't be named.
+   */
+  async isActiveProjectMember(
+    projectId: string,
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const member = await prisma.projectMember.findFirst({
+      where: {
+        projectId,
+        userId,
+        deletedAt: null,
+        user: { organizationId, isActive: true, deletedAt: null },
+      },
+      select: { id: true },
+    });
+    return member !== null;
+  },
+
   // Version-checked status transition (ADR-0011). Null on a lost update.
   /**
    * Move an issue to a status, version-checked (ADR-0011).
@@ -530,12 +582,13 @@ export const IssueRepository = {
     id: string,
     expectedVersion: number,
     status: { id: string; category: StatusCategory },
+    /** The category read at `expectedVersion`; decides `resolvedAt` (BR-16). */
+    from: StatusCategory,
     actorId: string,
   ) {
     const where = { id, version: expectedVersion, deletedAt: null };
     const data = {
-      statusId: status.id,
-      status: status.category,
+      ...statusWrite(status, from, new Date()),
       version: { increment: 1 },
       updatedBy: actorId,
     };
@@ -633,8 +686,11 @@ export const IssueRepository = {
     expectedVersion: number,
     data: {
       rank: string;
-      /** Both halves of the invariant, or neither (30_workflow BR-2). */
-      status?: { id: string; category: StatusCategory };
+      /**
+       * Both halves of the invariant, or neither (30_workflow BR-2). `from` is
+       * the category read at `expectedVersion` (04_issues BR-17).
+       */
+      status?: { id: string; category: StatusCategory; from: StatusCategory };
       epicId?: string | null;
     },
     actorId: string,
@@ -643,7 +699,7 @@ export const IssueRepository = {
       where: { id, version: expectedVersion, deletedAt: null },
       data: {
         rank: data.rank,
-        ...(data.status ? { statusId: data.status.id, status: data.status.category } : {}),
+        ...(data.status ? statusWrite(data.status, data.status.from, new Date()) : {}),
         // Group-by-epic backlog drop reassigns the parent in the same write
         // (ADR-0026); omitted for ordinary reorders so the epic is untouched.
         ...(data.epicId !== undefined ? { epicId: data.epicId } : {}),

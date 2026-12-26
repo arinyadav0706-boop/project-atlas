@@ -133,6 +133,8 @@ export interface UpcomingItemDto {
   /** Issue key or project name — what the date belongs to. */
   context: string;
   href: string;
+  /** DUE items only: the issue, for "Add to My Day" (40_my_day UI). */
+  issueId?: string;
 }
 
 /**
@@ -151,11 +153,14 @@ export interface HomeSummaryDto {
   inReview: number;
   /** Open, with an open BLOCKS link pointing at it (ADR-0046 §3). */
   blocked: number;
-  /** Entered a DONE-category status within the period's window. */
+  /** Resolved (`resolvedAt`) on one of the window's days, on the organization's clock (12_Metrics §12). */
   completed: number;
   /** The same count over the window before. */
   completedBefore: number;
-  /** Completions per UTC day across the window, oldest first. */
+  /** The days `completed` covers, both included: the card's list filter (BR-10). */
+  completedFrom: string;
+  completedTo: string;
+  /** Completions per organization day across the window, oldest first. */
   completedByDay: number[];
 }
 

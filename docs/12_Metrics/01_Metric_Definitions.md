@@ -49,11 +49,13 @@ These terms mean exactly this, everywhere:
 
 | Term | Definition |
 |---|---|
-| **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. |
+| **Live issue** | `Issue.deletedAt IS NULL`, in a project with `deletedAt IS NULL`, in the caller's organization. **For workload (§2, Home's personal queue) the project must also not be `ARCHIVED`** (decided by Arin 2026-12-27): work left open in an archived project is not going to be done, so it is not anyone's load. The cross-project Issues list already reads active projects only, so Workload's links agree with it. |
 | **Open issue** | A live issue whose `status ≠ DONE`. |
 | **Overdue** | An open issue whose `dueDate` falls on a day **before today**. Work due today is not overdue until tomorrow. "Today" is the organization's (rule 8), the same day the Timeline, Calendar, timesheets and the work-log "not in the future" rule use (ADR-0095); in India an issue due Monday is overdue from 00:00 IST Tuesday, not 05:30. |
+| **Due today** | An issue whose `dueDate` falls on **today** (one day on the organization's clock, rule 8). Every status counts, as with Due this week: the filter `due=TODAY` leaves "open" to `openOnly`, and "due today, by whom" on the Issues page is `due=TODAY&openOnly=true` grouped by assignee (04_issues BR-19). Work due earlier is **Overdue**, not due today. |
 | **Due this week** | An open issue whose `dueDate` falls from this Monday to this Sunday, on the organization's clock (rule 8). Work due earlier and still open is **Overdue**, a separate figure, not part of this one; an issue due this Monday that is still open on Wednesday is both, and both statements are true. Home's Due card uses it with the period on This week, and shows Overdue beside it (ADR-0067; decided 2026-12-26, 10_Interaction_Audit A-5). The issue filter `due=THIS_WEEK` is the same days; it leaves "open" to `openOnly`. |
 | **Done** | `Issue.status = 'DONE'`. EAGLES has one terminal status; there is no separate "closed/won't do" state yet. |
+| **Resolved at** | `Issue.resolvedAt`: when the issue last entered Done from another category (ADR-0088). A move between two Done statuses keeps it; leaving Done clears it, so it is non-null exactly when the issue is Done. Jira's Resolution date. The issue filter's `completedFrom`/`completedTo` are UTC days on it, both included. |
 | **Status in history** | The **category** in an `ISSUE_STATUS_CHANGED` row, never the status name. Rows since 2026-08-22 store `{status: name, category}`; older rows store the category in `status`. Both are permanent, so always read them through `statusCategoryOf` (`features/workflow/lib/status-history.ts`). |
 | **Estimate** | `Issue.estimateMinutes` — original effort in **minutes**, set by a project LEAD (ADR-0030). May be `null`. |
 | **Logged** | `SUM(WorkLog.minutes)` for live work logs on the issue. Time actually spent. |
@@ -85,15 +87,39 @@ These terms mean exactly this, everywhere:
 - **Formulas:**
   - `remainingMinutes = Σ remaining(open issues assigned to them)`
   - `weeksOfWork = round(remainingMinutes ÷ weeklyCapacity, 1 dp)`, where
-    `weeklyCapacity` is the organization's configured week
+    `weeklyCapacity` is the organization's configured week — **display only**
   - `unestimated = count(open issues with estimate = null)`
   - bands: `IDLE` (no open issues) · `LIGHT` (< 0.5 wk) · `BALANCED`
-    (0.5–2 wk inclusive) · `OVERLOADED` (> 2 wk)
+    (0.5–2 wk inclusive) · `OVERLOADED` (> 2 wk), judged on the **unrounded**
+    `remainingMinutes ÷ weeklyCapacity` (2026-12-27; banding the rounded value
+    put the Overloaded line near 82 h of a 40 h week). 80.5 h shows "2.0 wk"
+    and is Overloaded.
+  - `estimatedMinutes = Σ estimate` and `loggedMinutes = Σ logged`, both over
+    the person's **open estimated** issues only (2026-12-27). Time logged on an
+    unestimated issue has nothing to be compared with and is in neither, so
+    the pair is like for like. `remaining ≠ estimated − logged` whenever an
+    issue has overrun: that issue adds 0 to remaining and its whole log to
+    logged.
+  - `points = Σ storyPoints` over the person's open issues (`null` = 0); the
+    team's points are the sum of its rows.
+  - `unassigned = count(open issues with no assignee)` in the projects the
+    team has open work in (at most the 50 with the most remaining), or in the
+    lead's project — nobody's load, so in no row (21_workload BR-19).
+- **Scopes:** a team's direct members across every project (default); or, for
+  a project lead, one project they lead — its active members and anyone
+  else assigned open work there, counting **that project's work only**
+  (21_workload BR-17). The picker's member counts count active accounts only.
+- **Active sprints filter** (21_workload BR-18): when on, only open issues in
+  a sprint whose status is `ACTIVE` count, in every figure above.
 - **The time-phased grid's current week** is measured against the working
   days left in it, today included, not a whole week: effort is spread from
   today, so that column cannot hold more (21_workload BR-13a, audit A-16).
+  A column with no working days left has capacity 0: its percentage is
+  undefined ("no days left") and any minutes in it are **over capacity**.
+  `overCapacity = minutes > capacity` for every cell, decided before any
+  rounding.
 - **Excludes:** Done issues, soft-deleted issues and work logs, deactivated
-  accounts, and issues in other organizations.
+  accounts, issues in archived projects, and issues in other organizations.
 - **Deliberately not counted:** unestimated issues contribute **no** effort, so
   a team that does not estimate reads as light. The UI states this explicitly
   rather than inflating the number.
@@ -104,20 +130,39 @@ These terms mean exactly this, everywhere:
   `lib/capacity.ts` · **Spec:** `docs/02_Modules/21_workload.md` · **ADR-0034**
 - **Tested:** `workload.service.test.ts`, `workload.integration.test.ts`
 
-### 3. Velocity
+### 3. Velocity (committed vs completed, ADR-0091)
 
-- **Question:** how much does this project actually complete per sprint?
-- **Scope:** one project; the **8 most recent COMPLETED sprints**, ordered
-  oldest → newest for the chart.
-- **Formula per sprint:** `points = Σ storyPoints` and `issues = count(*)` over
-  issues **currently** in that sprint with `status = DONE`, `deletedAt IS NULL`.
-  `storyPoints = null` contributes 0.
-- **Known caveat (read before quoting it):** this is computed from the *present*
-  state, not a snapshot taken when the sprint closed. Moving an issue into a
-  finished sprint, or reopening one, retroactively changes history. A
-  point-in-time snapshot is the fix and is planned (see below).
+- **Question:** how much did this project set out to do each sprint, how much
+  did it complete, and how much carried over?
+- **Scope:** one project; the **8 most recently completed** sprints by
+  `Sprint.completedAt` (when it was actually completed — not its planned end),
+  ordered oldest → newest for the chart. Sprints completed before 2026-12-27
+  have no `completedAt`; they rank below every recorded one, by planned end.
+- **Inputs:** `sprint_scope_issues` rows (03_Database §2.6a): written for every
+  live non-subtask issue when the sprint **starts** (`committed`), and at
+  **completion** with an `outcome` (an issue that joined mid-sprint gets its row
+  then, `committed = false`). Sizes are frozen when the row is written.
+- **Formulas per sprint** (points = `Σ storyPoints`, `null` → 0; issues = count):
+  - `committed` = rows with `committed = true`;
+  - `completed` = rows with `outcome = DONE`;
+  - `carriedOver` = rows with `outcome = CARRIED_OVER` — open at completion and
+    moved to the backlog or the next sprint;
+  - `added` = rows with `committed = false`; `removed` = committed rows with
+    `outcome = REMOVED` (moved out or deleted before completion);
+  - identity: `committed + added − removed = completed + carriedOver`.
+- **History stops moving** for these sprints: reopening, re-estimating or
+  deleting an issue after the close changes none of the figures.
+- **Sprints without recorded scope** (`scopeTracking = NONE`: started before
+  2026-12-27, or completed before it): `committed`, `carriedOver`, `added`,
+  `removed` are **null**, never 0, and `completed` is the v1 figure — issues
+  **currently** in the sprint with `status = DONE`, live. That figure keeps v1's
+  caveat: it is present state, so reopening an issue changes it.
+- **Average velocity** (Reports KPI tile and the chart's dashed line): the mean of
+  `completed` over the bars shown.
 - **Where:** `report.repository.ts → completedSprintVelocity`,
-  `report.registry.ts → velocity`
+  `sprint-scope.repository.ts → outcomesBySprint`, `lib/velocity.ts` (pure),
+  `report.registry.ts → velocity` · **Tested:** `velocity.test.ts`,
+  `sprint-scope.integration.test.ts`
 
 ### 4. Status breakdown
 
@@ -133,57 +178,116 @@ These terms mean exactly this, everywhere:
 ### 5. Cycle time
 
 - **Question:** once we start an issue, how long until it's finished?
-- **Scope:** one project; issues that reached Done within the last
-  `windowDays` (default 30, clamped 1–365).
-- **Formula:** for each qualifying issue, `first IN_PROGRESS → first DONE`
-  transition timestamps from the audit log; duration = difference; the metric is
-  the **mean**, in days, to 1 decimal place. `sampleSize` is always returned
-  alongside, with the **median** (`medianDays`, same rounding; the middle
-  pair's mean for an even sample), shown beside the mean because a few
-  long-lived issues drag it up, and `doneCount`, every issue that reached Done
-  in the window whether measured or not (audit A-10).
-- **Excludes:** issues that never entered In Progress (e.g. To Do → Done
-  directly), and any issue whose Done precedes its In Progress.
-- **Empty sample:** `averageDays = null` with `sampleSize = 0` — never `0`.
-  When `doneCount > 0` the card says those issues skipped In Progress (or
-  predate status history), rather than "no issues done".
-- **Depends on:** `AuditLog` rows with action `ISSUE_STATUS_CHANGED`. Issues
-  transitioned before audit logging existed have no history and are invisible
-  to this metric.
-- **Where:** `report.repository.ts → cycleTimeTransitions`,
-  `report.registry.ts → cycleTime`
+- **Changed 2026-12-27** (Arin's decision, interaction audit; ADR-0092). It
+  used to measure `first IN_PROGRESS → first DONE` over issues with *any*
+  audit move into Done in the window. Two failures: an issue started 60 days
+  ago, finished 50 days ago, reopened and finished again 5 days ago was
+  measured to its **first** finish (10 days, and sampled in the wrong window);
+  an issue finished, reopened and **open today** still counted as done.
+- **Sample:** issues **Done now** whose **Resolved at** (ADR-0088) falls in the
+  window. One project and the last `windowDays` whole days on the
+  organization's clock (rule 8), today included (default 30, clamped 1–365), on its Reports tab; every active
+  project, by week, on the Delivery page (§13). Each issue counts once, on its
+  latest finish, exactly as throughput counts it.
+- **Start:** the issue's **first** recorded move into an In Progress-category
+  status (`ISSUE_STATUS_CHANGED`, read through `statusCategoryOf`). First, not
+  latest: rework after a reopen is part of how long the work took.
+- **End:** the **last** move into Done, which is **Resolved at**: set on
+  entering a Done-category status from another category, kept on Done → Done,
+  cleared on leaving (ADR-0088). The audit's issue above measures 55 days.
+- **Formula:** `duration = resolvedAt − startedAt` per measured issue. Reported
+  in days to 1 decimal place:
+  - `averageDays` (mean) — the Reports tab's headline, as before;
+  - `medianDays` — the middle value; the middle pair's mean for an even sample;
+  - `p85Days` — the **nearest-rank** 85th percentile: sort the durations and
+    take the one at rank `ceil(0.85 × n)`. Always a duration some issue really
+    took; "85% of issues finished within this many days". The Delivery page's
+    headline is the median, with the 85th percentile beside it;
+  - `sampleSize` — the measured issues, always returned;
+  - `doneCount` — every issue in the sample's population (Done now, resolved
+    in the window), measured or not (audit A-10).
+- **Excludes from the measurement (still in `doneCount`):** issues with no
+  recorded move into In Progress (To do → Done directly, or older than status
+  history), and any whose start is not before its end.
+- **Empty sample:** `averageDays`, `medianDays`, `p85Days` all `null` with
+  `sampleSize = 0` — never `0`. When `doneCount > 0` the card says those issues
+  skipped In Progress (or predate status history), rather than "no issues done".
+- **The list:** the card's ⋯ opens
+  `/projects/:id/issues?completedFrom=<first day>&completedTo=<today>`: the
+  same days and the same "Done now" rule, so it lists exactly `doneCount`
+  issues; the label says how many of them were measured (RP-5).
+- **Depends on:** `Issue.resolvedAt`, and `ISSUE_STATUS_CHANGED` rows for the
+  start. An issue resolved by a status category change has an estimated
+  Resolved at (ADR-0088 §5), so its duration is a bound, not exact.
+- **Where:** `reports/lib/delivery.ts → cycleTimeStats, cycleTimeOf`
+  (arithmetic), `delivery.repository.ts → finishedIssues` (one row per
+  finished issue with its start), `report.registry.ts → cycleTime`,
+  `delivery.service.ts` · **Tested:** `delivery.test.ts`,
+  `report.service.test.ts`, `delivery.integration.test.ts`,
+  `reports.integration.test.ts`
 
 ### 6. Sprint burndown
 
 - **Question:** how much work was still open on each day of the sprint?
-- **Scope:** one sprint in one project, `startDate → endDate`, days
-  inclusive. Days after the organization's today (rule 8) carry no
-  `remaining` (null), so the line stops at today while the ideal runs to the planned end (ADR-0066). A sprint without both dates has no burndown (`null`, with a
-  reason) — never a chart drawn over invented dates.
+- **Scope:** one sprint in one project: a **start point** (the sprint as it
+  began, at `startDate`, or when its scope was recorded if earlier), then the end
+  of each UTC day `startDate → endDate` inclusive (ADR-0091 §4). Days after
+  the organization's today (rule 8) carry no `remaining` (null), so the line stops at today while the ideal
+  runs to the planned end (ADR-0066). A sprint without both dates has no
+  burndown (`null`, with a reason) — never a chart drawn over invented dates.
 - **An ACTIVE sprint past its end date is overdue, not ended** (decided
   2026-12-26, 10_Interaction_Audit A-1/A-2). Its days run on past `endDate`
   up to today, until someone completes the sprint, so the line shows the work
   still being done; the ideal keeps its planned length and stays at zero after
-  `endDate`. A COMPLETED sprint stops at its end date as before. Every
-  surface calls it "overdue by N days", where N is today minus `endDate`.
-- **Cohort:** the issues **currently** in the sprint. This is the metric's one
-  approximation and it is stated on the chart (ADR-0037 §1): sprint membership
-  changes are not audited, so an issue added or removed mid-sprint is counted
-  as if it were there all along, or not at all.
+  `endDate`. Every surface calls it "overdue by N days", where N is today minus
+  `endDate`, in calendar days (ADR-0037 §5).
+- **A COMPLETED sprint runs to its completion day** (`completedAt`, ADR-0091): on
+  past `endDate` if it closed late (ideal at zero), stopping on the completion
+  day if it closed early. A sprint completed before 2026-12-27 has no
+  `completedAt` and stops at its end date as before.
+- **Scope (v2, ADR-0091)**, when the sprint's committed scope was recorded:
+  - the line and the ideal **start from `committed`** — Σ size of the rows
+    written at start (sizes as they were then);
+  - **membership at time T**, per issue: the latest `ISSUE_SPRINT_CHANGED` into
+    or out of this sprint after the snapshot and at or before T; else in if
+    committed; else in from its `createdAt` if it was created straight into the
+    sprint after the snapshot. Soft-deleted at or before T ⇒ out (a scope
+    change that day). Subtasks are not scope;
+  - each point carries `scope(D)` (Σ size of members), `added(D)` and
+    `removed(D)` (Σ size of members that joined / left since the previous
+    point), and `remaining(D) = committed + Σadded − Σremoved − done(D)`, where
+    `done(D)` is Σ size of members Done at D;
+  - a **completed** sprint's last point is the outcome rows: members = `DONE` ∪
+    `CARRIED_OVER`, `remaining = Σ CARRIED_OVER` = `carriedOver`. The line ends
+    at what carried over, never at zero because work was moved out;
+  - sizes: a row's frozen size where one exists, else (an added issue in a
+    running sprint) its size now. Re-estimates mid-sprint are not scope
+    changes (backlog RP-11).
+  - `scopeTracking`: `AT_START`, or `LATE` for sprints running when the
+    2026-12-27 migration snapshotted them (`scopeRecordedOn`): moves before the
+    snapshot are not replayed, so earlier days hold the recorded scope.
+- **Cohort (v1, `scopeTracking = NONE`):** the issues **currently** in the
+  sprint, subtasks included, for sprints that started before scope tracking.
+  Stated on the chart: "Started before scope tracking; shows current contents."
+  An issue added or removed mid-sprint is counted as if it were there all
+  along, or not at all.
 - **Unit** (viewer-selectable, default points):
   `points = storyPoints ?? 0` · `issues = 1` · `hours = estimateMinutes ?? 0`.
-- **Formula:** `remaining(D) = Σ size(i) for each cohort issue i whose replayed
-  status at 23:59:59.999Z on day D is not DONE`. Still the UTC end of the day,
+- **Formula:** `remaining(D) = Σ size(i) for each member i whose replayed
+  status at 23:59:59.999Z on day D (or at `completedAt` on the completion day) is
+  not DONE`; the start point samples at the start. Still the UTC end of the day,
   not the org's: a completion between 00:00 and 05:30 IST counts for the day
-  before (TZ-3, left to the burndown rebuild).
+  before (TZ-3).
 - **Status replay is exact, not assumed.** For issue `i` at time `T`:
   1. the `afterData` category of the latest `ISSUE_STATUS_CHANGED` at or before `T`; else
   2. the `beforeData` category of the **earliest** recorded transition — the true
      prior state, which is why no starting status is ever guessed; else
   3. the issue's current status (it has never changed).
-- **Ideal line:** straight, `scope → 0` across the planned days, reaching zero
-  on `endDate` and staying there on an overdue sprint's extra days. A reference, not a
-  target; not working-day-aware (ADR-0037 §5).
+- **Ideal line:** straight from `scope` (committed, in v2) at the start point to
+  zero at the end of the last planned day: at the end of planned day `i` of `N`,
+  `scope × (1 − (i+1)/N)` — so a one-day sprint's ideal is `[scope, 0]` — and
+  zero on any day after `endDate`. A reference, not a target; not
+  working-day-aware (ADR-0037 §5).
 - **Honesty counters, always returned:**
   - `unsized` — cohort issues with no value for the chosen unit. The line is a
     **floor**, not a reading.
@@ -200,21 +304,34 @@ These terms mean exactly this, everywhere:
 - **No sprint has run:** the next planned sprint (head of the Backlog queue) is
   selected and returned with its dates and `reasonCode = NOT_STARTED` (or
   `NO_DATES`), so the page can say when the burndown begins (Stitch 16b).
-- **Sprint progress** (the Reports KPI tile): `(scope − remaining on the last
-  drawn day) / scope`, in points; in issues when no issue in the sprint has
-  points.
-- **Where:** `src/features/reports/lib/burndown.ts` (pure),
-  `report.repository.ts → sprintBurndownInputs`, `report.registry.ts → burndown`
-- **Tested:** `burndown.test.ts` · **ADR-0037**
+- **Sprint progress** (the Reports KPI tile): `(scope(D) − remaining(D)) /
+  scope(D)` on the last drawn day D, where `scope(D)` is what is in the sprint
+  that day (v2) or the cohort's scope (v1); in points, or in issues when no
+  issue in the sprint has points.
+- **Where:** `src/features/reports/lib/burndown.ts` (pure: `buildScopeBurndown`
+  v2, `buildBurndown` v1), `sprint-scope.repository.ts`,
+  `report.repository.ts → sprintCohort, statusHistory`,
+  `report.registry.ts → burndown`
+- **Tested:** `burndown.test.ts`, `burndown.scope.test.ts`,
+  `sprint-scope.integration.test.ts` · **ADR-0037, ADR-0091**
 
 ### 7. Time tracking totals (per issue)
 
 - **Formulas:** `logged = Σ WorkLog.minutes` (live only);
-  `remaining = max(estimate − logged, 0)`; progress is shown as
-  Estimate / Logged / Remaining, never as a single percentage that would hide
-  an overrun.
-- **Where:** `src/features/time-tracking/` · **Spec:**
-  `docs/02_Modules/19_time_tracking.md` · **ADR-0030**
+  `remaining = estimate − logged`, **negative when over** — shown as
+  "Over by N", never clamped to 0 (19_time_tracking BR-6): a clamped overrun
+  reads as "on budget, finished", which is exactly what it isn't. Null when
+  there is no estimate. Progress is shown as Estimate / Logged / Remaining,
+  never as a single percentage that would hide an overrun.
+- **Subtask roll-up (26_subtasks BR-11):** the same three figures over a parent
+  and its subtasks — Σ estimates, Σ live logs on every issue in the tree, and
+  their difference, negative when over. E.g. a 60m parent + a 120m subtask with
+  90m logged → 90m remaining.
+- **Where:** `src/features/time-tracking/` (per issue),
+  `src/features/issues/lib/subtask-rollup.ts` (roll-up) · **Spec:**
+  `docs/02_Modules/19_time_tracking.md`, `26_subtasks.md` · **ADR-0030**
+- **Tested:** `summary.test.ts`, `subtask-rollup.test.ts`,
+  `time-tracking.integration.test.ts`
 
 ### 8. Project figures (Projects page)
 
@@ -309,6 +426,139 @@ These terms mean exactly this, everywhere:
 - **Where (build):** `src/features/timesheets/lib/` (reuses `planDays`) ·
   **Spec:** `docs/02_Modules/36_time_reports.md` v2.0 · **ADR-0085**
 
+### 11. My Day progress ("3 of 5 done")
+
+- **Question:** how far through today's plan am I?
+- **Scope:** the signed-in person's own plan for the organization's today
+  (40_my_day BR-2); private, never aggregated or shown to anyone else
+  (BR-12).
+- **Formula:** `done / total`, where *total* is the plan items **shown**
+  (issue and project live and visible, BR-9) and *done* is those ticked in My
+  Day **or** whose issue is in a `DONE`-category status (BR-6). An item whose
+  issue was deleted or became invisible is in neither number.
+- **Empty sample:** no pill when the plan is empty.
+- **Where:** `my-day.service.ts → build` · **Tested:**
+  `my-day.service.test.ts`, `my-day.integration.test.ts` · **ADR-0093**
+
+---
+
+### 12. Completed (Home)
+
+- **Question:** how much of my work did I finish in this period?
+- **Scope:** live issues assigned to me, in my member projects (02_home BR-7),
+  all types, subtasks included.
+- **Formula:** count of those issues whose **Resolved at** falls on one of the
+  period's days on the organization's clock (rule 8): since Monday; since my sprint's first day; the last 30
+  days including today. Each issue counts **once, on its latest finish**:
+  - reopened and finished again in the window: once;
+  - finished last week, reopened and finished again this week: this week only;
+  - finished, then moved between two Done statuses: on its first finish;
+  - finished in the window and reopened since: not counted (it is not done).
+- **Compared with:** the same count over the window before (last week up to
+  the same weekday and time; the same span before the sprint; the 30 days
+  before). Same rule, so an issue finished then and reopened since is not in
+  the comparison either.
+- **Sparkline:** the same issues by the organization's day of Resolved at.
+- **The list:** the card opens `/issues?assigneeId=<me>&completedFrom=…&completedTo=…`
+  over the same days and projects, so the number and the list are one query
+  (audit H-14).
+- **Why not "moves into Done":** until 2026-12-27 this counted issues
+  currently Done with any audit move into Done in the window. That has no
+  list a filter can express, counted a re-finished issue in two windows, and
+  counted a Done → Done drag as finishing again. The burndown (§6) still
+  replays the audit log, because it asks about the path, not the current
+  state. Cycle time (§5) reads the audit log only for its start, and throughput
+  (§13) not at all (since 2026-12-27).
+- **Where:** `home.repository.ts → completed`, `home.service.ts → summary`,
+  `home-period.ts` · **Spec:** `02_home` BR-10, BR-18 · **ADR-0088**
+
+### 13. Throughput
+
+- **Question:** how many issues does the team finish per week, and is that
+  rising or falling? No estimates needed, so it works for teams that don't
+  estimate: the honest companion to velocity.
+- **Scope:** every **active** project in the caller's organization (Arin,
+  2026-12-27: everyone sees all active projects, as 03_projects BR-7 lets
+  everyone read each project's Reports), optionally one project and the
+  assignees of one team (the team's **direct** members, as the issue filter's
+  `teamId` reads it). All issue types, subtasks and epics included, as
+  Completed (§12) and the `completedFrom/To` filter include them.
+- **Formula:** per week, `count(issues Done now whose Resolved at falls in the
+  week)`. Live and soft-deleted rules as everywhere (rule 6).
+- **The week:** Monday 00:00 to Sunday 24:00 **on the organization's clock**
+  (rule 8): `deliveryWeeks` counts back from the org's today, and each week's
+  instants start at `zonedDayStart(monday, zone)` — the same zone the issue
+  filter's `completedFrom`/`completedTo` is read in, so a week's bar and the
+  list it opens cover the same instants.
+- **Range:** the last 4, 12 (default) or 26 weeks, ending with the current
+  week. The current week is **partial**: drawn lighter, labelled "so far",
+  and left out of the average.
+- **Reopens:** an issue counts **once, in the week of its latest finish**.
+  Finished in week 1, reopened, finished again in week 3: week 3 only.
+  Finished and reopened since: in no week (it is not done). Moved between two
+  Done statuses: still its first finish (Resolved at is kept on Done → Done).
+  Earlier weeks therefore change when work is reopened — a deliberate choice
+  of "what is finished" over a frozen history; a point-in-time snapshot would
+  need the snapshot table of the planned metrics below.
+- **Average:** `avg = Σ completed ÷ number of whole weeks`, 1 decimal place;
+  `null` when the range has no whole week.
+- **Not audit moves:** counting moves into Done would count a re-finished
+  issue twice and a Done → Done drag as finishing, and has no list a filter
+  can open (the same reasons as §12).
+- **The list:** a week opens `/issues?completedFrom=<Monday>&completedTo=<Sunday>`
+  (with `teamId`), or the project's own Issues page when one project is in
+  scope. See §14 for whose list that is.
+- **Where:** `reports/lib/delivery.ts → deliveryWeeks, weeklyDelivery,
+  averageThroughput`, `delivery.repository.ts → finishedIssues`,
+  `delivery.service.ts` · **Spec:** 11_reports BR-10 · **ADR-0092** ·
+  **Tested:** `delivery.test.ts`, `delivery.integration.test.ts`
+
+### 14. Status rollup (Delivery)
+
+- **Question:** where is the open work across the organization, and who has
+  it?
+- **Scope:** as §13.
+- **Formula:** per project, and per the assignee's team: live open issues
+  counted by status **now** (To do, In progress, In review; Open = their sum),
+  and **Done = throughput over the range** (§13). Rows:
+  - a project row for each active project with any open or finished work,
+    most open work first;
+  - a team row for **every** live team, nested under its parent, counting the
+    team's **direct members' issues only**; a parent's row does not include its
+    sub-teams (the issue filter's `teamId` can't say "and below", RP-23);
+  - **No team** (assigned to someone in no team) and **Unassigned** rows.
+  Both groupings sum the same per-(project, team, status) counts, so their
+  totals are always equal.
+- **The list:** each count opens the issue list under the same filter
+  (`status`, `openOnly` or `completedFrom/To`, with `teamId` or `unassigned`);
+  a project row opens that project's Issues page. **No team** has no filter
+  yet and no link (RP-22).
+- **Whose list:** a project's Issues page is open to everyone (03_projects
+  BR-7). The cross-project Issues workspace lists the caller's member projects
+  (ADR-0040; org admins: all active). When those are fewer than the projects
+  counted, the page says so above the numbers (RP-21).
+- **Where:** `delivery.repository.ts → openCells, finishedIssues`,
+  `reports/lib/delivery.ts → rollup, deliveryIssuesHref`,
+  `delivery.service.ts`
+
+---
+
+### 15. Checklist progress (per issue)
+
+- **Question:** how many of this issue's steps are ticked?
+- **Scope:** one issue, live. **Formula:** `done / total` over the issue's live
+  checklist items (`deletedAt IS NULL`); `done` = items with `done = true`.
+  A count, never a percentage of effort — items are not sized. The section
+  header also shows `round(done / total × 100)`%.
+- **Empty:** an issue with no items has **no** progress (absent from the card,
+  not `0/0`), per rule 4.
+- **Not an input to anything:** workload, velocity, cycle time, burndown and
+  Done are all computed without it (41_checklists BR-12). Subtask progress
+  (26_subtasks BR-11) is a separate count with its own chip.
+- **Where:** `issue-card.mapper.ts` (cards, list rows), `checklist.service.ts`
+  (the section and the title chip) · **Spec:** `docs/02_Modules/41_checklists.md`
+  · **ADR-0094**
+
 ---
 
 ## Planned metrics — definitions agreed up front
@@ -319,13 +569,13 @@ builds a chart, and so two reports never disagree.
 | Metric | Definition to implement |
 |---|---|
 | ~~**Sprint burndown**~~ | **Implemented 2026-08-07 — see §6** (ADR-0037). Resolved by replaying `ISSUE_STATUS_CHANGED`, which turned out to be *exact* because those rows carry `beforeData` as well as `afterData`. The residual gap was sprint **membership** history, which is not audited — so v1 states its cohort on the chart, and `ISSUE_SPRINT_CHANGED` now accrues for v2. |
-| **Sprint burndown v2 (true membership)** | Replay `ISSUE_SPRINT_CHANGED` so issues enter and leave the cohort on the day they actually did, and draw scope-change markers. Available once the event has accumulated over a full sprint. |
-| **Velocity (point-in-time)** | Supersedes §3's caveat: capture completed points at sprint close into a snapshot row, so history stops moving. Needs a doc + schema change first. A `sprint_daily_snapshot` would serve this **and** burndown v2 at once. |
-| **Throughput** | Count of issues reaching Done per week, Monday to Sunday on the organization's clock (rule 8; the instant each week begins is `zonedDayStart(monday)`). No estimates required, so it works for teams that don't estimate — the honest companion to velocity. |
-| **Lead time** | `created → first DONE`, distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
+| ~~**Sprint burndown v2 (true membership)**~~ | **Implemented 2026-12-27 — see §6** (ADR-0091): committed scope recorded at start, membership replayed from `ISSUE_SPRINT_CHANGED`, scope steps on the chart. |
+| ~~**Velocity (point-in-time)**~~ | **Implemented 2026-12-27 — see §3** (ADR-0091): outcomes recorded at completion, so history stops moving for tracked sprints. Done with per-issue scope rows rather than a `sprint_daily_snapshot` job. |
+| ~~**Throughput**~~ | **Implemented 2026-12-27 — see §13** (ADR-0092). Weeks are Monday to Sunday on the organization's clock (rule 8). "Reaching Done" is `resolvedAt` (§12's rule), not audit moves: a re-finished issue counts once, in its latest week. |
+| **Lead time** | `created → Resolved at` (the last move into Done, as cycle time now ends), distinct from cycle time (`in progress → done`). Report the **median** as well as the mean; lead time is heavily skewed by a few long-lived issues. |
 | **Aging work in progress** | For each open issue currently In Progress/In Review: days since it entered that status. Surfaces stuck work that averages hide. |
 | **WIP per person** | Count of issues In Progress per person; pairs with Workload (effort) to show *spread* as well as *volume*. |
-| **Sprint predictability** | `completed ÷ committed` per sprint, where "committed" is the sprint's contents at start — needs the same snapshot as burndown. |
+| **Sprint predictability** | `completed ÷ committed` per sprint, where "committed" is the sprint's contents at start. **Unblocked** by ADR-0091: both figures are in §3's response; showing the ratio is backlog RP-13. |
 | **Team capacity forecast** | `Σ remaining ÷ (team size × weekly capacity)` → "this team is booked for N weeks". Blocked on per-person capacity (backlog WL-1). |
 
 ---

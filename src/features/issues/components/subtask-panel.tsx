@@ -165,12 +165,30 @@ export function SubtaskPanel({
               split into a 3 and a 2 would make velocity read 10. */}
           {/* With no subtasks the "total" is just this issue's own estimate,
               already on the Time card, so it would only repeat it (I-2). */}
-          {progress.total > 0 && progress.estimateMinutes !== null && (
+          {/* BR-11: the question is what's LEFT, so remaining leads and an
+              overrun says so rather than reading as zero (19_time_tracking BR-6). */}
+          {progress.total > 0 && (progress.estimateMinutes !== null || (progress.loggedMinutes ?? 0) > 0) && (
             <span
               className="text-[11px] tabular-nums text-muted-foreground"
-              title="This issue's estimate plus its subtasks' estimates"
+              title="This issue plus its subtasks: estimates, and time logged on all of them"
             >
-              · {formatHours(progress.estimateMinutes)} estimated, this issue and subtasks
+              {progress.remainingMinutes !== null && (
+                <>
+                  ·{" "}
+                  {progress.remainingMinutes < 0 ? (
+                    <span className="font-semibold text-danger-ink">
+                      Over by {formatHours(-progress.remainingMinutes)}
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-foreground-soft">
+                      {formatHours(progress.remainingMinutes)} remaining
+                    </span>
+                  )}{" "}
+                </>
+              )}
+              {progress.estimateMinutes !== null && <>· {formatHours(progress.estimateMinutes)} estimated </>}
+              {progress.loggedMinutes !== null && <>· {formatHours(progress.loggedMinutes)} logged</>}
+              , this issue and subtasks
             </span>
           )}
         </div>

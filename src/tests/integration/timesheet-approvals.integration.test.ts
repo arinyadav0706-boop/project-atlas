@@ -189,6 +189,15 @@ describe("who sees whose time (38 BR-1–BR-3)", () => {
     await expect(TimesheetApprovalService.approve(s.a.mgr, sheet.id!)).rejects.toBeInstanceOf(NotFoundError);
     // History is visible too.
     expect((await TimesheetApprovalService.history(s.a.mgr, sheet.id!)).length).toBeGreaterThan(0);
+
+    // A management read, audited once that day however often it's opened
+    // (ADR-0096 §4); the owner opening their own week writes nothing.
+    await TimesheetApprovalService.viewWeek(s.a.mgr, sheet.id!);
+    await TimesheetApprovalService.viewWeek(s.a.cy, sheet.id!);
+    const views = await prisma.auditLog.findMany({ where: { action: "MANAGEMENT_VIEW" } });
+    expect(views.map((v) => [v.actorId, v.entityId, v.afterData])).toEqual([
+      [s.a.mgr.userId, s.a.cy.userId, { surface: "TIMESHEET", timesheetId: sheet.id, periodStart: sheet.periodStart }],
+    ]);
   });
 
   it("a holder sees anyone's week; a revoke closes it on the next request", async () => {

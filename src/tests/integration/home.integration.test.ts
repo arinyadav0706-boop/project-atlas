@@ -192,38 +192,50 @@ describe("Summary counts (BR-10)", () => {
       blocked: 1,
       completed: 1,
       completedBefore: 0,
+      // The days the card's list covers: Monday to today (H-14).
+      completedFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      completedTo: new Date().toISOString().slice(0, 10),
       completedByDay: expect.any(Array),
     });
     expect(summary.completedByDay.at(-1)).toBe(1);
   });
 
-  it("counts work finished before statuses had names, but not a status only named DONE", async () => {
+  // 12_Metrics §12: the resolution date decides, not the audit log. Old
+  // history is the migration's backfill (issue-resolved-at.integration).
+  it("counts what the resolution date says, not moves in the audit log", async () => {
     const { org, actor, user, p1 } = await seed();
-    const legacy = await assignIssue(p1.id, user.id, "old-format history");
-    const misnamed = await assignIssue(p1.id, user.id, "reviewed in a column called DONE");
-    await prisma.issue.updateMany({
-      where: { id: { in: [legacy.id, misnamed.id] } },
-      data: { status: "DONE", statusId: await statusFor(p1.id, "DONE") },
+    const finished = await assignIssue(p1.id, user.id, "resolved today");
+    const reopened = await assignIssue(p1.id, user.id, "moved into Done, then reopened");
+    await prisma.issue.update({
+      where: { id: finished.id },
+      data: { status: "DONE", statusId: await statusFor(p1.id, "DONE"), resolvedAt: new Date() },
     });
-    const row = { organizationId: org.id, action: "ISSUE_STATUS_CHANGED", entityType: "Issue" };
-    await prisma.auditLog.createMany({
-      data: [
-        { ...row, entityId: legacy.id, afterData: { status: "DONE" } },
-        { ...row, entityId: misnamed.id, afterData: { status: "DONE", category: "IN_REVIEW" } },
-      ],
+    await prisma.auditLog.create({
+      data: {
+        organizationId: org.id,
+        action: "ISSUE_STATUS_CHANGED",
+        entityType: "Issue",
+        entityId: reopened.id,
+        afterData: { status: "Done", category: "DONE" },
+      },
     });
     const ids = await HomeService.memberProjectIds(actor);
     expect((await HomeService.summary(actor, ids, "30d")).completed).toBe(1);
   });
 
-  it("does not count a DONE issue that never passed through a recorded transition", async () => {
+  it("does not count work finished last month and dragged between Done columns this week", async () => {
     const { actor, user, p1 } = await seed();
-    const silent = await assignIssue(p1.id, user.id, "set to done directly");
+    const old = await assignIssue(p1.id, user.id, "finished in November");
     await prisma.issue.update({
-      where: { id: silent.id },
-      data: { status: "DONE", statusId: await statusFor(p1.id, "DONE") },
+      where: { id: old.id },
+      data: {
+        status: "DONE",
+        statusId: await statusFor(p1.id, "DONE"),
+        resolvedAt: new Date(Date.now() - 40 * 86_400_000),
+      },
     });
     const ids = await HomeService.memberProjectIds(actor);
+    expect((await HomeService.summary(actor, ids, "week")).completed).toBe(0);
     expect((await HomeService.summary(actor, ids, "30d")).completed).toBe(0);
   });
 });
@@ -492,7 +504,7 @@ describe("Customize Home (BR-26, ADR-0068)", () => {
 
     expect(await HomeLayoutService.get(actor)).toMatchObject({ customized: false, hidden: [] });
 
-    const rows = ["work", "summary", "sprint", "team", "projects", "activity"] as const;
+    const rows = ["work", "summary", "day", "sprint", "team", "projects", "activity"] as const;
     const saved = await HomeLayoutService.save(actor, { rows: [...rows], hidden: ["myWeek"] });
     expect(saved).toEqual({ rows: [...rows], hidden: ["myWeek"], customized: true });
     expect(await HomeLayoutService.get(actor)).toEqual(saved);
@@ -501,7 +513,7 @@ describe("Customize Home (BR-26, ADR-0068)", () => {
     const row = await prisma.homeLayout.findUnique({ where: { userId: user.id } });
     expect(row?.deletedAt).not.toBeNull();
     expect(await HomeLayoutService.get(actor)).toMatchObject({ customized: false, rows: [
-      "summary", "sprint", "work", "team", "projects", "activity",
+      "summary", "day", "sprint", "work", "team", "projects", "activity",
     ] });
 
     await HomeLayoutService.save(actor, { rows: [...rows], hidden: [] });
@@ -517,5 +529,7 @@ describe("Customize Home (BR-26, ADR-0068)", () => {
     expect(panels).not.toContain("completedByAssignee");
     expect(panels).not.toContain("teamTimesheets");
     expect(panels).toContain("approvals");
+    // My Day is everyone's own (ADR-0093).
+    expect(panels).toContain("myDay");
   });
 });

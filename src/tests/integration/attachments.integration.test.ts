@@ -9,13 +9,24 @@ const STORAGE_DIR = path.join(os.tmpdir(), `eagles-att-${process.pid}`);
 process.env.STORAGE_PROVIDER = "local";
 process.env.STORAGE_LOCAL_DIR = STORAGE_DIR;
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { IssueService } from "@/features/issues/services/issue.service";
 import { AttachmentService } from "@/features/attachments/services/attachment.service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses } from "./helpers/workflow";
+import { GET as previewRoute } from "@/app/api/attachments/[attachmentId]/preview/route";
+import { GET as downloadRoute } from "@/app/api/attachments/[attachmentId]/download/route";
+
+// The route tests call the real handlers; only the session lookup is stubbed.
+const session = vi.hoisted(() => ({ actor: null as Actor | null }));
+vi.mock("@/features/authentication/services/actor.service", () => ({
+  requireActor: async () => {
+    if (!session.actor) throw new Error("no session");
+    return session.actor;
+  },
+}));
 
 // Integration — real Postgres + the on-disk LocalStorageAdapter. Proves the full
 // attachment path (09_attachments.md, ADR-0017): upload writes a blob under an
@@ -135,6 +146,129 @@ describe("Attachments integration", () => {
     await expect(AttachmentService.download(asMember, created.id)).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+
+  describe("preview (BR-8–BR-11, ADR-0089)", () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+
+    it("inlines a real PNG and PDF for any project reader, a VIEWER included", async () => {
+      const { issue, asMember, asViewer } = await seed("pv");
+      const img = await AttachmentService.upload(asMember, issue.id, {
+        fileName: "shot.png",
+        mimeType: "image/png",
+        buffer: PNG,
+      });
+      const doc = await AttachmentService.upload(asMember, issue.id, pdf("%PDF-1.4 body"));
+      expect(img.previewKind).toBe("image");
+      expect(img.previewUrl).toBe(`/api/attachments/${img.id}/preview`);
+
+      const a = await AttachmentService.preview(asViewer, img.id);
+      expect(a.mode).toEqual({ inline: true, kind: "image", contentType: "image/png" });
+      expect(a.body.equals(PNG)).toBe(true);
+      const b = await AttachmentService.preview(asViewer, doc.id);
+      expect(b.mode.inline).toBe(true);
+    });
+
+    it("never inlines bytes that contradict the stored type", async () => {
+      const { issue, asMember } = await seed("ps");
+      // Upload trusts the browser's type (BR-3); the preview must not.
+      const fakePdf = await AttachmentService.upload(asMember, issue.id, {
+        fileName: "invoice.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("<html><script>alert(document.cookie)</script></html>"),
+      });
+      const fakePng = await AttachmentService.upload(asMember, issue.id, {
+        fileName: "logo.png",
+        mimeType: "image/png",
+        buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'),
+      });
+      const text = await AttachmentService.upload(asMember, issue.id, {
+        fileName: "page.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("<html><script>alert(1)</script></html>"),
+      });
+      expect(text.previewUrl).toBeNull();
+      for (const id of [fakePdf.id, fakePng.id, text.id]) {
+        const out = await AttachmentService.preview(asMember, id);
+        expect(out.mode).toEqual({ inline: false, contentType: "application/octet-stream" });
+      }
+    });
+
+    it("refuses another org, a deleted file and a deleted issue's file", async () => {
+      const a = await seed("p1");
+      const b = await seed("p2");
+      const created = await AttachmentService.upload(a.asMember, a.issue.id, {
+        fileName: "shot.png",
+        mimeType: "image/png",
+        buffer: PNG,
+      });
+      await expect(AttachmentService.preview(b.asMember, created.id)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+
+      const other = await AttachmentService.upload(a.asMember, a.issue.id, pdf("%PDF-1.4"));
+      await prisma.issue.update({ where: { id: a.issue.id }, data: { deletedAt: new Date() } });
+      await expect(AttachmentService.preview(a.asMember, other.id)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+      await expect(AttachmentService.download(a.asMember, other.id)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+
+      await prisma.issue.update({ where: { id: a.issue.id }, data: { deletedAt: null } });
+      await AttachmentService.delete(a.asMember, created.id);
+      await expect(AttachmentService.preview(a.asMember, created.id)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+  });
+
+  describe("preview and download responses", () => {
+    const call = (route: typeof previewRoute, id: string) =>
+      route(new Request(`http://test/api/attachments/${id}`) as never, {
+        params: Promise.resolve({ attachmentId: id }),
+      });
+
+    it("a verified PDF goes out inline, sandboxed and nosniff", async () => {
+      const { issue, asMember, asViewer } = await seed("rh");
+      const doc = await AttachmentService.upload(asMember, issue.id, pdf("%PDF-1.4 x"));
+      session.actor = asViewer;
+      const res = await call(previewRoute, doc.id);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("application/pdf");
+      expect(res.headers.get("content-disposition")).toMatch(/^inline; filename="report\.pdf"/);
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("content-security-policy")).toContain("sandbox");
+      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
+    });
+
+    it("spoofed bytes go out as an untyped attachment; download is never inline", async () => {
+      const { issue, asMember } = await seed("rx");
+      const fake = await AttachmentService.upload(asMember, issue.id, {
+        fileName: "invoice.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("<html><script>alert(1)</script></html>"),
+      });
+      session.actor = asMember;
+      const res = await call(previewRoute, fake.id);
+      expect(res.headers.get("content-type")).toBe("application/octet-stream");
+      expect(res.headers.get("content-disposition")).toMatch(/^attachment;/);
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+
+      const dl = await call(downloadRoute, fake.id);
+      expect(dl.headers.get("content-disposition")).toMatch(/^attachment;/);
+      expect(dl.headers.get("x-content-type-options")).toBe("nosniff");
+    });
+
+    it("another org gets a 404, not the bytes", async () => {
+      const a = await seed("ro");
+      const b = await seed("rp");
+      const doc = await AttachmentService.upload(a.asMember, a.issue.id, pdf("%PDF-1.4 x"));
+      session.actor = b.asMember;
+      const res = await call(previewRoute, doc.id);
+      expect(res.status).toBe(404);
+    });
   });
 
   it("isolates attachments across orgs (F-1)", async () => {

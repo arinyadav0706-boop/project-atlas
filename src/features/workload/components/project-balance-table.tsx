@@ -121,7 +121,7 @@ function Row({
     >
       <span role="cell" className="min-w-0">
         <Link
-          href={projectWorkHref(project.projectId, teamId)}
+          href={projectWorkHref(project.projectId, teamId, undefined, project.sprintId)}
           className="group flex min-w-0 items-center gap-2.5 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <span className={cn("shrink-0 rounded-full px-2 py-[3px] text-[11px] font-semibold", stableTinted(project.key))}>
@@ -140,7 +140,7 @@ function Row({
               <Tooltip key={segment.userId}>
                 <TooltipTrigger asChild>
                   <Link
-                    href={projectWorkHref(project.projectId, null, segment.userId)}
+                    href={projectWorkHref(project.projectId, null, segment.userId, project.sprintId)}
                     aria-label={`${segment.name} · ${hours(segment.minutes)} — open their issues in ${project.name}`}
                     className={cn(
                       "h-3 rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",

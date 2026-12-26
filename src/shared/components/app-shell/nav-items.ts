@@ -12,6 +12,8 @@ export interface NavItem {
 export interface NavAccess {
   isOrgAdmin: boolean;
   managesTeam: boolean;
+  /** Workload has a scope for them: a team, or a project they lead (21_workload BR-8, BR-17). */
+  hasWorkloadScope?: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface NavAccess {
  *
  * Nobody gets an Approvals link until it has a page (TS-9).
  */
-export function navItems({ isOrgAdmin, managesTeam }: NavAccess): NavItem[] {
+export function navItems({ isOrgAdmin, managesTeam, hasWorkloadScope = false }: NavAccess): NavItem[] {
   return [
     { href: "/home", label: "Home", icon: "home", activeIcon: "home:fill=1,opsz=20" },
     { href: "/projects", label: "Projects", icon: "grid_view", activeIcon: "grid_view:fill=1,opsz=20" },
@@ -29,14 +31,16 @@ export function navItems({ isOrgAdmin, managesTeam }: NavAccess): NavItem[] {
     { href: "/issues", label: "Issues", icon: "list_alt", activeIcon: "list_alt:fill=1,opsz=20" },
     { href: "/notifications", label: "Inbox", icon: "mail", activeIcon: "mail:fill=1,opsz=20" },
     { href: "/dashboards", label: "Dashboards", icon: "trending_up", activeIcon: "trending_up:fill=1,opsz=20" },
+    // Everyone, every active project (11_reports BR-10, ADR-0092).
+    { href: "/reports/delivery", label: "Delivery", icon: "bar_chart", activeIcon: "bar_chart" },
     { href: "/timesheets", label: "Timesheets", icon: "schedule", activeIcon: "schedule:fill=1,opsz=20" },
-    // ADR-0032, and 21_workload.md BR-8.
+    // ADR-0032, and 21_workload.md BR-8 / BR-17.
     ...(managesTeam
       ? ([
           { href: "/my-team", label: "My team", icon: "account_tree", activeIcon: "account_tree:fill=1,opsz=20" },
         ] satisfies NavItem[])
       : []),
-    ...(managesTeam || isOrgAdmin
+    ...(managesTeam || isOrgAdmin || hasWorkloadScope
       ? ([{ href: "/workload", label: "Workload", icon: "speed", activeIcon: "speed:fill=1,opsz=20" }] satisfies NavItem[])
       : []),
   ];

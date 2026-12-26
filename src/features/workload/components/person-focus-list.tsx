@@ -12,7 +12,9 @@ const PREVIEW_ROWS = 5;
 // One band as a short list — Overloaded and Has room, side by side under
 // Project balance (Stitch 18). The disc is initials on the band's tint rather
 // than a photo: at 26px a face says less than the colour, and the colour is
-// what this card is about.
+// what this card is about. Each person takes their OWN band's colours: Has
+// room holds idle people as well as light ones (BR-21), and "no open work"
+// must not look like "0.3 wk".
 export function PersonFocusList({
   status,
   rows,
@@ -20,8 +22,9 @@ export function PersonFocusList({
   personHref,
   viewAllHref,
 }: {
+  /** The band that titles the list. */
   status: WorkloadStatus;
-  /** Already filtered to this band, in the service's most-loaded-first order. */
+  /** Already filtered and ordered for this list. */
   rows: WorkloadRowDto[];
   emptyText: string;
   personHref: (userId: string) => string;
@@ -53,7 +56,7 @@ export function PersonFocusList({
                     aria-hidden
                     className={cn(
                       "flex size-[26px] shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
-                      meta.avatar,
+                      STATUS_META[row.status].avatar,
                     )}
                   >
                     {initialsOf(row.name)}
@@ -64,10 +67,10 @@ export function PersonFocusList({
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-                      meta.chip,
+                      STATUS_META[row.status].chip,
                     )}
                   >
-                    {weeksLabel(row)}
+                    {row.openIssues === 0 ? "no open work" : weeksLabel(row)}
                   </span>
                   <span aria-hidden className="text-[14px] text-muted-foreground">
                     ›

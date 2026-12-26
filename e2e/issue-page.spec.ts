@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createProject } from "./support/project";
-import { signInAs } from "./support/session";
+import { DEMO_USERS, signInAs } from "./support/session";
 import { openIssuePage } from "./support/issue";
 
 // The issue page and drawer (Stitch 10, 11, 04_issues BR-13 to BR-15). Kavya is LEAD of any
@@ -148,4 +148,63 @@ test("the reporter watches by default and can stop, and it sticks (ADR-0063)", a
   await eye.click();
   await page.getByRole("dialog").getByRole("button", { name: "Watch", exact: true }).click();
   await expect(eye).toHaveAccessibleName("Watchers: 1, you're watching");
+});
+
+test("a lead changes the reporter from Details and the drawer; a member sees text (BR-16)", async ({
+  browser,
+}) => {
+  const leadCtx = await browser.newContext();
+  const page = await leadCtx.newPage();
+  await signInAs(page, DEMO_USERS.lead);
+  const stamp = Date.now();
+  const projectId = await createProject(page, `Reporter ${stamp}`);
+  const added = await page.request.post(`/api/projects/${projectId}/members`, {
+    data: { email: DEMO_USERS.member, role: "MEMBER" },
+  });
+  expect(added.status(), await added.text()).toBe(201);
+  const created = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `Reported ${stamp}`, priority: "MEDIUM" },
+  });
+  expect(created.status()).toBe(201);
+  const { id: issueId } = (await created.json()) as { id: string };
+
+  await page.goto(`/projects/${projectId}/issues/${issueId}`);
+  const details = page.getByRole("region", { name: "Details" });
+  await details.getByRole("button", { name: "Change reporter" }).click();
+  // Every issue has a reporter, so there is no "Unassigned" choice.
+  await expect(page.getByRole("menuitem", { name: "Unassigned" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Ananya Reddy" }).click();
+  await expect(
+    details.getByRole("button", { name: "Change reporter" }),
+  ).toHaveText(/Ananya Reddy/, { timeout: 15000 });
+
+  await page.getByRole("tab", { name: "Activity" }).click();
+  await expect(
+    page.getByRole("tabpanel", { name: "Activity" }).getByText(/changed the reporter from/),
+  ).toBeVisible({ timeout: 15000 });
+
+  // The drawer's meta column offers the same picker.
+  await page.goto(`/projects/${projectId}/issues`);
+  await page.getByRole("link", { name: `Reported ${stamp}` }).click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "Change reporter" }).click();
+  await page.getByRole("menuitem", { name: "Kavya Iyer" }).click();
+  await expect(drawer.getByRole("button", { name: "Change reporter" })).toHaveText(
+    /Kavya Iyer/,
+    { timeout: 15000 },
+  );
+  await leadCtx.close();
+
+  // A member can edit the issue but not its reporter: plain text, no picker.
+  const memberCtx = await browser.newContext();
+  const member = await memberCtx.newPage();
+  await signInAs(member, DEMO_USERS.member);
+  await member.goto(`/projects/${projectId}/issues/${issueId}`);
+  const memberDetails = member.getByRole("region", { name: "Details" });
+  await expect(memberDetails.getByRole("button", { name: "Change priority" })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(memberDetails.getByRole("button", { name: "Change reporter" })).toHaveCount(0);
+  await expect(memberDetails.getByText("Kavya Iyer", { exact: true }).first()).toBeVisible();
+  await memberCtx.close();
 });

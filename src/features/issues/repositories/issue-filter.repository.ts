@@ -3,7 +3,7 @@ import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { addDays, startOfDay, startOfWeek } from "@/shared/lib/day";
-import { dayFromIso } from "@/shared/lib/org-day";
+import { dayFromIso, zonedDayEnd, zonedDayStart } from "@/shared/lib/org-day";
 import { customFieldWhere } from "@/features/custom-fields/repositories/field-predicate.repository";
 
 // The single translation from `IssueFilter` to a Prisma `where` (ADR-0008).
@@ -44,6 +44,8 @@ export function issueFilterWhere(
     // Clauses of their own as well: each can hold an OR, and an object has room
     // for one.
     ...dueWhere(filter),
+    ...startWhere(filter),
+    ...completedWhere(filter),
     ...searchWhere(filter.search),
   ];
   return {
@@ -130,6 +132,10 @@ function dueWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
   switch (filter.due) {
     case "NONE":
       return [{ dueDate: null }];
+    case "TODAY":
+      // Every status, like THIS_WEEK: "what's due today" includes what was
+      // finished today; "open" is left to `openOnly` (12_Metrics §1).
+      return [{ dueDate: { gte: today, lt: addDays(today, 1) } }];
     case "OVERDUE":
       return [{ dueDate: { lt: today }, status: { not: "DONE" } }];
     case "THIS_WEEK": {
@@ -146,6 +152,41 @@ function dueWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
         ...(filter.dueFrom ? { gte: startOfDay(filter.dueFrom) } : {}),
         // Up to the next midnight, so a due date saved with a time still counts.
         ...(filter.dueTo ? { lt: addDays(startOfDay(filter.dueTo), 1) } : {}),
+      },
+    },
+  ];
+}
+
+/** 04_issues BR-20: exact start days, both included, as `dueFrom`/`dueTo`. */
+function startWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
+  if (!filter.startFrom && !filter.startTo) return [];
+  return [
+    {
+      startDate: {
+        ...(filter.startFrom ? { gte: startOfDay(filter.startFrom) } : {}),
+        ...(filter.startTo ? { lt: addDays(startOfDay(filter.startTo), 1) } : {}),
+      },
+    },
+  ];
+}
+
+/**
+ * 04_issues BR-18: resolved on these days, on the organization's clock
+ * (ADR-0095): from the instant the first org day began to the instant the day
+ * after the last began. The same arithmetic as Home's Completed count, which
+ * is what lets its card link here and agree.
+ */
+export function completedWhere(
+  filter: Pick<IssueFilter, "completedFrom" | "completedTo" | "timeZone">,
+): Prisma.IssueWhereInput[] {
+  if (!filter.completedFrom && !filter.completedTo) return [];
+  return [
+    {
+      resolvedAt: {
+        // A bound alone still means "resolved", never "or not resolved".
+        not: null,
+        ...(filter.completedFrom ? { gte: zonedDayStart(filter.completedFrom, filter.timeZone) } : {}),
+        ...(filter.completedTo ? { lt: zonedDayEnd(filter.completedTo, filter.timeZone) } : {}),
       },
     },
   ];

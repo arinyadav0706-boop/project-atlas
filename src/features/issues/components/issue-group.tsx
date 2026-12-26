@@ -19,7 +19,9 @@ import {
   statusPillClass,
   type IssueListLook,
 } from "./issue-list-parts";
+import { AssigneeCell, DueCell, PriorityCell, StatusCell, useRowEditing } from "./issue-row-cells";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import { ChecklistProgressChip } from "@/features/checklists/components/checklist-progress-chip";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
 // One status group of the Issues page (Stitch 06): header, rows, the inline
@@ -63,9 +65,12 @@ export function ColumnHeader({
   rows,
   selected,
   onSelect,
+  showStart = false,
 }: {
   selectable: boolean;
   look?: Exclude<IssueListLook, "board">;
+  /** The Issues page's optional Start column (04_issues BR-20). */
+  showStart?: boolean;
   /** The backlog's select-all circle (Stitch 08) acts on these rows. */
   rows?: readonly IssueListItemDto[];
   selected?: ReadonlySet<string>;
@@ -105,6 +110,7 @@ export function ColumnHeader({
         <div className="w-[84px] whitespace-nowrap">Status</div>
         <div className="w-20 whitespace-nowrap">Priority</div>
         <div className="w-6 whitespace-nowrap text-center">Assignee</div>
+        {showStart && <div className="w-14 whitespace-nowrap text-right">Start</div>}
         <div className="w-14 whitespace-nowrap text-right">Due</div>
       </div>
     </div>
@@ -113,6 +119,7 @@ export function ColumnHeader({
 
 export function IssueGroup({
   status,
+  heading,
   state,
   last,
   collapsed,
@@ -128,8 +135,10 @@ export function IssueGroup({
   onViewAll,
   thisYear,
 }: {
-  /** Null when the list is not grouped: rows only, no header. */
+  /** Null when the list is not grouped by status. */
   status: WorkflowStatusDto | null;
+  /** An assignee or priority group's header (04_issues BR-19), when not by status. */
+  heading?: { label: string; node: React.ReactNode };
   state: GroupState;
   /** The card's border closes the last group; a second line would double it. */
   last: boolean;
@@ -151,10 +160,14 @@ export function IssueGroup({
   const footer = footerShown(state);
   return (
     <section
-      aria-label={status ? `${status.name}, ${state.total} ${state.total === 1 ? "issue" : "issues"}` : "Issues"}
+      aria-label={
+        status || heading
+          ? `${status?.name ?? heading?.label}, ${state.total} ${state.total === 1 ? "issue" : "issues"}`
+          : "Issues"
+      }
       className={cn("bg-surface", !last && "border-b border-border")}
     >
-      {status && (
+      {(status || heading) && (
         <div
           className={cn(
             "flex h-10 items-center justify-between bg-surface-sunken px-4",
@@ -174,14 +187,18 @@ export function IssueGroup({
                 size={16}
               />
             </span>
-            <span
-              className={cn(
-                "rounded-[6px] px-2 py-0.5 text-xs font-medium",
-                statusPillClass(status.color),
-              )}
-            >
-              {status.name}
-            </span>
+            {status ? (
+              <span
+                className={cn(
+                  "rounded-[6px] px-2 py-0.5 text-xs font-medium",
+                  statusPillClass(status.color),
+                )}
+              >
+                {status.name}
+              </span>
+            ) : (
+              heading?.node
+            )}
             <span className="font-mono text-xs text-muted-foreground">
               {NUMBERS.format(state.total)}
             </span>
@@ -446,7 +463,7 @@ function PageButton({
 }
 
 /** Clicks on these inside a row act on themselves, not on the row. */
-const OWN_CLICK = "a, button, input, [role=checkbox], [role=menu]";
+const OWN_CLICK = "a, button, input, [role=checkbox], [role=menu], [role=menuitem], [role=dialog]";
 
 /** Shared with the Backlog, which wraps it to make it draggable. */
 export function IssueRow({
@@ -552,6 +569,13 @@ export function IssueRow({
           {item.subtaskProgress.done}/{item.subtaskProgress.total}
         </span>
       )}
+      {item.checklistProgress && (
+        <ChecklistProgressChip
+          done={item.checklistProgress.done}
+          total={item.checklistProgress.total}
+          className="text-muted-foreground"
+        />
+      )}
     </>
   );
 
@@ -581,6 +605,19 @@ export function IssueRow({
   );
 
   const due = item.dueDate ? formatDue(item.dueDate, thisYear) : "—";
+  // The Issues page edits in place (BR-21); elsewhere the row is read-only.
+  const editing = useRowEditing();
+  const statusPill = (
+    <span
+      className={cn(
+        "w-[84px] truncate rounded-[6px] px-2 py-0.5 text-center text-[11px] font-medium",
+        statusPillClass(item.workflowStatus?.color ?? "slate"),
+      )}
+      title={item.workflowStatus?.name}
+    >
+      {item.workflowStatus?.name ?? item.status}
+    </span>
+  );
 
   return (
     <div
@@ -649,25 +686,35 @@ export function IssueRow({
             {chips}
           </div>
           <div className={cn(RIGHT, "text-muted-foreground")}>
-            <span
-              className={cn(
-                "w-[84px] truncate rounded-[6px] px-2 py-0.5 text-center text-[11px] font-medium",
-                statusPillClass(item.workflowStatus?.color ?? "slate"),
-              )}
-              title={item.workflowStatus?.name}
-            >
-              {item.workflowStatus?.name ?? item.status}
-            </span>
-            <span className="w-20">
-              <PriorityMark priority={item.priority} />
-            </span>
-            {assignee}
-            <span
-              className={cn("min-w-14 text-right", item.dueOverdue && "font-medium text-danger-ink")}
-              title={item.dueOverdue ? "Overdue" : undefined}
-            >
-              {due}
-            </span>
+            {editing ? (
+              <>
+                <StatusCell item={item} editing={editing} pill={statusPill} />
+                <span className="w-20">
+                  <PriorityCell item={item} editing={editing} mark={<PriorityMark priority={item.priority} />} />
+                </span>
+                <AssigneeCell item={item} editing={editing} face={assignee} />
+                {editing.showStart && (
+                  <span className="w-14 text-right">
+                    {item.startDate ? formatDue(item.startDate, thisYear) : "—"}
+                  </span>
+                )}
+                <DueCell item={item} editing={editing} thisYear={thisYear} />
+              </>
+            ) : (
+              <>
+                {statusPill}
+                <span className="w-20">
+                  <PriorityMark priority={item.priority} />
+                </span>
+                {assignee}
+                <span
+                  className={cn("min-w-14 text-right", item.dueOverdue && "font-medium text-danger-ink")}
+                  title={item.dueOverdue ? "Overdue" : undefined}
+                >
+                  {due}
+                </span>
+              </>
+            )}
           </div>
         </>
       )}

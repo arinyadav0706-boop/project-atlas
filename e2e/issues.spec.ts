@@ -73,7 +73,8 @@ test("groups by workflow status, filters through the URL, and clears", async ({ 
   await expect(group(page, "Done").getByRole("button", { expanded: false })).toBeVisible();
 
   // A filter is a URL, and shows as a chip.
-  await page.getByRole("button", { name: "Priority" }).click();
+  // Exact: each row's priority cell is a button too (BR-21).
+  await page.getByRole("button", { name: "Priority", exact: true }).click();
   await page.getByRole("menuitem", { name: "Highest" }).click();
   await expect(page).toHaveURL(/priority=HIGHEST/);
   await expect(page.getByText("No issues match these filters")).toBeVisible();
@@ -120,4 +121,61 @@ test("creates into a group, bulk-edits and bulk-deletes", async ({ page }) => {
   await expect(page.getByText("2 deleted")).toBeVisible();
   await expect(page.getByText(`${tag} a`)).toHaveCount(0);
   await expect(page.getByText(`${tag} c`)).toBeVisible();
+});
+
+test("answers due today, by whom, in one click and edits a row in place", async ({ page }) => {
+  await signIn(page, "kavya.iyer@consint.ai");
+  const projectId = await createProject(page, `Issues daily ${Date.now()}`);
+  const tag = `day${Date.now()}`;
+  const today = new Date().toISOString().slice(0, 10);
+  for (const [title, dueDate, startDate] of [
+    [`${tag} due today`, today, today],
+    [`${tag} not today`, "2030-01-01", null],
+  ] as const) {
+    const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+      data: {
+        type: "TASK",
+        title,
+        priority: "MEDIUM",
+        dueDate: `${dueDate}T00:00:00.000Z`,
+        startDate: startDate ? `${startDate}T00:00:00.000Z` : null,
+      },
+    });
+    expect(res.status()).toBe(201);
+  }
+  await page.reload();
+
+  // 04_issues BR-19: the quick window is a pressed toggle on the `due=` keyword.
+  await page.getByRole("button", { name: "Due today", exact: true }).click();
+  await expect(page).toHaveURL(/due=TODAY/);
+  await expect(page.getByRole("button", { name: "Due today", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(rows(page)).toHaveCount(1);
+
+  // One click to "due today, by whom": open work due today, grouped by person.
+  await page.getByRole("button", { name: "Due today by assignee" }).click();
+  await expect(page).toHaveURL(/group=assignee/);
+  await expect(group(page, "Unassigned")).toContainText(`${tag} due today`);
+
+  // BR-20: the Start column is an option of the list, kept in the link.
+  await page.getByRole("button", { name: "List options" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show start date" }).click();
+  await expect(page).toHaveURL(/cols=start/);
+  await expect(page.locator("main").getByText("Start", { exact: true }).first()).toBeVisible();
+
+  // BR-21: a cell edits in place, from the keyboard, without opening the row.
+  const priority = page.getByRole("button", { name: /priority: medium$/ });
+  await priority.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "High", exact: true }).click();
+  await expect(page.getByRole("button", { name: /priority: high$/ })).toBeVisible();
+  await expect(page).not.toHaveURL(/issue=/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: /priority: high$/ })).toBeVisible();
+});
+
+test("VIEWER sees values, not controls, in the list's cells", async ({ page }) => {
+  await signIn(page, "diya.nair@consint.ai");
+  await openDemoProject(page);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: / priority: / })).toHaveCount(0);
 });

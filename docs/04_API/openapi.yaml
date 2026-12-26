@@ -32,6 +32,9 @@ tags:
   - name: dashboard
   - name: dashboards
   - name: timesheets
+  - name: workload
+  - name: developer
+  - name: my-day
 
 paths:
   /users/me:
@@ -565,6 +568,45 @@ paths:
                   repositories: { type: integer }
         "422": { description: "Not connected, or no repository chosen" }
 
+  /developer/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver:
+    post:
+      tags: [developer]
+      summary: Send a delivery's payload again, as a new delivery (org ADMIN; 33_public_api BR-16, ADR-0087)
+      description: >
+        Writes a new delivery with the stored payload plus `redeliveryOf` and
+        attempts it once inline. It is signed at send time with a fresh
+        `X-Eagles-Timestamp` — an old signature is never replayed (BR-8). On an
+        active webhook a failure is retried like any delivery (BR-9); on a
+        disabled one it is a single attempt that leaves the webhook off and its
+        failure count unchanged. The original delivery is not modified. No
+        request body. Rate-limited to 10 per webhook per minute.
+      parameters:
+        - { name: webhookId, in: path, required: true, schema: { type: string } }
+        - { name: deliveryId, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: The new delivery, after its inline attempt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, description: "Sent as X-Eagles-Delivery and as the payload's deliveryId" }
+                  event: { type: string }
+                  status:
+                    type: string
+                    enum: [PENDING, SUCCEEDED, FAILED]
+                    description: SUCCEEDED delivered; PENDING failed and will be retried; FAILED will not be retried.
+                  attempts: { type: integer }
+                  nextAttemptAt: { type: string, format: date-time, nullable: true }
+                  responseCode: { type: integer, nullable: true }
+                  error: { type: string, nullable: true }
+                  createdAt: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Deleted webhook, unknown delivery, a delivery of another webhook, or another organization's" }
+        "429": { description: "Over 10 redeliveries for this webhook in the current minute; `Retry-After` says when to try again" }
+
   /home:
     get:
       tags: [home]
@@ -606,12 +648,205 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HomeLayout" }
-        "422": { description: Rows are not the six row ids once each, or a hidden id is unknown or repeated }
+        "422": { description: Rows are not the seven row ids once each, or a hidden id is unknown or repeated }
     delete:
       tags: [home]
       summary: Reset my Home layout to the default
       responses:
         "204": { description: Reset }
+
+  /my-day/{date}:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    get:
+      tags: [my-day]
+      summary: My plan for a day (40_my_day, ADR-0093)
+      description: >
+        The signed-in person's own plan; there is no way to read anyone
+        else's (BR-12). `editable` is true only for today in the
+        organization's time zone (BR-2, BR-3). `suggestions` is present only
+        for today. Items whose issue or project was deleted, or is no longer
+        visible, are left out (BR-9).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /my-day/{date}/issues/{issueId}:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+      - { name: issueId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [my-day]
+      summary: Whether an issue is in my plan that day (the issue page's button)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, item]
+                properties:
+                  date: { type: string, format: date }
+                  item:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/MyDayItem" }]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /my-day/{date}/items:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    post:
+      tags: [my-day]
+      summary: Add an issue I can open to today's plan (BR-4)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issueId]
+              properties:
+                issueId: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "201":
+          description: Added (or revived at the end, unticked)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "200":
+          description: Already in today's plan; nothing changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: The issue does not exist or I cannot open it }
+        "409": { description: "`date` is not today (the body carries `today`), or the plan already holds 50 items" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /my-day/{date}/order:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    put:
+      tags: [my-day]
+      summary: Reorder today's plan (BR-5)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds]
+              properties:
+                itemIds:
+                  type: array
+                  description: Every visible item id of today's plan, each once, in the new order.
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: Not today, or the ids are not today's visible items (changed in another tab) }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /my-day/{date}/items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+      - { name: itemId, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [my-day]
+      summary: Tick or untick an item (complete, BR-6), with the Done offer (BR-7)
+      description: >
+        Never changes the issue. When ticking an open issue the caller could
+        move to a reachable DONE-category status, `offer` names that status
+        and the issue's version for `POST /issues/{issueId}/transition`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [day, offer]
+                properties:
+                  day: { $ref: "#/components/schemas/MyDay" }
+                  offer:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/MyDayDoneOffer" }]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Not an item of my plan (including another person's) }
+        "409": { description: Not today, or unticking an issue that is done in its project }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [my-day]
+      summary: Remove an item from today's plan (soft delete, BR-8)
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Not an item of my plan (including another person's) }
+        "409": { description: Not today }
+
+  /my-day/{date}/carry-over:
+    parameters:
+      - $ref: "#/components/parameters/MyDayDate"
+    post:
+      tags: [my-day]
+      summary: Copy the carry-over suggestions onto today's plan (BR-11)
+      description: >
+        The unfinished, visible items of my most recent plan in the last 7
+        days, in their old order, at the end of today's plan. With
+        `issueIds`, only those among them; a named issue that is no longer a
+        suggestion is skipped. The body is optional.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                issueIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDay" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: Not today, or the plan would pass 50 items }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /projects/{projectId}/star:
     parameters:
@@ -683,13 +918,125 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/CreateProjectInput" }
+      description: >-
+        Allowed for everyone while the organization's project creation policy is
+        EVERYONE; under RESTRICTED only for holders of CREATE_PROJECTS (admins and
+        granted members) — 03_projects BR-14, ADR-0090.
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
+        "403": { description: "Creation is restricted and the caller lacks CREATE_PROJECTS (BR-14). Message: Your organization limits who can create projects. Use Request a project to ask for one." }
         "409": { description: The key belongs to another project, or did before that project was deleted (BR-10) }
+
+  /project-requests:
+    get:
+      tags: [projects]
+      summary: Project requests — the caller's own, or (reviewers) the organization's
+      description: >-
+        `view=mine` (default) lists the caller's requests; `view=review` lists every
+        request in the caller's organization and needs CREATE_PROJECTS (03_projects
+        BR-17, BR-20). Newest first.
+      parameters:
+        - name: view
+          in: query
+          schema: { type: string, enum: [mine, review], default: mine }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ProjectRequestStatus" }
+        - $ref: "#/components/parameters/PageParam"
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequestPage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [projects]
+      summary: Request a project (only while creation is restricted, by someone who can't create)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectRequestInput" }
+      responses:
+        "201":
+          description: Created; every reviewer is notified (PROJECT_REQUESTED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "409": { description: "Creation isn't restricted, the caller can create projects, the suggested key is taken, or the caller already has 5 pending requests (BR-15, BR-16)" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /project-requests/{requestId}/approve:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Approve — create the project with the requester as LEAD (CREATE_PROJECTS)
+      description: >-
+        The body is the (possibly corrected) create form. Same validation and key
+        rules as POST /projects; the request becomes APPROVED in the same
+        transaction, only if still PENDING (03_projects BR-19). The requester is
+        notified (PROJECT_REQUEST_APPROVED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectInput" }
+      responses:
+        "201":
+          description: The new project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The key is taken (request stays pending), the request was already decided, or the requester is deactivated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /project-requests/{requestId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Decline a pending request, optionally with a reason (CREATE_PROJECTS)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeclineProjectRequestInput" }
+      responses:
+        "200":
+          description: Declined; the requester is notified (PROJECT_REQUEST_DECLINED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The request was already decided }
+
+  /project-requests/{requestId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/ProjectRequestIdParam"
+    post:
+      tags: [projects]
+      summary: Cancel your own pending request
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectRequest" }
+        "403": { description: A reviewer who didn't make the request }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The request was already decided }
 
   /projects/{projectId}:
     parameters:
@@ -831,9 +1178,13 @@ paths:
         - { in: query, name: labelIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: componentIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: blocked, schema: { type: boolean } }
-        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] } }
+        - { in: query, name: due, schema: { type: string, enum: [TODAY, OVERDUE, THIS_WEEK, NONE] }, description: "As on `GET /issues`. TODAY = due today, every status (04_issues BR-19)." }
         - { in: query, name: dueFrom, schema: { type: string, format: date } }
         - { in: query, name: dueTo, schema: { type: string, format: date } }
+        - { in: query, name: startFrom, schema: { type: string, format: date }, description: "First start day, inclusive (04_issues BR-20). An issue with no start never matches." }
+        - { in: query, name: startTo, schema: { type: string, format: date }, description: "Last start day, inclusive (04_issues BR-20)." }
+        - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day `resolvedAt` may fall on, on the organization's clock, inclusive (04_issues BR-18, ADR-0088, ADR-0095). Implies Done." }
+        - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day `resolvedAt` may fall on, on the organization's clock, inclusive." }
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
@@ -895,7 +1246,8 @@ paths:
           schema: { type: string }
         - name: group
           in: query
-          schema: { type: string, enum: [status, none], default: status }
+          schema: { type: string, enum: [status, assignee, priority, none], default: status }
+          description: "`assignee` and `priority` walk the flat sorted list, not group by group (04_issues BR-19, FILT-11)."
       responses:
         "200":
           description: OK
@@ -943,7 +1295,7 @@ paths:
                 type: object
                 required:
                   [issue, comments, attachments, labels, labelCatalog, components,
-                   componentCatalog, timeTracking, customFields, development, members, sprints]
+                   componentCatalog, timeTracking, customFields, development, checklist, members, sprints]
                 properties:
                   issue: { $ref: "#/components/schemas/Issue" }
                   comments: { type: object, description: "As GET /issues/{issueId}/comments?order=newest" }
@@ -955,6 +1307,7 @@ paths:
                   timeTracking: { type: object, description: "As GET /issues/{issueId}/worklogs" }
                   customFields: { type: array, items: { type: object } }
                   development: { type: object, description: "As GET /issues/{issueId}/code-links/summary" }
+                  checklist: { $ref: "#/components/schemas/Checklist" }
                   members:
                     type: array
                     items:
@@ -999,6 +1352,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Issue" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     delete:
       tags: [issues]
       summary: Soft-delete an issue
@@ -1158,6 +1514,167 @@ paths:
                   mergeRequests: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/CodeLink" } }
                   branches: { type: array, maxItems: 1, items: { $ref: "#/components/schemas/CodeLink" } }
                   commits: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/CodeLink" } }
+
+  # ── Checklists (ADR-0094, 41_checklists.md) ────────────────────────────────
+  # Every write answers with the whole checklist as it now stands, so the client
+  # never replays a write locally to know where a move or restore left things.
+  /issues/{issueId}/checklist:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: The issue's checklist, progress and the caller's rights
+      description: >
+        Anyone who can see the issue reads it (BR-5). `canEdit` is false for a
+        VIEWER and on an archived project; `canConvert` is also false where a
+        subtask can't live (an Epic or a Subtask).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [issues]
+      summary: Add an item at the end of the checklist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistItemCreate" }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above (BR-5) }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Archived project, or the issue already has 100 items (BR-3) }
+        "422": { description: Blank text, or over 500 characters (BR-4) }
+
+  /checklist-items/{itemId}:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    patch:
+      tags: [issues]
+      summary: Edit an item's text and/or tick it
+      description: >
+        Ticking records who and when; unticking clears both (BR-6). Sending
+        the value the item already has writes nothing and records nothing.
+        Items carry no version: concurrent edits are last-write-wins (ADR-0094 §4).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                text: { type: string, minLength: 1, maxLength: 500 }
+                done: { type: boolean }
+      responses:
+        "200":
+          description: The checklist after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, deleted, or another tenant's item }
+        "409": { description: Archived project }
+        "422": { description: Neither field sent, or invalid text }
+    delete:
+      tags: [issues]
+      summary: Delete an item (soft — Undo is `restore`)
+      description: 200 with the checklist rather than 204, because the client redraws from the answer.
+      responses:
+        "200":
+          description: The checklist without the item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, already deleted, or another tenant's item }
+        "409": { description: Archived project }
+
+  /checklist-items/{itemId}/restore:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    post:
+      tags: [issues]
+      summary: Undo a delete, back in the item's old place (BR-8)
+      description: Restoring an item that is not deleted returns the checklist unchanged.
+      responses:
+        "200":
+          description: The checklist with the item back
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, or another tenant's item }
+        "409": { description: Archived project, or the checklist filled up meanwhile (BR-3) }
+
+  /checklist-items/{itemId}/move:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    post:
+      tags: [issues]
+      summary: Move an item to an index among the live items (BR-7)
+      description: >
+        The item ends up at `toIndex` (an index past the end means last), and
+        positions are renumbered 0..n-1. Not recorded in Activity (BR-10).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toIndex]
+              properties:
+                toIndex: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: The checklist in its new order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, deleted, or another tenant's item }
+        "409": { description: Archived project }
+        "422": { description: A negative or fractional index }
+
+  /checklist-items/{itemId}/convert:
+    parameters:
+      - { in: path, name: itemId, required: true, schema: { type: string } }
+    post:
+      tags: [issues]
+      summary: Turn an unchecked item into a subtask (BR-9)
+      description: >
+        Creates the subtask through `POST /issues/{issueId}/subtasks`'s rules
+        (cap, required custom fields, the parent's sprint), then removes the
+        item. The title is the item's text, cut at 200 characters with the full
+        text in the description. A refusal leaves the item in place.
+      responses:
+        "201":
+          description: The new subtask and the checklist without the item
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subtask, checklist]
+                properties:
+                  subtask:
+                    type: object
+                    required: [id, key]
+                    properties:
+                      id: { type: string }
+                      key: { type: string }
+                  checklist: { $ref: "#/components/schemas/Checklist" }
+        "403": { description: Needs project MEMBER or above }
+        "404": { description: Not found, deleted, or another tenant's item }
+        "409": { description: Archived project, a checked item, or the parent already has 50 subtasks }
+        "422": { description: The issue is an Epic or a Subtask, or a required custom field has no value }
 
   # ── Subtasks (ADR-0045, 26_subtasks.md) ────────────────────────────────────
   /issues/{issueId}/subtasks:
@@ -1696,7 +2213,9 @@ paths:
         schema: { type: string }
     delete:
       tags: [attachments]
-      summary: Delete an attachment (uploader, or a project LEAD). Soft-deletes the row; blob removal is best-effort (BR-6).
+      summary: >-
+        Delete an attachment (uploader, or a project LEAD). Soft-deletes the row; blob removal is best-effort (BR-6).
+        The UI's Undo holds this call until its toast closes (ADR-0089 §4); there is no restore endpoint.
       responses:
         "200": { description: Deleted }
         "403": { description: Caller is neither the uploader nor a project LEAD }
@@ -1715,11 +2234,54 @@ paths:
         A signed-URL redirect is a documented future scale seam.
       responses:
         "200":
-          description: The file bytes, with Content-Type and Content-Disposition set
+          description: >-
+            The file bytes. Always `Content-Disposition: attachment`, with the
+            stored (allow-listed) Content-Type, `X-Content-Type-Options: nosniff`
+            and `Content-Security-Policy: default-src 'none'; frame-ancestors
+            'none'; sandbox` (09_attachments BR-10).
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
-        "404": { description: Attachment not found, or its blob is no longer available }
+        "404": { description: Attachment not found, its issue is deleted, or its blob is no longer available }
+
+  /attachments/{attachmentId}/preview:
+    parameters:
+      - name: attachmentId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [attachments]
+      summary: >-
+        The file for the in-page viewer and image thumbnails (09_attachments
+        BR-8–BR-11, ADR-0089). Same RBAC as download (org scope, live issue,
+        live file; any project reader). Proxied through the StorageAdapter so
+        the headers are ours on every provider; no signed URL is issued.
+      description: >-
+        Served inline only when the stored type is image/png, image/jpeg,
+        image/gif, image/webp or application/pdf, the file extension belongs
+        to that type, and the bytes' magic number sniffs as that same type.
+        Inline responses carry the verified Content-Type,
+        `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`,
+        `Content-Security-Policy: default-src 'none'; img-src 'self';
+        style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self';
+        sandbox`, `X-Frame-Options: SAMEORIGIN` and `Cache-Control: private,
+        max-age=300`. Anything else, SVG/HTML/XML and spoofed types included,
+        is sent as `application/octet-stream` with `Content-Disposition:
+        attachment`, `frame-ancestors 'none'` and `Cache-Control: private,
+        no-store`. It is never rendered.
+      responses:
+        "200":
+          description: The file bytes, inline or as an attachment per the rule above
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/gif: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        "401": { description: Not signed in }
+        "404": { description: Attachment not found (or in another organization), its issue is deleted, or its blob is no longer available }
 
   /labels:
     get:
@@ -2565,7 +3127,7 @@ paths:
         schema: { type: string }
       - name: windowDays
         in: query
-        description: Trailing window for cycle-time (default 30).
+        description: cycle-time only — the last N whole days on the organization's clock (ADR-0095), today included (default 30, clamped 1–365).
         schema: { type: integer }
       - name: sprintId
         in: query
@@ -2621,7 +3183,7 @@ paths:
       - $ref: "#/components/parameters/ProjectIdParam"
     get:
       tags: [reports]
-      summary: Velocity report (completed story points per closed sprint)
+      summary: Velocity report (committed vs completed story points and carry-over per completed sprint, ADR-0091)
       responses:
         "200":
           description: OK
@@ -2647,13 +3209,37 @@ paths:
       - $ref: "#/components/parameters/ProjectIdParam"
     get:
       tags: [reports]
-      summary: Average time from IN_PROGRESS to DONE over a trailing window
+      summary: First In Progress → last move into Done, for issues Done now resolved in the window (12_Metrics §5, ADR-0092)
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CycleTimeReport" }
+
+  /reports/delivery:
+    get:
+      tags: [reports]
+      summary: Throughput, cycle time and status rollup across every active project (11_reports BR-10, ADR-0092)
+      description: >
+        For every member of the organization, over all ACTIVE projects in it
+        (Arin, 2026-12-27; 03_projects BR-7), not the caller's member projects.
+        Weeks are Monday–Sunday on the organization's clock (ADR-0095), ending with the current (partial) week.
+        `projectId` and `teamId` narrow; an id that is not an active project or
+        a live team of the caller's organization is dropped, and `filters`
+        echoes what was applied.
+      parameters:
+        - { in: query, name: weeks, schema: { type: integer, enum: [4, 12, 26], default: 12 }, description: "Any other value is a 422." }
+        - { in: query, name: projectId, schema: { type: string, maxLength: 64 } }
+        - { in: query, name: teamId, schema: { type: string, maxLength: 64 }, description: "The assignee's team, direct members (as the issue filter's teamId)." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryReport" }
+        "401": { description: Not signed in }
+        "422": { description: "`weeks` is not 4, 12 or 26, or an id is malformed" }
 
   # ── Saved views + cross-project issues (ADR-0040, 22_saved_views.md) ────────
   /issues:
@@ -2664,6 +3250,10 @@ paths:
         Project scope is NOT a parameter. It is resolved server-side from the
         caller's project membership (org admins get their whole org);
         `projectIds` can only NARROW that set, never widen it (ADR-0040 §1).
+        One exception: an `assigneeId` the caller manages, or a `teamId` they
+        manage, also reads every active project that person or team works in
+        (22_saved_views BR-2a, ADR-0096 §3); the term still narrows the rows to
+        that work. Opening a report's work this way is audited.
       parameters:
         - { in: query, name: projectIds, schema: { type: array, items: { type: string } }, style: form, explode: true }
         - { in: query, name: status, schema: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] } }
@@ -2674,9 +3264,13 @@ paths:
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
         - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
-        - { in: query, name: due, schema: { type: string, enum: [OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request on the organization's clock (the timesheet policy's time zone, UTC when none; ADR-0095), so a saved view never goes stale (22_saved_views BR-13). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
+        - { in: query, name: due, schema: { type: string, enum: [TODAY, OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request on the organization's clock (the timesheet policy's time zone, UTC when none; ADR-0095), so a saved view never goes stale (22_saved_views BR-13). TODAY = due today, every status (04_issues BR-19). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }
+        - { in: query, name: startFrom, schema: { type: string, format: date }, description: "First start day, inclusive (04_issues BR-20). An issue with no start never matches a start range." }
+        - { in: query, name: startTo, schema: { type: string, format: date }, description: "Last start day, inclusive (04_issues BR-20)." }
+        - { in: query, name: completedFrom, schema: { type: string, format: date }, description: "First day the issue was resolved on (`resolvedAt`, on the organization's clock), inclusive (04_issues BR-18, ADR-0088, ADR-0095). A resolution date implies Done, so no status is needed. Home's Completed card links here." }
+        - { in: query, name: completedTo, schema: { type: string, format: date }, description: "Last day the issue was resolved on (`resolvedAt`, on the organization's clock), inclusive." }
         - { in: query, name: parentId, schema: { type: string }, description: "The subtasks of one issue (ADR-0045). For the children of an epic use `epicId`." }
         - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] } }
         - { in: query, name: blocked, schema: { type: boolean }, description: "Has at least one OPEN blocker (ADR-0046 §7) — the query behind \"what is my team waiting on\". Not \"has any blocker\": an issue blocked by finished work is not blocked." }
@@ -3464,8 +4058,9 @@ paths:
       description: >
         SUBMITTED and not locked → DRAFT. Clears the frozen expected figure,
         marks the round's pending approval slots SKIPPED (the week leaves
-        approvers' inboxes) and audits TIMESHEET_RECALLED. Submitting again
-        opens the next round.
+        approvers' inboxes), audits TIMESHEET_RECALLED and notifies those
+        slots' holders (notification TIMESHEET_RECALLED, ADR-0086). Submitting
+        again opens the next round.
       parameters: [{ $ref: "#/components/parameters/PeriodStartParam" }]
       requestBody:
         required: true
@@ -3509,6 +4104,56 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TimesheetApprovalQueue" }
 
+  /workload:
+    get:
+      tags: [workload]
+      summary: Who is overloaded and who has room — one scope's open work against capacity (21_workload, ADR-0034, ADR-0035)
+      description: >
+        Scope is resolved in the service (BR-8): teams the caller manages and
+        their descendants (every team for MANAGE_TEAMS holders), and active
+        projects the caller leads (BR-17). Open means not Done, not deleted,
+        in a live project that is not archived (BR-2). A team or project
+        outside the caller's scope, or another organization's, is 404. With
+        neither id, the largest team in scope by active members, else the
+        largest led project (BR-12). A caller with no scope gets 200 with empty
+        `teams` and `ledProjects`.
+      parameters:
+        - { name: teamId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "A project the caller leads (BR-17). Not with teamId (422)." }
+        - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] }, description: "Only open issues in an ACTIVE sprint (BR-18)." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workload" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /workload/users/{userId}:
+    get:
+      tags: [workload]
+      summary: One person's open issues, most remaining first, at most 50 (21_workload BR-11)
+      description: >
+        Allowed for yourself, for a direct member of a team in your scope, or —
+        with projectId — for a member of (or assignee in) a project you lead,
+        in which case only that project's issues are returned (BR-17). Anyone
+        else, or another organization's user, is 404.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkloadIssue" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /timesheets/team:
     get:
       tags: [timesheets]
@@ -3545,7 +4190,9 @@ paths:
         manage (and descendants); `everyone` for VIEW_TIME_REPORTS holders.
         Approvers get nothing extra (BR-12). Out of scope is 404. Expected
         counts days up to and including today in the policy's time zone (12_Metrics
-        §10). Every grouping reconciles to `totals` (BR-4). Read-only.
+        §10). Every grouping reconciles to `totals` (BR-4). Read-only, except
+        that a `person` report of someone else writes one `MANAGEMENT_VIEW`
+        audit row per viewer, person and day (ADR-0096 §4).
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date }, description: "Inclusive; at most 366 days after `from` (422 beyond)" }
@@ -4126,6 +4773,15 @@ components:
         (none currently are).
 
   parameters:
+    MyDayDate:
+      name: date
+      in: path
+      required: true
+      description: "`today` (the organization's day, 40_my_day BR-2) or a YYYY-MM-DD date. Writes accept only today."
+      schema:
+        oneOf:
+          - { type: string, enum: [today] }
+          - { type: string, format: date }
     BoardSortParam:
       name: sort
       in: query
@@ -4178,6 +4834,11 @@ components:
       schema: { type: string }
     TimesheetIdParam:
       name: timesheetId
+      in: path
+      required: true
+      schema: { type: string }
+    ProjectRequestIdParam:
+      name: requestId
       in: path
       required: true
       schema: { type: string }
@@ -4484,7 +5145,13 @@ components:
       enum:
         [ASSIGNED, MENTIONED, STATUS_CHANGED, COMMENT_ADDED, UNBLOCKED, AUTOMATION,
          TIMESHEET_SUBMITTED, TIMESHEET_RETURNED, TIMESHEET_APPROVED, TIMESHEET_UNLOCKED,
-         WORKLOG_REMOVED]
+         WORKLOG_REMOVED, TIMESHEET_RECALLED,
+         PROJECT_REQUESTED, PROJECT_REQUEST_APPROVED, PROJECT_REQUEST_DECLINED]
+
+    ProjectCreationPolicy:
+      type: string
+      enum: [EVERYONE, RESTRICTED]
+      description: Who may create projects (13_admin BR-7, ADR-0090). EVERYONE is the default.
 
     Organization:
       type: object
@@ -4492,6 +5159,9 @@ components:
         id: { type: string }
         name: { type: string }
         domain: { type: string }
+        workingHoursPerDay: { type: number }
+        workingDaysPerWeek: { type: integer }
+        projectCreationPolicy: { $ref: "#/components/schemas/ProjectCreationPolicy" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -4515,7 +5185,7 @@ components:
 
     GrantableCapability:
       type: string
-      enum: [VIEW_TIME_REPORTS]
+      enum: [VIEW_TIME_REPORTS, CREATE_PROJECTS]
       description: The allow-list of capabilities an admin may grant to a MEMBER (ADR-0083 §1).
 
     ProfileDto:
@@ -4618,9 +5288,15 @@ components:
 
     UpdateOrganizationInput:
       type: object
+      required: [name]
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
         domain: { type: string }
+        workingHoursPerDay: { type: number, minimum: 1, maximum: 24 }
+        workingDaysPerWeek: { type: integer, minimum: 1, maximum: 7 }
+        projectCreationPolicy:
+          $ref: "#/components/schemas/ProjectCreationPolicy"
+          description: Omitted keeps the current value. Changing it is audited (ORG_SETTINGS_CHANGED).
 
     AuditLogEntry:
       type: object
@@ -4784,6 +5460,79 @@ components:
         key: { type: string, description: "Short uppercase code, e.g. ENG" }
         name: { type: string }
         description: { type: string }
+
+    ProjectRequestStatus:
+      type: string
+      enum: [PENDING, APPROVED, DECLINED, CANCELLED]
+
+    CreateProjectRequestInput:
+      type: object
+      required: [name, reason]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        key: { type: string, description: "Optional suggestion; empty or ^[A-Z][A-Z0-9]{1,9}$" }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    DeclineProjectRequestInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
+
+    ProjectRequest:
+      type: object
+      required: [id, name, key, reason, status, createdAt, requester, decidedBy, decidedAt, declineReason, project]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        key: { type: string, nullable: true }
+        reason: { type: string }
+        status: { $ref: "#/components/schemas/ProjectRequestStatus" }
+        createdAt: { type: string, format: date-time }
+        requester:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string }
+            avatarUrl: { type: string, nullable: true }
+        decidedBy:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        declineReason: { type: string, nullable: true }
+        project:
+          type: object
+          nullable: true
+          description: The project an approval created, while it isn't deleted.
+          properties:
+            id: { type: string }
+            key: { type: string }
+            name: { type: string }
+
+    ProjectRequestPage:
+      type: object
+      required: [data, pagination, counts]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectRequest" }
+        pagination:
+          type: object
+          properties:
+            page: { type: integer }
+            pageSize: { type: integer }
+            total: { type: integer }
+        counts:
+          type: object
+          description: Requests per status in this view, whatever the status filter.
+          properties:
+            PENDING: { type: integer }
+            APPROVED: { type: integer }
+            DECLINED: { type: integer }
+            CANCELLED: { type: integer }
 
     UpdateProjectInput:
       type: object
@@ -4961,6 +5710,9 @@ components:
           nullable: true
           description: The Timeline bar's left edge (ADR-0047). Set through /issues/{id}/schedule.
         labelIds: { type: array, items: { type: string } }
+        canChangeReporter:
+          type: boolean
+          description: On the issue detail. The viewer may change the reporter (04_issues BR-16).
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -5470,6 +6222,50 @@ components:
             projectId: { type: string }
             projectKey: { type: string }
 
+    ChecklistItemCreate:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Plain text. Line breaks are folded into spaces and the result trimmed (BR-4).
+
+    ChecklistItem:
+      type: object
+      required: [id, text, done, position, doneBy, doneAt]
+      properties:
+        id: { type: string }
+        text: { type: string }
+        done: { type: boolean }
+        position: { type: integer, description: 0-based order among live items. }
+        doneBy:
+          type: object
+          nullable: true
+          description: Who ticked it, while ticked.
+          properties:
+            id: { type: string }
+            name: { type: string }
+        doneAt: { type: string, format: date-time, nullable: true }
+
+    Checklist:
+      type: object
+      required: [issueId, items, progress, canEdit, canConvert, max]
+      description: One issue's checklist (ADR-0094). One list per issue.
+      properties:
+        issueId: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/ChecklistItem" } }
+        progress:
+          type: object
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        canEdit: { type: boolean, description: MEMBER/LEAD on an active project (BR-5). }
+        canConvert: { type: boolean, description: "`canEdit`, and the issue is a Story, Task or Bug (BR-9)." }
+        max: { type: integer, example: 100 }
+
     Subtask:
       type: object
       required: [id, key, title, status, priority, version]
@@ -5485,7 +6281,7 @@ components:
 
     SubtaskProgress:
       type: object
-      required: [total, done, estimateMinutes]
+      required: [total, done, estimateMinutes, loggedMinutes, remainingMinutes]
       description: >
         Counts and minutes only. Story points never roll up — a subtask cannot
         carry them (ADR-0045 §7).
@@ -5499,6 +6295,17 @@ components:
             Parent + subtasks. Null, not 0, when nothing in the tree is
             estimated — "no work left" and "nobody has estimated this" are
             different claims.
+        loggedMinutes:
+          type: integer
+          nullable: true
+          description: Σ live work logs on the parent and its subtasks (26_subtasks BR-11). Null when there are no subtasks.
+        remainingMinutes:
+          type: integer
+          nullable: true
+          description: >
+            `estimateMinutes − loggedMinutes`, negative when over — shown as
+            "Over by" (19_time_tracking BR-6, 12_Metrics §7). Null when either
+            side is null.
 
     IssueChild:
       type: object
@@ -5531,6 +6338,11 @@ components:
         description: { type: string, maxLength: 20000 }
         priority: { $ref: "#/components/schemas/IssuePriority" }
         assigneeId: { type: string, nullable: true }
+        startDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: The planned start, stored as its day (04_issues BR-20). Refused (422) when after `dueDate`.
         sprintId:
           type: string
           nullable: true
@@ -5570,6 +6382,15 @@ components:
         description: { type: string }
         priority: { $ref: "#/components/schemas/IssuePriority" }
         assigneeId: { type: string, nullable: true }
+        reporterId:
+          type: string
+          description: >
+            Change the reporter (04_issues BR-16). Project LEAD only (an org
+            admin acts as LEAD); a MEMBER who sends a different reporter gets
+            403, while re-sending the current one changes nothing. Must be an
+            active member of the project in the caller's organization, else
+            422. Not nullable: an issue always has a reporter. Recorded as
+            ISSUE_FIELDS_CHANGED.
         sprintId: { type: string, nullable: true }
         epicId: { type: string, nullable: true }
         parentId:
@@ -5706,6 +6527,19 @@ components:
         downloadUrl:
           type: string
           description: Path to the RBAC-gated download route (never a public URL)
+        previewKind:
+          type: string
+          enum: [image, pdf]
+          nullable: true
+          description: >-
+            Set when the stored type and the file extension agree on a raster
+            image or PDF (09_attachments BR-8/BR-9). Worked out from metadata
+            only: the preview route re-checks the bytes and refuses a
+            mismatch. Null means the viewer shows "No preview".
+        previewUrl:
+          type: string
+          nullable: true
+          description: Path to `GET /attachments/{id}/preview` when previewKind is set, else null
         canDelete:
           type: boolean
           description: Whether the viewer may delete this attachment (uploader or LEAD)
@@ -5748,7 +6582,13 @@ components:
         link:
           type: string
           nullable: true
-          description: Resolved target URL (e.g. the issue detail page); null if unresolvable.
+          description: >-
+            Resolved target URL; null if unresolvable. A MENTIONED or
+            COMMENT_ADDED row opens its comment's permalink (ADR-0086: a root
+            at /projects/{p}/issues/{i}/comments/{c}, a reply at its root's
+            thread with #comment-{reply}); older rows, a deleted comment and
+            other issue types open the issue; timesheet rows open
+            /timesheets?timesheet={id}.
         actor:
           description: Who caused it (`createdBy`); null for system rows or a removed user.
           nullable: true
@@ -5824,7 +6664,7 @@ components:
       description: >-
         A computed report. `data` is a per-report shape selected by `chartType`
         (velocity → {sprints[]}, status-breakdown → {total,segments[]},
-        cycle-time → {averageDays,medianDays,sampleSize,doneCount,windowDays}, burndown →
+        cycle-time → CycleTimeReport, burndown →
         BurndownReport, work-flow → WorkFlowReport).
       properties:
         id: { type: string }
@@ -5869,6 +6709,7 @@ components:
             avatarUrl: { type: string, nullable: true }
         dueDate: { type: string, format: date-time, nullable: true }
         dueOverdue: { type: boolean, description: "Open, and due before today on the organization's clock (ADR-0095). Due today is not overdue." }
+        startDate: { type: string, format: date, nullable: true, description: "The planned start; the Issues page's optional Start column (04_issues BR-20)." }
         epicId: { type: string, nullable: true }
         epicKey: { type: string, description: Present when the issue has an epic. }
         epicTitle: { type: string, description: Present when the issue has an epic. }
@@ -5877,6 +6718,13 @@ components:
         subtaskProgress:
           type: object
           description: Present when the issue has subtasks.
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        checklistProgress:
+          type: object
+          description: Present when the issue has checklist items (41_checklists BR-12).
           required: [done, total]
           properties:
             done: { type: integer }
@@ -6010,18 +6858,18 @@ components:
       properties:
         rows:
           type: array
-          description: The six row ids, each once, top to bottom.
-          minItems: 6
-          maxItems: 6
+          description: The seven row ids, each once, top to bottom (`day` since ADR-0093).
+          minItems: 7
+          maxItems: 7
           items:
             type: string
-            enum: [summary, sprint, work, team, projects, activity]
+            enum: [summary, day, sprint, work, team, projects, activity]
         hidden:
           type: array
           uniqueItems: true
           items:
             type: string
-            enum: [summary, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
+            enum: [summary, myDay, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
 
     HomeLayout:
       allOf:
@@ -6032,6 +6880,82 @@ components:
             customized:
               type: boolean
               description: False when this is the default (nothing saved, or reset).
+
+    MyDayIssue:
+      type: object
+      required: [id, key, title, projectId, projectName, type, priority, statusName, statusCategory, dueDate, overdue, href]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        type: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] }
+        priority: { type: string, enum: [HIGHEST, HIGH, MEDIUM, LOW, LOWEST] }
+        statusName: { type: string }
+        statusCategory: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+        dueDate: { type: string, format: date, nullable: true }
+        overdue: { type: boolean, description: Open and due before the organization's today. }
+        href: { type: string }
+
+    MyDayItem:
+      type: object
+      required: [id, position, doneAt, done, doneElsewhere, issue]
+      properties:
+        id: { type: string }
+        position: { type: integer }
+        doneAt: { type: string, format: date-time, nullable: true, description: Ticked in My Day. }
+        done: { type: boolean, description: Ticked, or the issue is in a DONE-category status (BR-6). }
+        doneElsewhere: { type: boolean, description: Done in its project without being ticked here. }
+        issue: { $ref: "#/components/schemas/MyDayIssue" }
+
+    MyDay:
+      type: object
+      required: [date, today, timeZone, editable, items, done, total, suggestions]
+      properties:
+        date: { type: string, format: date }
+        today: { type: string, format: date, description: The organization's today (BR-2). }
+        timeZone: { type: string, description: The timesheet policy's zone, or UTC. }
+        editable: { type: boolean, description: "date == today (BR-3)." }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/MyDayItem" }
+        done: { type: integer, description: Items shown as done (BR-10). }
+        total: { type: integer, description: Items shown. }
+        suggestions:
+          type: object
+          nullable: true
+          description: Today only (BR-11). Never added automatically.
+          required: [due, started, carryOver]
+          properties:
+            due:
+              type: array
+              maxItems: 8
+              items: { $ref: "#/components/schemas/MyDayIssue" }
+            started:
+              type: array
+              maxItems: 8
+              items: { $ref: "#/components/schemas/MyDayIssue" }
+            carryOver:
+              type: object
+              nullable: true
+              required: [fromDate, issues]
+              properties:
+                fromDate: { type: string, format: date }
+                issues:
+                  type: array
+                  items: { $ref: "#/components/schemas/MyDayIssue" }
+
+    MyDayDoneOffer:
+      type: object
+      required: [issueId, issueKey, statusId, statusName, version]
+      properties:
+        issueId: { type: string }
+        issueKey: { type: string }
+        statusId: { type: string }
+        statusName: { type: string }
+        version: { type: integer }
 
     HomeResponse:
       type: object
@@ -6192,6 +7116,154 @@ components:
         title: { type: string }
         context: { type: string, description: Issue key or project name. }
         href: { type: string }
+        issueId: { type: string, description: "DUE items only: the issue, for Add to My Day (40_my_day)." }
+
+    WorkloadCell:
+      type: object
+      properties:
+        minutes: { type: integer }
+        percentOfCapacity: { type: integer, nullable: true, description: "Null when the column has no capacity (no working days left, BR-13a)." }
+        overCapacity: { type: boolean, description: "minutes > capacity, decided on the server." }
+        inferred: { type: boolean, description: Some of it was placed from sprint dates (BR-15). }
+
+    WorkloadRow:
+      type: object
+      properties:
+        userId: { type: string }
+        name: { type: string }
+        email: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        openIssues: { type: integer }
+        unestimated: { type: integer }
+        points: { type: integer, description: Story points on their open issues (BR-20). }
+        estimatedMinutes: { type: integer, description: Over open estimated issues only (BR-20). }
+        loggedMinutes: { type: integer, description: Over open estimated issues only (BR-20). }
+        remainingMinutes: { type: integer }
+        weeksOfWork: { type: number, description: Rounded to 1 dp for display; the band uses the unrounded value (BR-6). }
+        status: { type: string, enum: [IDLE, LIGHT, BALANCED, OVERLOADED] }
+
+    Workload:
+      type: object
+      properties:
+        teams:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              memberCount: { type: integer, description: Active members only (BR-12). }
+        ledProjects:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              key: { type: string }
+              name: { type: string }
+              memberCount: { type: integer, description: Active LEAD and MEMBER members. }
+        selectedTeamId: { type: string, nullable: true }
+        selectedProjectId: { type: string, nullable: true }
+        sprint: { type: string, enum: [active], nullable: true }
+        unestimatedSprintId: { type: string, nullable: true, description: "With sprint=active, the one sprint the counted unestimated work sits in, if exactly one (the banner's link carries it)." }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/WorkloadRow" }
+        totals:
+          type: object
+          properties:
+            people: { type: integer }
+            openIssues: { type: integer }
+            unestimated: { type: integer }
+            points: { type: integer }
+            remainingMinutes: { type: integer }
+            overloaded: { type: integer }
+            idle: { type: integer }
+        unassigned:
+          type: object
+          description: Open issues with no assignee in the listed projects (BR-19).
+          properties:
+            openIssues: { type: integer }
+            projectIds: { type: array, items: { type: string }, maxItems: 50 }
+            sprintId: { type: string, nullable: true }
+        projects:
+          type: array
+          description: The same open work regrouped by project (BR-16).
+          items:
+            type: object
+            properties:
+              projectId: { type: string }
+              key: { type: string }
+              name: { type: string }
+              sprintId: { type: string, nullable: true }
+              openIssues: { type: integer }
+              unestimated: { type: integer }
+              remainingMinutes: { type: integer }
+              people: { type: integer }
+              weeksPerPerson: { type: number }
+              segments:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    userId: { type: string }
+                    name: { type: string }
+                    minutes: { type: integer }
+                    status: { type: string, enum: [IDLE, LIGHT, BALANCED, OVERLOADED] }
+        grid:
+          type: object
+          description: The same open work by week (BR-13, ADR-0035).
+          properties:
+            weeks:
+              type: array
+              items:
+                type: object
+                properties:
+                  start: { type: string, format: date-time }
+                  label: { type: string }
+                  isCurrent: { type: boolean }
+                  capacityMinutes: { type: integer }
+            rows:
+              type: array
+              items:
+                type: object
+                properties:
+                  userId: { type: string }
+                  name: { type: string }
+                  avatarUrl: { type: string, nullable: true }
+                  overdue: { $ref: "#/components/schemas/WorkloadCell" }
+                  weeks: { type: array, items: { $ref: "#/components/schemas/WorkloadCell" } }
+                  later: { $ref: "#/components/schemas/WorkloadCell" }
+                  unscheduledMinutes: { type: integer }
+                  totalMinutes: { type: integer }
+            hasOverdue: { type: boolean }
+            hasLater: { type: boolean }
+            hasInferred: { type: boolean }
+            weeklyCapacityMinutes: { type: integer }
+        workingWeek:
+          type: object
+          properties:
+            minutesPerDay: { type: integer }
+            daysPerWeek: { type: integer }
+            weeklyMinutes: { type: integer }
+            label: { type: string }
+
+    WorkloadIssue:
+      type: object
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        type: { type: string }
+        status: { type: string }
+        priority: { type: string }
+        projectId: { type: string }
+        projectKey: { type: string }
+        projectName: { type: string }
+        estimateMinutes: { type: integer, nullable: true }
+        loggedMinutes: { type: integer }
+        remainingMinutes: { type: integer }
+        dueDate: { type: string, format: date-time, nullable: true }
 
     PersonalWorkload:
       type: object
@@ -6236,8 +7308,10 @@ components:
         inProgress: { type: integer }
         inReview: { type: integer }
         blocked: { type: integer, description: Open, with an open BLOCKS link pointing at it. }
-        completed: { type: integer, description: Entered a DONE-category status within the period's window (audit log). }
+        completed: { type: integer, description: "Resolved (`Issue.resolvedAt`) on one of the window's days (the organization's clock): currently Done, once, on its latest finish (12_Metrics §12, ADR-0088)." }
         completedBefore: { type: integer, description: The same count over the window before. }
+        completedFrom: { type: string, format: date, description: "First day (the organization's) `completed` covers; the card links to the issue list with `completedFrom`/`completedTo` set to these." }
+        completedTo: { type: string, format: date, description: "Last day (the organization's) `completed` covers (today)." }
         completedByDay:
           type: array
           description: Completions per day across the window, oldest first (the sparkline).
@@ -6707,6 +7781,10 @@ components:
 
     VelocityReport:
       type: object
+      description: >-
+        The 8 most recently completed sprints, oldest → newest by `completedAt`
+        (sprints completed before 2026-12-27 have none and come first, by
+        planned end). 11_reports BR-1, 12_Metrics §3, ADR-0091.
       properties:
         sprints:
           type: array
@@ -6715,8 +7793,22 @@ components:
             properties:
               id: { type: string, description: "The sprint, so a bar can open its done issues (11_reports BR-9)." }
               name: { type: string }
-              points: { type: integer, description: "Story points of the sprint's Done issues." }
-              issues: { type: integer, description: "Count of the sprint's Done issues." }
+              completedAt: { type: string, format: date-time, nullable: true, description: "When it was completed; null before 2026-12-27." }
+              points: { type: integer, description: "Completed: story points of its Done issues — from the scope rows, frozen at close, when scope was tracked; otherwise its Done issues now." }
+              issues: { type: integer, description: "Completed: count of its Done issues, on the same basis as points." }
+              committedPoints: { type: integer, nullable: true, description: "Points in the sprint when it started (sizes then). Null when scopeTracking is NONE." }
+              committedIssues: { type: integer, nullable: true }
+              carriedOverPoints: { type: integer, nullable: true, description: "Points still open at completion, moved to the backlog or the next sprint." }
+              carriedOverIssues: { type: integer, nullable: true }
+              addedPoints: { type: integer, nullable: true, description: "Points that joined after the start and were still in at completion." }
+              removedPoints: { type: integer, nullable: true, description: "Committed points taken out (or deleted) before completion." }
+              scopeTracking:
+                type: string
+                enum: [AT_START, LATE, NONE]
+                description: >-
+                  AT_START — scope recorded when the sprint started; LATE —
+                  recorded by the 2026-12-27 migration while it was running;
+                  NONE — started before scope tracking (committed fields null).
 
     StatusBreakdownReport:
       type: object
@@ -6727,16 +7819,126 @@ components:
 
     CycleTimeReport:
       type: object
+      description: >-
+        12_Metrics §5 (ADR-0092): issues Done now whose resolvedAt falls on the
+        last windowDays days on the organization's clock (today included), measured from the first move
+        into In Progress to resolvedAt (the last move into Done).
       properties:
-        averageDays: { type: number, nullable: true }
-        medianDays: { type: number, nullable: true, description: "Median In Progress → Done, days to 1 dp (audit A-10)." }
-        sampleSize: { type: integer }
-        doneCount: { type: integer, description: "Issues that reached Done in the window, measured or not." }
+        averageDays: { type: number, nullable: true, description: "Mean, days to 1 dp; null for an empty sample." }
+        medianDays: { type: number, nullable: true, description: "Median, days to 1 dp (audit A-10)." }
+        p85Days: { type: number, nullable: true, description: "Nearest-rank 85th percentile, days to 1 dp." }
+        sampleSize: { type: integer, description: "Issues measured (with a recorded move into In Progress)." }
+        doneCount: { type: integer, description: "Issues Done now resolved in the window, measured or not." }
         windowDays: { type: integer }
+        completedFrom: { type: string, format: date, description: "First day of the window: the list's completedFrom." }
+        completedTo: { type: string, format: date, description: "Today (the organization's): the list's completedTo." }
+
+    DeliveryCycleStats:
+      type: object
+      properties:
+        sampleSize: { type: integer }
+        meanDays: { type: number, nullable: true }
+        medianDays: { type: number, nullable: true }
+        p85Days: { type: number, nullable: true, description: Nearest rank. }
+
+    DeliveryCounts:
+      type: object
+      description: Open issues now by status, and issues finished in the range (12_Metrics §14).
+      properties:
+        TODO: { type: integer }
+        IN_PROGRESS: { type: integer }
+        IN_REVIEW: { type: integer }
+        open: { type: integer, description: The three above. }
+        done: { type: integer, description: Finished in the range (throughput). }
+
+    DeliveryReport:
+      type: object
+      description: The Delivery page (11_reports BR-10, ADR-0092) in one response.
+      properties:
+        generatedAt: { type: string, format: date-time }
+        range:
+          type: object
+          properties:
+            weeks: { type: integer, enum: [4, 12, 26] }
+            from: { type: string, format: date, description: First Monday. }
+            to: { type: string, format: date, description: Last Sunday. }
+        filters:
+          type: object
+          properties:
+            projectId: { type: string, nullable: true }
+            teamId: { type: string, nullable: true }
+        projects:
+          type: array
+          description: Every active project, for the filter (at most 2,000).
+          items:
+            type: object
+            properties: { id: { type: string }, key: { type: string }, name: { type: string } }
+        teams:
+          type: array
+          items:
+            type: object
+            properties: { id: { type: string }, name: { type: string }, parentTeamId: { type: string, nullable: true } }
+        weeks:
+          type: array
+          description: Oldest first; the last is the current, partial week.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DeliveryCycleStats"
+              - type: object
+                properties:
+                  start: { type: string, format: date }
+                  end: { type: string, format: date }
+                  partial: { type: boolean }
+                  completed: { type: integer, description: "Throughput: issues Done now resolved in the week." }
+        throughput:
+          type: object
+          properties:
+            total: { type: integer }
+            averagePerWeek: { type: number, nullable: true, description: Over whole weeks only. }
+        cycleTime:
+          allOf:
+            - $ref: "#/components/schemas/DeliveryCycleStats"
+            - type: object
+              properties:
+                doneCount: { type: integer }
+        byProject:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DeliveryCounts"
+              - type: object
+                properties: { id: { type: string }, key: { type: string }, name: { type: string } }
+        byTeam:
+          type: array
+          description: Every live team in tree order (direct members' issues), then No team and Unassigned when non-empty.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DeliveryCounts"
+              - type: object
+                properties:
+                  id: { type: string, nullable: true }
+                  kind: { type: string, enum: [TEAM, NO_TEAM, UNASSIGNED] }
+                  name: { type: string }
+                  depth: { type: integer }
+        totals: { $ref: "#/components/schemas/DeliveryCounts" }
+        listScope:
+          type: object
+          description: >-
+            Projects counted, and how many of them the caller's Issues workspace
+            lists (ADR-0040). Below `counted`, a cross-project link can list fewer
+            issues than its number (RP-21).
+          properties:
+            counted: { type: integer }
+            listed: { type: integer }
 
     BurndownReport:
       type: object
-      description: Sprint burndown (ADR-0037, ADR-0066). `series` is null when no line can be drawn; `reasonCode` says why.
+      description: >-
+        Sprint burndown (ADR-0037, ADR-0066, ADR-0091). `series` is null when
+        no line can be drawn; `reasonCode` says why. With scope tracking the
+        line starts from the committed scope and steps with scope added or
+        removed; a completed sprint ends at what it carried over. Without it
+        (`scopeTracking: NONE`) the line uses the sprint's current contents.
       properties:
         unit: { type: string, enum: [points, issues, hours] }
         sprints:
@@ -6756,16 +7958,33 @@ components:
           type: object
           nullable: true
           properties:
-            scope: { type: number }
+            scope: { type: number, description: "Where the line and the ideal start: committed scope, or (NONE) the contents now." }
             points:
               type: array
-              description: Start to planned end, UTC days. `remaining` is null after today.
+              description: >-
+                A start point (`start: true`, the sprint as it began), then the
+                end of each UTC day to the planned end — on to today for an
+                overdue active sprint, to the completion day for one completed
+                late; stopping at the completion day for one completed early.
+                `remaining` is null after the line stops. The ideal runs from
+                `scope` at the start point to 0 at the end of the last planned
+                day, so a one-day sprint's ideal reaches zero.
               items:
                 type: object
                 properties:
                   day: { type: string, format: date }
                   remaining: { type: number, nullable: true }
                   ideal: { type: number }
+                  start: { type: boolean, enum: [true], description: Present on the start point only. }
+                  scope: { type: number, nullable: true, description: "Scope tracking only: what was in the sprint at this point." }
+                  added: { type: number, description: "Scope tracking only: scope that joined during this day." }
+                  removed: { type: number, description: "Scope tracking only: scope that left (moved out or deleted) during this day." }
+            committed: { type: number, nullable: true, description: "Scope tracking only (else null)." }
+            added: { type: number, nullable: true }
+            removed: { type: number, nullable: true }
+            carriedOver: { type: number, nullable: true, description: "Completed with scope tracking: what went back unfinished — where the line ends." }
+        scopeTracking: { type: string, nullable: true, enum: [AT_START, LATE, NONE] }
+        scopeRecordedOn: { type: string, format: date, nullable: true, description: "LATE only: the day the scope was recorded." }
         reason: { type: string, nullable: true }
         reasonCode: { type: string, nullable: true, enum: [NO_SPRINT, NO_DATES, NOT_STARTED] }
         issueCount: { type: integer }

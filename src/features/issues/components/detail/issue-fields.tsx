@@ -125,7 +125,8 @@ export function StatusItems({
   issue,
   onPick,
 }: {
-  issue: IssueDetailDto;
+  /** Structural, so the Issues list's inline edit (BR-21) offers the same menu. */
+  issue: Pick<IssueDetailDto, "allowedStatuses" | "workflowStatus">;
   onPick: (to: WorkflowStatusDto) => void;
 }) {
   return (
@@ -145,37 +146,42 @@ export function StatusItems({
   );
 }
 
-export function AssigneeItems({
-  issue,
+/** The project's people as menu items; `empty` adds a "nobody" choice first. */
+function PeopleItems({
   members,
+  currentId,
+  empty,
   onPick,
 }: {
-  issue: IssueDetailDto;
   members: DetailMember[];
-  onPick: (body: { assigneeId: string | null }) => void;
+  currentId: string | null;
+  empty?: string;
+  onPick: (userId: string | null) => void;
 }) {
   return (
     <>
-      <DropdownMenuItem
-        onSelect={() => issue.assignee && onPick({ assigneeId: null })}
-        className="gap-2 text-muted-foreground"
-      >
-        Unassigned
-        {!issue.assignee && CHECK}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
+      {empty !== undefined && (
+        <>
+          <DropdownMenuItem
+            onSelect={() => currentId && onPick(null)}
+            className="gap-2 text-muted-foreground"
+          >
+            {empty}
+            {!currentId && CHECK}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <div className="max-h-64 overflow-y-auto">
         {members.map((m) => (
           <DropdownMenuItem
             key={m.userId}
-            onSelect={() =>
-              m.userId !== issue.assignee?.id && onPick({ assigneeId: m.userId })
-            }
+            onSelect={() => m.userId !== currentId && onPick(m.userId)}
             className="gap-2"
           >
             <UserAvatar name={m.name} src={m.avatarUrl} className="size-5 text-[9px]" />
             <span className="truncate">{m.name}</span>
-            {m.userId === issue.assignee?.id && CHECK}
+            {m.userId === currentId && CHECK}
           </DropdownMenuItem>
         ))}
       </div>
@@ -183,11 +189,49 @@ export function AssigneeItems({
   );
 }
 
+export function AssigneeItems({
+  issue,
+  members,
+  onPick,
+}: {
+  issue: Pick<IssueDetailDto, "assignee">;
+  members: DetailMember[];
+  onPick: (body: { assigneeId: string | null }) => void;
+}) {
+  return (
+    <PeopleItems
+      members={members}
+      currentId={issue.assignee?.id ?? null}
+      empty="Unassigned"
+      onPick={(assigneeId) => onPick({ assigneeId })}
+    />
+  );
+}
+
+/** No "nobody" choice: every issue has a reporter (04_issues BR-16). */
+export function ReporterItems({
+  issue,
+  members,
+  onPick,
+}: {
+  issue: IssueDetailDto;
+  members: DetailMember[];
+  onPick: (body: { reporterId: string }) => void;
+}) {
+  return (
+    <PeopleItems
+      members={members}
+      currentId={issue.reporter?.id ?? null}
+      onPick={(reporterId) => reporterId && onPick({ reporterId })}
+    />
+  );
+}
+
 export function PriorityItems({
   issue,
   onPick,
 }: {
-  issue: IssueDetailDto;
+  issue: Pick<IssueDetailDto, "priority">;
   onPick: (body: { priority: IssuePriorityDto }) => void;
 }) {
   return (

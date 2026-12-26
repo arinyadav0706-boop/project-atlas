@@ -11,7 +11,13 @@ import { parseIssueFilter } from "@/features/issues/validation/issue-filter.sche
 // a filtered list can be shared, and Back restores it. The server reads it to
 // render; the client only ever writes it.
 
-export type IssueGrouping = "status" | "none";
+/**
+ * How the Issues page groups its rows (04_issues BR-10). Assignee answers
+ * "due today, by whom" in one click (BR-19); priority is the same read keyed
+ * by another column.
+ */
+export const ISSUE_GROUPINGS = ["status", "assignee", "priority", "none"] as const;
+export type IssueGrouping = (typeof ISSUE_GROUPINGS)[number];
 
 export interface IssueListQuery {
   filter: IssueFilter;
@@ -19,6 +25,8 @@ export interface IssueListQuery {
   statusId?: string;
   sort: ProjectIssueSortDto;
   group: IssueGrouping;
+  /** The optional Start column (BR-20), kept in the link like the rest. */
+  showStart?: boolean;
 }
 
 export function readListExtras(q: URLSearchParams): Omit<IssueListQuery, "filter"> {
@@ -29,7 +37,10 @@ export function readListExtras(q: URLSearchParams): Omit<IssueListQuery, "filter
     sort: (PROJECT_ISSUE_SORTS as readonly string[]).includes(sort ?? "")
       ? (sort as ProjectIssueSortDto)
       : DEFAULT_PROJECT_ISSUE_SORT,
-    group: q.get("group") === "none" ? "none" : "status",
+    group: (ISSUE_GROUPINGS as readonly string[]).includes(q.get("group") ?? "")
+      ? (q.get("group") as IssueGrouping)
+      : "status",
+    ...(q.get("cols") === "start" ? { showStart: true } : {}),
   };
 }
 
@@ -56,6 +67,7 @@ export function issueListSearch(query: IssueListQuery): string {
   if (query.statusId) q.set("statusId", query.statusId);
   if (query.sort !== DEFAULT_PROJECT_ISSUE_SORT) q.set("sort", query.sort);
   if (query.group !== "status") q.set("group", query.group);
+  if (query.showStart) q.set("cols", "start");
   const text = q.toString();
   return text ? `?${text}` : "";
 }

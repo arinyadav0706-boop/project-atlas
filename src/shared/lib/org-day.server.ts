@@ -33,12 +33,16 @@ export interface OrgClock {
 }
 
 /**
- * An issue filter with `today` set to the organization's (ADR-0095), so its
- * "overdue" and "this week" are the org's days.
+ * An issue filter with `today` and `timeZone` set to the organization's
+ * (ADR-0095), so its "overdue", "today", "this week" and completion days are
+ * the org's.
  */
-export async function withOrgToday<T extends object>(organizationId: string, filter: T): Promise<T & { today: IsoDay }> {
+export async function withOrgToday<T extends object>(
+  organizationId: string,
+  filter: T,
+): Promise<T & { today: IsoDay; timeZone: string }> {
   const timeZone = await orgTimeZone(organizationId);
-  return { ...filter, today: zonedDayString(timeZone) };
+  return { ...filter, today: zonedDayString(timeZone), timeZone };
 }
 
 /** Everything a service needs to answer "today" and "this week" in one read. */

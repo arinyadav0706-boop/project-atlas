@@ -11,7 +11,7 @@ vi.mock("@/features/home/repositories/home.repository", () => ({
     myWork: vi.fn(),
     workTabCounts: vi.fn(),
     summaryCounts: vi.fn(),
-    completions: vi.fn(),
+    completed: vi.fn(),
     mySprintCandidates: vi.fn(),
     statusMix: vi.fn(),
     myReported: vi.fn(),
@@ -41,8 +41,12 @@ vi.mock("@/features/reports/services/report.service", () => ({
   ReportService: { sprintReplay: vi.fn(), previousSprintId: vi.fn() },
 }));
 vi.mock("@/features/teams/services/team.service", () => ({
-  TeamService: { managesAnyTeam: vi.fn(), getManagedUserIds: vi.fn() },
+  TeamService: { managesAnyTeam: vi.fn() },
+}));vi.mock("@/features/authorization/services/people-visibility.service", async (orig) => ({
+  ...(await orig<typeof import("@/features/authorization/services/people-visibility.service")>()),
+  PeopleVisibility: { scope: vi.fn(), reports: vi.fn() },
 }));
+
 vi.mock("@/features/timesheets/services/timesheet.service", () => ({
   TimesheetService: { teamPeriod: vi.fn(), currentPeriodStart: vi.fn(), getWeek: vi.fn() },
 }));
@@ -56,6 +60,7 @@ import { FavoriteRepository } from "@/features/home/repositories/favorite.reposi
 import { AttentionComposer } from "@/features/home/services/attention";
 import { ReportService } from "@/features/reports/services/report.service";
 import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
 import { HomeService } from "./home.service";
 
@@ -65,6 +70,7 @@ const favorite = vi.mocked(FavoriteRepository);
 const attention = vi.mocked(AttentionComposer);
 const reports = vi.mocked(ReportService);
 const teams = vi.mocked(TeamService);
+const visibility = vi.mocked(PeopleVisibility);
 const timesheets = vi.mocked(TimesheetService);
 
 const actor: Actor = { userId: "u1", orgRole: "MEMBER", organizationId: "org-1" };
@@ -149,27 +155,33 @@ describe("myWork", () => {
 describe("summary (BR-10, BR-18)", () => {
   const COUNTS = { open: 3, projects: 2, due: 1, overdue: 0, inProgress: 1, inReview: 1, blocked: 0 };
 
-  it("counts distinct completions in the window and the one before, and per day", async () => {
+  it("reads the resolution-date counts for the window's days and the window before", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-16T10:00:00Z")); // a Wednesday
     try {
       home.summaryCounts.mockResolvedValue(COUNTS);
-      home.completions.mockResolvedValue([
-        { issueId: "a", at: new Date("2026-12-14T09:00:00Z") },
-        // Reopened and done again the same week: still one completion.
-        { issueId: "a", at: new Date("2026-12-16T08:00:00Z") },
-        { issueId: "b", at: new Date("2026-12-16T09:00:00Z") },
-        // Last week, before the same weekday and time: the comparison.
-        { issueId: "c", at: new Date("2026-12-08T09:00:00Z") },
-        // Last week but after that moment: in neither window.
-        { issueId: "d", at: new Date("2026-12-11T09:00:00Z") },
-      ]);
+      home.completed.mockResolvedValue({
+        count: 3,
+        before: 1,
+        at: [new Date("2026-12-14T09:00:00Z"), new Date("2026-12-16T08:00:00Z"), new Date("2026-12-16T09:00:00Z")],
+      });
       const s = await HomeService.summary(actor, IDS, "week");
-      expect(s).toEqual({ ...COUNTS, completed: 2, completedBefore: 1, completedByDay: [1, 0, 2] });
-      // Due is Monday to the end of Sunday, overdue apart; history is read from last Monday.
+      expect(s).toEqual({
+        ...COUNTS,
+        completed: 3,
+        completedBefore: 1,
+        completedFrom: "2026-12-14",
+        completedTo: "2026-12-16",
+        completedByDay: [1, 0, 2],
+      });
+      // Due is Monday to the end of Sunday, overdue apart.
       expect((home.summaryCounts.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-14T00:00:00.000Z");
       expect((home.summaryCounts.mock.calls[0]![3] as Date).toISOString()).toBe("2026-12-21T00:00:00.000Z");
-      expect((home.completions.mock.calls[0]![2] as Date).toISOString()).toBe("2026-12-07T00:00:00.000Z");
+      // Completed: this week's days, against last week to the same weekday and time.
+      const [, , days, previous] = home.completed.mock.calls[0]!;
+      expect(days).toEqual({ from: "2026-12-14", to: "2026-12-16" });
+      expect(previous.from.toISOString()).toBe("2026-12-07T00:00:00.000Z");
+      expect(previous.to.toISOString()).toBe("2026-12-09T10:00:00.000Z");
     } finally {
       vi.useRealTimers();
     }
@@ -179,7 +191,9 @@ describe("summary (BR-10, BR-18)", () => {
     const s = await HomeService.summary(actor, []);
     expect(s.open + s.due + s.completed).toBe(0);
     expect(home.summaryCounts).not.toHaveBeenCalled();
-    expect(home.completions).not.toHaveBeenCalled();
+    expect(home.completed).not.toHaveBeenCalled();
+    // The card still links to the days it would have counted.
+    expect(s.completedFrom <= s.completedTo).toBe(true);
   });
 });
 
@@ -236,7 +250,7 @@ describe("team panels are built only for those allowed (BR-22)", () => {
 
   it("shows a manager only the people they manage, with the whole sprint's total", async () => {
     teams.managesAnyTeam.mockResolvedValue(true);
-    teams.getManagedUserIds.mockResolvedValue(new Set(["u1", "managed"]));
+    visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(["t1"]), reports: new Set(["managed"]) });
     reports.sprintReplay.mockResolvedValue(replay);
     home.usersByIds.mockImplementation(((ids: string[]) =>
       Promise.resolve(ids.map((id) => ({ id, name: id, avatarUrl: null })))) as never);
@@ -547,6 +561,9 @@ describe("upcoming (BR-16)", () => {
     const from = home.upcomingDue.mock.calls[0]![2] as Date;
     expect(from.toISOString().slice(11)).toBe("00:00:00.000Z");
     expect(items[1]!.context).toBe("ENG-1");
+    // Due dates name their issue for "Add to My Day"; sprint dates don't (ADR-0093).
+    expect(items[1]!.issueId).toBe("i1");
+    expect(items[0]!.issueId).toBeUndefined();
   });
 
   it("is capped at six", async () => {

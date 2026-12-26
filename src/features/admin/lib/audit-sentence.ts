@@ -77,6 +77,25 @@ function list(words: string[]): string {
   return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
+/** What a management read opened (ADR-0096 §4), by the row's `surface`. */
+const MANAGEMENT_SURFACE: Record<string, string> = {
+  WORKLOAD: "workload",
+  TIMESHEET: "timesheet",
+  TIME_REPORT: "time report",
+  ISSUES: "issues",
+};
+
+/** "2026-12-21" → "21 Dec 2026"; anything else as stored. */
+function isoDay(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 const t = (text: string): AuditSummaryPart => ({ text });
 const code = (text: string): AuditSummaryPart => ({ text, mono: true });
 
@@ -123,6 +142,8 @@ export function entityNameOf(row: AuditRowInput, names: AuditNameMaps): string |
       return names.organization;
     case "Sprint":
       return names.sprints.get(row.entityId) ?? own;
+    case "ProjectRequest":
+      return own;
     default:
       return null;
   }
@@ -220,6 +241,22 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
       return summary(keyParts(`uploaded ${str(after.fileName) ?? "a file"} to`, issueOfRow()));
     case "ATTACHMENT_DELETED":
       return summary(keyParts(`deleted ${str(after.fileName) ?? "a file"} from`, issueOfRow()));
+    case "CHECKLIST_ITEM_ADDED":
+      return summary(keyParts("added a checklist item to", issueOfRow()));
+    case "CHECKLIST_ITEM_UPDATED":
+      return summary(keyParts("edited a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_CHECKED":
+      return summary(keyParts("checked a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_UNCHECKED":
+      return summary(keyParts("unchecked a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_DELETED":
+      return summary(keyParts("deleted a checklist item from", issueOfRow()));
+    case "CHECKLIST_ITEM_RESTORED":
+      return summary(keyParts("restored a checklist item on", issueOfRow()));
+    case "CHECKLIST_ITEM_CONVERTED": {
+      const key = str(after.subtaskKey);
+      return summary(keyParts("turned a checklist item on", issueOfRow(), key ? `into subtask ${key}` : "into a subtask"));
+    }
     case "WORKLOG_CREATED": {
       const h = hours(num(after.minutes));
       return summary(keyParts(h ? `logged ${h} on` : "logged time on", issueOfRow()));
@@ -243,11 +280,28 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
     }
     case "USER_STATUS_CHANGED":
       return summary([t(`${after.isActive === true ? "reactivated" : "deactivated"} ${named("a removed user")}`)]);
-    // ADR-0083: today the only grantable capability is time reports.
+    // ADR-0083, ADR-0090: the grantable capabilities, in words.
     case "CAPABILITY_GRANTED":
-      return summary([t(`gave ${named("a removed user")} access to time reports`)]);
+      return summary([
+        t(
+          after.capability === "CREATE_PROJECTS"
+            ? `let ${named("a removed user")} create projects`
+            : `gave ${named("a removed user")} access to time reports`,
+        ),
+      ]);
     case "CAPABILITY_REVOKED":
-      return summary([t(`removed ${named("a removed user")}'s access to time reports`)]);
+      return summary([
+        t(
+          after.capability === "CREATE_PROJECTS"
+            ? `stopped ${named("a removed user")} creating projects`
+            : `removed ${named("a removed user")}'s access to time reports`,
+        ),
+      ]);
+    case "MANAGEMENT_VIEW": {
+      const what = MANAGEMENT_SURFACE[str(after.surface) ?? ""] ?? "work";
+      const week = str(after.periodStart);
+      return summary([t(`viewed ${named("a removed user")}'s ${what}${week ? ` for the week of ${isoDay(week)}` : ""}`)]);
+    }
     case "SIGNIN_RATE_LIMITED":
       return summary([t(`slowed down repeated sign-ins for ${row.entityId}`)]);
     case "SIGNIN_REJECTED_DOMAIN":
@@ -284,6 +338,23 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
     }
     case "ROLE_CHANGED":
       return summary([t(`changed ${entity ?? "a member"}'s project role`)], word(before.role), word(after.role), "blue");
+    // ADR-0090: the request's own name and key travel in the row.
+    case "PROJECT_REQUESTED":
+      return summary([t(`asked for the project ${named("a project")}`)]);
+    case "PROJECT_REQUEST_APPROVED": {
+      const key = str(after.key);
+      const requester = user(after.requesterId);
+      return summary([
+        t(`approved ${requester ? `${requester}'s` : "a"} request and created ${named("a project")}`),
+        ...(key ? [code(key)] : []),
+      ]);
+    }
+    case "PROJECT_REQUEST_DECLINED": {
+      const requester = user(after.requesterId);
+      return summary([t(`declined ${requester ? `${requester}'s` : "a"} request for ${named("a project")}`)]);
+    }
+    case "PROJECT_REQUEST_CANCELLED":
+      return summary([t(`cancelled their request for ${named("a project")}`)]);
     case "LABEL_CREATED":
     case "COMPONENT_CREATED":
     case "CUSTOM_FIELD_CREATED":
@@ -313,7 +384,9 @@ export function auditSummary(row: AuditRowInput, names: AuditNameMaps): AuditSum
       const words = changed.map((k) =>
         k === "workingMinutesPerDay" || k === "workingHoursPerDay" || k === "workingDaysPerWeek"
           ? "working week"
-          : k,
+          : k === "projectCreationPolicy"
+            ? "who can create projects"
+            : k,
       );
       const unique = [...new Set(words)];
       return summary([t(unique.length ? `changed the organization's ${list(unique)}` : "saved the organization settings")]);

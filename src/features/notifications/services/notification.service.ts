@@ -1,6 +1,7 @@
 import { NotificationRepository } from "@/features/notifications/repositories/notification.repository";
 import { logSwallowed } from "@/shared/lib/swallowed";
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
+import { commentPermalink } from "@/features/comments/lib/permalink";
 import type { Actor } from "@/shared/types/actor";
 import type {
   NotificationDto,
@@ -43,6 +44,14 @@ export function detailOf(type: NotificationTypeDto, message: string): string | n
   return DETAIL_PATTERN[type]?.exec(message)?.[1] ?? null;
 }
 
+// BR-8: reviewers go to the list; the requester to their project once it
+// exists, else to their own requests.
+function projectRequestLink(type: NotificationTypeDto, projectId: string | null): string {
+  if (type === "PROJECT_REQUESTED") return "/projects/requests?view=review";
+  if (type === "PROJECT_REQUEST_APPROVED" && projectId) return `/projects/${projectId}`;
+  return "/projects/requests?view=mine";
+}
+
 // Stitch 04's "Last 14 days" (ADR-0076, BR-7).
 const INBOX_WINDOW_DAYS = 14;
 
@@ -69,6 +78,10 @@ async function notify(
     entityType: NotificationEntityTypeDto;
     entityId: string;
     message: string;
+    // The comment that caused it, so the row opens the comment (ADR-0086).
+    commentId?: string;
+    /** A project the row is about when there is no issue (ADR-0090). */
+    projectId?: string;
   },
 ): Promise<void> {
   try {
@@ -85,7 +98,7 @@ async function notify(
     const issueId = input.entityType === "ISSUE" ? input.entityId : null;
     const projectId = issueId
       ? ((await IssueRepository.findProjectIdsByIds([issueId]))[0]?.projectId ?? null)
-      : null;
+      : (input.projectId ?? null);
     await NotificationRepository.createMany(
       recipients.map((userId) => ({
         userId,
@@ -96,6 +109,7 @@ async function notify(
         createdBy: actor.userId,
         issueId: projectId ? issueId : null,
         projectId,
+        commentId: input.commentId ?? null,
       })),
     );
   } catch (error) {
@@ -154,6 +168,7 @@ export const NotificationService = {
       entityType: "ISSUE",
       entityId: input.issueId,
       message: `You were mentioned on ${input.issueKey}: ${input.preview}`,
+      commentId: input.commentId,
     });
 
     // Everyone else with a stake in the thread. Filtered before `notify` so the
@@ -167,6 +182,7 @@ export const NotificationService = {
       entityType: "ISSUE",
       entityId: input.issueId,
       message: `New comment on ${input.issueKey}: ${input.preview}`,
+      commentId: input.commentId,
     });
   },
 
@@ -255,6 +271,23 @@ export const NotificationService = {
     });
   },
 
+  /**
+   * The owner recalled a week (37 BR-25a, ADR-0086): its pending slots were
+   * skipped, so those approvers hear why it left their inbox.
+   */
+  timesheetRecalled(
+    actor: Actor,
+    input: { timesheetId: string; approverIds: string[]; ownerName: string; periodLabel: string },
+  ) {
+    return notify(actor, {
+      recipientIds: input.approverIds,
+      type: "TIMESHEET_RECALLED",
+      entityType: "TIMESHEET",
+      entityId: input.timesheetId,
+      message: `${input.ownerName} recalled their timesheet for ${input.periodLabel}`,
+    });
+  },
+
   timesheetReturned(
     actor: Actor,
     input: { timesheetId: string; ownerId: string; approverName: string; periodLabel: string; lineCount: number },
@@ -308,6 +341,56 @@ export const NotificationService = {
     });
   },
 
+  // --- Project requests (ADR-0090, BR-8) ---
+
+  projectRequested(
+    actor: Actor,
+    input: { requestId: string; reviewerIds: string[]; requesterName: string; projectName: string },
+  ) {
+    return notify(actor, {
+      recipientIds: input.reviewerIds,
+      type: "PROJECT_REQUESTED",
+      entityType: "PROJECT_REQUEST",
+      entityId: input.requestId,
+      message: `${input.requesterName} asked for a project: ${truncate(input.projectName)}`,
+    });
+  },
+
+  projectRequestApproved(
+    actor: Actor,
+    input: {
+      requestId: string;
+      requesterId: string;
+      reviewerName: string;
+      projectId: string;
+      projectKey: string;
+      projectName: string;
+    },
+  ) {
+    return notify(actor, {
+      recipientIds: [input.requesterId],
+      type: "PROJECT_REQUEST_APPROVED",
+      entityType: "PROJECT_REQUEST",
+      entityId: input.requestId,
+      projectId: input.projectId,
+      message: `${input.reviewerName} approved your project request: ${truncate(input.projectName)} (${input.projectKey}). You're its lead.`,
+    });
+  },
+
+  projectRequestDeclined(
+    actor: Actor,
+    input: { requestId: string; requesterId: string; reviewerName: string; projectName: string; reason: string | null },
+  ) {
+    const why = input.reason ? `: ${truncate(input.reason, 80)}` : "";
+    return notify(actor, {
+      recipientIds: [input.requesterId],
+      type: "PROJECT_REQUEST_DECLINED",
+      entityType: "PROJECT_REQUEST",
+      entityId: input.requestId,
+      message: `${input.reviewerName} declined your project request: ${truncate(input.projectName)}${why}`,
+    });
+  },
+
   // --- Reads (the bell + notifications page) ---
 
   async list(
@@ -336,6 +419,8 @@ export const NotificationService = {
     const items = page.map((r): NotificationDto => {
       // A deleted issue keeps its row but loses its link (BR-6).
       const issue = r.issue && !r.issue.deletedAt ? r.issue : null;
+      // A deleted comment, or a row older than ADR-0086, opens the issue.
+      const comment = r.comment && !r.comment.deletedAt ? r.comment : null;
       return {
         id: r.id,
         type: r.type,
@@ -347,9 +432,13 @@ export const NotificationService = {
         link:
           r.entityType === "TIMESHEET"
             ? `/timesheets?timesheet=${r.entityId}`
-            : issue
-              ? `/projects/${issue.projectId}/issues/${issue.id}`
-              : null,
+            : r.entityType === "PROJECT_REQUEST"
+              ? projectRequestLink(r.type, r.project?.id ?? null)
+              : issue
+                ? comment
+                  ? commentPermalink(issue.projectId, issue.id, comment)
+                  : `/projects/${issue.projectId}/issues/${issue.id}`
+                : null,
         actor: r.createdBy ? (actorById.get(r.createdBy) ?? null) : null,
         issue: issue ? { id: issue.id, key: issue.key, title: issue.title } : null,
         project: r.project,

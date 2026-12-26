@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { TeamService } from "@/features/teams/services/team.service";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 
@@ -89,8 +90,8 @@ describe("manager visibility (ADR-0032)", () => {
     await TeamService.addMember(s.adminActor, parent.id, s.u1.id);
     await TeamService.addMember(s.adminActor, child.id, s.u2.id);
 
-    const ids = await TeamService.getManagedUserIds(s.mgrActor);
-    expect([...ids].sort()).toEqual([s.mgr.id, s.u1.id, s.u2.id].sort());
+    const ids = await PeopleVisibility.reports(s.mgrActor);
+    expect([...ids].sort()).toEqual([s.u1.id, s.u2.id].sort());
 
     const myTeam = await TeamService.getMyTeam(s.mgrActor);
     expect(myTeam.manages).toBe(true);
@@ -117,10 +118,10 @@ describe("manager visibility (ADR-0032)", () => {
     expect(await TeamService.getMyTeam(s.mgrActor)).toEqual({ manages: true, reports: [] });
   });
 
-  it("a non-manager sees only themselves", async () => {
+  it("a non-manager has no reports", async () => {
     const s = await seed("wd");
-    const ids = await TeamService.getManagedUserIds(s.mgrActor);
-    expect([...ids]).toEqual([s.mgr.id]);
+    const ids = await PeopleVisibility.reports(s.mgrActor);
+    expect([...ids]).toEqual([]);
   });
 });
 

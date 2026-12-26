@@ -11,6 +11,8 @@ import {
 } from "@/features/saved-views/repositories/saved-view.repository";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
+import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import type {
   CreateSavedViewInput,
   UpdateSavedViewInput,
@@ -39,20 +41,65 @@ type ViewRow = Awaited<ReturnType<typeof SavedViewRepository.findById>>;
  * their own slice, and a view naming a project you are not in simply omits it
  * rather than leaking it or erroring.
  *
+ * One addition (BR-2a, ADR-0096 §3): a list filtered to a person the viewer
+ * manages — or to a team they manage — also reads every active project that
+ * person or team works in, so My team's and Workload's links count what
+ * Workload counts. The assignee or team term still narrows the rows to that
+ * work; nothing else in those projects comes into the list.
+ *
  * Returning `[]` is a real answer — "you can see nothing" — and every caller
  * must treat it as an empty result, not as "no filter, show everything".
  */
-async function resolveProjectScope(actor: Actor, filter: IssueFilter): Promise<string[]> {
-  const rows =
-    actor.orgRole === "ADMIN"
-      ? (await SavedViewRepository.allProjectIds(actor.organizationId)).map((p) => p.id)
-      : (await SavedViewRepository.memberProjectIds(actor.organizationId, actor.userId)).map(
-          (m) => m.projectId,
-        );
+async function viewerProjectIds(actor: Actor): Promise<string[]> {
+  return actor.orgRole === "ADMIN"
+    ? (await SavedViewRepository.allProjectIds(actor.organizationId)).map((p) => p.id)
+    : (await SavedViewRepository.memberProjectIds(actor.organizationId, actor.userId)).map(
+        (m) => m.projectId,
+      );
+}
 
-  if (!filter.projectIds?.length) return rows;
+/**
+ * BR-2a: the projects a manager's person or team filter adds, and the person
+ * whose work that opens (for the audit trail; null for a team). Nothing for an
+ * admin, whose scope is already every project, or for any other filter.
+ */
+async function managerReach(
+  actor: Actor,
+  filter: IssueFilter,
+): Promise<{ projectIds: string[]; subjectUserId: string | null }> {
+  const none = { projectIds: [], subjectUserId: null };
+  if (actor.orgRole === "ADMIN") return none;
+  if (filter.assigneeId) {
+    if (filter.assigneeId === actor.userId) return none;
+    if (!(await PeopleVisibility.canViewUserWork(actor, filter.assigneeId, OrgWide.WORK))) return none;
+    const rows = await SavedViewRepository.projectIdsWorkedIn(actor.organizationId, { userId: filter.assigneeId });
+    return { projectIds: rows.map((r) => r.id), subjectUserId: filter.assigneeId };
+  }
+  if (filter.teamId) {
+    const scope = await PeopleVisibility.scope(actor, OrgWide.WORK);
+    if (!scope.orgWide && !scope.teamIds.has(filter.teamId)) return none;
+    const rows = await SavedViewRepository.projectIdsWorkedIn(actor.organizationId, { teamId: filter.teamId });
+    return { projectIds: rows.map((r) => r.id), subjectUserId: null };
+  }
+  return none;
+}
+
+function narrow(all: string[], filter: IssueFilter): string[] {
+  if (!filter.projectIds?.length) return all;
   const requested = new Set(filter.projectIds);
-  return rows.filter((id) => requested.has(id));
+  return all.filter((id) => requested.has(id));
+}
+
+function union(own: string[], extra: string[]): string[] {
+  return extra.length ? [...new Set([...own, ...extra])] : own;
+}
+
+async function resolveProjectScope(
+  actor: Actor,
+  filter: IssueFilter,
+): Promise<{ projectIds: string[]; subjectUserId: string | null }> {
+  const [own, reach] = await Promise.all([viewerProjectIds(actor), managerReach(actor, filter)]);
+  return { projectIds: narrow(union(own, reach.projectIds), filter), subjectUserId: reach.subjectUserId };
 }
 
 function toViewDto(row: NonNullable<ViewRow>, actor: Actor): SavedViewDto {
@@ -135,7 +182,9 @@ export const SavedViewService = {
   ): Promise<IssueQueryResultDto> {
     // "Overdue" and "this week" on the organization's clock (ADR-0095).
     const filter = await withOrgToday(actor.organizationId, applied);
-    const projectIds = await resolveProjectScope(actor, filter);
+    const { projectIds, subjectUserId } = await resolveProjectScope(actor, filter);
+    // A manager opening a report's work is a management read (ADR-0096 §4).
+    if (subjectUserId) await ManagementViewAudit.record(actor, subjectUserId, "ISSUES");
     const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
 
     // No accessible projects is a legitimate empty result, and skipping the
@@ -194,13 +243,15 @@ export const SavedViewService = {
     filters: IssueFilter[],
   ): Promise<{ count: number; capped: boolean }[]> {
     if (filters.length === 0) return [];
-    const all = await resolveProjectScope(actor, {});
+    const own = await viewerProjectIds(actor);
     const clock = await orgClock(actor.organizationId);
     return Promise.all(
       filters.map(async (stored) => {
-        const filter: IssueFilter = { ...stored, today: clock.todayIso };
-        const requested = filter.projectIds?.length ? new Set(filter.projectIds) : null;
-        const projectIds = requested ? all.filter((id) => requested.has(id)) : all;
+        const filter: IssueFilter = { ...stored, today: clock.todayIso, timeZone: clock.timeZone };
+        // Same scope as the list, manager reach included (BR-2a), so a view's
+        // count matches the rows it opens.
+        const reach = await managerReach(actor, filter);
+        const projectIds = narrow(union(own, reach.projectIds), filter);
         if (projectIds.length === 0) return { count: 0, capped: false };
         const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
         const counted = await SavedViewRepository.countIssues(
@@ -222,7 +273,7 @@ export const SavedViewService = {
    * palette's people scope (12_search BR-9), so the two can't disagree.
    */
   projectScope(actor: Actor): Promise<string[]> {
-    return resolveProjectScope(actor, {});
+    return viewerProjectIds(actor);
   },
 
   /** People the Assignee picker offers (BR-18). */
@@ -240,7 +291,7 @@ export const SavedViewService = {
     };
     const empty: FilterNamesDto = { sprints: {}, teams: {}, issues: {}, labels: {}, components: {} };
     if (Object.values(ids).every((list) => list.length === 0)) return empty;
-    const projectIds = await resolveProjectScope(actor, {});
+    const projectIds = await viewerProjectIds(actor);
     const rows = await SavedViewRepository.filterNames(actor.organizationId, projectIds, ids);
     const byId = (list: { id: string; name: string }[]) =>
       Object.fromEntries(list.map((r) => [r.id, r.name]));
@@ -257,9 +308,11 @@ export const SavedViewService = {
     if (actor.orgRole === "ADMIN") {
       return SavedViewRepository.assigneeOptions(actor.organizationId, "ALL");
     }
-    const projectIds = await resolveProjectScope(actor, {});
-    if (projectIds.length === 0) return [];
-    return SavedViewRepository.assigneeOptions(actor.organizationId, projectIds);
+    // The people they manage too (BR-18, BR-2a): a report on none of the
+    // viewer's projects is still someone whose work the viewer may list.
+    const [projectIds, reports] = await Promise.all([viewerProjectIds(actor), PeopleVisibility.reports(actor)]);
+    if (projectIds.length === 0 && reports.size === 0) return [];
+    return SavedViewRepository.assigneeOptions(actor.organizationId, projectIds, [...reports]);
   },
 
   async queryByView(

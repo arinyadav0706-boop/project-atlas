@@ -29,6 +29,7 @@ import { NotFoundError } from "@/shared/lib/errors";
 
 // The service adds the organization's today to every filter it reads with (ADR-0095).
 const TODAY = expect.any(String);
+const ZONE = expect.any(String);
 
 const repo = vi.mocked(BacklogRepository);
 const projects = vi.mocked(ProjectService);
@@ -115,7 +116,7 @@ describe("getBacklog", () => {
     await BacklogService.getBacklog(actor, "proj-1", {}, { take: 5000 });
     expect(repo.listUnscheduled).toHaveBeenCalledWith(
       "proj-1",
-      { today: TODAY },
+      { today: TODAY, timeZone: ZONE },
       { cursor: undefined, take: 100 },
     );
   });
@@ -163,7 +164,7 @@ describe("group by epic (BR-11, ADR-0065)", () => {
     expect(groups.map((g) => g.items !== null)).toEqual([true, false, true, true, false, false]);
     expect(dto.total).toBe(412 + 268 + 97 + 3 + 1363);
     expect(dto.items).toEqual([]);
-    expect(repo.listUnscheduled).toHaveBeenCalledWith("proj-1", { epicId: "e1", today: TODAY }, { take: 25 });
+    expect(repo.listUnscheduled).toHaveBeenCalledWith("proj-1", { epicId: "e1", today: TODAY, timeZone: ZONE }, { take: 25 });
   });
 
   it("hides a done epic with no backlog issues, and empty groups under a filter", async () => {
@@ -176,7 +177,7 @@ describe("group by epic (BR-11, ADR-0065)", () => {
     expect(filtered.groups!.map((g) => g.title)).toEqual(["No epic"]);
     expect(repo.listUnscheduled).toHaveBeenLastCalledWith(
       "proj-1",
-      { priority: "HIGH", epicId: undefined, noEpic: true, today: TODAY },
+      { priority: "HIGH", epicId: undefined, noEpic: true, today: TODAY, timeZone: ZONE },
       { take: 50 },
     );
   });

@@ -124,6 +124,10 @@ and timesheets.
 | Timesheets | `timesheet.service.ts`, `timesheet-team.service.ts`, `time-report.service.ts`, `timesheet-admin.service.ts` | zone of the latest policy, even a scheduled one | `zoneInForce` |
 | Recurring | `recurrence/services/recurrence.service.ts` | "due in N days" from the UTC date | from the fire date in the recurrence's zone |
 | Recurring | `recurrence/components/recurrence-builder.tsx`, `recurrence-manager.tsx`, `issues/components/detail/repeat-issue-dialog.tsx` | new schedule in the browser's zone | in the org's zone |
+| Issue filter (merge) | `issue-filter.repository.ts → completedWhere`, `IssueFilter.timeZone` | `completedFrom/To` as UTC days | instants from `zonedDayStart`/`zonedDayEnd` in the org's zone; `timeZone` is server-set like `today` |
+| Issues (merge) | `issue.service.ts → listGroupedBy`, `components/issue-filter-row.tsx`, `issues-view.tsx`, `lib/row-edit.ts` | no `today`; "Starts today" and the inline-edit overdue flag on the browser's day | `orgClock`; `zonedToday(useOrgTimeZone())` (FILT-13) |
+| My Day (merge) | `my-day/services/my-day.service.ts`, `repositories/day-plan.repository.ts` | its own policy read and helpers | the one helper here (HOME-23); `orgTimeZone` |
+| Delivery (merge) | `reports/lib/delivery.ts`, `services/delivery.service.ts`, `report.registry.ts` (cycle time) | Monday–Sunday UTC weeks; last N UTC days | the org's weeks and days (RP-25) |
 
 ## Alternatives Considered
 

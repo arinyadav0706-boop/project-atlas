@@ -1,6 +1,5 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
-import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 import type { IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
@@ -9,12 +8,14 @@ import type { IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue
 
 export const ReportRepository = {
   // Velocity (BR-1): completed story points + issue count per COMPLETED sprint,
-  // most recent `limit`, returned oldest→newest for the chart.
+  // most recent `limit`, returned oldest→newest for the chart. "Most recent"
+  // is when it was actually completed (ADR-0091), not its planned end; sprints
+  // completed before that was recorded follow, by planned end.
   async completedSprintVelocity(projectId: string, limit = 8) {
     const sprints = await prisma.sprint.findMany({
       where: { projectId, status: "COMPLETED", deletedAt: null },
-      select: { id: true, name: true, endDate: true },
-      orderBy: [{ endDate: "desc" }, { createdAt: "desc" }],
+      select: { id: true, name: true, endDate: true, completedAt: true, scopeSnapshotAt: true, scopeSnapshotLate: true },
+      orderBy: [{ completedAt: { sort: "desc", nulls: "last" } }, { endDate: "desc" }, { createdAt: "desc" }],
       take: limit,
     });
     if (sprints.length === 0) return [];
@@ -32,6 +33,9 @@ export const ReportRepository = {
       .map((s) => ({
         id: s.id,
         name: s.name,
+        completedAt: s.completedAt,
+        scopeSnapshotAt: s.scopeSnapshotAt,
+        scopeSnapshotLate: s.scopeSnapshotLate,
         points: bySprint.get(s.id)?._sum.storyPoints ?? 0,
         issues: bySprint.get(s.id)?._count._all ?? 0,
       }));
@@ -58,10 +62,11 @@ export const ReportRepository = {
         startDate: { not: null },
         endDate: { not: null },
       },
-      select: { id: true, name: true, status: true, startDate: true, endDate: true },
+      select: { id: true, name: true, status: true, startDate: true, endDate: true, completedAt: true },
       // Active first, then most recently finished — the sprint a lead is most
-      // likely to want is the one currently running.
-      orderBy: [{ status: "asc" }, { endDate: "desc" }],
+      // likely to want is the one currently running. Finished = completedAt
+      // where recorded (ADR-0091).
+      orderBy: [{ status: "asc" }, { completedAt: { sort: "desc", nulls: "last" } }, { endDate: "desc" }],
       take: limit,
     });
   },
@@ -209,55 +214,5 @@ export const ReportRepository = {
       select: { entityId: true, beforeData: true, afterData: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     });
-  },
-
-  // Cycle time (BR-3): the ISSUE_STATUS_CHANGED transitions for issues that
-  // reached DONE within the window. Audit logs aren't project-scoped, so we
-  // first resolve the project's issue ids, then read their transition history
-  // (the IN_PROGRESS entry may pre-date the window, so full history is needed).
-  async cycleTimeTransitions(projectId: string, since: Date) {
-    const issues = await prisma.issue.findMany({
-      where: { projectId, deletedAt: null },
-      select: { id: true },
-    });
-    const issueIds = issues.map((i) => i.id);
-    if (issueIds.length === 0) return [];
-
-    const doneRecent = await prisma.auditLog.findMany({
-      where: {
-        entityType: "Issue",
-        action: "ISSUE_STATUS_CHANGED",
-        entityId: { in: issueIds },
-        createdAt: { gte: since },
-        // Both row shapes. The second arm also matches a status merely NAMED
-        // "DONE", so statusCategoryOf has the last word below.
-        OR: [
-          { afterData: { path: ["category"], equals: "DONE" } },
-          { afterData: { path: ["status"], equals: "DONE" } },
-        ],
-      },
-      select: { entityId: true, afterData: true },
-    });
-    const doneIds = [
-      ...new Set(
-        doneRecent.filter((d) => statusCategoryOf(d.afterData) === "DONE").map((d) => d.entityId),
-      ),
-    ];
-    if (doneIds.length === 0) return [];
-
-    const logs = await prisma.auditLog.findMany({
-      where: {
-        entityType: "Issue",
-        action: "ISSUE_STATUS_CHANGED",
-        entityId: { in: doneIds },
-      },
-      select: { entityId: true, afterData: true, createdAt: true },
-      orderBy: { createdAt: "asc" },
-    });
-    return logs.map((l) => ({
-      entityId: l.entityId,
-      status: statusCategoryOf(l.afterData),
-      createdAt: l.createdAt,
-    }));
   },
 };

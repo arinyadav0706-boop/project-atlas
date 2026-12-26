@@ -48,6 +48,10 @@ export const issueFilterSchema = z.object({
   due: z.enum(DUE_WINDOWS).optional(),
   dueFrom: day.optional(),
   dueTo: day.optional(),
+  startFrom: day.optional(),
+  startTo: day.optional(),
+  completedFrom: day.optional(),
+  completedTo: day.optional(),
   type: issueType.optional(),
   // Subtask participation (ADR-0045 §6). Absent = include them.
   subtask: z.enum(["only", "exclude"]).optional(),
@@ -117,6 +121,10 @@ export function parseIssueFilter(q: URLSearchParams): IssueFilterInput {
       due: set("due"),
       dueFrom: set("dueFrom"),
       dueTo: set("dueTo"),
+      startFrom: set("startFrom"),
+      startTo: set("startTo"),
+      completedFrom: set("completedFrom"),
+      completedTo: set("completedTo"),
       parentId: set("parentId"),
       type: set("type"),
       // Like `hasEstimate`, only the literal values count — `subtask=yes` is a
@@ -171,7 +179,8 @@ export function parseIssueFilterLeniently(q: URLSearchParams): {
 /** Query keys the filter reads; `customFields` arrives as `cf`. */
 const FILTER_PARAMS = [
   "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "teamId", "epicId",
-  "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "due", "dueFrom", "dueTo", "parentId", "type",
+  "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "due", "dueFrom", "dueTo", "startFrom", "startTo",
+  "completedFrom", "completedTo", "parentId", "type",
   "subtask", "priority", "labelIds", "componentIds", "search", "cf",
 ] as const;
 

@@ -14,7 +14,8 @@
 // with timestamps such as a completion), come from here.
 //
 // Pure and isomorphic: the server reads the zone with `org-day.server.ts`,
-// the browser gets it from the app layout through `useOrgToday`.
+// the browser gets it from the app layout through `useOrgToday`. The one
+// helper for every feature (HOME-23: My Day's own copy was folded in here).
 
 import { MS_PER_DAY, startOfDay, startOfWeek } from "@/shared/lib/day";
 
@@ -45,10 +46,39 @@ export function isTimeZone(timeZone: string): boolean {
   }
 }
 
-// A stored zone the runtime doesn't know must not take a page down: the day
-// falls back to UTC, which is what an organization without a policy gets.
-function safeZone(timeZone: string | null | undefined): string {
+/**
+ * A stored zone the runtime doesn't know must not take a page down: the day
+ * falls back to UTC, which is what an organization without a policy gets.
+ */
+export function safeTimeZone(timeZone: string | null | undefined): string {
   return timeZone && isTimeZone(timeZone) ? timeZone : DEFAULT_ORG_TIME_ZONE;
+}
+const safeZone = safeTimeZone;
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar date in `YYYY-MM-DD` form ("2026-02-30" is not). */
+export function isIsoDay(value: string): value is IsoDay {
+  if (!ISO_DAY.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+/** `day` moved by whole calendar days. */
+export function shiftDay(day: IsoDay, days: number): IsoDay {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The DATE column's value for a day. */
+export function dayToDate(day: IsoDay): Date {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+/** A DATE column's value back to its day. */
+export function dateToDay(date: Date): IsoDay {
+  return date.toISOString().slice(0, 10);
 }
 
 /** The calendar date `now` falls on in `timeZone`. */
@@ -115,6 +145,11 @@ export function zonedDayStart(day: Date | IsoDay, timeZone: string | null | unde
 export function zonedDayEnd(day: Date | IsoDay, timeZone: string | null | undefined): Date {
   const d = typeof day === "string" ? Date.parse(`${day}T00:00:00.000Z`) : day.getTime();
   return zonedDayStart(new Date(d + MS_PER_DAY), timeZone);
+}
+
+/** `[start, end)` instants of `day` in `timeZone`; 23 or 25 hours on a DST day. */
+export function zonedDayBounds(day: IsoDay, timeZone: string | null | undefined): { start: Date; end: Date } {
+  return { start: zonedDayStart(day, timeZone), end: zonedDayEnd(day, timeZone) };
 }
 
 /**

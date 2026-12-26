@@ -65,6 +65,7 @@ import {
 
 // The service adds the organization's today to every filter it reads with (ADR-0095).
 const TODAY = expect.any(String);
+const ZONE = expect.any(String);
 
 const sprints = vi.mocked(SprintRepository);
 const issues = vi.mocked(IssueRepository);
@@ -379,7 +380,7 @@ describe("getPanel", () => {
     sprints.countIssues.mockResolvedValue(7);
     backlog.countUnscheduled.mockResolvedValue(40);
     const panel = await SprintService.getPanel(actor, "proj-1", { priority: "HIGH" }, 2);
-    expect(sprints.listIssuesPage).toHaveBeenCalledWith("proj-1", "plan-1", { priority: "HIGH", today: TODAY }, { take: 2 });
+    expect(sprints.listIssuesPage).toHaveBeenCalledWith("proj-1", "plan-1", { priority: "HIGH", today: TODAY, timeZone: ZONE }, { take: 2 });
     expect(panel.sprints[0]!.items.map((i) => i.id)).toEqual(["a", "b"]);
     expect(panel.sprints[0]!.nextCursor).toBe("b");
     expect(panel.sprints[0]!.total).toBe(7);
@@ -397,7 +398,7 @@ describe("listIssues (BR-13)", () => {
     sprints.countIssues.mockResolvedValue(1);
     const page = await SprintService.listIssues(actor, "sprint-1", { openOnly: true }, { cursor: "c1", take: 500 });
     // Capped at 100, and a non-member of an org-visible project may read.
-    expect(sprints.listIssuesPage).toHaveBeenCalledWith("proj-1", "sprint-1", { openOnly: true, today: TODAY }, { cursor: "c1", take: 100 });
+    expect(sprints.listIssuesPage).toHaveBeenCalledWith("proj-1", "sprint-1", { openOnly: true, today: TODAY, timeZone: ZONE }, { cursor: "c1", take: 100 });
     expect(page).toMatchObject({ nextCursor: null, total: 1 });
   });
 

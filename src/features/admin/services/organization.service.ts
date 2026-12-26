@@ -4,7 +4,7 @@ import { AdminCapability, requireCapability } from "@/features/admin/authz/capab
 import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { OrganizationRepository } from "@/features/admin/repositories/organization.repository";
-import type { OrgSettingsDto } from "@/features/admin/types/admin.types";
+import type { OrgSettingsDto, ProjectCreationPolicyDto } from "@/features/admin/types/admin.types";
 import type { UpdateOrganizationInput } from "@/features/admin/validation/admin.schemas";
 
 function toDto(org: {
@@ -13,6 +13,7 @@ function toDto(org: {
   domain: string;
   workingMinutesPerDay: number;
   workingDaysPerWeek: number;
+  projectCreationPolicy: ProjectCreationPolicyDto;
   createdAt: Date;
   updatedAt: Date;
 }): OrgSettingsDto {
@@ -24,12 +25,20 @@ function toDto(org: {
     // the admin never types "480".
     workingHoursPerDay: org.workingMinutesPerDay / 60,
     workingDaysPerWeek: org.workingDaysPerWeek,
+    projectCreationPolicy: org.projectCreationPolicy,
     createdAt: org.createdAt.toISOString(),
     updatedAt: org.updatedAt.toISOString(),
   };
 }
 
 export const OrganizationService = {
+  // Cross-feature seam (ADR-0090): Projects asks who may create, for its own
+  // check. No capability gate — every member's create path reads it. An org
+  // that can't be found reads as the default.
+  async projectCreationPolicy(organizationId: string): Promise<ProjectCreationPolicyDto> {
+    return (await OrganizationRepository.findProjectCreationPolicy(organizationId)) ?? "EVERYONE";
+  },
+
   async getSettings(actor: Actor): Promise<OrgSettingsDto> {
     requireCapability(actor, AdminCapability.MANAGE_ORGANIZATION);
     // The actor's own org (F-1) — an admin can never read another tenant's org.
@@ -53,6 +62,7 @@ export const OrganizationService = {
       domain,
       workingMinutesPerDay,
       workingDaysPerWeek: input.workingDaysPerWeek,
+      projectCreationPolicy: input.projectCreationPolicy,
       updatedBy: actor.userId,
     });
 
@@ -69,12 +79,14 @@ export const OrganizationService = {
         domain: before.domain,
         workingMinutesPerDay: before.workingMinutesPerDay,
         workingDaysPerWeek: before.workingDaysPerWeek,
+        projectCreationPolicy: before.projectCreationPolicy,
       },
       afterData: {
         name: updated.name,
         domain: updated.domain,
         workingMinutesPerDay: updated.workingMinutesPerDay,
         workingDaysPerWeek: updated.workingDaysPerWeek,
+        projectCreationPolicy: updated.projectCreationPolicy,
       },
     });
 

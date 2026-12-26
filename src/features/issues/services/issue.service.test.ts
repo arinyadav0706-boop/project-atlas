@@ -110,6 +110,7 @@ import {
 
 // The service adds the organization's today to every filter it reads with (ADR-0095).
 const TODAY = expect.any(String);
+const ZONE = expect.any(String);
 
 const repo = vi.mocked(IssueRepository);
 const workflow = vi.mocked(WorkflowService);
@@ -228,10 +229,10 @@ describe("list (pagination + counts)", () => {
       take: 25,
     });
 
-    expect(repo.countByStatus).toHaveBeenCalledWith("proj-1", { priority: "HIGH", today: TODAY }, []);
+    expect(repo.countByStatus).toHaveBeenCalledWith("proj-1", { priority: "HIGH", today: TODAY, timeZone: ZONE }, []);
     expect(repo.listByProject).toHaveBeenCalledWith(
       "proj-1",
-      { status: "TODO", openOnly: true, priority: "HIGH", statusId: "st-todo", today: TODAY },
+      { status: "TODO", openOnly: true, priority: "HIGH", statusId: "st-todo", today: TODAY, timeZone: ZONE },
       { cursor: undefined, take: 25 },
       "PRIORITY_DESC",
       [],
@@ -612,6 +613,8 @@ describe("transition", () => {
       "issue-1",
       0,
       { id: "st-ip", category: "IN_PROGRESS" },
+      // The category read, which decides resolvedAt (04_issues BR-17).
+      "TODO",
       "user-1",
     );
     // The audit line names the STATUS, because "IN_REVIEW -> IN_REVIEW" tells a
@@ -736,7 +739,7 @@ describe("reorder (Board/Backlog, ADR-0009)", () => {
 
     const [, , data] = repo.reorderWithVersion.mock.calls[0]!;
     // Both halves together (30_workflow BR-2).
-    expect(data.status).toEqual({ id: "st-ip", category: "IN_PROGRESS" });
+    expect(data.status).toEqual({ id: "st-ip", category: "IN_PROGRESS", from: "TODO" });
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "ISSUE_STATUS_CHANGED",

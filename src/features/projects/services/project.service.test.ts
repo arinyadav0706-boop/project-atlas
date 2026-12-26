@@ -22,6 +22,11 @@ vi.mock("@/features/projects/repositories/project.repository", () => ({
     removeMember: vi.fn(),
     countLeads: vi.fn(),
   },
+  RequestAlreadyDecided: class RequestAlreadyDecided extends Error {},
+}));
+
+vi.mock("@/features/admin/services/organization.service", () => ({
+  OrganizationService: { projectCreationPolicy: vi.fn() },
 }));
 
 vi.mock("@/features/admin/services/audit-log.service", () => ({
@@ -30,11 +35,13 @@ vi.mock("@/features/admin/services/audit-log.service", () => ({
 
 import { ProjectRepository } from "@/features/projects/repositories/project.repository";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
+import { OrganizationService } from "@/features/admin/services/organization.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { ConflictError, ForbiddenError, ValidationError } from "@/shared/lib/errors";
 
 const repo = vi.mocked(ProjectRepository);
 const audit = vi.mocked(AuditLogService);
+const org = vi.mocked(OrganizationService);
 
 const actor: Actor = { userId: "user-1", orgRole: "MEMBER", organizationId: "org-1" };
 const orgAdminActor: Actor = { userId: "admin-1", orgRole: "ADMIN", organizationId: "org-1" };
@@ -72,6 +79,7 @@ const leadMembership = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  org.projectCreationPolicy.mockResolvedValue("EVERYONE");
 });
 
 describe("ProjectService.create", () => {
@@ -96,6 +104,39 @@ describe("ProjectService.create", () => {
     await expect(
       ProjectService.create(actor, { key: "ENG", name: "Another" }),
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("refuses a member without CREATE_PROJECTS when creation is restricted (BR-14)", async () => {
+    org.projectCreationPolicy.mockResolvedValue("RESTRICTED");
+
+    await expect(ProjectService.create(actor, { key: "ENG", name: "Eng" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(org.projectCreationPolicy).toHaveBeenCalledWith("org-1");
+    expect(repo.createWithLead).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin and a granted member create when restricted (BR-14)", async () => {
+    org.projectCreationPolicy.mockResolvedValue("RESTRICTED");
+    repo.findByKey.mockResolvedValue(null);
+    repo.createWithLead.mockResolvedValue(baseProject);
+
+    await ProjectService.create(orgAdminActor, { key: "ENG", name: "Eng" });
+    await ProjectService.create({ ...actor, grants: ["CREATE_PROJECTS"] }, { key: "ENG", name: "Eng" });
+    expect(repo.createWithLead).toHaveBeenCalledTimes(2);
+  });
+
+  it("an approved request makes the requester LEAD, in the same transaction (BR-19)", async () => {
+    repo.findByKey.mockResolvedValue(null);
+    repo.createWithLead.mockResolvedValue(baseProject);
+
+    await ProjectService.createForRequest(orgAdminActor, { key: "ENG", name: "Eng" }, {
+      requestId: "req-1",
+      requesterId: "user-9",
+    });
+    expect(repo.createWithLead).toHaveBeenCalledWith(
+      expect.objectContaining({ creatorId: "admin-1", leadId: "user-9", requestId: "req-1" }),
+    );
   });
 });
 

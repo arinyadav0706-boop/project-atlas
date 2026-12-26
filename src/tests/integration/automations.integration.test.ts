@@ -305,6 +305,8 @@ describe("actions go through the service layer (BR-7)", () => {
     expect(after.statusId).toBe(done.id);
     // 30_workflow BR-2 — the denormalised category came with it.
     expect(after.status).toBe("DONE");
+    // …and the resolution date (04_issues BR-17).
+    expect(after.resolvedAt).toBeInstanceOf(Date);
   });
 
   it("SET_STATUS obeys the project's transition rules (AC-7)", async () => {
