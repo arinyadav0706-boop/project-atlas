@@ -87,6 +87,12 @@ test("'View all' on My work lands on this person's open issues", async ({ page }
 
 test("a My work tab switches at once, keeps the other choices, and has its own View all", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
+  // The seed gives the lead nothing reported, and an empty tab has no View
+  // all; report one here rather than lean on specs that ran earlier.
+  const made = await page.request.post("/api/projects/seed-demo-project/issues", {
+    data: { type: "TASK", title: `Reported by the lead ${Date.now().toString(36)}` },
+  });
+  expect(made.status(), await made.text()).toBe(201);
   await page.goto("/home?activity=comments&period=30d");
 
   const myWork = panel(page, "My work");

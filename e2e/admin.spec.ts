@@ -141,7 +141,7 @@ test("Teams: the edit panel opens with the team, and delete says what happens", 
     await expect(panel.getByLabel("Name")).toHaveValue(name);
     await expect(panel.getByText(`${name} and the teams under it can't be picked.`)).toBeVisible();
     await expect(panel.getByRole("option", { name })).toHaveCount(0);
-    await expect(panel.getByText("No members yet. Search above to add someone.")).toBeVisible();
+    await expect(panel.getByText("No members yet. Use Add member to add someone.")).toBeVisible();
 
     await panel.getByRole("button", { name: "Delete team" }).click();
     const confirm = page.getByRole("dialog", { name: `Delete ${name}?` });
@@ -178,7 +178,7 @@ test("Teams: ?team= opens that team, and a parent's name opens the parent (S-16)
 
     // The member count opens the team, where its members are listed.
     await row.getByRole("button", { name: `0 members of E2E Child ${tag}` }).click();
-    await expect(panel.getByText("No members yet. Search above to add someone.")).toBeVisible();
+    await expect(panel.getByText("No members yet. Use Add member to add someone.")).toBeVisible();
   } finally {
     await page.request.delete(`/api/admin/teams/${child.id}`);
     await page.request.delete(`/api/admin/teams/${parent.id}`);
