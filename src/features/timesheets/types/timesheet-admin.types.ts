@@ -1,5 +1,26 @@
 // DTOs for Admin → Timesheets (39_timesheet_admin.md §4, ADR-0084).
 
+// Limits from 39_timesheet_admin.md §7, shared by the screens and the schemas.
+export const ACTIVITY_CAP = 500;
+export const CATEGORY_CAP = 50;
+export const CLIENT_PAGE_SIZE = 25;
+export const POLICY_HISTORY_PAGE_SIZE = 25;
+export const CLIENT_PICKER_LIMIT = 20;
+
+/** The fixed currency list (39 BR-12). Codes only; EAGLES shows no amounts. */
+export const CURRENCIES = [
+  { code: "INR", name: "Indian rupee" },
+  { code: "USD", name: "US dollar" },
+  { code: "EUR", name: "Euro" },
+  { code: "GBP", name: "Pound sterling" },
+  { code: "AUD", name: "Australian dollar" },
+  { code: "CAD", name: "Canadian dollar" },
+  { code: "SGD", name: "Singapore dollar" },
+  { code: "AED", name: "UAE dirham" },
+  { code: "JPY", name: "Japanese yen" },
+  { code: "CHF", name: "Swiss franc" },
+] as const;
+
 export type BillableSetting = boolean | null;
 
 export interface AdminActivityDto {

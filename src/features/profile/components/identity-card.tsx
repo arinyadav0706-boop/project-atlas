@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Loader2 } from "lucide-react";
@@ -11,7 +11,8 @@ import {
   MAX_AVATAR_BYTES,
   MAX_AVATAR_MB,
 } from "@/features/profile/validation/avatar.rules";
-import { updateProfileSchema } from "@/features/profile/validation/profile.schemas";
+import { lazyModule } from "@/shared/lib/lazy-module";
+import type { updateProfileSchema } from "@/features/profile/validation/profile.schemas";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { apiRequest } from "@/shared/lib/api-client";
 import { initialsOf } from "@/shared/lib/stable-colour";
@@ -213,6 +214,15 @@ async function loadImage(src: string | null): Promise<void> {
   await image.decode().catch(() => {});
 }
 
+// The name rule is the route's zod schema. It loads just after the page, not
+// with it (PERF-26); until then the field shows no error, which is right for
+// the saved name it starts with, and a save waits for it.
+const profileSchemas = lazyModule(() => import("@/features/profile/validation/profile.schemas"));
+
+function nameError(schema: typeof updateProfileSchema | null, name: string): string | null {
+  return !schema || schema.safeParse({ name }).success ? null : "Name must be 1–100 characters.";
+}
+
 function NameForm({
   profile,
   onSaved,
@@ -224,14 +234,31 @@ function NameForm({
   const [name, setName] = useState(profile.name);
   const [saving, setSaving] = useState(false);
 
-  const error = updateProfileSchema.safeParse({ name }).success
-    ? null
-    : "Name must be 1–100 characters.";
+  const [schema, setSchema] = useState<typeof updateProfileSchema | null>(null);
+  useEffect(() => {
+    let live = true;
+    profileSchemas
+      .load()
+      .then((m) => live && setSchema(() => m.updateProfileSchema))
+      .catch(() => {
+        // Retried by the next save.
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const error = nameError(schema, name);
   const canSave = name.trim() !== savedName && !error;
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!canSave || saving) return;
+    const loaded = schema ?? (await profileSchemas.load()).updateProfileSchema;
+    if (nameError(loaded, name)) {
+      setSchema(() => loaded);
+      return;
+    }
     setSaving(true);
     const sent = name;
     try {

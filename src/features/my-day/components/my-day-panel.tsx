@@ -1,33 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { preload } from "@/shared/lib/preload";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { CountPill, HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { myDayApi } from "@/features/my-day/api/my-day-api";
 import { announceMyDay, useMyDayChanged } from "@/features/my-day/lib/my-day-events";
 import { carryOverPrompt, dayLabel, dueLabel, progressLabel } from "@/features/my-day/lib/my-day-display";
+import { StaticPlanList, type PlanListProps } from "@/features/my-day/components/my-day-plan-row";
 import type { MyDayDoneOfferDto, MyDayDto, MyDayIssueDto, MyDayItemDto } from "@/features/my-day/types/my-day.types";
 import type { SearchIssueResult, SearchResponseDto } from "@/features/search/types/search.types";
 
@@ -167,157 +151,59 @@ function Progress({ done, total }: { done: number; total: number }) {
   );
 }
 
-function PlanList({
-  items,
-  today,
-  busy,
-  onReorder,
-  onTick,
-  onRemove,
-}: {
-  items: MyDayItemDto[];
-  today: string;
-  busy: boolean;
-  onReorder: (ids: string[]) => void;
-  onTick: (item: MyDayItemDto, done: boolean) => void;
-  onRemove: (item: MyDayItemDto) => void;
-}) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-  const ids = items.map((i) => i.id);
-  const keyOf = (id: string | number) => items.find((i) => i.id === id)?.issue.key ?? "the item";
-  const positionOf = (id: string | number | undefined) => (id === undefined ? 0 : ids.indexOf(String(id)) + 1);
+// Drag and drop (@dnd-kit, about 19 kB gzip) loads apart from Home (PERF-26):
+// right after the first paint, and only once the plan has two items to put
+// in order. Until then the same rows are drawn without the Reorder handle.
+const loadSortable = () => import("@/features/my-day/components/my-day-sortable-list");
+const SortablePlanList = lazy(() => loadSortable().then((m) => ({ default: m.SortablePlanList })));
 
-  // Spoken by dnd-kit's live region while moving by keyboard.
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${keyOf(active.id)}, position ${positionOf(active.id)} of ${ids.length}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${keyOf(active.id)} is at position ${positionOf(over.id)} of ${ids.length}.` : `${keyOf(active.id)} is not over a position.`,
-    onDragEnd: ({ active, over }) =>
-      over ? `Moved ${keyOf(active.id)} to position ${positionOf(over.id)} of ${ids.length}.` : `${keyOf(active.id)} was dropped back.`,
-    onDragCancel: ({ active }) => `Moving ${keyOf(active.id)} was cancelled.`,
-  };
+function PlanList(props: PlanListProps) {
+  const reorderable = props.items.length >= 2;
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!reorderable || ready) return;
+    let live = true;
+    preload(loadSortable)
+      .then(() => live && setReady(true))
+      .catch(() => {
+        // The list stays as it is; the next plan change tries again.
+      });
+    return () => {
+      live = false;
+    };
+  }, [reorderable, ready]);
 
-  function onDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    onReorder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
-  }
+  // The swap replaces the rows' elements. If focus was on one of them, it goes
+  // back to the same control in the new list rather than to the page.
+  const box = useRef<HTMLDivElement>(null);
+  const focusKey = useRef<string | null>(null);
+  const restoreFocus = useCallback(() => {
+    const key = focusKey.current;
+    const active = document.activeElement;
+    if (!key || (active && active !== document.body && box.current?.contains(active))) return;
+    box.current?.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)?.focus();
+  }, []);
 
+  const fallback = <StaticPlanList {...props} />;
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={onDragEnd}
-      accessibility={{
-        announcements,
-        screenReaderInstructions: {
-          draggable:
-            "To reorder, press Space or Enter to pick up the item, use the up and down arrow keys to move it, then Space or Enter to drop it, or Escape to cancel.",
-        },
+    <div
+      ref={box}
+      className="contents"
+      onFocus={(e) => {
+        focusKey.current = e.target.getAttribute("data-focus-key");
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !box.current?.contains(e.relatedTarget)) focusKey.current = null;
       }}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ol aria-label="Today's plan" className="-mx-1 max-h-[420px] min-h-0 flex-1 divide-y divide-border-subtle overflow-y-auto lg:max-h-none">
-          {items.map((item) => (
-            <PlanRow key={item.id} item={item} today={today} busy={busy} onTick={onTick} onRemove={onRemove} />
-          ))}
-        </ol>
-      </SortableContext>
-    </DndContext>
-  );
-}
-
-function PlanRow({
-  item,
-  today,
-  busy,
-  onTick,
-  onRemove,
-}: {
-  item: MyDayItemDto;
-  today: string;
-  busy: boolean;
-  onTick: (item: MyDayItemDto, done: boolean) => void;
-  onRemove: (item: MyDayItemDto) => void;
-}) {
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
-    id: item.id,
-  });
-  const { issue } = item;
-  const tickLabel = item.doneElsewhere
-    ? `${issue.key} is done in its project (${issue.statusName})`
-    : item.done
-      ? `Mark ${issue.key} not done`
-      : `Mark ${issue.key} done`;
-  return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(
-        "group relative flex h-11 items-center gap-1.5 bg-surface px-1 text-[13px]",
-        isDragging && "z-10 rounded-lg shadow-card",
+      {reorderable && ready ? (
+        <Suspense fallback={fallback}>
+          <SortablePlanList {...props} onMounted={restoreFocus} />
+        </Suspense>
+      ) : (
+        fallback
       )}
-    >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Reorder ${issue.key}`}
-        className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:cursor-grabbing"
-      >
-        <MaterialSymbol name="drag_indicator" size={18} />
-      </button>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={item.done}
-        aria-label={tickLabel}
-        title={tickLabel}
-        disabled={busy || item.doneElsewhere}
-        onClick={() => onTick(item, !item.done)}
-        className="flex size-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default"
-      >
-        {item.done ? (
-          <MaterialSymbol name="check_circle:fill=1" size={20} className="text-cat-green-ink" />
-        ) : (
-          <span aria-hidden className="size-[18px] rounded-full border-2 border-border-strong transition-colors group-hover:border-cat-green" />
-        )}
-      </button>
-      <Link
-        href={issue.href}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        <span className="shrink-0 font-mono text-[12px] font-semibold text-accent">{issue.key}</span>
-        <span className={cn("truncate font-medium", item.done ? "text-muted-foreground line-through" : "text-foreground")}>
-          {issue.title}
-        </span>
-      </Link>
-      <span className="hidden max-w-[9rem] shrink-0 truncate text-[12px] text-muted-foreground sm:inline">{issue.projectName}</span>
-      {issue.dueDate && (
-        <span
-          className={cn(
-            "w-12 shrink-0 text-right text-[12px] tabular-nums",
-            issue.overdue ? "font-semibold text-danger-ink" : "text-muted-foreground",
-          )}
-        >
-          {dueLabel(issue.dueDate, today)}
-          {issue.overdue && <span className="sr-only"> (overdue)</span>}
-        </span>
-      )}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => onRemove(item)}
-        aria-label={`Remove ${issue.key} from My Day`}
-        title="Remove from My Day"
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-surface-sunken focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
-      >
-        <MaterialSymbol name="close" size={16} />
-      </button>
-    </li>
+    </div>
   );
 }
 

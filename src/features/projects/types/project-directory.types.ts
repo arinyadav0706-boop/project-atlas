@@ -3,6 +3,10 @@ import type { ProjectRoleDto, ProjectStatusDto } from "@/features/projects/types
 // What the Projects page shows (03_projects.md BR-9). What each number means:
 // docs/12_Metrics/01_Metric_Definitions.md §8.
 
+export const PROJECT_PAGE_SIZE = 25;
+/** How many starred projects get a card above the list. */
+export const STARRED_CARDS = 4;
+
 export interface ProjectDirectoryPersonDto {
   userId: string;
   name: string;

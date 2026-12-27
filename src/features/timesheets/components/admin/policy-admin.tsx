@@ -19,7 +19,7 @@ import type {
   PolicyValuesDto,
   TimesheetPolicyViewDto,
 } from "@/features/timesheets/types/timesheet-admin.types";
-import { POLICY_HISTORY_PAGE_SIZE } from "@/features/timesheets/validation/timesheet-admin.schemas";
+import { POLICY_HISTORY_PAGE_SIZE } from "@/features/timesheets/types/timesheet-admin.types";
 import { SECONDARY_PILL, timeZoneLabel } from "@/features/timesheets/components/admin/timesheet-admin-parts";
 
 // Admin → Timesheets → Policy (Stitch 30e/30g, 39 §5.3). The policy in force

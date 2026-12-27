@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import {
@@ -12,8 +12,9 @@ import {
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { TimesheetGrid, rowDomId, type RowAction } from "@/features/timesheets/components/timesheet-grid";
 import { cellDomId } from "@/features/timesheets/components/timesheet-cell";
-import { AddRowDialog, type AddRowKind } from "@/features/timesheets/components/add-row-dialog";
-import { ApprovalHistoryDialog, EditRowDialog, ManageRecurringDialog } from "@/features/timesheets/components/timesheet-dialogs";
+import type { AddRowKind } from "@/features/timesheets/components/add-row-dialog";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
+import { preloadWhenIdle } from "@/shared/lib/preload";
 import {
   ApproversAndDeadline,
   HoverTip,
@@ -32,6 +33,16 @@ import { dayHeading, periodLabel } from "@/features/timesheets/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { addDays } from "@/features/timesheets/lib/period";
 import type { TimesheetProblemDto, TimesheetRowDto, TimesheetWeekDto } from "@/features/timesheets/types/timesheet.types";
+
+// The four dialogs open on a click and load apart from the week, when the page
+// is idle (PERF-26). Each is keyed per opening already, so loading on first
+// use changes nothing else.
+const loadAddRow = () => import("@/features/timesheets/components/add-row-dialog");
+const loadDialogs = () => import("@/features/timesheets/components/timesheet-dialogs");
+const AddRowDialog = lazy(() => loadAddRow().then((m) => ({ default: m.AddRowDialog })));
+const EditRowDialog = lazy(() => loadDialogs().then((m) => ({ default: m.EditRowDialog })));
+const ManageRecurringDialog = lazy(() => loadDialogs().then((m) => ({ default: m.ManageRecurringDialog })));
+const ApprovalHistoryDialog = lazy(() => loadDialogs().then((m) => ({ default: m.ApprovalHistoryDialog })));
 
 // Screen 1, "My timesheet" (docs/02_Modules/37_timesheets.md §5), ported
 // from Stitch 21 and its states (ADR-0075). Every function is wired to the API.
@@ -56,6 +67,18 @@ export function MyTimesheet({
   const [editRow, setEditRow] = useState<TimesheetRowDto | null>(null);
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const addMounted = useOpenedOnce(addKind !== null);
+  const editMounted = useOpenedOnce(editRow !== null);
+  const recurringMounted = useOpenedOnce(recurringOpen);
+  const historyMounted = useOpenedOnce(historyFor !== null);
+  useEffect(() => {
+    const cancelAdd = preloadWhenIdle(loadAddRow);
+    const cancelDialogs = preloadWhenIdle(loadDialogs);
+    return () => {
+      cancelAdd();
+      cancelDialogs();
+    };
+  }, []);
   const [submitting, setSubmitting] = useState(false);
 
   const p = week.periodStart;
@@ -414,25 +437,41 @@ export function MyTimesheet({
         </aside>
       )}
 
-      <AddRowDialog
-        key={`add-${addKind ?? "closed"}`}
-        open={addKind !== null}
-        kind={addKind ?? "ISSUE"}
-        periodStart={p}
-        projects={projects}
-        onOpenChange={(open) => !open && setAddKind(null)}
-        onAdd={(input) => run(() => timesheetApi.addRow(p, input))}
-      />
-      <EditRowDialog
-        key={`edit-${editRow?.id ?? "none"}`}
-        row={editRow}
-        projects={projects}
-        canOverrideBillable={week.permissions.canOverrideBillable}
-        onOpenChange={(open) => !open && setEditRow(null)}
-        onSave={(row, input) => run(() => timesheetApi.updateRow(row.id!, { ...input, expectedVersion: row.version }))}
-      />
-      <ManageRecurringDialog key={`recurring-${recurringOpen}`} open={recurringOpen} onOpenChange={setRecurringOpen} />
-      <ApprovalHistoryDialog key={`history-${historyFor ?? "none"}`} timesheetId={historyFor} onOpenChange={(open) => !open && setHistoryFor(null)} />
+      {addMounted && (
+        <Suspense fallback={null}>
+          <AddRowDialog
+            key={`add-${addKind ?? "closed"}`}
+            open={addKind !== null}
+            kind={addKind ?? "ISSUE"}
+            periodStart={p}
+            projects={projects}
+            onOpenChange={(open) => !open && setAddKind(null)}
+            onAdd={(input) => run(() => timesheetApi.addRow(p, input))}
+          />
+        </Suspense>
+      )}
+      {editMounted && (
+        <Suspense fallback={null}>
+          <EditRowDialog
+            key={`edit-${editRow?.id ?? "none"}`}
+            row={editRow}
+            projects={projects}
+            canOverrideBillable={week.permissions.canOverrideBillable}
+            onOpenChange={(open) => !open && setEditRow(null)}
+            onSave={(row, input) => run(() => timesheetApi.updateRow(row.id!, { ...input, expectedVersion: row.version }))}
+          />
+        </Suspense>
+      )}
+      {recurringMounted && (
+        <Suspense fallback={null}>
+          <ManageRecurringDialog key={`recurring-${recurringOpen}`} open={recurringOpen} onOpenChange={setRecurringOpen} />
+        </Suspense>
+      )}
+      {historyMounted && (
+        <Suspense fallback={null}>
+          <ApprovalHistoryDialog key={`history-${historyFor ?? "none"}`} timesheetId={historyFor} onOpenChange={(open) => !open && setHistoryFor(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

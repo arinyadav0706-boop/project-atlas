@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { UserAvatar } from "@/shared/components/ui/avatar";
-import { Button } from "@/shared/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
+import { preloadWhenIdle } from "@/shared/lib/preload";
 import { timesheetApi } from "@/features/timesheets/api/timesheet-api";
 import { CountPill, HomePanel } from "@/features/home/components/home-panel";
 import { hoursText } from "@/features/home/lib/home-display";
@@ -17,6 +17,11 @@ import type { ApprovalOutcome, TimesheetApprovalQueueDto, TimesheetApprovalQueue
 // approved unseen: it comes back CONFLICT and the panel reloads.
 
 const SHOWN = 5;
+
+// "Approve all" asks first; that dialog (Radix Dialog) loads apart from Home,
+// when the page is idle (PERF-26).
+const loadApproveAll = () => import("@/features/home/components/approve-all-dialog");
+const ApproveAllDialog = lazy(() => loadApproveAll().then((m) => ({ default: m.ApproveAllDialog })));
 
 function summarise(results: { outcome: ApprovalOutcome }[]): string {
   const done = results.filter((r) => r.outcome === "APPROVED" || r.outcome === "SLOT_APPROVED").length;
@@ -30,6 +35,9 @@ export function ApprovalsCard({ queue }: { queue: TimesheetApprovalQueueDto }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const shown = queue.items.slice(0, SHOWN);
+  const confirmMounted = useOpenedOnce(confirming);
+  const canApproveAll = queue.items.length > 1;
+  useEffect(() => (canApproveAll ? preloadWhenIdle(loadApproveAll) : undefined), [canApproveAll]);
 
   async function approve(items: TimesheetApprovalQueueItemDto[], key: string) {
     setBusy(key);
@@ -107,32 +115,17 @@ export function ApprovalsCard({ queue }: { queue: TimesheetApprovalQueueDto }) {
         ))}
       </ul>
 
-      <Dialog open={confirming} onOpenChange={(open) => busy === null && setConfirming(open)}>
-        <DialogContent className="rounded-2xl p-6">
-          <DialogTitle>Approve {queue.items.length} timesheets?</DialogTitle>
-          <DialogDescription>
-            Each one is approved as it was when this page loaded. Any that changed since are left for you to review.
-          </DialogDescription>
-          <ul className="mt-3 max-h-48 space-y-1 overflow-y-auto text-[13px] text-foreground-soft">
-            {queue.items.map((i) => (
-              <li key={i.timesheetId} className="flex justify-between gap-3">
-                <span className="truncate">
-                  {i.owner.name} · {i.periodLabel}
-                </span>
-                <span className="tabular-nums">{hoursText(i.visibleMinutes)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button variant="ghost" disabled={busy !== null} onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-            <Button loading={busy === "all"} onClick={() => void approve(queue.items, "all")}>
-              Approve {queue.items.length}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {confirmMounted && (
+        <Suspense fallback={null}>
+          <ApproveAllDialog
+            items={queue.items}
+            open={confirming}
+            busy={busy}
+            onOpenChange={setConfirming}
+            onApprove={() => void approve(queue.items, "all")}
+          />
+        </Suspense>
+      )}
     </HomePanel>
   );
 }

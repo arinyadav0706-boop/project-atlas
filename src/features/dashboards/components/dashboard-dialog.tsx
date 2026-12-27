@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
-import { MAX_DASHBOARD_NAME } from "@/features/dashboards/validation/dashboard.schemas";
+import { MAX_DASHBOARD_NAME } from "@/features/dashboards/types/dashboard.types";
 import type {
   DashboardDto,
   DashboardVisibilityDto,

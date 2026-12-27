@@ -35,7 +35,8 @@ import {
   WidgetDialog,
   type WidgetDraft,
 } from "@/features/dashboards/components/widget-dialog";
-import { MAX_WIDGETS, defaultDeliveryOptions, isDeliveryWidgetType } from "@/features/dashboards/validation/dashboard.schemas";
+import { MAX_WIDGETS } from "@/features/dashboards/types/dashboard.types";
+import { defaultDeliveryOptions, isDeliveryWidgetType } from "@/features/dashboards/lib/delivery-widget";
 import { deliveryOptionsPayload } from "@/features/dashboards/lib/delivery-widget";
 import type { DeliveryChoices } from "@/features/dashboards/components/widget-dialog";
 import type {

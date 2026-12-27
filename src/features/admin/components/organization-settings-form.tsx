@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { toast } from "@/shared/lib/toast";
-import {
+import { lazyResolver } from "@/shared/lib/lazy-resolver";
+import type {
   updateOrganizationSchema,
-  type UpdateOrganizationInput,
+  UpdateOrganizationInput,
 } from "@/features/admin/validation/admin.schemas";
 import type { OrgSettingsDto, ProjectCreationPolicyDto } from "@/features/admin/types/admin.types";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -36,6 +36,14 @@ const POLICY_CHOICES: { value: ProjectCreationPolicyDto; title: string; hint: st
   },
 ];
 
+// The schema (and zod) loads when the page is idle, not with it: the form only
+// needs it to check a save (PERF-26).
+const resolver = lazyResolver(() =>
+  Promise.all([import("@hookform/resolvers/zod"), import("@/features/admin/validation/admin.schemas")]).then(
+    ([{ zodResolver }, { updateOrganizationSchema: schema }]) => zodResolver(schema),
+  ),
+);
+
 const CARD_LINK =
   "rounded text-[13px] font-medium text-[#1C6EC9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink";
 
@@ -45,7 +53,7 @@ export function OrganizationSettingsForm({ settings }: { settings: OrgSettingsDt
   const [submitting, setSubmitting] = useState(false);
   // zod 4: the form holds the schema's input; submit receives its output.
   const form = useForm<z.input<typeof updateOrganizationSchema>, unknown, UpdateOrganizationInput>({
-    resolver: zodResolver(updateOrganizationSchema),
+    resolver,
     defaultValues: {
       name: settings.name,
       domain: settings.domain,
@@ -54,6 +62,7 @@ export function OrganizationSettingsForm({ settings }: { settings: OrgSettingsDt
       projectCreationPolicy: settings.projectCreationPolicy,
     },
   });
+  useEffect(() => resolver.whenIdle(), []);
   const policy = form.watch("projectCreationPolicy") ?? settings.projectCreationPolicy;
   const errors = form.formState.errors;
 

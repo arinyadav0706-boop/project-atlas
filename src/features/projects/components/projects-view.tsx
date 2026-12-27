@@ -14,7 +14,7 @@ import {
   useProjectDirectory,
   type ProjectDirectoryInitial,
 } from "@/features/projects/hooks/use-project-directory";
-import { PROJECT_PAGE_SIZE } from "@/features/projects/validation/project.schemas";
+import { PROJECT_PAGE_SIZE } from "@/features/projects/types/project-directory.types";
 import { Pagination } from "@/shared/components/data/pagination";
 import {
   DotsLine,

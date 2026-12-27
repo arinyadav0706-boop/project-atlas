@@ -14,8 +14,11 @@ import {
 import { ICON_BUTTON, RISE, stagger } from "@/shared/components/settings/settings-parts";
 import { ADMIN_PRIMARY, LIST_CARD, StatTile } from "@/features/admin/components/admin-parts";
 import { timesheetAdminApi } from "@/features/timesheets/api/timesheet-admin-api";
-import type { AdminClientDto, AdminClientPageDto } from "@/features/timesheets/types/timesheet-admin.types";
-import { CLIENT_PAGE_SIZE } from "@/features/timesheets/validation/timesheet-admin.schemas";
+import {
+  CLIENT_PAGE_SIZE,
+  type AdminClientDto,
+  type AdminClientPageDto,
+} from "@/features/timesheets/types/timesheet-admin.types";
 import { AdminSearch, BillablePill } from "@/features/timesheets/components/admin/timesheet-admin-parts";
 
 // Admin → Timesheets → Clients (Stitch 30c, 39 §5.2). Keyset pages of 25

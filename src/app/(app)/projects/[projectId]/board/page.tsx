@@ -7,7 +7,7 @@ import { ComponentService } from "@/features/components/services/component.servi
 import { IssueService } from "@/features/issues/services/issue.service";
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { BoardView } from "@/features/board/components/board-view";
-import { readBoardQuery } from "@/features/board/lib/board-url";
+import { readBoardQuery } from "@/features/board/lib/board-query";
 import { loadPageData } from "@/shared/lib/load-page-data";
 
 // The project board (05_board, Stitch 07). Rendered from the URL (BR-13):

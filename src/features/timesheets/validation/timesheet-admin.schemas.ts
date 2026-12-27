@@ -1,27 +1,19 @@
 import { z } from "zod";
+import {
+  ACTIVITY_CAP,
+  CATEGORY_CAP,
+  CLIENT_PAGE_SIZE,
+  CLIENT_PICKER_LIMIT,
+  CURRENCIES,
+  POLICY_HISTORY_PAGE_SIZE,
+} from "@/features/timesheets/types/timesheet-admin.types";
 
 // Admin → Timesheets inputs (39_timesheet_admin.md §7). Shared by the forms
 // and the routes.
 
-export const ACTIVITY_CAP = 500;
-export const CATEGORY_CAP = 50;
-export const CLIENT_PAGE_SIZE = 25;
-export const POLICY_HISTORY_PAGE_SIZE = 25;
-export const CLIENT_PICKER_LIMIT = 20;
-
-/** The fixed currency list (39 BR-12). Codes only; EAGLES shows no amounts. */
-export const CURRENCIES = [
-  { code: "INR", name: "Indian rupee" },
-  { code: "USD", name: "US dollar" },
-  { code: "EUR", name: "Euro" },
-  { code: "GBP", name: "Pound sterling" },
-  { code: "AUD", name: "Australian dollar" },
-  { code: "CAD", name: "Canadian dollar" },
-  { code: "SGD", name: "Singapore dollar" },
-  { code: "AED", name: "UAE dirham" },
-  { code: "JPY", name: "Japanese yen" },
-  { code: "CHF", name: "Swiss franc" },
-] as const;
+// The caps, page sizes and currency list are in the admin types so the
+// screens read them without loading zod (PERF-26); re-exported for the routes.
+export { ACTIVITY_CAP, CATEGORY_CAP, CLIENT_PAGE_SIZE, POLICY_HISTORY_PAGE_SIZE, CLIENT_PICKER_LIMIT, CURRENCIES };
 const CURRENCY_CODES = CURRENCIES.map((c) => c.code) as [string, ...string[]];
 
 const id = z.string().min(1).max(64);

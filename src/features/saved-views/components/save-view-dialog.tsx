@@ -8,7 +8,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
-import { MAX_VIEW_NAME_LENGTH } from "@/features/saved-views/validation/saved-view.schemas";
+import { MAX_VIEW_NAME_LENGTH } from "@/features/saved-views/types/saved-view.types";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type {
   SavedViewDto,

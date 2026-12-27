@@ -1,5 +1,9 @@
-import type { PeoplePage, PersonDto, PersonProjectRole } from "@/features/people/types/people.types";
-import { PEOPLE_PAGE_SIZE } from "@/features/people/validation/people.schemas";
+import {
+  PEOPLE_PAGE_SIZE,
+  type PeoplePage,
+  type PersonDto,
+  type PersonProjectRole,
+} from "@/features/people/types/people.types";
 
 // The person picker's decisions, kept out of the component so they can be
 // tested without a DOM (ADR-0101 §2).

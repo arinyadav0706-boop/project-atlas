@@ -1,12 +1,12 @@
 import { z } from "zod";
+import { MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TEXT } from "@/features/checklists/types/checklist.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/41_checklists.md §7.
 
-/** BR-3: past this it is a plan, and belongs in subtasks or issues. */
-export const MAX_CHECKLIST_ITEMS = 100;
-/** BR-4. The column is VARCHAR(500) too. */
-export const MAX_CHECKLIST_TEXT = 500;
+// The limits are in the checklist types so the issue page reads them without
+// loading zod (PERF-26); re-exported for the service.
+export { MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TEXT };
 
 /**
  * BR-4: one line of plain text. Line breaks are folded rather than refused,

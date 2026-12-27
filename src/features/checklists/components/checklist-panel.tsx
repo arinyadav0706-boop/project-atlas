@@ -28,10 +28,12 @@ import {
 } from "@/features/issues/components/detail/issue-refresh";
 import { useChecklist } from "@/features/checklists/components/checklist-provider";
 import { useHideChecked } from "@/features/checklists/hooks/use-hide-checked";
-import {
-  MAX_CHECKLIST_TEXT,
-  checklistTextSchema,
-} from "@/features/checklists/validation/checklist.schemas";
+import { MAX_CHECKLIST_TEXT } from "@/features/checklists/types/checklist.types";
+
+// The text rule is the routes' zod schema; it loads when the page is idle
+// rather than with it, as only a save needs it (PERF-26).
+const schemas = lazyModule(() => import("@/features/checklists/validation/checklist.schemas"));
+import { lazyModule } from "@/shared/lib/lazy-module";
 import type {
   ChecklistConvertDto,
   ChecklistDto,
@@ -110,6 +112,8 @@ function ChecklistSection({
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
 
+  useEffect(() => schemas.whenIdle(), []);
+
   // Closing the drawer straight after a tick still updates the card behind it.
   useEffect(
     () => () => {
@@ -164,8 +168,10 @@ function ChecklistSection({
   }
 
   async function add() {
+    if (adding) return;
+    const { checklistTextSchema } = await schemas.load();
     const parsed = checklistTextSchema.safeParse(draft);
-    if (!parsed.success || adding) return;
+    if (!parsed.success) return;
     setAdding(true);
     const next = await write(
       () =>
@@ -209,10 +215,11 @@ function ChecklistSection({
     setEditingId(null);
   }
 
-  function saveEdit(item: ChecklistItemDto) {
+  async function saveEdit(item: ChecklistItemDto) {
     if (editEnded.current) return;
     editEnded.current = true;
     setEditingId(null);
+    const { checklistTextSchema } = await schemas.load();
     const parsed = checklistTextSchema.safeParse(editText);
     // An emptied item is refused, not read as a delete (§5): Delete is in the menu.
     if (!parsed.success || parsed.data === item.text) return;
@@ -456,11 +463,11 @@ function ChecklistSection({
                       aria-label="Checklist item text"
                       className="h-7 flex-1 text-[inherit]"
                       onChange={(e) => setEditText(e.target.value)}
-                      onBlur={() => saveEdit(item)}
+                      onBlur={() => void saveEdit(item)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          saveEdit(item);
+                          void saveEdit(item);
                         }
                         if (e.key === "Escape") {
                           e.preventDefault();

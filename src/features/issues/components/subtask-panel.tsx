@@ -27,7 +27,7 @@ import {
   SECTION_ACTION,
   SectionLabel,
 } from "@/features/issues/components/detail/detail-ui";
-import { MAX_SUBTASKS_PER_PARENT } from "@/features/issues/validation/issue.schemas";
+import { MAX_SUBTASKS_PER_PARENT } from "@/features/issues/types/issue.types";
 import { CreateSubtaskDialog } from "@/features/issues/components/create-subtask-dialog";
 import type {
   SubtaskDto,

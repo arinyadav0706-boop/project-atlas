@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROJECT_PAGE_SIZE, STARRED_CARDS } from "@/features/projects/types/project-directory.types";
 
 // Shared between client forms (zodResolver) and server route validation —
 // one schema per action (Coding Standards §3). Constraints come from
@@ -33,9 +34,8 @@ export const updateProjectMemberSchema = z.object({
   role: z.enum(["LEAD", "MEMBER", "VIEWER"]),
 });
 
-export const PROJECT_PAGE_SIZE = 25;
-/** How many starred projects get a card above the list. */
-export const STARRED_CARDS = 4;
+// In the directory types so the page reads them without loading zod (PERF-26).
+export { PROJECT_PAGE_SIZE, STARRED_CARDS };
 
 /** The query string of GET /projects. */
 export const projectDirectoryQuerySchema = z.object({

@@ -106,4 +106,12 @@ describe("stored options (BR-12 posture)", () => {
     expect(["STAT", "BREAKDOWN", "LIST"].some(isDeliveryWidgetType)).toBe(false);
     expect(defaultDeliveryOptions("DELIVERY_ROLLUP")).toEqual({ weeks: 12, projectId: null, teamId: null, groupBy: "PROJECT" });
   });
+
+  // The page's defaults are written out without zod (PERF-26); they must stay
+  // what the schemas fill in for an empty options object.
+  it("writes out the same defaults the schemas fill in", () => {
+    for (const type of ["THROUGHPUT", "CYCLE_TIME", "DELIVERY_ROLLUP"] as const) {
+      expect(parseStoredDeliveryOptions(type, {})).toEqual({ options: defaultDeliveryOptions(type), corrupt: false });
+    }
+  });
 });

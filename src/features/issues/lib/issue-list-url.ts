@@ -5,11 +5,11 @@ import {
   type ProjectIssueSortDto,
 } from "@/features/issues/types/issue-sort.types";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
-import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
 
 // The project Issues page keeps its whole state in the URL (04_issues BR-10):
 // a filtered list can be shared, and Back restores it. The server reads it to
-// render; the client only ever writes it.
+// render (`issue-list-query.ts`); the client only ever writes it, so this
+// module stays free of the zod filter schema the reader needs (PERF-26).
 
 /**
  * How the Issues page groups its rows (04_issues BR-10). Assignee answers
@@ -42,21 +42,6 @@ export function readListExtras(q: URLSearchParams): Omit<IssueListQuery, "filter
       : "status",
     ...(q.get("cols") === "start" ? { showStart: true } : {}),
   };
-}
-
-/**
- * The whole list state from a query string, as the Issues page reads it. A
- * malformed filter means unfiltered, so a stale link still opens, and the issue
- * page's arrows (BR-14) walk what the page showed.
- */
-export function readListQuery(q: URLSearchParams): IssueListQuery {
-  let filter: IssueFilter;
-  try {
-    filter = parseIssueFilter(q);
-  } catch {
-    filter = {};
-  }
-  return { filter, ...readListExtras(q) };
 }
 
 /** The query string for a state; defaults are left out so URLs stay short. */

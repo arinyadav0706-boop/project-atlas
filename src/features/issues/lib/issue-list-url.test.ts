@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { issueListSearch, readListQuery } from "./issue-list-url";
+import { issueListSearch } from "./issue-list-url";
+import { readListQuery } from "./issue-list-query";
 
 describe("the Issues page's URL state (04_issues BR-10, BR-19, BR-20)", () => {
   it.each(["assignee", "priority", "none"] as const)("round-trips group=%s", (group) => {

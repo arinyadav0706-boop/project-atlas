@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { lazyResolver } from "@/shared/lib/lazy-resolver";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
@@ -18,6 +18,7 @@ import { AdminPill, BODY_ROW, HEAD_ROW, LIST_CARD } from "@/features/admin/compo
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
 import {
   CreateProjectForm,
+  preloadCreateProjectFormWhenIdle,
   PROJECT_DIALOG,
   PROJECT_DIALOG_OVERLAY,
   ProjectDialogHeader,
@@ -28,11 +29,17 @@ import type {
   ProjectRequestPageDto,
   ProjectRequestStatusDto,
 } from "@/features/projects/types/project-request.types";
-import {
-  declineProjectRequestSchema,
-  REQUEST_REASON_MAX,
-  type DeclineProjectRequestInput,
-} from "@/features/projects/validation/project-request.schemas";
+import { REQUEST_REASON_MAX } from "@/features/projects/types/project-request.types";
+import type { DeclineProjectRequestInput } from "@/features/projects/validation/project-request.schemas";
+
+// The decline schema (and zod) loads when the page is idle, not with it
+// (PERF-26).
+const declineResolver = lazyResolver(() =>
+  Promise.all([
+    import("@hookform/resolvers/zod"),
+    import("@/features/projects/validation/project-request.schemas"),
+  ]).then(([{ zodResolver }, { declineProjectRequestSchema }]) => zodResolver(declineProjectRequestSchema)),
+);
 
 // 03_projects §UI "Project requests" (ADR-0090). The admin tables' parts
 // (Stitch 24) and Stitch 05b's create dialog for Approve.
@@ -81,6 +88,17 @@ export function ProjectRequestsView({
   const [cancelling, setCancelling] = useState<ProjectRequestDto | null>(null);
   const { data, pagination, counts } = page;
   const reviewing = view === "review";
+  // Approve and Decline open forms whose code loads apart (PERF-26); a
+  // reviewer gets it while the page is idle.
+  useEffect(() => {
+    if (!canReview) return;
+    const cancelForm = preloadCreateProjectFormWhenIdle();
+    const cancelDecline = declineResolver.whenIdle();
+    return () => {
+      cancelForm();
+      cancelDecline();
+    };
+  }, [canReview]);
 
   function setParams(next: Record<string, string | number | undefined>) {
     const sp = new URLSearchParams(params.toString());
@@ -438,7 +456,7 @@ function DeclineForm({
 }) {
   const [busy, setBusy] = useState(false);
   const form = useForm<DeclineProjectRequestInput>({
-    resolver: zodResolver(declineProjectRequestSchema),
+    resolver: declineResolver,
     defaultValues: { reason: "" },
   });
   const length = (useWatch({ control: form.control, name: "reason" }) ?? "").length;

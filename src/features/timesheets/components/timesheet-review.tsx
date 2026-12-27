@@ -2,17 +2,23 @@
 
 import Link from "next/link";
 import { Suspense, lazy, useState } from "react";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
 import { toast } from "@/shared/lib/toast";
-import { cn } from "@/shared/lib/utils";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { TimesheetGrid } from "@/features/timesheets/components/timesheet-grid";
-import { ApprovalHistoryDialog } from "@/features/timesheets/components/timesheet-dialogs";
 
+// The dialogs load on first use, apart from the week (PERF-16, PERF-26). The
+// /timesheets page bundles this view with My timesheet, so what it imports
+// statically every person's week loads too.
 const ReturnLinesDialog = lazy(() =>
   import("@/features/timesheets/components/return-lines-dialog").then((m) => ({ default: m.ReturnLinesDialog })),
 );
+const UnlockWeekDialog = lazy(() =>
+  import("@/features/timesheets/components/unlock-week-dialog").then((m) => ({ default: m.UnlockWeekDialog })),
+);
+const ApprovalHistoryDialog = lazy(() =>
+  import("@/features/timesheets/components/timesheet-dialogs").then((m) => ({ default: m.ApprovalHistoryDialog })),
+);
 import {
-  DIALOG,
   OUTLINE,
   PageHeader,
   PRIMARY,
@@ -30,9 +36,6 @@ import type { TimesheetWeekDto } from "@/features/timesheets/types/timesheet.typ
 
 const FOOT_BUTTON =
   "h-[38px] rounded-full border border-line bg-background px-[18px] text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
-const FIELD =
-  "w-full resize-none rounded-[14px] border border-border-strong bg-background p-3 text-[13px] text-[#16181D] outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-foreground";
-const FIELD_LABEL = "text-[12px] font-semibold text-[#16181D] dark:text-foreground";
 
 export function TimesheetReview({
   initialWeek,
@@ -52,8 +55,9 @@ export function TimesheetReview({
   const [returnKey, setReturnKey] = useState(0);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [unlockReason, setUnlockReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const unlockMounted = useOpenedOnce(unlockOpen);
+  const historyMounted = useOpenedOnce(historyOpen);
 
   async function act(action: () => Promise<TimesheetWeekDto>, done: string) {
     setBusy(true);
@@ -174,51 +178,25 @@ export function TimesheetReview({
         </Suspense>
       )}
 
-      {/* Stitch 21i */}
-      <Dialog open={unlockOpen} onOpenChange={setUnlockOpen}>
-        <DialogContent closeButton={false} overlayClassName="bg-[rgba(15,23,42,0.24)]" className={cn(DIALOG, "w-[480px]")}>
-          <div className="flex items-center gap-3.5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF3E3] text-[#9A5B0B] dark:bg-[#3A2A10] dark:text-[#F5C26B]">
-              <svg aria-hidden fill="none" height="20" width="20" viewBox="0 0 24 24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
-                <rect height="11" rx="2" ry="2" width="18" x="3" y="11" />
-                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-              </svg>
-            </div>
-            <DialogTitle className="text-[18px] font-bold text-[#16181D] dark:text-foreground">Unlock this week?</DialogTitle>
-          </div>
-          <DialogDescription className="mt-0 text-[14px] leading-normal text-quiet">
-            {ownerName} will be told, with your reason. If they change anything, the week goes back for approval.
-          </DialogDescription>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="unlock-reason" className={FIELD_LABEL}>
-              Reason (required)
-            </label>
-            <textarea
-              id="unlock-reason"
-              rows={3}
-              className={FIELD}
-              maxLength={500}
-              value={unlockReason}
-              onChange={(e) => setUnlockReason(e.target.value)}
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <DialogClose className={FOOT_BUTTON}>Cancel</DialogClose>
-            <button
-              type="button"
-              className={PRIMARY}
-              disabled={busy || !unlockReason.trim()}
-              onClick={async () => {
-                if (await act(() => timesheetApi.unlock(week.id!, unlockReason.trim()), "Week unlocked")) setUnlockOpen(false);
-              }}
-            >
-              Unlock
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {unlockMounted && (
+        <Suspense fallback={null}>
+          <UnlockWeekDialog
+            open={unlockOpen}
+            onOpenChange={setUnlockOpen}
+            ownerName={ownerName}
+            busy={busy}
+            onUnlock={async (reason) => {
+              if (await act(() => timesheetApi.unlock(week.id!, reason), "Week unlocked")) setUnlockOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <ApprovalHistoryDialog key={historyOpen ? "open" : "closed"} timesheetId={historyOpen ? week.id : null} onOpenChange={setHistoryOpen} />
+      {historyMounted && (
+        <Suspense fallback={null}>
+          <ApprovalHistoryDialog key={historyOpen ? "open" : "closed"} timesheetId={historyOpen ? week.id : null} onOpenChange={setHistoryOpen} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -17,7 +17,7 @@ import type { ProjectStatusDto } from "@/features/projects/types/project.types";
 import {
   PROJECT_PAGE_SIZE,
   STARRED_CARDS,
-} from "@/features/projects/validation/project.schemas";
+} from "@/features/projects/types/project-directory.types";
 import { apiRequest } from "@/shared/lib/api-client";
 import { toast } from "@/shared/lib/toast";
 

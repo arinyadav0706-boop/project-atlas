@@ -16,6 +16,8 @@ export const DEFAULT_SORT: SavedViewSortDto = "UPDATED_DESC";
  * assignee and priority groups. Null is the flat list.
  */
 export const SAVED_VIEW_GROUPS = ["assignee", "priority"] as const;
+
+export const MAX_VIEW_NAME_LENGTH = 80;
 export type SavedViewGroupDto = (typeof SAVED_VIEW_GROUPS)[number];
 
 /** The group-page key for Unassigned: a user id is a cuid, so it can't clash. */

@@ -1,5 +1,10 @@
 // One issue's checklist (docs/02_Modules/41_checklists.md, ADR-0094).
 
+/** BR-3: past this it is a plan, and belongs in subtasks or issues. */
+export const MAX_CHECKLIST_ITEMS = 100;
+/** BR-4. The column is VARCHAR(500) too. */
+export const MAX_CHECKLIST_TEXT = 500;
+
 export interface ChecklistItemDto {
   id: string;
   text: string;

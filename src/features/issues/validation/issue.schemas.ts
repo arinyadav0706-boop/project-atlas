@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SUBTASKS_PER_PARENT } from "@/features/issues/types/issue.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/04_issues.md §Validation.
@@ -92,9 +93,8 @@ export const createSubtaskSchema = z.object({
   customFields: z.record(z.string().trim().min(1), z.unknown()).optional(),
 });
 
-/** BR-9 — beyond this a "breakdown" is a project, and the parent page stops
- *  being readable. */
-export const MAX_SUBTASKS_PER_PARENT = 50;
+// In the issue types so the issue page reads it without loading zod (PERF-26).
+export { MAX_SUBTASKS_PER_PARENT };
 
 // A status is a per-project row now, not one of four fixed values
 // (30_workflow BR-1), so a transition names an id. The service checks it

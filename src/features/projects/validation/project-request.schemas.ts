@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { createProjectSchema } from "@/features/projects/validation/project.schemas";
+import { PROJECT_REQUEST_STATUSES, REQUEST_REASON_MAX } from "@/features/projects/types/project-request.types";
 
 // Project requests (03_projects §Validation, ADR-0090). Shared by the forms
 // (zodResolver) and the routes — one schema per action.
 
-export const PROJECT_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED", "CANCELLED"] as const;
-export const REQUEST_REASON_MAX = 500;
+// In the request types so the screens read them without loading zod
+// (PERF-26); re-exported for the routes.
+export { PROJECT_REQUEST_STATUSES, REQUEST_REASON_MAX };
 
 export const createProjectRequestSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),

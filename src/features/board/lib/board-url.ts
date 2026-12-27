@@ -1,12 +1,11 @@
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
-import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
-import { parseBoardView } from "@/features/board/validation/board.schemas";
 import type { BoardGroupDto, BoardSortDto } from "@/features/board/types/board.types";
 
 // The board keeps its state in the URL (05_board BR-13), like the Issues page:
 // a grouped, filtered board can be shared, and Back restores it. The server
-// reads it to render; the client only writes it.
+// reads it to render (`board-query.ts`); the client only writes it, so this
+// module stays free of the zod schemas the reader needs (PERF-26).
 
 export interface BoardQuery {
   filter: IssueFilter;
@@ -14,21 +13,6 @@ export interface BoardQuery {
   statusId?: string;
   sort: BoardSortDto;
   group: BoardGroupDto;
-}
-
-/** A malformed filter means unfiltered, so a stale link still opens. */
-export function readBoardQuery(q: URLSearchParams): BoardQuery {
-  let filter: IssueFilter;
-  try {
-    filter = parseIssueFilter(q);
-  } catch {
-    filter = {};
-  }
-  return {
-    filter,
-    statusId: q.get("statusId")?.trim() || undefined,
-    ...parseBoardView(q),
-  };
 }
 
 /** The query string for a state; defaults are left out so URLs stay short. */

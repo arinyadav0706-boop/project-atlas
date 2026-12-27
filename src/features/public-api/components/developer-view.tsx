@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -18,11 +18,11 @@ import {
 import { SecretOnce, type RevealedSecret } from "@/features/public-api/components/secret-once-dialog";
 import { TokensCard } from "@/features/public-api/components/token-list";
 import { WebhooksCard } from "@/features/public-api/components/webhook-list";
-import { DeliveriesDialog } from "@/features/public-api/components/deliveries-dialog";
-import { NewTokenDialog, type NewTokenInput } from "@/features/public-api/components/new-token-dialog";
-import { NewWebhookDialog } from "@/features/public-api/components/new-webhook-dialog";
+import type { NewTokenInput } from "@/features/public-api/components/new-token-dialog";
 import { developerCounts } from "@/features/public-api/lib/developer-display";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
+import { preloadWhenIdle } from "@/shared/lib/preload";
 import {
   MAX_TOKENS_PER_USER,
   MAX_WEBHOOKS_PER_ORG,
@@ -42,11 +42,22 @@ const stagger = (index: number): React.CSSProperties => ({ animationDelay: `${in
  * (docs/05_UI/stitch/26-developer/code). One page, no tabs: tokens for
  * everyone, webhooks for an org admin (BR-12).
  */
+// New token, New/Edit webhook and Deliveries open on a click; they load apart
+// from the page, when it is idle (PERF-26).
+const loadNewToken = () => import("@/features/public-api/components/new-token-dialog");
+const loadNewWebhook = () => import("@/features/public-api/components/new-webhook-dialog");
+const loadDeliveries = () => import("@/features/public-api/components/deliveries-dialog");
+const NewTokenDialog = lazy(() => loadNewToken().then((m) => ({ default: m.NewTokenDialog })));
+const NewWebhookDialog = lazy(() => loadNewWebhook().then((m) => ({ default: m.NewWebhookDialog })));
+const DeliveriesDialog = lazy(() => loadDeliveries().then((m) => ({ default: m.DeliveriesDialog })));
+
 export function DeveloperView({ baseUrl }: { baseUrl: string }) {
   const [data, setData] = useState<DeveloperSettingsDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [creatingToken, setCreatingToken] = useState(false);
   const [creatingWebhook, setCreatingWebhook] = useState(false);
+  const newTokenMounted = useOpenedOnce(creatingToken);
+  const newWebhookMounted = useOpenedOnce(creatingWebhook);
   const [editingHook, setEditingHook] = useState<WebhookDto | null>(null);
   // Both are irreversible, so each asks first (audit S-18).
   const [revoking, setRevoking] = useState<ApiTokenDto | null>(null);
@@ -71,6 +82,18 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const canManageWebhooks = data?.canManageWebhooks ?? false;
+  useEffect(() => preloadWhenIdle(loadNewToken), []);
+  useEffect(() => {
+    if (!canManageWebhooks) return;
+    const cancelWebhook = preloadWhenIdle(loadNewWebhook);
+    const cancelDeliveries = preloadWhenIdle(loadDeliveries);
+    return () => {
+      cancelWebhook();
+      cancelDeliveries();
+    };
+  }, [canManageWebhooks]);
 
   const mutate = useCallback(
     async <T,>(fn: () => Promise<T>, success: string): Promise<T | null> => {
@@ -277,38 +300,46 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
         />
       )}
 
-      <NewTokenDialog
-        open={creatingToken}
-        busy={busy}
-        onClose={() => setCreatingToken(false)}
-        onCreate={createToken}
-      />
-      {admin && (
-        <NewWebhookDialog
-          open={creatingWebhook}
-          busy={busy}
-          onClose={() => setCreatingWebhook(false)}
-          onCreate={createWebhook}
-        />
+      {newTokenMounted && (
+        <Suspense fallback={null}>
+          <NewTokenDialog
+            open={creatingToken}
+            busy={busy}
+            onClose={() => setCreatingToken(false)}
+            onCreate={createToken}
+          />
+        </Suspense>
+      )}
+      {admin && newWebhookMounted && (
+        <Suspense fallback={null}>
+          <NewWebhookDialog
+            open={creatingWebhook}
+            busy={busy}
+            onClose={() => setCreatingWebhook(false)}
+            onCreate={createWebhook}
+          />
+        </Suspense>
       )}
       {admin && editingHook && (
-        <NewWebhookDialog
-          key={editingHook.id}
-          open
-          busy={busy}
-          initial={{ url: editingHook.url, events: editingHook.events }}
-          onClose={() => setEditingHook(null)}
-          onCreate={async (input) => {
-            const saved = await mutate(
-              () =>
-                apiRequest(`/api/developer/webhooks/${editingHook.id}`, { method: "PATCH", body: input }),
-              "Webhook saved.",
-            );
-            if (saved === null) return false;
-            setEditingHook(null);
-            return true;
-          }}
-        />
+        <Suspense fallback={null}>
+          <NewWebhookDialog
+            key={editingHook.id}
+            open
+            busy={busy}
+            initial={{ url: editingHook.url, events: editingHook.events }}
+            onClose={() => setEditingHook(null)}
+            onCreate={async (input) => {
+              const saved = await mutate(
+                () =>
+                  apiRequest(`/api/developer/webhooks/${editingHook.id}`, { method: "PATCH", body: input }),
+                "Webhook saved.",
+              );
+              if (saved === null) return false;
+              setEditingHook(null);
+              return true;
+            }}
+          />
+        </Suspense>
       )}
       <ConfirmDialog
         open={revoking !== null}
@@ -353,13 +384,15 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
       />
       {revealed && <SecretOnce revealed={revealed} onClose={() => setRevealed(null)} />}
       {deliveries && (
-        <DeliveriesDialog
-          deliveries={deliveries}
-          now={now}
-          redelivering={redelivering}
-          onRedeliver={(row) => void redeliver(deliveries.webhook, row)}
-          onClose={() => setDeliveries(null)}
-        />
+        <Suspense fallback={null}>
+          <DeliveriesDialog
+            deliveries={deliveries}
+            now={now}
+            redelivering={redelivering}
+            onRedeliver={(row) => void redeliver(deliveries.webhook, row)}
+            onClose={() => setDeliveries(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

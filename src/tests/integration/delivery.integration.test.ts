@@ -5,7 +5,7 @@ import { ReportService } from "@/features/reports/services/report.service";
 import { IssueService } from "@/features/issues/services/issue.service";
 import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { deliveryIssuesHref } from "@/features/reports/lib/delivery";
-import { readListQuery } from "@/features/issues/lib/issue-list-url";
+import { readListQuery } from "@/features/issues/lib/issue-list-query";
 import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
 import type { Actor } from "@/shared/types/actor";
 import type { CycleTimeData } from "@/features/reports/types/report.types";

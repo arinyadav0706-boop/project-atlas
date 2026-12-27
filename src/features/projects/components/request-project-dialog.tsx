@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { PlusLine } from "@/shared/components/icons/line-icons";
 import { useCHotkey } from "@/features/projects/hooks/use-c-hotkey";
@@ -13,16 +12,22 @@ import {
   InlineError,
   ProjectDialogHeader,
 } from "@/features/projects/components/create-project-dialog";
-import {
-  createProjectRequestSchema,
-  REQUEST_REASON_MAX,
-  type CreateProjectRequestInput,
-} from "@/features/projects/validation/project-request.schemas";
+import { REQUEST_REASON_MAX } from "@/features/projects/types/project-request.types";
+import type { CreateProjectRequestInput } from "@/features/projects/validation/project-request.schemas";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTrigger } from "@/shared/components/ui/dialog";
 import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
+import { lazyResolver } from "@/shared/lib/lazy-resolver";
+
+// The schema (and zod) loads when the page is idle, not with it (PERF-26).
+const resolver = lazyResolver(() =>
+  Promise.all([
+    import("@hookform/resolvers/zod"),
+    import("@/features/projects/validation/project-request.schemas"),
+  ]).then(([{ zodResolver }, { createProjectRequestSchema }]) => zodResolver(createProjectRequestSchema)),
+);
 
 /**
  * Request a project (ADR-0090, 03_projects BR-15): what someone who can't
@@ -38,6 +43,7 @@ export function RequestProjectDialog({
 }) {
   const [open, setOpen] = useState(false);
   useCHotkey(withHotkey, useCallback(() => setOpen(true), []));
+  useEffect(() => resolver.whenIdle(), []);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -75,7 +81,7 @@ function RequestProjectForm({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const form = useForm<CreateProjectRequestInput>({
-    resolver: zodResolver(createProjectRequestSchema),
+    resolver,
     defaultValues: { name: "", key: "", reason: "" },
   });
   const { errors } = form.formState;

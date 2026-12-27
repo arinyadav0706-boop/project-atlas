@@ -3,6 +3,10 @@ import type { IssueLinkDto } from "@/features/dependencies/types/dependency.type
 
 // DTOs returned to the client — never the raw Prisma model.
 
+/** BR-9 — beyond this a "breakdown" is a project, and the parent page stops
+ *  being readable. */
+export const MAX_SUBTASKS_PER_PARENT = 50;
+
 export type IssueTypeDto = "EPIC" | "STORY" | "TASK" | "BUG" | "SUBTASK";
 
 /**

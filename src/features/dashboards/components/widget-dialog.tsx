@@ -27,12 +27,8 @@ import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { ISSUE_SORTS, type IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { SORT_PHRASE } from "@/features/dashboards/lib/describe-widget";
-import {
-  MAX_WIDGETS,
-  MAX_WIDGET_TITLE,
-  defaultDeliveryOptions,
-  isDeliveryWidgetType,
-} from "@/features/dashboards/validation/dashboard.schemas";
+import { MAX_WIDGETS, MAX_WIDGET_TITLE } from "@/features/dashboards/types/dashboard.types";
+import { defaultDeliveryOptions, isDeliveryWidgetType } from "@/features/dashboards/lib/delivery-widget";
 import { DELIVERY_RANGES, type DeliveryRange } from "@/features/reports/lib/delivery";
 import type { DeliveryProjectDto, DeliveryTeamDto } from "@/features/reports/types/delivery.types";
 import type {

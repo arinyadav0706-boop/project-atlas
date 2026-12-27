@@ -160,7 +160,10 @@ grid, in Stitch 02's card grammar (`HomePanel`: 15px title, quiet note, "⋯"):
   keyboard: focus the handle, Space to lift, arrow keys to move, Space to
   drop, Escape to cancel, with screen-reader announcements ("Moved EAG-12 to
   position 2 of 5"). The new order is saved at once; on failure the panel
-  re-reads.
+  re-reads. `@dnd-kit` loads apart from Home, just after the first paint and
+  only once the plan has two items (PERF-26): until then the grip is drawn
+  but the "Reorder" button isn't there yet, and focus on a row's control
+  stays on it when the sortable list takes over.
 - **Ticking** an open issue shows a toast "Move EAG-12 to Done?" with a
   **Move to Done** action when the server offered it (BR-7).
 - **Height:** from `lg` up the row is 360px and each column scrolls inside
