@@ -14,10 +14,7 @@ export default async function AdminTeamsPage(props: {
   const actor = await getActor();
   if (!actor || !hasCapability(actor, AdminCapability.MANAGE_TEAMS)) notFound();
 
-  const [teams, users] = await Promise.all([
-    TeamService.list(actor),
-    TeamService.listAssignableUsers(actor),
-  ]);
+  const teams = await TeamService.list(actor);
 
-  return <TeamsView teams={teams} users={users} initialTeamId={typeof team === "string" ? team : null} />;
+  return <TeamsView teams={teams} initialTeamId={typeof team === "string" ? team : null} />;
 }

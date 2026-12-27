@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -18,10 +18,13 @@ import { CountPill, PillSelect } from "@/shared/components/settings/settings-par
 import { FieldError } from "@/features/admin/components/admin-parts";
 import { selfAndDescendants } from "@/features/teams/lib/team-tree";
 import type {
-  AssignableUserDto,
   TeamDetailDto,
   TeamListItemDto,
+  TeamManagerDto,
 } from "@/features/teams/types/team.types";
+import { LazyPersonPicker, warmPersonPicker } from "@/features/people/components/lazy-person-picker";
+import { escapeClearsSearch, teamMemberReason } from "@/features/people/lib/person-picker";
+import type { PersonDto } from "@/features/people/types/people.types";
 
 export type PanelTarget = { mode: "create" } | { mode: "edit"; teamId: string };
 
@@ -42,7 +45,6 @@ const NONE = "";
 export function TeamPanel({
   target,
   teams,
-  users,
   onClose,
   onTarget,
   onDelete,
@@ -50,7 +52,6 @@ export function TeamPanel({
 }: {
   target: PanelTarget | null;
   teams: TeamListItemDto[];
-  users: AssignableUserDto[];
   onClose: () => void;
   onTarget: (target: PanelTarget) => void;
   onDelete: (team: TeamListItemDto) => void;
@@ -74,7 +75,6 @@ export function TeamPanel({
             mode={target.mode}
             team={team}
             teams={teams}
-            users={users}
             onClose={onClose}
             onCreated={(id) => {
               onChanged();
@@ -93,7 +93,6 @@ function PanelBody({
   mode,
   team,
   teams,
-  users,
   onClose,
   onCreated,
   onDelete,
@@ -102,14 +101,13 @@ function PanelBody({
   mode: PanelTarget["mode"];
   team: TeamListItemDto | null;
   teams: TeamListItemDto[];
-  users: AssignableUserDto[];
   onClose: () => void;
   onCreated: (id: string) => void;
   onDelete: (team: TeamListItemDto) => void;
   onChanged: () => void;
 }) {
   const [name, setName] = useState(team?.name ?? "");
-  const [managerId, setManagerId] = useState<string>(team?.manager?.id ?? NONE);
+  const [manager, setManager] = useState<TeamManagerDto | null>(team?.manager ?? null);
   const [parentId, setParentId] = useState<string>(team?.parentTeamId ?? NONE);
   const [nameError, setNameError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -139,7 +137,7 @@ function PanelBody({
     setSaving(true);
     const body = {
       name: trimmed,
-      managerId: managerId || null,
+      managerId: manager?.id ?? null,
       parentTeamId: parentId || null,
     };
     try {
@@ -202,12 +200,7 @@ function PanelBody({
           <span id="team-manager-label" className={LABEL}>
             Manager
           </span>
-          <PersonPicker
-            labelledBy="team-manager-label"
-            users={users}
-            value={managerId}
-            onChange={setManagerId}
-          />
+          <ManagerField labelledBy="team-manager-label" value={manager} onChange={setManager} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -239,7 +232,7 @@ function PanelBody({
           )}
         </div>
 
-        {editing && team && <Members team={team} users={users} onChanged={onChanged} />}
+        {editing && team && <Members team={team} onChanged={onChanged} />}
       </div>
 
       <div className="flex shrink-0 items-center justify-between border-t border-[#E3E5E9] px-6 py-4 dark:border-border">
@@ -277,47 +270,35 @@ function PanelBody({
 }
 
 // The manager field: the chosen person with a ×, or "No manager"; a click
-// opens a searchable list with avatars.
-function PersonPicker({
+// opens the person picker (ADR-0101), which lists people at once.
+function ManagerField({
   labelledBy,
-  users,
   value,
   onChange,
 }: {
   labelledBy: string;
-  users: AssignableUserDto[];
-  value: string;
-  onChange: (id: string) => void;
+  value: TeamManagerDto | null;
+  onChange: (manager: TeamManagerDto | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const chosen = users.find((u) => u.id === value) ?? null;
-  const q = query.trim().toLowerCase();
-  const matches = (q
-    ? users.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-    : users
-  ).slice(0, 50);
+  const close = useCallback(() => setOpen(false), []);
 
   return (
     <div className="flex h-[38px] w-full items-center rounded-[10px] border border-[#E8EAED] bg-surface pl-2.5 pr-1.5 focus-within:border-[#2F7EDA] dark:border-border">
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) setQuery("");
-        }}
-      >
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
             aria-labelledby={`${labelledBy} ${labelledBy}-value`}
+            onPointerEnter={warmPersonPicker}
+            onFocus={warmPersonPicker}
             className="flex h-full min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-none"
           >
-            {chosen ? (
+            {value ? (
               <>
-                <UserAvatar name={chosen.name} src={chosen.avatarUrl} className="size-6 text-[10px] font-semibold" />
+                <UserAvatar name={value.name} src={value.avatarUrl} className="size-6 text-[10px] font-semibold" />
                 <span id={`${labelledBy}-value`} className="truncate text-[13px] font-medium text-[#0B0D12] dark:text-foreground">
-                  {chosen.name}
+                  {value.name}
                 </span>
               </>
             ) : (
@@ -327,53 +308,29 @@ function PersonPicker({
             )}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[392px] p-2">
-          <input
+        <PopoverContent
+          align="start"
+          className="w-[392px] rounded-[20px] p-2.5"
+          onEscapeKeyDown={(event) => escapeClearsSearch(event.target) && event.preventDefault()}
+        >
+          <LazyPersonPicker
+            label="Search people for manager"
             autoFocus
-            type="text"
-            aria-label="Search people"
-            placeholder="Search people…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="mb-1 h-9 w-full rounded-full border border-[#E8EAED] bg-[#F8F9FA] px-3.5 text-[13px] outline-none focus-visible:border-[#2F7EDA] dark:border-border dark:bg-surface-sunken"
+            selected={value ? [value] : []}
+            onPick={(person) => {
+              onChange({ id: person.id, name: person.name, avatarUrl: person.avatarUrl });
+              close();
+            }}
+            onEscape={close}
+            listClassName="border-0"
           />
-          <ul role="listbox" aria-label="People" className="max-h-64 overflow-y-auto">
-            {matches.length === 0 ? (
-              <li className={cn("px-2 py-3 text-[13px]", MUTED)}>Nobody matches.</li>
-            ) : (
-              matches.map((u) => (
-                <li key={u.id} role="option" aria-selected={u.id === value}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChange(u.id);
-                      setOpen(false);
-                      setQuery("");
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[#F1F3F5] focus-visible:bg-[#F1F3F5] focus-visible:outline-none dark:hover:bg-muted dark:focus-visible:bg-muted",
-                      u.id === value && "bg-[#EAF3FD] dark:bg-accent-tint",
-                    )}
-                  >
-                    <UserAvatar name={u.name} src={u.avatarUrl} className="size-7 text-[11px] font-semibold" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium text-[#0B0D12] dark:text-foreground">
-                        {u.name}
-                      </span>
-                      <span className={cn("block truncate text-[11px]", MUTED)}>{u.email}</span>
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
         </PopoverContent>
       </Popover>
-      {chosen && (
+      {value && (
         <button
           type="button"
-          aria-label={`Remove ${chosen.name} as manager`}
-          onClick={() => onChange(NONE)}
+          aria-label={`Remove ${value.name} as manager`}
+          onClick={() => onChange(null)}
           className={cn(ROUND_X, "size-6")}
         >
           <MaterialSymbol name="close" size={16} />
@@ -385,15 +342,13 @@ function PersonPicker({
 
 function Members({
   team,
-  users,
   onChanged,
 }: {
   team: TeamListItemDto;
-  users: AssignableUserDto[];
   onChanged: () => void;
 }) {
   const [detail, setDetail] = useState<TeamDetailDto | null>(null);
-  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -417,16 +372,16 @@ function Members({
     };
   }, [team.id]);
 
-  const memberIds = new Set(detail?.members.map((m) => m.userId) ?? []);
-  const q = query.trim().toLowerCase();
-  const results = q
-    ? users
-        .filter((u) => !memberIds.has(u.id))
-        .filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-        .slice(0, 5)
-    : [];
+  const memberIds = useMemo(() => new Set(detail?.members.map((m) => m.userId) ?? []), [detail]);
+  // Someone added a moment ago may still carry their old team in the list.
+  const unavailable = useCallback(
+    (person: PersonDto) =>
+      memberIds.has(person.id) ? "Already in this team" : teamMemberReason(person, team.id),
+    [memberIds, team.id],
+  );
 
-  async function add(user: AssignableUserDto) {
+  async function add(user: PersonDto) {
+    setAdding(false);
     setBusy(true);
     try {
       await apiRequest(`/api/admin/teams/${team.id}/members`, {
@@ -438,7 +393,6 @@ function Members({
           ? `${user.name} moved from ${user.team.name}`
           : `${user.name} added`,
       );
-      setQuery("");
       await load();
       onChanged();
     } catch (error) {
@@ -474,59 +428,43 @@ function Members({
         <CountPill className="flex h-5 items-center px-2">{detail ? members.length : team.memberCount}</CountPill>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="relative flex items-center">
-          <MaterialSymbol name="search" size={17} className={cn("pointer-events-none absolute left-3", MUTED)} />
-          <input
-            type="text"
-            aria-label="Add member"
-            placeholder="Add member..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-9 w-full rounded-full border border-[#E8EAED] bg-[#F8F9FA] pl-9 pr-3.5 text-[13px] text-[#0B0D12] outline-none placeholder:text-[#5F6672] focus-visible:border-[#2F7EDA] dark:border-border dark:bg-surface-sunken dark:text-foreground dark:placeholder:text-muted-foreground"
-          />
-        </span>
-        {q && (
-          <ul
-            aria-label="People to add"
-            className="flex flex-col divide-y divide-[#F1F3F5] rounded-xl border border-[#E8EAED] bg-surface shadow-[0_4px_12px_rgba(16,24,40,0.08)] dark:divide-border dark:border-border"
+      <Popover open={adding} onOpenChange={setAdding}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            disabled={busy}
+            onPointerEnter={warmPersonPicker}
+            onFocus={warmPersonPicker}
+            className="flex h-9 w-full items-center gap-2 rounded-full border border-[#E8EAED] bg-[#F8F9FA] px-3.5 text-left text-[13px] font-medium text-[#2E3440] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 dark:border-border dark:bg-surface-sunken dark:text-foreground-soft dark:hover:bg-muted"
           >
-            {results.length === 0 ? (
-              <li className={cn("px-3 py-2.5 text-[13px]", MUTED)}>Nobody to add matches &ldquo;{query.trim()}&rdquo;.</li>
-            ) : (
-              results.map((u) => (
-                <li key={u.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <UserAvatar name={u.name} src={u.avatarUrl} className="size-7 text-[11px] font-semibold" />
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate text-[13px] font-semibold text-[#0B0D12] dark:text-foreground">
-                        {u.name}
-                      </span>
-                      <span className={cn("truncate text-[11px]", MUTED)}>
-                        {u.team ? `Currently in ${u.team.name} — adding moves them` : u.email}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => add(u)}
-                    aria-label={`Add ${u.name}`}
-                    className={cn(BLUE_BUTTON, "h-7 px-3 text-xs")}
-                  >
-                    Add
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        )}
-      </div>
+            <MaterialSymbol name="person_add" size={17} className={MUTED} />
+            Add member
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-[392px] rounded-[20px] p-2.5"
+          onEscapeKeyDown={(event) => escapeClearsSearch(event.target) && event.preventDefault()}
+        >
+          <LazyPersonPicker
+            label={`Search people to add to ${team.name}`}
+            autoFocus
+            selected={[]}
+            onPick={(person) => void add(person)}
+            unavailable={unavailable}
+            onEscape={() => setAdding(false)}
+            listClassName="border-0"
+          />
+          <p className={cn("px-1.5 pt-1.5 text-[11px]", MUTED)}>
+            Someone in another team moves here when added.
+          </p>
+        </PopoverContent>
+      </Popover>
 
       {!detail ? (
         <p className={cn("text-[13px]", MUTED)}>Loading members…</p>
       ) : members.length === 0 ? (
-        <p className={cn("text-[13px]", MUTED)}>No members yet. Search above to add someone.</p>
+        <p className={cn("text-[13px]", MUTED)}>No members yet. Use Add member to add someone.</p>
       ) : (
         <ul aria-label={`Members of ${team.name}`} className="flex flex-col">
           {shown.map((m) => (

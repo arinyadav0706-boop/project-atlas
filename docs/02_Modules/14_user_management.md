@@ -1,6 +1,6 @@
 # Module: User Management
 
-**Status:** Accepted v2.3 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (`CREATE_PROJECTS` grant, ADR-0090)
+**Status:** Accepted v2.4 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (people directory is not user management, ADR-0101)
 
 ## Overview
 
@@ -17,7 +17,7 @@ tables we don't need yet (CLAUDE.md rule #10).
 
 | Tier | Capability |
 |---|---|
-| **MVP (now)** | List users (paginated, searchable, role/status filters), invite a user, change org role, deactivate/reactivate — all ADMIN-gated, audited, with the last-admin guard. |
+| **MVP (now)** | List users (paginated, searchable, role/status filters), invite a user, change org role, deactivate/reactivate — all ADMIN-gated, audited, with the last-admin guard. The people pickers read a separate, non-admin **directory** (`GET /people`, ADR-0101): active people only, name/email/avatar/team, no role, status or sign-in fields. |
 | **Foundation (now)** | The `User` lifecycle model (invited→active→deactivated, soft-delete-safe), the centralized permission engine (ADR-0024) that resolves effective roles, and audit-action taxonomy for every user event — the extension points the Future items build on. |
 | **Future** | Workspaces & teams, groups, custom roles, permission inheritance, bulk CSV invite, SSO auto-link, SCIM provisioning/deprovisioning. All additive — see Extensibility. |
 

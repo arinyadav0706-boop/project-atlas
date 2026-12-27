@@ -141,23 +141,6 @@ export const TeamRepository = {
     return count > 0;
   },
 
-  // Active org users for the manager/member pickers, with the team each is in
-  // now so adding them can say it moves them (Stitch 24f). A deleted team's
-  // memberships are removed with it (BR-6), so the team is always live.
-  orgUsers(organizationId: string) {
-    return prisma.user.findMany({
-      where: { organizationId, isActive: true, deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatarUrl: true,
-        teamMemberships: { select: { team: { select: { id: true, name: true } } }, take: 1 },
-      },
-      orderBy: { name: "asc" },
-    });
-  },
-
   // Confirm a user exists in the org (validating manager/member assignment).
   userInOrg(userId: string, organizationId: string) {
     return prisma.user.findFirst({

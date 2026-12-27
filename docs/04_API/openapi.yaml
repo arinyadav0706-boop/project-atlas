@@ -35,6 +35,7 @@ tags:
   - name: workload
   - name: developer
   - name: my-day
+  - name: people
 
 paths:
   /users/me:
@@ -124,6 +125,53 @@ paths:
               schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /people:
+    get:
+      tags: [people]
+      summary: Search the organization's people directory (ADR-0101)
+      description: >
+        The people pickers' source: Add a member (03_projects BR-6a), and the
+        admin Teams manager and add-member fields (20_teams BR-10). Any active
+        member of the organization may call it, because every employee already
+        sees colleagues' names on issues and projects (03_projects BR-7). Only
+        active, non-deleted people in the caller's own organization are
+        returned, ordered by name then id, in keyset pages; an empty `q` lists
+        everyone. Only the fields below are returned: never the role, status,
+        sign-in or password fields. With `projectId`, each person carries their
+        live role in that project (`projectRole`, null when not a member), so
+        the picker can show "Already a member · Lead"; a project outside the
+        caller's organization, or deleted, is 404. Adding still goes through
+        `POST /projects/{projectId}/members`, which checks everything again.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+          description: Case-insensitive match on any part of the name or email; trimmed, empty = everyone
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+          description: The previous page's `nextCursor` (a user id)
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: projectId
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+          description: Annotate each person with their role in this project
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeoplePage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /admin/users:
     get:
@@ -5387,6 +5435,34 @@ components:
       enum: [VIEW_TIME_REPORTS, CREATE_PROJECTS]
       description: The allow-list of capabilities an admin may grant to a MEMBER (ADR-0083 §1).
 
+    PersonDto:
+      type: object
+      description: One person in the directory (ADR-0101). Nothing else about the account is exposed.
+      required: [id, name, email, avatarUrl, team, projectRole]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        team:
+          type: object
+          nullable: true
+          description: The one team they are in (20_teams BR-3)
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        projectRole:
+          type: string
+          nullable: true
+          enum: [LEAD, MEMBER, VIEWER]
+          description: Their live role in `projectId`; null when not a member or when no `projectId` was sent
+    PeoplePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PersonDto" } }
+        nextCursor: { type: string, nullable: true }
     ProfileDto:
       type: object
       description: The caller's own profile (16_profile.md). Access fields are read-only.
