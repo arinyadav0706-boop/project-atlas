@@ -203,6 +203,7 @@ is **clean, fast, secure, self-hostable** — not maximal surface area.
 
 - A manager opens EAGLES and immediately sees their team's workload and who's
   overloaded — **without building a report.**
+  *(Met 2026-12-27: Home's Team load panel, ADR-0100.)*
 - An exec sees delivery trends (throughput/cycle time) across teams on one
   dashboard. *(Met 2026-12-27: Throughput, Cycle time and Rollup cards,
   ADR-0097.)*

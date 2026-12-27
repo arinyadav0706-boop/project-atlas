@@ -27,8 +27,9 @@ describe("HomeLayoutService", () => {
     const rows = ["work", "summary", "sprint", "team", "projects", "activity"];
     repo.find.mockResolvedValue({ rows: [...rows, "focus"], hidden: ["myWeek", "gone"] });
     const layout = await HomeLayoutService.get({ ...actor, userId: "saved" });
-    // Saved before My Day: its row comes back in its default place (ADR-0093 §6).
-    expect(layout.rows).toEqual(["work", "summary", "day", "sprint", "team", "projects", "activity"]);
+    // Saved before My Day and Team load: their rows come back in their
+    // default places (ADR-0093 §6, ADR-0100).
+    expect(layout.rows).toEqual(["work", "summary", "day", "load", "sprint", "team", "projects", "activity"]);
     expect(layout).toMatchObject({ hidden: ["myWeek"], customized: true });
   });
 
