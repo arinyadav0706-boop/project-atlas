@@ -10,6 +10,19 @@ import type {
 
 // DTOs for dashboards (ADR-0044, docs/02_Modules/25_dashboards.md).
 
+// Constraints from docs/02_Modules/25_dashboards.md §7. Here rather than in
+// the schemas so the page reads them without loading zod (PERF-26).
+export const MAX_DASHBOARD_NAME = 80;
+export const MAX_WIDGET_TITLE = 60;
+/** Beyond this it is a report, not a dashboard, and the batched load stops
+ *  being one cheap request (BR-7). */
+export const MAX_WIDGETS = 12;
+/** A 200-person org must not render 200 bars (BR-10). */
+export const MAX_BREAKDOWN_SLICES = 12;
+export const LIST_WIDGET_ROWS = 10;
+export const ISSUE_WIDGET_TYPES = ["STAT", "BREAKDOWN", "LIST"] as const;
+export const DELIVERY_WIDGET_TYPES = ["THROUGHPUT", "CYCLE_TIME", "DELIVERY_ROLLUP"] as const;
+
 export type DashboardVisibilityDto = "PRIVATE" | "SHARED";
 /** Cards over the issue query, scoped to the viewer's projects (BR-3). */
 export type IssueWidgetTypeDto = "STAT" | "BREAKDOWN" | "LIST";

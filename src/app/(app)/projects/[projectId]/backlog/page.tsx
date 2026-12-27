@@ -7,7 +7,7 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { LabelService } from "@/features/labels/services/label.service";
 import { ComponentService } from "@/features/components/services/component.service";
 import { SprintPlanningView } from "@/features/sprints/components/sprint-planning-view";
-import { readBacklogQuery } from "@/features/backlog/lib/backlog-url";
+import { readBacklogQuery } from "@/features/backlog/lib/backlog-query";
 import { loadPageData } from "@/shared/lib/load-page-data";
 
 // The Backlog page (06_backlog, 07_sprint, Stitch 08). Rendered from the URL

@@ -2,27 +2,36 @@ import { z } from "zod";
 import { issueFilterSchema } from "@/features/issues/validation/issue-filter.schemas";
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { DEFAULT_DELIVERY_RANGE, DELIVERY_RANGES } from "@/features/reports/lib/delivery";
-import type {
-  DeliveryWidgetOptionsDto,
-  DeliveryWidgetTypeDto,
-  WidgetTypeDto,
+import {
+  DELIVERY_WIDGET_TYPES,
+  ISSUE_WIDGET_TYPES,
+  LIST_WIDGET_ROWS,
+  MAX_BREAKDOWN_SLICES,
+  MAX_DASHBOARD_NAME,
+  MAX_WIDGETS,
+  MAX_WIDGET_TITLE,
+  type DeliveryWidgetOptionsDto,
+  type DeliveryWidgetTypeDto,
 } from "@/features/dashboards/types/dashboard.types";
+import { defaultDeliveryOptions, isDeliveryWidgetType } from "@/features/dashboards/lib/delivery-widget";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/25_dashboards.md §7.
 
-export const MAX_DASHBOARD_NAME = 80;
-export const MAX_WIDGET_TITLE = 60;
-/** Beyond this it is a report, not a dashboard, and the batched load stops
- *  being one cheap request (BR-7). */
-export const MAX_WIDGETS = 12;
-/** A 200-person org must not render 200 bars (BR-10). */
-export const MAX_BREAKDOWN_SLICES = 12;
-export const LIST_WIDGET_ROWS = 10;
+// The limits and the delivery defaults live in zod-free modules so the page
+// can read them without loading zod (PERF-26); re-exported for the routes.
+export {
+  MAX_DASHBOARD_NAME,
+  MAX_WIDGET_TITLE,
+  MAX_WIDGETS,
+  MAX_BREAKDOWN_SLICES,
+  LIST_WIDGET_ROWS,
+  ISSUE_WIDGET_TYPES,
+  DELIVERY_WIDGET_TYPES,
+};
+export { isDeliveryWidgetType, defaultDeliveryOptions };
 
 export const dashboardVisibility = z.enum(["PRIVATE", "SHARED"]);
-export const ISSUE_WIDGET_TYPES = ["STAT", "BREAKDOWN", "LIST"] as const;
-export const DELIVERY_WIDGET_TYPES = ["THROUGHPUT", "CYCLE_TIME", "DELIVERY_ROLLUP"] as const;
 export const widgetType = z.enum([...ISSUE_WIDGET_TYPES, ...DELIVERY_WIDGET_TYPES]);
 export const widgetWidth = z.enum(["SMALL", "MEDIUM", "LARGE"]);
 export const breakdownBy = z.enum(["STATUS", "PRIORITY", "TYPE", "ASSIGNEE"]);
@@ -67,10 +76,6 @@ const DELIVERY_OPTIONS = {
   DELIVERY_ROLLUP: deliveryRollupOptionsSchema,
 } as const;
 
-export function isDeliveryWidgetType(type: WidgetTypeDto | string): type is DeliveryWidgetTypeDto {
-  return (DELIVERY_WIDGET_TYPES as readonly string[]).includes(type);
-}
-
 /** One shape for every delivery type: `groupBy` is null on the trends. */
 export function toDeliveryOptions(
   options: z.infer<typeof deliveryTrendOptionsSchema> | z.infer<typeof deliveryRollupOptionsSchema>,
@@ -81,11 +86,6 @@ export function toDeliveryOptions(
     teamId: options.teamId,
     groupBy: "groupBy" in options ? options.groupBy : null,
   };
-}
-
-/** A delivery type's defaults, as a fresh card in the dialog starts. */
-export function defaultDeliveryOptions(type: DeliveryWidgetTypeDto): DeliveryWidgetOptionsDto {
-  return toDeliveryOptions(DELIVERY_OPTIONS[type].parse({}));
 }
 
 /**

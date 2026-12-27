@@ -7,7 +7,8 @@ import { ComponentService } from "@/features/components/services/component.servi
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { IssuesView, type IssueListData } from "@/features/issues/components/issues-view";
-import { readListQuery, type IssueListQuery } from "@/features/issues/lib/issue-list-url";
+import type { IssueListQuery } from "@/features/issues/lib/issue-list-url";
+import { readListQuery } from "@/features/issues/lib/issue-list-query";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 

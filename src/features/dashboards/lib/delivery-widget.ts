@@ -1,15 +1,35 @@
 import { DEFAULT_DELIVERY_RANGE } from "@/features/reports/lib/delivery";
 import type { DeliveryQuery } from "@/features/reports/validation/delivery.schemas";
 import type { DeliveryDto } from "@/features/reports/types/delivery.types";
-import type {
-  DeliveryWidgetOptionsDto,
-  DeliveryWidgetTypeDto,
-  WidgetDataDto,
+import {
+  DELIVERY_WIDGET_TYPES,
+  type DeliveryWidgetOptionsDto,
+  type DeliveryWidgetTypeDto,
+  type WidgetDataDto,
+  type WidgetTypeDto,
 } from "@/features/dashboards/types/dashboard.types";
 
 // Delivery cards (25_dashboards BR-15, ADR-0097). A card is the Delivery page
 // asked with the card's options: these turn options into the page's query and
 // the page's answer into the card's payload, without touching a number.
+
+export function isDeliveryWidgetType(type: WidgetTypeDto | string): type is DeliveryWidgetTypeDto {
+  return (DELIVERY_WIDGET_TYPES as readonly string[]).includes(type);
+}
+
+/**
+ * A delivery type's defaults, as a fresh card in the dialog starts. The same
+ * values as the schemas' `.default()`s (a test holds them equal), written out
+ * so the page needn't load zod for them (PERF-26).
+ */
+export function defaultDeliveryOptions(type: DeliveryWidgetTypeDto): DeliveryWidgetOptionsDto {
+  return {
+    weeks: DEFAULT_DELIVERY_RANGE,
+    projectId: null,
+    teamId: null,
+    groupBy: type === "DELIVERY_ROLLUP" ? "PROJECT" : null,
+  };
+}
 
 /** The Delivery page's query for a card's options. */
 export function deliveryQueryOf(options: DeliveryWidgetOptionsDto): DeliveryQuery {

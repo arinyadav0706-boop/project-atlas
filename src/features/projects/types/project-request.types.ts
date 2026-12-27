@@ -1,7 +1,9 @@
 import type { ProjectCreationPolicyDto } from "@/features/admin/types/admin.types";
-import type { PROJECT_REQUEST_STATUSES } from "@/features/projects/validation/project-request.schemas";
 
 // DTOs for project requests (ADR-0090). Never the Prisma model.
+
+export const PROJECT_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED", "CANCELLED"] as const;
+export const REQUEST_REASON_MAX = 500;
 
 export type ProjectRequestStatusDto = (typeof PROJECT_REQUEST_STATUSES)[number];
 

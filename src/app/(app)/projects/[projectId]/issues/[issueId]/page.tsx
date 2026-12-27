@@ -22,7 +22,8 @@ import { IssuePageBody } from "@/features/issues/components/detail/issue-page-bo
 import { IssueDetailsCard } from "@/features/issues/components/detail/issue-details-card";
 import { IssueMetaCard } from "@/features/issues/components/detail/issue-meta-card";
 import { EpicChildren } from "@/features/issues/components/detail/epic-children";
-import { readListQuery, issueListSearch } from "@/features/issues/lib/issue-list-url";
+import { issueListSearch } from "@/features/issues/lib/issue-list-url";
+import { readListQuery } from "@/features/issues/lib/issue-list-query";
 import { LinkPanel } from "@/features/dependencies/components/link-panel";
 import { DevelopmentPanel } from "@/features/code-integration/components/development-panel";
 import { CommentsSection } from "@/features/comments/components/comments-section";

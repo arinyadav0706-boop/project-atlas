@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { handleRoute } from "@/shared/lib/api";
 import { requireActor } from "@/features/authentication/services/actor.service";
 import { IssueService } from "@/features/issues/services/issue.service";
-import { readListQuery } from "@/features/issues/lib/issue-list-url";
+import { readListQuery } from "@/features/issues/lib/issue-list-query";
 import { ValidationError } from "@/shared/lib/errors";
 
 type Params = { params: Promise<{ projectId: string }> };

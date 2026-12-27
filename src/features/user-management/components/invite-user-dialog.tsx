@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { toast } from "@/shared/lib/toast";
-import {
+import { lazyResolver } from "@/shared/lib/lazy-resolver";
+import type {
   inviteUserSchema,
-  type InviteUserInput,
+  InviteUserInput,
 } from "@/features/user-management/validation/user-management.schemas";
 import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -30,6 +30,14 @@ const FIELD =
 const LABEL = "mb-1.5 block text-[13px] font-medium text-[#16181D] dark:text-foreground";
 const HELP = "mt-1.5 text-xs leading-[1.4] text-[#6B6D7C] dark:text-muted-foreground";
 
+// The schema (and zod) loads when the page is idle, not with it (PERF-26).
+const resolver = lazyResolver(() =>
+  Promise.all([
+    import("@hookform/resolvers/zod"),
+    import("@/features/user-management/validation/user-management.schemas"),
+  ]).then(([{ zodResolver }, { inviteUserSchema: schema }]) => zodResolver(schema)),
+);
+
 // The server's refusals that belong under Email rather than in a toast: the
 // domain allow-list (BR-3) and an address already in use (BR-2).
 function isEmailRefusal(error: unknown): error is ApiRequestError {
@@ -43,9 +51,10 @@ export function InviteUserDialog({ onInvited }: { onInvited: () => void }) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const form = useForm<z.input<typeof inviteUserSchema>, unknown, InviteUserInput>({
-    resolver: zodResolver(inviteUserSchema),
+    resolver,
     defaultValues: { email: "", name: "", orgRole: "MEMBER" },
   });
+  useEffect(() => resolver.whenIdle(), []);
   const errors = form.formState.errors;
 
   async function onSubmit(input: InviteUserInput) {

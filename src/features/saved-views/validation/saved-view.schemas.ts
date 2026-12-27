@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { issueFilterSchema } from "@/features/issues/validation/issue-filter.schemas";
-import { SAVED_VIEW_GROUPS } from "@/features/saved-views/types/saved-view.types";
+import { MAX_VIEW_NAME_LENGTH, SAVED_VIEW_GROUPS } from "@/features/saved-views/types/saved-view.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
 // Constraints from docs/02_Modules/22_saved_views.md §7.
@@ -13,7 +13,8 @@ export const savedViewVisibility = z.enum(["PRIVATE", "SHARED"]);
 /** Null is the flat list (ADR-0099). */
 export const savedViewGroup = z.enum(SAVED_VIEW_GROUPS);
 
-export const MAX_VIEW_NAME_LENGTH = 80;
+// In the view types so the page reads it without loading zod (PERF-26).
+export { MAX_VIEW_NAME_LENGTH };
 
 // The filter is validated with the SAME schema the query string uses (BR-7), so
 // a view can never hold a filter the ad-hoc list could not express.

@@ -9,8 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { ICON_BUTTON, PillSelect } from "@/shared/components/settings/settings-parts";
 import { AdminSwitch, FieldError } from "@/features/admin/components/admin-parts";
 import { TimesheetAdminApiError, timesheetAdminApi, type ArchivedClash } from "@/features/timesheets/api/timesheet-admin-api";
-import type { AdminClientDto } from "@/features/timesheets/types/timesheet-admin.types";
-import { CURRENCIES } from "@/features/timesheets/validation/timesheet-admin.schemas";
+import { CURRENCIES, type AdminClientDto } from "@/features/timesheets/types/timesheet-admin.types";
 import {
   ADMIN_DIALOG,
   HELP,
