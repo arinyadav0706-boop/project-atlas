@@ -126,6 +126,16 @@ Server/Client split is correct. Watch items:
   shows (example: `RecordProjectVisit`). Adding a `loading.tsx` turns this on
   for a route that didn't have it. Put it in a `(list)` route group when pages
   below must still be able to answer 404.
+- **Keep zod out of client bundles where a page only reads.** A constant a
+  component needs goes in the feature's `types/` module, not its schema; a
+  URL reader that parses with a schema lives apart from the client's URL
+  writer; a form open on load uses `lazyResolver` and a schema read by hand
+  uses `lazyModule` (PERF-26). zod costs about 32 kB gzip.
+- **Anything that opens on a click loads apart from the page** — when idle,
+  or when the pointer or focus reaches its button (`preloadWhenIdle`,
+  `useOpenedOnce`, `LazyCreateIssueDialog`). Measure First Load JS on a
+  webpack build after any feature that adds client code (05 §Performance
+  budgets); a page over budget is a bug, not a reason to raise it.
 - Long lists must be **paginated** (done for issues) and, once page sizes
   climb, **virtualized** (`@tanstack/react-virtual`). Until then, keep row
   entrance animations capped (the issue list caps stagger delay).
@@ -184,6 +194,17 @@ that reason. **Sign in's budget was raised 200→205 kB on 2026-12-25**
 security upgrade, not app code, and the alternative — validating Sign in on
 the server only — would lose instant field errors and the shared schema
 (CLAUDE.md rule 7). Measured after GL-14: 202.9 kB.
+
+**Re-measured 2026-12-27 after round 2 (PERF-26):** fifteen pages had gone
+over without anyone measuring — Home 287.2, Timesheets 272.0, Time reports
+292.6, Profile 286.5, Developer 270.3, admin Organization 295.3, Timesheet
+clients and policy 285.3 / 287.4 (all <270); Projects 325.3, Project requests
+312.3, Issues workspace 325.0, Dashboards 335.5, admin Users 317.1 (<310);
+Backlog 351.4 and the issue page 360.1 (<335). Most of it was already there
+on the previous release (c83e29a); round 2 added My Day's @dnd-kit, the
+checklist panel and the delivery cards on top. After the fix every page is
+under its budget again with **no budget raised** (§Round 2 re-measure below);
+the tightest are Developer 269.5 and Time reports 268.0 against 270.
 
 All of these figures are from a webpack build, which is what Vercel ships
 (`vercel-build` runs `next build --webpack`). Plain `next build` is Turbopack
@@ -297,6 +318,88 @@ Left for later, each in the backlog: the Material Symbols path table (27.7 kB
 on every page, PERF-18), the shell's Radix menu and popover (about 33 kB,
 PERF-19), drag and drop on Board, Backlog and Dashboards (16 kB, PERF-20),
 and form dialogs that still load with their page (PERF-21).
+
+### Round 2 re-measure (2026-12-27)
+
+PERF-26. Measured on `next build --webpack` + `next start` against a freshly
+seeded database (`prisma:seed`), First Load JS as defined under the budgets,
+signed in as Kavya Iyer (org member, demo project lead); admin pages as Aditi
+Sharma (org admin). "Before" is the coordinator branch at 8f4e9a9, "after" is
+this change merged with b1a3e6c. The previous release (c83e29a) was built
+alongside to find what grew.
+
+What was in the way, and what moved out of the first load:
+
+- **zod (about 32 kB gzip) on pages that only read a constant from a schema
+  module.** A schema module runs `z.object(…)` at import, so webpack keeps it
+  and zod even when the page uses only `MAX_WIDGETS`. The limits now live in
+  each feature's types module and the schema re-exports them (dashboards,
+  projects, project requests, saved views, issues, checklists, timesheet
+  admin).
+- **zod on every project page through the URL helpers.** `issue-list-url`,
+  `board-url` and `backlog-url` held both the client's URL writers and the
+  server's readers (`parseIssueFilter`). The readers moved to
+  `issue-list-query.ts`, `board-query.ts` and `backlog-query.ts`, which only
+  pages and routes import.
+- **Forms open on load** (Organization settings, the Profile name, Invite
+  user, Request a project, Decline request) keep react-hook-form but load
+  their schema when the page is idle: `lazyResolver` (`shared/lib/
+  lazy-resolver.ts`) is a resolver that imports the zod schema on first use;
+  `lazyModule` does the same for a schema read by hand (checklist text,
+  Profile name). The schema is still the route's (CLAUDE.md rule 7).
+- **Dialogs that open on a click** now load when the page is idle or the
+  pointer or focus reaches their button (the PERF-16 pattern): Create
+  project's form (`create-project-form.tsx`), Customize Home
+  (`customize-home-panel.tsx`), Home's Approve all, My timesheet's Add row,
+  Edit row, Recurring and Approval history, the review's Unlock week, and
+  Developer's New token, New/Edit webhook and Deliveries.
+- **My Day's drag and drop (@dnd-kit, about 19 kB gzip)** loads right after
+  the first paint, and only once the plan has two items
+  (`my-day-sortable-list.tsx`). Until then the same rows are drawn with the
+  grip but no "Reorder" button, so a key press can't land on a handle that
+  does nothing; keyboard reorder and its announcements are unchanged once it
+  arrives, and focus on a row's control is put back on the same control when
+  the sortable list takes over.
+- **The (app) not-found boundary pulled My timesheet into Time reports.** Its
+  `next/link` was resolved through the page's client manifest, and on a page
+  that renders no server Link Next took a sibling route's chunks: Time
+  reports, Approvals and Team loaded the whole /timesheets page (19 kB). The
+  boundary's "Back to home" is a plain link now.
+
+| Page | Budget | Before kB | After kB |
+|---|---|---|---|
+| Sign in | 205 | 202.7 | 202.9 |
+| Home | 270 | 287.2 | 260.1 |
+| Inbox | 270 | 251.8 | 251.9 |
+| Workload / All people / Projects | 270 | 255.4 / 251.8 / 256.2 | 255.5 / 251.9 / 256.4 |
+| My team | 270 | 251.7 | 251.8 |
+| Timesheets | 270 | 272.0 | 260.7 |
+| Timesheets Approvals / Team | 270 | 264.7 / 262.4 | 243.6 / 243.6 |
+| Time reports | 270 | 292.6 | 268.0 |
+| Profile | 270 | 286.5 | 257.9 |
+| Developer | 270 | 270.3 | 269.5 |
+| Delivery | 270 | 257.3 | 257.4 |
+| Admin Organization | 270 | 295.3 | 265.0 |
+| Admin Teams, Fields, Code, Flags, Audit | 270 | 251.9–267.4 | 252.0–267.5 |
+| Admin Timesheets, Activities | 270 | 244.9 / 254.9 | 245.0 / 255.1 |
+| Admin Timesheet clients / policy | 270 | 285.3 / 287.4 | 255.4 / 257.6 |
+| Projects | 310 | 325.3 | 293.5 |
+| Project requests | 310 | 312.3 | 280.7 |
+| Issues workspace | 310 | 325.0 | 293.7 |
+| Dashboards | 310 | 335.5 | 304.7 |
+| Admin Users | 310 | 317.1 | 286.5 |
+| Issues (project) | 335 | 327.1 | 296.4 |
+| Board | 335 | 333.1 | 302.4 |
+| Backlog | 335 | 351.4 | 320.7 |
+| Timeline / Calendar | 335 | 302.9 / 300.6 | 303.0 / 300.7 |
+| Reports (project) | 335 | 281.2 | 281.5 |
+| Settings General / Automations / Members | 335 | 317.3 / 311.1 / 321.2 | 317.2 / 311.0 / 321.2 |
+| Issue page | 335 | 360.1 | 330.4 |
+
+Signed in as the org admin, the same pages measure within 0.1 kB of these.
+The pages that didn't change move by ±0.2 kB, which is the shell's own
+churn. To keep it this way, see the two Frontend rules on zod and lazy
+loading above.
 
 ## Future-proofing flags (plan, don't build yet)
 
