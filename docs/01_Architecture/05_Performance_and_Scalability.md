@@ -380,7 +380,8 @@ What was in the way, and what moved out of the first load:
 | Developer | 270 | 270.3 | 269.5 |
 | Delivery | 270 | 257.3 | 257.4 |
 | Admin Organization | 270 | 295.3 | 265.0 |
-| Admin Teams, Fields, Code, Flags, Audit | 270 | 251.9–267.4 | 252.0–267.5 |
+| Admin Teams | 270 | 267.4 | 269.4 |
+| Admin Fields, Code, Flags, Audit | 270 | 251.9–263.2 | 252.0–263.3 |
 | Admin Timesheets, Activities | 270 | 244.9 / 254.9 | 245.0 / 255.1 |
 | Admin Timesheet clients / policy | 270 | 285.3 / 287.4 | 255.4 / 257.6 |
 | Projects | 310 | 325.3 | 293.5 |
@@ -393,8 +394,14 @@ What was in the way, and what moved out of the first load:
 | Backlog | 335 | 351.4 | 320.7 |
 | Timeline / Calendar | 335 | 302.9 / 300.6 | 303.0 / 300.7 |
 | Reports (project) | 335 | 281.2 | 281.5 |
-| Settings General / Automations / Members | 335 | 317.3 / 311.1 / 321.2 | 317.2 / 311.0 / 321.2 |
+| Settings General / Automations / Members | 335 | 317.3 / 311.1 / 321.2 | 317.3 / 311.1 / 279.9 |
 | Issue page | 335 | 360.1 | 330.4 |
+
+Settings → Members and admin Teams were measured after the searchable
+PersonPicker merged (fd95a73). It first put admin Teams at 298.6 kB because
+the picker read its page size from `people.schemas`, which pulls in zod; the
+people limits now live in `people.types` (re-exported by the schema), which
+brought Teams to 269.4 and Members to 279.9 (the picker loads lazily there).
 
 Signed in as the org admin, the same pages measure within 0.1 kB of these.
 The pages that didn't change move by ±0.2 kB, which is the shell's own
