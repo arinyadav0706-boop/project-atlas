@@ -14,7 +14,6 @@ vi.mock("@/features/teams/repositories/team.repository", () => ({
     removeMember: vi.fn(),
     reportsByUserIds: vi.fn(),
     userInOrg: vi.fn(),
-    orgUsers: vi.fn(),
     managesAnyTeam: vi.fn(),
   },
 }));
@@ -139,17 +138,5 @@ describe("Stitch 24 picker and list data (ADR-0080)", () => {
     ] as never);
     const [row] = await TeamService.list(admin);
     expect(row?.manager).toEqual({ id: "m1", name: "Rahul", avatarUrl: "https://x/a.png" });
-  });
-
-  it("gives each assignable person their avatar and current team", async () => {
-    repo.orgUsers.mockResolvedValue([
-      { id: "u1", name: "Rohit", email: "r@x", avatarUrl: null, teamMemberships: [{ team: { id: "pd", name: "Product & Design" } }] },
-      { id: "u2", name: "Zoe", email: "z@x", avatarUrl: "https://x/z.png", teamMemberships: [] },
-    ] as never);
-    await expect(TeamService.listAssignableUsers(admin)).resolves.toEqual([
-      { id: "u1", name: "Rohit", email: "r@x", avatarUrl: null, team: { id: "pd", name: "Product & Design" } },
-      { id: "u2", name: "Zoe", email: "z@x", avatarUrl: "https://x/z.png", team: null },
-    ]);
-    await expect(TeamService.listAssignableUsers(member)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

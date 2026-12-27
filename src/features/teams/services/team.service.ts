@@ -6,7 +6,6 @@ import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { TeamRepository } from "@/features/teams/repositories/team.repository";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import type {
-  AssignableUserDto,
   MyTeamDto,
   TeamDetailDto,
   TeamListItemDto,
@@ -82,18 +81,6 @@ export const TeamService = {
   // Nav gate — no capability needed; anyone can manage a team via managerId.
   managesAnyTeam(actor: Actor): Promise<boolean> {
     return TeamRepository.managesAnyTeam(actor.userId, actor.organizationId);
-  },
-
-  async listAssignableUsers(actor: Actor): Promise<AssignableUserDto[]> {
-    requireCapability(actor, AdminCapability.MANAGE_TEAMS);
-    const rows = await TeamRepository.orgUsers(actor.organizationId);
-    return rows.map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      avatarUrl: u.avatarUrl,
-      team: u.teamMemberships[0]?.team ?? null,
-    }));
   },
 
   async getDetail(actor: Actor, teamId: string): Promise<TeamDetailDto> {

@@ -24,22 +24,22 @@ import {
 import { teamInitials, treeRows, type TreeRow } from "@/features/teams/lib/team-tree";
 import { TeamPanel, type PanelTarget } from "./team-panel";
 import { DeleteTeamDialog } from "./delete-team-dialog";
-import type { AssignableUserDto, TeamListItemDto } from "@/features/teams/types/team.types";
+import type { TeamListItemDto } from "@/features/teams/types/team.types";
+import { usePreloadPersonPicker } from "@/features/people/components/lazy-person-picker";
 
 const MUTED = "text-[#5F6672] dark:text-muted-foreground";
 
 // Stitch 24e: the teams as a tree, + New team and the 24f panel, 24g confirm.
 export function TeamsView({
   teams,
-  users,
   initialTeamId = null,
 }: {
   teams: TeamListItemDto[];
-  users: AssignableUserDto[];
   /** `?team=<id>` — an audit row's link opens that team (13_admin BR-2a). */
   initialTeamId?: string | null;
 }) {
   const router = useRouter();
+  usePreloadPersonPicker();
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
@@ -173,7 +173,6 @@ export function TeamsView({
       <TeamPanel
         target={panel}
         teams={teams}
-        users={users}
         onClose={() => setPanel(null)}
         onTarget={setPanel}
         onDelete={(team) => setDeleting(team)}

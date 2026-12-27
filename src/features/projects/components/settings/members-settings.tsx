@@ -2,8 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -12,17 +10,17 @@ import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/lib/utils";
 import type { ProjectDto, ProjectMemberDto } from "@/features/projects/types/project.types";
+import { AddMemberDialog } from "@/features/projects/components/settings/add-member-dialog";
 import {
-  addProjectMemberSchema,
-  type AddProjectMemberInput,
-} from "@/features/projects/validation/project.schemas";
+  usePreloadPersonPicker,
+  warmPersonPicker,
+} from "@/features/people/components/lazy-person-picker";
 import {
   CardHeader,
   ICON_BUTTON,
@@ -54,12 +52,16 @@ export function MembersSettings({
   project,
   members,
   currentUserId,
+  canInvite,
 }: {
   project: ProjectDto;
   members: ProjectMemberDto[];
   currentUserId: string;
+  /** May invite new people (Admin → Users); offered when a search finds no one. */
+  canInvite: boolean;
 }) {
   const router = useRouter();
+  usePreloadPersonPicker();
   const canEdit = project.myRole === "LEAD" && project.status !== "ARCHIVED";
   const [removeTarget, setRemoveTarget] = useState<ProjectMemberDto | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -120,7 +122,13 @@ export function MembersSettings({
         className={canEdit ? undefined : "mb-4"}
         action={
           canEdit ? (
-            <button type="button" className={PRIMARY_BUTTON} onClick={() => setAdding(true)}>
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
+              onClick={() => setAdding(true)}
+              onPointerEnter={warmPersonPicker}
+              onFocus={warmPersonPicker}
+            >
               + Add member
             </button>
           ) : undefined
@@ -252,7 +260,9 @@ export function MembersSettings({
         className="mt-4 min-h-0 px-0 py-0 text-xs"
       />
 
-      {canEdit && <AddMemberDialog projectId={project.id} open={adding} onOpenChange={setAdding} />}
+      {canEdit && (
+        <AddMemberDialog projectId={project.id} canInvite={canInvite} open={adding} onOpenChange={setAdding} />
+      )}
 
       <Dialog open={removeTarget !== null} onOpenChange={(open) => !open && setRemoveTarget(null)}>
         <DialogContent
@@ -288,162 +298,5 @@ export function MembersSettings({
         </DialogContent>
       </Dialog>
     </SettingsCard>
-  );
-}
-
-const ROLE_CHOICES: { value: Role; label: string }[] = [
-  { value: "MEMBER", label: "Member — creates and edits issues" },
-  { value: "LEAD", label: "Lead — manages the project" },
-  { value: "VIEWER", label: "Viewer — read-only" },
-];
-
-// Stitch 22h. The role is three radio cards rather than a menu: all three fit,
-// and each says what the role can do.
-function AddMemberDialog({
-  projectId,
-  open,
-  onOpenChange,
-}: {
-  projectId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const router = useRouter();
-  const [submitting, setSubmitting] = useState(false);
-  const form = useForm<AddProjectMemberInput>({
-    resolver: zodResolver(addProjectMemberSchema),
-    defaultValues: { email: "", role: "MEMBER" },
-  });
-  const role = form.watch("role");
-
-  async function onSubmit(input: AddProjectMemberInput) {
-    setSubmitting(true);
-    try {
-      await apiRequest(`/api/projects/${projectId}/members`, { method: "POST", body: input });
-      toast.success("Member added");
-      onOpenChange(false);
-      form.reset();
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add member.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        closeButton={false}
-        overlayClassName="bg-[rgba(22,24,29,0.24)]"
-        className="max-w-[480px] rounded-[28px] border-0 bg-surface p-7 shadow-[0_20px_48px_rgba(16,24,40,0.16)]"
-      >
-        <div className="flex items-center justify-between">
-          <DialogTitle className="text-xl font-semibold tracking-normal text-[#16181D] dark:text-foreground">
-            Add a member
-          </DialogTitle>
-          <DialogClose
-            aria-label="Close"
-            className="flex items-center justify-center rounded-full p-1 text-xl leading-none text-[#6B6D7C] hover:text-[#16181D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:text-foreground"
-          >
-            ×
-          </DialogClose>
-        </div>
-        <DialogDescription className="mt-1.5 text-[13px] leading-[18px] text-[#6B6D7C] dark:text-muted-foreground">
-          They must already have an EAGLES account (signed in at least once, or invited by an
-          admin).
-        </DialogDescription>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <div className="mt-5">
-            <label
-              htmlFor="member-email"
-              className="mb-1.5 block text-[13px] font-medium text-[#16181D] dark:text-foreground"
-            >
-              Email
-            </label>
-            <input
-              id="member-email"
-              type="email"
-              placeholder="colleague@company.com"
-              autoFocus
-              aria-invalid={Boolean(form.formState.errors.email)}
-              className="h-10 w-full rounded-full border border-[#E3E5E9] bg-surface px-3.5 text-sm text-[#16181D] placeholder:text-[#6B6D7C] focus-visible:border-[#276ECA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:text-foreground dark:placeholder:text-muted-foreground"
-              {...form.register("email")}
-            />
-            {form.formState.errors.email && (
-              <p role="alert" className="mt-1.5 text-xs text-danger-text">
-                {form.formState.errors.email.message}
-              </p>
-            )}
-          </div>
-          <fieldset className="mt-4">
-            <legend className="mb-2 block text-[13px] font-medium text-[#16181D] dark:text-foreground">
-              Role
-            </legend>
-            <div className="flex flex-col gap-2">
-              {ROLE_CHOICES.map((choice) => {
-                const on = role === choice.value;
-                return (
-                  <label
-                    key={choice.value}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-2.5 rounded-[14px] px-3.5 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus",
-                      on
-                        ? "border-[1.5px] border-[#276ECA] bg-[#F8FBFF] dark:border-primary-ink dark:bg-accent-tint"
-                        : "border border-[#E3E5E9] bg-surface hover:bg-[#F8F9FA] dark:border-border dark:hover:bg-muted",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="member-role"
-                      value={choice.value}
-                      checked={on}
-                      onChange={() => form.setValue("role", choice.value)}
-                      className="sr-only"
-                    />
-                    {/* Stitch's unselected ring is #D2D6DB (1.5:1); #91959A is the
-                        nearest grey a control's edge can be seen at (3:1). */}
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-4 shrink-0 rounded-full bg-surface",
-                        on
-                          ? "border-[5px] border-[#276ECA] dark:border-primary-ink"
-                          : "border-[1.5px] border-[#91959A] dark:border-muted-foreground",
-                      )}
-                    />
-                    <span
-                      className={cn(
-                        "text-sm text-[#16181D] dark:text-foreground",
-                        on && "font-medium",
-                      )}
-                    >
-                      {choice.label}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-          <div className="mt-6 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              disabled={submitting}
-              className="h-10 rounded-full px-4 text-sm font-medium text-[#555663] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-foreground-soft dark:hover:bg-muted"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-10 rounded-full bg-[#276ECA] px-[18px] text-sm font-medium text-white hover:bg-[#1F63B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
-            >
-              {submitting ? "Adding…" : "Add member"}
-            </button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

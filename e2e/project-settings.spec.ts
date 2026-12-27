@@ -57,13 +57,69 @@ test("a lead opens Add a member (22h)", async ({ page }) => {
   const main = page.locator("#main");
   await main.getByRole("button", { name: /add member/i }).click();
   const dialog = page.getByRole("dialog", { name: "Add a member" });
-  await expect(dialog.getByLabel("Email")).toBeVisible();
+  // People are listed as the dialog opens, before anything is typed (ADR-0101).
+  await expect(dialog.getByRole("combobox", { name: "Search people to add" })).toBeFocused();
+  await expect(dialog.getByRole("option").first()).toBeVisible({ timeout: 15000 });
+  // The lead who just created the project is already in it.
+  await dialog.getByRole("combobox", { name: "Search people to add" }).fill("kavya.iyer");
+  await expect(dialog.getByRole("option", { name: /Kavya Iyer.*Already a member · Lead/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   // The role is three radio cards; Member is the default.
   await expect(dialog.getByRole("radio", { name: /^Member/ })).toBeChecked();
   await dialog.getByText("Viewer — read-only").click();
   await expect(dialog.getByRole("radio", { name: /^Viewer/ })).toBeChecked();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test("a lead adds a person picked from the list (22h, ADR-0101)", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const projectId = await createProject(page, `Picker ${Date.now()}`);
+
+  await page.goto(`/projects/${projectId}/settings/members`);
+  const main = page.locator("#main");
+  await main.getByRole("button", { name: /add member/i }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a member" });
+  const search = dialog.getByRole("combobox", { name: "Search people to add" });
+
+  // Listed without typing; no fixed count, since other specs add people.
+  await expect(dialog.getByRole("listbox", { name: "People" })).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole("option").first()).toBeVisible();
+
+  // Search by name, then pick with the keyboard.
+  await search.fill("Ananya Reddy");
+  const ananya = dialog.getByRole("option", { name: /Ananya Reddy/ });
+  await expect(ananya).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole("status").filter({ hasText: /match.*Ananya Reddy/ })).toBeAttached();
+  await search.press("Enter");
+  await expect(ananya).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("button", { name: "Remove Ananya Reddy" })).toBeVisible();
+
+  await dialog.getByText("Viewer — read-only").click();
+  await dialog.getByRole("button", { name: "Add member" }).click();
+  await expect(page.getByText("Member added")).toBeVisible({ timeout: 15000 });
+  await expect(dialog).toBeHidden();
+
+  const row = main.getByRole("row", { name: /Ananya Reddy/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("combobox", { name: "Role of Ananya Reddy" })).toHaveValue("VIEWER");
+
+  // Opened again, she is listed but can't be picked twice.
+  await main.getByRole("button", { name: /add member/i }).click();
+  await dialog.getByRole("combobox", { name: "Search people to add" }).fill("Ananya Reddy");
+  await expect(dialog.getByRole("option", { name: /Ananya Reddy.*Already a member · Viewer/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+    { timeout: 15000 },
+  );
+
+  // A full address that matches no one gets the account guidance.
+  await dialog.getByRole("combobox", { name: "Search people to add" }).fill("nobody.here@example.com");
+  await expect(dialog.getByText("They must already have an EAGLES account", { exact: false })).toBeVisible({
+    timeout: 15000,
+  });
 });
 
 test("a member sees the read-only settings (22g)", async ({ browser }) => {

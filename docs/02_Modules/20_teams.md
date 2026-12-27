@@ -1,7 +1,7 @@
 # Module 20 — Teams & Hierarchy
 
-**Status:** v1.2 (V2 Epic 2; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21) · **ADRs:** 0031 (org/team model), 0032 (manager
-visibility), 0074 (My team, Stitch 20), 0080 (Admin Teams, Stitch 24) · **Enables:** Workload (Epic 3), team reports (Epic 4).
+**Status:** v1.3 (V2 Epic 2; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21; person picker 2026-12-27) · **ADRs:** 0031 (org/team model), 0032 (manager
+visibility), 0074 (My team, Stitch 20), 0080 (Admin Teams, Stitch 24), 0101 (people directory and person picker) · **Enables:** Workload (Epic 3), team reports (Epic 4).
 
 ## Overview
 The **people axis** — teams, managers, and reporting lines — orthogonal to
@@ -39,6 +39,14 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   parent team and the member count opens the team, whose panel lists its
   members. `/admin/teams?team=<id>` opens that team on arrival (the audit log
   links here); an unknown id opens nothing.
+- **BR-10** (ADR-0101, 2026-12-27): the panel's **Manager** and **Add member**
+  fields pick from the organization's people directory (`GET /people`), which
+  lists active people as soon as the picker opens and searches on the server in
+  pages of 20. The Teams page no longer loads every user with it. Someone
+  already in the team is shown disabled ("Already in this team"); someone in
+  another team shows it beside their email ("priya@… · Beta"), and the picker
+  says "Someone in another team moves here when added". The server checks are
+  unchanged (same org, active, one team per person).
 
 ## Database (ADR-0031, DB design §2.19)
 - `Team { id, organizationId, name, managerId?, parentTeamId?, +audit, deletedAt }`
@@ -53,6 +61,7 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 - `POST /api/admin/teams/{teamId}/members` — add a user (moves if already teamed).
 - `DELETE /api/admin/teams/{teamId}/members/{userId}` — remove.
 - `GET /api/teams/my` — the caller's reports (managed users), for "My Team".
+- `GET /api/people` — the people directory the panel's pickers read (ADR-0101).
 
 ## UI
 - **Admin console → Teams** (`/admin/teams`, Stitch 24e–24g, ADR-0080):
@@ -69,13 +78,16 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
       moves them."
   - **The side panel (24f), for both Edit team and + New team:**
     - Name.
-    - Manager: a picker with avatars; the chosen person shows with a ×.
+    - Manager: the chosen person (avatar, name, ×) or "No manager"; a click
+      opens the person picker (ADR-0101) in a popover, people listed at once.
     - Parent team: hides the team itself and everything under it — "Platform
       and the teams under it can't be picked."
     - Members (edit only):
       - a count pill;
-      - an "Add member..." search whose results show the person's current
-        team ("Currently in Product & Design — adding moves them");
+      - an "Add member" button that opens the person picker in a popover,
+        people listed at once, each with their current team beside their
+        email, members of this team disabled ("Already in this team"), and
+        "Someone in another team moves here when added"; picking adds them;
       - the first 10 members by name, each with a ×, then "View all 24".
       - Adding and removing a member happen at once; name, manager and
         parent wait for Save changes.
@@ -107,6 +119,9 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 - My team shows name, email and team per report; search narrows by name or
   email; the team chips appear only when reports span two or more teams.
 - Deleting a team re-parents its children and detaches members; audit recorded.
+- In the panel, opening Manager or + Add member lists people without typing;
+  typing narrows by name or email; a member of this team is disabled; picking a
+  person in another team adds them with "<name> moved from <team>" (BR-10).
 
 ## Validation
 - `name`: 1…80, trimmed. `managerId`/`parentTeamId`: cuid or null, same org.
