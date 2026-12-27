@@ -71,6 +71,7 @@ gains or loses anything by this change except where §3 says so.
 | Workload — a lead's project view and its drill-in (21 BR-17)‡ | — | — | — | no (project-granted) |
 | Home — Completed by assignee | reports' bars (+ own) | `MANAGE_TEAMS` → every bar | — | no (roll-up) |
 | Home — Team timesheets | reports | none — managers only (02_home BR-24) | — | no (roll-up) |
+| Home — Team load (added by ADR-0100) | Workload's default team in scope | `MANAGE_TEAMS` → every team | — | no (roll-up); its names open the audited drill-in |
 | My team | reports | none — managers only | — | no (a list of names) |
 | Issue list filtered to a person (22 BR-2a) | report's projects added | `MANAGE_TEAMS`† | — | **yes** `ISSUES` |
 | Issue list filtered to a team (22 BR-14a) | managed team's projects added | `MANAGE_TEAMS`† | — | no (roll-up) |

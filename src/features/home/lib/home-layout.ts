@@ -2,13 +2,16 @@
 // panels; this is the vocabulary and the default. Pure, so the page, the
 // service and the dialog all read the same rules.
 
-// "day" (My Day, ADR-0093 §6) sits under the Summary cards by default.
-export const HOME_ROWS = ["summary", "day", "sprint", "work", "team", "projects", "activity"] as const;
+// "day" (My Day, ADR-0093 §6) sits under the Summary cards by default, and
+// "load" (Team load, ADR-0100) under My Day, so a manager sees it on the first
+// screen. "load" holds only a team panel: for anyone else it is never drawn.
+export const HOME_ROWS = ["summary", "day", "load", "sprint", "work", "team", "projects", "activity"] as const;
 export type HomeRowId = (typeof HOME_ROWS)[number];
 
 export const HOME_PANELS = [
   "summary",
   "myDay",
+  "teamLoad",
   "burnUp",
   "myWeek",
   "myWork",
@@ -27,6 +30,7 @@ export type HomePanelId = (typeof HOME_PANELS)[number];
 export const ROW_PANELS: Record<HomeRowId, readonly HomePanelId[]> = {
   summary: ["summary"],
   day: ["myDay"],
+  load: ["teamLoad"],
   sprint: ["burnUp", "myWeek"],
   work: ["myWork", "attention"],
   team: ["statusMix", "completedByAssignee", "teamTimesheets"],
@@ -37,6 +41,7 @@ export const ROW_PANELS: Record<HomeRowId, readonly HomePanelId[]> = {
 export const ROW_LABEL: Record<HomeRowId, string> = {
   summary: "Summary",
   day: "My Day",
+  load: "Team load",
   sprint: "Sprint and my week",
   work: "My work and attention",
   team: "Workload and team",
@@ -47,6 +52,7 @@ export const ROW_LABEL: Record<HomeRowId, string> = {
 export const PANEL_LABEL: Record<HomePanelId, string> = {
   summary: "Summary cards",
   myDay: "My Day",
+  teamLoad: "Team load",
   burnUp: "Sprint burn-up",
   myWeek: "My week",
   myWork: "My work",
@@ -88,6 +94,27 @@ export function normalizeLayout(raw: unknown): HomeLayout {
   }
   const savedHidden = Array.isArray(doc.hidden) ? doc.hidden.filter(isPanel) : [];
   return { rows, hidden: HOME_PANELS.filter((p) => savedHidden.includes(p)) };
+}
+
+/**
+ * Customize's Move up / Move down. A row the viewer has no panel in (Team load
+ * for a member) is not listed, so a move steps over it to the next listed row;
+ * a swap with an unlisted row would look like a press that did nothing.
+ * Null when there is no listed row that way.
+ */
+export function moveRow(
+  rows: readonly HomeRowId[],
+  index: number,
+  by: -1 | 1,
+  listed: (row: HomeRowId) => boolean,
+): HomeRowId[] | null {
+  let to = index + by;
+  while (to >= 0 && to < rows.length && !listed(rows[to]!)) to += by;
+  if (to < 0 || to >= rows.length) return null;
+  const next = [...rows];
+  const [row] = next.splice(index, 1);
+  next.splice(to, 0, row!);
+  return next;
 }
 
 export function isDefaultLayout(layout: HomeLayout): boolean {

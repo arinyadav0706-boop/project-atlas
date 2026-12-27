@@ -50,6 +50,9 @@ vi.mock("@/features/teams/services/team.service", () => ({
 vi.mock("@/features/timesheets/services/timesheet.service", () => ({
   TimesheetService: { teamPeriod: vi.fn(), currentPeriodStart: vi.fn(), getWeek: vi.fn() },
 }));
+vi.mock("@/features/workload/services/workload.service", () => ({
+  WorkloadService: { getWorkload: vi.fn() },
+}));
 vi.mock("@/features/timesheets/services/timesheet-approval.service", () => ({
   TimesheetApprovalService: { queue: vi.fn() },
 }));
@@ -62,6 +65,8 @@ import { ReportService } from "@/features/reports/services/report.service";
 import { TeamService } from "@/features/teams/services/team.service";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { TimesheetService } from "@/features/timesheets/services/timesheet.service";
+import { WorkloadService } from "@/features/workload/services/workload.service";
+import type { WorkloadDto } from "@/features/workload/types/workload.types";
 import { HomeService } from "./home.service";
 
 const home = vi.mocked(HomeRepository);
@@ -72,6 +77,7 @@ const reports = vi.mocked(ReportService);
 const teams = vi.mocked(TeamService);
 const visibility = vi.mocked(PeopleVisibility);
 const timesheets = vi.mocked(TimesheetService);
+const workload = vi.mocked(WorkloadService);
 
 const actor: Actor = { userId: "u1", orgRole: "MEMBER", organizationId: "org-1" };
 
@@ -261,6 +267,59 @@ describe("team panels are built only for those allowed (BR-22)", () => {
       ["managed", 5, false],
       ["u1", 3, true],
     ]);
+  });
+});
+
+describe("Team load is built only for those who may open a team on Workload (BR-28)", () => {
+  const dto = {
+    teams: [{ id: "t1", name: "Squad", memberCount: 1 }],
+    ledProjects: [],
+    selectedTeamId: "t1",
+    selectedProjectId: null,
+    sprint: null,
+    unestimatedSprintId: null,
+    unassigned: { openIssues: 0, projectIds: [], sprintId: null },
+    rows: [],
+    grid: { weeks: [], rows: [], hasOverdue: false, hasLater: false, hasInferred: false, weeklyCapacityMinutes: 2400 },
+    projects: [],
+    totals: { people: 0, openIssues: 0, unestimated: 0, points: 0, remainingMinutes: 0, overloaded: 0, idle: 0 },
+    workingWeek: { minutesPerDay: 480, daysPerWeek: 5, weeklyMinutes: 2400, label: "8h × 5 days = 40h week" },
+  } satisfies WorkloadDto;
+
+  it("builds nothing, and asks Workload nothing, for someone with no team in scope", async () => {
+    teams.managesAnyTeam.mockResolvedValue(false);
+    visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
+    const member = { ...actor, userId: "load-member" };
+    expect(await HomeService.teamLoad(member)).toBeUndefined();
+    expect(await HomeService.availablePanels(member)).not.toContain("teamLoad");
+    expect(workload.getWorkload).not.toHaveBeenCalled();
+  });
+
+  it("asks the people-visibility rule with Workload's org-wide capability", async () => {
+    visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
+    await HomeService.teamLoad({ ...actor, userId: "load-cap" });
+    expect(visibility.scope).toHaveBeenCalledWith(expect.objectContaining({ userId: "load-cap" }), "MANAGE_TEAMS");
+  });
+
+  it("builds it for a team manager from Workload's default team", async () => {
+    teams.managesAnyTeam.mockResolvedValue(true);
+    visibility.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(["t1"]), reports: new Set(["a"]) });
+    workload.getWorkload.mockResolvedValue(dto);
+    const mgr = { ...actor, userId: "load-mgr" };
+    expect(await HomeService.availablePanels(mgr)).toContain("teamLoad");
+    const load = await HomeService.teamLoad(mgr);
+    // No selection: the same default team as GET /api/workload (21 BR-12).
+    expect(workload.getWorkload).toHaveBeenCalledWith(mgr);
+    expect(load?.team).toEqual(dto.teams[0]);
+  });
+
+  it("builds it for an org admin holding MANAGE_TEAMS, who manages no team", async () => {
+    teams.managesAnyTeam.mockResolvedValue(false);
+    visibility.scope.mockResolvedValue({ orgWide: true, teamIds: new Set(), reports: new Set() });
+    workload.getWorkload.mockResolvedValue(dto);
+    const admin: Actor = { userId: "load-admin", orgRole: "ADMIN", organizationId: "org-1" };
+    expect(await HomeService.availablePanels(admin)).toContain("teamLoad");
+    expect(await HomeService.teamLoad(admin)).toMatchObject({ team: { id: "t1" }, teamCount: 1 });
   });
 });
 

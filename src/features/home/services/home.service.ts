@@ -9,6 +9,8 @@ import { TimesheetService } from "@/features/timesheets/services/timesheet.servi
 import { TimesheetApprovalService } from "@/features/timesheets/services/timesheet-approval.service";
 import { hasCapability } from "@/features/admin/authz/capabilities";
 import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { WorkloadService } from "@/features/workload/services/workload.service";
+import { toTeamLoad } from "@/features/home/lib/team-load";
 import { HOME_PANELS, type HomePanelId } from "@/features/home/lib/home-layout";
 import { periodWindows, type HomePeriod } from "@/features/home/lib/home-period";
 import { addDays, daysBetween, toDayString } from "@/shared/lib/day";
@@ -31,6 +33,7 @@ import type {
   HomeSprintDto,
   HomeStatusMixDto,
   HomeSummaryDto,
+  HomeTeamLoadDto,
   HomeTeamTimesheetsDto,
   HomeWeekDto,
   HomeWorkList,
@@ -133,6 +136,16 @@ const teamAccess = cache(async (actor: Actor) => {
     Promise.resolve(hasCapability(actor, OrgWide.WORK)),
   ]);
   return { manages, admin };
+});
+
+/**
+ * BR-28 (Team load): exactly the people who may open a team on Workload — the
+ * people-visibility rule with Workload's org-wide capability (21_workload BR-8,
+ * ADR-0096). The team path only: leading a project is not enough (ADR-0100 §2).
+ */
+const seesTeamLoad = cache(async (actor: Actor) => {
+  const scope = await PeopleVisibility.scope(actor, OrgWide.WORK);
+  return scope.orgWide || scope.teamIds.size > 0;
 });
 
 type IssueCardRow = Awaited<ReturnType<typeof HomeRepository.myWork>>[number];
@@ -410,11 +423,25 @@ export const HomeService = {
    * offered to everyone, since it appears whenever something waits.
    */
   async availablePanels(actor: Actor): Promise<HomePanelId[]> {
-    const access = await teamAccess(actor);
+    const [access, load] = await Promise.all([teamAccess(actor), seesTeamLoad(actor)]);
     return HOME_PANELS.filter(
       (p) =>
-        (p !== "completedByAssignee" || access.manages || access.admin) && (p !== "teamTimesheets" || access.manages),
+        (p !== "completedByAssignee" || access.manages || access.admin) &&
+        (p !== "teamTimesheets" || access.manages) &&
+        (p !== "teamLoad" || load),
     );
+  },
+
+  /**
+   * BR-28 (ADR-0100): Workload's default team (the largest in scope, 21 BR-12)
+   * as Workload computes it — the same call `GET /api/workload` makes, mapped
+   * without arithmetic. Undefined for anyone who may not open a team there.
+   * Not audited: it is a roll-up, like the Workload team list (ADR-0096 §4);
+   * the person drill-in each name opens is.
+   */
+  async teamLoad(actor: Actor): Promise<HomeTeamLoadDto | undefined> {
+    if (!(await seesTeamLoad(actor))) return undefined;
+    return toTeamLoad(await WorkloadService.getWorkload(actor));
   },
 
   // BR-17: the caller's own queue, from the Workload module's own definitions.
@@ -684,7 +711,7 @@ export const HomeService = {
   async getHome(actor: Actor, period: HomePeriod = "week"): Promise<HomeDto> {
     const projectIds = await this.memberProjectIds(actor);
     const sprint = await this.mySprint(actor, projectIds);
-    const [summary, burnUp, myWeek, myWork, attention, statusMix, byAssignee, team, approvals, strip, activity, upcoming] =
+    const [summary, burnUp, myWeek, myWork, attention, statusMix, byAssignee, team, load, approvals, strip, activity, upcoming] =
       await Promise.all([
         this.summary(actor, projectIds, period, sprint),
         this.burnUp(actor, sprint),
@@ -694,6 +721,7 @@ export const HomeService = {
         this.statusMix(actor, projectIds, period, sprint),
         this.completedByAssignee(actor, sprint),
         this.teamTimesheets(actor),
+        this.teamLoad(actor),
         this.approvals(actor),
         this.projectStrip(actor),
         this.activity(actor, projectIds),
@@ -710,6 +738,7 @@ export const HomeService = {
       // BR-22: absent, not empty, for anyone the service did not build them for.
       ...(byAssignee ? { completedByAssignee: byAssignee } : {}),
       ...(team ? { teamTimesheets: team } : {}),
+      ...(load ? { teamLoad: load } : {}),
       approvals,
       activity,
       upcoming,
