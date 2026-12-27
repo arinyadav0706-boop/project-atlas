@@ -86,6 +86,7 @@ graph TB
 | Notifications dropdown | `dropdown-menu` |
 | Global search overlay | `command` (command-palette style, consistent with Apple's spotlight-like feel) |
 | Role/status pickers | `select` / `combobox` |
+| Adding or choosing a person from the organization | `PersonPicker` / `LazyPersonPicker` (`features/people/components`, ADR-0101): combobox + listbox over `GET /people`, people listed on open, server search, single or multiple, disabled rows with a reason. Used by project Add a member and admin Teams. Pickers over a project's own members (assignee, reporter, automations) stay menus. |
 | Avatars | `avatar` |
 | Data tables (admin user list, reports) | `table` |
 

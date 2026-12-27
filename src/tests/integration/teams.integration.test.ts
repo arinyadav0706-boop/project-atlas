@@ -56,7 +56,7 @@ describe("CRUD + membership", () => {
 });
 
 describe("Stitch 24 data (ADR-0080)", () => {
-  it("lists the manager's avatar, members by name, and each person's current team", async () => {
+  it("lists the manager's avatar and members by name", async () => {
     const s = await seed("wav");
     await prisma.user.update({ where: { id: s.mgr.id }, data: { avatarUrl: "https://x/m.png" } });
     const a = await TeamService.create(s.adminActor, { name: "Alpha", managerId: s.mgr.id });
@@ -69,16 +69,8 @@ describe("Stitch 24 data (ADR-0080)", () => {
     expect(alpha?.manager).toEqual({ id: s.mgr.id, name: "mgr", avatarUrl: "https://x/m.png" });
     expect((await TeamService.getDetail(s.adminActor, a.id)).members.map((m) => m.name)).toEqual(["u1", "u2"]);
 
-    const people = await TeamService.listAssignableUsers(s.adminActor);
-    const byName = new Map(people.map((p) => [p.name, p]));
-    expect(byName.get("u1")?.team).toEqual({ id: a.id, name: "Alpha" });
-    expect(byName.get("admin")?.team).toEqual({ id: b.id, name: "Beta" });
-    expect(byName.get("mgr")).toMatchObject({ team: null, avatarUrl: "https://x/m.png" });
-
-    // Deleting a team detaches its members, so nobody is "currently in" it.
-    await TeamService.remove(s.adminActor, b.id);
-    const after = await TeamService.listAssignableUsers(s.adminActor);
-    expect(after.find((p) => p.name === "admin")?.team).toBeNull();
+    // Each person's current team is the people directory's (ADR-0101), in
+    // people.integration.test.ts.
   });
 });
 

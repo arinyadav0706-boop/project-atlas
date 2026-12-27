@@ -1,6 +1,6 @@
 # Module: Projects
 
-**Status:** v1.5 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (who can create projects and project requests, BR-14–BR-22, ADR-0090)
+**Status:** v1.6 · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (Add a member picks from the people directory, BR-6a, ADR-0101)
 
 ## Overview
 
@@ -31,6 +31,15 @@ membership. Every other module operates inside a project's scope.
   as "No active user exists with that email"), matches case-insensitively,
   and refuses two active accounts that differ only by case
   (01_authentication BR-1a).
+- BR-6a (ADR-0101, 2026-12-27): **Add a member picks people, not addresses.**
+  The dialog lists the organization's active people as soon as it opens
+  (`GET /people`, any active member may read it), searchable by name or email.
+  Someone already in the project stays in the list, disabled, with "Already a
+  member · <role>". A lead may pick several people and one role for all of
+  them; each is added through `POST /projects/{id}/members` exactly as before
+  (by their email), so every BR-6 check still runs on the server. A search that
+  is a full email matching no one shows the account guidance, and an org admin
+  is pointed to Admin → Users to invite them.
 - BR-7: By default, all authenticated employees can view all `ACTIVE`
   projects (internal-tool default, Vision §8 A4); membership governs
   *edit* rights, not *visibility*, in V1.
@@ -117,6 +126,9 @@ membership. Every other module operates inside a project's scope.
 `GET/POST /projects`, `GET/PATCH/DELETE /projects/{projectId}`,
 `GET/POST /projects/{projectId}/members`,
 `PATCH/DELETE /projects/{projectId}/members/{memberId}` — `docs/04_API/openapi.yaml`.
+The Add a member picker reads `GET /people?projectId=` (ADR-0101): active
+people of the caller's organization in name order, keyset pages of 20, each with
+their role in this project.
 
 **Project requests (ADR-0090).** `GET/POST /project-requests`,
 `POST /project-requests/{requestId}/approve` (body: `CreateProjectInput`;
@@ -141,6 +153,10 @@ knows. The service resolves email → user and rejects unknown/inactive
 users. Re-adding a previously removed member restores their original
 membership row (the `(projectId, userId)` unique constraint spans
 soft-deleted rows).
+
+**Update 2026-12-27 (ADR-0101):** the org-wide search now exists for everyone
+(`GET /people`), so the dialog picks people instead of asking for an address.
+The add contract is unchanged: the picker sends the picked person's email.
 
 ## UI
 
@@ -229,7 +245,7 @@ URL under `/projects/{id}/settings/`:
 | Section | URL | What it holds |
 |---|---|---|
 | General | `/settings` or `/settings/general` | Name, the locked key ("Issue keys are built from it, so it can't change."), description, **Client** and **Billable by default** (BR-11, Stitch 30j; shown once the organization has a client or the project already has one), Save changes; then the Danger zone for a lead: Archive/Restore (toast + Undo, Design Principles §5) and Delete, behind Stitch 22i's "Delete {KEY}?" confirmation. |
-| Members | `/settings/members` | Name / Email / Role table, pages of 25 (25/50/100), search above 5 members; a lead changes roles in place, removes a member (confirmed) and adds one with Stitch 22h's dialog (email + Member/Lead/Viewer cards). |
+| Members | `/settings/members` | Name / Email / Role table, pages of 25 (25/50/100), search above 5 members; a lead changes roles in place, removes a member (confirmed) and adds people with Stitch 22h's dialog: the person picker (ADR-0101; people listed on open, search, several at once, current members disabled with their role) + Member/Lead/Viewer cards, "Add N people". |
 | Statuses & workflow | `/settings/statuses` | 30_workflow §5. |
 | Labels | `/settings/labels` | 17_labels UI. |
 | Components | `/settings/components` | 18_components UI. |
@@ -267,6 +283,18 @@ the shell's top bar. Archived and view-only badges sit beside the name.
   issue in it, then the request is rejected.
 - Given a project is soft-deleted, when any user lists projects or
   searches, then it never appears.
+- Given a lead opens Add a member, when the dialog opens, then active people of
+  the organization are listed without typing; a deactivated person and anyone
+  from another organization never appear; a current member is shown disabled
+  with "Already a member · Lead" (or Member, Viewer).
+- Given a lead types part of a name, when the search settles, then only people
+  whose name or email contains it are listed, and a screen reader hears how
+  many; with more than a page, "Show more people" reads the next page.
+- Given a lead picks two people and Viewer, when they press "Add 2 people", then
+  both are members with role Viewer, each audited `PROJECT_MEMBER_ADDED`.
+- Given a lead types a full email that matches no one, then the dialog says they
+  must already have an EAGLES account; an org admin also sees a link to
+  Admin → Users.
 - Given a key belonged to a deleted project, when someone creates a project with
   it, then the request is rejected with `409` and the reason shows under Key.
 - Given a person has starred project A and last opened project B, when they open

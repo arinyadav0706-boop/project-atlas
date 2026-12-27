@@ -28,8 +28,10 @@ test("assigning an issue notifies the assignee via the bell", async ({ browser }
   // Add Aditi as a project member (she's a seeded user).
   await kavya.goto(`/projects/${projectId}/settings/members`);
   await kavya.locator("#main").getByRole("button", { name: /add member/i }).click();
-  await kavya.locator("#member-email").fill("aditi.sharma@consint.ai");
-  await kavya.getByRole("dialog").getByRole("button", { name: /add member/i }).click();
+  const addDialog = kavya.getByRole("dialog", { name: "Add a member" });
+  await addDialog.getByRole("combobox", { name: "Search people to add" }).fill("aditi.sharma");
+  await addDialog.getByRole("option", { name: /Aditi Sharma/ }).click();
+  await addDialog.getByRole("button", { name: /add member/i }).click();
   await expect(kavya.getByText(/member added/i)).toBeVisible({ timeout: 15000 });
 
   // Create an issue and assign it to Aditi via Edit.
