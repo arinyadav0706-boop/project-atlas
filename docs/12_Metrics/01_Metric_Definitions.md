@@ -126,6 +126,12 @@ These terms mean exactly this, everywhere:
 - **Same work, different verdict:** 100 hours queued is 2.5 weeks (Overloaded)
   at a 40-hour company and 2.1 weeks at a 48-hour one. Every view prints the
   week it used, so the number is never unexplained.
+- **Shown:** the Workload page (every figure above); **Home's Team load**
+  panel (02_home BR-28, ADR-0100): the default team's band counts, the first
+  five names per band with their weeks, and `unestimated`, mapped from the
+  same `getWorkload` call with no arithmetic of its own — the middle band is
+  `BALANCED` (called Balanced on both), and Has room holds `IDLE` then `LIGHT`
+  (21_workload BR-21).
 - **Where:** `src/features/workload/services/workload.service.ts`,
   `lib/capacity.ts` · **Spec:** `docs/02_Modules/21_workload.md` · **ADR-0034**
 - **Tested:** `workload.service.test.ts`, `workload.integration.test.ts`

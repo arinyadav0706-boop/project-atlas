@@ -68,7 +68,9 @@ test("a finished issue shows on Delivery and opens its list", async ({ page }) =
   await expect(row.getByRole("link", { name: "1", exact: true }).first()).toHaveAttribute("href", `/projects/${projectId}/issues?status=TODO`);
 
   // The week table carries the same link for the keyboard.
-  await page.getByRole("button", { name: "Show the weeks as a table" }).click();
+  // By keyboard, as this table is for keyboard users; a pointer click can land
+  // on the sidebar, which widens under a mouse left over it.
+  await page.getByRole("button", { name: "Show the weeks as a table" }).press("Enter");
   const thisWeek = page.getByRole("table", { name: "Throughput and cycle time per week" }).getByRole("row").nth(1);
   await expect(thisWeek.getByRole("link", { name: "1", exact: true })).toHaveAttribute(
     "href",

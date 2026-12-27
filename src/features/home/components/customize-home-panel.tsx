@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import {
   HOME_ROWS,
+  moveRow,
   PANEL_LABEL,
   ROW_LABEL,
   ROW_PANELS,
@@ -54,13 +55,11 @@ export function CustomizeHomeDialog({
     }
   }
 
+  // Rows with no panel for this viewer are not listed; moves step over them.
+  const listed = (row: HomeRowId) => ROW_PANELS[row].some((p) => available.includes(p));
+
   function move(index: number, by: -1 | 1) {
-    setRows((current) => {
-      const next = [...current];
-      const [row] = next.splice(index, 1);
-      next.splice(index + by, 0, row!);
-      return next;
-    });
+    setRows((current) => moveRow(current, index, by, listed) ?? current);
   }
 
   function toggle(panel: HomePanelId, shown: boolean) {
@@ -111,7 +110,7 @@ export function CustomizeHomeDialog({
                     <button
                       type="button"
                       className={MOVE}
-                      disabled={index === 0}
+                      disabled={moveRow(rows, index, -1, listed) === null}
                       onClick={() => move(index, -1)}
                       aria-label={`Move ${ROW_LABEL[row]} up`}
                     >
@@ -120,7 +119,7 @@ export function CustomizeHomeDialog({
                     <button
                       type="button"
                       className={MOVE}
-                      disabled={index === rows.length - 1}
+                      disabled={moveRow(rows, index, 1, listed) === null}
                       onClick={() => move(index, 1)}
                       aria-label={`Move ${ROW_LABEL[row]} down`}
                     >
