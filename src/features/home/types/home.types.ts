@@ -2,6 +2,7 @@ import type { HomePanelId, HomeRowId } from "@/features/home/lib/home-layout";
 import type { IssueListItemDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 import type { TimesheetApprovalQueueDto } from "@/features/timesheets/types/timesheet.types";
 import type { HomePeriod } from "@/features/home/lib/home-period";
+import type { WorkloadStatus, WorkloadTeamDto } from "@/features/workload/types/workload.types";
 
 // DTOs for the Home landing page (ADR-0067, docs/02_Modules/02_home.md). Home
 // has a CLOSED set of twelve panels; future modules feed these, never adding new
@@ -232,6 +233,46 @@ export interface HomeTeamTimesheetsDto {
   people: { userId: string; name: string; avatarUrl: string | null; loggedMinutes: number; expectedMinutes: number }[];
 }
 
+/** One named person in a Team load band: a row of the Workload page, cut down. */
+export interface HomeTeamLoadPersonDto {
+  userId: string;
+  name: string;
+  status: WorkloadStatus;
+  weeksOfWork: number;
+  openIssues: number;
+}
+
+/** How many people are in a band, and the first few of them in the Workload page's order. */
+export interface HomeTeamLoadBandDto {
+  count: number;
+  people: HomeTeamLoadPersonDto[];
+}
+
+/**
+ * Team load (BR-28, ADR-0100): Workload's default team, mapped from
+ * `WorkloadService.getWorkload` with no arithmetic of its own. Built only for
+ * the people who may see a team on Workload (BR-22).
+ */
+export interface HomeTeamLoadDto {
+  /** Null when no team is in scope (an org admin in an organization without teams). */
+  team: WorkloadTeamDto | null;
+  /** Teams the viewer may open on Workload. */
+  teamCount: number;
+  /** Rows on the Workload page for this team. */
+  people: number;
+  overloaded: HomeTeamLoadBandDto;
+  balanced: HomeTeamLoadBandDto;
+  /** Idle people first, then light ones (21_workload BR-21). */
+  hasRoom: HomeTeamLoadBandDto;
+  /** Of `hasRoom.count`, those with no open work. */
+  idle: number;
+  openIssues: number;
+  /** Open issues with no estimate: in no band's effort (21_workload BR-4). */
+  unestimated: number;
+  /** "8h × 5 days = 40h week": the basis of the bands. */
+  workingWeek: string;
+}
+
 // One composed payload for the whole page (v4.0, ADR-0067). Team fields are
 // absent, not empty, for anyone the service did not build them for (BR-22).
 export interface HomeDto {
@@ -244,6 +285,7 @@ export interface HomeDto {
   statusMix: HomeStatusMixDto;
   completedByAssignee?: HomeCompletedByAssigneeDto;
   teamTimesheets?: HomeTeamTimesheetsDto;
+  teamLoad?: HomeTeamLoadDto;
   approvals: TimesheetApprovalQueueDto | null;
   activity: HomeList<ActivityItemDto>;
   upcoming: UpcomingItemDto[];

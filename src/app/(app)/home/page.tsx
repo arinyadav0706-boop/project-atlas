@@ -22,6 +22,7 @@ import { UpcomingSection } from "@/features/home/components/sections/upcoming-se
 import { ActivitySection } from "@/features/home/components/sections/activity-section";
 import { ApprovalsCard } from "@/features/home/components/approvals-card";
 import { MyDaySection } from "@/features/home/components/sections/my-day-section";
+import { TeamLoadSection } from "@/features/home/components/sections/team-load-section";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeActivityTab, HomeWorkTab } from "@/features/home/types/home.types";
 import type { HomePanelId, HomeRowId } from "@/features/home/lib/home-layout";
@@ -39,6 +40,8 @@ export const metadata: Metadata = { title: "Home · EAGLES" };
 const ROW = {
   // My Day: the plan and "Add to today" side by side, each scrolling inside.
   day: "lg:h-[360px]",
+  // Team load: three bands of five names, scrolling inside past that.
+  load: "lg:h-[300px]",
   a: "lg:h-[340px]",
   b: "lg:h-[400px]",
   c: "lg:h-[320px]",
@@ -129,6 +132,14 @@ function HomeRow({ row, ctx }: { row: HomeRowId; ctx: RowContext }) {
         <Cell className={cn("lg:col-span-3", ROW.day)}>
           <MyDaySection actor={actor} />
         </Cell>
+      ) : null;
+    case "load":
+      // BR-28: only for the people who may open a team on Workload; `shown`
+      // already asked, so for anyone else the row takes no room.
+      return shown("teamLoad") ? (
+        <Suspense fallback={<SkeletonCard className={cn("lg:col-span-3", ROW.load)} />}>
+          <TeamLoadSection actor={actor} className={cn("min-w-0 lg:col-span-3", ROW.load)} />
+        </Suspense>
       ) : null;
     case "sprint":
       return (

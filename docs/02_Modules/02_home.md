@@ -1,7 +1,7 @@
 # Module: Home
 
-**Status:** v4.2 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (Upcoming's "Due today by assignee", BR-16a, ADR-0099; v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
-· **Decisions:** ADR-0093 (My Day: a thirteenth panel in a seventh row; amends ADR-0067 and ADR-0068), ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
+**Status:** v4.3 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093; Team load, ADR-0100) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (v4.3: Team load for managers, BR-28, ADR-0100; Upcoming's "Due today by assignee", BR-16a, ADR-0099; v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
+· **Decisions:** ADR-0100 (Team load: a fourteenth panel in an eighth row, for the people who may open a team on Workload), ADR-0093 (My Day: a thirteenth panel in a seventh row; amends ADR-0067 and ADR-0068), ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
 ## Overview
@@ -29,14 +29,16 @@ is fixed by ADR-0057, and every element on it must be backed by real data
 ## The panel set (ADR-0067, amending ADR-0057)
 
 Since v4.0 Home has the **twelve panels of the approved Stitch 02 screen**,
-and since v4.2 a thirteenth, **My Day** (ADR-0093, module 40). Another needs
-a new ADR. Three of them are about other people and the server builds them
-only for the people allowed to see them (BR-22).
+since v4.2 a thirteenth, **My Day** (ADR-0093, module 40), and since v4.3 a
+fourteenth, **Team load** (ADR-0100). Another needs a new ADR. Three of them
+are about other people and the server builds them only for the people
+allowed to see them (BR-22); Team load is a fourth.
 
 | # | Panel | Who sees it | Rule |
 |---|---|---|---|
 | 1 | **Summary** (5 cards) | everyone | BR-10, BR-18 |
 | 1b | **My Day**: my private plan for today, with suggestions | everyone (only the owner's own plan) | BR-27, 40_my_day |
+| 1c | **Team load**: Workload's default team in three bands, overloaded people named first | team managers and org admins with `MANAGE_TEAMS` (Workload's team path) | BR-22, BR-28 |
 | 2 | **Sprint burn-up** of my sprint | everyone with a sprint | BR-19 |
 | 3 | **My week** (my timesheet) | everyone whose org has a timesheet policy | BR-20 |
 | 4 | **My work** (Assigned / Reported / Mentioned) | everyone | BR-1, BR-13 |
@@ -305,8 +307,12 @@ never by adding a box.
   `MANAGE_TEAMS` — the rule's org-wide capability for this panel, as for
   Workload — and sees everyone.
   Completed by assignee is built for both; Team timesheets for team managers
-  only. For anyone else the service never computes the panel and the response
-  has no field for it. A saved layout (9b) is filtered by the same check.
+  only. **Team load (v4.3)** is built for exactly the people who may open a
+  team on Workload: `PeopleVisibility.scope(actor, MANAGE_TEAMS)` is org-wide
+  or names a team (21_workload BR-8's team path; a project lead who manages no
+  team does not get it, ADR-0100 §2). For anyone else the service never
+  computes the panel and the response has no field for it. A saved layout
+  (9b) is filtered by the same check.
 - **BR-23 (Completed by assignee):** the burn-up's replay grouped by current
   assignee: sprint issues Done on the last drawn day, in the burn-up's unit.
   Bars for the people BR-22 lets me see, at most 6, the viewer marked "You";
@@ -330,9 +336,11 @@ never by adding a box.
   `/timesheets?timesheet=<id>`. **"View all →"** opens `/timesheets/approvals`
   (ADR-0083, 38_timesheet_approvals BR-22).
 - **BR-26 (Customize Home, ADR-0068, module 9b):** "Customize" opens a dialog
-  that reorders Home's seven **rows** (Summary, My Day, Sprint, Work, Team,
-  Projects, Activity; My Day since ADR-0093) with Move up / Move down, shows or hides each **panel** the viewer
-  can have, and resets to the default. A panel hidden beside its pair gives
+  that reorders Home's eight **rows** (Summary, My Day, Team load, Sprint, Work, Team,
+  Projects, Activity; My Day since ADR-0093, Team load since ADR-0100) with Move up / Move down, shows or hides each **panel** the viewer
+  can have, and resets to the default. A row with no panel the viewer can
+  have (Team load for a member) is not listed, and Move up / Move down step
+  over it to the next listed row (v4.3). A panel hidden beside its pair gives
   the pair the whole row; a row with nothing left disappears. Hidden panels
   are not computed. The layout never widens BR-22: team panels are built only
   for the people allowed them, whatever the layout says, and the dialog lists
@@ -348,6 +356,36 @@ never by adding a box.
   managers (40 BR-12). My work rows and Upcoming's due-date rows carry an
   "Add to My Day" button at their end; those rows are no longer one link
   each but a link plus that button (H-1 still holds for the link).
+- **BR-28 (Team load, ADR-0100, v4.3):** the `teamLoad` panel in its own
+  `load` row, **third by default** (under My Day, above the sprint row), so a
+  manager sees it on the first screen. For BR-22's Team load viewers only.
+  - *Team:* Workload's default, the largest team in scope (21_workload BR-12).
+    No switcher on Home (HOME-30); "Largest of N teams" when there are
+    several, and the header's **"View workload ›"** opens
+    `/workload?teamId=<team>`, where the picker is.
+  - *Numbers:* `WorkloadService.getWorkload(actor)` — the call
+    `GET /api/workload` makes — mapped without arithmetic
+    (`home/lib/team-load.ts`). Bands, weeks and order are Workload's.
+  - *Bands:* **Overloaded** (> 2 weeks), **Balanced** (0.5–2 weeks) and
+    **Has room** (< 0.5 week, holding idle people first, then light ones,
+    21_workload BR-21), each with its count and threshold; Has room adds
+    "N with no open work". Labels and colours are Workload's.
+  - *Names:* the first five per band, overloaded first (the left column),
+    then balanced, then has room, each in Workload's order (most loaded
+    first; idle, then least loaded, under Has room), with their weeks ("2.6
+    wk", or "no open work"). Each name opens that person on Workload
+    (`/workload/people?teamId=<team>&person=<id>`); "+N more" opens the
+    team's All people.
+  - *No estimate:* the footer says "U of O open issues have no estimate →"
+    when U > 0, linking to Workload's unestimated list for the team
+    (`/issues?teamId=<team>&hasEstimate=false&openOnly=true`, 21_workload
+    BR-4), and always states the basis ("Bands on a 8h × 5 days = 40h
+    week").
+  - *Empty and error:* "No teams yet" (an admin in an organization without
+    teams); "No one in <team> yet" (no active members); a failed read shows
+    an error state in the panel and the rest of Home renders.
+  - *Not audited:* a roll-up like Workload's team list (ADR-0096 §4); the
+    drill-in a name opens writes `MANAGEMENT_VIEW` as before.
 - **BR-12 (Real data or nothing):** no element on Home ships with sample,
   estimated or decorative values. An element whose data does not exist is left
   out (see "Mockup elements we cannot back yet"), never imitated.
@@ -389,6 +427,9 @@ No changes to existing entities.
 ## API
 
 - **`GET /api/home/layout`** → `{ rows, hidden, customized }`;
+  *(v4.3: `rows` is eight ids, `load` added after `day`; `hidden` may name
+  `teamLoad`; a seven-row save reads back with `load` in front of the first
+  saved row that follows it by default.)*
   **`PUT /api/home/layout`** `{ rows, hidden }` (rows: the six row ids, each
   once; hidden: known panel ids, no repeats) → the saved layout;
   **`DELETE /api/home/layout`** → 204, back to the default (BR-26, ADR-0068).
@@ -413,6 +454,10 @@ No changes to existing entities.
     teamTimesheets?: { people: { userId, name, avatarUrl, loggedMinutes,
       expectedMinutes }[], more, loggedMinutes, expectedMinutes }
                                           // team managers only (BR-22, BR-24)
+    teamLoad?: { team: { id, name, memberCount } | null, teamCount, people,
+      overloaded, balanced, hasRoom: { count, people: { userId, name,
+      status, weeksOfWork, openIssues }[] }, idle, openIssues, unestimated,
+      workingWeek }                       // BR-28; only for BR-22's Team load viewers
     approvals: TimesheetApprovalQueue | null   // BR-25; null with none waiting
     activity: HomeList<ActivityItemDto>   // BR-14, default tab
     upcoming: UpcomingItemDto[]           // BR-16
@@ -463,6 +508,15 @@ Port of the approved v14 screen (`docs/05_UI/stitch/02-home/`):
   orange, in progress violet, blocked pink, completed green).
 - **Row 1b (v4.2, ADR-0093):** My Day, full width, 360px from `lg` up
   (40_my_day UI). Not in Stitch 02; it uses Stitch 02's card grammar.
+- **Row 1c (v4.3, ADR-0100):** Team load, full width, 300px from `lg` up,
+  for BR-28's viewers only (nobody else gets an empty row). Three bordered
+  band boxes side by side (stacked below `sm`), each a `group` named by its
+  heading (count, label, threshold), holding a list of name links with
+  Workload's initials disc and weeks chip; a long list scrolls inside its
+  box. Workload's band colours, with the label always beside the colour.
+  Loading is the shared skeleton card; it is a server component with no
+  client code of its own (no first-load JS). Not in Stitch; it follows the
+  neighbouring team panels' grammar (Completed by assignee, Team timesheets).
 - **Row 2:** Sprint burn-up (8 of 12) beside My week (4 of 12).
 - **Row 3:** My work beside Needs your attention.
 - **Row 4:** Workload by status, Completed by assignee and Team timesheets in
@@ -498,7 +552,7 @@ exception: at most 4 cards that share the row (BR-5).
 
 **Panel ⋯ menus (2026-12-16, Arin: every ⋯ Stitch draws gets one real
 action).** Sprint burn-up, Needs your attention, Workload by status, Upcoming,
-Timesheet approvals and My Day (v4.2) carry Stitch 02's ⋯, holding **Hide panel**: it hides
+Timesheet approvals, My Day (v4.2) and Team load (v4.3) carry Stitch 02's ⋯, holding **Hide panel**: it hides
 that panel through My Home layout (BR-26, `PUT /api/home/layout`, the same
 call Customize makes), and Customize brings it back. No other panel has a ⋯,
 as in Stitch.
@@ -562,6 +616,26 @@ as in Stitch.
   under the Summary cards and Customize lists its row (ADR-0093 §6).
 - Given an issue in My work, when I press its sun button, then it joins My
   Day's plan without a reload (40_my_day).
+- Given I manage a team of four where one person has 100 h queued on a 40 h
+  week, one 30 h, one 2 h and one nothing, when I open Home, then Team load
+  is the third row and shows Overloaded 1 (that person named), Balanced 1 and
+  Has room 2 (the idle person first), each name opening that person on
+  Workload, and "View workload ›" opening `/workload?teamId=<my team>`
+  (BR-28).
+- Given I am an org admin holding `MANAGE_TEAMS` and manage no team, when I
+  open Home, then Team load shows the organization's largest team.
+- Given I am a member, or a project lead who manages no team, when I open
+  Home, then there is no Team load panel and no empty row for it, Customize
+  does not list it, and `/api/home` has no `teamLoad` field.
+- Given the same team, then every Team load count, name, band and week equals
+  `GET /api/workload` for it.
+- Given I open Home as a manager, then no `MANAGEMENT_VIEW` row is written;
+  opening a name's Workload drill-in writes one, as before (ADR-0096 §4).
+- Given a layout saved before Team load, when I open Home as a manager, then
+  Team load sits under My Day, and I can hide it from its ⋯ or Customize.
+- Given I am a member, when I press Move down on My Day in Customize, then it
+  moves below the Sprint row in one press (the unlisted Team load row is
+  stepped over).
 
 ## Validation
 

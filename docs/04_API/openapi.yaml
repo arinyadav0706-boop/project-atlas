@@ -648,7 +648,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HomeLayout" }
-        "422": { description: Rows are not the seven row ids once each, or a hidden id is unknown or repeated }
+        "422": { description: Rows are not the eight row ids once each, or a hidden id is unknown or repeated }
     delete:
       tags: [home]
       summary: Reset my Home layout to the default
@@ -7051,24 +7051,75 @@ components:
           items: { $ref: "#/components/schemas/IssueCard" }
         nextCursor: { type: string, nullable: true }
 
+    HomeTeamLoadBand:
+      type: object
+      required: [count, people]
+      properties:
+        count: { type: integer, description: Everyone in the band. }
+        people:
+          type: array
+          maxItems: 5
+          description: The first five, in the Workload page's order.
+          items:
+            type: object
+            required: [userId, name, status, weeksOfWork, openIssues]
+            properties:
+              userId: { type: string }
+              name: { type: string }
+              status: { type: string, enum: [IDLE, LIGHT, BALANCED, OVERLOADED] }
+              weeksOfWork: { type: number, description: One decimal, display only (21_workload BR-6). }
+              openIssues: { type: integer }
+
+    HomeTeamLoad:
+      type: object
+      description: >
+        Team load (02_home BR-28, ADR-0100): the Workload page's default team
+        (the largest in scope), mapped from `GET /api/workload`'s computation
+        without arithmetic. Only for the people who may open a team on
+        Workload (team managers, MANAGE_TEAMS admins); absent for anyone else.
+      required: [team, teamCount, people, overloaded, balanced, hasRoom, idle, openIssues, unestimated, workingWeek]
+      properties:
+        team:
+          type: object
+          nullable: true
+          description: Null when no team is in scope (an admin in an organization without teams).
+          properties:
+            id: { type: string }
+            name: { type: string }
+            memberCount: { type: integer, description: Active members (21_workload BR-12). }
+        teamCount: { type: integer, description: Teams the viewer may open on Workload. }
+        people: { type: integer }
+        overloaded: { $ref: "#/components/schemas/HomeTeamLoadBand" }
+        balanced: { $ref: "#/components/schemas/HomeTeamLoadBand" }
+        hasRoom:
+          allOf: [{ $ref: "#/components/schemas/HomeTeamLoadBand" }]
+          description: IDLE people first, then LIGHT ones, least loaded first (21_workload BR-21).
+        idle: { type: integer, description: Of hasRoom.count, those with no open work. }
+        openIssues: { type: integer }
+        unestimated: { type: integer, description: Open issues with no estimate; no effort in any band (21_workload BR-4). }
+        workingWeek: { type: string, example: "8h × 5 days = 40h week" }
+
     HomeLayoutInput:
       type: object
       required: [rows, hidden]
       properties:
         rows:
           type: array
-          description: The seven row ids, each once, top to bottom (`day` since ADR-0093).
-          minItems: 7
-          maxItems: 7
+          description: >
+            The eight row ids, each once, top to bottom (`day` since ADR-0093,
+            `load` since ADR-0100). A layout saved with fewer reads back with
+            the missing rows in their default places.
+          minItems: 8
+          maxItems: 8
           items:
             type: string
-            enum: [summary, day, sprint, work, team, projects, activity]
+            enum: [summary, day, load, sprint, work, team, projects, activity]
         hidden:
           type: array
           uniqueItems: true
           items:
             type: string
-            enum: [summary, myDay, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
+            enum: [summary, myDay, teamLoad, burnUp, myWeek, myWork, attention, statusMix, completedByAssignee, teamTimesheets, projects, upcoming, activity, approvals]
 
     HomeLayout:
       allOf:
@@ -7162,8 +7213,8 @@ components:
         The composed Home payload (ADR-0067, docs/02_Modules/02_home.md). A CLOSED
         set of panels; future modules feed these (esp. `attention`), never adding
         new ones. Capped lists carry `truncated` so a count is never a hidden floor.
-        `completedByAssignee` and `teamTimesheets` are present only for the
-        people 02_home BR-22 allows; for anyone else the field is absent.
+        `completedByAssignee`, `teamTimesheets` and `teamLoad` are present only
+        for the people 02_home BR-22 allows; for anyone else the field is absent.
       properties:
         period: { type: string, enum: [week, sprint, 30d] }
         summary: { $ref: "#/components/schemas/HomeSummary" }
@@ -7220,6 +7271,7 @@ components:
                   avatarUrl: { type: string, nullable: true }
                   loggedMinutes: { type: integer }
                   expectedMinutes: { type: integer }
+        teamLoad: { $ref: "#/components/schemas/HomeTeamLoad" }
         approvals:
           allOf: [{ $ref: "#/components/schemas/TimesheetApprovalQueue" }]
           nullable: true
