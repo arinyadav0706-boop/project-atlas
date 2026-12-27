@@ -54,6 +54,9 @@ test("a finished issue shows on Delivery and opens its list", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1, name: "Delivery" })).toBeVisible();
 
   await page.goto(`/reports/delivery?projectId=${projectId}`);
+  // A mouse left over the sidebar widens it over the page's left edge; park it
+  // on the content, as a person reaching for a figure would.
+  await page.mouse.move(900, 500);
   const finished = page.getByRole("link", { name: "1", exact: true }).first();
   const from = utcMonday(-11);
   const to = new Date(new Date(`${utcMonday()}T00:00:00Z`).getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
