@@ -93,6 +93,22 @@ describe("search", () => {
     // A full address that belongs to no one finds no one.
     expect((await search(actor, { q: "nobody-ps@example.com" })).items).toEqual([]);
   });
+
+  it("treats %, _ and \\ as plain characters, not wildcards (SEC-7)", async () => {
+    const a = await org("pw");
+    const me = await person(a.id, "Arin Yadav", "pw");
+    await prisma.user.create({ data: { organizationId: a.id, name: "Ann 100% Sure", email: "ann-pw@example.com" } });
+    await prisma.user.create({ data: { organizationId: a.id, name: "Bo_b", email: "bo-pw@example.com" } });
+    await prisma.user.create({ data: { organizationId: a.id, name: "Boxb", email: "boxb-pw@example.com" } });
+    await prisma.user.create({ data: { organizationId: a.id, name: "Back\\Slash", email: "bs-pw@example.com" } });
+    const actor: Actor = { userId: me.id, orgRole: "MEMBER", organizationId: a.id };
+
+    const names = async (q: string) => (await search(actor, { q })).items.map((p) => p.name);
+    expect(await names("%")).toEqual(["Ann 100% Sure"]);
+    expect(await names("o_b")).toEqual(["Bo_b"]);
+    expect(await names("_")).toEqual(["Bo_b"]);
+    expect(await names("\\")).toEqual(["Back\\Slash"]);
+  });
 });
 
 describe("pagination", () => {
@@ -118,6 +134,31 @@ describe("pagination", () => {
     expect(all[8]!.name).toBe("Zed Last");
     const names = all.map((p) => p.name);
     expect(names).toEqual([...names].sort());
+  });
+
+  it("neither skips nor repeats anyone when the last person on a page is deactivated before the next", async () => {
+    const a = await org("pk");
+    const me = await person(a.id, "Zed Me", "pk");
+    const [, a2] = [
+      await person(a.id, "A1", "pk"),
+      await person(a.id, "A2", "pk"),
+      await person(a.id, "A3", "pk"),
+      await person(a.id, "A4", "pk"),
+    ];
+    const actor: Actor = { userId: me.id, orgRole: "MEMBER", organizationId: a.id };
+
+    const first = await search(actor, { limit: "2" });
+    expect(first.items.map((p) => p.name)).toEqual(["A1", "A2"]);
+    expect(first.nextCursor).toBe(a2!.id);
+    await prisma.user.update({ where: { id: a2!.id }, data: { isActive: false } });
+
+    const second = await search(actor, { limit: "2", cursor: first.nextCursor! });
+    expect(second.items.map((p) => p.name)).toEqual(["A3", "A4"]);
+    await prisma.user.update({ where: { id: a2!.id }, data: { deletedAt: new Date() } });
+    expect((await search(actor, { limit: "2", cursor: first.nextCursor! })).items.map((p) => p.name)).toEqual([
+      "A3",
+      "A4",
+    ]);
   });
 
   it("refuses another organization's id as a cursor", async () => {

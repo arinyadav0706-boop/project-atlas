@@ -97,6 +97,14 @@ test("a lead adds a person picked from the list (22h, ADR-0101)", async ({ page 
   await expect(ananya).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByRole("button", { name: "Remove Ananya Reddy" })).toBeVisible();
 
+  // Enter on text that matches no one must not submit the dialog with Ananya picked.
+  await search.fill("zzqx no such person");
+  await expect(dialog.getByRole("status").filter({ hasText: /No one matches.*zzqx/ })).toBeAttached({ timeout: 15000 });
+  await search.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Remove Ananya Reddy" })).toBeVisible();
+  await search.fill("");
+
   await dialog.getByText("Viewer — read-only").click();
   await dialog.getByRole("button", { name: "Add member" }).click();
   await expect(page.getByText("Member added")).toBeVisible({ timeout: 15000 });

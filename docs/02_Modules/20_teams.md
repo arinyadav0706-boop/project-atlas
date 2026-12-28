@@ -1,6 +1,6 @@
 # Module 20 — Teams & Hierarchy
 
-**Status:** v1.3 (V2 Epic 2; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21; person picker 2026-12-27) · **ADRs:** 0031 (org/team model), 0032 (manager
+**Status:** v1.3 (V2 Epic 2; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21; person picker 2026-12-27; active-only BR-11 2026-12-28) · **ADRs:** 0031 (org/team model), 0032 (manager
 visibility), 0074 (My team, Stitch 20), 0080 (Admin Teams, Stitch 24), 0101 (people directory and person picker) · **Enables:** Workload (Epic 3), team reports (Epic 4).
 
 ## Overview
@@ -47,6 +47,12 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   another team shows it beside their email ("priya@… · Beta"), and the picker
   says "Someone in another team moves here when added". The server checks are
   unchanged (same org, active, one team per person).
+- **BR-11** (2026-12-28, bug hunt): the server refuses a deactivated or
+  soft-deleted person as a new member or a new manager (`422` "That user/manager
+  isn't an active person in this organization."), as project membership does
+  (03_projects BR-6). Saving a team whose existing manager was deactivated later
+  still works: the manager is only checked when it changes. Existing membership
+  rows of people deactivated later are kept (BR-8).
 
 ## Database (ADR-0031, DB design §2.19)
 - `Team { id, organizationId, name, managerId?, parentTeamId?, +audit, deletedAt }`

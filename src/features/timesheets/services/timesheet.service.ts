@@ -6,6 +6,7 @@ import {
   type TimesheetRowRecord,
   type WorkItem,
 } from "@/features/timesheets/repositories/timesheet.repository";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import { zoneInForce } from "@/shared/lib/org-day";
 import { ActivityRepository, type CatalogueCategory } from "@/features/timesheets/repositories/activity.repository";
 import {
@@ -850,8 +851,8 @@ export const TimesheetService = {
         ...base,
         where: {
           OR: [
-            { key: { contains: q, mode: "insensitive" } },
-            { title: { contains: q, mode: "insensitive" } },
+            { key: insensitiveContains(q) },
+            { title: insensitiveContains(q) },
           ],
         },
         take: 20,

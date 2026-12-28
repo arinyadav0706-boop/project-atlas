@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import type { ProjectIssueSortDto } from "@/features/issues/types/issue-sort.types";
@@ -204,7 +205,7 @@ export function completedWhere(
  */
 function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
   if (!search) return [];
-  const inTitle: Prisma.IssueWhereInput = { title: { contains: search, mode: "insensitive" } };
+  const inTitle: Prisma.IssueWhereInput = { title: insensitiveContains(search) };
   const text = search.trim().toUpperCase();
   if (/^\d+$/.test(text)) return [{ OR: [inTitle, { key: { endsWith: `-${text}` } }] }];
   if (/^[A-Z][A-Z0-9]*-\d+$/.test(text)) {

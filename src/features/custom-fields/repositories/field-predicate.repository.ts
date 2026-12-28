@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import {
   isOperatorAllowed,
   isValueless,
@@ -64,7 +65,7 @@ function valueCondition(p: ResolvedPredicate): Prisma.CustomFieldValueWhereInput
     case "URL": {
       if (!single) return null;
       return p.op === "contains"
-        ? { valueText: { contains: single, mode: "insensitive" } }
+        ? { valueText: insensitiveContains(single) }
         : { valueText: single };
     }
 
