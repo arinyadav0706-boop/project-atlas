@@ -2,10 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/shared/lib/api-client";
-import { appendPage, peopleUrl, SEARCH_DEBOUNCE_MS } from "@/features/people/lib/person-picker";
+import {
+  appendPage,
+  listIsCurrent,
+  peopleUrl,
+  SEARCH_DEBOUNCE_MS,
+  type PeopleStatus,
+} from "@/features/people/lib/person-picker";
 import type { PeoplePage, PersonDto } from "@/features/people/types/people.types";
 
-export type PeopleStatus = "loading" | "ready" | "error";
+export type { PeopleStatus };
 
 export interface PeopleSearch {
   people: PersonDto[];
@@ -60,7 +66,9 @@ export function usePeopleSearch(query: string, projectId?: string): PeopleSearch
   }, [query, projectId, attempt]);
 
   const loadMore = useCallback(() => {
-    if (!nextCursor || loadingMore || status !== "ready") return;
+    // During the debounce the cursor still belongs to the old words; its page
+    // would land under the new ones once they settle.
+    if (!nextCursor || loadingMore || !listIsCurrent(status, settledQuery, query)) return;
     const run = generation.current;
     setLoadingMore(true);
     apiRequest<PeoplePage>(peopleUrl({ q: settledQuery, cursor: nextCursor, projectId }))
@@ -75,7 +83,7 @@ export function usePeopleSearch(query: string, projectId?: string): PeopleSearch
       .finally(() => {
         if (run === generation.current) setLoadingMore(false);
       });
-  }, [nextCursor, loadingMore, status, settledQuery, projectId]);
+  }, [nextCursor, loadingMore, status, settledQuery, query, projectId]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

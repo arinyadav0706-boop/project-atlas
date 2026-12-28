@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/shared/types/actor";
 
 vi.mock("@/features/people/repositories/people.repository", () => ({
-  PeopleRepository: { search: vi.fn(), cursorInOrg: vi.fn() },
+  PeopleRepository: { search: vi.fn(), cursorRow: vi.fn() },
 }));
 vi.mock("@/features/projects/services/project.service", () => ({
   ProjectService: { getContext: vi.fn() },
@@ -29,7 +29,7 @@ const row = (id: string, extra: object = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  repo.cursorInOrg.mockResolvedValue(true);
+  repo.cursorRow.mockResolvedValue({ id: "b", name: "Name b" });
 });
 
 describe("toPersonDto", () => {
@@ -64,7 +64,7 @@ describe("PeopleService.search", () => {
     expect(repo.search).toHaveBeenCalledWith({
       organizationId: "org-1",
       q: "pri",
-      cursor: undefined,
+      after: undefined,
       take: 3,
       projectId: undefined,
     });
@@ -95,10 +95,16 @@ describe("PeopleService.search", () => {
   });
 
   it("refuses a cursor that isn't one of the organization's people", async () => {
-    repo.cursorInOrg.mockResolvedValue(false);
+    repo.cursorRow.mockResolvedValue(null);
     await expect(PeopleService.search(member, peopleQuerySchema.parse({ cursor: "foreign" }))).rejects.toBeInstanceOf(ValidationError);
-    expect(repo.cursorInOrg).toHaveBeenCalledWith("foreign", "org-1");
+    expect(repo.cursorRow).toHaveBeenCalledWith("foreign", "org-1");
     expect(repo.search).not.toHaveBeenCalled();
+  });
+
+  it("starts the next page after the cursor person's name and id", async () => {
+    repo.search.mockResolvedValue([] as never);
+    await PeopleService.search(member, peopleQuerySchema.parse({ cursor: "b" }));
+    expect(repo.search).toHaveBeenCalledWith(expect.objectContaining({ after: { id: "b", name: "Name b" } }));
   });
 });
 
@@ -112,5 +118,10 @@ describe("peopleQuerySchema", () => {
   it("caps the query at 100 characters after trimming", () => {
     expect(peopleQuerySchema.parse({ q: `  ${"a".repeat(100)}  ` }).q).toHaveLength(100);
     expect(() => peopleQuerySchema.parse({ q: "a".repeat(101) })).toThrow();
+  });
+
+  it("refuses a NUL byte, which Postgres can't store in text", () => {
+    expect(peopleQuerySchema.safeParse({ q: "a\u0000" }).success).toBe(false);
+    expect(peopleQuerySchema.safeParse({ q: "a" }).success).toBe(true);
   });
 });

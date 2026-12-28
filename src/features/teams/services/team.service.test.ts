@@ -13,7 +13,7 @@ vi.mock("@/features/teams/repositories/team.repository", () => ({
     addMember: vi.fn(),
     removeMember: vi.fn(),
     reportsByUserIds: vi.fn(),
-    userInOrg: vi.fn(),
+    activeUserInOrg: vi.fn(),
     managesAnyTeam: vi.fn(),
   },
 }));
@@ -36,7 +36,7 @@ const member: Actor = { userId: "u-1", orgRole: "MEMBER", organizationId: "org-1
 
 beforeEach(() => {
   vi.clearAllMocks();
-  repo.userInOrg.mockResolvedValue({ id: "x" } as never);
+  repo.activeUserInOrg.mockResolvedValue({ id: "x" } as never);
   repo.findById.mockResolvedValue({
     id: "t1",
     organizationId: "org-1",
@@ -58,10 +58,24 @@ describe("RBAC", () => {
   });
 
   it("rejects a cross-org manager", async () => {
-    repo.userInOrg.mockResolvedValue(null as never);
+    repo.activeUserInOrg.mockResolvedValue(null as never);
     await expect(
       TeamService.create(admin, { name: "X", managerId: "outsider" }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("checks the manager on update only when it changes", async () => {
+    repo.findById.mockResolvedValue({
+      id: "t1",
+      organizationId: "org-1",
+      name: "T1",
+      managerId: "m-gone",
+      parentTeamId: null,
+    } as never);
+    repo.activeUserInOrg.mockResolvedValue(null as never);
+    await TeamService.update(admin, "t1", { name: "Renamed", managerId: "m-gone" });
+    expect(repo.activeUserInOrg).not.toHaveBeenCalled();
+    await expect(TeamService.update(admin, "t1", { managerId: "m-other" })).rejects.toBeInstanceOf(ValidationError);
   });
 });
 

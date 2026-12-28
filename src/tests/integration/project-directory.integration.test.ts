@@ -337,4 +337,24 @@ describe("adding members by email (BR-6, 01_authentication BR-1a)", () => {
       ProjectService.addMember(actor, project.id, { email: "ann@case.example.com", role: "MEMBER" }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
+
+  it("adds a person once when two leads add them at the same moment, and tells the others", async () => {
+    const { actor, person } = await seedOrg("race");
+    const project = await ProjectService.create(actor, { key: "RCM", name: "Race members" });
+    const cara = await person("cara");
+
+    const results = await Promise.allSettled(
+      [1, 2, 3, 4, 5].map(() =>
+        ProjectService.addMember(actor, project.id, { email: "cara@race.example.com", role: "MEMBER" }),
+      ),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    for (const result of results) {
+      if (result.status === "rejected") {
+        expect(result.reason).toBeInstanceOf(ConflictError);
+        expect((result.reason as Error).message).toBe("That user is already a member of this project.");
+      }
+    }
+    expect(await prisma.projectMember.count({ where: { projectId: project.id, userId: cara.id } })).toBe(1);
+  });
 });

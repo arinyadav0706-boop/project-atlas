@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/lib/db";
 import { normalizeEmail } from "@/features/authentication/lib/email";
 import type { Prisma, OrgRole } from "@prisma/client";
-import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+import { insensitiveContains, insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §2).
 // All queries are org-scoped by the caller (F-1).
@@ -51,8 +51,8 @@ function whereFor(filters: UserCountFilters): Prisma.UserWhereInput {
     ...(filters.q
       ? {
           OR: [
-            { name: { contains: filters.q, mode: "insensitive" } },
-            { email: { contains: filters.q, mode: "insensitive" } },
+            { name: insensitiveContains(filters.q) },
+            { email: insensitiveContains(filters.q) },
           ],
         }
       : {}),

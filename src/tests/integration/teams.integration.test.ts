@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { TeamService } from "@/features/teams/services/team.service";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
-import { NotFoundError } from "@/shared/lib/errors";
+import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 
 // Tier 4 — Teams & Hierarchy against a REAL Postgres (ADR-0031/0032). Proves the
@@ -52,6 +52,35 @@ describe("CRUD + membership", () => {
 
     expect((await TeamService.getDetail(s.adminActor, a.id)).members).toHaveLength(0);
     expect((await TeamService.getDetail(s.adminActor, b.id)).members.map((m) => m.userId)).toEqual([s.u1.id]);
+  });
+});
+
+describe("only active people get a team", () => {
+  it("refuses a deactivated or deleted user as a member or a new manager", async () => {
+    const s = await seed("wd");
+    const team = await TeamService.create(s.adminActor, { name: "Platform", managerId: s.mgr.id });
+    const gone = await prisma.user.update({ where: { id: s.u1.id }, data: { isActive: false } });
+    const deleted = await prisma.user.update({ where: { id: s.u2.id }, data: { deletedAt: new Date() } });
+
+    for (const user of [gone, deleted]) {
+      await expect(TeamService.addMember(s.adminActor, team.id, user.id)).rejects.toThrow(ValidationError);
+      await expect(TeamService.create(s.adminActor, { name: `T ${user.id}`, managerId: user.id })).rejects.toThrow(
+        /isn't an active person/,
+      );
+      await expect(TeamService.update(s.adminActor, team.id, { managerId: user.id })).rejects.toThrow(ValidationError);
+    }
+    expect((await TeamService.getDetail(s.adminActor, team.id)).members).toEqual([]);
+    expect((await TeamService.getDetail(s.adminActor, team.id)).managerId).toBe(s.mgr.id);
+  });
+
+  it("still saves a team whose manager was deactivated later, when the manager isn't changed", async () => {
+    const s = await seed("we");
+    const team = await TeamService.create(s.adminActor, { name: "Platform", managerId: s.mgr.id });
+    await prisma.user.update({ where: { id: s.mgr.id }, data: { isActive: false } });
+    await TeamService.update(s.adminActor, team.id, { name: "Platform 2", managerId: s.mgr.id, parentTeamId: null });
+    const detail = await TeamService.getDetail(s.adminActor, team.id);
+    expect(detail.name).toBe("Platform 2");
+    expect(detail.managerId).toBe(s.mgr.id);
   });
 });
 
