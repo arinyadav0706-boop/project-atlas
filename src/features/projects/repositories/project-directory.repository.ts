@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
+import { utc } from "@/shared/lib/sql-time.repository";
 import type { ProjectStatusDto } from "@/features/projects/types/project.types";
 
 // Reads for the Projects page (03_projects.md BR-9).
@@ -63,10 +64,6 @@ function matches({ q, starredOnly }: DirectoryFilter): Prisma.Sql {
   if (starredOnly) all.push(Prisma.sql`f."id" IS NOT NULL`);
   return Prisma.join(all, " AND ");
 }
-
-// The columns hold UTC without saying so. A Date would be converted to the
-// connection's own time zone on the way in, so it is sent as UTC text.
-const utc = (date: Date) => Prisma.sql`${date.toISOString().slice(0, -1)}::timestamp`;
 
 export const ProjectDirectoryRepository = {
   /** One page in order, plus one row when there are more. */

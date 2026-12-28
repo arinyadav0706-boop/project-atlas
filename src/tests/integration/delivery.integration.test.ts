@@ -12,6 +12,7 @@ import type { Actor } from "@/shared/types/actor";
 import type { CycleTimeData } from "@/features/reports/types/report.types";
 import type { StatusCategoryDto } from "@/features/workflow/types/workflow.types";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
+import { inEachSessionZone } from "./helpers/session-zone";
 
 // Integration — real Postgres. Throughput, cycle time and the status rollup
 // (12_Metrics §5, §13; 11_reports BR-10; ADR-0092), with history written by
@@ -327,22 +328,11 @@ describe("the finished window is the same instants in any session time zone", ()
       data: { status: "DONE", statusId: await statusFor(p.id, "DONE"), resolvedAt: new Date("2026-12-10T12:00:00Z") },
     });
     const scope = { kind: "project" as const, projectId: p.id };
-    const db = (await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`)[0]!.db;
-    try {
-      for (const zone of ["Asia/Kolkata", "UTC", "America/New_York"]) {
-        await prisma.$executeRawUnsafe(`ALTER DATABASE "${db}" SET timezone TO '${zone}'`);
-        // A new session picks the database's setting up.
-        await prisma.$disconnect();
-        const session = await prisma.$queryRaw<{ tz: string }[]>`SELECT current_setting('TimeZone') AS tz`;
-        expect(session[0]?.tz).toBe(zone);
-        const hit = await DeliveryRepository.finishedIssues(scope, new Date("2026-12-10T11:00:00Z"), new Date("2026-12-10T13:00:00Z"));
-        expect(hit.map((r) => r.resolvedAt.toISOString())).toEqual(["2026-12-10T12:00:00.000Z"]);
-        const shifted = await DeliveryRepository.finishedIssues(scope, new Date("2026-12-10T06:00:00Z"), new Date("2026-12-10T07:00:00Z"));
-        expect(shifted).toEqual([]);
-      }
-    } finally {
-      await prisma.$executeRawUnsafe(`ALTER DATABASE "${db}" RESET timezone`);
-      await prisma.$disconnect();
-    }
+    await inEachSessionZone(async () => {
+      const hit = await DeliveryRepository.finishedIssues(scope, new Date("2026-12-10T11:00:00Z"), new Date("2026-12-10T13:00:00Z"));
+      expect(hit.map((r) => r.resolvedAt.toISOString())).toEqual(["2026-12-10T12:00:00.000Z"]);
+      const shifted = await DeliveryRepository.finishedIssues(scope, new Date("2026-12-10T06:00:00Z"), new Date("2026-12-10T07:00:00Z"));
+      expect(shifted).toEqual([]);
+    });
   });
 });

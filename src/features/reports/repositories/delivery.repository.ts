@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
+import { utc } from "@/shared/lib/sql-time.repository";
 import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
@@ -44,17 +45,6 @@ const FROM = Prisma.sql`
   LEFT JOIN "team_memberships" tm ON tm."userId" = u."id"
   LEFT JOIN "teams" t ON t."id" = tm."teamId" AND t."deletedAt" IS NULL
 `;
-
-/**
- * An instant as the `timestamp` (no zone) columns store it: UTC wall clock.
- * Prisma sends a Date as `timestamptz`, and Postgres compares that with a
- * `timestamp` column by reading the column in the SESSION's zone — off by
- * +05:30 on a server whose default zone is Asia/Kolkata. Converting the
- * parameter keeps the comparison zone-free and the range on the index.
- */
-function utc(at: Date): Prisma.Sql {
-  return Prisma.sql`(${at}::timestamptz AT TIME ZONE 'UTC')`;
-}
 
 export interface FinishedIssueRow {
   projectId: string;

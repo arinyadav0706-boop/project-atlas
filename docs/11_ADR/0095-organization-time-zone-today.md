@@ -179,3 +179,18 @@ start point at `zonedDayStart(startDate)`, and a completed sprint's last day
 is the org date `completedAt` falls on. Sprint start and end dates are
 calendar dates and do not shift. Tested in Asia/Kolkata, UTC and
 America/New_York across 8 March 2026.
+
+## Amendment — 2026-12-28: raw SQL never depends on the session's zone (RP-26)
+
+Every `DateTime` column is `timestamp` (no zone) holding UTC. In raw SQL,
+Prisma sends a `Date` as `timestamptz` and `now()` is one too, so Postgres
+converts with the SESSION's zone wherever either meets such a column: on a
+server defaulting to Asia/Kolkata a comparison moved by 5½ hours and a write
+stored the shifted clock. Rule: raw SQL wraps every `Date` it compares with or
+writes into a column as `utc(date)` and uses `NOW_UTC` for `now()`, both from
+`src/shared/lib/sql-time.repository.ts`. Applied to Delivery's window, the
+Projects page cursor, timesheet recall's `decidedAt` and the rate-limit
+upsert and purge; tested in Asia/Kolkata, UTC and America/New_York
+(`session-time-zone.integration.test.ts`). The ORM's own queries are already
+zone-free. Pinning `timezone=UTC` on the connection would also fix it, but is
+an infrastructure setting for every environment and was not chosen here.
