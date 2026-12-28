@@ -94,8 +94,10 @@ export function SortablePlanList({
 
 function SortableRow(props: PlanRowProps) {
   const { item } = props;
+  // No new move while a save is in flight, so two reorders never race.
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: item.id,
+    disabled: props.busy,
   });
   return (
     <li

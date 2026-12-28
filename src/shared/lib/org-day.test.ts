@@ -78,6 +78,34 @@ describe("zonedDayStart / zonedDayEnd", () => {
     expect(iso(zonedDayStart("2026-03-08", "America/New_York"))).toBe("2026-03-08T05:00:00.000Z");
     expect(iso(zonedDayEnd("2026-03-08", "America/New_York"))).toBe("2026-03-09T04:00:00.000Z");
   });
+
+  // These zones jump from 00:00 straight to 01:00, so the day has no
+  // midnight: it begins at the transition, never at 23:00 the day before.
+  it.each([
+    ["America/Havana", "2026-03-08", "2026-03-08T05:00:00.000Z"],
+    ["America/Santiago", "2026-09-06", "2026-09-06T04:00:00.000Z"],
+    ["Atlantic/Azores", "2026-03-29", "2026-03-29T01:00:00.000Z"],
+  ])("begins at the transition where DST skips midnight (%s, %s)", (zone, day, start) => {
+    const begins = zonedDayStart(day, zone);
+    expect(iso(begins)).toBe(start);
+    expect(zonedDayString(zone, begins)).toBe(day);
+    expect(zonedDayString(zone, new Date(begins.getTime() - 1000))).toBe(shiftDay(day, -1));
+  });
+
+  it("begins on its own date in Asunción too, whichever rules the runtime ships", () => {
+    // Paraguay's 2024 move to permanent UTC−3 reaches runtimes at different
+    // times, so the instant isn't pinned; the boundary is.
+    const zone = "America/Asuncion";
+    const begins = zonedDayStart("2026-10-04", zone);
+    expect(zonedDayString(zone, begins)).toBe("2026-10-04");
+    expect(zonedDayString(zone, new Date(begins.getTime() - 1000))).toBe("2026-10-03");
+  });
+
+  it("is unchanged in a zone with no DST and on an ordinary day", () => {
+    expect(iso(zonedDayStart("2026-03-29", IST))).toBe("2026-03-28T18:30:00.000Z");
+    expect(iso(zonedDayStart("2026-07-15", "America/Havana"))).toBe("2026-07-15T04:00:00.000Z");
+    expect(iso(zonedDayEnd("2026-03-07", "America/Havana"))).toBe("2026-03-08T05:00:00.000Z");
+  });
 });
 
 describe("zoneInForce", () => {

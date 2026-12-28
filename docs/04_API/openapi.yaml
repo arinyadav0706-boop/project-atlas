@@ -1626,7 +1626,7 @@ paths:
               type: object
               minProperties: 1
               properties:
-                text: { type: string, minLength: 1, maxLength: 500 }
+                text: { type: string, minLength: 1, maxLength: 500, description: As ChecklistItemCreate.text; a NUL character is refused with 422. }
                 done: { type: boolean }
       responses:
         "200":
@@ -1706,9 +1706,12 @@ paths:
       summary: Turn an unchecked item into a subtask (BR-9)
       description: >
         Creates the subtask through `POST /issues/{issueId}/subtasks`'s rules
-        (cap, required custom fields, the parent's sprint), then removes the
-        item. The title is the item's text, cut at 200 characters with the full
-        text in the description. A refusal leaves the item in place.
+        (cap, required custom fields, the parent's sprint). The item is claimed
+        first (removed only if still live and unchecked), so two concurrent
+        converts of one item make one subtask and the other gets 404; a refused
+        subtask gives the item back in place. The title is the item's text, cut
+        at 200 characters (never inside a character) with the full text in the
+        description.
       responses:
         "201":
           description: The new subtask and the checklist without the item
@@ -1726,7 +1729,7 @@ paths:
                       key: { type: string }
                   checklist: { $ref: "#/components/schemas/Checklist" }
         "403": { description: Needs project MEMBER or above }
-        "404": { description: Not found, deleted, or another tenant's item }
+        "404": { description: Not found, deleted, already converted by a concurrent request, or another tenant's item }
         "409": { description: Archived project, a checked item, or the parent already has 50 subtasks }
         "422": { description: The issue is an Epic or a Subtask, or a required custom field has no value }
 
@@ -6511,7 +6514,7 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-          description: Plain text. Line breaks are folded into spaces and the result trimmed (BR-4).
+          description: Plain text. Line breaks are folded into spaces and the result trimmed (BR-4). A NUL character is refused with 422.
 
     ChecklistItem:
       type: object

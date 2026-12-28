@@ -9,6 +9,8 @@ vi.mock("@/features/checklists/repositories/checklist.repository", () => ({
     append: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
+    claim: vi.fn(),
+    unclaim: vi.fn(),
     restore: vi.fn(),
     move: vi.fn(),
   },
@@ -241,16 +243,19 @@ describe("writing", () => {
 });
 
 describe("convert to subtask (BR-9)", () => {
-  it("creates the subtask through the subtask path, then removes the item", async () => {
+  it("claims the item, then creates the subtask through the subtask path", async () => {
     setup();
     repo.findById.mockResolvedValue(item() as never);
+    repo.claim.mockResolvedValue(true);
     issues.createSubtask.mockResolvedValue({ id: "s1", key: "VWP-9" } as never);
     const result = await ChecklistService.convert(actor, "ci1");
+    expect(repo.claim).toHaveBeenCalledWith("ci1", "u1", expect.any(Date));
+    expect(repo.claim.mock.invocationCallOrder[0]).toBeLessThan(issues.createSubtask.mock.invocationCallOrder[0]!);
     expect(issues.createSubtask).toHaveBeenCalledWith(actor, "i1", {
       title: "Write tests",
       priority: "MEDIUM",
     });
-    expect(repo.softDelete).toHaveBeenCalledWith("ci1", "u1", expect.any(Date));
+    expect(repo.unclaim).not.toHaveBeenCalled();
     expect(result.subtask).toEqual({ id: "s1", key: "VWP-9" });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -260,13 +265,28 @@ describe("convert to subtask (BR-9)", () => {
     );
   });
 
-  it("leaves the item alone when the subtask rules refuse", async () => {
+  it("gives the item back when the subtask rules refuse", async () => {
     setup({ type: "EPIC" });
     repo.findById.mockResolvedValue(item() as never);
+    repo.claim.mockResolvedValue(true);
     issues.createSubtask.mockRejectedValue(new ValidationError("An Epic can't parent a subtask."));
     await expect(ChecklistService.convert(actor, "ci1")).rejects.toBeInstanceOf(ValidationError);
-    expect(repo.softDelete).not.toHaveBeenCalled();
+    const claimedAt = repo.claim.mock.calls[0]![2];
+    expect(repo.unclaim).toHaveBeenCalledWith("ci1", "u1", claimedAt);
     expect(auditLog.record).not.toHaveBeenCalled();
+  });
+
+  it("makes no subtask when the claim is lost: 404 if taken, 409 if ticked meanwhile", async () => {
+    setup();
+    repo.findById.mockResolvedValueOnce(item() as never);
+    repo.findById.mockResolvedValueOnce(item({ deletedAt: new Date() }) as never);
+    repo.claim.mockResolvedValue(false);
+    await expect(ChecklistService.convert(actor, "ci1")).rejects.toBeInstanceOf(NotFoundError);
+
+    repo.findById.mockResolvedValueOnce(item() as never);
+    repo.findById.mockResolvedValueOnce(item({ done: true }) as never);
+    await expect(ChecklistService.convert(actor, "ci1")).rejects.toBeInstanceOf(ConflictError);
+    expect(issues.createSubtask).not.toHaveBeenCalled();
   });
 
   it("refuses a checked item, and a reader", async () => {
@@ -283,6 +303,7 @@ describe("convert to subtask (BR-9)", () => {
     setup();
     const text = `${"step ".repeat(60)}done`;
     repo.findById.mockResolvedValue(item({ text }) as never);
+    repo.claim.mockResolvedValue(true);
     issues.createSubtask.mockResolvedValue({ id: "s1", key: "VWP-9" } as never);
     await ChecklistService.convert(actor, "ci1");
     const input = issues.createSubtask.mock.calls[0]![2];

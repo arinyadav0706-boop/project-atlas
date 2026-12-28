@@ -9,6 +9,12 @@ import {
 } from "@/features/my-day/validation/my-day.schemas";
 
 describe("My Day schemas", () => {
+  it("refuses a NUL in any id, rather than letting it reach Postgres", () => {
+    expect(addMyDayItemSchema.safeParse({ issueId: "a\u0000b" }).success).toBe(false);
+    expect(reorderMyDaySchema.safeParse({ itemIds: ["a", "b\u0000"] }).success).toBe(false);
+    expect(carryOverSchema.safeParse({ issueIds: ["\u0000"] }).success).toBe(false);
+  });
+
   it("takes today or a real date", () => {
     expect(myDayDateSchema.safeParse("today").success).toBe(true);
     expect(myDayDateSchema.safeParse("2026-12-27").success).toBe(true);

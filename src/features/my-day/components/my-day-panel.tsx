@@ -3,7 +3,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
-import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
+import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { preload } from "@/shared/lib/preload";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -31,20 +31,22 @@ export function MyDayPanel({ initial }: { initial: MyDayDto }) {
   useMyDayChanged(useCallback((next: MyDayDto) => setDay(next), []));
 
   /**
-   * Run a write. A 409 (a new day, a plan changed in another tab) or a 404 (an
-   * item gone) re-reads today rather than leaving a stale list on screen.
+   * Run a write. Any failure — a 409 (a new day, a plan changed in another
+   * tab), a 404 (an item gone), a 500 — re-reads today, so nothing unsaved is
+   * left on screen. `before` is what to show if even that read fails.
    */
-  const run = useCallback(async <T,>(write: () => Promise<T>, apply: (result: T) => MyDayDto): Promise<T | null> => {
-    setBusy(true);
-    try {
-      const result = await write();
-      const next = apply(result);
-      setDay(next);
-      announceMyDay(next);
-      return result;
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't change My Day.");
-      if (error instanceof ApiRequestError && (error.status === 409 || error.status === 404)) {
+  const run = useCallback(
+    async <T,>(write: () => Promise<T>, apply: (result: T) => MyDayDto, before?: MyDayDto): Promise<T | null> => {
+      setBusy(true);
+      try {
+        const result = await write();
+        const next = apply(result);
+        setDay(next);
+        announceMyDay(next);
+        return result;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Couldn't change My Day.");
+        if (before) setDay(before);
         try {
           const fresh = await myDayApi.get("today");
           setDay(fresh);
@@ -52,20 +54,24 @@ export function MyDayPanel({ initial }: { initial: MyDayDto }) {
         } catch {
           // The toast above is the report.
         }
+        return null;
+      } finally {
+        setBusy(false);
       }
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const add = (issueId: string) => run(() => myDayApi.add(day.date, issueId), (d) => d);
   const remove = (item: MyDayItemDto) => run(() => myDayApi.remove(day.date, item.id), (d) => d);
   const reorder = (ids: string[]) => {
+    // One save at a time: the list's handles are off while `busy`, and a move
+    // that still slips in is dropped rather than raced against the last.
+    if (busy) return;
     // Shown at once; the server's answer replaces it either way.
     const byId = new Map(day.items.map((i) => [i.id, i]));
     setDay({ ...day, items: ids.map((id) => byId.get(id)!) });
-    void run(() => myDayApi.reorder(day.date, ids), (d) => d);
+    void run(() => myDayApi.reorder(day.date, ids), (d) => d, day);
   };
   const carryOver = () => run(() => myDayApi.carryOver(day.date), (d) => d);
 

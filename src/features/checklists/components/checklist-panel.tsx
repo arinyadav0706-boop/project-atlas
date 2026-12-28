@@ -101,6 +101,10 @@ function ChecklistSection({
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
+  // Refs, not only state: two Enters in one frame both see the old state.
+  const addInFlight = useRef(false);
+  const [converting, setConverting] = useState<string | null>(null);
+  const convertInFlight = useRef(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
@@ -168,23 +172,32 @@ function ChecklistSection({
   }
 
   async function add() {
-    if (adding) return;
-    const { checklistTextSchema } = await schemas.load();
-    const parsed = checklistTextSchema.safeParse(draft);
-    if (!parsed.success) return;
-    setAdding(true);
-    const next = await write(
-      () =>
-        apiRequest<ChecklistDto>(`/api/issues/${checklist.issueId}/checklist`, {
-          method: "POST",
-          body: { text: parsed.data },
-        }),
-      null,
-      "Couldn't add the item.",
-    );
-    setAdding(false);
-    // The field stays open for the next item (§5).
-    if (next) setDraft("");
+    if (addInFlight.current) return;
+    addInFlight.current = true;
+    try {
+      const submitted = draft;
+      const { checklistTextSchema } = await schemas.load();
+      const parsed = checklistTextSchema.safeParse(submitted);
+      if (!parsed.success) return;
+      // Cleared as it's sent, so the next item can be typed while this one
+      // saves; the field stays open (§5). A failure puts the text back only
+      // into an empty field, never over the next item.
+      setDraft("");
+      setAdding(true);
+      const next = await write(
+        () =>
+          apiRequest<ChecklistDto>(`/api/issues/${checklist.issueId}/checklist`, {
+            method: "POST",
+            body: { text: parsed.data },
+          }),
+        null,
+        "Couldn't add the item.",
+      );
+      if (!next) setDraft((current) => (current === "" ? submitted : current));
+    } finally {
+      addInFlight.current = false;
+      setAdding(false);
+    }
   }
 
   function toggle(item: ChecklistItemDto) {
@@ -268,6 +281,10 @@ function ChecklistSection({
   }
 
   async function convert(item: ChecklistItemDto) {
+    // One conversion at a time, so a second click can't ask for a second subtask.
+    if (convertInFlight.current) return;
+    convertInFlight.current = true;
+    setConverting(item.id);
     const mine = ++seq.current;
     try {
       const result = await apiRequest<ChecklistConvertDto>(
@@ -285,6 +302,9 @@ function ChecklistSection({
       void refreshIssue();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't create the subtask.");
+    } finally {
+      convertInFlight.current = false;
+      setConverting(null);
     }
   }
 
@@ -511,8 +531,11 @@ function ChecklistSection({
                       <DropdownMenuContent align="end" className="w-[200px]">
                         <DropdownMenuItem onSelect={() => startEdit(item)}>Edit</DropdownMenuItem>
                         {canConvert && !item.done && (
-                          <DropdownMenuItem onSelect={() => void convert(item)}>
-                            Convert to subtask
+                          <DropdownMenuItem
+                            disabled={converting !== null}
+                            onSelect={() => void convert(item)}
+                          >
+                            {converting === item.id ? "Converting…" : "Convert to subtask"}
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />

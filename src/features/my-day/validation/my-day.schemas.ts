@@ -5,7 +5,12 @@ import { isIsoDay } from "@/shared/lib/org-day";
 
 export const MY_DAY_LIMIT = 50;
 
-const id = z.string().min(1).max(64);
+// An id is never free text, but a NUL in one reaches Postgres as a 500.
+const id = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((s) => !s.includes("\u0000"), "An id can't contain a NUL (\\0) character.");
 const uniqueIds = (ids: string[]) => new Set(ids).size === ids.length;
 
 /** `today`, or a real calendar date. */

@@ -288,4 +288,34 @@ describe("Checklists (41_checklists)", () => {
       prisma.issueChecklistItem.create({ data: { issueId: issue.id, text: "   ", position: 0 } }),
     ).rejects.toThrow();
   });
+
+  it("makes one subtask from one item, however many converts race (BR-9)", async () => {
+    const s = await seed("ck13");
+    const story = await task(s.member, s.project.id, "STORY");
+    for (let round = 0; round < 5; round += 1) {
+      const { items } = await ChecklistService.add(s.member, story.id, { text: `Step ${round}` });
+      const id = items.at(-1)!.id;
+      const results = await Promise.allSettled([
+        ChecklistService.convert(s.member, id),
+        ChecklistService.convert(s.member, id),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const lost = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+      expect(lost.reason).toBeInstanceOf(NotFoundError);
+      expect(await prisma.issue.count({ where: { parentId: story.id, title: `Step ${round}` } })).toBe(1);
+    }
+    expect((await ChecklistService.get(s.member, story.id)).items).toHaveLength(0);
+  });
+
+  it("converts an emoji-heavy long item into a title the issue rules accept", async () => {
+    const s = await seed("ck14");
+    const story = await task(s.member, s.project.id, "STORY");
+    const text = `${"x".repeat(198)}${"😀".repeat(20)}`;
+    const { items } = await ChecklistService.add(s.member, story.id, { text });
+    const result = await ChecklistService.convert(s.member, items[0]!.id);
+    const subtask = await IssueService.get(s.member, result.subtask.id);
+    expect(subtask.title).toBe(`${"x".repeat(198)}…`);
+    expect(subtask.title.isWellFormed()).toBe(true);
+    expect(subtask.description).toBe(text);
+  });
 });

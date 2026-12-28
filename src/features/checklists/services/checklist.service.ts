@@ -164,23 +164,34 @@ export const ChecklistService = {
    *
    * Through `IssueService.createSubtask`, so every subtask rule — the cap,
    * required fields, the parent's sprint, the parent's type, RBAC — applies
-   * without being restated here. The subtask is created first and the item
-   * removed second, so the only partial outcome is a leftover item, never a
-   * lost one.
+   * without being restated here.
+   *
+   * The item is claimed first — removed only if still live and unchecked — so
+   * two concurrent converts can't both make a subtask from it; the loser gets
+   * a 404, as for any item already gone. If the subtask then fails, the claim
+   * is given back, so the item is never lost (ADR-0094 §9).
    */
   async convert(actor: Actor, itemId: string): Promise<ChecklistConvertDto> {
     const { item, ctx } = await this.liveItem(actor, itemId);
     this.assertWrite(ctx);
-    if (item.done) {
-      throw new ConflictError(
-        "A checked item is finished work. Uncheck it first if it needs its own subtask.",
-      );
+    if (item.done) throw this.checked();
+    const claimedAt = new Date();
+    if (!(await ChecklistRepository.claim(itemId, actor.userId, claimedAt))) {
+      // Ticked between the read and the claim, or taken by another request.
+      const now = await ChecklistRepository.findById(itemId);
+      if (now && !now.deletedAt && now.done) throw this.checked();
+      throw new NotFoundError("Checklist item not found.");
     }
-    const subtask = await IssueService.createSubtask(actor, ctx.issueId, {
-      ...subtaskFromText(item.text),
-      priority: "MEDIUM",
-    });
-    await ChecklistRepository.softDelete(itemId, actor.userId, new Date());
+    let subtask: Awaited<ReturnType<typeof IssueService.createSubtask>>;
+    try {
+      subtask = await IssueService.createSubtask(actor, ctx.issueId, {
+        ...subtaskFromText(item.text),
+        priority: "MEDIUM",
+      });
+    } catch (error) {
+      await ChecklistRepository.unclaim(itemId, actor.userId, claimedAt);
+      throw error;
+    }
     await audit(ctx, actor, "CHECKLIST_ITEM_CONVERTED", item, {
       after: { subtaskId: subtask.id, subtaskKey: subtask.key },
     });
@@ -234,6 +245,12 @@ export const ChecklistService = {
       throw new ForbiddenError("You need to be a project member to edit this checklist.");
     }
     if (ctx.archived) throw new ConflictError("Archived projects are read-only.");
+  },
+
+  checked(): ConflictError {
+    return new ConflictError(
+      "A checked item is finished work. Uncheck it first if it needs its own subtask.",
+    );
   },
 
   full(): ConflictError {

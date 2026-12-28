@@ -92,3 +92,19 @@ path. Specifically:
 - Follow-up actions required: SUB-10 … SUB-17 in the backlog (named lists,
   multi-line paste, templates, item assignees, reverse/bulk convert, search,
   public API, Done gate).
+
+## Amendment — 2026-12-28: convert claims the item first
+
+§9's order let two concurrent conversions of one item both pass the "item
+is live" check and make two subtasks (proven 5 of 5 on Postgres). The order
+is now **claim, create, give back on failure**: the item is soft-deleted
+only if still live and unchecked, in one conditional statement; exactly one
+request wins, the other answers 404 like any item already gone. The winner
+then creates the subtask; if that throws (an Epic parent, the subtask cap,
+a required field), the claim is undone, so the item is back in place and
+§9's guarantee — never a lost step — holds. The give-back ignores the
+100-item cap: an item that never meant to leave outranks a cap that a
+concurrent add filled in the same instant. The one remaining partial state
+is a crash between claim and give-back, which leaves the item soft-deleted
+and restorable, not gone. The panel also disables "Convert to subtask"
+while a conversion is in flight. 41_checklists BR-9.

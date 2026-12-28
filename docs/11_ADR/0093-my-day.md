@@ -197,3 +197,22 @@ server kept.
      the add buttons); 03_Database §2.34; openapi; backlog HOME-20..HOME-26.
   2. Migration `20261227150000_my_day_plan`; VERUS teardown deletes the rows.
   3. Merge with ADR-0095's "today" helper.
+
+## Amendment — 2026-12-28: writes to a day are serialised (HOME-24 closed)
+
+The Consequences above accepted that concurrent adds could share a position
+or pass 50 as harmless. They weren't: 15 adds at 45 items made 55 live items,
+after which the 50-id reorder schema refused every reorder of the day; and
+two reorders of 45 items in opposite orders deadlocked, failing one with a
+500. Add, carry-over and reorder now each run in one transaction that first
+takes a transaction-scoped Postgres advisory lock keyed on the person and
+the day, then counts, positions and writes. Writes are serialised per
+person per day, never across people; the later of two reorders wins. No
+schema change. The reorder schema keeps its 50-id maximum: with the cap
+exact, a plan can't exceed 50, and only today's plan is writable, so a
+pre-fix over-cap day ages out at midnight.
+
+Also: the tick of an item whose issue is done in its project is disabled in
+the panel whether or not it was ticked first (it could otherwise offer an
+untick the server always refuses, BR-6); and carry-over's "most recent
+earlier plan" now skips a day whose items are all hidden (BR-9, BR-11).

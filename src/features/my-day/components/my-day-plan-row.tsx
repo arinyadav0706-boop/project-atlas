@@ -40,7 +40,10 @@ export function planRowClass(isDragging = false): string {
  */
 export function PlanRowContent({ item, today, busy, onTick, onRemove }: PlanRowProps) {
   const { issue } = item;
-  const tickLabel = item.doneElsewhere
+  // BR-6: an issue done in its project stays done here, whether or not the
+  // tick came first (e.g. tick, then "Move to Done"), so no untick is offered.
+  const lockedDone = issue.statusCategory === "DONE";
+  const tickLabel = lockedDone
     ? `${issue.key} is done in its project (${issue.statusName})`
     : item.done
       ? `Mark ${issue.key} not done`
@@ -53,7 +56,7 @@ export function PlanRowContent({ item, today, busy, onTick, onRemove }: PlanRowP
         aria-checked={item.done}
         aria-label={tickLabel}
         title={tickLabel}
-        disabled={busy || item.doneElsewhere}
+        disabled={busy || lockedDone}
         onClick={() => onTick(item, !item.done)}
         data-focus-key={`tick:${item.id}`}
         className="flex size-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default"

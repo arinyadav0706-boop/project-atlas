@@ -329,3 +329,110 @@ describe("the organization's day (BR-2, BR-3)", () => {
     expect(day.suggestions?.started.map((i) => i.id)).toEqual([inside.id]);
   });
 });
+
+describe("concurrent writes to one day (BR-1, BR-5)", () => {
+  async function planOf(count: number, tag: string) {
+    const s = await seed(tag);
+    const issues = await Promise.all(
+      Array.from({ length: count }, (_, i) => mkIssue(s.project.id, s.me.id, `Issue ${i}`)),
+    );
+    return { ...s, issues };
+  }
+
+  async function seedPlan(orgId: string, userId: string, issueIds: string[]) {
+    await prisma.dayPlanItem.createMany({
+      data: issueIds.map((issueId, position) => ({
+        organizationId: orgId,
+        userId,
+        date: new Date("2026-12-27T00:00:00Z"),
+        issueId,
+        position,
+      })),
+    });
+  }
+
+  it("serialises opposite reorders instead of deadlocking; the later one wins", async () => {
+    const { actor, me, org, issues } = await planOf(45, "deadlock");
+    await seedPlan(org.id, me.id, issues.map((i) => i.id));
+    const ids = (await MyDayService.day(actor, "today")).items.map((i) => i.id);
+    const reversed = [...ids].reverse();
+    for (let round = 0; round < 8; round += 1) {
+      const results = await Promise.allSettled([
+        MyDayService.reorder(actor, "today", ids),
+        MyDayService.reorder(actor, "today", reversed),
+      ]);
+      expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+      const final = (await MyDayService.day(actor, "today")).items;
+      expect([ids, reversed]).toContainEqual(final.map((i) => i.id));
+      expect(final.map((i) => i.position)).toEqual(ids.map((_, p) => p));
+    }
+  });
+
+  it("holds the 50 cap and distinct positions under concurrent adds (HOME-24)", async () => {
+    const { actor, me, org, issues } = await planOf(60, "cap");
+    await seedPlan(org.id, me.id, issues.slice(0, 45).map((i) => i.id));
+    const results = await Promise.allSettled(
+      issues.slice(45).map((i) => MyDayService.add(actor, "today", i.id)),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
+    for (const r of results) {
+      if (r.status === "rejected") expect(r.reason).toBeInstanceOf(ConflictError);
+    }
+    const rows = await prisma.dayPlanItem.findMany({ where: { userId: me.id, deletedAt: null } });
+    expect(rows).toHaveLength(50);
+    expect(new Set(rows.map((r) => r.position)).size).toBe(50);
+
+    // The plan is still reorderable (it was refused at 55 items).
+    const ids = (await MyDayService.day(actor, "today")).items.map((i) => i.id);
+    const reordered = await MyDayService.reorder(actor, "today", [...ids].reverse());
+    expect(reordered.items.map((i) => i.id)).toEqual([...ids].reverse());
+  });
+
+  it("keeps carry-over and adds racing for the last places within the cap", async () => {
+    const { actor, me, org, issues } = await planOf(52, "carryrace");
+    // Yesterday: two unfinished items to carry.
+    await prisma.dayPlanItem.createMany({
+      data: issues.slice(0, 2).map((i, position) => ({
+        organizationId: org.id,
+        userId: me.id,
+        date: new Date("2026-12-26T00:00:00Z"),
+        issueId: i.id,
+        position,
+      })),
+    });
+    // Today: 48 others, so either the carry-over (2) or one add fits, not both.
+    await seedPlan(org.id, me.id, issues.slice(2, 50).map((i) => i.id));
+    await Promise.allSettled([
+      MyDayService.carryOver(actor, "today"),
+      MyDayService.add(actor, "today", issues[50]!.id),
+      MyDayService.add(actor, "today", issues[51]!.id),
+    ]);
+    const rows = await prisma.dayPlanItem.findMany({
+      where: { userId: me.id, date: new Date("2026-12-27T00:00:00Z"), deletedAt: null },
+    });
+    expect(rows.length).toBeLessThanOrEqual(50);
+    expect(new Set(rows.map((r) => r.position)).size).toBe(rows.length);
+  });
+});
+
+describe("carry-over past hidden days (BR-9, BR-11)", () => {
+  it("skips a day whose every item is hidden and offers the plan before it", async () => {
+    const { actor, me, org, project } = await seed("hiddenday");
+    const gone = await createProjectWithStatuses({
+      data: { organizationId: org.id, key: "GONE", name: "Gone", createdBy: me.id },
+    });
+    const kept = await mkIssue(project.id, me.id, "Two days ago");
+    const hidden = await mkIssue(gone.id, me.id, "Yesterday, now hidden");
+    at("2026-12-25T10:00:00Z");
+    await MyDayService.add(actor, "today", kept.id);
+    at("2026-12-26T10:00:00Z");
+    await MyDayService.add(actor, "today", hidden.id);
+    await prisma.project.update({ where: { id: gone.id }, data: { deletedAt: new Date() } });
+
+    at("2026-12-27T10:00:00Z");
+    const today = await MyDayService.day(actor, "today");
+    expect(today.suggestions?.carryOver).toMatchObject({ fromDate: "2026-12-25" });
+    expect(today.suggestions?.carryOver?.issues.map((i) => i.id)).toEqual([kept.id]);
+    expect(JSON.stringify(today)).not.toContain("now hidden");
+  });
+});

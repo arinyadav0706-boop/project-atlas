@@ -41,7 +41,7 @@ How the comparable tools do it, and what we took:
 | BR-6 | Ticking records **who and when** (`doneById`, `doneAt`); unticking clears both. Ticking a done item or unticking an open one is a no-op that writes nothing — not an Activity line, not an `updatedAt`. The database refuses `done` without `doneAt` and the reverse. |
 | BR-7 | **Order** is a dense, 0-based `position` among the issue's live items. A new item goes to the end. A move names the index the item should end up at and rewrites the positions that changed, in one transaction under the issue's row lock. Items carry no version: two people reordering at once is last-write-wins on order, and nothing is lost but an ordering. |
 | BR-8 | **Delete is soft**, and the toast offers **Undo** for 8 seconds. Undo restores the item at its old place (its position is kept on the deleted row). Restore is subject to the 100 cap (BR-3). |
-| BR-9 | **Convert to subtask.** An *unchecked* item on an issue that may parent a subtask (a Story, Task or Bug — `26_subtasks.md` BR-2) can become a subtask. It goes through the existing subtask create path (`IssueService.createSubtask`), so every subtask rule applies unchanged: the 50-per-parent cap, required custom fields, the parent's sprint, RBAC, notifications and Activity. The subtask's title is the item's text; text over 200 characters (the title limit) is cut at a word boundary with "…", and the full text becomes the description. Only after the subtask exists is the item deleted, so a refusal leaves the item exactly where it was. A checked item can't be converted (409) — finished work does not need its own issue. |
+| BR-9 | **Convert to subtask.** An *unchecked* item on an issue that may parent a subtask (a Story, Task or Bug — `26_subtasks.md` BR-2) can become a subtask. It goes through the existing subtask create path (`IssueService.createSubtask`), so every subtask rule applies unchanged: the 50-per-parent cap, required custom fields, the parent's sprint, RBAC, notifications and Activity. The subtask's title is the item's text; text over 200 characters (the title limit, counted as the title schema counts them) is cut at a word boundary with "…", and the full text becomes the description. The cut never splits a character: an emoji is kept whole or left out of the title. The item is first **claimed** — soft-deleted only if still live and unchecked, in one statement — so two concurrent conversions of one item make one subtask; the other gets a 404, like any item already gone. If the subtask is then refused, the claim is given back and the item is exactly where it was (even if the list filled to 100 meanwhile: the item never meant to leave). A checked item can't be converted (409) — finished work does not need its own issue. |
 | BR-10 | **History.** Each add, text edit, tick, untick, delete, restore and conversion writes one audit row, and so one line in the issue's Activity: "checked **Write tests**", "turned **Write tests** into subtask **VWP-12**". The text is snapshotted in the row, so Activity still reads correctly after the item is edited or deleted. **Reorders are not recorded** — "moved item 4 above item 2" tells nobody anything, and drag-sorting a list would bury the real history. |
 | BR-11 | **No notifications.** The existing notifier rules (`10_notifications.md`) notify on assignment, mentions, comments and status changes, and nobody is notified of a field edit; a tick is the smallest field edit there is. Watching an issue does not change that. Checklist changes also fire no automations and no webhooks (the public API does not expose checklists — SUB-16). Conversion is the exception by construction: the subtask it creates notifies its assignee like any created issue (it has none, so in practice nobody). |
 | BR-12 | **Progress is a count, not a gate.** `done / total` over live items is shown on the issue's title row, in the checklist header, on board cards and on Issues list rows, in the subtask progress style, whenever the issue has at least one item. It does **not** block moving the issue to Done (unlike `26_subtasks.md` BR-7), does not move the issue when the last item is ticked, and feeds no metric — workload, velocity and cycle time ignore it (`12_Metrics/01_Metric_Definitions.md`). A checklist is a memory aid; making it a workflow gate would turn every forgotten tick into a blocked transition. |
@@ -117,7 +117,10 @@ was broken into). Same visual language as the Subtasks panel: section label with
 `3/7` and a percentage, a 5px green progress bar, one bordered list.
 
 - **Add inline.** "+ Add checklist item" opens a one-line field; **Enter adds
-  the item and keeps the field open** for the next one, Esc (or Done) closes it. Same reasoning as the
+  the item and keeps the field open** for the next one, Esc (or Done) closes it.
+  The field empties as the item is sent, so the next one can be typed while it
+  saves; if the add fails, the text comes back only into an empty field, never
+  over what was typed since. Same reasoning as the
   subtask quick-add: breaking work down happens while reading the issue.
 - **Tick** with the row's checkbox; a ticked row is struck through and greyed,
   and its tooltip says who ticked it and when.
@@ -131,7 +134,9 @@ was broken into). Same visual language as the Subtasks panel: section label with
   browsers, so a phone can't reorder yet (SUB-18).
 - **Delete** from the row's ⋯ menu; the toast's **Undo** restores it (BR-8).
 - **Convert to subtask** in the same menu, on Stories, Tasks and Bugs, for
-  unchecked items; the toast links to the new subtask.
+  unchecked items; the toast links to the new subtask. While one conversion
+  is in flight the action is disabled (and reads "Converting…" on its item),
+  so a double click can't ask for two subtasks.
 - **Hide checked items** toggle in the section header (BR-14); with items hidden
   it reads "Show 3 checked items", and a list whose every item is checked says
   so instead of looking empty.
@@ -158,14 +163,17 @@ panel, which is its neighbour on both surfaces.
 6. Deleting an item and pressing Undo puts it back where it was.
 7. Converting an unchecked item on a Story creates a subtask with the item's
    text as its title and removes the item; Activity shows the conversion.
-   Converting on an Epic is a 422 and leaves the item in place.
+   Converting on an Epic is a 422 and leaves the item in place. Two
+   conversions of one item at once make one subtask; the other is a 404.
 8. Moving an issue with unchecked items to Done succeeds.
 9. Reordering writes no Activity line; nobody receives a notification for any
    checklist change.
 
 ## 7. Validation
 
-`checklistTextSchema` — string, newlines folded to spaces, trimmed, 1–500.
+`checklistTextSchema` — string, newlines folded to spaces, trimmed, 1–500; a NUL
+character is refused (422, "An item can't contain a NUL (\0) character."), as
+Postgres text can't store one.
 `createChecklistItemSchema` — `{ text }`.
 `updateChecklistItemSchema` — `{ text?, done? }`, at least one.
 `moveChecklistItemSchema` — `{ toIndex: int ≥ 0 }`; an index past the end means
