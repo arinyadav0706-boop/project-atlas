@@ -241,6 +241,11 @@ describe("the Delivery page (11_reports BR-10)", () => {
     expect(await count(deliveryIssuesHref(scope, { kind: "open" }, { team: { kind: "TEAM", teamId: child.id } })!)).toBe(mobile.open);
     const unassigned = data.byTeam.find((t) => t.kind === "UNASSIGNED")!;
     expect(await count(deliveryIssuesHref(scope, { kind: "open" }, { team: { kind: "UNASSIGNED" } })!)).toBe(unassigned.open);
+    // RP-22: No team opens its list too, and that list holds its number.
+    const noTeam = data.byTeam.find((t) => t.kind === "NO_TEAM")!;
+    expect(noTeam.open).toBe(1);
+    expect(await count(deliveryIssuesHref(scope, { kind: "open" }, { team: { kind: "NO_TEAM" } }))).toBe(noTeam.open);
+    expect(await count(deliveryIssuesHref(scope, range, { team: { kind: "NO_TEAM" } }))).toBe(noTeam.done);
     for (const week of data.weeks) {
       expect(await count(deliveryIssuesHref(scope, { kind: "completed", from: week.start, to: week.end })!)).toBe(week.completed);
     }
@@ -259,6 +264,36 @@ describe("the Delivery page (11_reports BR-10)", () => {
     );
     expect((await SavedViewService.queryIssues(actor, filter)).totalCount).toBe(0);
     expect((await DeliveryService.get(actor, { weeks: 4, teamId: child.id })).totals).toMatchObject({ open: 0, done: 0 });
+
+    // RP-22: the No team list is what No team counts, the deactivated
+    // person's work included.
+    const listed = async (href: string) =>
+      (await SavedViewService.queryIssues(actor, parseIssueFilter(new URL(href, "http://x").searchParams))).totalCount;
+    const range = { kind: "completed" as const, from: data.range.from, to: data.range.to };
+    expect(await listed(deliveryIssuesHref(data.filters, { kind: "open" }, { team: { kind: "NO_TEAM" } }))).toBe(2);
+    expect(await listed(deliveryIssuesHref(data.filters, range, { team: { kind: "NO_TEAM" } }))).toBe(1);
+  });
+
+  it("counts a deleted team's members under No team, and its list agrees (RP-22)", async () => {
+    const { actor, parent, mine } = await world();
+    await prisma.team.update({ where: { id: parent.id }, data: { deletedAt: new Date() } });
+
+    const data = await DeliveryService.get(actor, { weeks: 4 });
+    const noTeam = data.byTeam.find((t) => t.kind === "NO_TEAM")!;
+    expect(noTeam).toMatchObject({ open: 2, done: 0 });
+    const filter = parseIssueFilter(
+      new URL(deliveryIssuesHref(data.filters, { kind: "open" }, { team: { kind: "NO_TEAM" } }), "http://x").searchParams,
+    );
+    expect(filter).toMatchObject({ noTeam: true, openOnly: true, scope: "all" });
+    expect((await SavedViewService.queryIssues(actor, filter, undefined, { take: 100 })).totalCount).toBe(noTeam.open);
+
+    // Inside one project, its own Issues page holds the project's share.
+    const inMine = await DeliveryService.get(actor, { weeks: 4, projectId: mine.id });
+    const mineNoTeam = inMine.byTeam.find((t) => t.kind === "NO_TEAM")!;
+    const href = deliveryIssuesHref(inMine.filters, { kind: "open" }, { team: { kind: "NO_TEAM" } });
+    expect(href).toBe(`/projects/${mine.id}/issues?openOnly=true&noTeam=true`);
+    expect(await projectListCount(actor, href)).toBe(mineNoTeam.open);
+    expect(mineNoTeam.open).toBe(1);
   });
 
   it("drops a filter that names an archived project or another organization's team", async () => {

@@ -25,8 +25,7 @@ import { CardMenu, ReportEmpty, ReportPanel } from "@/features/reports/component
 // keyboard, and every value for touch (05_UI/03 rules 3 and 11).
 
 function weekHref(scope: DeliveryLinkScope, week: { start: string; end: string }): string {
-  // Never null: only the "No team" row has no list, and it isn't a filter.
-  return deliveryIssuesHref(scope, { kind: "completed", from: week.start, to: week.end })!;
+  return deliveryIssuesHref(scope, { kind: "completed", from: week.start, to: week.end });
 }
 
 export function ThroughputCard({ data, scope, className }: { data: DeliveryDto; scope: DeliveryLinkScope; className?: string }) {

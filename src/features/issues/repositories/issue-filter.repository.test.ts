@@ -200,3 +200,27 @@ describe("search by key (BR-15)", () => {
     }
   });
 });
+
+// RP-22: Delivery's "No team" row as a list.
+describe("noTeam", () => {
+  const noTeamClause = {
+    assigneeId: { not: null },
+    NOT: { assignee: { isActive: true, deletedAt: null, teamMemberships: { some: { team: { deletedAt: null } } } } },
+  };
+
+  it("is assigned and not an active account in a live team, as Delivery joins it", () => {
+    expect(issueFilterWhere(scope, { noTeam: true }).AND).toEqual([noTeamClause]);
+  });
+
+  it("sits beside a named assignee rather than replacing it", () => {
+    const where = issueFilterWhere(scope, { noTeam: true, assigneeId: "u1" });
+    expect(where.assigneeId).toBe("u1");
+    expect(where.AND).toEqual([noTeamClause]);
+  });
+
+  it("gives way to a named team", () => {
+    const where = issueFilterWhere(scope, { noTeam: true, teamId: "t1" });
+    expect(where.AND).toBeUndefined();
+    expect(where.assignee).toMatchObject({ teamMemberships: { some: { teamId: "t1" } } });
+  });
+});

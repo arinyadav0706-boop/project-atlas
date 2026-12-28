@@ -184,7 +184,7 @@ describe("deliveryIssuesHref (a number opens what it counts)", () => {
     expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "UNASSIGNED" } })).toBe("/issues?openOnly=true&unassigned=true&scope=all");
   });
 
-  it("has no list for No team (no filter says it, RP-22)", () => {
-    expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "NO_TEAM" } })).toBeNull();
+  it("opens No team as the list's noTeam (RP-22)", () => {
+    expect(deliveryIssuesHref(all, { kind: "open" }, { team: { kind: "NO_TEAM" } })).toBe("/issues?openOnly=true&noTeam=true&scope=all");
   });
 });

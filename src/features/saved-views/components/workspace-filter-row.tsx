@@ -20,6 +20,7 @@ import { QuickDueFilters, hasQuickDue } from "@/features/issues/components/quick
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { ISSUE_TYPES, TYPE_META, TypeIcon } from "@/features/issues/components/issue-list-parts";
 import type { SavedViewGroupDto, SavedViewSortDto } from "@/features/saved-views/types/saved-view.types";
+import { usePeopleSearch } from "@/features/people/hooks/use-people-search";
 
 // Stitch 13's filter row (ADR-0069 §4, §7): search, Project, Type and Assignee
 // pills, a blue chip with × for every other filter in force, "+ More filters"
@@ -181,17 +182,17 @@ export function filterChips(
   if (filter.assigneeId || filter.unassigned) {
     chips.push({
       id: "assignee",
-      label: `Assignee: ${assigneeText(filter, people, currentUserId)}`,
+      label: `Assignee: ${assigneeText(filter, people, currentUserId, names)}`,
       clear: (f) => without(f, "assigneeId", "unassigned"),
     });
   }
   // BR-14b: Home's Reported by me and Mentioned "View all" land here.
   if (filter.reporterId) {
-    const who = personText(filter.reporterId, people, currentUserId);
+    const who = personText(filter.reporterId, people, currentUserId, names);
     chips.push({ id: "reporter", label: who === "Me" ? "Reported by me" : `Reporter: ${who}`, clear: (f) => without(f, "reporterId") });
   }
   if (filter.mentionedUserId) {
-    const who = personText(filter.mentionedUserId, people, currentUserId);
+    const who = personText(filter.mentionedUserId, people, currentUserId, names);
     chips.push({ id: "mentioned", label: who === "Me" ? "Mentions me" : `Mentions: ${who}`, clear: (f) => without(f, "mentionedUserId") });
   }
   if (filter.due) chips.push({ id: "due", label: DUE_TEXT[filter.due], clear: (f) => without(f, "due", "dueFrom", "dueTo") });
@@ -223,6 +224,9 @@ export function filterChips(
   if (filter.teamId) {
     const name = names?.teams[filter.teamId];
     chips.push({ id: "team", label: name ? `Team: ${name}` : "One team", clear: (f) => without(f, "teamId") });
+  } else if (filter.noTeam) {
+    // Delivery's "No team" row opens this (RP-22); `teamId` wins over it.
+    chips.push({ id: "team", label: "Team: No team", clear: (f) => without(f, "noTeam") });
   }
   if (filter.epicId) {
     const name = names?.issues[filter.epicId];
@@ -268,15 +272,16 @@ function namedList(
   return `${many}: ${list.slice(0, 2).join(", ")} +${list.length - 2}`;
 }
 
-function personText(userId: string, people: PersonOption[], currentUserId: string): string {
+// A person outside the picker's own list (a report link reading every active
+// project, FILT-20) is named from the directory the server looked up.
+function personText(userId: string, people: PersonOption[], currentUserId: string, names?: FilterNamesDto): string {
   if (userId === currentUserId) return "Me";
-  return people.find((p) => p.id === userId)?.name ?? "One person";
+  return people.find((p) => p.id === userId)?.name ?? names?.people[userId] ?? "One person";
 }
 
-function assigneeText(filter: IssueFilter, people: PersonOption[], currentUserId: string): string {
+function assigneeText(filter: IssueFilter, people: PersonOption[], currentUserId: string, names?: FilterNamesDto): string {
   if (filter.unassigned && !filter.assigneeId) return "Unassigned";
-  if (filter.assigneeId === currentUserId) return "Me";
-  return people.find((p) => p.id === filter.assigneeId)?.name ?? "One person";
+  return personText(filter.assigneeId ?? "", people, currentUserId, names);
 }
 
 export function projectText(filter: IssueFilter, projects: ProjectOption[]): string {
@@ -304,9 +309,12 @@ export function WorkspaceFilterRow({
   look = "pill",
   className,
   names,
+  onPersonPicked,
 }: {
-  /** What the filter's sprint, team, epic, label and component ids are called. */
+  /** What the filter's sprint, team, epic, label, component and people ids are called. */
   names?: FilterNamesDto;
+  /** Someone picked from the directory, so the page can keep naming them. */
+  onPersonPicked?: (person: PersonOption) => void;
   filter: IssueFilter;
   /** Omitted on a one-project page (the Timeline): no Sort pill. */
   sort?: SavedViewSortDto;
@@ -382,6 +390,8 @@ export function WorkspaceFilterRow({
         onChange={onChange}
         active={assigned}
         style={style}
+        names={names}
+        onPersonPicked={onPersonPicked}
       />
 
       <Popover open={moreOpen} onOpenChange={onMoreOpenChange}>
@@ -646,6 +656,61 @@ function TypePill({
   );
 }
 
+/**
+ * Every active member, a page at a time from `GET /api/people` (ADR-0101 §1).
+ * Mounted only while the menu is open, so a closed pill reads nothing.
+ */
+function DirectoryPeople({
+  query,
+  currentUserId,
+  onPick,
+}: {
+  query: string;
+  currentUserId: string;
+  onPick: (person: PersonOption) => void;
+}) {
+  const search = usePeopleSearch(query);
+  const others = search.people.filter((p) => p.id !== currentUserId);
+  return (
+    <div className="max-h-64 overflow-y-auto">
+      {others.map((person) => (
+        <DropdownMenuItem
+          key={person.id}
+          onSelect={() => onPick({ id: person.id, name: person.name, avatarUrl: person.avatarUrl })}
+          className="gap-2"
+        >
+          <UserAvatar name={person.name} src={person.avatarUrl} className="size-5 text-[9px]" />
+          <span className="truncate">{person.name}</span>
+        </DropdownMenuItem>
+      ))}
+      {search.status === "loading" && others.length === 0 && (
+        <p className="px-2 py-1.5 text-xs text-muted-foreground">Loading people…</p>
+      )}
+      {search.status === "error" && (
+        <button type="button" onClick={search.retry} className="px-2 py-1.5 text-xs text-accent hover:underline">
+          Couldn&apos;t load people. Try again
+        </button>
+      )}
+      {search.status === "ready" && others.length === 0 && (
+        <p className="px-2 py-1.5 text-xs text-muted-foreground">Nobody by that name</p>
+      )}
+      {search.hasMore && search.status === "ready" && (
+        <DropdownMenuItem
+          onSelect={(event) => {
+            // Keep the menu open: more names, not a choice.
+            event.preventDefault();
+            search.loadMore();
+          }}
+          disabled={search.loadingMore}
+          className="text-xs text-accent"
+        >
+          {search.loadingMore ? "Loading…" : "Show more people"}
+        </DropdownMenuItem>
+      )}
+    </div>
+  );
+}
+
 function AssigneePill({
   filter,
   people,
@@ -653,6 +718,8 @@ function AssigneePill({
   onChange,
   active,
   style,
+  names,
+  onPersonPicked,
 }: {
   filter: IssueFilter;
   people: PersonOption[];
@@ -660,8 +727,13 @@ function AssigneePill({
   onChange: (next: IssueFilter) => void;
   active: boolean;
   style: LookStyle;
+  names?: FilterNamesDto;
+  onPersonPicked?: (person: PersonOption) => void;
 }) {
   const [query, setQuery] = useState("");
+  // A list reading every active project (BR-2b) holds anyone's work, so the
+  // picker offers the whole directory (FILT-20, ADR-0101) instead of BR-18's.
+  const directory = filter.scope === "all";
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const others = people.filter((p) => p.id !== currentUserId);
@@ -672,7 +744,7 @@ function AssigneePill({
   const trigger = active ? (
     <span className={style.chip}>
       <DropdownMenuTrigger className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-        Assignee: {assigneeText(filter, people, currentUserId)}
+        Assignee: {assigneeText(filter, people, currentUserId, names)}
       </DropdownMenuTrigger>
       <button
         type="button"
@@ -714,17 +786,28 @@ function AssigneePill({
             <DropdownMenuSeparator />
           </>
         )}
-        <div className="max-h-64 overflow-y-auto">
-          {shown.map((person) => (
-            <DropdownMenuItem key={person.id} onSelect={() => pick({ assigneeId: person.id })} className="gap-2">
-              <UserAvatar name={person.name} src={person.avatarUrl} className="size-5 text-[9px]" />
-              <span className="truncate">{person.name}</span>
-            </DropdownMenuItem>
-          ))}
-          {shown.length === 0 && (
-            <p className="px-2 py-1.5 text-xs text-muted-foreground">Nobody by that name</p>
-          )}
-        </div>
+        {directory ? (
+          <DirectoryPeople
+            query={query}
+            currentUserId={currentUserId}
+            onPick={(person) => {
+              onPersonPicked?.(person);
+              pick({ assigneeId: person.id });
+            }}
+          />
+        ) : (
+          <div className="max-h-64 overflow-y-auto">
+            {shown.map((person) => (
+              <DropdownMenuItem key={person.id} onSelect={() => pick({ assigneeId: person.id })} className="gap-2">
+                <UserAvatar name={person.name} src={person.avatarUrl} className="size-5 text-[9px]" />
+                <span className="truncate">{person.name}</span>
+              </DropdownMenuItem>
+            ))}
+            {shown.length === 0 && (
+              <p className="px-2 py-1.5 text-xs text-muted-foreground">Nobody by that name</p>
+            )}
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

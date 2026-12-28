@@ -48,6 +48,9 @@ export function issueFilterWhere(
     ...startWhere(filter),
     ...completedWhere(filter),
     ...searchWhere(filter.search),
+    // Its own clause: it says `assigneeId`, which the assignee terms below
+    // already spread, and one object has room for one.
+    ...noTeamWhere(filter),
   ];
   return {
     ...(clauses.length ? { AND: clauses } : {}),
@@ -129,6 +132,25 @@ export function issueFilterWhere(
       ? { labels: { some: { labelId: { in: filter.labelIds } } } }
       : {}),
   };
+}
+
+/**
+ * RP-22: exactly the issues Delivery's rollup counts under "No team" (its
+ * `FROM` joins only an ACTIVE assignee to a LIVE team): assigned, and the
+ * assignee is not an active account in a live team. A deactivated person's
+ * issues land here for the same reason they drop out of `teamId`: no team's
+ * number counts them, so the No team number must.
+ */
+function noTeamWhere(filter: IssueFilter): Prisma.IssueWhereInput[] {
+  if (!filter.noTeam || filter.teamId) return [];
+  return [
+    {
+      assigneeId: { not: null },
+      NOT: {
+        assignee: { isActive: true, deletedAt: null, teamMemberships: { some: { team: { deletedAt: null } } } },
+      },
+    },
+  ];
 }
 
 /** 22_saved_views BR-13. The words are defined in 12_Metrics. */

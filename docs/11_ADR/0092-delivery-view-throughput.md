@@ -117,7 +117,8 @@ when there is one. Whether the workspace should read with BR-7's reach is a
 product decision of its own (RP-21).
 
 "No team" (assigned to someone in no team) has no issue filter, so its row
-has no links (RP-22).
+has no links (RP-22). *(Amended 2026-12-28: it has one now, `noTeam=true`;
+see the amendment below.)*
 
 ### 5. Teams: the assignee's team, direct members, nested for reading
 
@@ -211,3 +212,21 @@ widget's options, so a widget and the Delivery page can never disagree.
 - **The lists add up.** A rollup or tile number opens `?status=` or
   `?openOnly=true`; the project Issues page's header, group totals and pager
   now honour both (04_issues BR-10), so the list's header equals the number.
+
+## Amendment 2026-12-28 (No team opens its list, RP-22)
+
+- **`noTeam=true`** is a new issue-filter term (04_issues BR-22,
+  22_saved_views BR-14e, openapi `noTeam`): assigned, and the assignee is
+  **not** an active, undeleted account with a membership in a live team. That
+  is the exact complement, among assigned issues, of §4's team join (`users`
+  joined only when active, `teams` only when not deleted), so a person in no
+  team, a deleted team's member and a deactivated person's issues are all in
+  it — as they are all in the No team row. A named `teamId` wins over it.
+- `deliveryIssuesHref` now always returns a link: the No team row's cells open
+  `/issues?…&noTeam=true&scope=all`, or `/projects/{id}/issues?…&noTeam=true`
+  inside one project. The rollup footer says what No team means instead of
+  "has no list to open yet". The dashboard Delivery widget uses the same
+  function, so its No team cells link too.
+- Proven in `delivery.integration.test.ts`: the No team open and done numbers
+  equal the opened lists' totals, with a deactivated assignee and with a
+  deleted team, across projects and inside one.

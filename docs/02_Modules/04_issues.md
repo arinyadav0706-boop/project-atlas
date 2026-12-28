@@ -148,7 +148,11 @@ and Sprint are all views over `Issue`.
   tech and on hover: "the list you opened this from", or "all <project>
   issues" when the page was opened any other way (interaction audit I-1). The Issues page's link carries its filters, sort and grouping;
   the arrows walk the same rows in the same order (grouped by status: each
-  status's rows in workflow order, then the next status), built from the
+  status's rows in workflow order, then the next status; grouped by assignee
+  or priority: the groups in the page's order — people most-loaded first and
+  Unassigned last, priorities most urgent first — from the same grouping code,
+  `issues/lib/issue-grouping.ts`, groups past the 30 drawn following in the
+  same order; FILT-11, amended 2026-12-28), built from the
   same filter and order code as the list, so the two can't disagree. Opened
   any other way, they walk the project's Issues page with no filters. The
   count is exact up to 10,000 rows before the issue; past that the arrows
@@ -266,8 +270,8 @@ and Sprint are all views over `Issue`.
     its total and its first page, paged on its own like a status group. At
     most 30 groups are read; the rest are counted and the page says how many
     (narrow the filter to see them). Create issue is offered only in status
-    groups. The issue page's previous/next arrows walk the flat sorted list
-    when the list is grouped by assignee or priority (FILT-11).
+    groups. The issue page's previous/next arrows walk the groups in this
+    order, group by group (BR-14; FILT-11 closed 2026-12-28).
   - The cross-project Issues page groups the same way, by the same code
     (`issues/lib/issue-grouping.ts`, `group-heading.tsx`; 22_saved_views
     BR-21, ADR-0099), and a saved view keeps its grouping. Home's Upcoming
@@ -299,6 +303,11 @@ and Sprint are all views over `Issue`.
   - Every cell is a button: Tab reaches it, Enter or Space opens it, the menu
     takes the arrows, Escape returns focus. A click on a cell or its menu
     never opens the row.
+- BR-22 (no team, RP-22, amended 2026-12-28): the issue filter takes
+  `noTeam=true`, the issues Delivery's rollup counts under No team: assigned
+  to someone who is not an active account in a live team (22_saved_views
+  BR-14e). A named `teamId` wins over it. Delivery's No team numbers open it;
+  the project Issues page shows it as a "No team" chip with ×.
 
 ## Database
 
@@ -311,7 +320,7 @@ BR-17; migration `20261227120000_issue_resolved_at`, ADR-0088).
 `GET/POST /projects/{projectId}/issues` (the GET takes the full issue filter,
 `statusId`, `sort` and returns per-status totals — BR-10, including
 `due=TODAY`, `startFrom`/`startTo` — BR-19, BR-20 — and
-`completedFrom`/`completedTo` — BR-18; the POST takes `sprintId`,
+`completedFrom`/`completedTo` — BR-18 — and `noTeam` — BR-22; the POST takes `sprintId`,
 `labelIds`, `componentIds` — BR-12 — and `startDate` — BR-20; list rows
 carry `startDate`),
 `GET/PATCH/DELETE /issues/{issueId}` (the PATCH takes `reporterId` — BR-16), `GET /issues/{issueId}/activity`
@@ -454,6 +463,12 @@ all development", is its own page (34_code_integration BR-16).
   version, workflow), then the row shows the old value and a toast says why.
 - Given a viewer, then the list's cells are values, not buttons, and the API
   refuses their write.
+- Given the list grouped by priority (or by assignee), when the issue page's
+  next arrow is pressed from the first row, then it visits every row once in
+  the order the page draws them, group by group, and "N of M" counts up by
+  one each step (BR-14, FILT-11).
+- Given `noTeam=true`, then the list holds exactly the issues Delivery's No
+  team row counts (BR-22).
 
 ## Validation
 

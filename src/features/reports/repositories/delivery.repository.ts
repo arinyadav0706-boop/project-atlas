@@ -35,7 +35,8 @@ function scopeWhere(scope: DeliveryScope): Prisma.Sql {
 // Every issue's row carries its project and its assignee's live team, so one
 // statement serves the project rows and the team rows alike. A team is its
 // ACTIVE members, as the issue list's `teamId` and Workload read it (ADR-0096
-// §3): a deactivated assignee's issue counts under no team, which has no link.
+// §3): a deactivated assignee's issue counts under No team, and the issue
+// list's `noTeam` reads that same rule (RP-22).
 const FROM = Prisma.sql`
   FROM "issues" i
   JOIN "projects" p ON p."id" = i."projectId"

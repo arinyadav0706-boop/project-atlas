@@ -441,8 +441,9 @@ export const SavedViewService = {
       issueIds: collect((f) => [f.epicId, f.parentId]),
       labelIds: collect((f) => f.labelIds),
       componentIds: collect((f) => f.componentIds),
+      userIds: collect((f) => [f.assigneeId, f.reporterId, f.mentionedUserId]),
     };
-    const empty: FilterNamesDto = { sprints: {}, teams: {}, issues: {}, labels: {}, components: {} };
+    const empty: FilterNamesDto = { sprints: {}, teams: {}, issues: {}, labels: {}, components: {}, people: {} };
     if (Object.values(ids).every((list) => list.length === 0)) return empty;
     // A filter reading every active project names what it reads (BR-2b).
     const projectIds = await readableProjectIds(actor, filters.some((f) => f.scope === "all") ? { scope: "all" } : {});
@@ -455,6 +456,7 @@ export const SavedViewService = {
       issues: Object.fromEntries(rows.issues.map((i) => [i.id, `${i.key} ${i.title}`])),
       labels: byId(rows.labels),
       components: byId(rows.components),
+      people: byId(rows.people),
     };
   },
 

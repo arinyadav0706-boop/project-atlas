@@ -180,6 +180,13 @@ export const ProjectService = {
     );
   },
 
+  // The projects a filter can name (FILT-24): an archived project's issues are
+  // in no issue list (22_saved_views BR-2, BR-2b), so a picker offering it
+  // would match nothing and its "All (N)" would count more than the list reads.
+  async listActive(actor: Actor): Promise<ProjectDto[]> {
+    return (await this.list(actor)).filter((project) => project.status === "ACTIVE");
+  },
+
   // BR-1: creator becomes LEAD. BR-14 (ADR-0090): the org's policy decides
   // who may create at all.
   async create(actor: Actor, input: CreateProjectInput): Promise<ProjectDto> {

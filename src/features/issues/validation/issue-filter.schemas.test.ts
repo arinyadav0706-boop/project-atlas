@@ -56,6 +56,7 @@ describe("what it does keep", () => {
     { completedFrom: "2026-12-21", completedTo: "2026-12-27", assigneeId: "u1" },
     { unassigned: true },
     { noEpic: true },
+    { noTeam: true, openOnly: true, scope: "all" },
     { parentId: "i1", search: "VWP-42" },
     { hasEstimate: false },
     { projectIds: ["p1"] },
@@ -74,6 +75,7 @@ describe("what it does keep", () => {
     const q = issueFilterToQuery({ due: "NONE", dueTo: "2026-12-31", unassigned: true, assigneeId: "u1" });
     expect(q.toString()).toBe("assigneeId=u1&due=NONE");
     expect(issueFilterToQuery({ epicId: "e1", noEpic: true }).toString()).toBe("epicId=e1");
+    expect(issueFilterToQuery({ teamId: "t1", noTeam: true }).toString()).toBe("teamId=t1");
   });
 
   it("refuses a value it doesn't know, so an API client never gets an unfiltered list", () => {

@@ -1225,6 +1225,7 @@ paths:
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
         - { in: query, name: unassigned, schema: { type: boolean } }
+        - { in: query, name: noTeam, schema: { type: boolean }, description: "Only `true` counts: assigned to someone who is not an active account in a live team (04_issues BR-22, RP-22). Ignored when `teamId` is set." }
         - { in: query, name: type, schema: { type: string, enum: [EPIC, STORY, TASK, BUG, SUBTASK] } }
         - { in: query, name: priority, schema: { type: string, enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST] } }
         - { in: query, name: sprintId, schema: { type: string } }
@@ -1302,7 +1303,7 @@ paths:
         - name: group
           in: query
           schema: { type: string, enum: [status, assignee, priority, none], default: status }
-          description: "`assignee` and `priority` walk the flat sorted list, not group by group (04_issues BR-19, FILT-11)."
+          description: "`assignee` and `priority` walk the groups in the page's order, group by group: people most-loaded first and Unassigned last, priorities most urgent first (04_issues BR-14, BR-19; FILT-11, 2026-12-28)."
       responses:
         "200":
           description: OK
@@ -3330,6 +3331,7 @@ paths:
         - { in: query, name: reporterId, schema: { type: string }, description: "Reported by this person (22_saved_views BR-14b)." }
         - { in: query, name: mentionedUserId, schema: { type: string }, description: "A live comment mentions this person (22_saved_views BR-14b)." }
         - { in: query, name: teamId, schema: { type: string }, description: "Assigned to a direct member of this team (22_saved_views BR-14a). Narrows the caller's scope, never widens it; another org's team matches nothing." }
+        - { in: query, name: noTeam, schema: { type: boolean }, description: "Only `true` counts: assigned to someone who is not an active account in a live team — what Delivery's No team row counts (22_saved_views BR-14e, RP-22). Ignored when `teamId` is set." }
         - { in: query, name: due, schema: { type: string, enum: [TODAY, OVERDUE, THIS_WEEK, NONE] }, description: "Relative to the day of the request on the organization's clock (the timesheet policy's time zone, UTC when none; ADR-0095), so a saved view never goes stale (22_saved_views BR-13). TODAY = due today, every status (04_issues BR-19). THIS_WEEK = due Monday to Sunday of this week (12_Metrics). NONE = no due date." }
         - { in: query, name: dueFrom, schema: { type: string, format: date }, description: "First due day, inclusive. Ignored when `due` is set." }
         - { in: query, name: dueTo, schema: { type: string, format: date }, description: "Last due day, inclusive. Ignored when `due` is set." }

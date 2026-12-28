@@ -134,3 +134,21 @@ opened a page whose header and group totals ignored `status`/`openOnly`, so
 project Issues page now totals under the whole filter (04_issues BR-10); the
 cross-project links were already right. `e2e/delivery.spec.ts` follows a
 rollup number and checks the opened header.
+
+## Amendment 2026-12-28 (pickers read what the list reads: FILT-20, FILT-24)
+
+- **Assignee picker under `scope=all` (FILT-20).** The list reads every active
+  project, so the picker offers every active member: it pages and searches
+  the people directory (`GET /people`, ADR-0101 §1) while the filter carries
+  `scope=all`, and BR-18's list otherwise. No new endpoint. A person picked
+  from it stays named on the chip, the save dialog's summary and the group
+  heading. Chip names for `assigneeId`, `reporterId` and `mentionedUserId`
+  come from the server for any active member of the organization
+  (`FilterNamesDto.people`; 22_saved_views BR-14c), so a report link's person
+  outside BR-18 no longer reads "One person".
+- **The Project pill is active projects (FILT-24).** `/issues` loads
+  `ProjectService.listActive` (the non-deleted list less ARCHIVED), so "All
+  (N)" and the menu are the projects a list can read. The other callers of
+  `ProjectService.list` (the projects API, Dashboards, Timesheets) are
+  unchanged. A saved view naming an archived project shows "One project",
+  and its rows were already none.

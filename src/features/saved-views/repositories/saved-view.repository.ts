@@ -257,7 +257,7 @@ export const SavedViewRepository = {
 
   // Names for the ids a filter carries, for its chips (audit I-19). Only
   // what the caller may see: sprints, issues and components in their
-  // projects, teams and labels in their organization.
+  // projects, teams, labels and people in their organization.
   async filterNames(
     organizationId: string,
     projectIds: string[],
@@ -267,10 +267,11 @@ export const SavedViewRepository = {
       issueIds: string[];
       labelIds: string[];
       componentIds: string[];
+      userIds: string[];
     },
   ) {
     const none = Promise.resolve([]);
-    const [sprints, teams, issues, labels, components] = await Promise.all([
+    const [sprints, teams, issues, labels, components, people] = await Promise.all([
       ids.sprintIds.length
         ? prisma.sprint.findMany({
             where: { id: { in: ids.sprintIds }, projectId: { in: projectIds } },
@@ -301,8 +302,15 @@ export const SavedViewRepository = {
             select: { id: true, name: true },
           })
         : none,
+      // Who the directory lists (ADR-0101 §1): active members of this organization.
+      ids.userIds.length
+        ? prisma.user.findMany({
+            where: { id: { in: ids.userIds }, organizationId, isActive: true, deletedAt: null },
+            select: { id: true, name: true },
+          })
+        : none,
     ]);
-    return { sprints, teams, issues, labels, components };
+    return { sprints, teams, issues, labels, components, people };
   },
 
   listViews(organizationId: string, userId: string) {

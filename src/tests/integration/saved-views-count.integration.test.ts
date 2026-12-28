@@ -297,6 +297,26 @@ describe("filter chips name what the viewer may see (audit I-19)", () => {
     expect(Object.values(asAdmin.sprints).sort()).toEqual(["Secret B1", "Sprint A1"]);
   });
 
+  it("names any active member a filter's person terms carry, even outside the picker's list (FILT-20)", async () => {
+    const { memberActor } = await seed("ppl");
+    const stranger = await prisma.user.findFirstOrThrow({ where: { email: "stranger-ppl@x.com" } });
+    const gone = await prisma.user.create({
+      data: { organizationId: memberActor.organizationId, email: "gone-ppl@x.com", name: "gone", isActive: false },
+    });
+    const elsewhere = await seed("ppl2");
+    const foreign = await prisma.user.findFirstOrThrow({ where: { email: "stranger-ppl2@x.com" } });
+    // BR-18 doesn't offer the stranger to the member…
+    expect((await SavedViewService.assigneeOptions(memberActor)).map((p) => p.id)).not.toContain(stranger.id);
+    // …but a report link's chip still names them; never another organization's
+    // person, nor a deactivated one the directory doesn't list.
+    const names = await SavedViewService.filterNames(memberActor, [
+      { scope: "all", assigneeId: stranger.id },
+      { reporterId: gone.id, mentionedUserId: foreign.id },
+    ]);
+    expect(names.people).toEqual({ [stranger.id]: "stranger" });
+    expect(elsewhere.memberActor.organizationId).not.toBe(memberActor.organizationId);
+  });
+
   it("reads nothing when no filter carries an id", async () => {
     const { memberActor } = await seed("nonames");
     expect(await SavedViewService.filterNames(memberActor, [{ openOnly: true }])).toEqual({
@@ -305,6 +325,7 @@ describe("filter chips name what the viewer may see (audit I-19)", () => {
       issues: {},
       labels: {},
       components: {},
+      people: {},
     });
   });
 });

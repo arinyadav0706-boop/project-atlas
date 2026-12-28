@@ -545,9 +545,11 @@ These terms mean exactly this, everywhere:
   Both groupings sum the same per-(project, team, status) counts, so their
   totals are always equal.
 - **The list:** each count opens the issue list under the same filter
-  (`status`, `openOnly` or `completedFrom/To`, with `teamId` or `unassigned`);
-  a project row opens that project's Issues page. **No team** has no filter
-  yet and no link (RP-22).
+  (`status`, `openOnly` or `completedFrom/To`, with `teamId`, `noTeam` or
+  `unassigned`); a project row opens that project's Issues page. **No team**
+  opens `noTeam=true`: assigned, and the assignee is not an active account in
+  a live team — the complement of the team join above, so the list holds the
+  number (RP-22, 2026-12-28; the number itself is unchanged).
 - **Whose list:** a project's Issues page is open to everyone (03_projects
   BR-7). A cross-project link opens the Issues workspace with `scope=all`,
   which reads every active project, the same set counted here (ADR-0098,
