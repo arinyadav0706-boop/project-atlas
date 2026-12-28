@@ -6,6 +6,7 @@ import { LabelService } from "@/features/labels/services/label.service";
 import { ComponentService } from "@/features/components/services/component.service";
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
+import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { IssuesView, type IssueListData } from "@/features/issues/components/issues-view";
 import type { IssueListQuery } from "@/features/issues/lib/issue-list-url";
 import { readListQuery } from "@/features/issues/lib/issue-list-query";
@@ -35,7 +36,7 @@ export default async function ProjectIssuesPage(props: {
   const query: IssueListQuery = readListQuery(search);
   const { filter, statusId, sort } = query;
 
-  const [project, data, members, labels, components, epics, sprints, workflow] = await loadPageData(() =>
+  const [project, data, members, labels, components, epics, sprints, workflow, teamName] = await loadPageData(() =>
     Promise.all([
       ProjectService.get(actor, params.projectId),
       query.group === "assignee" || query.group === "priority"
@@ -94,6 +95,10 @@ export default async function ProjectIssuesPage(props: {
       // The inline status menu offers only the moves the workflow allows
       // (30_workflow BR-6); the server still checks each one.
       WorkflowService.get(actor, params.projectId),
+      // The team chip's name (FILT-25), from the workspace's own name source.
+      filter.teamId
+        ? SavedViewService.filterNames(actor, [{ teamId: filter.teamId }]).then((n) => n.teams[filter.teamId!] ?? null)
+        : Promise.resolve(null),
     ]),
   );
   let allowedMoves: Record<string, string[]> | null = null;
@@ -115,6 +120,7 @@ export default async function ProjectIssuesPage(props: {
       components={components.items.map((c) => ({ id: c.id, name: c.name }))}
       epics={epics}
       sprints={sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }))}
+      teamName={teamName}
       canWrite={canWrite}
       allowedMoves={allowedMoves}
     />

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createProject } from "./support/project";
-import { signInAs } from "./support/session";
+import { DEMO_USERS, signInAs } from "./support/session";
 
 // The Delivery page (11_reports BR-10, ADR-0092): every member, every active
 // project; each number opens the list it counts. Kavya is LEAD of any project
@@ -159,4 +159,24 @@ test("the No team row opens its own list", async ({ page }) => {
   await expect(page.getByText(`Nobody's team ${stamp}`)).toHaveCount(1, { timeout: 15000 });
   await expect(page.locator('h2:text-is("Issues") + span')).toHaveText("1");
   await expect(page.getByRole("button", { name: "Remove Team: No team" })).toBeVisible();
+});
+
+// FILT-25: Delivery's team row inside one project opens the project's Issues
+// page filtered by team; the filter shows as a chip naming the team, and
+// clearing it drops the team from the URL.
+test("a team filter on a project's Issues page shows as a clearable chip", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.admin);
+  const stamp = Date.now();
+  const name = `Chip team ${stamp}`;
+  const res = await page.request.post("/api/admin/teams", { data: { name } });
+  expect(res.ok(), `create team: ${res.status()}`).toBe(true);
+  const team = (await res.json()) as { id: string };
+  const projectId = await createProject(page, `Team chip ${stamp}`, ("T" + stamp.toString(36).toUpperCase()).slice(0, 10));
+
+  await page.goto(`/projects/${projectId}/issues?teamId=${team.id}`);
+  const remove = page.getByRole("button", { name: `Remove Team: ${name}` });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await page.waitForURL((url) => !url.searchParams.has("teamId"));
+  await expect(page.getByRole("button", { name: `Remove Team: ${name}` })).toHaveCount(0);
 });

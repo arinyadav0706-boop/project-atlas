@@ -131,3 +131,25 @@ than issues.
   BR-2a) when its filter names someone they manage; cards don't, so a manager's
   assignee slice or a card filtered to their report can count fewer issues
   than the list it opens.
+
+## Amendment 2026-12-28 — cards match the list (DSH-24)
+
+- **§2: a card's scope is the Issues list's.** Founder decision: "cards match
+  the list". Cards no longer compute their own membership scope; they ask
+  `SavedViewService.listScopes` (one per dashboard load, reading the viewer's
+  projects, every active project and their people scope at most once), so the
+  list's manager reach (22_saved_views BR-2a, ADR-0096 §3) applies to a card
+  filtered to a report or a managed team, and to each report's bar in a
+  breakdown by assignee. The dashboard no longer reads `SavedViewRepository`
+  itself (it lists the viewer's views through `SavedViewService.list`).
+- **Breakdown totals:** the total stays the card's whole list (the set its
+  total links to); for a manager a report's bar can hold work outside it, so
+  the bars may add up to more than the total. Bars are re-ranked on the counts
+  shown.
+- **Audit:** a card filtered to a report writes the list's `MANAGEMENT_VIEW`
+  row (surface `ISSUES`, ADR-0096 §4 amendment); breakdown bars, a roll-up,
+  write none.
+- **Cost:** measured 2026-12-28 (local Postgres, 15 reports × 240 issues, one
+  breakdown by assignee): ~30 ms for a manager against ~9 ms for a member, the
+  difference being the ≤12 recounts. Twelve such cards on one dashboard would
+  be ≤144 counts; logged as DSH-26.

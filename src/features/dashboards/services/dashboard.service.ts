@@ -5,8 +5,10 @@ import { dayFromIso } from "@/shared/lib/org-day";
 import { withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
-import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
+import { type ListScope, SavedViewService } from "@/features/saved-views/services/saved-view.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
+import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import { DeliveryService } from "@/features/reports/services/delivery.service";
 import type { DeliveryDto } from "@/features/reports/types/delivery.types";
 import { DashboardRepository } from "@/features/dashboards/repositories/dashboard.repository";
@@ -23,6 +25,7 @@ import {
   deliveryQueryOf,
   toDeliveryWidgetData,
 } from "@/features/dashboards/lib/delivery-widget";
+import { sliceFilter } from "@/features/dashboards/lib/slice-href";
 import type {
   CreateDashboardInput,
   SetWidgetsInput,
@@ -48,7 +51,9 @@ import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 // except the delivery cards (BR-15, ADR-0097), which read every active project
 // for everyone, through DeliveryService, as the Delivery page does, and a card
 // whose filter carries `scope=all` (ADR-0098), which reads every active project
-// as the list it opens does (FILT-21).
+// as the list it opens does (FILT-21). Every issue card's scope IS the list's
+// (SavedViewService.listScopes), manager reach included (DSH-24), so a number
+// and the list it opens can't disagree.
 
 type DashboardRow = NonNullable<Awaited<ReturnType<typeof DashboardRepository.findById>>>;
 type WidgetRow = DashboardRow["widgets"][number];
@@ -267,28 +272,25 @@ export const DashboardService = {
   /**
    * Every widget's data, in ONE request (ADR-0044 §5).
    *
-   * The viewer's project scope is resolved once and reused across all widgets —
-   * that membership read is the expensive part, and twelve widgets fetching
-   * independently would repeat it twelve times.
+   * The list scope is resolved through one per-request scoper: the viewer's
+   * projects, every active project and their scope over people are each read
+   * at most once, however many widgets ask — twelve widgets fetching
+   * independently would repeat those reads twelve times.
    */
   async data(actor: Actor, id: string, now: Date = new Date()): Promise<WidgetDataDto[]> {
     const dashboard = await this.get(actor, id);
     if (dashboard.widgets.length === 0) return [];
 
     const issueCards = dashboard.widgets.some((w) => !isDeliveryWidgetType(w.type));
-    // Resolved ONCE. Everything below narrows within it and can never widen it.
-    const visibleProjects = issueCards ? await this.visibleProjectIds(actor) : [];
-    // `scope=all` (ADR-0098) reads every active project, as the list it opens
-    // does (FILT-21); read at most once, and only when some card asks for it.
-    let everyActive: Promise<string[]> | null = null;
-    const readable = (filter: IssueFilter): Promise<string[]> =>
-      filter.scope === "all"
-        ? (everyActive ??= SavedViewRepository.allProjectIds(actor.organizationId).then((rows) => rows.map((p) => p.id)))
-        : Promise.resolve(visibleProjects);
+    // The Issues list's own scope (22_saved_views BR-2, BR-2a, BR-2b). A
+    // card's projectIds only narrow it; only the list's manager reach widens it.
+    const scopeOf = SavedViewService.listScopes(actor);
     // Saved views the viewer may actually see — a widget pointing at someone
     // else's private view must not silently fall back to unfiltered (BR-5).
-    const views = issueCards ? await SavedViewRepository.listViews(actor.organizationId, actor.userId) : [];
+    const views = issueCards ? await SavedViewService.list(actor) : [];
     const viewById = new Map(views.map((v) => [v.id, v]));
+    // People whose work a card opened as their manager (ADR-0096 §4).
+    const subjects = new Set<string>();
     // One Delivery report per distinct question, all at the same instant, so
     // a throughput card and a cycle-time card over the same weeks are one read.
     const reports = new Map<string, Promise<DeliveryDto>>();
@@ -303,17 +305,23 @@ export const DashboardService = {
         results.push(toDeliveryWidgetData(widget.id, widget.type, options, await reports.get(key)!));
         continue;
       }
-      results.push(await this.widgetData(actor, widget, readable, viewById));
+      results.push(await this.widgetData(actor, widget, scopeOf, viewById, subjects));
     }
+    // The list writes this row when a manager opens a report's work; a card
+    // showing that work writes the same one, through the same once-a-day
+    // dedupe, before anything is returned (fail closed).
+    await Promise.all([...subjects].map((subject) => ManagementViewAudit.record(actor, subject, "ISSUES")));
     return results;
   },
 
   async widgetData(
     actor: Actor,
     widget: DashboardWidgetDto,
-    /** The projects a filter reads before narrowing: the viewer's, or every active one for `scope=all`. */
-    readable: (filter: IssueFilter) => Promise<string[]>,
+    /** The Issues list's scope for a filter (SavedViewService.listScopes). */
+    scopeOf: (filter: IssueFilter) => Promise<ListScope>,
     viewById: Map<string, { filter: unknown; sort: IssueSortDto }>,
+    /** Collects the person a card's filter opens as their manager, for the audit row. */
+    subjects: Set<string>,
   ): Promise<WidgetDataDto> {
     let filter: IssueFilter = widget.filter;
     let sort: IssueSortDto = widget.sort ?? DEFAULT_SORT;
@@ -334,13 +342,11 @@ export const DashboardService = {
       sort = view.sort;
     }
 
-    // The scope the card's link opens with (ADR-0098, FILT-21), so the number
-    // and the list agree. The widget's own projectIds narrow that set; they
-    // never widen it.
-    const scoped = await readable(filter);
-    const projectIds = filter.projectIds?.length
-      ? scoped.filter((p) => new Set(filter.projectIds).has(p))
-      : scoped;
+    // The scope the card's link opens with (ADR-0098, FILT-21, DSH-24), so
+    // the number and the list agree: the list's own, narrowed by the card's
+    // projectIds, and widened only by the manager reach the list applies.
+    const { projectIds, subjectUserId } = await scopeOf(filter);
+    if (subjectUserId) subjects.add(subjectUserId);
 
     if (projectIds.length === 0) {
       return widget.type === "BREAKDOWN"
@@ -378,12 +384,16 @@ export const DashboardService = {
 
     const by = (widget.breakdownBy ?? "STATUS") as BreakdownByDto;
     const groups = await DashboardRepository.groupIssues(projectIds, dated, predicates, by);
-    const slices = await this.labelSlices(groups, by);
+    const labelled = await this.labelSlices(groups, by);
+    // The total is the card's whole list, the one its total links to.
+    const total = labelled.reduce((sum, s) => sum + s.count, 0);
+    const slices =
+      by === "ASSIGNEE" ? await this.reachSlices(labelled, dated, projectIds, predicates, scopeOf) : labelled;
     return {
       widgetId: widget.id,
       kind: "breakdown",
       slices,
-      total: slices.reduce((sum, s) => sum + s.count, 0),
+      total,
       projectsInScope: projectIds.length,
       filter,
     };
@@ -394,7 +404,8 @@ export const DashboardService = {
    *
    * A 200-person org would otherwise render 200 assignee bars. The remainder is
    * collapsed into "Other" rather than dropped, so the slices still sum to the
-   * total and the chart does not quietly lie about how much it is showing.
+   * total and the chart does not quietly lie about how much it is showing
+   * (a manager's report bars may add more, `reachSlices`).
    */
   async labelSlices(
     groups: Array<Record<string, unknown> & { _count: { _all: number } }>,
@@ -436,14 +447,41 @@ export const DashboardService = {
     return shown;
   },
 
-  /** The viewer's projects — the same rule as ADR-0040 §1. */
-  async visibleProjectIds(actor: Actor): Promise<string[]> {
-    if (actor.orgRole === "ADMIN") {
-      return (await SavedViewRepository.allProjectIds(actor.organizationId)).map((p) => p.id);
-    }
-    return (
-      await SavedViewRepository.memberProjectIds(actor.organizationId, actor.userId)
-    ).map((m) => m.projectId);
+  /**
+   * Each assignee bar counted over the scope of the list it opens (DSH-24,
+   * BR-14). For a manager, a report's list also reads the projects that
+   * person works in (22_saved_views BR-2a), so their bar can hold work the
+   * card's whole list doesn't, and the bars may then add up to more than the
+   * total. Bounded: at most BR-10's 12 named bars, one scope each (the
+   * viewer's projects and people scope are read once by `scopeOf`), and a
+   * recount only for a bar whose scope differs from the card's.
+   *
+   * Not audited per bar: a breakdown is a roll-up (ADR-0096 §4, like Home's
+   * Completed by assignee). The bar's link opens the list, which records it.
+   */
+  async reachSlices(
+    slices: BreakdownSliceDto[],
+    dated: IssueFilter,
+    cardScope: string[],
+    predicates: ResolvedPredicate[],
+    scopeOf: (filter: IssueFilter) => Promise<ListScope>,
+  ): Promise<BreakdownSliceDto[]> {
+    const inCard = new Set(cardScope);
+    const counted = await Promise.all(
+      slices.map(async (slice) => {
+        const narrowed = sliceFilter(dated, "ASSIGNEE", slice.key);
+        if (!narrowed) return slice;
+        const { projectIds } = await scopeOf(narrowed);
+        if (projectIds.length === inCard.size && projectIds.every((p) => inCard.has(p))) return slice;
+        const count = projectIds.length ? await DashboardRepository.countIssues(projectIds, narrowed, predicates) : 0;
+        return { ...slice, count };
+      }),
+    );
+    // Re-ranked on the counts shown; "Other" stays last, and a bar whose list
+    // is empty is not drawn.
+    const other = counted.filter((s) => s.key === "__other__");
+    const named = counted.filter((s) => s.key !== "__other__" && s.count > 0).sort((a, b) => b.count - a.count);
+    return [...named, ...other];
   },
 
   /** Owner or org admin (BR-2). Sharing never confers write. */

@@ -64,12 +64,20 @@ export const PeopleVisibility = {
    * `canViewUserWork` (ADR-0032 §Decision): may the actor see this person's
    * work on this surface? Someone outside the organization is never visible,
    * whatever the actor holds, so a cross-tenant id reads as missing.
+   * `known` is the actor's `scope(actor, orgWide)` when the caller already
+   * has it (one walk for many people); it must be for the same `orgWide`.
    */
-  async canViewUserWork(actor: Actor, userId: string, orgWide: OrgWideCapability | null): Promise<boolean> {
+  async canViewUserWork(
+    actor: Actor,
+    userId: string,
+    orgWide: OrgWideCapability | null,
+    known?: PeopleScope,
+  ): Promise<boolean> {
     if (userId === actor.userId) return true;
-    if (!(await PeopleVisibilityRepository.userInOrg(userId, actor.organizationId))) return false;
-    const s = await this.scope(actor, orgWide);
-    return s.orgWide || s.reports.has(userId);
+    const s = known ?? (await this.scope(actor, orgWide));
+    // Scope first: a non-report is refused without the org lookup.
+    if (!s.orgWide && !s.reports.has(userId)) return false;
+    return (await PeopleVisibilityRepository.userInOrg(userId, actor.organizationId)) !== null;
   },
 
   /**

@@ -138,6 +138,7 @@ export function IssuesView({
   components,
   epics,
   sprints,
+  teamName = null,
   canWrite,
   allowedMoves = null,
 }: {
@@ -150,6 +151,7 @@ export function IssuesView({
   components: FilterOptions["components"];
   epics: FilterOptions["epics"];
   sprints: FilterOptions["sprints"];
+  teamName?: FilterOptions["teamName"];
   canWrite: boolean;
   /** From a status to the statuses it may move to; null when any move is allowed. */
   allowedMoves?: Record<string, string[]> | null;
@@ -431,6 +433,7 @@ export function IssuesView({
     components,
     epics,
     sprints,
+    teamName,
   };
   const narrowed = isNarrowed(query);
   const memberById = new Map(members.map((m) => [m.userId, m]));

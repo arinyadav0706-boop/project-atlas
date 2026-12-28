@@ -6,6 +6,8 @@ import { SavedViewRepository } from "@/features/saved-views/repositories/saved-v
 import { DeliveryService } from "@/features/reports/services/delivery.service";
 import type { DeliveryDto } from "@/features/reports/types/delivery.types";
 import type { Actor } from "@/shared/types/actor";
+import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 
 // The service adds the organization's today to every filter it reads with (ADR-0095).
 const TODAY = expect.any(String);
@@ -34,7 +36,17 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", () => ({
     listViews: vi.fn(),
     memberProjectIds: vi.fn(),
     allProjectIds: vi.fn(),
+    projectIdsWorkedIn: vi.fn(),
   },
+}));
+// The Issues list's manager reach (22_saved_views BR-2a) is the real one; only
+// who manages whom is stubbed.
+vi.mock("@/features/authorization/services/people-visibility.service", () => ({
+  OrgWide: { WORK: "MANAGE_TEAMS", TIME: "VIEW_TIME_REPORTS" },
+  PeopleVisibility: { scope: vi.fn(), canViewUserWork: vi.fn() },
+}));
+vi.mock("@/features/authorization/services/management-view-audit.service", () => ({
+  ManagementViewAudit: { record: vi.fn() },
 }));
 vi.mock("@/features/reports/services/delivery.service", () => ({
   DeliveryService: { get: vi.fn(), choices: vi.fn() },
@@ -46,6 +58,8 @@ vi.mock("@/features/custom-fields/services/custom-field.service", () => ({
 const repo = vi.mocked(DashboardRepository);
 const views = vi.mocked(SavedViewRepository);
 const delivery = vi.mocked(DeliveryService);
+const people = vi.mocked(PeopleVisibility);
+const audit = vi.mocked(ManagementViewAudit);
 
 const member = { userId: "u1", organizationId: "org-1", orgRole: "MEMBER" } as Actor;
 const admin = { userId: "u-admin", organizationId: "org-1", orgRole: "ADMIN" } as Actor;
@@ -94,6 +108,9 @@ beforeEach(() => {
     { id: "p2" },
     { id: "p3" },
   ] as never);
+  views.projectIdsWorkedIn.mockResolvedValue([] as never);
+  people.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
+  people.canViewUserWork.mockResolvedValue(false);
 });
 
 // ADR-0044 §2 / BR-3 — the same rule as saved views, carried over unchanged.
@@ -386,6 +403,71 @@ describe("assignee slices", () => {
         { label: "Unassigned", count: 2, avatarUrl: null },
       ],
     });
+  });
+});
+
+// DSH-24 — a card counts what the list it opens counts, manager reach included.
+describe("a manager's cards use the list's reach (DSH-24)", () => {
+  it("a card filtered to a report reads that person's projects and records one management read", async () => {
+    people.canViewUserWork.mockResolvedValue(true);
+    views.projectIdsWorkedIn.mockResolvedValue([{ id: "p2" }, { id: "p9" }] as never);
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [
+          widget({ id: "w1", filter: { assigneeId: "rep" } }),
+          widget({ id: "w2", type: "LIST", filter: { assigneeId: "rep", openOnly: true } }),
+        ],
+      }) as never,
+    );
+    const [stat] = await DashboardService.data(member, "d1");
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p9"]);
+    expect(stat).toMatchObject({ kind: "stat", projectsInScope: 3 });
+    expect(audit.record).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(member, "rep", "ISSUES");
+    // One walk of the hierarchy for the whole dashboard.
+    expect(people.scope).toHaveBeenCalledTimes(1);
+  });
+
+  it("recounts a report's bar over their projects, re-ranks, and leaves the total as the card's list", async () => {
+    people.canViewUserWork.mockImplementation(async (_a, id) => id === "rep");
+    views.projectIdsWorkedIn.mockResolvedValue([{ id: "p9" }] as never);
+    repo.findById.mockResolvedValue(
+      dashboard({ widgets: [widget({ type: "BREAKDOWN", breakdownBy: "ASSIGNEE" })] }) as never,
+    );
+    repo.groupIssues.mockResolvedValue([
+      { assigneeId: "peer", _count: { _all: 5 } },
+      { assigneeId: "rep", _count: { _all: 2 } },
+      { assigneeId: null, _count: { _all: 1 } },
+    ] as never);
+    repo.countIssues.mockResolvedValue(9 as never);
+    const [data] = await DashboardService.data(member, "d1");
+    expect(data).toMatchObject({
+      total: 8,
+      slices: [
+        { key: "rep", count: 9 },
+        { key: "peer", count: 5 },
+        { key: "__none__", count: 1 },
+      ],
+    });
+    // Only the report's bar is recounted, over their list's scope and filter.
+    expect(repo.countIssues).toHaveBeenCalledTimes(1);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p9"]);
+    expect(repo.countIssues.mock.calls[0]![1]).toMatchObject({ assigneeId: "rep" });
+    // A breakdown is a roll-up: the bar's list records the read when opened.
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("gives someone who manages nobody no extra reach and no recount", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [widget({ type: "BREAKDOWN", breakdownBy: "ASSIGNEE" }), widget({ id: "w2", filter: { assigneeId: "peer" } })],
+      }) as never,
+    );
+    repo.groupIssues.mockResolvedValue([{ assigneeId: "peer", _count: { _all: 5 } }] as never);
+    await DashboardService.data(member, "d1");
+    expect(views.projectIdsWorkedIn).not.toHaveBeenCalled();
+    expect(repo.countIssues.mock.calls.map((c) => c[0])).toEqual([["p1", "p2"]]);
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });
 
