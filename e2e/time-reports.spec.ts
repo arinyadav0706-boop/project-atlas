@@ -89,6 +89,9 @@ test("the admin groups by project, drills into a person and exports a CSV", asyn
   await expect(admin.getByRole("heading", { name: "Weeks in this period" })).toBeVisible();
 
   await admin.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "‹ Everyone" }).click();
+  // Back on Everyone before exporting: a click while the drill-down is still
+  // being replaced can land on a button that is about to unmount.
+  await expect(admin.getByRole("heading", { name: "Weeks in this period" })).toHaveCount(0, { timeout: 15000 });
   await admin.getByRole("button", { name: "Export CSV" }).click();
   const dialog = admin.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Export time report" })).toBeVisible();
