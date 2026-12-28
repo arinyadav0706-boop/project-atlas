@@ -128,14 +128,18 @@ is the documented scale seam.
     Dashboards; `/reports` redirects there. A project's own reports stay under
     the project.
   - **Filters,** all in the URL: project (one active project, or all), team
-    (the assignee's team, direct members, as the issue filter's `teamId`), and
+    (the assignee's team, direct members with active accounts, as the issue
+    filter's `teamId` and Workload read it; a deactivated assignee's issue is
+    under No team — amended 2026-12-28), and
     range (4, 12 or 26 weeks, default 12, ending with the current week). An id
     that isn't an active project or a live team of the organization is dropped
     and the filter reads "All".
   - **KPI tiles:** Finished in the range (average per whole week), Cycle time
     median (85th percentile, mean, measured count), Open now (by status).
   - **Throughput:** bars per week, Monday–Sunday on the organization's clock (ADR-0095), the current week lighter
-    and "so far", a dashed average over whole weeks (12_Metrics §13).
+    and "so far", a dashed average over whole weeks (12_Metrics §13). The
+    card's footer names that zone ("Mon–Sun, Asia/Kolkata"), never a fixed
+    "UTC" (fixed 2026-12-28).
   - **Cycle-time trend:** median and 85th percentile per week by the week the
     issues finished; a week with nothing measured is a gap, never a zero.
   - **Weeks table** (behind "Show the weeks as a table"): every week's

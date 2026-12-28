@@ -189,7 +189,7 @@ export interface IssueListPageDto {
   items: IssueListItemDto[];
   nextCursor: string | null;
   counts: IssueStatusCounts;
-  /** Per workflow status id, under the filter without its status (04_issues BR-10). */
+  /** Per workflow status id, under the filter without `statusId` but with `status`/`openOnly` (04_issues BR-10). */
   statusCounts: Record<string, number>;
 }
 

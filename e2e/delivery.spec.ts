@@ -80,10 +80,39 @@ test("a finished issue shows on Delivery and opens its list", async ({ page }) =
     `/projects/${projectId}/issues?completedFrom=${utcMonday()}&completedTo=${to}&group=none`,
   );
 
-  // The list it opens holds the finished issue.
+  // The list it opens holds the finished issue, and its header says 1 too.
+  const header = page.locator('h2:text-is("Issues") + span');
   await finished.click();
   await page.waitForURL(/completedFrom=/);
   await expect(page.getByText(`Delivered ${stamp}`)).toBeVisible({ timeout: 15000 });
+  await expect(header).toHaveText("1");
+
+  // The rollup's To do 1 opens a list that adds up to 1: no Done group, no
+  // header counting the finished issue (04_issues BR-10).
+  await page.goto(`/reports/delivery?projectId=${projectId}`);
+  await page.mouse.move(900, 500);
+  await page
+    .getByRole("region", { name: "Status rollup" })
+    .getByRole("row", { name: new RegExp(key) })
+    .getByRole("link", { name: "1", exact: true })
+    .first()
+    .press("Enter");
+  await page.waitForURL(/status=TODO/);
+  await expect(page.getByText(`Still open ${stamp}`)).toBeVisible({ timeout: 15000 });
+  await expect(header).toHaveText("1");
+  await expect(page.getByText(`Delivered ${stamp}`)).toHaveCount(0);
+
+  // The flat list under Open / Done: the header and the pager are the rows'.
+  for (const [query, title] of [
+    ["openOnly=true&group=none", `Still open ${stamp}`],
+    ["status=DONE&group=none", `Delivered ${stamp}`],
+  ] as const) {
+    await page.goto(`/projects/${projectId}/issues?${query}`);
+    await expect(page.getByText(title)).toBeVisible({ timeout: 15000 });
+    await expect(header).toHaveText("1");
+    // Every row is on screen, so there is no "Showing 1–1 of 2" pager.
+    await expect(page.getByText(/^Showing \d/)).toHaveCount(0);
+  }
 });
 
 test("the range and team filters live in the URL", async ({ page }) => {

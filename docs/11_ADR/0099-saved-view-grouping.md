@@ -108,3 +108,12 @@ number counts it, so it carries no project list (02_home BR-9 doesn't apply).
   at most 30 groups a page (FILT-14); a view-backed dashboard widget shows a
   grouped view flat.
 - Follow-up: FILT-23.
+
+## Amendment 2026-12-28 (bug hunt)
+
+A group page (`queryGroupPage`) whose key the filter's own assignee,
+unassigned or priority term excludes is an empty group — answered before any
+read, like an unknown priority — instead of a page of rows outside the filter
+(and, for a manager, outside the person their extended scope was computed
+for, ADR-0096 amendment). A group page of a report's work is audited as a
+management read like the first page.

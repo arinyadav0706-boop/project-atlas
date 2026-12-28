@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_KEYED_GROUPS, capKeyedGroups, narrowToGroup, orderKeyedGroups } from "./issue-grouping";
+import { MAX_KEYED_GROUPS, capKeyedGroups, groupKeyOutsideFilter, narrowToGroup, orderKeyedGroups } from "./issue-grouping";
 
 // Shared by the project Issues page and the workspace (04_issues BR-19, ADR-0099).
 
@@ -48,5 +48,22 @@ describe("narrowToGroup", () => {
 
   it("sets the priority", () => {
     expect(narrowToGroup("priority", { openOnly: true }, "HIGH")).toEqual({ openOnly: true, priority: "HIGH" });
+  });
+});
+
+describe("groupKeyOutsideFilter (22_saved_views BR-2a)", () => {
+  it("flags a key the filter's own term already excludes", () => {
+    expect(groupKeyOutsideFilter("assignee", { assigneeId: "a" }, "b")).toBe(true);
+    expect(groupKeyOutsideFilter("assignee", { assigneeId: "a" }, null)).toBe(true);
+    expect(groupKeyOutsideFilter("assignee", { unassigned: true }, "a")).toBe(true);
+    expect(groupKeyOutsideFilter("priority", { priority: "HIGH" }, "LOW")).toBe(true);
+  });
+
+  it("lets through the filter's own value and any key when the field is free", () => {
+    expect(groupKeyOutsideFilter("assignee", { assigneeId: "a" }, "a")).toBe(false);
+    expect(groupKeyOutsideFilter("assignee", { unassigned: true }, null)).toBe(false);
+    expect(groupKeyOutsideFilter("assignee", { priority: "HIGH" }, "b")).toBe(false);
+    expect(groupKeyOutsideFilter("priority", { priority: "HIGH" }, "HIGH")).toBe(false);
+    expect(groupKeyOutsideFilter("priority", { assigneeId: "a" }, "LOW")).toBe(false);
   });
 });

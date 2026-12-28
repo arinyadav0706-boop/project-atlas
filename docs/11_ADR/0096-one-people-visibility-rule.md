@@ -174,3 +174,19 @@ No schema change: the rows use the existing `audit_logs` table and index.
   membership scope without the manager reach (RBAC-11). Dedupe granularity is
   per surface, not per week (RBAC-12).
 - **Follow-up:** RBAC-10, RBAC-11, RBAC-12 in the backlog.
+
+## Amendment 2026-12-28 (bug hunt)
+
+- **§3, team links:** the issue filter's `teamId` matches only assignees with
+  active accounts (`isActive`, not deleted), the people Workload counts; a
+  deactivated member's open work was in `/issues?teamId=…` but not in the
+  number that linked there. The manager reach for a team (BR-2a) reads the
+  same active members. Delivery's team rows follow (ADR-0092 amendment).
+- **§4, group pages:** `GET /issues/groups/page` (the next page of one group)
+  now records `MANAGEMENT_VIEW` like the first page (`queryIssues`,
+  `queryGroups`); a manager paging a report's priority group was unaudited.
+- **§3, conflicting keys:** a group key the filter's own term excludes
+  (`assigneeId=A` with key B or `none`, `unassigned` with a person,
+  `priority=HIGH` with LOW) returns an empty page without reading anything.
+  The group narrowing REPLACES that term, so it would otherwise read B's rows
+  over a scope widened for A.

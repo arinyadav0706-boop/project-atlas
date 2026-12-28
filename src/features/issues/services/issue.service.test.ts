@@ -239,6 +239,27 @@ describe("list (pagination + counts)", () => {
     );
   });
 
+  it("group totals honour status and openOnly while the chips keep theirs (BR-10)", async () => {
+    repo.countByStatus.mockResolvedValue([
+      { status: "TODO", statusId: "st-todo", _count: { _all: 1 } },
+      { status: "IN_PROGRESS", statusId: "st-ip", _count: { _all: 1 } },
+      { status: "DONE", statusId: "st-done", _count: { _all: 1 } },
+    ] as never);
+    repo.listByProject.mockResolvedValue([] as never);
+
+    const todo = await IssueService.list(actor, "proj-1", { filter: { status: "TODO" } });
+    expect(todo.statusCounts).toEqual({ "st-todo": 1 });
+    expect(todo.counts).toMatchObject({ ALL: 3, TODO: 1, IN_PROGRESS: 1, DONE: 1 });
+
+    const open = await IssueService.list(actor, "proj-1", { filter: { openOnly: true } });
+    expect(open.statusCounts).toEqual({ "st-todo": 1, "st-ip": 1 });
+    expect(open.counts.ALL).toBe(3);
+
+    // `status` beats `openOnly`, exactly as the where does.
+    const done = await IssueService.list(actor, "proj-1", { filter: { status: "DONE", openOnly: true } });
+    expect(done.statusCounts).toEqual({ "st-done": 1 });
+  });
+
   it("a take that is not a positive number reads as the default page", async () => {
     repo.listByProject.mockResolvedValue([] as never);
 
@@ -322,6 +343,30 @@ describe("listGrouped (the Issues page, BR-10)", () => {
     // The empty In Progress group costs no query.
     expect(repo.listByProject).toHaveBeenCalledTimes(2);
     expect(result.statuses).toEqual(statuses);
+  });
+
+  it("a status or openOnly filter empties the groups it excludes, so the header is the card's number", async () => {
+    repo.countByStatus.mockResolvedValue([
+      { status: "TODO", statusId: "st-todo", _count: { _all: 1 } },
+      { status: "IN_PROGRESS", statusId: "st-ip", _count: { _all: 1 } },
+      { status: "DONE", statusId: "st-done", _count: { _all: 1 } },
+    ] as never);
+    repo.listByProject.mockResolvedValue([issueRow({ id: "a" })] as never);
+
+    const todo = await IssueService.listGrouped(actor, "proj-1", { filter: { status: "TODO" } });
+    expect(todo.groups.map((g) => [g.statusId, g.total, g.items.length])).toEqual([
+      ["st-todo", 1, 1],
+      ["st-ip", 0, 0],
+      ["st-done", 0, 0],
+    ]);
+    expect(todo.groups.reduce((sum, g) => sum + g.total, 0)).toBe(1);
+    // Excluded groups cost no read; the chips still count every category.
+    expect(repo.listByProject).toHaveBeenCalledTimes(1);
+    expect(todo.counts.ALL).toBe(3);
+
+    const open = await IssueService.listGrouped(actor, "proj-1", { filter: { openOnly: true } });
+    expect(open.groups.reduce((sum, g) => sum + g.total, 0)).toBe(2);
+    expect(open.groups.find((g) => g.statusId === "st-done")?.total).toBe(0);
   });
 
   it("with statusId reads only that group, and a foreign id reads nothing", async () => {

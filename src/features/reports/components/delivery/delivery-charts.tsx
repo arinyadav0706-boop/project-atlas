@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import {
   Chart,
   burndownDayLabel,
@@ -30,6 +31,9 @@ function weekHref(scope: DeliveryLinkScope, week: { start: string; end: string }
 
 export function ThroughputCard({ data, scope, className }: { data: DeliveryDto; scope: DeliveryLinkScope; className?: string }) {
   const router = useRouter();
+  // Weeks are cut on the organization's clock (ADR-0095), so the footer names
+  // that zone, as the recurrence picker does, rather than a fixed UTC.
+  const timeZone = useOrgTimeZone();
   const weeks = useMemo(
     () => data.weeks.map((w) => ({ label: burndownDayLabel(w.start), completed: w.completed, partial: w.partial })),
     [data.weeks],
@@ -61,7 +65,7 @@ export function ThroughputCard({ data, scope, className }: { data: DeliveryDto; 
       }
       footer={
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Issues reaching Done per week (Mon–Sun, UTC), counted once on their latest finish
+          Issues reaching Done per week (Mon–Sun, {timeZone}), counted once on their latest finish
           {averagePerWeek !== null && ` · avg ${formatPerWeek(averagePerWeek)} over whole weeks`}
         </p>
       }

@@ -93,7 +93,11 @@ export const SavedViewRepository = {
    * issue still assigned to someone who has left the project is still theirs.
    */
   projectIdsWorkedIn(organizationId: string, who: { userId: string } | { teamId: string }) {
-    const person = "userId" in who ? { id: who.userId } : { teamMemberships: { some: { teamId: who.teamId } } };
+    // A team is its active members, as the rows' own teamId term reads it.
+    const person =
+      "userId" in who
+        ? { id: who.userId }
+        : { isActive: true, deletedAt: null, teamMemberships: { some: { teamId: who.teamId } } };
     return prisma.project.findMany({
       where: {
         organizationId,

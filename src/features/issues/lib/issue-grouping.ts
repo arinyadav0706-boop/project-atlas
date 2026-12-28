@@ -45,3 +45,18 @@ export function narrowToGroup(by: KeyedGrouping, filter: IssueFilter, key: strin
     ? { ...filter, assigneeId: undefined, unassigned: true }
     : { ...filter, assigneeId: key, unassigned: undefined };
 }
+
+/**
+ * Whether a group key lies outside what the filter already says about that
+ * field: `assigneeId=A` with key B (or Unassigned), `unassigned` with a
+ * person's key, `priority=HIGH` with key LOW. `narrowToGroup` REPLACES the
+ * field, so reading such a key would widen the filter — and, for a manager,
+ * read past the person their scope was computed from (22_saved_views BR-2a).
+ * Such a group is empty under the filter; the caller answers with nothing.
+ */
+export function groupKeyOutsideFilter(by: KeyedGrouping, filter: IssueFilter, key: string | null): boolean {
+  if (by === "priority") return filter.priority !== undefined && filter.priority !== key;
+  if (filter.assigneeId) return filter.assigneeId !== key;
+  if (filter.unassigned) return key !== null;
+  return false;
+}

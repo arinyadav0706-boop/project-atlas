@@ -262,7 +262,8 @@ export function IssuesView({
           cursors[page + 1] = res.nextCursor;
           if (!res.nextCursor) cursors.length = page + 1;
           // A person's or priority's total came with the page and paging
-          // doesn't change it; the status totals here ignore `openOnly`.
+          // doesn't change it; the status totals honour `status`/`openOnly`
+          // like the rows do, so "of N" never offers pages that don't exist.
           const total = by
             ? prev.total
             : key === ALL

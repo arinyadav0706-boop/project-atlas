@@ -76,6 +76,24 @@ describe("teamId filter (BR-14a)", () => {
     expect(unestimated.items.map((i) => i.assignee?.name)).toEqual(["ana"]);
   });
 
+  it("leaves out a deactivated member's issues, as Workload does (ADR-0096 §3)", async () => {
+    const s = await seed("t4");
+    await s.issue(s.ana.id, null);
+    await s.issue(s.ben.id, null);
+    await prisma.user.update({ where: { id: s.ben.id }, data: { isActive: false } });
+
+    const unestimated = await SavedViewService.queryIssues(s.actor, {
+      teamId: s.team.id,
+      hasEstimate: false,
+      openOnly: true,
+    });
+    expect(unestimated.items.map((i) => i.assignee?.name)).toEqual(["ana"]);
+    expect(unestimated.totalCount).toBe(1);
+    // The view panel's count shares the where.
+    const [counted] = await SavedViewService.countFilters(s.actor, [{ teamId: s.team.id, hasEstimate: false, openOnly: true }]);
+    expect(counted).toEqual({ count: 1, capped: false });
+  });
+
   it("matches nobody for another organization's team", async () => {
     const s = await seed("t2");
     const other = await seed("t3");
