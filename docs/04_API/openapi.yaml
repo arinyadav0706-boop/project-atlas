@@ -3891,7 +3891,11 @@ paths:
         see different numbers (BR-3) — except the delivery cards (THROUGHPUT,
         CYCLE_TIME, DELIVERY_ROLLUP), which carry the Delivery report
         (`GET /reports/delivery`) for their options, over every active project,
-        the same for every viewer (BR-15, ADR-0097).
+        the same for every viewer (BR-15, ADR-0097), and an issue widget whose
+        filter (or saved view's filter) carries `scope=all`, which counts every
+        active project in the organization, narrowed by its `projectIds`, as
+        the `/issues` list its links open does (BR-3, ADR-0098, FILT-21). The
+        response shape is unchanged; `projectsInScope` is that set's size.
       parameters:
         - { in: path, name: dashboardId, required: true, schema: { type: string } }
       responses:

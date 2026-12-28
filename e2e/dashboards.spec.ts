@@ -219,6 +219,13 @@ test("a breakdown bar opens its slice and a list card links to all of it, for a 
   const href = new URL((await todo.getAttribute("href"))!, "http://x");
   expect(href.pathname).toBe("/issues");
   expect(href.searchParams.get("status")).toBe("TODO");
+  // DSH-3: the list it opens holds the number the bar shows.
+  const shown = Number(/^To do: ([\d,]+)/.exec((await todo.getAttribute("aria-label"))!)![1]!.replace(/,/g, ""));
+  const query = new URLSearchParams(href.searchParams);
+  query.delete("group");
+  query.set("take", "1");
+  const opened = (await (await page.request.get(`/api/issues?${query.toString()}`)).json()) as { totalCount: number };
+  expect(opened.totalCount).toBe(shown);
 
   // Type labels are words, never the enum (A-13).
   await expect(page.getByRole("region", { name: "By type" }).getByText("SUBTASK", { exact: true })).toHaveCount(0);

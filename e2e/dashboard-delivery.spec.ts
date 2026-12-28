@@ -36,6 +36,18 @@ test("the owner adds a throughput card that shows the Delivery page's number", a
     "/reports/delivery",
   );
 
+  // DSH-3: the chart is one tab stop; the arrow keys walk its weeks and
+  // Enter opens the week's finished issues over every active project.
+  if (report.throughput.total > 0) {
+    const chart = card.locator('[role="img"][tabindex="0"]');
+    await chart.focus();
+    await chart.press("End");
+    await expect(card.getByText(/^Week of .+: [\d,]+ finished/)).toHaveCount(1);
+    await chart.press("Enter");
+    await page.waitForURL(/\/issues\?.*completedFrom=.*scope=all/);
+    await page.goBack();
+  }
+
   // Saved as a THROUGHPUT card with its options in the API's shape.
   const saved = (await (await page.request.get(`/api/dashboards/${dashboard.id}`)).json()) as {
     widgets: { type: string; options: unknown }[];

@@ -408,6 +408,20 @@ The pages that didn't change move by ±0.2 kB, which is the shell's own
 churn. To keep it this way, see the two Frontend rules on zod and lazy
 loading above.
 
+### Click-opened dialogs, the rest (2026-12-28, PERF-21)
+
+The remaining dialogs that open on a click now load when the page is idle or
+the pointer or focus reaches their button, and stay mounted from their first
+opening (`useOpenedOnce`, the PERF-16 pattern): Dashboards' card dialog
+(Radix Select, the filter bar, the delivery fields) and its dashboard
+name/visibility dialog; admin Users' Invite user (react-hook-form, split into
+`invite-user-button.tsx` and the dialog, which hands focus back to the
+button); Settings › Members' Add a member (behaviour unchanged); admin Teams'
+team panel and delete confirmation. Customize Home was already done
+(PERF-26). Not measured in the agent run (no production build): re-measure
+Dashboards (< 310 kB), admin Users (< 310), Settings › Members (< 335) and
+admin Teams (< 270) on the next `next build --webpack` (UX-31).
+
 ## Future-proofing flags (plan, don't build yet)
 
 - **Search** — no full-text index exists. The Search module needs Postgres

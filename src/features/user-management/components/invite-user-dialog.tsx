@@ -18,10 +18,9 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-  DialogTrigger,
 } from "@/shared/components/ui/dialog";
 import { PillSelect } from "@/shared/components/settings/settings-parts";
-import { ADMIN_PRIMARY, FieldError } from "@/features/admin/components/admin-parts";
+import { FieldError } from "@/features/admin/components/admin-parts";
 import type { ManagedUserDto } from "@/features/user-management/types/user-management.types";
 
 // Stitch 24c: 40px fields at radius 12, #E3E5E9 edges.
@@ -30,7 +29,7 @@ const FIELD =
 const LABEL = "mb-1.5 block text-[13px] font-medium text-[#16181D] dark:text-foreground";
 const HELP = "mt-1.5 text-xs leading-[1.4] text-[#6B6D7C] dark:text-muted-foreground";
 
-// The schema (and zod) loads when the page is idle, not with it (PERF-26).
+// The schema (and zod) loads apart from the dialog, starting when it first opens (PERF-26).
 const resolver = lazyResolver(() =>
   Promise.all([
     import("@hookform/resolvers/zod"),
@@ -47,8 +46,20 @@ function isEmailRefusal(error: unknown): error is ApiRequestError {
   );
 }
 
-export function InviteUserDialog({ onInvited }: { onInvited: () => void }) {
-  const [open, setOpen] = useState(false);
+// Opened by `InviteUserButton`, which owns the button and loads this apart
+// from the page (PERF-21).
+export function InviteUserDialog({
+  open,
+  onOpenChange: setOpen,
+  onInvited,
+  returnFocusTo,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onInvited: () => void;
+  /** The button that opened it: focus goes back there, as DialogTrigger did. */
+  returnFocusTo: React.RefObject<HTMLButtonElement | null>;
+}) {
   const [submitting, setSubmitting] = useState(false);
   const form = useForm<z.input<typeof inviteUserSchema>, unknown, InviteUserInput>({
     resolver,
@@ -89,12 +100,13 @@ export function InviteUserDialog({ onInvited }: { onInvited: () => void }) {
         if (!next) form.reset();
       }}
     >
-      <DialogTrigger asChild>
-        <button type="button" className={ADMIN_PRIMARY}>
-          Invite user
-        </button>
-      </DialogTrigger>
       <DialogContent
+        onCloseAutoFocus={(event) => {
+          const button = returnFocusTo.current;
+          if (!button) return;
+          event.preventDefault();
+          button.focus();
+        }}
         closeButton={false}
         overlayClassName="bg-[rgba(0,0,0,0.24)]"
         className="w-[min(480px,94vw)] max-w-none rounded-[28px] border-0 bg-surface p-6 shadow-[0_20px_48px_rgba(16,24,40,0.18)]"

@@ -101,7 +101,12 @@ export function describeWidget(input: {
   if (parts.length === 0) parts.push("all issues");
   if (input.type === "BREAKDOWN" && input.breakdownBy) parts.push(BY[input.breakdownBy]);
   if (input.type === "LIST") parts.push(SORT_PHRASE[input.sort ?? "UPDATED_DESC"]);
-  parts.push(plural(input.projectsInScope, "project"));
+  // A report's reach says so, as a delivery card's footer does (ADR-0098).
+  parts.push(
+    input.filter.scope === "all"
+      ? `all ${plural(input.projectsInScope, "active project")}`
+      : plural(input.projectsInScope, "project"),
+  );
   return parts.join(" · ");
 }
 

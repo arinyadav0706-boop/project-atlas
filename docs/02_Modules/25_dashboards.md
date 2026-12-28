@@ -1,8 +1,8 @@
 # 25 — Dashboards
 
-- **Status:** v2.1 — delivery cards (DSH-2, 2026-12-27); v2.0 V2 module (Stitch 17, 2026-12-16)
+- **Status:** v2.2 — slices agree with their lists, `scope=all` cards, chart keyboard path (DSH-3, FILT-21, 2026-12-28); v2.1 — delivery cards (DSH-2, 2026-12-27); v2.0 V2 module (Stitch 17, 2026-12-16)
 - **ADR:** `docs/11_ADR/0044-dashboards.md`, amended by `0072-dashboards-stitch-17.md`
-  and `0097-dashboard-delivery-widgets.md`
+  `0097-dashboard-delivery-widgets.md` and `0098-report-links-read-every-active-project.md`
 - **Depends on:** 22_saved_views (cross-project query, sharing model),
   24_custom_fields (filter predicates), ADR-0036 (chart kit), 11_reports BR-10
   and ADR-0092 (the Delivery page, which the delivery cards reuse)
@@ -24,7 +24,7 @@ not scheduled digests, not free pixel layout.
 |---|---|
 | BR-1 | Any active member may create, edit and delete their own dashboards. There is no admin capability for this (ADR-0044 §1). |
 | BR-2 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). Only the owner — or an org admin — may edit or delete. |
-| BR-3 | Every **issue** widget's results (`STAT`, `BREAKDOWN`, `LIST`) are scoped to the **viewer's** projects. A widget's `projectIds` narrows that set; it can never widen it (ADR-0040 §1). The delivery widgets are the one exception (BR-15). |
+| BR-3 | Every **issue** widget's results (`STAT`, `BREAKDOWN`, `LIST`) are scoped to the **viewer's** projects. A widget's `projectIds` narrows that set; it can never widen it (ADR-0040 §1). Two exceptions: the delivery widgets (BR-15), and an issue widget whose filter — its own, or its saved view's — carries `scope=all` (22_saved_views BR-2b, ADR-0098), which counts **every active project in the organization**, the set the list it opens reads (FILT-21, 2026-12-28); `projectIds` still narrows it, and the footer says "all N active projects". |
 | BR-4 | A widget carries either an inline `filter` or a `savedViewId`, never both. A `savedViewId` is read live, so editing the view updates the widget. The computed data returns the filter it used, and `Open` links with that filter, so the list always matches the number. |
 | BR-5 | A widget referencing a saved view the viewer cannot see (someone else's `PRIVATE`) renders as unavailable, not as unfiltered. Falling back to "everything" would silently show a wider set than intended. |
 | BR-6 | Widget types: `STAT`, `BREAKDOWN`, `LIST` (issue cards) and `THROUGHPUT`, `CYCLE_TIME`, `DELIVERY_ROLLUP` (delivery cards, BR-15). A `BREAKDOWN` groups by `status`, `priority`, `type` or `assignee` and draws as horizontal bars. Bars for every dimension, not a donut: a breakdown by assignee routinely has 13 slices, and a 13-segment donut is unreadable at card size (backlog DSH-5). |
@@ -35,11 +35,11 @@ not scheduled digests, not free pixel layout.
 | BR-11 | Deleting is a soft delete, like everything else. |
 | BR-12 | A stored widget filter that fails validation yields an empty filter and a visible warning on that widget — the dashboard still opens (same posture as ADR-0040 BR-8). |
 | BR-13 | **A LIST card can choose its order** (ADR-0072 §1): any of the saved-view sorts, stored in `sort`; null is "Recently updated", the order before it existed. A LIST card on a saved view uses **the view's** sort, read live like its filter. `sort` on any other card is ignored and not stored. The footer names the order ("oldest first"). |
-| BR-14 | **Every number opens its list** (audit A-12…A-14). A breakdown bar opens the Issues list under the card's filter narrowed to that value — status, priority, type, the assignee, or unassigned; "Other" names several values and has no link. The breakdown's total opens the card's whole list. A LIST card ends "10 of 87 · View all" for every viewer (not only in an editor's ⋯ menu); View all keeps the card's order, and a saved-view card opens as that view (`/issues?view=`). Type labels are words: "Subtask", never `SUBTASK`. |
+| BR-14 | **Every number opens its list** (audit A-12…A-14). A breakdown bar opens the Issues list under the card's filter narrowed to that value — status, priority, type, the assignee, or unassigned; "Other" names several values and has no link. The breakdown's total opens the card's whole list. A LIST card ends "10 of 87 · View all" for every viewer (not only in an editor's ⋯ menu); View all keeps the card's order, and a saved-view card opens as that view (`/issues?view=`). Type labels are words: "Subtask", never `SUBTASK`. **A bar's number is the opened list's total** (DSH-3, 2026-12-28): the link is the card's filter (scope included) plus the slice's value, opened flat (`group=none`), so the Issues header counts exactly what the bar does; a status slice replaces the card's open-only. Bars are links, so the keyboard reaches each one. One known gap: a manager's assignee slice for someone they manage (DSH-24). |
 | BR-15 | **Delivery cards** (ADR-0097): `THROUGHPUT` (issues finished per week, 12_Metrics §13), `CYCLE_TIME` (median and 85th percentile per week, §5) and `DELIVERY_ROLLUP` (open by status now + done in the range, by project or by team, §14). Their data is the Delivery page's (`DeliveryService.get` with the card's options), unchanged, so a card and the page agree for the same weeks, project, team and grouping. They read **every active project in the organization for every viewer** — Arin's decision for delivery (ADR-0092 §3) — an exception to BR-3. Anyone who can open the dashboard (BR-2) sees them; who may edit is unchanged. |
 | BR-16 | **Delivery options** live in the widget's `filter` JSON: `weeks` 4, 12 or 26 (default 12), `projectId` and `teamId` (default null = all), and for the rollup `groupBy` `PROJECT` (default) or `TEAM`. One strict shape per type: an unknown key, a `groupBy` on a trend, an issue filter, saved view, breakdown or sort on a delivery card, or `options` on an issue card is a 422. The project must be an active project and the team a live team of the organization when set (422); a card left unchanged on a project archived since still saves, so it never blocks editing the cards beside it (it renders per BR-17). A stored option set that fails validation opens on the defaults with the BR-12 warning. |
 | BR-17 | **A delivery card never widens.** If its project is archived or deleted, or its team deleted, the card renders "Unavailable" with the reason, never the whole organization (BR-5's posture). The rollup is not capped at BR-10's 12 rows — its rows and totals must equal the page's; the table scrolls inside the card. |
-| BR-18 | **Delivery cards link as the Delivery page does** (ADR-0092 §4, via its `deliveryIssuesHref`): the headline number opens the range's finished issues, a bar or point its week, each rollup count its status, open or done list, a project row the project's Reports. "Delivery ›" opens the page with the card's filters. Cross-project links carry `scope=all`, so the list holds the number for every viewer (ADR-0098; RP-21 closed, no list-scope note). |
+| BR-18 | **Delivery cards link as the Delivery page does** (ADR-0092 §4, via its `deliveryIssuesHref`): the headline number opens the range's finished issues, a bar or point its week, each rollup count its status, open or done list, a project row the project's Reports. "Delivery ›" opens the page with the card's filters. Cross-project links carry `scope=all`, so the list holds the number for every viewer (ADR-0098; RP-21 closed, no list-scope note). A trend chart is one tab stop: the arrow keys walk its weeks (the tooltip follows and each week is announced), Enter opens the week's list (05_UI/03 rule 11, DSH-3; DSH-22 closed). |
 
 ## 3. Database
 
@@ -155,6 +155,8 @@ Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
   Sort for a list with its own filter (BR-13), and the source as two cards —
   Build a filter, or Use a saved view ("Stays in sync when the view
   changes"). "7 of 12 cards on this dashboard". Remove card lives here.
+  This dialog and the dashboard name/visibility dialog load apart from the
+  page, when it is idle, and stay mounted from their first opening (PERF-21).
 - **Empty dashboard** — an empty state with the add action, not a blank grid.
 - **Delivery cards** (BR-15) — Throughput: the finished total (a link) and
   "avg n/wk", then the Delivery page's weekly bars (compact on a small card);
@@ -196,6 +198,13 @@ Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
     organization-wide (BR-17).
 14. Every number on a delivery card opens the same list the Delivery page's
     number does (BR-18).
+15. Every breakdown bar's number equals the total of the Issues list it opens,
+    for a card over the viewer's projects and for a `scope=all` card (BR-14,
+    DSH-3; `dashboards.integration.test.ts`).
+16. A member's `scope=all` card — inline, or on a view saved from a report —
+    counts every active project, as the list it opens does (BR-3, FILT-21).
+17. On a delivery trend card, Tab reaches the chart, the arrow keys move week
+    to week and Enter opens that week's finished issues (BR-18, DSH-3).
 
 ## 7. Validation
 
@@ -214,8 +223,7 @@ as null. `parseStoredDeliveryOptions` re-validates on read (BR-16).
 ## 8. Future Scope
 
 Per-project report widgets (velocity, burndown — each with its own sprint
-config, DSH-20), drill-through from a chart segment into `/issues` with that filter
-applied, scheduled email digests, per-widget refresh, free pixel layout, and
+config, DSH-20), scheduled email digests, per-widget refresh, free pixel layout, and
 dashboards over entities other than issues.
 
 ## 9. Delivery widgets (DSH-2, ADR-0092 §6 → ADR-0097) — built 2026-12-27
@@ -239,4 +247,4 @@ dashboard (11_reports BR-10, the V2 plan's "one dashboard" test).
   `20261227170000_dashboard_delivery_widgets`; options in `filter` (BR-16).
 - **Deferred:** per-project velocity/burndown cards (DSH-20), measuring the
   Dashboards first-load budget (DSH-21), a keyboard path to one week on a card
-  (DSH-22), parallel delivery reads (DSH-23).
+  (DSH-22, done 2026-12-28 with DSH-3), parallel delivery reads (DSH-23).

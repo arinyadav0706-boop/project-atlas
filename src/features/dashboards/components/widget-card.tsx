@@ -16,6 +16,7 @@ import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import { describeDeliveryWidget, describeWidget, statIcon } from "@/features/dashboards/lib/describe-widget";
 import { deliveryPageHref } from "@/features/dashboards/lib/delivery-widget";
+import { sliceHref } from "@/features/dashboards/lib/slice-href";
 import type {
   BreakdownByDto,
   BreakdownSliceDto,
@@ -23,8 +24,6 @@ import type {
   DeliveryWidgetDataDto,
   WidgetDataDto,
 } from "@/features/dashboards/types/dashboard.types";
-import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
-import type { IssuePriorityDto, IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // One card (25_dashboards §5, Stitch 17).
 //
@@ -78,30 +77,6 @@ const NATURAL_ORDER: string[] = [
   "HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST",
   "EPIC", "STORY", "TASK", "BUG", "SUBTASK",
 ];
-
-/**
- * The list one slice counts (audit A-12): the card's filter narrowed by that
- * slice's value. "Other" is several values the filter language can't name at
- * once, so it has no link. A status slice replaces any open-only on the card:
- * the specific answer wins (IssueFilter.openOnly).
- */
-export function sliceHref(filter: IssueFilter, by: BreakdownByDto, key: string): string | null {
-  if (key === "__other__") return null;
-  const next: IssueFilter = { ...filter };
-  if (by === "STATUS") next.status = key as IssueStatusDto;
-  else if (by === "PRIORITY") next.priority = key as IssuePriorityDto;
-  else if (by === "TYPE") next.type = key as IssueTypeDto;
-  else if (key === "__none__") {
-    delete next.assigneeId;
-    next.unassigned = true;
-  } else {
-    delete next.unassigned;
-    next.assigneeId = key;
-  }
-  const q = issueFilterToQuery(next);
-  q.set("group", "none");
-  return `/issues?${q.toString()}`;
-}
 
 function inNaturalOrder(slices: BreakdownSliceDto[]): BreakdownSliceDto[] {
   const rank = (key: string) => {

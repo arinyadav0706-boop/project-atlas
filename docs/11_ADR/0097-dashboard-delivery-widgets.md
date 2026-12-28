@@ -172,3 +172,16 @@ and corrupt states follow the existing cards.
   cards, the rest of the original DSH-2); DSH-21 (measure the Dashboards
   budget); DSH-22 (keyboard path to a single week on the card); DSH-23
   (parallel delivery reads); RP-21 carries over unchanged.
+
+## Amendment 2026-12-28 — a keyboard path to one week (DSH-3, DSH-22)
+
+The shared `Chart` takes an optional `selectLabels` (one sentence per datum).
+With it, and only then, the chart is one tab stop: the arrow keys, Home and
+End move a cursor across the data, the axis tooltip follows it, a polite live
+region reads the sentence ("Week of 3 Nov: 12 finished"), Enter or Space calls
+`onSelect`, Escape or leaving clears it. The Throughput and Cycle time cards
+pass it, so a single week opens from the keyboard without a weeks list on the
+fixed-height card. Every other chart is unchanged (no `selectLabels`, no tab
+stop). Re-verified: every cross-project link on a delivery card carries
+`scope=all` through `deliveryIssuesHref`; inside one project it opens that
+project's Issues page.

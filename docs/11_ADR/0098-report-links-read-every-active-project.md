@@ -152,3 +152,14 @@ rollup number and checks the opened header.
   `ProjectService.list` (the projects API, Dashboards, Timesheets) are
   unchanged. A saved view naming an archived project shows "One project",
   and its rows were already none.
+
+## Amendment 2026-12-28 — dashboard cards count with `scope=all` (FILT-21)
+
+A dashboard issue card whose filter carries `scope=all` — set inline through
+the API, or inherited from a view saved from a report — used to count only the
+viewer's projects while its links (`issueFilterToQuery` keeps `scope`) opened
+every active project. `DashboardService.data` now reads the same set as
+`readableProjectIds` for such a card, narrowed by `projectIds`, and its footer
+says "all N active projects". The card editor still offers no scope control:
+the term arrives with a saved view or the API. Delivery cards already counted
+and linked this way (ADR-0097).
