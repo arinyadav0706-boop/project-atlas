@@ -28,3 +28,13 @@ export interface ProjectMemberDto {
   avatarUrl: string | null;
   role: ProjectRoleDto;
 }
+
+/** How many faces the project header stacks before "+N" (03_projects UI). */
+export const PROJECT_HEADER_FACES = 5;
+
+/** The project header's people: a few faces, the full count, the lead (PERF-17). */
+export interface ProjectHeaderMembersDto {
+  shown: { userId: string; name: string; avatarUrl: string | null }[];
+  total: number;
+  leadName: string | null;
+}

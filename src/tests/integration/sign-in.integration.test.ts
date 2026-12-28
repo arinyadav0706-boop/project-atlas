@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UserRepository } from "@/features/authentication/repositories/user.repository";
 import { SignInService } from "@/features/authentication/services/sign-in.service";
 import { prisma } from "@/shared/lib/db";
 import { RateLimitRules } from "@/shared/lib/rate-limit";
@@ -193,5 +194,66 @@ describe("email case (BR-1a)", () => {
   it("checks the domain allow-list without regard to case", async () => {
     await makeUser();
     expect(await SignInService.admit({ email: "kavya@ACME.EXAMPLE.COM" }, ["acme.example.com"])).toBeNull();
+  });
+});
+
+// PERF-4: Auth.js passes one `user` object through authorize → signIn → jwt;
+// the account is looked up once per sign-in, not once per step.
+describe("one email lookup per sign-in (PERF-4)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const spyLookups = () => vi.spyOn(UserRepository, "findManyByEmailInsensitive");
+
+  it("password sign-in: checkPassword, admit and the token read share one lookup", async () => {
+    const user = await makeUser();
+    const lookups = spyLookups();
+    const carrier = await check(PASSWORD);
+    expect(carrier).not.toBeNull();
+    expect(await SignInService.admit({ email: carrier!.email }, [], carrier!)).toBeNull();
+    expect((await SignInService.findAccount(carrier!.email, carrier!))?.id).toBe(user.id);
+    expect(lookups).toHaveBeenCalledTimes(1);
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(after.lastLoginAt).not.toBeNull();
+  });
+
+  it("SSO sign-in: admit and the token read share one lookup, also for a new account", async () => {
+    const lookups = spyLookups();
+    const carrier = { email: "new@acme.example.com", name: "New Person" };
+    expect(
+      await SignInService.admit({ ...carrier, sso: google }, ["acme.example.com"], carrier),
+    ).toBeNull();
+    const created = await prisma.user.findUniqueOrThrow({ where: { email: carrier.email } });
+    expect((await SignInService.findAccount(carrier.email, carrier))?.id).toBe(created.id);
+    expect(lookups).toHaveBeenCalledTimes(1);
+  });
+
+  it("still refuses a deactivated person whose password was right (BR-7)", async () => {
+    await makeUser({ isActive: false });
+    const carrier = await check(PASSWORD);
+    expect(await SignInService.admit({ email: EMAIL }, [], carrier!)).toBe("AccountDeactivated");
+    expect(await loggedActions()).toEqual(["SIGNIN_REJECTED_DEACTIVATED"]);
+  });
+
+  it("still checks the domain list before anything else (BR-3)", async () => {
+    await makeUser();
+    const carrier = await check(PASSWORD);
+    expect(await SignInService.admit({ email: EMAIL }, ["consint.ai"], carrier!)).toBe(
+      "DomainNotAllowed",
+    );
+  });
+
+  it("never reuses a remembered account for a different address", async () => {
+    await makeUser();
+    const carrier = await check(PASSWORD);
+    const lookups = spyLookups();
+    expect(await SignInService.findAccount("someone.else@acme.example.com", carrier!)).toBeNull();
+    expect(lookups).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refused sign-in leaves nothing for the token step to reuse", async () => {
+    const carrier = { email: "stranger@gmail.com", name: "Stranger" };
+    expect(await SignInService.admit({ ...carrier, sso: google }, [], carrier)).toBe("NoAccount");
+    const lookups = spyLookups();
+    expect(await SignInService.findAccount(carrier.email, carrier)).toBeNull();
+    expect(lookups).toHaveBeenCalledTimes(1);
   });
 });

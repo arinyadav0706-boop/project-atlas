@@ -173,7 +173,9 @@ and Sprint are all views over `Issue`.
     page of their own, expand in place.
   - An epic's Child issues (interaction audit I-10) show on the page and in
     the drawer: done/total with a bar, each child's workflow status name, and
-    "Add child issue", which opens Create with the epic chosen. Linked
+    "Add child issue", which opens Create with the epic chosen. The detail
+    carries the first 5 children by rank plus `childCount` and
+    `childDoneCount` over all of them, not every child (PERF-17). Linked
     issues show their workflow status name too (I-11).
   - In the drawer, a subtask, child or linked issue of the same project opens
     in the drawer, so Back returns to the one before (I-15). The drawer's

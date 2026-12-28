@@ -234,11 +234,13 @@ export const IssueRepository = {
     });
   },
 
-  // An epic's child issues for the detail hierarchy section (ADR-0026). Bounded
-  // to one epic's children; ordered by rank so it reads like the board/backlog.
-  listChildren(epicId: string) {
+  // An epic's child issues for the detail hierarchy section (ADR-0026), ordered
+  // by rank so it reads like the board/backlog. `take` bounds the page's preview
+  // (PERF-17); the callers that only ask "any children?" pass none.
+  listChildren(epicId: string, take?: number) {
     return prisma.issue.findMany({
       where: { epicId, deletedAt: null },
+      take,
       select: {
         id: true,
         key: true,
@@ -249,6 +251,19 @@ export const IssueRepository = {
       },
       orderBy: [{ rank: "asc" }, { id: "asc" }],
     });
+  },
+
+  /** An epic's live children, all and done: the preview's "3/7" and bar (PERF-17). */
+  async countChildren(epicId: string): Promise<{ total: number; done: number }> {
+    const groups = await prisma.issue.groupBy({
+      by: ["status"],
+      where: { epicId, deletedAt: null },
+      _count: { _all: true },
+    });
+    return {
+      total: groups.reduce((sum, g) => sum + g._count._all, 0),
+      done: groups.find((g) => g.status === "DONE")?._count._all ?? 0,
+    };
   },
 
   // Detach an epic's children on delete (ADR-0026 §2): epicId → null, never a
@@ -448,7 +463,7 @@ export const IssueRepository = {
     labelIds?: string[];
     componentIds?: string[];
   }) {
-    return prisma.$transaction(async (tx) => {
+    const { created, status } = await prisma.$transaction(async (tx) => {
       const project = await tx.project.update({
         where: { id: input.projectId },
         data: { issueKeyCounter: { increment: 1 } },
@@ -496,16 +511,9 @@ export const IssueRepository = {
           rank: rankAppend(last?.rank ?? null, input.creatorId),
           createdBy: input.creatorId,
         },
-        include: {
-          workflowStatus: {
-            select: { id: true, name: true, category: true, color: true, position: true, isDefault: true },
-          },
-          assignee: assigneeSelect,
-          reporter: assigneeSelect,
-          epic: { select: { id: true, key: true, title: true } },
-          parent: { select: { id: true, key: true, title: true, type: true, status: true } },
-          sprint: { select: { id: true, name: true, status: true } },
-        },
+        // PERF-6: no `include`, so this is one INSERT … RETURNING. The
+        // relations are read below, after COMMIT, which also stops them
+        // lengthening the hold on the project row the key counter locks.
       });
       if (input.labelIds?.length) {
         await tx.issueLabel.createMany({
@@ -527,8 +535,39 @@ export const IssueRepository = {
           skipDuplicates: true,
         });
       }
-      return created;
+      return { created, status };
     });
+    // The same shape as findDetail. The status is the one just written; each
+    // relation is read only when its id is set, reporter and assignee together.
+    const [people, epic, parent, sprint] = await Promise.all([
+      prisma.user.findMany({
+        where: { id: { in: [created.reporterId, ...(created.assigneeId ? [created.assigneeId] : [])] } },
+        ...assigneeSelect,
+      }),
+      created.epicId
+        ? prisma.issue.findUnique({ where: { id: created.epicId }, select: { id: true, key: true, title: true } })
+        : null,
+      created.parentId
+        ? prisma.issue.findUnique({
+            where: { id: created.parentId },
+            select: { id: true, key: true, title: true, type: true, status: true },
+          })
+        : null,
+      created.sprintId
+        ? prisma.sprint.findUnique({ where: { id: created.sprintId }, select: { id: true, name: true, status: true } })
+        : null,
+    ]);
+    const reporter = people.find((p) => p.id === created.reporterId);
+    if (!reporter) throw new Error(`Reporter ${created.reporterId} of ${created.key} not found.`);
+    return {
+      ...created,
+      workflowStatus: status,
+      assignee: people.find((p) => p.id === created.assigneeId) ?? null,
+      reporter,
+      epic,
+      parent,
+      sprint,
+    };
   },
 
   // Version-checked edit (ADR-0011): applies only if the issue is still at

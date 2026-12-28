@@ -68,6 +68,7 @@ export const authConfig: NextAuthConfig = {
               : undefined,
         },
         getAllowedEmailDomains(),
+        user,
       );
       // Returning `false` would send the person to Auth.js's own error page,
       // with no reason on it (BR-7).
@@ -76,7 +77,7 @@ export const authConfig: NextAuthConfig = {
 
     async jwt({ token, user, trigger }) {
       if (user?.email) {
-        const dbUser = await SignInService.findAccount(user.email);
+        const dbUser = await SignInService.findAccount(user.email, user);
         if (dbUser) {
           token.userId = dbUser.id;
           token.orgRole = dbUser.orgRole;

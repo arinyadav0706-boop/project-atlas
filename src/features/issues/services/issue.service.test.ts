@@ -15,6 +15,7 @@ vi.mock("@/features/issues/repositories/issue.repository", () => ({
     findEpic: vi.fn(),
     listEpics: vi.fn(),
     listChildren: vi.fn(),
+    countChildren: vi.fn(),
     detachChildren: vi.fn(),
     // Subtasks (ADR-0045). Spied rather than stubbed so the cascade and the
     // BR-7 guard can be asserted; sensible defaults are restored in beforeEach,
@@ -963,6 +964,45 @@ describe("delete", () => {
   });
 });
 
+// PERF-5: the project and the membership are read together, errors unchanged.
+describe("project resolution", () => {
+  it("reads the project and the membership in parallel", async () => {
+    let releaseContext: (value: typeof ctx) => void = () => undefined;
+    projects.getContext.mockReturnValue(new Promise((r) => (releaseContext = r)));
+    projects.getMemberRole.mockResolvedValue("MEMBER");
+    repo.countByStatus.mockResolvedValue([] as never);
+    repo.listByProject.mockResolvedValue([] as never);
+    const pending = IssueService.list(actor, "proj-1");
+    await Promise.resolve();
+    expect(projects.getMemberRole).toHaveBeenCalledWith("proj-1", "user-1");
+    releaseContext(ctx);
+    await pending;
+  });
+
+  it("is 404, not 403, for a project in another organization", async () => {
+    projects.getContext.mockResolvedValue({ ...ctx, organizationId: "org-2" });
+    projects.getMemberRole.mockResolvedValue(null);
+    await expect(IssueService.list(actor, "proj-1")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("is 404 for a missing project even when the membership read fails", async () => {
+    projects.getContext.mockResolvedValue(null);
+    projects.getMemberRole.mockRejectedValue(new Error("membership read failed"));
+    await expect(IssueService.list(actor, "proj-1")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("surfaces a failed project read before a failed membership read", async () => {
+    projects.getContext.mockRejectedValue(new Error("project read failed"));
+    projects.getMemberRole.mockRejectedValue(new Error("membership read failed"));
+    await expect(IssueService.list(actor, "proj-1")).rejects.toThrow("project read failed");
+  });
+
+  it("surfaces a failed membership read for a visible project", async () => {
+    projects.getMemberRole.mockRejectedValue(new Error("membership read failed"));
+    await expect(IssueService.list(actor, "proj-1")).rejects.toThrow("membership read failed");
+  });
+});
+
 describe("epic hierarchy (ADR-0026)", () => {
   it("creates a child under a valid epic and persists epicId", async () => {
     projects.getMemberRole.mockResolvedValue("MEMBER");
@@ -1073,9 +1113,13 @@ describe("epic hierarchy (ADR-0026)", () => {
     repo.listChildren.mockResolvedValue([
       { id: "c1", key: "ENG-2", title: "child", type: "TASK", status: "TODO" },
     ] as never);
+    repo.countChildren.mockResolvedValue({ total: 9, done: 4 });
     const epicDto = await IssueService.get(actor, "issue-1");
     expect(epicDto.children).toHaveLength(1);
     expect(epicDto.children[0]?.key).toBe("ENG-2");
+    // PERF-17: a preview of five, counted in full.
+    expect(repo.listChildren).toHaveBeenCalledWith("issue-1", 5);
+    expect(epicDto).toMatchObject({ childCount: 9, childDoneCount: 4 });
 
     // Child → parent epic summary from the row include; no children query.
     repo.findDetail.mockResolvedValue(
@@ -1084,6 +1128,8 @@ describe("epic hierarchy (ADR-0026)", () => {
     const childDto = await IssueService.get(actor, "issue-1");
     expect(childDto.epic).toMatchObject({ id: "epic-1", key: "ENG-1" });
     expect(childDto.children).toEqual([]);
+    expect(childDto).toMatchObject({ childCount: 0, childDoneCount: 0 });
+    expect(repo.countChildren).toHaveBeenCalledTimes(1);
   });
 
   it("listEpics returns the project's epics", async () => {

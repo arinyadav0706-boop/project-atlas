@@ -33,7 +33,7 @@ export default async function ProjectLayout(props: {
 
   const [starred, members] = await Promise.all([
     FavoriteService.isProjectStarred(actor, params.projectId),
-    ProjectService.listMembers(actor, params.projectId),
+    ProjectService.headerMembers(actor, params.projectId),
   ]);
   const canWrite =
     project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER");
@@ -45,8 +45,9 @@ export default async function ProjectLayout(props: {
       <ProjectHeader
         project={project}
         starred={starred}
-        leadName={members.find((m) => m.role === "LEAD")?.name ?? null}
-        members={members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
+        leadName={members.leadName}
+        members={members.shown}
+        memberCount={members.total}
         canWrite={canWrite}
       />
 

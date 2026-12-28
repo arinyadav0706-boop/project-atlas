@@ -5,7 +5,10 @@ import {
   requireMutationActor,
 } from "@/features/authentication/services/actor.service";
 import { ChecklistService } from "@/features/checklists/services/checklist.service";
-import { createChecklistItemSchema } from "@/features/checklists/validation/checklist.schemas";
+import {
+  createChecklistItemSchema,
+  createChecklistItemsSchema,
+} from "@/features/checklists/validation/checklist.schemas";
 
 // One issue's checklist (41_checklists.md §4, ADR-0094).
 
@@ -23,9 +26,12 @@ export async function POST(request: NextRequest, props: Params) {
   const params = await props.params;
   return handleRoute(async () => {
     const actor = await requireMutationActor();
-    const input = createChecklistItemSchema.parse(await request.json());
-    return NextResponse.json(await ChecklistService.add(actor, params.issueId, input), {
-      status: 201,
-    });
+    const body: unknown = await request.json();
+    // `{ texts }` adds several items at once (SUB-11); `{ text }` adds one.
+    const checklist =
+      typeof body === "object" && body !== null && "texts" in body
+        ? await ChecklistService.addMany(actor, params.issueId, createChecklistItemsSchema.parse(body))
+        : await ChecklistService.add(actor, params.issueId, createChecklistItemSchema.parse(body));
+    return NextResponse.json(checklist, { status: 201 });
   });
 }

@@ -36,7 +36,7 @@ How the comparable tools do it, and what we took:
 | BR-1 | **One checklist per issue**, unnamed (the section is titled "Checklist"). Every issue type may have one, including Epics and Subtasks — the issue is the container, so there is no checklist row to create first. Named, multiple checklists are deferred (SUB-10). |
 | BR-2 | An item is a **step, not an issue**: text, done, position, who ticked it and when. No assignee, due date, status, estimate, comments or attachments. A step that needs any of those is converted into a subtask (BR-9). |
 | BR-3 | At most **100 live items per issue**. The 101st add is a 409, and so is restoring a deleted item into a full list. Beyond 100 it is not a checklist, it is a plan, and it belongs in subtasks or issues. Enforced under a row lock on the issue, so two simultaneous adds at 99 can't make 101. |
-| BR-4 | Item text is **plain text, 1–500 characters after trimming**, on one line: line breaks are folded into spaces. Not Markdown — a step is a sentence, and rendering it would make the edit box and the row disagree. |
+| BR-4 | Item text is **plain text, 1–500 characters after trimming**, on one line: line breaks are folded into spaces. Not Markdown — a step is a sentence, and rendering it would make the edit box and the row disagree. The exception is a **multi-line paste into the add field** (SUB-11): there each non-empty line becomes its own item, in order, added in one request under the same lock and cap as a single add — all of them, or none if they would pass 100 (BR-3), with a message saying how many would fit. Each line is checked by the same text rule; one bad line refuses the paste and names the line. |
 | BR-5 | **Permissions follow issue edit exactly** (`04_issues.md` BR-2). Anyone who can see the issue sees its checklist. Adding, editing, ticking, reordering, deleting, restoring and converting need write access: project `MEMBER` or `LEAD` (org `ADMIN` acts as `LEAD`, ADR-0024). A `VIEWER` gets 403. Every write on an **archived** project is a 409 ("Archived projects are read-only"). Enforced in the service; the UI's read-only state is a convenience, not the boundary. |
 | BR-6 | Ticking records **who and when** (`doneById`, `doneAt`); unticking clears both. Ticking a done item or unticking an open one is a no-op that writes nothing — not an Activity line, not an `updatedAt`. The database refuses `done` without `doneAt` and the reverse. |
 | BR-7 | **Order** is a dense, 0-based `position` among the issue's live items. A new item goes to the end. A move names the index the item should end up at and rewrites the positions that changed, in one transaction under the issue's row lock. Items carry no version: two people reordering at once is last-write-wins on order, and nothing is lost but an ordering. |
@@ -88,7 +88,7 @@ user delete; users are soft-deleted in practice, so this never fires from the ap
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/issues/{issueId}/checklist` | The issue's checklist, progress and the caller's rights. |
-| `POST` | `/api/issues/{issueId}/checklist` | Add an item at the end (BR-3, BR-4). 201. |
+| `POST` | `/api/issues/{issueId}/checklist` | Add an item at the end (BR-3, BR-4), or with `{ texts }` several in order, all or none (SUB-11). 201. |
 | `PATCH` | `/api/checklist-items/{itemId}` | Edit `text` and/or set `done` (BR-6). |
 | `DELETE` | `/api/checklist-items/{itemId}` | Soft-delete (BR-8). |
 | `POST` | `/api/checklist-items/{itemId}/restore` | Undo a delete (BR-8). |
@@ -103,8 +103,15 @@ where everything ended up.
 
 Errors: 403 without write access, 404 for an issue or item the caller can't see
 (another tenant's is indistinguishable from absent), 409 for an archived project,
-the 100 cap, or converting a checked item, 422 for invalid text, or for a
-conversion the subtask rules refuse (an Epic or Subtask parent).
+the 100 cap (for `{ texts }`, when they would pass it: nothing is added, and the
+message says how many would fit), or converting a checked item, 422 for invalid
+text (for `{ texts }`, the entry is named: `texts.2: …`), or for a conversion
+the subtask rules refuse (an Epic or Subtask parent).
+
+Several items are one request, not a loop of single adds, so a paste can't
+half-land when the list fills part-way or another add races it. An array on
+the existing POST rather than a new endpoint: same resource, same answer, same
+errors, one handler.
 
 `IssueListItem` (every card and list row) gains an optional
 `checklistProgress: { done, total }`, present when the issue has items.
@@ -122,6 +129,14 @@ was broken into). Same visual language as the Subtasks panel: section label with
   saves; if the add fails, the text comes back only into an empty field, never
   over what was typed since. Same reasoning as the
   subtask quick-add: breaking work down happens while reading the issue.
+- **Paste several lines** (SUB-11) into the add field and each non-empty line
+  becomes an item, in order, in one request. The paste lands where the cursor
+  is, as in a text area, so "Buy " then a paste of "milk⏎eggs" adds "Buy milk"
+  and "eggs". The field empties as they are sent; if the add fails, the field
+  gets back what was typed before the paste (only if it is still empty), and
+  the pasted lines are still on the clipboard. A line the text rule refuses
+  refuses the paste with "Line 3: …" and adds nothing. A one-line paste is an
+  ordinary paste.
 - **Tick** with the row's checkbox; a ticked row is struck through and greyed,
   and its tooltip says who ticked it and when.
 - **Edit in place**: click the text (or press Enter on the focused row); Enter
@@ -175,6 +190,8 @@ panel, which is its neighbour on both surfaces.
 character is refused (422, "An item can't contain a NUL (\0) character."), as
 Postgres text can't store one.
 `createChecklistItemSchema` — `{ text }`.
+`createChecklistItemsSchema` — `{ texts: checklistTextSchema[] }`, 1–100 entries
+(SUB-11).
 `updateChecklistItemSchema` — `{ text?, done? }`, at least one.
 `moveChecklistItemSchema` — `{ toIndex: int ≥ 0 }`; an index past the end means
 "last".
@@ -185,7 +202,8 @@ Postgres text can't store one.
 Each is logged in `10_Roadmap/02_Backlog_and_Tech_Debt.md`:
 
 - Several named checklists per issue (ClickUp) — SUB-10.
-- Pasting several lines to add several items at once — SUB-11.
+- ~~Pasting several lines to add several items at once — SUB-11.~~ Done
+  2026-12-28 (BR-4, §4, §5).
 - Checklist templates ("every bug gets Reproduce / Fix / Verify"), sharing the
   shape of subtask templates — SUB-12.
 - An assignee or due date on an item (ClickUp) — deliberately not: that is a

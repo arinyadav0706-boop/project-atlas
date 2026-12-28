@@ -20,6 +20,7 @@ vi.mock("@/features/issues/repositories/issue.repository", () => ({
     findDetail: vi.fn(),
     findEpic: vi.fn(),
     listChildren: vi.fn(),
+    countChildren: vi.fn(),
     detachChildren: vi.fn(),
     findSubtaskParentCandidate: vi.fn(),
     countSubtasks: vi.fn(),
@@ -157,6 +158,7 @@ beforeEach(() => {
   repo.listSubtasks.mockResolvedValue([] as never);
   workLogs.sumMinutesByIssues.mockResolvedValue(0);
   repo.listChildren.mockResolvedValue([] as never);
+  repo.countChildren.mockResolvedValue({ total: 0, done: 0 });
   repo.countSubtasks.mockResolvedValue(0 as never);
   repo.countOpenSubtasks.mockResolvedValue(0 as never);
   repo.softDeleteSubtasks.mockResolvedValue({ count: 0 } as never);

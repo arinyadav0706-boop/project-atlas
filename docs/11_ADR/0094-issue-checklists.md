@@ -108,3 +108,20 @@ concurrent add filled in the same instant. The one remaining partial state
 is a crash between claim and give-back, which leaves the item soft-deleted
 and restorable, not gone. The panel also disables "Convert to subtask"
 while a conversion is in flight. 41_checklists BR-9.
+
+## Amendment — 2026-12-28: a multi-line paste adds one item per line (SUB-11)
+
+BR-4 folded every line break into a space, so pasting a list made one long
+item. The add field now treats a paste of two or more non-empty lines as that
+many items, in order. They go to the server as `{ texts: [...] }` on the same
+`POST /api/issues/{issueId}/checklist` — an array body rather than a bulk
+endpoint, because it is the same resource, answer and errors — and are written
+in **one transaction under the issue's row lock**, exactly like a single add,
+so the 100-item cap stays exact. The paste is **all or nothing**: if the lines
+would take the list past 100 nothing is added, and the 409 says how many would
+have fit; a single add or a second paste racing it is serialised by the lock.
+Every line passes `checklistTextSchema` (trim, 1–500, no NUL); one bad line
+refuses the request (422 naming `texts.N`), and the panel refuses it before
+sending with "Line N: …". Each item still writes its own `CHECKLIST_ITEM_ADDED`
+audit row, so Activity reads as if they had been added one by one. `{ text }`
+keeps folding line breaks for API clients. 41_checklists BR-4, §4, §5, §7.

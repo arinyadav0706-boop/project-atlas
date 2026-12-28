@@ -22,11 +22,11 @@ export default async function ProjectSettingsLayout(props: {
   const actor = await getActor();
   if (!actor) redirect("/sign-in");
 
-  const [project, members, statuses, labels, components, fields, rules, schedules] =
+  const [project, memberCount, statuses, labels, components, fields, rules, schedules] =
     await loadPageData(() =>
       Promise.all([
         ProjectService.get(actor, projectId),
-        ProjectService.listMembers(actor, projectId),
+        ProjectService.countMembers(actor, projectId),
         WorkflowService.listStatuses(actor, projectId),
         LabelService.list(actor),
         ComponentService.list(actor, projectId),
@@ -41,7 +41,7 @@ export default async function ProjectSettingsLayout(props: {
       <SettingsNav
         projectId={projectId}
         counts={{
-          members: members.length,
+          members: memberCount,
           statuses: statuses.length,
           labels: labels.items.length,
           components: components.items.length,

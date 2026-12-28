@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { UserRepository } from "@/features/authentication/repositories/user.repository";
-import { resolveEmailMatches } from "@/features/authentication/lib/email";
+import { normalizeEmail, resolveEmailMatches } from "@/features/authentication/lib/email";
 import { canAutoProvisionSsoUser } from "@/features/authentication/services/provisioning";
 import type { SignInError } from "@/features/authentication/types/sign-in-errors";
 import { checkRateLimit, RateLimitRules } from "@/shared/lib/rate-limit";
@@ -50,10 +50,25 @@ async function findAccount(email: string): Promise<{ user: UserRow | null; ambig
   return { user: null, ambiguous: false };
 }
 
+// PERF-4: one sign-in runs authorize → signIn → jwt, and Auth.js hands the same
+// `user` object to all three. Keying the account we already resolved on that
+// object lets the later steps skip the email lookup. A WeakMap so nothing
+// outlives the request, and nothing outside this module can plant an entry.
+const resolvedFor = new WeakMap<object, UserRow>();
+
+function remembered(carrier: object | undefined, email: string): UserRow | null {
+  const user = carrier ? resolvedFor.get(carrier) : undefined;
+  // Belt and braces: only ever reuse the row for the address it was found by.
+  return user && normalizeEmail(user.email) === normalizeEmail(email) ? user : null;
+}
+
 export const SignInService = {
-  /** The single account for this email, ignoring case (BR-1a), or null. */
-  async findAccount(email: string): Promise<UserRow | null> {
-    return (await findAccount(email)).user;
+  /**
+   * The single account for this email, ignoring case (BR-1a), or null.
+   * `carrier` is the Auth.js user object of this sign-in, if any (PERF-4).
+   */
+  async findAccount(email: string, carrier?: object): Promise<UserRow | null> {
+    return remembered(carrier, email) ?? (await findAccount(email)).user;
   },
 
   /** The person this email and password belong to, or null. */
@@ -82,13 +97,19 @@ export const SignInService = {
 
     // A deactivated person gets this far on purpose: `admit` refuses them next,
     // with a message only somebody who knows the password ever sees (BR-7).
-    return { id: user.id, email: user.email, name: user.name };
+    const person = { id: user.id, email: user.email, name: user.name };
+    resolvedFor.set(person, user);
+    return person;
   },
 
-  /** Called once the identity is proven. Null lets the person in. */
+  /**
+   * Called once the identity is proven. Null lets the person in. `carrier` is
+   * the Auth.js user object of this sign-in, if any (PERF-4).
+   */
   async admit(
     identity: SignInIdentity,
     allowedDomains: string[],
+    carrier?: object,
   ): Promise<SignInError | null> {
     const { email, sso } = identity;
     if (!email) return "AccessDenied";
@@ -98,7 +119,8 @@ export const SignInService = {
       return "DomainNotAllowed";
     }
 
-    const found = await findAccount(email);
+    const known = remembered(carrier, email);
+    const found = known ? { user: known, ambiguous: false } : await findAccount(email);
     if (found.ambiguous) {
       await logRefusal("SIGNIN_REJECTED_AMBIGUOUS_EMAIL", email);
       return "AccessDenied";
@@ -138,6 +160,7 @@ export const SignInService = {
     }
 
     await UserRepository.updateLastLogin(user.id);
+    if (carrier) resolvedFor.set(carrier, user);
     return null;
   },
 };

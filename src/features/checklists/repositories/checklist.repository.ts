@@ -85,6 +85,36 @@ export const ChecklistRepository = {
     });
   },
 
+  /**
+   * Append several items in order (SUB-11), all or none: under the same lock
+   * and cap as `append`. `room` says how many would have fit when they don't.
+   */
+  appendMany(input: { issueId: string; texts: string[]; actorId: string; max: number }) {
+    return prisma.$transaction(async (tx) => {
+      await lockIssue(tx, input.issueId);
+      const items = await tx.issueChecklistItem.findMany({
+        where: live(input.issueId),
+        select: { position: true },
+      });
+      if (items.length + input.texts.length > input.max) {
+        return { added: null, room: Math.max(0, input.max - items.length) };
+      }
+      const top = items.reduce((t, i) => Math.max(t, i.position + 1), 0);
+      const added = await tx.issueChecklistItem.createManyAndReturn({
+        data: input.texts.map((text, i) => ({
+          issueId: input.issueId,
+          text,
+          position: top + i,
+          createdBy: input.actorId,
+          updatedBy: input.actorId,
+        })),
+        select: { id: true, text: true, position: true },
+      });
+      // RETURNING order is not promised; the audit lines follow the list's.
+      return { added: added.sort((a, b) => a.position - b.position), room: null };
+    });
+  },
+
   update(
     id: string,
     data: { text?: string; done?: boolean; actorId: string; now: Date },

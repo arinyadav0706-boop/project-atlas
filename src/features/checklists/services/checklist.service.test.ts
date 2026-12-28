@@ -7,6 +7,7 @@ vi.mock("@/features/checklists/repositories/checklist.repository", () => ({
     listLive: vi.fn(),
     findById: vi.fn(),
     append: vi.fn(),
+    appendMany: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
     claim: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock("@/features/projects/services/project.service", () => ({
   ProjectService: { getContext: vi.fn(), getMemberRole: vi.fn() },
 }));
 vi.mock("@/features/admin/services/audit-log.service", () => ({
-  AuditLogService: { record: vi.fn() },
+  AuditLogService: { record: vi.fn(), recordMany: vi.fn() },
 }));
 vi.mock("@/features/issues/services/issue.service", () => ({
   IssueService: { createSubtask: vi.fn() },
@@ -239,6 +240,56 @@ describe("writing", () => {
     setup({ org: "org-2" });
     repo.findById.mockResolvedValue(item() as never);
     await expect(ChecklistService.remove(actor, "ci1")).rejects.toThrow("Checklist item not found.");
+  });
+});
+
+describe("adding several at once (SUB-11)", () => {
+  it("adds every line in one write and audits each item in order", async () => {
+    setup();
+    repo.appendMany.mockResolvedValue({
+      added: [
+        { id: "a", text: "One", position: 1 },
+        { id: "b", text: "Two", position: 2 },
+      ],
+      room: null,
+    } as never);
+    await ChecklistService.addMany(actor, "i1", { texts: ["One", "Two"] });
+    expect(repo.appendMany).toHaveBeenCalledWith({
+      issueId: "i1",
+      texts: ["One", "Two"],
+      actorId: "u1",
+      max: MAX_CHECKLIST_ITEMS,
+    });
+    const [entries] = auditLog.recordMany.mock.calls[0]!;
+    expect(entries.map((e) => [e.action, e.entityId, e.afterData])).toEqual([
+      ["CHECKLIST_ITEM_ADDED", "a", { issueId: "i1", text: "One" }],
+      ["CHECKLIST_ITEM_ADDED", "b", { issueId: "i1", text: "Two" }],
+    ]);
+  });
+
+  it("says how much room is left when the lines don't fit, and adds nothing", async () => {
+    setup();
+    repo.appendMany.mockResolvedValue({ added: null, room: 1 } as never);
+    await expect(ChecklistService.addMany(actor, "i1", { texts: ["A", "B"] })).rejects.toThrow(
+      /room for 1 more item, and the paste has 2 lines/,
+    );
+    repo.appendMany.mockResolvedValue({ added: null, room: 0 } as never);
+    await expect(ChecklistService.addMany(actor, "i1", { texts: ["A", "B"] })).rejects.toThrow(
+      /at most 100 items/,
+    );
+    expect(auditLog.recordMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses a VIEWER and an archived project before writing (BR-5)", async () => {
+    setup({ role: "VIEWER" });
+    await expect(ChecklistService.addMany(actor, "i1", { texts: ["A", "B"] })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    setup({ status: "ARCHIVED" });
+    await expect(ChecklistService.addMany(actor, "i1", { texts: ["A", "B"] })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(repo.appendMany).not.toHaveBeenCalled();
   });
 });
 
