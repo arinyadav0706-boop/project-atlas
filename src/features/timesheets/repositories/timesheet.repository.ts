@@ -1,6 +1,7 @@
 import { Prisma, type ApproverRelation } from "@prisma/client";
 import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import { prisma } from "@/shared/lib/db";
+import { utc } from "@/shared/lib/sql-time.repository";
 
 // Data access for module 37 (ADR-0059). Prisma lives only here (Feature
 // Architecture §4); RBAC, state rules and audit are the service's job.
@@ -644,7 +645,7 @@ export const TimesheetRepository = {
       // non-final approval moves no version) must not be named as skipped.
       return tx.$queryRaw<{ approverId: string; fallbackFrom: ApproverRelation | null }[]>`
         UPDATE "timesheet_approvals"
-        SET "status" = 'SKIPPED', "decidedAt" = ${new Date()}
+        SET "status" = 'SKIPPED', "decidedAt" = ${utc(new Date())}
         WHERE "timesheetId" = ${input.timesheetId} AND "round" = ${input.round} AND "status" = 'PENDING'
         RETURNING "approverId", "fallbackFrom"`;
     });

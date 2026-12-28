@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { NOW_UTC, utc } from "@/shared/lib/sql-time.repository";
 
 // Atomic fixed-window counter store (ADR-0028). Prisma is imported only in
 // *.repository.ts files (Feature Architecture §4); this shared limiter is a
@@ -14,7 +15,7 @@ export const RateLimitRepository = {
   async hit(key: string, expiresAt: Date): Promise<number> {
     const rows = await prisma.$queryRaw<HitRow[]>`
       INSERT INTO "rate_limits" ("key", "count", "expiresAt")
-      VALUES (${key}, 1, ${expiresAt})
+      VALUES (${key}, 1, ${utc(expiresAt)})
       ON CONFLICT ("key") DO UPDATE SET "count" = "rate_limits"."count" + 1
       RETURNING "count"
     `;
@@ -23,6 +24,6 @@ export const RateLimitRepository = {
 
   // Opportunistic cleanup so the table stays bounded without a cron job.
   async purgeExpired(): Promise<void> {
-    await prisma.$executeRaw`DELETE FROM "rate_limits" WHERE "expiresAt" < now()`;
+    await prisma.$executeRaw`DELETE FROM "rate_limits" WHERE "expiresAt" < ${NOW_UTC}`;
   },
 };

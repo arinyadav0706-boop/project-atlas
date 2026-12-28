@@ -73,6 +73,9 @@ These standards are enforced by ESLint/Prettier/TS config (Phase 3) and by
   documented reason).
 - All Prisma queries use the query builder / parameterized queries — never
   raw string-concatenated SQL.
+- Raw SQL wraps a `Date` compared with or written into a column in `utc()`,
+  and uses `NOW_UTC` for `now()` (`src/shared/lib/sql-time.repository.ts`,
+  ADR-0095 amendment): otherwise the result depends on the session's zone.
 - Secrets (API keys, DB URLs, OAuth secrets) live in environment variables,
   validated at startup via a Zod-parsed env schema, never committed.
 
