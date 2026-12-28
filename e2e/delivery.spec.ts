@@ -108,7 +108,9 @@ test("a finished issue shows on Delivery and opens its list", async ({ page }) =
     ["status=DONE&group=none", `Delivered ${stamp}`],
   ] as const) {
     await page.goto(`/projects/${projectId}/issues?${query}`);
-    await expect(page.getByText(title)).toBeVisible({ timeout: 15000 });
+    // Exactly one row once the page settles: a streamed render can show the
+    // row twice for an instant, and a lasting duplicate must still fail here.
+    await expect(page.getByText(title)).toHaveCount(1, { timeout: 15000 });
     await expect(header).toHaveText("1");
     // Every row is on screen, so there is no "Showing 1–1 of 2" pager.
     await expect(page.getByText(/^Showing \d/)).toHaveCount(0);

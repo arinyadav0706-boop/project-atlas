@@ -132,10 +132,15 @@ test("Next, Previous and Today move between months", async ({ page }) => {
   const title = page.getByRole("heading", { name: thisMonth });
   await expect(title).toBeVisible();
 
+  // Two months ahead: next month's grid can open with this month's last days
+  // (Monday 28 December is on January 2027's first row), so today's bar may
+  // rightly still show one month on.
   await page.getByRole("button", { name: "Next" }).click();
   await expect(title).toHaveCount(0);
+  await page.getByRole("button", { name: "Next" }).click();
   await expect(bar(page, dated.key)).toHaveCount(0);
 
+  await page.getByRole("button", { name: "Previous" }).click();
   await page.getByRole("button", { name: "Previous" }).click();
   await expect(title).toBeVisible();
 
