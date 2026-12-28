@@ -151,12 +151,22 @@ export interface SprintReplay {
   sprint: { id: string; name: string; projectId: string; startDate: string; endDate: string };
   /** Points, or issues when nothing in the sprint is sized. */
   unit: "points" | "issues";
+  /**
+   * Where the ideal ends: the scope committed at the start (ADR-0091), or the
+   * current contents for a sprint started before scope tracking.
+   */
+  committed: number;
+  /** The scope on the last drawn day; `committed` before the start. */
   scope: number;
-  /** Per planned day: completed so far, null after today. */
-  points: { day: string; completed: number | null }[];
+  /**
+   * Per day (planned, then overdue to today): what was in the sprint and how
+   * much of it was Done at the end of the day on the org's clock; both null
+   * after today. Scope is flat for a sprint without tracking.
+   */
+  points: { day: string; scope: number | null; completed: number | null }[];
   unsized: number;
   untrackedDone: number;
-  /** Each cohort issue's size in `unit` and whether it was Done on the last drawn day. */
+  /** The issues in the sprint on the last drawn day: size in `unit` and whether Done then. */
   issues: { id: string; type: IssueTypeDto; assigneeId: string | null; size: number; done: boolean }[];
 }
 

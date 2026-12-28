@@ -64,6 +64,8 @@ export interface BurnUpGeometry {
   actual: string | null;
   area: string | null;
   previous: string | null;
+  /** The scope per day as a step line; null while it never left the committed scope (RP-10). */
+  scope: string | null;
   /** The last drawn point, as fractions of the box, for the HTML dot. */
   dot: { left: number; top: number } | null;
   /** Day labels to print, as fractions of the box width. */
@@ -72,30 +74,43 @@ export interface BurnUpGeometry {
 
 const MAX_LABELS = 10;
 
+const shareOf = (completed: number, scope: number) => (scope > 0 ? completed / scope : 0);
+
 /**
- * Paths for the burn-up: a flat scope reached by the ideal line, the actual
- * line and area up to the last drawn day, and the previous sprint by day
- * number. The y range holds whichever is highest, so nothing leaves the box.
+ * Paths for the burn-up: the committed scope reached by the ideal line, the
+ * scope per day when it moved, the actual line and area up to the last drawn
+ * day, and the previous sprint by day number. The y range holds whichever is highest, so nothing leaves the box.
  */
 export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
   const { left, right, top, bottom, width, height } = BURN_UP_BOX;
   const days = Math.max(sprint.points.length, 1);
   const drawn = sprint.points.flatMap((p) => (p.completed === null ? [] : [p.completed]));
-  // The previous sprint as a share of its own scope, drawn against this one's,
-  // so two sprints of different sizes compare like for like (BR-19, A-4).
-  const before = sprint.previous;
-  const previous = before && before.scope > 0
-    ? before.completed.slice(0, days).map((v) => (v / before.scope) * sprint.scope)
-    : [];
-  // The ideal reaches scope on the planned end and stays there on overdue days.
+  const scopes = sprint.points.flatMap((p) => (p.scope === null ? [] : [p.scope]));
+  // The previous sprint as a share of each day's own scope, drawn against this
+  // one's, so two sprints of different sizes compare like for like (BR-19, A-4).
+  const previous = (sprint.previous?.completed ?? [])
+    .slice(0, days)
+    .map((v, i) => shareOf(v, sprint.previous!.scopes[i] ?? sprint.previous!.scope) * sprint.scope);
+  // The ideal reaches the committed scope on the planned end, as the Reports
+  // burndown's starts there, and stays on overdue days.
   const plannedLast = Math.min(Math.max(sprint.plannedDays, 1), days) - 1;
-  const max = Math.max(sprint.scope, ...drawn, ...previous, 1);
+  const max = Math.max(sprint.committed, ...scopes, ...drawn, ...previous, 1);
   const x = (i: number) => (days === 1 ? (left + right) / 2 : left + (i * (right - left)) / (days - 1));
   const y = (v: number) => bottom - (v / max) * (bottom - top);
   const line = (values: number[]) =>
     values.map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
 
   const actual = drawn.length > 0 ? line(drawn) : null;
+  // A step: scope added during a day is in by that day's end, as on Reports.
+  const scope = scopes.some((v) => v !== sprint.committed)
+    ? scopes
+        .map((v, i) =>
+          i === 0
+            ? `M${x(0).toFixed(1)} ${y(v).toFixed(1)}`
+            : `L${x(i).toFixed(1)} ${y(scopes[i - 1]!).toFixed(1)} L${x(i).toFixed(1)} ${y(v).toFixed(1)}`,
+        )
+        .join(" ")
+    : null;
   const lastX = x(drawn.length - 1);
   const area = actual && drawn.length > 1 ? `${actual} L${lastX.toFixed(1)} ${bottom} L${x(0).toFixed(1)} ${bottom} Z` : null;
 
@@ -114,11 +129,12 @@ export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
   return {
     grid: [0, 1, 2, 3].map((k) => bottom - (k * (bottom - top)) / 3),
     ideal:
-      `M${x(0).toFixed(1)} ${bottom} L${x(plannedLast).toFixed(1)} ${y(sprint.scope).toFixed(1)}` +
-      (plannedLast < days - 1 ? ` L${x(days - 1).toFixed(1)} ${y(sprint.scope).toFixed(1)}` : ""),
+      `M${x(0).toFixed(1)} ${bottom} L${x(plannedLast).toFixed(1)} ${y(sprint.committed).toFixed(1)}` +
+      (plannedLast < days - 1 ? ` L${x(days - 1).toFixed(1)} ${y(sprint.committed).toFixed(1)}` : ""),
     actual,
     area,
     previous: previous.length > 1 ? line(previous) : null,
+    scope,
     dot: drawn.length > 0 ? { left: lastX / width, top: y(drawn.at(-1)!) / height } : null,
     labels,
   };
@@ -126,17 +142,20 @@ export function burnUpGeometry(sprint: HomeSprintDto): BurnUpGeometry {
 
 /**
  * "▲ 8% vs <previous sprint>" at the same day number (BR-19, audit A-4): the
- * share of scope completed by today against the share the previous sprint had
- * completed by its day N. Percentage points, because two sprints' scopes
- * differ and a raw difference of points mostly measures that.
+ * share of today's scope completed by today against the share of its day-N
+ * scope the previous sprint had completed by its day N. Percentage points,
+ * because two sprints' scopes differ and a raw difference of points mostly
+ * measures that.
  */
 export function versusPrevious(sprint: HomeSprintDto): { diff: number; name: string } | null {
   const before = sprint.previous;
-  if (!before || before.completed.length === 0 || before.scope <= 0 || sprint.scope <= 0) return null;
+  if (!before || before.completed.length === 0 || sprint.scope <= 0) return null;
   const drawn = sprint.points.filter((p) => p.completed !== null).length;
   if (drawn === 0) return null;
-  const at = before.completed[Math.min(drawn, before.completed.length) - 1]!;
-  const diff = Math.round((sprint.completed / sprint.scope) * 100 - (at / before.scope) * 100);
+  const k = Math.min(drawn, before.completed.length) - 1;
+  const beforeScope = before.scopes[k] ?? before.scope;
+  if (beforeScope <= 0) return null;
+  const diff = Math.round(shareOf(sprint.completed, sprint.scope) * 100 - shareOf(before.completed[k]!, beforeScope) * 100);
   return { diff, name: before.name };
 }
 

@@ -9,6 +9,12 @@
 //   * `buildBurndown` (v1) burns down the issues in the sprint *now*, for
 //     sprints that started before scope was recorded.
 // Status is replayed exactly in both — see `statusAt`.
+//
+// A day is the organization's calendar day (ADR-0095, TZ-3): each is sampled
+// at its last instant on the org's clock, so a completion at 02:00 in Kolkata
+// counts on its own day here, as it does on Home's Completed and Delivery.
+
+import { DEFAULT_ORG_TIME_ZONE, zonedDayEnd, zonedDayStart, zonedToday } from "@/shared/lib/org-day";
 
 export type BurndownUnit = "points" | "issues" | "hours";
 
@@ -29,7 +35,7 @@ export interface StatusTransition {
 }
 
 export interface BurndownPoint {
-  /** UTC date, YYYY-MM-DD. */
+  /** The organization's calendar date, YYYY-MM-DD. */
   day: string;
   /** Null after today: the line stops there while the ideal runs on (ADR-0066). */
   remaining: number | null;
@@ -72,6 +78,13 @@ export interface BurndownSeries {
   issueCount: number;
   /** Null when the line actually moves. */
   flatReason: BurndownFlatReason | null;
+  /**
+   * What was in the sprint at the last drawn point, each with its size in
+   * `unit` and whether it was Done then; empty before the sprint starts. A
+   * breakdown of "completed" (by type, by assignee: 02_home BR-19, BR-23)
+   * reads this, so it always adds up to the line it sits beside.
+   */
+  members: { id: string; size: number; done: boolean }[];
 }
 
 const DONE = "DONE";
@@ -81,9 +94,9 @@ function startOfUtcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-/** The last instant of that UTC day — the moment we sample each issue's state. */
-function endOfUtcDay(day: Date): Date {
-  return new Date(day.getTime() + MS_PER_DAY - 1);
+/** The last instant of `day` on the organization's clock — when each issue's state is sampled. */
+function endOfOrgDay(day: Date, timeZone: string): Date {
+  return new Date(zonedDayEnd(day, timeZone).getTime() - 1);
 }
 
 function isoDay(day: Date): string {
@@ -174,14 +187,16 @@ interface SprintWindow {
   lastDrawn: number;
 }
 
-function sprintWindow(sprint: SprintWindowInput, now: Date): SprintWindow {
+function sprintWindow(sprint: SprintWindowInput, now: Date, timeZone: string): SprintWindow {
   // The points span the sprint as planned, so the ideal reaches zero on the
   // last day even when today cuts the drawn line short (ADR-0066). A sprint
   // viewed on day 2 must not show an ideal that hits zero on day 2.
   const plannedDays = burndownDays(sprint.startDate, sprint.endDate, sprint.endDate);
   const endDay = startOfUtcDay(sprint.endDate).getTime();
   const today = startOfUtcDay(now).getTime();
-  const completedDay = sprint.completedAt ? startOfUtcDay(sprint.completedAt).getTime() : null;
+  // Start and end are calendar dates; the completion is an instant, so its day
+  // is the one it fell on in the org's zone.
+  const completedDay = sprint.completedAt ? zonedToday(timeZone, sprint.completedAt).getTime() : null;
   // Past the planned end the ideal keeps its length and sits at zero.
   const runsTo =
     completedDay !== null
@@ -232,37 +247,38 @@ export function buildBurndown(
   sprint: SprintWindowInput,
   unit: BurndownUnit,
   now: Date,
+  /** The organization's zone (ADR-0095): whose calendar days the points are. */
+  timeZone: string = DEFAULT_ORG_TIME_ZONE,
 ): BurndownSeries {
   const byIssue = groupTransitions(transitions);
   const scope = issues.reduce((sum, i) => sum + sizeOf(i, unit), 0);
   const unsized = issues.filter((i) => isUnsized(i, unit)).length;
   const untrackedDone = untrackedDoneOf(issues, byIssue);
-  const window = sprintWindow(sprint, now);
+  const window = sprintWindow(sprint, now, timeZone);
   const cap = sprint.completedAt?.getTime() ?? Number.POSITIVE_INFINITY;
 
-  const remainingAt = (at: Date) =>
-    issues.reduce((sum, issue) => {
-      const status = statusAt(issue.status, byIssue.get(issue.id) ?? [], at);
-      return status === DONE ? sum : sum + sizeOf(issue, unit);
-    }, 0);
+  const isDoneAt = (issue: BurndownIssue, at: Date) => statusAt(issue.status, byIssue.get(issue.id) ?? [], at) === DONE;
+  const remainingAt = (at: Date) => issues.reduce((sum, issue) => (isDoneAt(issue, at) ? sum : sum + sizeOf(issue, unit)), 0);
 
   const startDay = window.days[0];
   const startPoint: BurndownPoint[] = startDay
     ? [
         {
           day: isoDay(startDay),
-          remaining: startDay.getTime() > window.lastDrawn ? null : remainingAt(sprint.startDate),
+          remaining: startDay.getTime() > window.lastDrawn ? null : remainingAt(zonedDayStart(startDay, timeZone)),
           ideal: scope,
           start: true,
         },
       ]
     : [];
+  const sampleAt = (day: Date) => new Date(Math.min(endOfOrgDay(day, timeZone).getTime(), cap));
   const dayPoints: BurndownPoint[] = window.days.map((day, index) => {
     const ideal = idealAt(scope, index, window.plannedLength);
     if (day.getTime() > window.lastDrawn) return { day: isoDay(day), remaining: null, ideal };
-    const at = new Date(Math.min(endOfUtcDay(day).getTime(), cap));
-    return { day: isoDay(day), remaining: remainingAt(at), ideal };
+    return { day: isoDay(day), remaining: remainingAt(sampleAt(day)), ideal };
   });
+  const lastDay = window.days.filter((d) => d.getTime() <= window.lastDrawn).at(-1);
+  const lastAt = lastDay ? sampleAt(lastDay) : null;
 
   return {
     unit,
@@ -272,6 +288,7 @@ export function buildBurndown(
     untrackedDone,
     issueCount: issues.length,
     flatReason: flatReason(dayPoints, scope, issues.length),
+    members: lastAt ? issues.map((i) => ({ id: i.id, size: sizeOf(i, unit), done: isDoneAt(i, lastAt) })) : [],
   };
 }
 
@@ -330,6 +347,8 @@ export function buildScopeBurndown(
   sprint: SprintWindowInput,
   unit: BurndownUnit,
   now: Date,
+  /** The organization's zone (ADR-0095): whose calendar days the points are. */
+  timeZone: string = DEFAULT_ORG_TIME_ZONE,
 ): ScopeBurndownSeries {
   const byIssue = groupTransitions(transitions);
   const rows = new Map(record.rows.map((r) => [r.issueId, r]));
@@ -381,7 +400,7 @@ export function buildScopeBurndown(
     return statusAt(issue?.status ?? "", byIssue.get(id) ?? [], at);
   };
 
-  const window = sprintWindow(sprint, now);
+  const window = sprintWindow(sprint, now, timeZone);
   const completedAt = sprint.completedAt ?? null;
   // At completion the outcome rows are the truth: the moves that carried work
   // out are written just after, and must not read as removals.
@@ -391,7 +410,7 @@ export function buildScopeBurndown(
   const everIn = new Set<string>(committedIds);
 
   const startDay = window.days[0];
-  const startAt = new Date(Math.min(sprint.startDate.getTime(), taken));
+  const startAt = startDay ? new Date(Math.min(zonedDayStart(startDay, timeZone).getTime(), taken)) : new Date(taken);
   const startPoint: BurndownPoint[] = startDay
     ? [
         {
@@ -410,6 +429,7 @@ export function buildScopeBurndown(
     : [];
 
   let previous = new Set<string>(committedIds);
+  let lastMembers: ScopeBurndownSeries["members"] = [];
   let added = 0;
   let removed = 0;
   const dayPoints: BurndownPoint[] = window.days.map((day, index) => {
@@ -417,7 +437,7 @@ export function buildScopeBurndown(
     if (day.getTime() > window.lastDrawn) {
       return { day: isoDay(day), remaining: null, ideal, scope: null, added: 0, removed: 0 };
     }
-    const end = endOfUtcDay(day).getTime();
+    const end = endOfOrgDay(day, timeZone).getTime();
     const final = closed && completedAt !== null && end >= completedAt.getTime();
     const at = final && completedAt ? completedAt : new Date(end);
     const members = new Set<string>();
@@ -448,6 +468,7 @@ export function buildScopeBurndown(
       scopeNow += size(id);
       if (!done.has(id)) remaining += size(id);
     }
+    lastMembers = [...members].map((id) => ({ id, size: size(id), done: done.has(id) }));
     return { day: isoDay(day), remaining, ideal, scope: scopeNow, added: dayAdded, removed: dayRemoved };
   });
 
@@ -479,20 +500,8 @@ export function buildScopeBurndown(
     untrackedDone: untrackedDoneOf(counted, byIssue),
     issueCount: counted.length,
     flatReason: flatReason(dayPoints, Math.max(committed, ...dayPoints.map((p) => p.scope ?? 0)), counted.length),
+    members: lastMembers,
   };
-}
-
-/**
- * The issues Done at the end of `day` (YYYY-MM-DD), by the same replay as the
- * series — so a breakdown of "completed" (by type, by assignee: 02_home BR-19,
- * BR-23) always adds up to the burn-up it sits beside.
- */
-export function doneAt(issues: BurndownIssue[], transitions: StatusTransition[], day: string): Set<string> {
-  const byIssue = groupTransitions(transitions);
-  const at = endOfUtcDay(new Date(`${day}T00:00:00.000Z`));
-  return new Set(
-    issues.filter((i) => statusAt(i.status, byIssue.get(i.id) ?? [], at) === DONE).map((i) => i.id),
-  );
 }
 
 /** The days already drawn: today and before. Empty until the sprint starts. */

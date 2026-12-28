@@ -1,12 +1,17 @@
 import { ProjectService } from "@/features/projects/services/project.service";
 import { NotFoundError } from "@/shared/lib/errors";
-import { orgClock, orgToday } from "@/shared/lib/org-day.server";
+import { orgClock } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import type { ReportMetaDto, ReportResultDto, SprintReplay } from "@/features/reports/types/report.types";
-import { REPORTS, REPORTS_BY_ID, reportMeta } from "@/features/reports/services/report.registry";
+import type { IssueTypeDto } from "@/features/issues/types/issue.types";
+import {
+  REPORTS,
+  REPORTS_BY_ID,
+  buildSprintSeries,
+  loadSprintHistory,
+  reportMeta,
+} from "@/features/reports/services/report.registry";
 import { ReportRepository } from "@/features/reports/repositories/report.repository";
-import { buildBurndown, doneAt, drawnPoints } from "@/features/reports/lib/burndown";
-import { statusCategoryOf } from "@/features/workflow/lib/status-history";
 
 // Reports are read-only (ADR-0020). RBAC follows project visibility: any org
 // member may view (VIEWER included); tenant scope (F-1) still applies.
@@ -37,30 +42,37 @@ export const ReportService = {
 
   /**
    * A sprint replayed exactly as the burndown replays it (12_Metrics §6), for
-   * Home's burn-up and its breakdowns (02_home BR-19, BR-23). Null for a
+   * Home's burn-up and its breakdowns (02_home BR-19, BR-23): the same load and
+   * the same engine (RP-10), so a sprint with scope tracking (ADR-0091) shows
+   * the same scope and completed on each day here as on Reports. Null for a
    * sprint outside the caller's org or without both dates.
    */
   async sprintReplay(actor: Actor, sprintId: string, now?: Date): Promise<SprintReplay | null> {
     const sprint = await ReportRepository.sprintForReplay(sprintId);
     if (!sprint || sprint.project.organizationId !== actor.organizationId) return null;
     if (!sprint.startDate || !sprint.endDate) return null;
-    const cohort = await ReportRepository.sprintCohort(sprint.id);
-    const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
-    const transitions = history.map((h) => ({
-      issueId: h.entityId,
-      from: statusCategoryOf(h.beforeData),
-      to: statusCategoryOf(h.afterData),
-      at: h.createdAt,
-    }));
-    // Reports' own fallback: points, unless nothing carries any (NO_SIZE).
-    const unit = cohort.some((i) => i.storyPoints !== null) || cohort.length === 0 ? "points" : "issues";
-    const dates = { startDate: sprint.startDate, endDate: sprint.endDate, active: sprint.status === "ACTIVE" };
-    // Cut at the organization's today (ADR-0095); days are still sampled at
-    // their UTC end — TZ-3.
-    const series = buildBurndown(cohort, transitions, dates, unit, now ?? (await orgToday(actor.organizationId)));
-    const drawn = drawnPoints(series.points);
-    const lastDay = drawn.at(-1)?.day;
-    const done = lastDay ? doneAt(cohort, transitions, lastDay) : new Set<string>();
+    const [history, clock] = await Promise.all([
+      loadSprintHistory(sprint.projectId, sprint.id),
+      orgClock(actor.organizationId),
+    ]);
+    // Reports' own fallback: points, unless nothing carries any (NO_SIZE). A
+    // tracked sprint's committed sizes are the frozen ones.
+    const sized = [...history.issues, ...(history.kind === "v2" ? history.record.rows : [])];
+    const unit = sized.some((i) => i.storyPoints !== null) || sized.length === 0 ? "points" : "issues";
+    const { series } = buildSprintSeries(
+      history,
+      { ...sprint, startDate: sprint.startDate, endDate: sprint.endDate },
+      unit,
+      { today: now ?? clock.today, timeZone: clock.timeZone },
+    );
+    // Home's burn-up is one point per day; the burndown's start point is not a day.
+    const points = series.points.filter((p) => !p.start).map((p) => {
+      const scope = p.remaining === null ? null : (p.scope ?? series.scope);
+      return { day: p.day, scope, completed: scope === null || p.remaining === null ? null : scope - p.remaining };
+    });
+    const issueById = new Map<string, { type: IssueTypeDto; assigneeId: string | null }>(
+      history.issues.map((i) => [i.id, i]),
+    );
     return {
       sprint: {
         id: sprint.id,
@@ -70,21 +82,15 @@ export const ReportService = {
         endDate: sprint.endDate.toISOString().slice(0, 10),
       },
       unit,
-      scope: series.scope,
-      // Home's burn-up is one point per day; the burndown's start point is not a day.
-      points: series.points.filter((p) => !p.start).map((p) => ({
-        day: p.day,
-        completed: p.remaining === null ? null : series.scope - p.remaining,
-      })),
+      committed: series.scope,
+      scope: points.filter((p) => p.scope !== null).at(-1)?.scope ?? series.scope,
+      points,
       unsized: series.unsized,
       untrackedDone: series.untrackedDone,
-      issues: cohort.map((i) => ({
-        id: i.id,
-        type: i.type,
-        assigneeId: i.assigneeId,
-        size: unit === "points" ? (i.storyPoints ?? 0) : 1,
-        done: done.has(i.id),
-      })),
+      issues: series.members.flatMap((m) => {
+        const issue = issueById.get(m.id);
+        return issue ? [{ id: m.id, type: issue.type, assigneeId: issue.assigneeId, size: m.size, done: m.done }] : [];
+      }),
     };
   },
 

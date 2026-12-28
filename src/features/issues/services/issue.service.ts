@@ -924,6 +924,11 @@ export const IssueService = {
     // write. Leaving it behind would put a subtask in a different sprint from
     // its parent, which is exactly the split BR-4 exists to prevent.
     let sprintIdWrite: string | null | undefined = undefined;
+    // Subtasks are not sprint scope (ADR-0091 §1), so a conversion moves the
+    // issue into or out of its sprint's scope even when `sprintId` stays put.
+    // Recorded as the membership event every other move writes, in scope
+    // terms, so burndown v2 places it on the day it happened (RP-12).
+    let scopeChange: { from: string | null; to: string | null } | null = null;
 
     if (input.parentId !== undefined) {
       if (input.parentId === null) {
@@ -932,6 +937,8 @@ export const IssueService = {
         parentIdWrite = null;
         convertedType =
           input.type && input.type !== "SUBTASK" ? input.type : "TASK";
+        // It stays in its parent's sprint, now as scope.
+        if (existing.type === "SUBTASK" && existing.sprintId) scopeChange = { from: null, to: existing.sprintId };
       } else {
         // Issue → subtask.
         if (existing.type === "EPIC") {
@@ -951,6 +958,9 @@ export const IssueService = {
         parentIdWrite = input.parentId;
         convertedType = "SUBTASK";
         if (parent.sprintId !== existing.sprintId) sprintIdWrite = parent.sprintId;
+        // It leaves its sprint's scope; the parent's sprint it joins counts
+        // only the parent. A subtask moving to another parent was never scope.
+        if (existing.type !== "SUBTASK" && existing.sprintId) scopeChange = { from: existing.sprintId, to: null };
       }
     } else if (input.type && input.type !== "SUBTASK" && existing.type === "SUBTASK") {
       // Changing a subtask's type without naming a parent detaches it — the
@@ -958,6 +968,7 @@ export const IssueService = {
       // which the CHECK constraint would reject as a 500 rather than a clear
       // error.
       parentIdWrite = null;
+      if (existing.sprintId) scopeChange = { from: null, to: existing.sprintId };
     } else if (input.type === "SUBTASK" && existing.type !== "SUBTASK") {
       throw new ValidationError(
         "Choose a parent to convert this into a subtask.",
@@ -1038,6 +1049,17 @@ export const IssueService = {
       );
     }
     await RecentItemService.record(actor, "ISSUE", issueId, "EDITED");
+    if (scopeChange) {
+      await AuditLogService.record({
+        organizationId: context.organizationId,
+        actorId: actor.userId,
+        action: "ISSUE_SPRINT_CHANGED",
+        entityType: "Issue",
+        entityId: issueId,
+        beforeData: { sprintId: scopeChange.from },
+        afterData: { sprintId: scopeChange.to },
+      });
+    }
     // Who reassigned what, when (ADR-0057; HOME-5). Home's activity feed reads
     // this, and nothing else records it — the automation trigger below fires
     // and is gone. Compared against `existing` for the same reason as triggers.

@@ -5,7 +5,9 @@ import {
   drawnPoints,
   type BurndownSeries,
   type BurndownUnit,
+  type MembershipChange,
   type ScopeBurndownSeries,
+  type StatusTransition,
 } from "@/features/reports/lib/burndown";
 import { SprintScopeRepository } from "@/features/reports/repositories/sprint-scope.repository";
 import { velocitySprint } from "@/features/reports/lib/velocity";
@@ -145,7 +147,7 @@ function isoDate(date: Date | null | undefined): string | null {
   return date ? date.toISOString().slice(0, 10) : null;
 }
 
-interface BurndownSprintRow {
+export interface BurndownSprintRow {
   id: string;
   name: string;
   status: string;
@@ -163,50 +165,71 @@ const historyOf = (rows: Awaited<ReturnType<typeof ReportRepository.statusHistor
   }));
 
 // v2 when the sprint's committed scope was recorded (ADR-0091), else v1 over
-// its current contents with the note that says so.
-async function sprintSeries(
-  projectId: string,
-  sprint: BurndownSprintRow & { startDate: Date; endDate: Date },
-  unit: BurndownUnit,
-  /** The organization's today (ADR-0095): where the drawn line stops. */
-  today: Date,
-): Promise<{
-  series: BurndownSeries | ScopeBurndownSeries;
-  tracked: ScopeBurndownSeries | null;
-  scopeTracking: NonNullable<BurndownData["scopeTracking"]>;
-  scopeRecordedOn: string | null;
-}> {
-  const window = {
-    startDate: sprint.startDate,
-    endDate: sprint.endDate,
-    active: sprint.status === "ACTIVE",
-    completedAt: sprint.completedAt ?? null,
-  };
-  const record = await SprintScopeRepository.scopeRecord(sprint.id);
+// its current contents with the note that says so. Loaded and built apart so
+// Home's burn-up (02_home BR-19) can choose its unit from what was loaded and
+// then replay exactly what the burndown replays (RP-10).
+export type SprintHistory =
+  | { kind: "v1"; issues: Awaited<ReturnType<typeof ReportRepository.sprintCohort>>; transitions: StatusTransition[] }
+  | {
+      kind: "v2";
+      record: NonNullable<Awaited<ReturnType<typeof SprintScopeRepository.scopeRecord>>>;
+      issues: Awaited<ReturnType<typeof SprintScopeRepository.scopeIssues>>;
+      transitions: StatusTransition[];
+      changes: MembershipChange[];
+    };
+
+export async function loadSprintHistory(projectId: string, sprintId: string): Promise<SprintHistory> {
+  const record = await SprintScopeRepository.scopeRecord(sprintId);
   if (!record) {
-    const cohort = await ReportRepository.sprintCohort(sprint.id);
-    const history = await ReportRepository.statusHistory(cohort.map((i) => i.id));
-    const series = buildBurndown(cohort, historyOf(history), window, unit, today);
-    return { series, tracked: null, scopeTracking: "NONE", scopeRecordedOn: null };
+    const issues = await ReportRepository.sprintCohort(sprintId);
+    const history = await ReportRepository.statusHistory(issues.map((i) => i.id));
+    return { kind: "v1", issues, transitions: historyOf(history) };
   }
   const [changes, current] = await Promise.all([
-    SprintScopeRepository.membershipChanges(projectId, sprint.id, record.takenAt),
-    SprintScopeRepository.currentMemberIds(sprint.id),
+    SprintScopeRepository.membershipChanges(projectId, sprintId, record.takenAt),
+    SprintScopeRepository.currentMemberIds(sprintId),
   ]);
   const ids = [...new Set([...record.rows.map((r) => r.issueId), ...current, ...changes.map((c) => c.issueId)])];
   const [issues, history] = await Promise.all([
     SprintScopeRepository.scopeIssues(ids),
     ReportRepository.statusHistory(ids),
   ]);
+  return { kind: "v2", record, issues, transitions: historyOf(history), changes };
+}
+
+export function buildSprintSeries(
+  history: SprintHistory,
+  sprint: BurndownSprintRow & { startDate: Date; endDate: Date },
+  unit: BurndownUnit,
+  /** The organization's clock (ADR-0095): where the drawn line stops, and whose days it samples (TZ-3). */
+  clock: { today: Date; timeZone: string },
+): {
+  series: BurndownSeries | ScopeBurndownSeries;
+  tracked: ScopeBurndownSeries | null;
+  scopeTracking: NonNullable<BurndownData["scopeTracking"]>;
+  scopeRecordedOn: string | null;
+} {
+  const window = {
+    startDate: sprint.startDate,
+    endDate: sprint.endDate,
+    active: sprint.status === "ACTIVE",
+    completedAt: sprint.completedAt ?? null,
+  };
+  if (history.kind === "v1") {
+    const series = buildBurndown(history.issues, history.transitions, window, unit, clock.today, clock.timeZone);
+    return { series, tracked: null, scopeTracking: "NONE", scopeRecordedOn: null };
+  }
+  const { record } = history;
   const series = buildScopeBurndown(
     sprint.id,
     record,
-    issues,
-    historyOf(history),
-    changes,
+    history.issues,
+    history.transitions,
+    history.changes,
     { ...window, completedAt: record.completedAt ?? window.completedAt },
     unit,
-    today,
+    clock.today,
+    clock.timeZone,
   );
   return {
     series,
@@ -291,13 +314,11 @@ const burndown: ReportDefinition = {
       return empty("This sprint has no start and end date, so there is nothing to plot.", "NO_DATES", sprint);
     }
 
-    const { series, tracked, scopeTracking, scopeRecordedOn } = await sprintSeries(
-      projectId,
+    const { series, tracked, scopeTracking, scopeRecordedOn } = buildSprintSeries(
+      await loadSprintHistory(projectId, sprint.id),
       { ...sprint, startDate: sprint.startDate, endDate: sprint.endDate },
       unit,
-      // Cut at the organization's today (ADR-0095). Each day is still sampled
-      // at its UTC end — TZ-3.
-      clock.today,
+      clock,
     );
 
     if (drawnPoints(series.points).length === 0) {

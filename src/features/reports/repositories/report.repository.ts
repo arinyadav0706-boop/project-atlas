@@ -176,6 +176,7 @@ export const ReportRepository = {
         status: true,
         startDate: true,
         endDate: true,
+        completedAt: true,
         project: { select: { organizationId: true } },
       },
     });

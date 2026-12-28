@@ -167,3 +167,15 @@ before — an instant on the previous day. It now checks the date of its
 answer and, when it falls before the day asked for, returns the first
 instant that is on that day: the transition itself (found to the second).
 Every zone whose midnight exists is unchanged.
+
+## Amendment — 2026-12-28: the burndown's days are the org's days (TZ-3)
+
+`burndown.ts` sampled each day at 23:59:59.999Z, so in Kolkata a completion
+between 00:00 and 05:30 counted for the day before on the burndown and Home's
+burn-up, but for its own day on Home's Completed and Delivery. Both engines
+now take the org's zone (`compute(…, clock)` passes `clock.timeZone`; Home's
+replay reads `orgClock`) and sample each day at `zonedDayEnd(day) − 1 ms`, the
+start point at `zonedDayStart(startDate)`, and a completed sprint's last day
+is the org date `completedAt` falls on. Sprint start and end dates are
+calendar dates and do not shift. Tested in Asia/Kolkata, UTC and
+America/New_York across 8 March 2026.

@@ -5,6 +5,7 @@ import { prisma } from "@/shared/lib/db";
 import { IssueService } from "@/features/issues/services/issue.service";
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { ReportService } from "@/features/reports/services/report.service";
+import { HomeService } from "@/features/home/services/home.service";
 import { SprintScopeRepository } from "@/features/reports/repositories/sprint-scope.repository";
 import type { BurndownData, VelocityData } from "@/features/reports/types/report.types";
 import type { Actor } from "@/shared/types/actor";
@@ -159,6 +160,113 @@ describe("sprint scope (ADR-0091)", () => {
     await prisma.issue.update({ where: { id: a }, data: { status: "TODO", statusId: await statusFor(project.id, "TODO") } });
     const later = (await ReportService.runReport(actor, project.id, "velocity")).data as VelocityData;
     expect(later.sprints[0]!.points).toBe(3);
+  });
+
+  it("Home's burn-up replays the same days as the Reports burndown after a mid-sprint move (RP-10)", async () => {
+    const { org, actor, project } = await seed("hb");
+    const a = await task(actor, project.id, "A", 3);
+    const b = await task(actor, project.id, "B", 5);
+    const x = await task(actor, project.id, "X", 8);
+    const s = await SprintService.create(actor, project.id, { name: "S1" });
+    await SprintService.update(actor, s.id, dates());
+    for (const id of [a, b]) await move(actor, id, s.id);
+    await SprintService.start(actor, s.id);
+    // Recorded at the start two days ago, so yesterday can carry a move; the
+    // moves that filled it go before that.
+    await prisma.sprint.update({ where: { id: s.id }, data: { scopeSnapshotAt: new Date(Date.now() - 2 * DAY) } });
+    await prisma.auditLog.updateMany({ where: { action: "ISSUE_SPRINT_CHANGED" }, data: { createdAt: new Date(Date.now() - 3 * DAY) } });
+    const yesterday = new Date(Date.now() - DAY);
+    const started = new Date();
+    await move(actor, x, s.id);
+    await move(actor, b, null);
+    await finish(org.id, actor, project.id, a);
+    await prisma.auditLog.updateMany({
+      where: {
+        entityId: { in: [x, b, a] },
+        action: { in: ["ISSUE_SPRINT_CHANGED", "ISSUE_STATUS_CHANGED"] },
+        createdAt: { gte: started },
+      },
+      data: { createdAt: yesterday },
+    });
+
+    const report = (await ReportService.runReport(actor, project.id, "burndown")).data as BurndownData;
+    const replay = (await ReportService.sprintReplay(actor, s.id))!;
+    const reportDays = report.series!.points.filter((p) => !p.start);
+    expect(replay.points.map((p) => [p.day, p.scope, p.completed])).toEqual(
+      reportDays.map((p) => [p.day, p.scope ?? null, p.remaining === null ? null : p.scope! - p.remaining]),
+    );
+    // 8 committed; then X in, B out and A done: 3 of 11.
+    expect(replay.points.filter((p) => p.completed !== null).map((p) => [p.scope, p.completed])).toEqual([
+      [8, 0],
+      [11, 3],
+      [11, 3],
+    ]);
+    expect(replay).toMatchObject({ committed: 8, scope: 11 });
+    // The breakdowns are the last day's members, so they add up to the line.
+    expect(replay.issues.map((i) => [i.id, i.size, i.done]).sort()).toEqual([[a, 3, true], [x, 8, false]].sort());
+
+    const home = (await HomeService.burnUp(actor, { id: s.id, name: "S1", projectId: project.id, startDate: new Date(), endDate: new Date() }))!;
+    expect(home).toMatchObject({ committed: 8, scope: 11, completed: 3 });
+    expect(home.completedByType).toEqual([{ type: "TASK", value: 3 }]);
+  });
+
+  it("Home's burn-up keeps v1 for a sprint without a scope record, as the burndown does (RP-10)", async () => {
+    const { actor, project } = await seed("hv");
+    const s = await prisma.sprint.create({
+      data: { projectId: project.id, name: "Old", status: "ACTIVE", startDate: new Date(Date.now() - 2 * DAY), endDate: new Date(Date.now() + 2 * DAY) },
+    });
+    const a = await task(actor, project.id, "A", 3);
+    await prisma.issue.update({ where: { id: a }, data: { sprintId: s.id } });
+
+    const report = (await ReportService.runReport(actor, project.id, "burndown")).data as BurndownData;
+    const replay = (await ReportService.sprintReplay(actor, s.id))!;
+    expect(report.scopeTracking).toBe("NONE");
+    expect(replay).toMatchObject({ committed: 3, scope: 3 });
+    expect(replay.points.map((p) => [p.day, p.completed])).toEqual(
+      report.series!.points.filter((p) => !p.start).map((p) => [p.day, p.remaining === null ? null : 3 - p.remaining]),
+    );
+    expect(replay.points.filter((p) => p.scope !== null).every((p) => p.scope === 3)).toBe(true);
+  });
+
+  it("converting a subtask to an issue and back writes the membership event, so the burndown counts it that day (RP-12)", async () => {
+    const { actor, project } = await seed("cv");
+    const a = await task(actor, project.id, "A", 3);
+    const s = await SprintService.create(actor, project.id, { name: "S1" });
+    await SprintService.update(actor, s.id, dates());
+    await move(actor, a, s.id);
+    // A subtask is wherever its parent is (26_subtasks BR-4).
+    const sub = await IssueService.createSubtask(actor, a, { title: "sub", priority: "MEDIUM" });
+    expect((await prisma.issue.findUniqueOrThrow({ where: { id: sub.id } })).sprintId).toBe(s.id);
+    await SprintService.start(actor, s.id);
+    const events = () =>
+      prisma.auditLog.findMany({
+        where: { entityId: sub.id, action: "ISSUE_SPRINT_CHANGED" },
+        orderBy: { createdAt: "asc" },
+        select: { beforeData: true, afterData: true },
+      });
+    const version = async () => (await prisma.issue.findUniqueOrThrow({ where: { id: sub.id } })).version;
+
+    // Subtask → issue: it stays in the parent's sprint, now as scope.
+    await IssueService.update(actor, sub.id, { parentId: null, expectedVersion: await version() });
+    expect(await events()).toEqual([{ beforeData: { sprintId: null }, afterData: { sprintId: s.id } }]);
+    const inPoints = (await ReportService.runReport(actor, project.id, "burndown")).data as BurndownData;
+    // Unsized, so counted in issues: it joined today rather than at the snapshot.
+    const inIssues = (await ReportService.runReport(actor, project.id, "burndown", { unit: "issues" })).data as BurndownData;
+    expect(inIssues.series).toMatchObject({ committed: 1, added: 1, removed: 0 });
+    expect(inIssues.series!.points.filter((p) => p.remaining !== null).at(-1)).toMatchObject({ scope: 2, added: 1 });
+    expect(inPoints.series!.committed).toBe(3);
+
+    // Issue → subtask (of A, in the same sprint): it leaves the sprint's scope.
+    await IssueService.update(actor, sub.id, { parentId: a, expectedVersion: await version() });
+    expect((await events()).at(-1)).toEqual({ beforeData: { sprintId: s.id }, afterData: { sprintId: null } });
+    const removed = (await ReportService.runReport(actor, project.id, "burndown", { unit: "issues" })).data as BurndownData;
+    expect(removed.series!.points.filter((p) => p.remaining !== null).at(-1)).toMatchObject({ scope: 1 });
+
+    // Moving a subtask to another parent is not a scope change.
+    const b = await task(actor, project.id, "B", 2);
+    await move(actor, b, s.id);
+    await IssueService.update(actor, sub.id, { parentId: b, expectedVersion: await version() });
+    expect(await events()).toHaveLength(2);
   });
 
   it("reads the sprint's moves in id chunks, merged in time order, the same as one read", async () => {
