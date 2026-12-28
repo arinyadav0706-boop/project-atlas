@@ -36,13 +36,16 @@ export const PeopleService = {
         throw new NotFoundError("Project not found.");
       }
     }
-    if (query.cursor && !(await PeopleRepository.cursorInOrg(query.cursor, actor.organizationId))) {
+    const after = query.cursor
+      ? await PeopleRepository.cursorRow(query.cursor, actor.organizationId)
+      : undefined;
+    if (after === null) {
       throw new ValidationError("That page link has expired. Search again.");
     }
     const rows = await PeopleRepository.search({
       organizationId: actor.organizationId,
       q: query.q || undefined,
-      cursor: query.cursor,
+      after,
       take: query.limit + 1,
       projectId: query.projectId,
     });

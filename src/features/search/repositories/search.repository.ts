@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import { prisma } from "@/shared/lib/db";
 import type {
   SearchIssueRow,
@@ -110,8 +111,8 @@ function peopleWhere(organizationId: string, rawQuery: string, scope: PeopleScop
     isActive: true,
     deletedAt: null,
     OR: [
-      { name: { contains: q, mode: "insensitive" } },
-      { email: { contains: q, mode: "insensitive" } },
+      { name: insensitiveContains(q) },
+      { email: insensitiveContains(q) },
     ],
     ...(scope === "ALL"
       ? {}

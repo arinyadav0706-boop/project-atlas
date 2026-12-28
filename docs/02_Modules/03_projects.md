@@ -40,6 +40,10 @@ membership. Every other module operates inside a project's scope.
   (by their email), so every BR-6 check still runs on the server. A search that
   is a full email matching no one shows the account guidance, and an org admin
   is pointed to Admin → Users to invite them.
+  (2026-12-28) While "Adding…" runs the picker is disabled and the dialog
+  can't be closed, so a pick made mid-submit can't be lost. Two leads adding
+  the same person at the same moment: one wins, the other gets the usual `409`
+  "That user is already a member of this project." (was a 500).
 - BR-7: By default, all authenticated employees can view all `ACTIVE`
   projects (internal-tool default, Vision §8 A4); membership governs
   *edit* rights, not *visibility*, in V1.

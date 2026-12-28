@@ -11,6 +11,8 @@ import {
 /** Search waits this long after the last keystroke. */
 export const SEARCH_DEBOUNCE_MS = 200;
 
+export type PeopleStatus = "loading" | "ready" | "error";
+
 const ROLE_LABEL: Record<PersonProjectRole, string> = {
   LEAD: "Lead",
   MEMBER: "Member",
@@ -61,6 +63,34 @@ export function moveActive(
     if (enabled[i]) return i;
   }
   return current >= 0 && current < n && enabled[current] ? current : step === 1 ? last : first;
+}
+
+/**
+ * Whether the list on screen answers what is typed now. While a search waits
+ * out the debounce or is in flight it still shows the last answer, which a key
+ * press must not act on: Enter would pick, and "show more" would append, from
+ * a list for different words.
+ */
+export function listIsCurrent(status: PeopleStatus, settledQuery: string, query: string): boolean {
+  return status === "ready" && settledQuery === query.trim();
+}
+
+/**
+ * What Enter in the field does. "pick" takes the highlighted row; "block"
+ * swallows the key; "submit" lets it reach an enclosing form, which only an
+ * empty field with nothing highlighted may do. With text typed, a form must
+ * never submit from the field: there's no match, or the match isn't in yet,
+ * and Add a member would add the people already picked.
+ */
+export function enterAction(state: {
+  query: string;
+  settledQuery: string;
+  status: PeopleStatus;
+  active: number;
+}): "pick" | "block" | "submit" {
+  if (state.active >= 0 && listIsCurrent(state.status, state.settledQuery, state.query)) return "pick";
+  if (state.query !== "" || state.active >= 0) return "block";
+  return "submit";
 }
 
 /** What the live region says once a search settles. */

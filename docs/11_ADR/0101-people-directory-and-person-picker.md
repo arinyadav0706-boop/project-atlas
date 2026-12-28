@@ -141,3 +141,24 @@ matches “xyz”").
   thousands of rows, a trigram index later (UX-28).
 - Follow-up: UX-28 (search index), UX-29 (project-member menus to the picker),
   UX-30 (batch add), UX-31 (bundle measurement), UX-32 (invite from the picker).
+
+## Amendment 2026-12-28 — bug-hunt fixes
+
+- **§1 keyset:** the page after a cursor starts at `(name > cursor.name) OR
+  (name = cursor.name AND id > cursor.id)`, with the cursor's name read from
+  that person's row whether or not they are still active (still refused when
+  they're in another organization). Prisma's `cursor`/`skip` located the cursor
+  inside the filtered list, so deactivating the last person on a page made the
+  next page skip someone. The cursor stays a user id; no API change.
+- **§1 search:** `%`, `_` and `\` in `q` match themselves (SEC-7, via
+  `insensitiveContains`). A `q` containing a NUL byte is refused with `422`
+  (Postgres can't take one in text; it was a 500).
+- **§2 Enter:** picks the highlighted row only when the list answers exactly
+  what is typed (loaded, not waiting out the debounce). Otherwise Enter does
+  nothing, so a stale list can't pick the wrong person (Teams adds on pick).
+  With text in the field Enter never submits an enclosing form; an empty field
+  with nothing highlighted still may. "Show more people" (and ↓ past the end)
+  also waits until the list is current.
+- **§2 `disabled`:** the picker takes a `disabled` prop (no picks, no removals).
+  Add a member disables it, and refuses to close (×, Escape, overlay), while
+  "Adding…" runs, so nothing picked mid-submit is lost.

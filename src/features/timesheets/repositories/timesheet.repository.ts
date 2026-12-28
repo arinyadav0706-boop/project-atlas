@@ -1,4 +1,5 @@
 import { Prisma, type ApproverRelation } from "@prisma/client";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import { prisma } from "@/shared/lib/db";
 
 // Data access for module 37 (ADR-0059). Prisma lives only here (Feature
@@ -149,7 +150,7 @@ function teamPeopleWhere(input: TeamPeopleFilter): Prisma.UserWhereInput {
         deletedAt: null,
         id: { not: input.excludeUserId, ...(input.userIds ? { in: input.userIds } : {}) },
         ...(input.noTeam ? { teamMemberships: { none: {} } } : {}),
-        ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+        ...(input.q ? { name: insensitiveContains(input.q) } : {}),
       },
       statusWhere,
     ],
@@ -975,7 +976,7 @@ export const TimesheetRepository = {
         deletedAt: null,
         id: { not: input.excludeUserId, ...(input.userIds ? { in: input.userIds } : {}) },
         ...(input.noTeam ? { teamMemberships: { none: {} } } : {}),
-        ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+        ...(input.q ? { name: insensitiveContains(input.q) } : {}),
       },
     });
   },
@@ -1000,7 +1001,7 @@ export const TimesheetRepository = {
           deletedAt: null,
           id: { not: input.excludeUserId, ...(input.userIds ? { in: input.userIds } : {}) },
           ...(input.noTeam ? { teamMemberships: { none: {} } } : {}),
-          ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+          ...(input.q ? { name: insensitiveContains(input.q) } : {}),
         },
       },
       _count: { _all: true },

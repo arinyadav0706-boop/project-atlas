@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/db";
-import type { ProjectRole, ProjectStatus } from "@prisma/client";
+import { Prisma, type ProjectRole, type ProjectStatus } from "@prisma/client";
 import { WorkflowRepository } from "@/features/workflow/repositories/workflow.repository";
 import { ProjectRequestRepository } from "@/features/projects/repositories/project-request.repository";
 import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
@@ -161,10 +161,18 @@ export const ProjectRepository = {
     });
   },
 
-  addMember(projectId: string, userId: string, role: ProjectRole, actorId: string) {
-    return prisma.projectMember.create({
-      data: { projectId, userId, role, createdBy: actorId },
-    });
+  // Null when the (projectId, userId) row already exists: two leads adding the
+  // same person at once both pass the service's check, and the loser lands
+  // here rather than on a 500.
+  async addMember(projectId: string, userId: string, role: ProjectRole, actorId: string) {
+    try {
+      return await prisma.projectMember.create({
+        data: { projectId, userId, role, createdBy: actorId },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
+      throw error;
+    }
   },
 
   restoreMember(memberId: string, role: ProjectRole, actorId: string) {

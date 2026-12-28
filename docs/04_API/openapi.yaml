@@ -148,12 +148,18 @@ paths:
           in: query
           required: false
           schema: { type: string, maxLength: 100 }
-          description: Case-insensitive match on any part of the name or email; trimmed, empty = everyone
+          description: >
+            Case-insensitive match on any part of the name or email; trimmed,
+            empty = everyone. `%`, `_` and `\` match themselves (SEC-7). A NUL
+            character is refused with 422.
         - name: cursor
           in: query
           required: false
           schema: { type: string, maxLength: 64 }
-          description: The previous page's `nextCursor` (a user id)
+          description: >
+            The previous page's `nextCursor` (a user id). The next page starts
+            after that person's (name, id) even if they have been deactivated
+            since (ADR-0101 amendment 2026-12-28).
         - name: limit
           in: query
           required: false
@@ -383,7 +389,7 @@ paths:
         schema: { type: string }
     post:
       tags: [admin]
-      summary: Add a person; someone already in a team moves (BR-3)
+      summary: Add an active person of the org; someone already in a team moves (BR-3, BR-11)
       requestBody:
         content:
           application/json:
