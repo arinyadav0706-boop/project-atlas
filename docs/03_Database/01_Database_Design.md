@@ -788,7 +788,7 @@ Full visual: `02_ER_Diagram.md`.
 | `User` | unique `email` | login lookup |
 | `Project` | unique `(organizationId, key)` | key uniqueness + org-scoped listing |
 | `ProjectMember` | unique `(projectId, userId)`; index `userId` | membership checks, "my projects" queries |
-| `Issue` | unique `(projectId, key)`; unique `(projectId, status, rank)` (ADR-0010, `COLLATE "C"`); index `(projectId, sprintId, rank)` (backlog, ADR-0013); index `(sprintId)`; index `(assigneeId, status)`; index `(projectId, resolvedAt)` (ADR-0088) | board (per-status, rank order), backlog (unscheduled, rank order), "my issues", "completed between these days" (Home's Completed list) |
+| `Issue` | unique `(projectId, key)`; unique `(projectId, status, rank)` (ADR-0010, `COLLATE "C"`); index `(projectId, sprintId, rank)` (backlog, ADR-0013); index `(sprintId)`; index `(assigneeId, status)`; index `(projectId, resolvedAt)` (ADR-0088); index `(updatedAt DESC, id)` and GIN `gin_trgm_ops` on `title` (`pg_trgm`) (ADR-0102, migration `20261228100000_issue_list_sort_and_title_trigram`) | board (per-status, rank order), backlog (unscheduled, rank order), "my issues", "completed between these days" (Home's Completed list) |; the cross-project list's default order and substring title search (PERF-27)
 | `Comment` | index `issueId` | issue detail view |
 | `Notification` | index `(userId, isRead)` | notification bell query |
 | `AuditLog` | index `(organizationId, createdAt)`; index `(organizationId, actorId, createdAt)` (PERF-24, migration `20261227110000_audit_log_actor_index`) | audit review, newest-first; the trail filtered by actor (13_admin BR-2a) |

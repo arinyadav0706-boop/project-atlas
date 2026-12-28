@@ -1243,6 +1243,10 @@ model Issue {
   @@index([projectId, resolvedAt])
   @@index([statusId])
   @@index([recurrenceId])
+  // The cross-project list's default order, `updatedAt DESC, id` (ADR-0102).
+  @@index([updatedAt(sort: Desc), id])
+  // Substring title search, `ILIKE '%…%'`, which no B-tree can serve (ADR-0102).
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("issues")
 }
 
