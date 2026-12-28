@@ -34,7 +34,7 @@ import {
 } from "@/features/admin/components/admin-parts";
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
 import { lastLoginLabel } from "@/features/user-management/lib/last-login";
-import { InviteUserDialog } from "./invite-user-dialog";
+import { InviteUserButton } from "./invite-user-button";
 import type { GrantableCapability } from "@/features/admin/authz/capabilities";
 import type {
   ManagedUserDto,
@@ -288,7 +288,7 @@ export function UsersView({
             onChange={(v) => setParams({ status: v, page: undefined })}
           />
         </div>
-        <InviteUserDialog onInvited={() => router.refresh()} />
+        <InviteUserButton onInvited={() => router.refresh()} />
       </div>
 
       <div className={cn(LIST_CARD, "mt-4")}>

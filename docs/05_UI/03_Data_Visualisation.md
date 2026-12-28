@@ -104,6 +104,16 @@ canvas per table row would be slow and absurd.
     hit as a tall one). Canvas marks are not focusable, so the same
     destinations are also real links on the card: a legend row, or the card's
     ⋯ menu. A slice that stands for several values ("Other") has no link.
+    **Keyboard path on the chart itself (2026-12-28, DSH-3):** where a card has
+    no room for those links, pass `selectLabels` (one sentence per datum, in
+    data order) with `onSelect`. The chart becomes one tab stop with a focus
+    ring; ←/→ (and ↑/↓), Home and End move a cursor across the data, the
+    chart's own tooltip follows it as the visible cursor, a polite live region
+    reads the sentence, Enter or Space opens the datum, Escape or Tab away
+    clears it. Opt-in: without `selectLabels` a chart keeps no tab stop, so
+    pages whose links already sit beside the chart are unchanged. The
+    sentence states the number the opened list totals. Used by the dashboard
+    Throughput and Cycle time cards.
 
 ## 5. Chart specifications
 

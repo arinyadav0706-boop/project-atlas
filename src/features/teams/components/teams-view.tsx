@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { stableTinted } from "@/shared/lib/stable-colour";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
+import { preloadWhenIdle } from "@/shared/lib/preload";
 import { cn } from "@/shared/lib/utils";
 import { CountPill, RISE, stagger } from "@/shared/components/settings/settings-parts";
 import {
@@ -22,12 +24,19 @@ import {
   SearchPill,
 } from "@/features/admin/components/admin-parts";
 import { teamInitials, treeRows, type TreeRow } from "@/features/teams/lib/team-tree";
-import { TeamPanel, type PanelTarget } from "./team-panel";
-import { DeleteTeamDialog } from "./delete-team-dialog";
+import type { PanelTarget } from "./team-panel";
 import type { TeamListItemDto } from "@/features/teams/types/team.types";
 import { usePreloadPersonPicker } from "@/features/people/components/lazy-person-picker";
 
 const MUTED = "text-[#5F6672] dark:text-muted-foreground";
+
+// The team panel and the delete confirmation open only on a click, so they
+// load apart from the page (PERF-21, UX-31): when it is idle, and stay
+// mounted from their first opening so they close with their animation.
+const loadPanel = () => import("./team-panel");
+const loadDelete = () => import("./delete-team-dialog");
+const TeamPanel = lazy(() => loadPanel().then((m) => ({ default: m.TeamPanel })));
+const DeleteTeamDialog = lazy(() => loadDelete().then((m) => ({ default: m.DeleteTeamDialog })));
 
 // Stitch 24e: the teams as a tree, + New team and the 24f panel, 24g confirm.
 export function TeamsView({
@@ -48,6 +57,10 @@ export function TeamsView({
     initialTeamId && teams.some((t) => t.id === initialTeamId) ? { mode: "edit", teamId: initialTeamId } : null,
   );
   const [deleting, setDeleting] = useState<TeamListItemDto | null>(null);
+  const panelMounted = useOpenedOnce(panel !== null);
+  const deleteMounted = useOpenedOnce(deleting !== null);
+  useEffect(() => preloadWhenIdle(loadPanel), []);
+  useEffect(() => preloadWhenIdle(loadDelete), []);
 
   // A search shows the matches flat; otherwise the tree.
   const rows: TreeRow<TeamListItemDto>[] = useMemo(() => {
@@ -170,24 +183,32 @@ export function TeamsView({
         <span>A person belongs to at most one team. Adding them to another team moves them.</span>
       </p>
 
-      <TeamPanel
-        target={panel}
-        teams={teams}
-        onClose={() => setPanel(null)}
-        onTarget={setPanel}
-        onDelete={(team) => setDeleting(team)}
-        onChanged={() => router.refresh()}
-      />
-      <DeleteTeamDialog
-        team={deleting}
-        teams={teams}
-        onClose={() => setDeleting(null)}
-        onDeleted={() => {
-          setDeleting(null);
-          setPanel(null);
-          router.refresh();
-        }}
-      />
+      {panelMounted && (
+        <Suspense fallback={null}>
+          <TeamPanel
+            target={panel}
+            teams={teams}
+            onClose={() => setPanel(null)}
+            onTarget={setPanel}
+            onDelete={(team) => setDeleting(team)}
+            onChanged={() => router.refresh()}
+          />
+        </Suspense>
+      )}
+      {deleteMounted && (
+        <Suspense fallback={null}>
+          <DeleteTeamDialog
+            team={deleting}
+            teams={teams}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => {
+              setDeleting(null);
+              setPanel(null);
+              router.refresh();
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

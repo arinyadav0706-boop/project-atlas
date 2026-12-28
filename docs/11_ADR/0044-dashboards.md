@@ -111,3 +111,23 @@ org-default dashboard, by choice (§1).
 **Not decided here.** Report widgets, scheduled email digests, drill-through
 from a chart segment into a filtered list, and dashboards over anything other
 than issues.
+
+## Amendment 2026-12-28 — slices drill through; `scope=all` cards (DSH-3, FILT-21)
+
+- **Drill-through is decided.** A breakdown bar opens the Issues list under
+  the card's filter narrowed to its value (built 2026-12-26 for audit A-12,
+  now held by a test): the integration suite parses each slice's link as the
+  route does and checks the list's total equals the slice's count. Breakdowns
+  are HTML bars, so no chart-kit change was needed for them; the kit gained
+  an opt-in keyboard path (`selectLabels`) for the canvas trends on delivery
+  cards (ADR-0097 amendment).
+- **§2 has a second exception.** An issue card whose filter — inline, or its
+  saved view's — carries `scope=all` (ADR-0098) counts every active project in
+  the organization, the set its link opens, instead of the viewer's projects.
+  `projectIds` still narrows. Every other card keeps §2's per-viewer scope;
+  the org's project list is read once per dashboard load, only when a card
+  asks for it.
+- **Known gap (DSH-24).** The Issues list adds a manager's reach (22_saved_views
+  BR-2a) when its filter names someone they manage; cards don't, so a manager's
+  assignee slice or a card filtered to their report can count fewer issues
+  than the list it opens.

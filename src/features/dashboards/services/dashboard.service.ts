@@ -46,7 +46,9 @@ import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 // capability gates any of this — dashboards are everyone's (§1). The security
 // boundary is the project scope, resolved per VIEWER, exactly as in ADR-0040 —
 // except the delivery cards (BR-15, ADR-0097), which read every active project
-// for everyone, through DeliveryService, as the Delivery page does.
+// for everyone, through DeliveryService, as the Delivery page does, and a card
+// whose filter carries `scope=all` (ADR-0098), which reads every active project
+// as the list it opens does (FILT-21).
 
 type DashboardRow = NonNullable<Awaited<ReturnType<typeof DashboardRepository.findById>>>;
 type WidgetRow = DashboardRow["widgets"][number];
@@ -276,6 +278,13 @@ export const DashboardService = {
     const issueCards = dashboard.widgets.some((w) => !isDeliveryWidgetType(w.type));
     // Resolved ONCE. Everything below narrows within it and can never widen it.
     const visibleProjects = issueCards ? await this.visibleProjectIds(actor) : [];
+    // `scope=all` (ADR-0098) reads every active project, as the list it opens
+    // does (FILT-21); read at most once, and only when some card asks for it.
+    let everyActive: Promise<string[]> | null = null;
+    const readable = (filter: IssueFilter): Promise<string[]> =>
+      filter.scope === "all"
+        ? (everyActive ??= SavedViewRepository.allProjectIds(actor.organizationId).then((rows) => rows.map((p) => p.id)))
+        : Promise.resolve(visibleProjects);
     // Saved views the viewer may actually see — a widget pointing at someone
     // else's private view must not silently fall back to unfiltered (BR-5).
     const views = issueCards ? await SavedViewRepository.listViews(actor.organizationId, actor.userId) : [];
@@ -294,7 +303,7 @@ export const DashboardService = {
         results.push(toDeliveryWidgetData(widget.id, widget.type, options, await reports.get(key)!));
         continue;
       }
-      results.push(await this.widgetData(actor, widget, visibleProjects, viewById));
+      results.push(await this.widgetData(actor, widget, readable, viewById));
     }
     return results;
   },
@@ -302,7 +311,8 @@ export const DashboardService = {
   async widgetData(
     actor: Actor,
     widget: DashboardWidgetDto,
-    visibleProjects: string[],
+    /** The projects a filter reads before narrowing: the viewer's, or every active one for `scope=all`. */
+    readable: (filter: IssueFilter) => Promise<string[]>,
     viewById: Map<string, { filter: unknown; sort: IssueSortDto }>,
   ): Promise<WidgetDataDto> {
     let filter: IssueFilter = widget.filter;
@@ -324,10 +334,13 @@ export const DashboardService = {
       sort = view.sort;
     }
 
-    // The widget's own projectIds narrow the viewer's set; they never widen it.
+    // The scope the card's link opens with (ADR-0098, FILT-21), so the number
+    // and the list agree. The widget's own projectIds narrow that set; they
+    // never widen it.
+    const scoped = await readable(filter);
     const projectIds = filter.projectIds?.length
-      ? visibleProjects.filter((p) => new Set(filter.projectIds).has(p))
-      : visibleProjects;
+      ? scoped.filter((p) => new Set(filter.projectIds).has(p))
+      : scoped;
 
     if (projectIds.length === 0) {
       return widget.type === "BREAKDOWN"

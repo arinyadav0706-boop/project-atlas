@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -28,13 +28,11 @@ import { Switch } from "@/shared/components/ui/switch";
 import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
 import type { ProjectOption } from "@/features/saved-views/components/issue-filter-bar";
 import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
-import { DashboardDialog } from "@/features/dashboards/components/dashboard-dialog";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
+import { preloadWhenIdle } from "@/shared/lib/preload";
 import { DashboardRail } from "@/features/dashboards/components/dashboard-rail";
 import { SortableWidget } from "@/features/dashboards/components/sortable-widget";
-import {
-  WidgetDialog,
-  type WidgetDraft,
-} from "@/features/dashboards/components/widget-dialog";
+import type { WidgetDraft } from "@/features/dashboards/components/widget-dialog";
 import { MAX_WIDGETS } from "@/features/dashboards/types/dashboard.types";
 import { defaultDeliveryOptions, isDeliveryWidgetType } from "@/features/dashboards/lib/delivery-widget";
 import { deliveryOptionsPayload } from "@/features/dashboards/lib/delivery-widget";
@@ -52,6 +50,15 @@ import type {
 // changes when someone edits it, the data is the expensive part and is fetched
 // for EVERY widget in one call. A reorder therefore does not refetch anything —
 // widget ids survive a save, so the data already on screen stays correct.
+
+// The dashboard and card dialogs (Radix Select, the filter bar, the delivery
+// fields) open only on a click, so they load apart from the page (PERF-21):
+// when it is idle, and stay mounted from their first opening so they close
+// with their animation.
+const loadDashboardDialog = () => import("@/features/dashboards/components/dashboard-dialog");
+const loadWidgetDialog = () => import("@/features/dashboards/components/widget-dialog");
+const DashboardDialog = lazy(() => loadDashboardDialog().then((m) => ({ default: m.DashboardDialog })));
+const WidgetDialog = lazy(() => loadWidgetDialog().then((m) => ({ default: m.WidgetDialog })));
 
 function toPayload(w: DashboardWidgetDto | WidgetDraft) {
   if (isDeliveryWidgetType(w.type)) {
@@ -111,6 +118,11 @@ export function DashboardsWorkspace({
     open: boolean;
     widget: DashboardWidgetDto | null;
   }>({ open: false, widget: null });
+
+  const settingsMounted = useOpenedOnce(settingsOpen);
+  const widgetDialogMounted = useOpenedOnce(widgetDialog.open);
+  useEffect(() => preloadWhenIdle(loadDashboardDialog), []);
+  useEffect(() => preloadWhenIdle(loadWidgetDialog), []);
 
   // Guards a slow data response for one dashboard landing after a faster one
   // for the dashboard the reader has since switched to.
@@ -372,47 +384,55 @@ export function DashboardsWorkspace({
         </div>
       </div>
 
-      <DashboardDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        dashboard={creating ? null : dashboard}
-        onSaved={(saved, created) => {
-          setDashboard(saved);
-          setDashboards((prev) => {
-            const summary: DashboardSummaryDto = {
-              id: saved.id,
-              name: saved.name,
-              visibility: saved.visibility,
-              owner: saved.owner,
-              canEdit: saved.canEdit,
-              widgetCount: saved.widgets.length,
-            };
-            return created
-              ? [...prev, summary].sort((a, b) => a.name.localeCompare(b.name))
-              : prev.map((d) => (d.id === saved.id ? summary : d));
-          });
-          if (created) setEditing(true);
-          toast.success(created ? `Created "${saved.name}".` : "Dashboard updated.");
-        }}
-      />
+      {settingsMounted && (
+        <Suspense fallback={null}>
+          <DashboardDialog
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            dashboard={creating ? null : dashboard}
+            onSaved={(saved, created) => {
+              setDashboard(saved);
+              setDashboards((prev) => {
+                const summary: DashboardSummaryDto = {
+                  id: saved.id,
+                  name: saved.name,
+                  visibility: saved.visibility,
+                  owner: saved.owner,
+                  canEdit: saved.canEdit,
+                  widgetCount: saved.widgets.length,
+                };
+                return created
+                  ? [...prev, summary].sort((a, b) => a.name.localeCompare(b.name))
+                  : prev.map((d) => (d.id === saved.id ? summary : d));
+              });
+              if (created) setEditing(true);
+              toast.success(created ? `Created "${saved.name}".` : "Dashboard updated.");
+            }}
+          />
+        </Suspense>
+      )}
 
-      <WidgetDialog
-        open={widgetDialog.open}
-        onOpenChange={(open) => setWidgetDialog((prev) => ({ ...prev, open }))}
-        widget={widgetDialog.widget}
-        cardCount={widgetCount}
-        projects={projects}
-        currentUserId={currentUserId}
-        savedViews={savedViews}
-        filterableFields={filterableFields}
-        deliveryChoices={deliveryChoices}
-        onSave={saveWidget}
-        onDelete={
-          widgetDialog.widget
-            ? () => removeWidget(widgetDialog.widget!.id)
-            : undefined
-        }
-      />
+      {widgetDialogMounted && (
+        <Suspense fallback={null}>
+          <WidgetDialog
+            open={widgetDialog.open}
+            onOpenChange={(open) => setWidgetDialog((prev) => ({ ...prev, open }))}
+            widget={widgetDialog.widget}
+            cardCount={widgetCount}
+            projects={projects}
+            currentUserId={currentUserId}
+            savedViews={savedViews}
+            filterableFields={filterableFields}
+            deliveryChoices={deliveryChoices}
+            onSave={saveWidget}
+            onDelete={
+              widgetDialog.widget
+                ? () => removeWidget(widgetDialog.widget!.id)
+                : undefined
+            }
+          />
+        </Suspense>
+      )}
     </PageShell>
   );
 }

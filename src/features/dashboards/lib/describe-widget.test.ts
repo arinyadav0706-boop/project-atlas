@@ -31,6 +31,12 @@ describe("describeWidget", () => {
     ).toBe("due by Sun Nov 22 · not Done · 3 projects");
   });
 
+  it("says a card reading every active project does (FILT-21)", () => {
+    expect(describeWidget({ ...base, type: "STAT", projectsInScope: 40, filter: { scope: "all", openOnly: true } })).toBe(
+      "not Done · all 40 active projects",
+    );
+  });
+
   it("names a status over the coarse not-Done, and me over one person", () => {
     expect(filterPhrases({ status: "IN_REVIEW", openOnly: true, assigneeId: "me" }, "me")).toEqual([
       "assigned to me",

@@ -134,3 +134,14 @@ opened a page whose header and group totals ignored `status`/`openOnly`, so
 project Issues page now totals under the whole filter (04_issues BR-10); the
 cross-project links were already right. `e2e/delivery.spec.ts` follows a
 rollup number and checks the opened header.
+
+## Amendment 2026-12-28 — dashboard cards count with `scope=all` (FILT-21)
+
+A dashboard issue card whose filter carries `scope=all` — set inline through
+the API, or inherited from a view saved from a report — used to count only the
+viewer's projects while its links (`issueFilterToQuery` keeps `scope`) opened
+every active project. `DashboardService.data` now reads the same set as
+`readableProjectIds` for such a card, narrowed by `projectIds`, and its footer
+says "all N active projects". The card editor still offers no scope control:
+the term arrives with a saved view or the API. Delivery cards already counted
+and linked this way (ADR-0097).

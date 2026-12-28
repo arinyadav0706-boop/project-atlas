@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -8,6 +8,8 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
+import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
+import { preload, preloadWhenIdle } from "@/shared/lib/preload";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +18,6 @@ import {
 } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/lib/utils";
 import type { ProjectDto, ProjectMemberDto } from "@/features/projects/types/project.types";
-import { AddMemberDialog } from "@/features/projects/components/settings/add-member-dialog";
 import {
   usePreloadPersonPicker,
   warmPersonPicker,
@@ -48,6 +49,19 @@ const ROLE_PILL: Record<Role, string> = {
 
 const SEARCH_FROM = 5;
 
+// Add a member opens only on a click, so it loads apart from the page
+// (PERF-21, UX-31): when the page is idle, or when the pointer or focus
+// reaches its button, and stays mounted from its first opening.
+const loadAddMember = () => import("@/features/projects/components/settings/add-member-dialog");
+const AddMemberDialog = lazy(() => loadAddMember().then((m) => ({ default: m.AddMemberDialog })));
+
+function warmAddMember() {
+  warmPersonPicker();
+  preload(loadAddMember).catch(() => {
+    // Opening the dialog retries the import.
+  });
+}
+
 export function MembersSettings({
   project,
   members,
@@ -66,6 +80,8 @@ export function MembersSettings({
   const [removeTarget, setRemoveTarget] = useState<ProjectMemberDto | null>(null);
   const [removing, setRemoving] = useState(false);
   const [adding, setAdding] = useState(false);
+  const addingMounted = useOpenedOnce(adding);
+  useEffect(() => (canEdit ? preloadWhenIdle(loadAddMember) : undefined), [canEdit]);
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -126,8 +142,8 @@ export function MembersSettings({
               type="button"
               className={PRIMARY_BUTTON}
               onClick={() => setAdding(true)}
-              onPointerEnter={warmPersonPicker}
-              onFocus={warmPersonPicker}
+              onPointerEnter={warmAddMember}
+              onFocus={warmAddMember}
             >
               + Add member
             </button>
@@ -260,8 +276,10 @@ export function MembersSettings({
         className="mt-4 min-h-0 px-0 py-0 text-xs"
       />
 
-      {canEdit && (
-        <AddMemberDialog projectId={project.id} canInvite={canInvite} open={adding} onOpenChange={setAdding} />
+      {canEdit && addingMounted && (
+        <Suspense fallback={null}>
+          <AddMemberDialog projectId={project.id} canInvite={canInvite} open={adding} onOpenChange={setAdding} />
+        </Suspense>
       )}
 
       <Dialog open={removeTarget !== null} onOpenChange={(open) => !open && setRemoveTarget(null)}>

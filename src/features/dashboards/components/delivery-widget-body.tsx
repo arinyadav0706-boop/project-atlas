@@ -10,6 +10,7 @@ import {
   burndownDayLabel,
   cycleTrendOption,
   cycleTrendSummary,
+  formatDays,
   formatPerWeek,
   throughputOption,
   throughputSummary,
@@ -33,9 +34,10 @@ import type { DashboardWidgetDto, DeliveryWidgetDataDto } from "@/features/dashb
 // arithmetic stay out of the Dashboards page's first load.
 //
 // Every number links where the Delivery page links it (`deliveryIssuesHref`
-// with the report's own filters). Canvas bars aren't focusable, so the
-// headline number opens the whole range and "Delivery" opens the page with
-// its weeks table, for the keyboard (05_UI/03 rules 3 and 11).
+// with the report's own filters). Canvas bars aren't focusable, so each chart
+// is one tab stop whose arrow keys walk its weeks and whose Enter opens one
+// (`selectLabels`, DSH-3); the headline number opens the whole range and
+// "Delivery" the page with its weeks table (05_UI/03 rules 10 and 11).
 
 const CHART_HEIGHT = 150;
 
@@ -135,6 +137,10 @@ function Throughput({
     },
     [data.weeks, router, scope],
   );
+  const labels = useMemo(
+    () => weeks.map((w) => `Week of ${w.label}: ${w.completed.toLocaleString("en-US")} finished${w.partial ? " so far" : ""}`),
+    [weeks],
+  );
   const { total, averagePerWeek } = data.throughput;
   return (
     <div className="flex flex-col gap-2 self-stretch">
@@ -149,7 +155,7 @@ function Throughput({
       {total === 0 ? (
         <Empty>No issue reached Done in these {data.range.weeks} weeks.</Empty>
       ) : (
-        <Chart buildOption={buildOption} height={CHART_HEIGHT} summary={throughputSummary(weeks)} onSelect={open} selectBy="column" />
+        <Chart buildOption={buildOption} height={CHART_HEIGHT} summary={throughputSummary(weeks)} onSelect={open} selectBy="column" selectLabels={labels} />
       )}
     </div>
   );
@@ -184,6 +190,15 @@ function CycleTime({
     },
     [data.weeks, router, scope],
   );
+  const labels = useMemo(
+    () =>
+      weeks.map((w) =>
+        w.medianDays === null
+          ? `Week of ${w.label}: nothing measured`
+          : `Week of ${w.label}: median ${formatDays(w.medianDays)}, ${w.sampleSize} measured`,
+      ),
+    [weeks],
+  );
   const { cycleTime } = data;
   const median = cycleTime.medianDays;
   return (
@@ -214,7 +229,7 @@ function CycleTime({
             </span>
             <span className="tabular-nums">{cycleTime.sampleSize} measured</span>
           </span>
-          <Chart buildOption={buildOption} height={CHART_HEIGHT - 18} summary={cycleTrendSummary(weeks)} onSelect={open} selectBy="column" />
+          <Chart buildOption={buildOption} height={CHART_HEIGHT - 18} summary={cycleTrendSummary(weeks)} onSelect={open} selectBy="column" selectLabels={labels} />
         </>
       )}
     </div>

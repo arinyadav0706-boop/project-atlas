@@ -135,6 +135,47 @@ describe("results are scoped to the viewer", () => {
   });
 });
 
+// FILT-21 / ADR-0098 — a card counts with the scope its link opens with.
+describe("a card whose filter reads every active project", () => {
+  it("counts every active project for a member, not only theirs", async () => {
+    repo.findById.mockResolvedValue(dashboard({ widgets: [widget({ filter: { scope: "all" } })] }) as never);
+    const [data] = await DashboardService.data(member, "d1");
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+    expect(data).toMatchObject({ projectsInScope: 3, filter: { scope: "all" } });
+  });
+
+  it("follows a saved view saved from a report", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({ widgets: [widget({ savedViewId: "v1", savedView: { id: "v1", name: "Finished" } })] }) as never,
+    );
+    views.listViews.mockResolvedValue([
+      { id: "v1", name: "Finished", filter: { scope: "all", status: "DONE" }, visibility: "PRIVATE", ownerId: "u1", owner: { id: "u1", name: "Me" }, sort: "UPDATED_DESC" },
+    ] as never);
+    await DashboardService.data(member, "d1");
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+  });
+
+  it("still narrows to the card's own projects, and reads the org's projects once", async () => {
+    repo.findById.mockResolvedValue(
+      dashboard({
+        widgets: [
+          widget({ id: "a", filter: { scope: "all", projectIds: ["p3"] } }),
+          widget({ id: "b", filter: { scope: "all" } }),
+          widget({ id: "c" }),
+        ],
+      }) as never,
+    );
+    await DashboardService.data(member, "d1");
+    expect(repo.countIssues.mock.calls.map((c) => c[0])).toEqual([["p3"], ["p1", "p2", "p3"], ["p1", "p2"]]);
+    expect(views.allProjectIds).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads no extra projects when no card asks for them", async () => {
+    await DashboardService.data(member, "d1");
+    expect(views.allProjectIds).not.toHaveBeenCalled();
+  });
+});
+
 // BR-5 — the failure mode that matters: unfiltered is a WIDER set than intended.
 describe("a widget pointing at a saved view", () => {
   it("reads the view's filter live", async () => {
