@@ -1,6 +1,6 @@
 # Module: Home
 
-**Status:** v4.3 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093; Team load, ADR-0100) · **Owner:** Founding CTO · **Last Updated:** 2026-12-27 (v4.3: Team load for managers, BR-28, ADR-0100; Upcoming's "Due today by assignee", BR-16a, ADR-0099; v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
+**Status:** v4.3 (Stitch 02 panel set, ADR-0067; My Day, ADR-0093; Team load, ADR-0100) · **Owner:** Founding CTO · **Last Updated:** 2026-12-28 (burn-up on the burndown's v2 replay and org days, RP-10/TZ-3); 2026-12-27 (v4.3: Team load for managers, BR-28, ADR-0100; Upcoming's "Due today by assignee", BR-16a, ADR-0099; v4.2: My Day row and "Add to My Day" on rows, 40_my_day; v4.1: every control does what it says, 05_UI/10_Interaction_Audit batch 1)
 · **Decisions:** ADR-0100 (Team load: a fourteenth panel in an eighth row, for the people who may open a team on Workload), ADR-0093 (My Day: a thirteenth panel in a seventh row; amends ADR-0067 and ADR-0068), ADR-0067 (Stitch 02's twelve panels; team panels for team managers and org admins only; amends ADR-0057), ADR-0057 (personal work dashboard, closed set, real data only), ADR-0012 (unified attention model, still in force)
 · **Supersedes:** the "Dashboard" concept (renamed — see §Naming)
 
@@ -270,9 +270,15 @@ never by adding a box.
   me (open ones first), ties to the latest start. With none, there is no
   sprint and the panel shows an empty state. A sprint where I have no issues
   is never picked. The burn-up is the Reports burndown turned over (completed
-  = scope − remaining, 11_reports BR-4, 12_Metrics §6): the sprint's issues as
-  they are now, a flat scope, points or issues when nothing is sized, and the
-  same counters ("N unsized", "N Done without a recorded transition"). It also
+  = scope − remaining, 11_reports BR-4, 12_Metrics §6), built by the same
+  replay on the organization's calendar days, so the two agree day by day:
+  for a sprint with scope tracking (ADR-0091), scope per day — a violet Scope
+  step line once it has moved — with the ideal ending at the committed scope;
+  for one started before tracking, its issues as they are now and a flat scope.
+  Points, or issues when nothing is sized, and the
+  same counters ("N unsized", "N Done without a recorded transition").
+  *(Until 2026-12-28, RP-10/TZ-3: always the current contents and a flat
+  scope, sampled at the UTC end of each day.)* It also
   draws the previous completed sprint of the same project by day number, with
   "+N vs <name>" at today's day; that sprint has the same caveat, said in its
   tooltip. A strip shows completed work by issue type, in the chart's unit
@@ -283,7 +289,8 @@ never by adding a box.
   to today with the ideal ending on the planned end. The comparison with the
   previous sprint is the share of scope completed by the same day number
   ("▲ 12 pts vs Sprint 3" becomes "▲ 8% vs Sprint 3"), because two sprints'
-  scopes differ (audit A-4). "View report" opens the project's Reports page on
+  scopes differ (audit A-4); each side's share is of its own scope on that day
+  (2026-12-28). "View report" opens the project's Reports page on
   this sprint's burndown (H-13).
 - **BR-20 (My week):** the timesheet policy's period containing today: hours
   per day, expected hours, billable and non-billable totals, the status
@@ -314,7 +321,9 @@ never by adding a box.
   computes the panel and the response has no field for it. A saved layout
   (9b) is filtered by the same check.
 - **BR-23 (Completed by assignee):** the burn-up's replay grouped by current
-  assignee: sprint issues Done on the last drawn day, in the burn-up's unit.
+  assignee: the issues in the sprint on the last drawn day that were Done
+  then, in the burn-up's unit — the same members the burn-up's scope counts,
+  so the bars add up to its completed figure (2026-12-28, RP-10).
   Bars for the people BR-22 lets me see, at most 6, the viewer marked "You";
   the footer gives the whole sprint's total, which every member already sees
   in Reports.

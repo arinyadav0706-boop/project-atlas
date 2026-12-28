@@ -7663,8 +7663,9 @@ components:
       type: object
       description: >
         My sprint and its burn-up (02_home BR-19): the Reports burndown turned
-        over, with its rules (the sprint's issues now, a flat scope, UTC
-        calendar days).
+        over, by the same replay (RP-10): committed scope and scope per day for
+        a sprint with scope tracking (ADR-0091), the current contents and a
+        flat scope for one without; organization calendar days (ADR-0095).
       properties:
         id: { type: string }
         name: { type: string }
@@ -7674,7 +7675,8 @@ components:
         plannedDays: { type: integer, description: Days from start to planned end, inclusive; the ideal line's length. }
         overdueDays: { type: integer, description: "Whole days past the planned end while the sprint is still active (12_Metrics §6); 0 otherwise. The points run on to today." }
         unit: { type: string, enum: [points, issues], description: Issues when nothing in the sprint is sized. }
-        scope: { type: number }
+        committed: { type: number, description: "Where the ideal ends: the scope committed at the start, or the current contents without scope tracking." }
+        scope: { type: number, description: The scope on the last drawn day. }
         completed: { type: number }
         unsized: { type: integer }
         untrackedDone: { type: integer }
@@ -7684,12 +7686,15 @@ components:
             type: object
             properties:
               day: { type: string, format: date }
+              scope: { type: number, nullable: true, description: In the sprint at the day's end. Null after today. }
               completed: { type: number, nullable: true, description: Null after today. }
         previous:
           type: object
           nullable: true
           properties:
             name: { type: string }
+            scope: { type: number }
+            scopes: { type: array, items: { type: number }, description: Scope by day number. }
             completed: { type: array, items: { type: number }, description: By day number. }
         completedByType:
           type: array
