@@ -40,21 +40,30 @@ const ORDER: Prisma.DayPlanItemOrderByWithRelationInput[] = [
   { id: "asc" },
 ];
 
+/**
+ * Serialise writes to one person's day (BR-1, BR-5): the count-then-insert
+ * of an add and a reorder's many updates run one at a time per day, never
+ * across people. A transaction-scoped advisory lock needs no row to exist.
+ */
+async function lockDay(tx: Prisma.TransactionClient, userId: string, date: Date): Promise<void> {
+  const key = `my-day:${userId}:${date.toISOString().slice(0, 10)}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+}
+
+async function nextPosition(tx: Prisma.TransactionClient, userId: string, date: Date): Promise<number> {
+  const agg = await tx.dayPlanItem.aggregate({
+    where: { userId, date, deletedAt: null },
+    _max: { position: true },
+  });
+  return (agg._max.position ?? -1) + 1;
+}
+
 export const DayPlanRepository = {
   /** The visible live items of one day, in plan order (BR-1, BR-9). */
   items(userId: string, organizationId: string, date: Date): Promise<PlanItemRow[]> {
     return prisma.dayPlanItem.findMany({
       where: { userId, date, deletedAt: null, issue: visibleIssueWhere(organizationId) },
       select: itemSelect,
-      orderBy: ORDER,
-    });
-  },
-
-  /** Every live item id of the day, hidden ones included, in plan order (BR-5). */
-  liveIds(userId: string, date: Date) {
-    return prisma.dayPlanItem.findMany({
-      where: { userId, date, deletedAt: null },
-      select: { id: true },
       orderBy: ORDER,
     });
   },
@@ -67,70 +76,76 @@ export const DayPlanRepository = {
     });
   },
 
-  /** My row for an issue on a day, removed or not (for reviving, BR-4). */
-  findByIssue(userId: string, date: Date, issueId: string) {
-    return prisma.dayPlanItem.findUnique({
-      where: { userId_date_issueId: { userId, date, issueId } },
-      select: { id: true, deletedAt: true },
-    });
-  },
-
-  async nextPosition(userId: string, date: Date): Promise<number> {
-    const agg = await prisma.dayPlanItem.aggregate({
-      where: { userId, date, deletedAt: null },
-      _max: { position: true },
-    });
-    return (agg._max.position ?? -1) + 1;
-  },
-
-  countLive(userId: string, date: Date): Promise<number> {
-    return prisma.dayPlanItem.count({ where: { userId, date, deletedAt: null } });
-  },
-
   /**
-   * Add, or revive a removed row at `position`. A unique-key race with a
-   * concurrent add of the same issue resolves to the row that won.
+   * Add, or revive a removed row, at the end of the day (BR-4), unless the
+   * day already holds `max` live items (BR-1). Under the day's lock, so
+   * parallel adds can't all count below the cap or share a position.
    */
-  async add(input: {
+  addWithinLimit(input: {
     organizationId: string;
     userId: string;
     date: Date;
     issueId: string;
-    position: number;
-  }): Promise<void> {
-    const { organizationId, userId, date, issueId, position } = input;
-    await prisma.dayPlanItem.upsert({
-      where: { userId_date_issueId: { userId, date, issueId } },
-      create: { organizationId, userId, date, issueId, position, createdBy: userId, updatedBy: userId },
-      update: { position, doneAt: null, deletedAt: null, updatedBy: userId },
+    max: number;
+  }): Promise<"added" | "exists" | "full"> {
+    const { organizationId, userId, date, issueId, max } = input;
+    return prisma.$transaction(async (tx) => {
+      await lockDay(tx, userId, date);
+      const existing = await tx.dayPlanItem.findUnique({
+        where: { userId_date_issueId: { userId, date, issueId } },
+        select: { deletedAt: true },
+      });
+      if (existing && existing.deletedAt === null) return "exists";
+      if ((await tx.dayPlanItem.count({ where: { userId, date, deletedAt: null } })) >= max) return "full";
+      const position = await nextPosition(tx, userId, date);
+      await tx.dayPlanItem.upsert({
+        where: { userId_date_issueId: { userId, date, issueId } },
+        create: { organizationId, userId, date, issueId, position, createdBy: userId, updatedBy: userId },
+        update: { position, doneAt: null, deletedAt: null, updatedBy: userId },
+      });
+      return "added";
     });
   },
 
-  async addMany(input: {
+  /**
+   * Append `issueIds` in order (BR-11), skipping any already live that day.
+   * False, adding nothing, when they would take the day past `max` (BR-1).
+   */
+  addManyWithinLimit(input: {
     organizationId: string;
     userId: string;
     date: Date;
     issueIds: string[];
-    firstPosition: number;
-  }): Promise<void> {
-    const { organizationId, userId, date, issueIds, firstPosition } = input;
-    await prisma.$transaction(
-      issueIds.map((issueId, i) =>
-        prisma.dayPlanItem.upsert({
+    max: number;
+  }): Promise<boolean> {
+    const { organizationId, userId, date, max } = input;
+    return prisma.$transaction(async (tx) => {
+      await lockDay(tx, userId, date);
+      const live = await tx.dayPlanItem.findMany({
+        where: { userId, date, deletedAt: null },
+        select: { issueId: true },
+      });
+      const planned = new Set(live.map((r) => r.issueId));
+      const issueIds = input.issueIds.filter((id) => !planned.has(id));
+      if (live.length + issueIds.length > max) return false;
+      const first = await nextPosition(tx, userId, date);
+      for (const [i, issueId] of issueIds.entries()) {
+        await tx.dayPlanItem.upsert({
           where: { userId_date_issueId: { userId, date, issueId } },
           create: {
             organizationId,
             userId,
             date,
             issueId,
-            position: firstPosition + i,
+            position: first + i,
             createdBy: userId,
             updatedBy: userId,
           },
-          update: { position: firstPosition + i, doneAt: null, deletedAt: null, updatedBy: userId },
-        }),
-      ),
-    );
+          update: { position: first + i, doneAt: null, deletedAt: null, updatedBy: userId },
+        });
+      }
+      return true;
+    });
   },
 
   async setDone(userId: string, itemId: string, doneAt: Date | null): Promise<void> {
@@ -147,16 +162,38 @@ export const DayPlanRepository = {
     });
   },
 
-  /** Positions 0..n−1 in the given order, in one transaction (BR-5). */
-  async reorder(userId: string, orderedIds: string[]): Promise<void> {
-    await prisma.$transaction(
-      orderedIds.map((id, position) =>
-        prisma.dayPlanItem.updateMany({
-          where: { id, userId, deletedAt: null },
-          data: { position, updatedBy: userId },
-        }),
-      ),
-    );
+  /**
+   * BR-5: `visibleOrder` must be exactly the day's visible live items; they
+   * take positions 0..k−1 and the hidden ones keep their order after them.
+   * False, writing nothing, when the plan no longer matches (another tab).
+   *
+   * Under the day's lock: two reorders that each update every row, in
+   * opposite orders, otherwise deadlock and one of them fails. Serialised,
+   * the later one wins.
+   */
+  reorder(input: { userId: string; organizationId: string; date: Date; visibleOrder: string[] }): Promise<boolean> {
+    const { userId, organizationId, date, visibleOrder } = input;
+    return prisma.$transaction(async (tx) => {
+      await lockDay(tx, userId, date);
+      const where = { userId, date, deletedAt: null };
+      const rows = await tx.dayPlanItem.findMany({ where, select: { id: true, position: true }, orderBy: ORDER });
+      const visible = new Set(
+        (
+          await tx.dayPlanItem.findMany({
+            where: { ...where, issue: visibleIssueWhere(organizationId) },
+            select: { id: true },
+          })
+        ).map((r) => r.id),
+      );
+      if (visibleOrder.length !== visible.size || visibleOrder.some((id) => !visible.has(id))) return false;
+      const order = [...visibleOrder, ...rows.map((r) => r.id).filter((id) => !visible.has(id))];
+      const current = new Map(rows.map((r) => [r.id, r.position]));
+      for (const [position, id] of order.entries()) {
+        if (current.get(id) === position) continue;
+        await tx.dayPlanItem.update({ where: { id }, data: { position, updatedBy: userId } });
+      }
+      return true;
+    });
   },
 
   /** A visible issue, with what adding and the Done offer need. */
@@ -224,10 +261,19 @@ export const DayPlanRepository = {
     });
   },
 
-  /** My most recent day with a live plan in `[since, before)`. */
-  async latestPlanDay(userId: string, since: Date, before: Date): Promise<Date | null> {
+  /**
+   * My most recent day in `[since, before)` with a live item I can still
+   * see (BR-9, BR-11): a day of only hidden items has nothing to carry over,
+   * so it mustn't stop the search for an earlier one.
+   */
+  async latestPlanDay(userId: string, organizationId: string, since: Date, before: Date): Promise<Date | null> {
     const row = await prisma.dayPlanItem.findFirst({
-      where: { userId, deletedAt: null, date: { gte: since, lt: before } },
+      where: {
+        userId,
+        deletedAt: null,
+        date: { gte: since, lt: before },
+        issue: visibleIssueWhere(organizationId),
+      },
       orderBy: { date: "desc" },
       select: { date: true },
     });

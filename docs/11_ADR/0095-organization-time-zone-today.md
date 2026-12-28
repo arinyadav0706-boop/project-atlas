@@ -157,3 +157,13 @@ and timesheets.
   old UTC one.
 - Follow-up actions required: TZ-1 to TZ-4 in
   `docs/10_Roadmap/02_Backlog_and_Tech_Debt.md`.
+
+## Amendment — 2026-12-28: a day whose midnight DST skips
+
+Where clocks jump from 00:00 straight to 01:00 (America/Havana 8 March 2026,
+America/Santiago 6 September 2026, Atlantic/Azores 29 March 2026), the day
+has no local midnight, and `zonedDayStart` returned 23:00 the evening
+before — an instant on the previous day. It now checks the date of its
+answer and, when it falls before the day asked for, returns the first
+instant that is on that day: the transition itself (found to the second).
+Every zone whose midnight exists is unchanged.

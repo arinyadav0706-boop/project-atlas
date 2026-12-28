@@ -28,7 +28,11 @@ Microsoft To Do. Jira's "Your work" has no plan; Asana's auto-promotion into
 - **BR-1 (A plan):** a plan is the person's live `DayPlanItem` rows for one
   day, ordered by `position`, then `createdAt`, then `id`. An issue appears at
   most once per person per day (unique `(userId, date, issueId)`). A plan
-  holds up to **50** live items; adding a 51st is refused with 409.
+  holds up to **50** live items; adding a 51st is refused with 409. Every
+  write that depends on the day's shape (add, carry-over, reorder) runs in
+  one transaction under a per-person, per-day lock (a Postgres advisory
+  lock), so parallel requests can't pass the cap, share a position or
+  deadlock (HOME-24, done 2026-12-28).
 - **BR-2 (The day):** a day is a calendar date in the **organization's time
   zone**: the zone of the timesheet policy in force today, or `UTC` when the
   organization has none (ADR-0095's rule). Today is read through one helper
@@ -47,11 +51,15 @@ Microsoft To Do. Jira's "Your work" has no plan; Asana's auto-promotion into
   each once. The server rewrites positions 0..n−1 in one transaction; items
   hidden by BR-9 go after them. A list that does not match today's visible
   items (someone added or removed in another tab) is refused with 409 and the
-  panel reloads.
+  panel reloads. The match is checked under the day's lock (BR-1); two
+  reorders at once run one after the other and the later one wins.
 - **BR-6 (Ticking):** ticking an item sets `doneAt`; unticking clears it.
   Neither changes the issue. An item is **shown as done** when it is ticked
   or its issue is in a `DONE`-category status ("done elsewhere"). The tick of
-  an item done elsewhere cannot be cleared while the issue is done (409).
+  an item whose issue is done cannot be cleared while the issue is done
+  (409), whether it was ticked first or not, so the panel offers no untick
+  for it: the tick is disabled and labelled "EAG-12 is done in its project
+  (Done)".
 - **BR-7 (The Done offer):** ticking an item whose issue is open returns an
   offer to move the issue to Done when all hold: I can edit the project's
   content (`canWriteContent`, ADR-0024 elevation included), the project is
@@ -80,7 +88,9 @@ Microsoft To Do. Jira's "Your work" has no plan; Asana's auto-promotion into
     `afterData.category = IN_PROGRESS`), still open and visible, and not in
     the first list. Most recent first, up to 8.
   - *Carry over*: the unfinished items (not shown as done, still visible) of
-    my most recent earlier plan within the last 7 days, in their order. Shown
+    my most recent earlier plan within the last 7 days, in their order. A day
+    whose items are all hidden (BR-9) is not a plan for this: the search goes
+    on to the day before. Shown
     as "Carry over N from yesterday?" (or "from Friday"). One click adds them
     all to the end of today's plan.
   Dismissing a suggestion is not stored (HOME-20).
@@ -150,7 +160,8 @@ grid, in Stitch 02's card grammar (`HomePanel`: 15px title, quiet note, "⋯"):
 - **Left, two thirds: the plan.** Each row: a drag handle, a round tick box,
   the issue key and title (a link to the issue), project, due date (red when
   overdue), and a remove button. Done rows keep their place, struck through
-  and muted; a row done elsewhere says so in its tick's label. Empty: "Plan
+  and muted; a row whose issue is done in its project says so in its tick's
+  label and its tick is disabled (BR-6). Empty: "Plan
   your day" with one sentence pointing to the suggestions.
 - **Right, one third: "Add to today".** A search box (issues, via
   `/api/search`; Enter or a click adds), then the carry-over banner
@@ -159,8 +170,9 @@ grid, in Stitch 02's card grammar (`HomePanel`: 15px title, quiet note, "⋯"):
 - **Reordering:** drag by the handle (`@dnd-kit`, pointer and touch), or by
   keyboard: focus the handle, Space to lift, arrow keys to move, Space to
   drop, Escape to cancel, with screen-reader announcements ("Moved EAG-12 to
-  position 2 of 5"). The new order is saved at once; on failure the panel
-  re-reads. `@dnd-kit` loads apart from Home, just after the first paint and
+  position 2 of 5"). The new order is saved at once; on any failure (409,
+  404 or 500) the panel re-reads, so no unsaved order stays on screen. While
+  a save is in flight the handles are off, so a second move can't race it. `@dnd-kit` loads apart from Home, just after the first paint and
   only once the plan has two items (PERF-26): until then the grip is drawn
   but the "Reorder" button isn't there yet, and focus on a row's control
   stays on it when the sortable list takes over.
@@ -212,12 +224,20 @@ grid, in Stitch 02's card grammar (`HomePanel`: 15px title, quiet note, "⋯"):
 - Given I am a team manager, then nothing in the product shows me my reports'
   plans, and another person's item id answers 404.
 - Given a plan with 50 items, when I add one more, then it is refused.
+- Given 45 items, when 15 adds arrive at once, then exactly 5 succeed and the
+  plan holds 50 items at 50 distinct positions.
+- Given two tabs reorder the same plan at once in opposite orders, then both
+  succeed and the plan ends in one of the two orders.
+- Given I tick an item and accept "Move to Done", then its tick is disabled
+  and says the issue is done in its project.
 
 ## Validation
 
 Zod, shared by the client and the routes (`my-day.schemas.ts`):
 
 - `{date}`: `today` or a real `YYYY-MM-DD` calendar date.
+- Every id (here and below): 1–64 characters, no NUL character (Postgres
+  text can't hold one; refused as 400, not a 500).
 - Add: `{ issueId: string (1–64) }`, strict.
 - Reorder: `{ itemIds: string[] }`, 1–50 ids, unique.
 - Tick: `{ done: boolean }`, strict.

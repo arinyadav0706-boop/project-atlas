@@ -114,6 +114,30 @@ export const ChecklistRepository = {
     });
   },
 
+  /**
+   * Take a live, unchecked item for conversion (BR-9): one conditional soft
+   * delete, so of two concurrent converts exactly one gets `true`.
+   */
+  async claim(id: string, actorId: string, now: Date): Promise<boolean> {
+    const { count } = await prisma.issueChecklistItem.updateMany({
+      where: { id, deletedAt: null, done: false },
+      data: { deletedAt: now, updatedBy: actorId },
+    });
+    return count === 1;
+  },
+
+  /**
+   * Give back a claim whose subtask was never created. Past the cap if the
+   * list filled meanwhile: the item was never meant to leave (BR-9 beats
+   * BR-3 here), and the window is one request long.
+   */
+  async unclaim(id: string, actorId: string, claimedAt: Date): Promise<void> {
+    await prisma.issueChecklistItem.updateMany({
+      where: { id, deletedAt: claimedAt },
+      data: { deletedAt: null, updatedBy: actorId },
+    });
+  },
+
   /** Undo a delete. False when the list filled up meanwhile (BR-3). */
   restore(input: { id: string; issueId: string; actorId: string; max: number }) {
     return prisma.$transaction(async (tx) => {

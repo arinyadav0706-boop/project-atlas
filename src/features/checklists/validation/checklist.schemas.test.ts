@@ -14,6 +14,12 @@ describe("checklistTextSchema (BR-4)", () => {
     expect(checklistTextSchema.parse("Write\n  tests\r\nfirst")).toBe("Write tests first");
   });
 
+  it("refuses a NUL byte, which Postgres text can't store", () => {
+    const result = checklistTextSchema.safeParse("a\u0000b");
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toMatch(/NUL/);
+  });
+
   it("refuses blank and over-long text", () => {
     expect(checklistTextSchema.safeParse("   ").success).toBe(false);
     expect(checklistTextSchema.safeParse("\n\n").success).toBe(false);

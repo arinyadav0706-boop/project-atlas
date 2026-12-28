@@ -55,6 +55,10 @@ async function todayFor(actor: Actor, param: MyDayDateParam): Promise<Clock> {
   return clock;
 }
 
+function full(): ConflictError {
+  return new ConflictError(`My Day holds up to ${MY_DAY_LIMIT} issues. Finish or remove some first.`);
+}
+
 function toIssue(row: PlanIssueRow, today: IsoDay): MyDayIssueDto {
   const due = row.dueDate ? dateToDay(row.dueDate) : null;
   return {
@@ -89,6 +93,7 @@ function toItem(row: PlanItemRow, today: IsoDay): MyDayItemDto {
 async function carryOverFor(actor: Actor, clock: Clock, planned: Set<string>): Promise<MyDayCarryOverDto | null> {
   const from = await DayPlanRepository.latestPlanDay(
     actor.userId,
+    actor.organizationId,
     dayToDate(shiftDay(clock.today, -CARRY_LOOKBACK_DAYS)),
     dayToDate(clock.today),
   );
@@ -201,36 +206,27 @@ export const MyDayService = {
     const date = dayToDate(clock.today);
     const issue = await DayPlanRepository.visibleIssue(actor.organizationId, issueId);
     if (!issue) throw new NotFoundError("Issue not found.");
-    const existing = await DayPlanRepository.findByIssue(actor.userId, date, issueId);
-    if (existing && existing.deletedAt === null) {
-      return { created: false, day: await build(actor, clock, clock.today) };
-    }
-    if ((await DayPlanRepository.countLive(actor.userId, date)) >= MY_DAY_LIMIT) {
-      throw new ConflictError(`My Day holds up to ${MY_DAY_LIMIT} issues. Finish or remove some first.`);
-    }
-    await DayPlanRepository.add({
+    const outcome = await DayPlanRepository.addWithinLimit({
       organizationId: actor.organizationId,
       userId: actor.userId,
       date,
       issueId,
-      position: await DayPlanRepository.nextPosition(actor.userId, date),
+      max: MY_DAY_LIMIT,
     });
-    return { created: true, day: await build(actor, clock, clock.today) };
+    if (outcome === "full") throw full();
+    return { created: outcome === "added", day: await build(actor, clock, clock.today) };
   },
 
   /** BR-5: the visible items, each once; hidden ones keep their rows, after them. */
   async reorder(actor: Actor, param: MyDayDateParam, itemIds: string[]): Promise<MyDayDto> {
     const clock = await todayFor(actor, param);
-    const date = dayToDate(clock.today);
-    const visible = await DayPlanRepository.items(actor.userId, actor.organizationId, date);
-    const visibleIds = new Set(visible.map((r) => r.id));
-    if (itemIds.length !== visibleIds.size || itemIds.some((id) => !visibleIds.has(id))) {
-      throw new ConflictError("Your plan changed in another tab. Reload My Day and try again.");
-    }
-    const hidden = (await DayPlanRepository.liveIds(actor.userId, date))
-      .map((r) => r.id)
-      .filter((id) => !visibleIds.has(id));
-    await DayPlanRepository.reorder(actor.userId, [...itemIds, ...hidden]);
+    const matched = await DayPlanRepository.reorder({
+      userId: actor.userId,
+      organizationId: actor.organizationId,
+      date: dayToDate(clock.today),
+      visibleOrder: itemIds,
+    });
+    if (!matched) throw new ConflictError("Your plan changed in another tab. Reload My Day and try again.");
     return build(actor, clock, clock.today);
   },
 
@@ -271,16 +267,14 @@ export const MyDayService = {
     const wanted = issueIds ? new Set(issueIds) : null;
     const chosen = (carry?.issues ?? []).map((i) => i.id).filter((id) => !wanted || wanted.has(id));
     if (chosen.length > 0) {
-      if ((await DayPlanRepository.countLive(actor.userId, date)) + chosen.length > MY_DAY_LIMIT) {
-        throw new ConflictError(`My Day holds up to ${MY_DAY_LIMIT} issues. Finish or remove some first.`);
-      }
-      await DayPlanRepository.addMany({
+      const added = await DayPlanRepository.addManyWithinLimit({
         organizationId: actor.organizationId,
         userId: actor.userId,
         date,
         issueIds: chosen,
-        firstPosition: await DayPlanRepository.nextPosition(actor.userId, date),
+        max: MY_DAY_LIMIT,
       });
+      if (!added) throw full();
     }
     return build(actor, clock, clock.today);
   },

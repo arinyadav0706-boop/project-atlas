@@ -50,6 +50,12 @@ test("an issue added from its page shows on Home, ticks and leaves", async ({ pa
     await expect(panel.getByText("1 of 1 done")).toBeVisible();
     // The workflow move is offered, never made (BR-7).
     await expect(page.getByText(`Move ${key} to Done?`)).toBeVisible();
+    // Accepted, the issue is done: the tick can't be cleared now (BR-6), so
+    // it is disabled rather than offering an untick the server refuses.
+    await page.getByRole("button", { name: "Move to Done" }).click();
+    await expect(panel.getByRole("checkbox", { name: `${key} is done in its project (Done)` })).toBeDisabled({
+      timeout: 15000,
+    });
 
     await panel.getByRole("button", { name: `Remove ${key} from My Day` }).click();
     await expect(panel.getByText("Plan your day")).toBeVisible();

@@ -15,6 +15,8 @@ export { MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TEXT };
  */
 export const checklistTextSchema = z
   .string()
+  // Postgres text can't hold a NUL; refused here as a 400, not a 500 there.
+  .refine((s) => !s.includes("\u0000"), "An item can't contain a NUL (\\0) character.")
   .transform((s) => s.replace(/\s*[\r\n]+\s*/g, " ").trim())
   .pipe(
     z

@@ -3,13 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/features/my-day/repositories/day-plan.repository", () => ({
   DayPlanRepository: {
     items: vi.fn(),
-    liveIds: vi.fn(),
     findItem: vi.fn(),
-    findByIssue: vi.fn(),
-    nextPosition: vi.fn(),
-    countLive: vi.fn(),
-    add: vi.fn(),
-    addMany: vi.fn(),
+    addWithinLimit: vi.fn(),
+    addManyWithinLimit: vi.fn(),
     setDone: vi.fn(),
     remove: vi.fn(),
     reorder: vi.fn(),
@@ -94,7 +90,7 @@ describe("the day (BR-2, BR-3)", () => {
 
   it("refuses a write for any day but today", async () => {
     await expect(MyDayService.add(member, "2026-12-26", "i1")).rejects.toBeInstanceOf(ConflictError);
-    expect(repo.add).not.toHaveBeenCalled();
+    expect(repo.addWithinLimit).not.toHaveBeenCalled();
   });
 
   it("reads a past day without suggestions", async () => {
@@ -110,46 +106,45 @@ describe("adding (BR-4)", () => {
     await expect(MyDayService.add(member, "today", "hidden")).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it("changes nothing for an issue already planned", async () => {
+  it("reports an issue already planned as not created", async () => {
     repo.visibleIssue.mockResolvedValue({ id: "i1" } as never);
-    repo.findByIssue.mockResolvedValue({ id: "d1", deletedAt: null });
+    repo.addWithinLimit.mockResolvedValue("exists");
     const result = await MyDayService.add(member, "today", "i1");
     expect(result.created).toBe(false);
-    expect(repo.add).not.toHaveBeenCalled();
   });
 
-  it("appends a new issue, or revives a removed one", async () => {
+  it("adds within the cap, in my own plan", async () => {
     repo.visibleIssue.mockResolvedValue({ id: "i1" } as never);
-    repo.findByIssue.mockResolvedValue({ id: "d1", deletedAt: new Date() });
-    repo.countLive.mockResolvedValue(2);
-    repo.nextPosition.mockResolvedValue(2);
+    repo.addWithinLimit.mockResolvedValue("added");
     const result = await MyDayService.add(member, "today", "i1");
     expect(result.created).toBe(true);
-    expect(repo.add).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "u1", organizationId: "org-1", issueId: "i1", position: 2 }),
+    expect(repo.addWithinLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "u1", organizationId: "org-1", issueId: "i1", max: 50 }),
     );
   });
 
   it("refuses a 51st item", async () => {
     repo.visibleIssue.mockResolvedValue({ id: "i1" } as never);
-    repo.findByIssue.mockResolvedValue(null);
-    repo.countLive.mockResolvedValue(50);
+    repo.addWithinLimit.mockResolvedValue("full");
     await expect(MyDayService.add(member, "today", "i1")).rejects.toBeInstanceOf(ConflictError);
   });
 });
 
 describe("reorder (BR-5)", () => {
   it("refuses a list that is not today's visible items", async () => {
-    repo.items.mockResolvedValue([item("a", issue("1")), item("b", issue("2"))]);
+    repo.reorder.mockResolvedValue(false);
     await expect(MyDayService.reorder(member, "today", ["a"])).rejects.toBeInstanceOf(ConflictError);
-    await expect(MyDayService.reorder(member, "today", ["a", "x"])).rejects.toBeInstanceOf(ConflictError);
   });
 
-  it("puts hidden items after the visible ones", async () => {
-    repo.items.mockResolvedValue([item("a", issue("1")), item("b", issue("2"))]);
-    repo.liveIds.mockResolvedValue([{ id: "a" }, { id: "gone" }, { id: "b" }]);
+  it("reorders today's plan, mine only", async () => {
+    repo.reorder.mockResolvedValue(true);
     await MyDayService.reorder(member, "today", ["b", "a"]);
-    expect(repo.reorder).toHaveBeenCalledWith("u1", ["b", "a", "gone"]);
+    expect(repo.reorder).toHaveBeenCalledWith({
+      userId: "u1",
+      organizationId: "org-1",
+      date: new Date("2026-12-27T00:00:00Z"),
+      visibleOrder: ["b", "a"],
+    });
   });
 });
 

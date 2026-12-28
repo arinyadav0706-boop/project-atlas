@@ -138,7 +138,22 @@ export function zonedDayStart(day: Date | IsoDay, timeZone: string | null | unde
   // right hour.
   let guess = wall - offsetMinutesAt(wall, zone) * 60_000;
   guess = wall - offsetMinutesAt(guess, zone) * 60_000;
-  return new Date(guess);
+  // Where DST skips midnight itself (America/Havana, 8 March 2026: 00:00 is
+  // 01:00), the day has no 00:00 and the guess lands at 23:00 the day
+  // before. The day then begins at the transition: the first instant whose
+  // date is `day`, found to the second within the next three hours.
+  const target = new Date(wall).toISOString().slice(0, 10);
+  const dateAt = (instant: number) => dayFormat(zone).format(new Date(instant));
+  if (dateAt(guess) >= target) return new Date(guess);
+  let before = Math.floor(guess / 1000);
+  let on = before + 3 * 3600;
+  if (dateAt(on * 1000) < target) return new Date(guess);
+  while (on - before > 1) {
+    const mid = Math.floor((before + on) / 2);
+    if (dateAt(mid * 1000) >= target) on = mid;
+    else before = mid;
+  }
+  return new Date(on * 1000);
 }
 
 /** The instant the org day after `day` begins — the end of `day`, exclusive. */
