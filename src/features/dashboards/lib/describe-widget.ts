@@ -75,6 +75,8 @@ export function filterPhrases(filter: IssueFilter, currentUserId: string): strin
   if (filter.hasEstimate !== undefined) out.push(filter.hasEstimate ? "estimated" : "no estimate");
   if (filter.sprintId) out.push("one sprint");
   if (filter.teamId) out.push("one team");
+  // A named team wins over noTeam, as in the query (04_issues BR-22).
+  else if (filter.noTeam) out.push("no team");
   if (filter.epicId) out.push("one epic");
   else if (filter.noEpic) out.push("no epic");
   if (filter.parentId) out.push("subtasks of one issue");

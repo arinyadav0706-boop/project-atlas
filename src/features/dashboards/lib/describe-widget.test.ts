@@ -47,6 +47,11 @@ describe("describeWidget", () => {
       "due by Sun Nov 22",
     ]);
   });
+
+  it("says no team, unless a named team wins over it (RP-22)", () => {
+    expect(filterPhrases({ noTeam: true }, "me")).toEqual(["no team"]);
+    expect(filterPhrases({ noTeam: true, teamId: "t1" }, "me")).toEqual(["one team"]);
+  });
 });
 
 describe("statIcon", () => {
