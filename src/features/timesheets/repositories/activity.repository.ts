@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 
 // Org-defined activities (ADR-0059 §3.1). Prisma only here.
 
@@ -75,7 +76,7 @@ export const ActivityRepository = {
         archivedAt: null,
         category: { deletedAt: null, archivedAt: null },
         ...(input.categoryId ? { categoryId: input.categoryId } : {}),
-        ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+        ...(input.q ? { name: insensitiveContains(input.q) } : {}),
         OR: [
           { visibleToAllTeams: true },
           ...(input.teamIds.length ? [{ teams: { some: { teamId: { in: input.teamIds } } } }] : []),

@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import type { Prisma } from "@prisma/client";
 import {
   MAX_COMMENT_ATTACHMENTS,
@@ -309,8 +310,8 @@ export const CommentRepository = {
       ...(input.query
         ? {
             OR: [
-              { name: { contains: input.query, mode: "insensitive" as const } },
-              { email: { contains: input.query, mode: "insensitive" as const } },
+              { name: insensitiveContains(input.query) },
+              { email: insensitiveContains(input.query) },
             ],
           }
         : {}),

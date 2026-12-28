@@ -5,7 +5,7 @@ import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { usePeopleSearch } from "@/features/people/hooks/use-people-search";
-import { moveActive, personSubtitle, resultAnnouncement } from "@/features/people/lib/person-picker";
+import { enterAction, moveActive, personSubtitle, resultAnnouncement } from "@/features/people/lib/person-picker";
 import type { PersonDto } from "@/features/people/types/people.types";
 import { PeopleSkeleton } from "./people-skeleton";
 
@@ -37,6 +37,8 @@ export interface PersonPickerProps {
   /** Escape on an empty field: a popover caller closes. */
   onEscape?: () => void;
   autoFocus?: boolean;
+  /** Nothing can be picked or removed, e.g. while the caller saves the picks. */
+  disabled?: boolean;
   className?: string;
   listClassName?: string;
 }
@@ -55,6 +57,7 @@ export function PersonPicker({
   noMatch,
   onEscape,
   autoFocus = false,
+  disabled = false,
   className,
   listClassName,
 }: PersonPickerProps) {
@@ -89,7 +92,7 @@ export function PersonPicker({
 
   function choose(index: number) {
     const person = people[index];
-    if (!person || !enabled[index]) return;
+    if (disabled || !person || !enabled[index]) return;
     if (multiple && selectedIds.has(person.id)) onRemove?.(person);
     else onPick(person);
     setActive(index);
@@ -109,12 +112,13 @@ export function PersonPicker({
         setActive(next);
         return;
       }
-      case "Enter":
-        if (active >= 0) {
-          event.preventDefault();
-          choose(active);
-        }
+      case "Enter": {
+        const action = enterAction({ query, settledQuery, status, active });
+        if (action === "submit") return;
+        event.preventDefault();
+        if (action === "pick") choose(active);
         return;
+      }
       case "Escape":
         if (query) {
           event.preventDefault();
@@ -157,12 +161,13 @@ export function PersonPicker({
               <button
                 type="button"
                 aria-label={`Remove ${person.name}`}
+                disabled={disabled}
                 onClick={(event) => {
                   event.stopPropagation();
                   onRemove?.(person);
                   inputRef.current?.focus();
                 }}
-                className="flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-[#D6E6FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:hover:bg-muted"
+                className="flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-[#D6E6FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none dark:hover:bg-muted"
               >
                 <MaterialSymbol name="close" size={14} />
               </button>
@@ -178,6 +183,7 @@ export function PersonPicker({
           aria-autocomplete="list"
           aria-activedescendant={activeId}
           autoFocus={autoFocus}
+          disabled={disabled}
           autoComplete="off"
           spellCheck={false}
           value={query}
@@ -231,10 +237,12 @@ export function PersonPicker({
           aria-label="People"
           aria-multiselectable={multiple || undefined}
           aria-busy={status === "loading" || undefined}
+          aria-disabled={disabled || undefined}
           hidden={status === "error" || showSkeleton || people.length === 0}
           className={cn(
             "max-h-[264px] overflow-y-auto p-1.5 transition-opacity",
-            status === "loading" && "opacity-60",
+            (status === "loading" || disabled) && "opacity-60",
+            disabled && "pointer-events-none",
           )}
         >
           {people.map((person, index) => {
@@ -296,7 +304,7 @@ export function PersonPicker({
             <button
               type="button"
               onClick={search.loadMore}
-              disabled={loadingMore}
+              disabled={loadingMore || disabled}
               className="h-8 w-full rounded-lg text-[13px] font-medium text-[#1C6EC9] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 dark:text-primary-ink dark:hover:bg-muted"
             >
               {loadingMore ? "Loading…" : "Show more people"}

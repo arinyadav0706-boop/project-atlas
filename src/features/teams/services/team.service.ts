@@ -36,8 +36,8 @@ function wouldCycle(teamId: string, parentId: string, rows: HierRow[]): boolean 
 }
 
 async function assertInOrg(id: string, organizationId: string, label: string): Promise<void> {
-  const found = await TeamRepository.userInOrg(id, organizationId);
-  if (!found) throw new ValidationError(`That ${label} isn't in this organization.`);
+  const found = await TeamRepository.activeUserInOrg(id, organizationId);
+  if (!found) throw new ValidationError(`That ${label} isn't an active person in this organization.`);
 }
 
 async function requireTeam(id: string, actor: Actor) {
@@ -127,9 +127,13 @@ export const TeamService = {
 
   async update(actor: Actor, teamId: string, input: UpdateTeamInput): Promise<{ id: string }> {
     requireCapability(actor, AdminCapability.MANAGE_TEAMS);
-    await requireTeam(teamId, actor);
+    const team = await requireTeam(teamId, actor);
 
-    if (input.managerId) await assertInOrg(input.managerId, actor.organizationId, "manager");
+    // The edit form always sends the manager, so only a change is checked:
+    // renaming a team whose manager has since been deactivated still works.
+    if (input.managerId && input.managerId !== team.managerId) {
+      await assertInOrg(input.managerId, actor.organizationId, "manager");
+    }
     if (input.parentTeamId) {
       if (input.parentTeamId === teamId) {
         throw new ValidationError("A team can't be its own parent.");

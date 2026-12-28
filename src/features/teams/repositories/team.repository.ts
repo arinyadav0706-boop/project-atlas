@@ -141,10 +141,11 @@ export const TeamRepository = {
     return count > 0;
   },
 
-  // Confirm a user exists in the org (validating manager/member assignment).
-  userInOrg(userId: string, organizationId: string) {
+  // Confirm a user can be given a team (manager or member): in the org, and
+  // neither deactivated nor deleted, as project membership requires (BR-6).
+  activeUserInOrg(userId: string, organizationId: string) {
     return prisma.user.findFirst({
-      where: { id: userId, organizationId },
+      where: { id: userId, organizationId, isActive: true, deletedAt: null },
       select: { id: true },
     });
   },

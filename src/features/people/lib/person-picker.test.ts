@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   appendPage,
+  enterAction,
   escapeClearsSearch,
+  listIsCurrent,
   looksLikeEmail,
   moveActive,
   namesSummary,
@@ -132,5 +134,40 @@ describe("reasons and labels", () => {
 describe("escapeClearsSearch", () => {
   it("is false outside a browser or for anything but a combobox field", () => {
     expect(escapeClearsSearch(null)).toBe(false);
+  });
+});
+
+describe("listIsCurrent", () => {
+  it("is true only for a loaded answer to exactly what is typed", () => {
+    expect(listIsCurrent("ready", "pri", " pri ")).toBe(true);
+    expect(listIsCurrent("ready", "pr", "pri")).toBe(false); // debouncing
+    expect(listIsCurrent("loading", "pri", "pri")).toBe(false);
+    expect(listIsCurrent("error", "pri", "pri")).toBe(false);
+  });
+});
+
+describe("enterAction", () => {
+  const ready = { query: "pri", settledQuery: "pri", status: "ready" as const };
+
+  it("picks the highlighted row of a list that answers what is typed", () => {
+    expect(enterAction({ ...ready, active: 0 })).toBe("pick");
+    expect(enterAction({ query: "", settledQuery: "", status: "ready", active: 2 })).toBe("pick");
+  });
+
+  it("does nothing while the list still answers older words", () => {
+    // Typed "priy" but the list is still for "pri": its top row may be someone else.
+    expect(enterAction({ ...ready, query: "priy", active: 0 })).toBe("block");
+    expect(enterAction({ ...ready, status: "loading", active: 0 })).toBe("block");
+    // Cleared the field; the list for "pri" is still showing.
+    expect(enterAction({ ...ready, query: "", active: 0 })).toBe("block");
+  });
+
+  it("never lets typed text submit the form around it", () => {
+    expect(enterAction({ ...ready, active: -1 })).toBe("block"); // no pickable match
+    expect(enterAction({ ...ready, status: "error", active: -1 })).toBe("block");
+  });
+
+  it("lets an empty field with nothing highlighted submit", () => {
+    expect(enterAction({ query: "", settledQuery: "", status: "ready", active: -1 })).toBe("submit");
   });
 });

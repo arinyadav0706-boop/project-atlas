@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/db";
-import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+import { insensitiveContains, insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Clients (ADR-0059 §3.1, ADR-0084 §3). Prisma only here.
 
@@ -29,7 +29,7 @@ export const ClientRepository = {
         organizationId,
         deletedAt: null,
         archivedAt: null,
-        ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
+        ...(q ? { name: insensitiveContains(q) } : {}),
       },
       select: { id: true, name: true, defaultBillable: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -49,7 +49,7 @@ export const ClientRepository = {
       organizationId: input.organizationId,
       deletedAt: null,
       archivedAt: input.archived ? { not: null } : null,
-      ...(input.q ? { name: { contains: input.q, mode: "insensitive" as const } } : {}),
+      ...(input.q ? { name: insensitiveContains(input.q) } : {}),
     };
     return Promise.all([
       prisma.client.findMany({

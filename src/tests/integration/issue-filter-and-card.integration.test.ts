@@ -121,6 +121,18 @@ describe("IssueFilter, the new questions", () => {
     expect(await s.titles({ search: "log" })).toEqual(["error log is empty"]);
   });
 
+  it("searches titles for %, _ and \\ literally (SEC-7)", async () => {
+    const s = await seed();
+    await s.issue({ title: "Discount 100% off" });
+    await s.issue({ title: "snake_case name" });
+    await s.issue({ title: "snakeXcase name" });
+    await s.issue({ title: "path C:\\temp" });
+
+    expect(await s.titles({ search: "%" })).toEqual(["Discount 100% off"]);
+    expect(await s.titles({ search: "e_c" })).toEqual(["snake_case name"]);
+    expect(await s.titles({ search: "\\" })).toEqual(["path C:\\temp"]);
+  });
+
   it("answers reported by and mentioned, as Home's tabs count them (BR-14b)", async () => {
     const s = await seed();
     const other = await prisma.user.create({

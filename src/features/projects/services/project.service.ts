@@ -299,8 +299,9 @@ export const ProjectService = {
       projectId,
       user.id,
     );
+    const alreadyMember = "That user is already a member of this project.";
     if (existing && !existing.deletedAt) {
-      throw new ConflictError("That user is already a member of this project.");
+      throw new ConflictError(alreadyMember);
     }
     const member = existing
       ? await ProjectRepository.restoreMember(existing.id, input.role, actor.userId)
@@ -310,6 +311,7 @@ export const ProjectService = {
           input.role,
           actor.userId,
         );
+    if (!member) throw new ConflictError(alreadyMember);
     await AuditLogService.record({
       organizationId: project.organizationId,
       actorId: actor.userId,

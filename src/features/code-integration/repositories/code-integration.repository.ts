@@ -1,4 +1,5 @@
 import type { CodeLinkKind, CodeLinkState, CodeProvider, Prisma } from "@prisma/client";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import { prisma } from "@/shared/lib/db";
 
 // Code connections and links (ADR-0053). Prisma lives only in
@@ -251,8 +252,8 @@ export const CodeIntegrationRepository = {
     if (filter.q) {
       and.push({
         OR: [
-          { title: { contains: filter.q, mode: "insensitive" } },
-          { externalId: { contains: filter.q, mode: "insensitive" } },
+          { title: insensitiveContains(filter.q) },
+          { externalId: insensitiveContains(filter.q) },
         ],
       });
     }

@@ -53,6 +53,9 @@ export function AddMemberDialog({
   const [submitting, setSubmitting] = useState(false);
 
   function setOpen(next: boolean) {
+    // Mid-submit the loop below still owns `picked`; closing would drop the
+    // people not sent yet and hide which of them were refused.
+    if (!next && submitting) return;
     if (!next) {
       setPicked([]);
       setRole("MEMBER");
@@ -114,6 +117,7 @@ export function AddMemberDialog({
           </DialogTitle>
           <DialogClose
             aria-label="Close"
+            disabled={submitting}
             className="flex items-center justify-center rounded-full p-1 text-xl leading-none text-[#6B6D7C] hover:text-[#16181D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:text-foreground"
           >
             ×
@@ -132,6 +136,7 @@ export function AddMemberDialog({
               label="Search people to add"
               multiple
               autoFocus
+              disabled={submitting}
               projectId={projectId}
               selected={picked}
               onPick={(person) => {
