@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildBurndown,
-  doneAt,
   drawnPoints,
   burndownDays,
   sizeOf,
@@ -347,27 +346,45 @@ describe("an active sprint past its end date (12_Metrics §6)", () => {
   });
 });
 
-describe("doneAt (02_home BR-19, BR-23)", () => {
+describe("members at the last drawn point (02_home BR-19, BR-23)", () => {
+  const issues = [
+    { id: "a", status: "DONE", storyPoints: 3, estimateMinutes: null },
+    { id: "b", status: "IN_PROGRESS", storyPoints: 5, estimateMinutes: null },
+  ];
+  const transitions = [
+    { issueId: "a", from: "TODO", to: "DONE", at: new Date("2026-12-02T09:00:00Z") },
+    { issueId: "b", from: "TODO", to: "DONE", at: new Date("2026-12-02T10:00:00Z") },
+    { issueId: "b", from: "DONE", to: "IN_PROGRESS", at: new Date("2026-12-03T10:00:00Z") },
+  ];
+  const window = { startDate: new Date("2026-12-01T00:00:00Z"), endDate: new Date("2026-12-03T00:00:00Z") };
+  const done = (today: string) =>
+    buildBurndown(issues, transitions, window, "points", utc(today)).members.filter((m) => m.done).map((m) => m.id);
+
   it("agrees with the series on the same day, including a reopened issue", () => {
-    const issues = [
-      { id: "a", status: "DONE", storyPoints: 3, estimateMinutes: null },
-      { id: "b", status: "IN_PROGRESS", storyPoints: 5, estimateMinutes: null },
-    ];
-    const transitions = [
-      { issueId: "a", from: "TODO", to: "DONE", at: new Date("2026-12-02T09:00:00Z") },
-      { issueId: "b", from: "TODO", to: "DONE", at: new Date("2026-12-02T10:00:00Z") },
-      { issueId: "b", from: "DONE", to: "IN_PROGRESS", at: new Date("2026-12-03T10:00:00Z") },
-    ];
-    expect([...doneAt(issues, transitions, "2026-12-01")]).toEqual([]);
-    expect([...doneAt(issues, transitions, "2026-12-02")].sort()).toEqual(["a", "b"]);
-    expect([...doneAt(issues, transitions, "2026-12-03")]).toEqual(["a"]);
-    const series = buildBurndown(
+    expect(done("2026-12-01")).toEqual([]);
+    expect(done("2026-12-02").sort()).toEqual(["a", "b"]);
+    expect(done("2026-12-03")).toEqual(["a"]);
+    const series = buildBurndown(issues, transitions, window, "points", utc("2026-12-03"));
+    expect(dayPoints(series.points).map((p) => series.scope - (p.remaining ?? 0))).toEqual([0, 8, 3]);
+    expect(series.members).toEqual([
+      { id: "a", size: 3, done: true },
+      { id: "b", size: 5, done: false },
+    ]);
+  });
+
+  it("is empty before the sprint starts", () => {
+    expect(buildBurndown(issues, transitions, window, "points", utc("2026-11-30")).members).toEqual([]);
+  });
+
+  it("stops at the completion of a sprint closed mid-day", () => {
+    const closed = buildBurndown(
       issues,
       transitions,
-      { startDate: new Date("2026-12-01T00:00:00Z"), endDate: new Date("2026-12-03T00:00:00Z") },
+      { ...window, completedAt: new Date("2026-12-03T09:00:00Z") },
       "points",
-      new Date("2026-12-03T12:00:00Z"),
+      utc("2026-12-10"),
     );
-    expect(dayPoints(series.points).map((p) => series.scope - (p.remaining ?? 0))).toEqual([0, 8, 3]);
+    // b reopened at 10:00, after the close: Done when the sprint ended.
+    expect(closed.members.filter((m) => m.done).map((m) => m.id).sort()).toEqual(["a", "b"]);
   });
 });

@@ -38,8 +38,9 @@ people make staffing and delivery decisions on these numbers.
    `orgClock`). Dates stored as dates (due, start, work, sprint dates) are
    compared as dates. Timestamps are compared with the instant the org day
    began (`zonedDayStart`). A timestamp's own label ("2 h ago") is
-   presentation and may use the reader's zone. The exceptions still on UTC
-   are named per metric below (TZ-3).
+   presentation and may use the reader's zone. The burndown was the last
+   metric to sample UTC days; since 2026-12-28 its days are the org's too
+   (§6, TZ-3).
 
 ---
 
@@ -240,8 +241,9 @@ These terms mean exactly this, everywhere:
 
 - **Question:** how much work was still open on each day of the sprint?
 - **Scope:** one sprint in one project: a **start point** (the sprint as it
-  began, at `startDate`, or when its scope was recorded if earlier), then the end
-  of each UTC day `startDate → endDate` inclusive (ADR-0091 §4). Days after
+  began, at the start of `startDate` on the organization's clock, or when its
+  scope was recorded if earlier), then the end of each **organization day**
+  (rule 8, ADR-0095) `startDate → endDate` inclusive (ADR-0091 §4). Days after
   the organization's today (rule 8) carry no `remaining` (null), so the line stops at today while the ideal
   runs to the planned end (ADR-0066). A sprint without both dates has no
   burndown (`null`, with a reason) — never a chart drawn over invented dates.
@@ -262,7 +264,9 @@ These terms mean exactly this, everywhere:
     or out of this sprint after the snapshot and at or before T; else in if
     committed; else in from its `createdAt` if it was created straight into the
     sprint after the snapshot. Soft-deleted at or before T ⇒ out (a scope
-    change that day). Subtasks are not scope;
+    change that day). Subtasks are not scope, so converting a subtask to an
+    issue writes `null → its sprint` and an issue becoming a subtask writes
+    `its sprint → null` (RP-12, 2026-12-28);
   - each point carries `scope(D)` (Σ size of members), `added(D)` and
     `removed(D)` (Σ size of members that joined / left since the previous
     point), and `remaining(D) = committed + Σadded − Σremoved − done(D)`, where
@@ -284,10 +288,13 @@ These terms mean exactly this, everywhere:
 - **Unit** (viewer-selectable, default points):
   `points = storyPoints ?? 0` · `issues = 1` · `hours = estimateMinutes ?? 0`.
 - **Formula:** `remaining(D) = Σ size(i) for each member i whose replayed
-  status at 23:59:59.999Z on day D (or at `completedAt` on the completion day) is
-  not DONE`; the start point samples at the start. Still the UTC end of the day,
-  not the org's: a completion between 00:00 and 05:30 IST counts for the day
-  before (TZ-3).
+  status at the last instant of day D in the organization's zone (or at
+  `completedAt` on the completion day) is not DONE`; the start point samples at
+  the start. Since 2026-12-28 (TZ-3) the day is the org's, not UTC's: a
+  completion at 02:00 IST counts on its own day, as on Home's Completed (§12) and
+  Delivery (§13). Day ends come from `zonedDayEnd`, so a 23- or 25-hour DST day
+  ends at the right instant. The completion day is the org date `completedAt`
+  falls on; `startDate`/`endDate` are calendar dates and never shift.
 - **Status replay is exact, not assumed.** For issue `i` at time `T`:
   1. the `afterData` category of the latest `ISSUE_STATUS_CHANGED` at or before `T`; else
   2. the `beforeData` category of the **earliest** recorded transition — the true
@@ -318,12 +325,21 @@ These terms mean exactly this, everywhere:
   scope(D)` on the last drawn day D, where `scope(D)` is what is in the sprint
   that day (v2) or the cohort's scope (v1); in points, or in issues when no
   issue in the sprint has points.
+- **Home's burn-up** (02_home BR-19, decided 2026-12-28, RP-10) is this
+  series turned over, built by the same load and engine
+  (`loadSprintHistory` + `buildSprintSeries`): per day `scope(D)` and
+  `completed(D) = scope(D) − remaining(D)`, the ideal ending at `committed`,
+  v1 for a sprint without a scope record. Its "completed by type" and
+  Completed by assignee (BR-23) are the members on the last drawn point (the
+  series' `members`), so they add up to the line. The previous-sprint
+  comparison is the share of each day's own scope.
 - **Where:** `src/features/reports/lib/burndown.ts` (pure: `buildScopeBurndown`
   v2, `buildBurndown` v1), `sprint-scope.repository.ts`,
   `report.repository.ts → sprintCohort, statusHistory`,
-  `report.registry.ts → burndown`
-- **Tested:** `burndown.test.ts`, `burndown.scope.test.ts`,
-  `sprint-scope.integration.test.ts` · **ADR-0037, ADR-0091**
+  `report.registry.ts → loadSprintHistory, buildSprintSeries, burndown`,
+  `report.service.ts → sprintReplay` (Home)
+- **Tested:** `burndown.test.ts`, `burndown.scope.test.ts`, `burndown.zone.test.ts`,
+  `sprint-scope.integration.test.ts` · **ADR-0037, ADR-0091, ADR-0095**
 
 ### 7. Time tracking totals (per issue)
 

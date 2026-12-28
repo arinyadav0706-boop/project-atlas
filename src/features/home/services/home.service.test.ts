@@ -233,6 +233,7 @@ describe("team panels are built only for those allowed (BR-22)", () => {
   const replay = {
     sprint: { id: "s1", name: "S1", projectId: "p1", startDate: "2026-12-01", endDate: "2026-12-14" },
     unit: "points" as const,
+    committed: 13,
     scope: 13,
     points: [],
     unsized: 0,

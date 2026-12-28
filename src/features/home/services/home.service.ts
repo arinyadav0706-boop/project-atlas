@@ -511,10 +511,13 @@ export const HomeService = {
       const before = await ReportService.sprintReplay(actor, previousId);
       // Only comparable in the same unit.
       if (before && before.unit === replay.unit) {
+        const drawn = before.points.filter((p) => p.completed !== null);
         previous = {
           name: before.sprint.name,
           scope: before.scope,
-          completed: before.points.flatMap((p) => (p.completed === null ? [] : [p.completed])),
+          // Per day, so its share completed is of that day's scope (RP-10).
+          scopes: drawn.map((p) => p.scope ?? before.scope),
+          completed: drawn.map((p) => p.completed ?? 0),
         };
       }
     }
@@ -532,6 +535,7 @@ export const HomeService = {
       plannedDays: daysBetween(replay.sprint.startDate, plannedEnd) + 1,
       overdueDays: today > plannedEnd ? daysBetween(plannedEnd, today) : 0,
       unit: replay.unit,
+      committed: replay.committed,
       scope: replay.scope,
       completed: drawn.at(-1)?.completed ?? 0,
       unsized: replay.unsized,

@@ -179,13 +179,20 @@ export interface HomeSprintDto {
   /** Whole days past the planned end; the sprint is still active (12_Metrics §6). 0 while it runs. */
   overdueDays: number;
   unit: "points" | "issues";
+  /** Where the ideal ends: the committed scope, as on the Reports burndown (RP-10). */
+  committed: number;
+  /** Scope today (the last drawn day): committed plus added minus removed. */
   scope: number;
   completed: number;
   unsized: number;
   untrackedDone: number;
-  points: { day: string; completed: number | null }[];
-  /** The previous completed sprint, by day number; compared as a share of its own scope (BR-19). */
-  previous: { name: string; scope: number; completed: number[] } | null;
+  /** Per day: scope and completed at the day's end on the org's clock; null after today. */
+  points: { day: string; scope: number | null; completed: number | null }[];
+  /**
+   * The previous completed sprint, by day number: each drawn day's scope and
+   * completed, compared as a share of that day's scope (BR-19).
+   */
+  previous: { name: string; scope: number; scopes: number[]; completed: number[] } | null;
   completedByType: { type: IssueTypeDto; value: number }[];
 }
 

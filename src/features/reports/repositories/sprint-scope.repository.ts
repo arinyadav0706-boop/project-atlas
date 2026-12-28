@@ -92,6 +92,9 @@ export const SprintScopeRepository = {
         createdAt: true,
         deletedAt: true,
         sprintId: true,
+        // Home's breakdowns by type and assignee (02_home BR-19, BR-23).
+        type: true,
+        assigneeId: true,
       },
     });
   },

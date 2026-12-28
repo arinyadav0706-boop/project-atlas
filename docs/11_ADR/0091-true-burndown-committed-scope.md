@@ -160,3 +160,26 @@ RP-10 (Home burn-up on v2), RP-11 (estimate changes as scope change), RP-12
 (membership events on the remaining paths), RP-13 (sprint predictability metric
 from the same rows), RP-14 (scope rows in the VERUS seed) —
 `docs/10_Roadmap/02_Backlog_and_Tech_Debt.md`.
+
+## Amendment — 2026-12-28: Home's burn-up on v2, and the conversions' events
+
+- **Home's burn-up reads v2 (RP-10).** `ReportService.sprintReplay` now loads
+  and builds the sprint exactly as the Reports burndown does
+  (`loadSprintHistory` + `buildSprintSeries` in `report.registry.ts`, shared by
+  both), so a tracked sprint's burn-up draws scope per day and
+  `completed(D) = scope(D) − remaining(D)` — the same numbers the burndown
+  shows on each day. The ideal ends at `committed`; a Scope step line appears
+  once scope has moved, as on Reports. The by-type strip and Completed by
+  assignee read the series' new `members` (what was in the sprint at the last
+  drawn point, with sizes and Done), so they add up to the line. The
+  previous-sprint comparison is the share of each day's own scope. Sprints
+  without a scope record keep v1, now also stopping at `completedAt` as the
+  burndown's v1 does. `doneAt` is retired in favour of `members`.
+- **Conversions write the membership event (RP-12).** Subtasks are not scope
+  (§1), so the event is written in scope terms: subtask → issue writes
+  `{ sprintId: null } → { sprintId: <its sprint> }` (it stays in its parent's
+  sprint, now as scope); an issue becoming a subtask writes
+  `{ sprintId: <its sprint> } → { sprintId: null }`, even when it moves to
+  the parent's sprint, because that sprint counts only the parent. A subtask
+  moving to another parent writes nothing. The replay then places each on the
+  day it happened instead of at the snapshot.

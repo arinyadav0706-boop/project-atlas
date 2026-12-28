@@ -67,6 +67,12 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
             <span aria-hidden className="h-[3px] w-3 rounded-sm bg-cat-blue" />
             Actual
           </li>
+          {g.scope && (
+            <li className="flex items-center gap-1.5">
+              <span aria-hidden className="h-[1.5px] w-3 bg-cat-violet" />
+              Scope
+            </li>
+          )}
           {data.previous && (
             <li className="flex items-center gap-1.5">
               <span aria-hidden className="w-3 border-t-2 border-dashed border-cat-orange" />
@@ -135,6 +141,10 @@ function BurnUp({ data }: { data: HomeSprintDto }) {
               <path d={g.ideal} fill="none" className="stroke-quiet" strokeDasharray="3 3" strokeWidth="2" vectorEffect="non-scaling-stroke" />
               {g.previous && (
                 <path d={g.previous} fill="none" className="stroke-cat-orange" strokeDasharray="5 4" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+              )}
+              {/* Scope added or removed mid-sprint, as the Reports burndown draws it (RP-10). */}
+              {g.scope && (
+                <path d={g.scope} fill="none" className="stroke-cat-violet" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
               )}
               {g.area && <path d={g.area} fill="url(#home-burn-up-area)" />}
               {g.actual && (

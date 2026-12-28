@@ -50,7 +50,8 @@ is the documented scale seam.
   `doneCount` issues: `/projects/:id/issues?completedFrom=…&completedTo=…`,
   labelled "Open the 12 issues done in the last 30 days (9 measured)" (RP-5).
 - BR-4 (Sprint Burndown, **ADR-0037**, v2 **ADR-0091**): remaining work at the
-  sprint's start and at the end of each UTC day, against a straight ideal line.
+  sprint's start and at the end of each organization day (ADR-0095; UTC days
+  until 2026-12-28, TZ-3), against a straight ideal line.
   - **Scope (v2):** starts from the **committed scope** recorded at start.
     Membership is replayed from `ISSUE_SPRINT_CHANGED` after the snapshot (and
     issue creation into the sprint, and soft deletion), so each point carries
@@ -328,8 +329,9 @@ input.
   plus membership replay.
 - ~~`sprint_daily_snapshot`~~ — superseded by ADR-0091 (scope rows at start and
   completion plus the event replay answer the same questions without a job).
-- Home's burn-up on the v2 replay (RP-10); estimate changes as scope change
-  (RP-11); sprint predictability `completed ÷ committed` (RP-13).
+- ~~Home's burn-up on the v2 replay (RP-10)~~ — shipped 2026-12-28; estimate
+  changes as scope change (RP-11); sprint predictability `completed ÷
+  committed` (RP-13).
 - Cumulative flow diagram.
 - Work flow by path in the issue list ("sent back" as a filter), so path
   nodes can link too (ADR-0066).
