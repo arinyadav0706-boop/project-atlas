@@ -138,7 +138,7 @@ describe("manager reach", () => {
   it("reads every active project a report works in, and audits the open", async () => {
     visibility.canViewUserWork.mockResolvedValue(true);
     await SavedViewService.queryIssues(member, { assigneeId: "report-1", openOnly: true });
-    expect(visibility.canViewUserWork).toHaveBeenCalledWith(member, "report-1", "MANAGE_TEAMS");
+    expect(visibility.canViewUserWork).toHaveBeenCalledWith(member, "report-1", "MANAGE_TEAMS", expect.anything());
     expect(repo.projectIdsWorkedIn).toHaveBeenCalledWith("org-1", { userId: "report-1" });
     expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p7"]);
     expect(audit.record).toHaveBeenCalledWith(member, "report-1", "ISSUES");

@@ -3905,6 +3905,13 @@ paths:
         active project in the organization, narrowed by its `projectIds`, as
         the `/issues` list its links open does (BR-3, ADR-0098, FILT-21). The
         response shape is unchanged; `projectsInScope` is that set's size.
+        Every issue card's scope is the `/issues` list's for the same filter,
+        manager reach included (22_saved_views BR-2a, DSH-24, 2026-12-28): a
+        manager's card filtered to a report or managed team, and a report's bar
+        in a breakdown by assignee, count what the list they open counts. A
+        card filtered to a report records the list's `MANAGEMENT_VIEW`
+        (surface `ISSUES`, once a day; ADR-0096 §4) before responding; a
+        failed audit write fails the request.
       parameters:
         - { in: path, name: dashboardId, required: true, schema: { type: string } }
       responses:
@@ -5287,12 +5294,12 @@ components:
         kind: { type: string, enum: [stat, breakdown, list, throughput, cycleTime, rollup, unavailable] }
         projectsInScope:
           type: integer
-          description: Projects actually read after the membership intersection.
+          description: Projects actually read — the Issues list's scope for this filter, a manager's reach included (22_saved_views BR-2a, DSH-24).
         filter: { type: object, description: "The IssueFilter this data was computed from. Absent when unavailable." }
         count: { type: integer, description: "kind=stat" }
         slices:
           type: array
-          description: "kind=breakdown. At most 12, plus an \"Other\" remainder (BR-10)."
+          description: "kind=breakdown. At most 12, plus an \"Other\" remainder (BR-10). Each bar's count is the total of the list it opens; for a manager, a report's bar in a breakdown by assignee also counts that person's work in projects the viewer isn't in (22_saved_views BR-2a; 25_dashboards BR-14, DSH-24), so the bars can add up to more than `total`."
           items:
             type: object
             required: [key, label, count]

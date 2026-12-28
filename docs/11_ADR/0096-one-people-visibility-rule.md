@@ -190,3 +190,31 @@ No schema change: the rows use the existing `audit_logs` table and index.
   `priority=HIGH` with LOW) returns an empty page without reading anything.
   The group narrowing REPLACES that term, so it would otherwise read B's rows
   over a scope widened for A.
+
+## Amendment 2026-12-28 — dashboard cards use the list's reach (DSH-24)
+
+Founder decision 2026-12-28: "cards match the list".
+
+- **§3, dashboards:** an issue card's scope is now the Issues list's for the
+  same filter, from the same code (`SavedViewService.listScopes`, the scoper
+  the list itself uses), so a manager's card filtered to a report or a managed
+  team reads the projects that person or team works in, as the list it opens
+  does. In a breakdown by assignee each named bar is counted over the scope of
+  the list it opens (the card's filter plus that assignee), so a report's bar
+  matches their list; at most 12 bars, one recount each, and only where the
+  scope differs (25_dashboards BR-14). Nobody gains reach the list doesn't
+  give: non-managers and admins are unchanged. The scoper reads the viewer's
+  scope over people once per request and passes it to `canViewUserWork`
+  (new optional `known` argument), which now checks the scope before the
+  same-organization lookup — the same answer, one query fewer for a
+  non-report. RBAC-11's dashboard half is closed by this; dependency pickers
+  remain.
+- **§4, dashboards:** a card whose filter names a report writes the list's
+  `MANAGEMENT_VIEW` row through `ManagementViewAudit.record`, with surface
+  `ISSUES` — not a new `DASHBOARD` value. The card is a view of the very list
+  query its link opens, so one row per viewer, person and UTC day covers both,
+  and Admin → Audit log already links an `ISSUES` row to the person's issues.
+  It is written before the data is returned and fails the request if it
+  can't be. A breakdown's bars write nothing: a breakdown is a roll-up (§4,
+  like Home's Completed by assignee); the bar's link opens the list, which
+  records the read then.

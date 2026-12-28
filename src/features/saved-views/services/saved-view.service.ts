@@ -11,7 +11,11 @@ import {
 } from "@/features/saved-views/repositories/saved-view.repository";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
-import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import {
+  OrgWide,
+  PeopleVisibility,
+  type PeopleScope,
+} from "@/features/authorization/services/people-visibility.service";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { canWriteContent } from "@/features/authorization/permission";
 import {
@@ -102,21 +106,24 @@ function markReadOnly(items: CrossProjectIssueDto[], writable: Set<string> | nul
  * BR-2a: the projects a manager's person or team filter adds, and the person
  * whose work that opens (for the audit trail; null for a team). Nothing for an
  * admin, whose scope is already every project, or for any other filter.
+ * `people` is the viewer's scope over people, passed in so a caller resolving
+ * many filters walks the hierarchy once.
  */
 async function managerReach(
   actor: Actor,
   filter: IssueFilter,
+  people: () => Promise<PeopleScope>,
 ): Promise<{ projectIds: string[]; subjectUserId: string | null }> {
   const none = { projectIds: [], subjectUserId: null };
   if (actor.orgRole === "ADMIN") return none;
   if (filter.assigneeId) {
     if (filter.assigneeId === actor.userId) return none;
-    if (!(await PeopleVisibility.canViewUserWork(actor, filter.assigneeId, OrgWide.WORK))) return none;
+    if (!(await PeopleVisibility.canViewUserWork(actor, filter.assigneeId, OrgWide.WORK, await people()))) return none;
     const rows = await SavedViewRepository.projectIdsWorkedIn(actor.organizationId, { userId: filter.assigneeId });
     return { projectIds: rows.map((r) => r.id), subjectUserId: filter.assigneeId };
   }
   if (filter.teamId) {
-    const scope = await PeopleVisibility.scope(actor, OrgWide.WORK);
+    const scope = await people();
     if (!scope.orgWide && !scope.teamIds.has(filter.teamId)) return none;
     const rows = await SavedViewRepository.projectIdsWorkedIn(actor.organizationId, { teamId: filter.teamId });
     return { projectIds: rows.map((r) => r.id), subjectUserId: null };
@@ -134,12 +141,35 @@ function union(own: string[], extra: string[]): string[] {
   return extra.length ? [...new Set([...own, ...extra])] : own;
 }
 
-async function resolveProjectScope(
-  actor: Actor,
-  filter: IssueFilter,
-): Promise<{ projectIds: string[]; subjectUserId: string | null }> {
-  const [own, reach] = await Promise.all([readableProjectIds(actor, filter), managerReach(actor, filter)]);
-  return { projectIds: narrow(union(own, reach.projectIds), filter), subjectUserId: reach.subjectUserId };
+export interface ListScope {
+  /** The projects the list reads, after `projectIds` narrows them. */
+  projectIds: string[];
+  /** The person a manager's filter opens (BR-2a), for the audit trail; else null. */
+  subjectUserId: string | null;
+}
+
+/**
+ * The list's scope for any number of filters in one request (BR-2, BR-2a,
+ * BR-2b). The viewer's projects, every active project and the viewer's scope
+ * over people are each read at most once, however many filters ask.
+ */
+function listScoper(actor: Actor): (filter: IssueFilter) => Promise<ListScope> {
+  let own: Promise<string[]> | null = null;
+  let all: Promise<string[]> | null = null;
+  let people: Promise<PeopleScope> | null = null;
+  const peopleScope = () => (people ??= PeopleVisibility.scope(actor, OrgWide.WORK));
+  return async (filter) => {
+    const readable =
+      filter.scope === "all"
+        ? (all ??= readableProjectIds(actor, { scope: "all" }))
+        : (own ??= viewerProjectIds(actor));
+    const [base, reach] = await Promise.all([readable, managerReach(actor, filter, peopleScope)]);
+    return { projectIds: narrow(union(base, reach.projectIds), filter), subjectUserId: reach.subjectUserId };
+  };
+}
+
+function resolveProjectScope(actor: Actor, filter: IssueFilter): Promise<ListScope> {
+  return listScoper(actor)(filter);
 }
 
 function toViewDto(row: NonNullable<ViewRow>, actor: Actor): SavedViewDto {
@@ -392,19 +422,14 @@ export const SavedViewService = {
     filters: IssueFilter[],
   ): Promise<{ count: number; capped: boolean }[]> {
     if (filters.length === 0) return [];
-    // Each scope read once for the lot (BR-2, BR-2b).
-    const [own, all, clock] = await Promise.all([
-      viewerProjectIds(actor),
-      filters.some((f) => f.scope === "all") ? readableProjectIds(actor, { scope: "all" }) : Promise.resolve([]),
-      orgClock(actor.organizationId),
-    ]);
+    // Each scope read once for the lot (BR-2, BR-2b), manager reach included
+    // (BR-2a), so a view's count matches the rows it opens.
+    const scopeOf = listScoper(actor);
+    const clock = await orgClock(actor.organizationId);
     return Promise.all(
       filters.map(async (stored) => {
         const filter: IssueFilter = { ...stored, today: clock.todayIso, timeZone: clock.timeZone };
-        // Same scope as the list, manager reach included (BR-2a), so a view's
-        // count matches the rows it opens.
-        const reach = await managerReach(actor, filter);
-        const projectIds = narrow(union(filter.scope === "all" ? all : own, reach.projectIds), filter);
+        const { projectIds } = await scopeOf(filter);
         if (projectIds.length === 0) return { count: 0, capped: false };
         const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
         const counted = await SavedViewRepository.countIssues(
@@ -418,6 +443,17 @@ export const SavedViewService = {
           : { count: counted, capped: false };
       }),
     );
+  },
+
+  /**
+   * The list's scope, for a surface that counts what a list link opens
+   * (25_dashboards BR-3, DSH-24): call once per request, then once per
+   * filter. The same reach as the list, from the same code, so a number and
+   * its list can't disagree; the caller records `subjectUserId` as the list
+   * does (ADR-0096 §4).
+   */
+  listScopes(actor: Actor): (filter: IssueFilter) => Promise<ListScope> {
+    return listScoper(actor);
   },
 
   /**

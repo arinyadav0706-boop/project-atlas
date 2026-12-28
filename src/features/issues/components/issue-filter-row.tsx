@@ -59,6 +59,8 @@ export interface FilterOptions {
   components: { id: string; name: string }[];
   epics: { id: string; key: string; title: string }[];
   sprints: { id: string; name: string; status: string }[];
+  /** The `teamId` filter's team name, named as the workspace names it (FILT-25); null when it isn't known. */
+  teamName?: string | null;
 }
 
 const DUE_LABEL = { TODAY: "Due today", OVERDUE: "Overdue", THIS_WEEK: "Due this week", NONE: "No due date" } as const;
@@ -256,6 +258,15 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
           {filter.status && (
             <Chip label="Status category" onRemove={() => setFilter({ status: undefined })}>
               {CATEGORY[filter.status]}
+            </Chip>
+          )}
+          {filter.teamId && (
+            // Delivery's team rows inside one project land here (FILT-25).
+            <Chip
+              label={`Team: ${options.teamName ?? "One team"}`}
+              onRemove={() => setFilter({ teamId: undefined })}
+            >
+              {options.teamName ?? "One team"}
             </Chip>
           )}
           {filter.noTeam && !filter.teamId && (

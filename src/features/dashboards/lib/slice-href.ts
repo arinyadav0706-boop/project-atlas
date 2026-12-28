@@ -11,6 +11,15 @@ import type { BreakdownByDto } from "@/features/dashboards/types/dashboard.types
  * specific answer wins (IssueFilter.openOnly).
  */
 export function sliceHref(filter: IssueFilter, by: BreakdownByDto, key: string): string | null {
+  const next = sliceFilter(filter, by, key);
+  if (!next) return null;
+  const q = issueFilterToQuery(next);
+  q.set("group", "none");
+  return `/issues?${q.toString()}`;
+}
+
+/** The filter of the list one slice opens, or null for "Other". The card counts a bar over this filter's list scope (DSH-24). */
+export function sliceFilter(filter: IssueFilter, by: BreakdownByDto, key: string): IssueFilter | null {
   if (key === "__other__") return null;
   const next: IssueFilter = { ...filter };
   if (by === "STATUS") next.status = key as IssueStatusDto;
@@ -23,7 +32,5 @@ export function sliceHref(filter: IssueFilter, by: BreakdownByDto, key: string):
     delete next.unassigned;
     next.assigneeId = key;
   }
-  const q = issueFilterToQuery(next);
-  q.set("group", "none");
-  return `/issues?${q.toString()}`;
+  return next;
 }

@@ -67,6 +67,14 @@ describe("canViewUserWork (ADR-0096 §2)", () => {
     expect(await PeopleVisibility.canViewUserWork(timeHolder, "d1", OrgWide.WORK)).toBe(false);
   });
 
+  it("uses a scope the caller already has, and refuses a non-report without the org lookup", async () => {
+    const known = { orgWide: false, teamIds: new Set(["pay"]), reports: new Set(["a1"]) };
+    expect(await PeopleVisibility.canViewUserWork(manager, "a1", OrgWide.WORK, known)).toBe(true);
+    expect(await PeopleVisibility.canViewUserWork(manager, "stranger", OrgWide.WORK, known)).toBe(false);
+    expect(repo.hierarchyRows).not.toHaveBeenCalled();
+    expect(repo.userInOrg).toHaveBeenCalledTimes(1);
+  });
+
   it("nobody sees a person from another organization, admin included (F-1)", async () => {
     repo.userInOrg.mockResolvedValue(null as never);
     expect(await PeopleVisibility.canViewUserWork(admin, "outsider", OrgWide.WORK)).toBe(false);

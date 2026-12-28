@@ -200,3 +200,133 @@ describe("a breakdown slice opens the list it counts (DSH-3, FILT-21)", () => {
     expect(checked).toBe(10);
   });
 });
+
+// DSH-24 (founder decision 2026-12-28, "cards match the list"): a manager's
+// card filtered to a report, and a report's bar in a breakdown by assignee,
+// count what the Issues list they open counts — that person's work in a
+// project the manager isn't in included (22_saved_views BR-2a) — and the card
+// writes the list's MANAGEMENT_VIEW row, once a day (ADR-0096 §4).
+describe("a manager's card counts what its list counts (DSH-24)", () => {
+  async function seedTeam() {
+    const org = await prisma.organization.create({ data: { name: "mgr", domain: "mgr.example.com" } });
+    const mk = (n: string) =>
+      prisma.user.create({ data: { organizationId: org.id, email: `${n}-mgr@x.com`, name: n, orgRole: "MEMBER" } });
+    const [mgr, rep, peer, plain] = [await mk("mgr"), await mk("rep"), await mk("peer"), await mk("plain")];
+    const squad = await prisma.team.create({ data: { organizationId: org.id, name: "Squad", managerId: mgr.id } });
+    await prisma.teamMembership.create({ data: { teamId: squad.id, userId: rep.id } });
+    // A: the manager, the report, a peer and a plain member. B: the report only.
+    const a = await createProjectWithStatuses({ data: { organizationId: org.id, key: "MA", name: "A" } });
+    const b = await createProjectWithStatuses({ data: { organizationId: org.id, key: "MB", name: "B" } });
+    for (const u of [mgr, rep, peer, plain]) {
+      await prisma.projectMember.create({ data: { projectId: a.id, userId: u.id, role: "MEMBER" } });
+    }
+    await prisma.projectMember.create({ data: { projectId: b.id, userId: rep.id, role: "MEMBER" } });
+    type Row = [project: { id: string; key: string }, status: "TODO" | "DONE", assigneeId: string | null];
+    const rows: Row[] = [
+      [a, "TODO", rep.id],
+      [a, "DONE", rep.id],
+      [a, "TODO", peer.id],
+      [a, "TODO", null],
+      [b, "TODO", rep.id],
+      [b, "TODO", rep.id],
+      [b, "DONE", rep.id],
+    ];
+    for (const [i, [project, status, assigneeId]] of rows.entries()) {
+      await prisma.issue.create({
+        data: {
+          projectId: project.id,
+          key: `${project.key}-${i + 1}`,
+          type: "TASK",
+          title: `Issue ${i + 1}`,
+          status,
+          statusId: await statusFor(project.id, status),
+          priority: "MEDIUM",
+          assigneeId,
+          reporterId: mgr.id,
+          rank: `r${i}`,
+        },
+      });
+    }
+    const actor = (id: string): Actor => ({ userId: id, orgRole: "MEMBER", organizationId: org.id });
+    return { mgr: actor(mgr.id), plain: actor(plain.id), rep, peer, squad };
+  }
+
+  async function cards(actor: Actor, repId: string, teamId: string) {
+    const dashboard = await DashboardService.create(actor, { name: "Team", visibility: "PRIVATE" });
+    await DashboardService.setWidgets(actor, dashboard.id, {
+      widgets: [
+        { title: "Report", type: "STAT", width: "SMALL", filter: { assigneeId: repId } },
+        { title: "Report open", type: "LIST", width: "MEDIUM", filter: { assigneeId: repId, openOnly: true } },
+        { title: "Report by status", type: "BREAKDOWN", width: "MEDIUM", filter: { assigneeId: repId }, breakdownBy: "STATUS" },
+        { title: "By person", type: "BREAKDOWN", width: "MEDIUM", filter: {}, breakdownBy: "ASSIGNEE" },
+        { title: "Team", type: "STAT", width: "SMALL", filter: { teamId } },
+      ],
+    });
+    return dashboard.id;
+  }
+
+  /** Every number on the dashboard against the Issues list its link opens. */
+  async function expectCardsMatchLists(actor: Actor, dashboardId: string) {
+    const data = await DashboardService.data(actor, dashboardId);
+    const widgets = (await DashboardService.get(actor, dashboardId)).widgets;
+    const seen: Record<string, number> = {};
+    for (const [i, d] of data.entries()) {
+      const title = widgets[i]!.title;
+      const listed = async (filter: Parameters<typeof issueFilterToQuery>[0]) =>
+        (await SavedViewService.queryIssues(actor, parseIssueFilter(issueFilterToQuery(filter)))).totalCount;
+      if (d.kind === "stat") {
+        expect({ title, count: await listed(d.filter) }).toEqual({ title, count: d.count });
+        seen[title] = d.count;
+      } else if (d.kind === "list") {
+        expect({ title, count: await listed(d.filter) }).toEqual({ title, count: d.total });
+        seen[title] = d.total;
+      } else if (d.kind === "breakdown") {
+        for (const slice of d.slices) {
+          const href = sliceHref(d.filter, widgets[i]!.breakdownBy!, slice.key);
+          if (!href) continue;
+          const list = await SavedViewService.queryIssues(actor, parseIssueFilter(new URL(href, "http://x").searchParams));
+          expect({ title, slice: slice.key, count: list.totalCount }).toEqual({ title, slice: slice.key, count: slice.count });
+          seen[`${title}:${slice.key}`] = slice.count;
+        }
+        expect({ title, total: await listed(d.filter) }).toEqual({ title, total: d.total });
+      }
+    }
+    return seen;
+  }
+
+  it("counts a report's work in a project the manager isn't in, card and bar alike", async () => {
+    const s = await seedTeam();
+    const id = await cards(s.mgr, s.rep.id, s.squad.id);
+    const seen = await expectCardsMatchLists(s.mgr, id);
+    // Five of the report's issues: two in A, three in B (the manager isn't in B).
+    expect(seen["Report"]).toBe(5);
+    expect(seen["Report open"]).toBe(3);
+    expect(seen[`By person:${s.rep.id}`]).toBe(5);
+    expect(seen[`By person:${s.peer.id}`]).toBe(1);
+    expect(seen["By person:__none__"]).toBe(1);
+    expect(seen["Team"]).toBe(5);
+  });
+
+  it("gives someone who manages nobody no extra reach", async () => {
+    const s = await seedTeam();
+    const id = await cards(s.plain, s.rep.id, s.squad.id);
+    const seen = await expectCardsMatchLists(s.plain, id);
+    expect(seen["Report"]).toBe(2);
+    expect(seen[`By person:${s.rep.id}`]).toBe(2);
+    expect(seen["Team"]).toBe(2);
+    expect(await prisma.auditLog.count({ where: { action: "MANAGEMENT_VIEW" } })).toBe(0);
+  });
+
+  it("records the list's management read once a day, however often the dashboard loads", async () => {
+    const s = await seedTeam();
+    const id = await cards(s.mgr, s.rep.id, s.squad.id);
+    await DashboardService.data(s.mgr, id);
+    await DashboardService.data(s.mgr, id);
+    // The Issues list it opens shares the row: same surface, same day.
+    await SavedViewService.queryIssues(s.mgr, { assigneeId: s.rep.id });
+    const rows = await prisma.auditLog.findMany({ where: { action: "MANAGEMENT_VIEW" } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actorId: s.mgr.userId, entityType: "User", entityId: s.rep.id });
+    expect(rows[0]!.afterData).toMatchObject({ surface: "ISSUES" });
+  });
+});

@@ -310,6 +310,12 @@ and Sprint are all views over `Issue`.
   to someone who is not an active account in a live team (22_saved_views
   BR-14e). A named `teamId` wins over it. Delivery's No team numbers open it;
   the project Issues page shows it as a "No team" chip with ×.
+- BR-23 (team chip, FILT-25, 2026-12-28): a `teamId` in the project Issues
+  page's URL (Delivery's team rows inside one project) shows as a "Team:
+  <name>" chip with ×, named from the workspace's own source
+  (`SavedViewService.filterNames`, 22_saved_views BR-14a); "One team" when the
+  name can't be read. Clearing it drops `teamId` from the URL. It replaces the
+  No team chip, as `teamId` wins over `noTeam`.
 
 ## Database
 
