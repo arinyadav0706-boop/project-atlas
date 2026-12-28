@@ -159,7 +159,9 @@ is the documented scale seam.
     reads every active project, as this page counts, so the list holds the
     number for everyone, member of those projects or not; rows the reader
     can't edit are read-only (ADR-0098, 22_saved_views BR-2b; RP-21 closed,
-    the old "can list fewer" note is gone). "No team" has no list yet (RP-22).
+    the old "can list fewer" note is gone). "No team" opens `noTeam=true`,
+    which reads the same rule as the rollup's team join (04_issues BR-22,
+    22_saved_views BR-14e; RP-22 closed 2026-12-28).
     Zeros are plain text.
 
 ## Database
@@ -340,7 +342,7 @@ input.
 - ~~Delivery widgets on dashboards (DSH-2)~~ — built 2026-12-27 (ADR-0097,
   25_dashboards BR-15): Throughput, Cycle time and Rollup cards carry this
   page's figures for their options. Per-project velocity/burndown cards: DSH-20.
-- A team and its sub-teams as one row and one filter (RP-23); a "No team"
-  list (RP-22).
+- A team and its sub-teams as one row and one filter (RP-23). ~~A "No team"
+  list (RP-22)~~ — built 2026-12-28 (`noTeam=true`).
 - Lead time and aging work in progress (12_Metrics, planned).
 - CSV export.

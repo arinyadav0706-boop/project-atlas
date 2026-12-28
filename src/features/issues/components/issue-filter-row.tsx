@@ -258,6 +258,12 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               {CATEGORY[filter.status]}
             </Chip>
           )}
+          {filter.noTeam && !filter.teamId && (
+            // Delivery's "No team" row lands here (RP-22).
+            <Chip label="Team: No team" onRemove={() => setFilter({ noTeam: undefined })}>
+              No team
+            </Chip>
+          )}
           {filter.openOnly && (
             <Chip label="Open only" onRemove={() => setFilter({ openOnly: undefined })}>
               Open

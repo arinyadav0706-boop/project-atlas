@@ -222,8 +222,9 @@ export interface DeliveryRowScope {
 }
 
 /**
- * The issue list that holds exactly what a Delivery number counts, or null
- * when no list can say it ("no team" has no filter yet, RP-22).
+ * The issue list that holds exactly what a Delivery number counts. "No team"
+ * is the list's `noTeam`, which reads the same rule as this page's team join
+ * (RP-22).
  *
  * Inside one project it is that project's Issues page, which everyone can
  * read; across projects it is the Issues workspace over every active project
@@ -234,9 +235,8 @@ export function deliveryIssuesHref(
   scope: DeliveryLinkScope,
   question: DeliveryQuestion,
   row: DeliveryRowScope = {},
-): string | null {
+): string {
   const team = row.team ?? (scope.teamId ? ({ kind: "TEAM", teamId: scope.teamId } as const) : null);
-  if (team?.kind === "NO_TEAM") return null;
   const q = new URLSearchParams();
   if (question.kind === "status") q.set("status", question.status);
   else if (question.kind === "open") q.set("openOnly", "true");
@@ -245,6 +245,7 @@ export function deliveryIssuesHref(
     q.set("completedTo", question.to);
   }
   if (team?.kind === "TEAM") q.set("teamId", team.teamId);
+  if (team?.kind === "NO_TEAM") q.set("noTeam", "true");
   if (team?.kind === "UNASSIGNED") q.set("unassigned", "true");
   const projectId = row.projectId ?? scope.projectId;
   if (projectId) {

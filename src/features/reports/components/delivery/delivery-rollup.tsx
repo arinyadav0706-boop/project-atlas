@@ -31,10 +31,9 @@ const STATUS_LABEL = { TODO: "To do", IN_PROGRESS: "In progress", IN_REVIEW: "In
 const TH = "px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground";
 const TD = "px-3 py-2 text-right tabular-nums";
 
-function Count({ value, href, strong }: { value: number; href: string | null; strong?: boolean }) {
+function Count({ value, href, strong }: { value: number; href: string; strong?: boolean }) {
   if (value === 0) return <span className="text-muted-foreground">0</span>;
   const text = value.toLocaleString("en-US");
-  if (!href) return <span className={strong ? "font-semibold" : undefined}>{text}</span>;
   return (
     <Link
       href={href}
@@ -97,7 +96,7 @@ export function RollupCard({ data, scope, className }: { data: DeliveryDto; scop
         <p className="mt-2 text-[11px] text-muted-foreground">
           {view === "project"
             ? "Open issues now, by status · Done = finished in the range · active projects with any work"
-            : "By the assignee's team · a sub-team sits under its parent and counts its own members only · No team has no list to open yet"}
+            : "By the assignee's team · a sub-team sits under its parent and counts its own members only · No team = assigned to someone in no team, or deactivated"}
         </p>
       }
     >

@@ -234,6 +234,53 @@ describe("Previous and next (BR-14)", () => {
     expect(order).toEqual(made.map((m) => m.id));
   });
 
+  // FILT-11: the arrows follow the groups in the order the page draws them.
+  async function shownOrder(actor: Actor, projectId: string, by: "assignee" | "priority", sort: "KEY_ASC") {
+    const grouped = await IssueService.listGroupedBy(actor, projectId, { by, sort, take: 50 });
+    return grouped.groups.flatMap((g) => g.items.map((i) => i.id));
+  }
+
+  it("grouped by priority, walks most urgent first, group by group", async () => {
+    const { project, asLead } = await seed("nb4");
+    for (const [i, priority] of (["LOW", "HIGHEST", "MEDIUM", "HIGHEST", "LOW", "HIGH"] as const).entries()) {
+      await IssueService.create(asLead, project.id, { type: "TASK", title: `p${i}`, priority });
+    }
+    const order = await shownOrder(asLead, project.id, "priority", "KEY_ASC");
+    expect(order).toHaveLength(6);
+    const options = { filter: {}, sort: "KEY_ASC" as const, group: "priority" as const };
+    expect(await walk(asLead, project.id, order[0]!, options)).toEqual(order);
+    const last = await IssueService.neighbours(asLead, project.id, order.at(-1)!, options);
+    expect(last).toMatchObject({ position: 6, total: 6, nextId: null, previousId: order.at(-2) });
+    // Not the flat key order: the first created (LOW) is not first.
+    const flat = (await IssueService.list(asLead, project.id, { sort: "KEY_ASC", take: 50 })).items.map((i) => i.id);
+    expect(order).not.toEqual(flat);
+  });
+
+  it("grouped by assignee, walks the most-loaded person first and Unassigned last", async () => {
+    const { org, project, lead, asLead } = await seed("nb5");
+    const other = await prisma.user.create({ data: { organizationId: org.id, email: "nb5-o@x.com", name: "Other" } });
+    await prisma.projectMember.create({ data: { projectId: project.id, userId: other.id, role: "MEMBER", createdBy: lead.id } });
+    // Created unassigned first, then the lead once, then Other twice: by load
+    // the page draws Other, the lead, then Unassigned.
+    const plan = [null, lead.id, other.id, null, other.id];
+    for (const [i, assigneeId] of plan.entries()) {
+      await IssueService.create(asLead, project.id, {
+        type: "TASK",
+        title: `a${i}`,
+        priority: "MEDIUM",
+        ...(assigneeId ? { assigneeId } : {}),
+      });
+    }
+    const grouped = await IssueService.listGroupedBy(asLead, project.id, { by: "assignee", sort: "KEY_ASC", take: 50 });
+    expect(grouped.groups.map((g) => g.key)).toEqual([other.id, lead.id, null]);
+    const order = await shownOrder(asLead, project.id, "assignee", "KEY_ASC");
+    const options = { filter: {}, sort: "KEY_ASC" as const, group: "assignee" as const };
+    expect(await walk(asLead, project.id, order[0]!, options)).toEqual(order);
+    // Narrowed to one status and filtered, it still walks exactly what is drawn.
+    const filtered = { filter: { openOnly: true as const }, sort: "KEY_ASC" as const, group: "assignee" as const };
+    expect(await walk(asLead, project.id, order[0]!, filtered)).toEqual(order);
+  });
+
   it("a filtered-out issue gets no arrows rather than wrong ones", async () => {
     const { project, asLead } = await seed("nb3");
     await IssueService.create(asLead, project.id, {

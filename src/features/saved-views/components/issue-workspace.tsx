@@ -154,6 +154,17 @@ export function IssueWorkspace({
   const [filter, setFilter] = useState<IssueFilter>(initialFilter);
   const [sort, setSort] = useState<SavedViewSortDto>(initialSort);
   const [group, setGroup] = useState<SavedViewGroupDto | null>(initialGroup);
+  // People picked from the directory under `scope=all` (FILT-20): outside
+  // BR-18's list, so kept here for the chip, the summary and group headings.
+  const [picked, setPicked] = useState<PersonOption[]>([]);
+  const knownPeople = useMemo(() => {
+    const ids = new Set(people.map((p) => p.id));
+    return picked.length ? [...people, ...picked.filter((p) => !ids.has(p.id))] : people;
+  }, [people, picked]);
+  const rememberPerson = useCallback(
+    (person: PersonOption) => setPicked((current) => (current.some((p) => p.id === person.id) ? current : [...current, person])),
+    [],
+  );
   const [dropped, setDropped] = useState(droppedParams);
 
   const [result, setResult] = useState<IssueQueryResultDto | null>(null);
@@ -508,16 +519,16 @@ export function IssueWorkspace({
 
   const summary = useMemo(
     () => [
-      ...filterChips(filter, people, currentUserId, filterNames).map((c) => c.label),
+      ...filterChips(filter, knownPeople, currentUserId, filterNames).map((c) => c.label),
       `Project: ${projectText(filter, projects)}`,
       ...(filter.search ? [`Search: “${filter.search}”`] : []),
       `Sort: ${SORT_TEXT[sort]}`,
       ...(group ? [`Grouped by ${group}`] : []),
     ],
-    [filter, people, currentUserId, projects, sort, group, filterNames],
+    [filter, knownPeople, currentUserId, projects, sort, group, filterNames],
   );
 
-  const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const peopleById = useMemo(() => new Map(knownPeople.map((p) => [p.id, p])), [knownPeople]);
   const tableGroups: TableGroup[] | undefined = grouped
     ? grouped.groups.map((g) => {
         const id = g.key ?? UNASSIGNED_GROUP_KEY;
@@ -631,10 +642,11 @@ export function IssueWorkspace({
 
         <WorkspaceFilterRow
           names={filterNames}
+          onPersonPicked={rememberPerson}
           filter={filter}
           sort={sort}
           projects={projects}
-          people={people}
+          people={knownPeople}
           currentUserId={currentUserId}
           onChange={applyFilter}
           onSort={applySort}

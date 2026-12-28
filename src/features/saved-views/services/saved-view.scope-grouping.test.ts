@@ -80,7 +80,7 @@ beforeEach(() => {
   repo.countByAssignee.mockResolvedValue([] as never);
   repo.countByPriority.mockResolvedValue([] as never);
   repo.projectIdsWorkedIn.mockResolvedValue([] as never);
-  repo.filterNames.mockResolvedValue({ sprints: [], teams: [], issues: [], labels: [], components: [] } as never);
+  repo.filterNames.mockResolvedValue({ sprints: [], teams: [], issues: [], labels: [], components: [], people: [] } as never);
   vi.mocked(PeopleVisibility.canViewUserWork).mockResolvedValue(false);
   vi.mocked(PeopleVisibility.scope).mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
 });

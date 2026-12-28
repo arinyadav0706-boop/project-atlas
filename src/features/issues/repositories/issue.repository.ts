@@ -138,10 +138,11 @@ export const IssueRepository = {
     return row?.id ?? null;
   },
 
+  /** Where an issue sits in each grouping: its status, assignee and priority groups. */
   findStatusId(id: string) {
     return prisma.issue.findFirst({
       where: { id, deletedAt: null },
-      select: { projectId: true, statusId: true },
+      select: { projectId: true, statusId: true, assigneeId: true, priority: true },
     });
   },
 

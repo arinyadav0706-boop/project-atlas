@@ -17,7 +17,10 @@ import {
   capKeyedGroups,
   narrowToGroup,
   orderKeyedGroups,
+  type KeyedCount,
+  type KeyedGrouping,
 } from "@/features/issues/lib/issue-grouping";
+import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 import { WorkLogRepository } from "@/features/time-tracking/repositories/work-log.repository";
 import { WorkflowService } from "@/features/workflow/services/workflow.service";
 import { rankBetween } from "@/shared/lib/rank";
@@ -157,6 +160,64 @@ function tally(
     statusCounts[row.statusId] = (statusCounts[row.statusId] ?? 0) + row._count._all;
   }
   return { counts, statusCounts };
+}
+
+/**
+ * Assignee or priority totals under the filter: what the Issues page orders
+ * its groups by and what the arrows walk (04_issues BR-14, BR-19), from one
+ * read so the two can't disagree.
+ */
+async function keyedCounts(
+  projectId: string,
+  by: KeyedGrouping,
+  filter: IssueFilter & { statusId?: string },
+  predicates: ResolvedPredicate[],
+): Promise<KeyedCount[]> {
+  if (by === "assignee") {
+    const rows = await IssueRepository.countByAssignee(projectId, filter, predicates);
+    return rows.map((r) => ({ key: r.assigneeId, total: r._count._all }));
+  }
+  const rows = await IssueRepository.countByPriority(projectId, filter, predicates);
+  return rows.map((r) => ({ key: r.priority as string, total: r._count._all }));
+}
+
+/**
+ * BR-14 for assignee and priority groups (FILT-11): the groups in the page's
+ * order — every one, past the drawn cap too, in the same order — and the
+ * issue's own group read with that group's filter, stepping into the
+ * neighbouring group at either edge. Ordering by load costs the one grouped
+ * count the page itself runs; no group is read to find it.
+ */
+async function keyedNeighbours(
+  projectId: string,
+  issueId: string,
+  key: string | null,
+  options: {
+    by: KeyedGrouping;
+    filter: IssueFilter;
+    statusId?: string;
+    sort: ProjectIssueSortDto;
+    predicates: ResolvedPredicate[];
+    total: number;
+  },
+): Promise<IssueNeighboursDto> {
+  const { by, filter, statusId, sort, predicates, total } = options;
+  const outside: IssueNeighboursDto = { position: null, total, previousId: null, nextId: null };
+  const groups = orderKeyedGroups(by, await keyedCounts(projectId, by, { ...filter, statusId }, predicates));
+  const index = groups.findIndex((g) => g.key === key);
+  if (index === -1) return outside;
+  const groupFilter = (k: string | null) => ({ ...narrowToGroup(by, filter, k), statusId });
+  const at = await IssueRepository.neighbours(projectId, groupFilter(key), sort, predicates, issueId);
+  if (!at) return outside;
+  // Every counted group has rows, so the next group's edge is a real row.
+  const edge = (group: KeyedCount | undefined, end: "first" | "last") =>
+    group ? IssueRepository.edge(projectId, groupFilter(group.key), sort, predicates, end) : Promise.resolve(null);
+  const [previousId, nextId] = await Promise.all([
+    at.previousId ? at.previousId : edge(groups[index - 1], "last"),
+    at.nextId ? at.nextId : edge(groups[index + 1], "first"),
+  ]);
+  const earlier = groups.slice(0, index).reduce((sum, g) => sum + g.total, 0);
+  return { position: at.before === null ? null : earlier + at.before + 1, total, previousId, nextId };
 }
 
 type AuditValue = string | number | boolean | null;
@@ -529,13 +590,7 @@ export const IssueService = {
     const [statuses, grouped, keyed] = await Promise.all([
       WorkflowService.listStatuses(actor, projectId),
       IssueRepository.countByStatus(projectId, withoutStatus(filter), predicates),
-      options.by === "assignee"
-        ? IssueRepository.countByAssignee(projectId, scoped, predicates).then((rows) =>
-            rows.map((r) => ({ key: r.assigneeId, total: r._count._all })),
-          )
-        : IssueRepository.countByPriority(projectId, scoped, predicates).then((rows) =>
-            rows.map((r) => ({ key: r.priority as string, total: r._count._all })),
-          ),
+      keyedCounts(projectId, options.by, scoped, predicates),
     ]);
     const { read, more } = capKeyedGroups(orderKeyedGroups(options.by, keyed));
     const groups = await Promise.all(
@@ -569,10 +624,11 @@ export const IssueService = {
 
   /**
    * Previous and next in the list the issue was opened from, and its place in
-   * it (04_issues BR-14). Grouped by status, the list is each status's rows in
-   * workflow order, one status after another, as the Issues page draws it.
-   * Every read is the list's own where and order, so the arrows can't walk a
-   * different list from the one on screen.
+   * it (04_issues BR-14). Grouped, the list is one group's rows after
+   * another's, in the order the Issues page draws the groups: workflow order
+   * for status, `orderKeyedGroups` for assignee (by load, Unassigned last) and
+   * priority (FILT-11). Every read is the list's own where and order, so the
+   * arrows can't walk a different list from the one on screen.
    */
   async neighbours(
     actor: Actor,
@@ -595,9 +651,18 @@ export const IssueService = {
     const outside: IssueNeighboursDto = { position: null, total, previousId: null, nextId: null };
     if (!issue || issue.projectId !== projectId) return outside;
 
-    // Grouped by assignee or priority, the arrows walk the flat sorted list
-    // (FILT-11): stepping across person groups needs their order server-side.
-    if (options.group !== "status") {
+    if (options.group === "assignee" || options.group === "priority") {
+      return keyedNeighbours(projectId, issueId, options.group === "assignee" ? issue.assigneeId : issue.priority, {
+        by: options.group,
+        filter,
+        statusId: options.statusId,
+        sort,
+        predicates,
+        total,
+      });
+    }
+
+    if (options.group === "none") {
       const at = await IssueRepository.neighbours(
         projectId,
         { ...filter, statusId: options.statusId },

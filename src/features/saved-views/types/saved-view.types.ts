@@ -34,6 +34,12 @@ export interface FilterNamesDto {
   issues: Record<string, string>;
   labels: Record<string, string>;
   components: Record<string, string>;
+  /**
+   * Assignee, reporter and mentioned people: any active member, as the
+   * directory names them to everyone (ADR-0101 §1), so a report link's
+   * person outside the picker's own list is still named (FILT-20).
+   */
+  people: Record<string, string>;
 }
 
 export interface SavedViewDto {

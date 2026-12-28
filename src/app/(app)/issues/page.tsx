@@ -36,7 +36,7 @@ export default async function IssuesPage({
   const params = await searchParams;
   const [views, projects, filterableFields, people] = await Promise.all([
     SavedViewService.list(actor),
-    ProjectService.list(actor),
+    ProjectService.listActive(actor),
     CustomFieldService.filterable(actor),
     SavedViewService.assigneeOptions(actor),
   ]);
@@ -79,7 +79,7 @@ export default async function IssuesPage({
 /** Keys that mean the link carries its own question, not just a view's name. */
 const FILTER_OR_SORT = [
   "blocked", "projectIds", "status", "openOnly", "hasEstimate", "sprintId", "epicId",
-  "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "teamId", "due", "dueFrom",
+  "noEpic", "assigneeId", "unassigned", "reporterId", "mentionedUserId", "teamId", "noTeam", "due", "dueFrom",
   "dueTo", "startFrom", "startTo", "completedFrom", "completedTo", "parentId", "type", "subtask", "priority", "labelIds", "componentIds", "search", "cf", "sort",
   // ADR-0098, ADR-0099: a report's scope and a grouping are the link's own too.
   "scope", "group",

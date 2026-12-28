@@ -68,6 +68,12 @@ export interface IssueFilter {
    * team the banner counted. Narrows; another org's team matches nobody.
    */
   teamId?: string;
+  /**
+   * Assigned to someone Delivery's rollup counts under "No team" (RP-22,
+   * ADR-0092 §4): a person in no live team, or a deactivated account, whose
+   * issues no team's number counts. A named `teamId` wins over it.
+   */
+  noTeam?: true;
   /** Nobody is assigned. A named `assigneeId` wins over it. */
   unassigned?: true;
   /** Reported by this person (22_saved_views BR-14b). */

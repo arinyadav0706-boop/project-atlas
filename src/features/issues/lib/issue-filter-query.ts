@@ -18,6 +18,7 @@ export function issueFilterToQuery(filter: IssueFilter): URLSearchParams {
   if (filter.scope) q.set("scope", filter.scope);
   if (filter.sprintId) q.set("sprintId", filter.sprintId);
   if (filter.teamId) q.set("teamId", filter.teamId);
+  else if (filter.noTeam) q.set("noTeam", "true");
   if (filter.epicId) q.set("epicId", filter.epicId);
   else if (filter.noEpic) q.set("noEpic", "true");
   if (filter.assigneeId) q.set("assigneeId", filter.assigneeId);

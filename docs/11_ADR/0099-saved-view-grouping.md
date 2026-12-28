@@ -117,3 +117,15 @@ read, like an unknown priority — instead of a page of rows outside the filter
 (and, for a manager, outside the person their extended scope was computed
 for, ADR-0096 amendment). A group page of a report's work is audited as a
 management read like the first page.
+
+## Amendment 2026-12-28 (previous/next follow the groups, FILT-11)
+
+The issue page's arrows (04_issues BR-14) now walk assignee and priority
+groups in the page's order on the project Issues page: the groups come from
+the same grouped count and `orderKeyedGroups` as the list (`keyedCounts`
+in `issue.service.ts` serves both), the issue's own group is read with
+`narrowToGroup`, and at a group's edge the arrow steps to the next group's
+first (or the previous group's last) row. Ordering by load costs the one
+`groupBy` the page already runs — no group's rows are read to find the
+order. Groups past the 30 drawn follow in the same order, so the arrows
+still visit every row once.

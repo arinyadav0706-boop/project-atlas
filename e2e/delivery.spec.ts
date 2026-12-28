@@ -124,3 +124,39 @@ test("the range and team filters live in the URL", async ({ page }) => {
   await page.waitForURL(/weeks=4/);
   await expect(page.getByText("Finished · last 4 weeks")).toBeVisible();
 });
+
+// RP-22: the rollup's No team row opens the list it counts. Teams are built
+// by other specs, so the assignee is whoever the directory says is in none.
+test("the No team row opens its own list", async ({ page }) => {
+  await signInAs(page, "kavya.iyer@consint.ai");
+  const stamp = Date.now();
+  const key = ("N" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `No team ${stamp}`, key);
+
+  const people = (await (await page.request.get("/api/people?limit=50")).json()) as {
+    items: { id: string; email: string; team: { id: string } | null }[];
+  };
+  const loner = people.items.find((p) => p.team === null);
+  expect(loner, "someone in no team").toBeTruthy();
+  const added = await page.request.post(`/api/projects/${projectId}/members`, {
+    data: { email: loner!.email, role: "MEMBER" },
+  });
+  expect([201, 409]).toContain(added.status());
+  const created = await page.request.post(`/api/projects/${projectId}/issues`, {
+    data: { type: "TASK", title: `Nobody's team ${stamp}`, priority: "MEDIUM", assigneeId: loner!.id },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  await page.goto(`/reports/delivery?projectId=${projectId}`);
+  await page.mouse.move(900, 500);
+  const rollup = page.getByRole("region", { name: "Status rollup" });
+  await rollup.getByRole("radio", { name: "By team" }).click();
+  const row = rollup.getByRole("row", { name: /No team/ });
+  const openLink = row.getByRole("link", { name: "1", exact: true }).last();
+  await expect(openLink).toHaveAttribute("href", `/projects/${projectId}/issues?openOnly=true&noTeam=true`);
+  await openLink.press("Enter");
+  await page.waitForURL(/noTeam=true/);
+  await expect(page.getByText(`Nobody's team ${stamp}`)).toHaveCount(1, { timeout: 15000 });
+  await expect(page.locator('h2:text-is("Issues") + span')).toHaveText("1");
+  await expect(page.getByRole("button", { name: "Remove Team: No team" })).toBeVisible();
+});

@@ -82,6 +82,17 @@ beforeEach(() => {
   org.projectCreationPolicy.mockResolvedValue("EVERYONE");
 });
 
+describe("ProjectService.listActive", () => {
+  it("leaves archived projects out of what a filter can name (FILT-24)", async () => {
+    repo.listActiveWithMembership.mockResolvedValue([
+      { ...baseProject, members: [] },
+      { ...baseProject, id: "proj-2", key: "OLD", status: "ARCHIVED" as const, members: [] },
+    ]);
+    const result = await ProjectService.listActive(actor);
+    expect(result.map((p) => p.id)).toEqual(["proj-1"]);
+  });
+});
+
 describe("ProjectService.create", () => {
   it("creates the project with the creator as LEAD (BR-1)", async () => {
     repo.findByKey.mockResolvedValue(null);
