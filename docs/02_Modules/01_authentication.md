@@ -37,6 +37,10 @@ policy — see ADR-0005 — not enforced at launch.
   escapes them). `k_vya@…` never finds `kavya@…`.
   One active and one deactivated match → the active one is used. An invite
   for an address that already exists in any case is refused as a duplicate.
+  One sign-in runs this lookup **once** (PERF-4): the password check, the
+  admission rules and the session token share the account it found, keyed
+  on the user object Auth.js passes through all three steps, so every rule
+  above still applies to the same row.
 - BR-2: New users default to `orgRole = MEMBER`. The first `ADMIN` is
   created via a one-time seed/bootstrap script (Phase 3), not through the
   UI (there is no UI path to create the first admin from nothing).

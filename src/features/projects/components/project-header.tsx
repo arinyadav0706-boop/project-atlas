@@ -10,7 +10,7 @@ import { LazyCreateIssueDialog } from "@/features/issues/components/lazy-create-
 import { StarProjectButton } from "@/features/projects/components/star-project-button";
 import { initialsOf, stableColour, stableTint } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
-import type { ProjectDto } from "@/features/projects/types/project.types";
+import { PROJECT_HEADER_FACES, type ProjectDto } from "@/features/projects/types/project.types";
 
 // The head of every project page: the key tile, the name and its star,
 // "description · Lead: name", the member stack, the Create issue pill, then
@@ -18,7 +18,6 @@ import type { ProjectDto } from "@/features/projects/types/project.types";
 // 08 (Backlog) and 14 (Timeline), and each tab follows its own screen; the
 // other tabs have no screen of their own and take 06's.
 
-const STACK = 5;
 const ISSUE_PAGE = /^\/projects\/[^/]+\/issues\/[^/]+/;
 const TAB_SEGMENT = /^\/projects\/[^/]+\/([^/]+)/;
 
@@ -100,12 +99,15 @@ export function ProjectHeader({
   starred,
   leadName,
   members,
+  memberCount,
   canWrite,
 }: {
   project: Pick<ProjectDto, "id" | "key" | "name" | "description" | "status" | "myRole">;
   starred: boolean;
   leadName: string | null;
+  /** The first PROJECT_HEADER_FACES members; `memberCount` counts them all. */
   members: HeaderMember[];
+  memberCount: number;
   canWrite: boolean;
 }) {
   const router = useRouter();
@@ -120,8 +122,8 @@ export function ProjectHeader({
   const subtitle = [project.description, leadName && `Lead: ${leadName}`]
     .filter(Boolean)
     .join(" · ");
-  const shown = members.slice(0, STACK);
-  const more = members.length - shown.length;
+  const shown = members.slice(0, PROJECT_HEADER_FACES);
+  const more = memberCount - shown.length;
 
   return (
     <section className={cn("flex shrink-0 flex-col px-4", css.section)}>
@@ -158,7 +160,7 @@ export function ProjectHeader({
             // role can read it, only a lead changes it (ADR-0078).
             <Link
               href={`/projects/${project.id}/settings/members`}
-              aria-label={`${members.length} members — see all`}
+              aria-label={`${memberCount} members — see all`}
               title="See all members"
               className="flex items-center -space-x-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
             >

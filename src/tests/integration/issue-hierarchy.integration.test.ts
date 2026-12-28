@@ -4,7 +4,7 @@ import { IssueService } from "@/features/issues/services/issue.service";
 import { BoardService } from "@/features/board/services/board.service";
 import { ValidationError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
-import { createProjectWithStatuses } from "./helpers/workflow";
+import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
 // Integration — real Postgres. Proves the Epic hierarchy end to end (ADR-0026):
 // create child under epic, detail shows parent + children, board filter by epic,
@@ -121,5 +121,49 @@ describe("Epic hierarchy integration (ADR-0026)", () => {
     });
     expect(updated.epicId).toBeNull();
     expect(updated.epic).toBeNull();
+  });
+});
+
+// PERF-17: the page lists five children; it reads five, and counts the rest.
+describe("an epic's child preview (PERF-17)", () => {
+  it("returns the first five by rank with counts over every child", async () => {
+    const s = await seed("h9");
+    const epic = await IssueService.create(s.actor, s.project.id, {
+      type: "EPIC",
+      title: "Big epic",
+      priority: "MEDIUM",
+    });
+    const keys: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const child = await IssueService.create(s.actor, s.project.id, {
+        type: "TASK",
+        title: `Child ${i}`,
+        priority: "MEDIUM",
+        epicId: epic.id,
+      });
+      keys.push(child.key);
+    }
+    const doneId = await statusFor(s.project.id, "DONE");
+    await prisma.issue.updateMany({
+      where: { key: { in: [keys[0]!, keys[6]!] } },
+      data: { status: "DONE", statusId: doneId },
+    });
+    // A deleted child is neither listed nor counted.
+    await prisma.issue.updateMany({ where: { key: keys[3] }, data: { deletedAt: new Date() } });
+
+    const detail = await IssueService.get(s.actor, epic.id);
+    expect(detail.children.map((c) => c.key)).toEqual([keys[0], keys[1], keys[2], keys[4], keys[5]]);
+    expect(detail.childCount).toBe(6);
+    expect(detail.childDoneCount).toBe(2);
+  });
+
+  it("is empty with zero counts for an epic without children and for a non-epic", async () => {
+    const s = await seed("h10");
+    const epic = await IssueService.create(s.actor, s.project.id, { type: "EPIC", title: "E", priority: "MEDIUM" });
+    const task = await IssueService.create(s.actor, s.project.id, { type: "TASK", title: "T", priority: "MEDIUM" });
+    for (const id of [epic.id, task.id]) {
+      const detail = await IssueService.get(s.actor, id);
+      expect(detail).toMatchObject({ children: [], childCount: 0, childDoneCount: 0 });
+    }
   });
 });

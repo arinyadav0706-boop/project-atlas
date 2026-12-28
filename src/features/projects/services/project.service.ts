@@ -18,10 +18,12 @@ import {
   ValidationError,
 } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
-import type {
-  ProjectDto,
-  ProjectMemberDto,
-  ProjectRoleDto,
+import {
+  PROJECT_HEADER_FACES,
+  type ProjectDto,
+  type ProjectHeaderMembersDto,
+  type ProjectMemberDto,
+  type ProjectRoleDto,
 } from "@/features/projects/types/project.types";
 import type {
   AddProjectMemberInput,
@@ -275,6 +277,30 @@ export const ProjectService = {
       avatarUrl: member.user.avatarUrl,
       role: member.role,
     }));
+  },
+
+  /**
+   * The header on every project page: a few faces, "+N" and "Lead: name". Read
+   * as that, not as the whole member list, which grows with the team (PERF-17).
+   */
+  async headerMembers(actor: Actor, projectId: string): Promise<ProjectHeaderMembersDto> {
+    await requireProject(projectId, actor);
+    const [first, total, lead] = await Promise.all([
+      ProjectRepository.listMembers(projectId, PROJECT_HEADER_FACES),
+      ProjectRepository.countMembers(projectId),
+      ProjectRepository.findFirstLead(projectId),
+    ]);
+    return {
+      shown: first.map((m) => ({ userId: m.userId, name: m.user.name, avatarUrl: m.user.avatarUrl })),
+      total,
+      leadName: lead?.user.name ?? null,
+    };
+  },
+
+  /** The settings nav's member count, without reading the members (PERF-17). */
+  async countMembers(actor: Actor, projectId: string): Promise<number> {
+    await requireProject(projectId, actor);
+    return ProjectRepository.countMembers(projectId);
   },
 
   // LEAD-only; BR-4 blocks membership changes on ARCHIVED projects;

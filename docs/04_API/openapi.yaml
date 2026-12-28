@@ -1593,12 +1593,21 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [issues]
-      summary: Add an item at the end of the checklist
+      summary: Add an item, or several, at the end of the checklist
+      description: >
+        `{ text }` adds one item. `{ texts }` adds several in that order, in one
+        transaction under the same issue lock and 100-item cap (SUB-11): the
+        issue page sends it for a multi-line paste, one entry per non-empty
+        line. All or none — if they would pass the cap, nothing is added and
+        the 409 says how many would fit. Each entry is validated like `text`.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ChecklistItemCreate" }
+            schema:
+              oneOf:
+                - { $ref: "#/components/schemas/ChecklistItemCreate" }
+                - { $ref: "#/components/schemas/ChecklistItemsCreate" }
       responses:
         "201":
           description: Added
@@ -1607,8 +1616,8 @@ paths:
               schema: { $ref: "#/components/schemas/Checklist" }
         "403": { description: Needs project MEMBER or above (BR-5) }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { description: Archived project, or the issue already has 100 items (BR-3) }
-        "422": { description: Blank text, or over 500 characters (BR-4) }
+        "409": { description: "Archived project, or the items would take the issue past 100 (BR-3; nothing is added)" }
+        "422": { description: "Blank text, over 500 characters, or a NUL (BR-4); for `texts`, the message names the entry (`texts.2: …`), and an empty list or more than 100 entries is refused" }
 
   /checklist-items/{itemId}:
     parameters:
@@ -5973,7 +5982,13 @@ components:
         epic: { $ref: "#/components/schemas/EpicSummary", nullable: true }
         children:
           type: array
+          description: >
+            An Epic's first 5 children by rank — what the page and drawer list
+            (04_issues BR-15). `childCount` and `childDoneCount` count them all
+            (PERF-17); the full list is the Issues list filtered by `epicId`.
           items: { $ref: "#/components/schemas/IssueChild" }
+        childCount: { type: integer, minimum: 0, description: "An Epic's live children; 0 for any other type." }
+        childDoneCount: { type: integer, minimum: 0, description: "How many of them are in a DONE-category status." }
         # Subtasks (ADR-0045). `parent` is set only on a SUBTASK; `subtasks`
         # and the roll-up only on a type that may parent one.
         parentId: { type: string, nullable: true }
@@ -6527,6 +6542,21 @@ components:
           minLength: 1
           maxLength: 500
           description: Plain text. Line breaks are folded into spaces and the result trimmed (BR-4). A NUL character is refused with 422.
+
+    ChecklistItemsCreate:
+      type: object
+      required: [texts]
+      description: Several items at once, added in order, all or none (SUB-11).
+      properties:
+        texts:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 500
+            description: Validated like `ChecklistItemCreate.text`.
 
     ChecklistItem:
       type: object

@@ -34,6 +34,7 @@ vi.mock("@/features/issues/repositories/issue.repository", () => ({
     // WHO may act, not about the hierarchy, so it wants stable no-ops.
     listSubtasks: async () => [],
     listChildren: async () => [],
+    countChildren: async () => ({ total: 0, done: 0 }),
     countOpenSubtasks: async () => 0,
     softDeleteSubtasks: async () => ({ count: 0 }),
     detachChildren: async () => ({ count: 0 }),

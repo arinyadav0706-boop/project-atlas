@@ -271,7 +271,8 @@ Drawn from Stitch 06 (`docs/05_UI/stitch/06-project-issues/code/06.html`): the
 project's key in a 36px round tile on its own colour, the name with its star,
 then "description · Lead: name" (either part left out when missing). On the
 right, up to five member faces and "+N", and "Create issue" for anyone who can
-write. Under it, text-only tabs: Issues, Board, Backlog, Timeline, Calendar,
+write. The header reads just that — the first five members, the count and the
+first lead — not the member list, which grows with the team (PERF-17). Under it, text-only tabs: Issues, Board, Backlog, Timeline, Calendar,
 Reports, Settings, the current one bold over a blue line. The breadcrumb is in
 the shell's top bar. Archived and view-only badges sit beside the name.
 

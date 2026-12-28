@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -29,6 +29,7 @@ import {
 import { useChecklist } from "@/features/checklists/components/checklist-provider";
 import { useHideChecked } from "@/features/checklists/hooks/use-hide-checked";
 import { MAX_CHECKLIST_TEXT } from "@/features/checklists/types/checklist.types";
+import { pastedLines } from "@/features/checklists/lib/paste-lines";
 
 // The text rule is the routes' zod schema; it loads when the page is idle
 // rather than with it, as only a save needs it (PERF-26).
@@ -194,6 +195,59 @@ function ChecklistSection({
         "Couldn't add the item.",
       );
       if (!next) setDraft((current) => (current === "" ? submitted : current));
+    } finally {
+      addInFlight.current = false;
+      setAdding(false);
+    }
+  }
+
+  /**
+   * A paste of several lines is several items (SUB-11), added in order in one
+   * request. The paste lands where the cursor is, as it would in a text area,
+   * so "Buy " + "milk⏎eggs" is "Buy milk" and "eggs". A one-line paste is left
+   * to the field.
+   */
+  async function addPasted(event: ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData("text/plain");
+    if (!/[\r\n]/.test(pasted)) return;
+    const field = event.currentTarget;
+    const before = draft;
+    const start = field.selectionStart ?? before.length;
+    const end = field.selectionEnd ?? before.length;
+    const lines = pastedLines(before.slice(0, start) + pasted + before.slice(end));
+    if (lines.length < 2) return;
+    event.preventDefault();
+    if (addInFlight.current) return;
+    addInFlight.current = true;
+    try {
+      const { checklistTextSchema } = await schemas.load();
+      const texts: string[] = [];
+      for (const [i, line] of lines.entries()) {
+        const parsed = checklistTextSchema.safeParse(line);
+        if (!parsed.success) {
+          // Nothing is added and the field is as it was; the paste is still
+          // on the clipboard to fix and try again.
+          toast.error(`Line ${i + 1}: ${parsed.error.issues[0]?.message ?? "This line can't be an item."}`);
+          return;
+        }
+        texts.push(parsed.data);
+      }
+      // As for one item: the field empties as the items are sent, and a
+      // failure puts back only what was typed before the paste, and only into
+      // an empty field.
+      setDraft("");
+      setAdding(true);
+      const next = await write(
+        () =>
+          apiRequest<ChecklistDto>(`/api/issues/${checklist.issueId}/checklist`, {
+            method: "POST",
+            body: { texts },
+          }),
+        null,
+        "Couldn't add the items.",
+      );
+      if (next) setAnnouncement(`Added ${texts.length} checklist items.`);
+      else setDraft((current) => (current === "" ? before : current));
     } finally {
       addInFlight.current = false;
       setAdding(false);
@@ -587,6 +641,7 @@ function ChecklistSection({
                   aria-label="New checklist item"
                   className="h-8"
                   onChange={(e) => setDraft(e.target.value)}
+                  onPaste={(e) => void addPasted(e)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();

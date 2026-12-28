@@ -36,6 +36,7 @@ import {
 import type { Actor } from "@/shared/types/actor";
 import { issueAudience } from "@/features/issues/services/issue-audience";
 import {
+  EPIC_CHILDREN_SHOWN,
   SUBTASK_PARENT_TYPES,
   type EpicSummaryDto,
   type IssueChildDto,
@@ -279,15 +280,25 @@ async function resolve(
   projectId: string,
   actor: Actor,
 ): Promise<{ context: ProjectContext; role: ProjectRoleDto | null }> {
-  const context = await ProjectService.getContext(projectId);
+  // PERF-5: both reads in one round trip. Settled, not Promise.all, so the
+  // errors keep their serial precedence: the project read failing, then
+  // "not found", and only then the membership read failing.
+  const [contextRead, roleRead] = await Promise.allSettled([
+    ProjectService.getContext(projectId),
+    ProjectService.getMemberRole(projectId, actor.userId),
+  ]);
+  if (contextRead.status === "rejected") throw contextRead.reason;
+  const context = contextRead.value;
   // Tenant scope (F-1): a project outside the caller's org is treated as
-  // absent — never reveal existence or content across organizations.
+  // absent — never reveal existence or content across organizations. The
+  // membership row read alongside is discarded unseen.
   if (!context || context.organizationId !== actor.organizationId) {
     throw new NotFoundError("Project not found.");
   }
+  if (roleRead.status === "rejected") throw roleRead.reason;
   // Effective role: org admins act as LEAD (ADR-0024). F-1 is already enforced
   // above, so elevation never crosses tenants.
-  const role = elevate(actor, await ProjectService.getMemberRole(projectId, actor.userId));
+  const role = elevate(actor, roleRead.value);
   return { context, role };
 }
 
@@ -318,7 +329,7 @@ async function toDetailDto(
   row: IssueRow,
   actor: Actor,
   role: ProjectRoleDto | null,
-  children: IssueChildDto[] = [],
+  children: { items: IssueChildDto[]; total: number; done: number } = { items: [], total: 0, done: 0 },
   subtasks: SubtaskDto[] = [],
   dependencies: IssueLinksDto = { links: [], openBlockerKeys: [] },
 ): Promise<IssueDetailDto> {
@@ -342,7 +353,9 @@ async function toDetailDto(
     reporter: row.reporter,
     epicId: row.epicId,
     epic,
-    children,
+    children: children.items,
+    childCount: children.total,
+    childDoneCount: children.done,
     parentId: row.parentId,
     parent,
     subtasks,
@@ -724,10 +737,18 @@ export const IssueService = {
     // exactly what it did before subtasks existed: children only for an Epic
     // (ADR-0026), subtasks only for a type that can have them (ADR-0045). Both
     // parents are already on the row (no N+1).
-    const [children, subtasks, dependencies] = await Promise.all([
+    const [[children, childTotals], subtasks, dependencies] = await Promise.all([
+      // The preview plus counts, not every child: an epic can hold hundreds
+      // and the page lists five (PERF-17).
       row.type === "EPIC"
-        ? IssueRepository.listChildren(row.id)
-        : Promise.resolve([] as Awaited<ReturnType<typeof IssueRepository.listChildren>>),
+        ? Promise.all([
+            IssueRepository.listChildren(row.id, EPIC_CHILDREN_SHOWN),
+            IssueRepository.countChildren(row.id),
+          ])
+        : Promise.resolve([[], { total: 0, done: 0 }] as [
+            Awaited<ReturnType<typeof IssueRepository.listChildren>>,
+            { total: number; done: number },
+          ]),
       canParentSubtask(row.type)
         ? IssueRepository.listSubtasks(row.id)
         : Promise.resolve([] as Awaited<ReturnType<typeof IssueRepository.listSubtasks>>),
@@ -744,14 +765,17 @@ export const IssueService = {
       row,
       actor,
       role,
-      children.map((c) => ({
-        id: c.id,
-        key: c.key,
-        title: c.title,
-        type: c.type,
-        status: c.status,
-        workflowStatus: c.workflowStatus,
-      })),
+      {
+        items: children.map((c) => ({
+          id: c.id,
+          key: c.key,
+          title: c.title,
+          type: c.type,
+          status: c.status,
+          workflowStatus: c.workflowStatus,
+        })),
+        ...childTotals,
+      },
       subtasks,
       dependencies,
     );

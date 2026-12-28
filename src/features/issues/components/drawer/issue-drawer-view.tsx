@@ -294,6 +294,8 @@ export function IssueDrawerView({
                     projectId={projectId}
                     epicId={issue.id}
                     items={issue.children}
+                    total={issue.childCount}
+                    done={issue.childDoneCount}
                     canAdd={issue.canEdit}
                   />
                 )}

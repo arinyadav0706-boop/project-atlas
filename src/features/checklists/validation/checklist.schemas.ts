@@ -27,6 +27,21 @@ export const checklistTextSchema = z
 
 export const createChecklistItemSchema = z.object({ text: checklistTextSchema });
 
+/**
+ * SUB-11: several items in one add, in order — a multi-line paste, one item per
+ * line. Each line is an item's text by the same rule; all are added or none
+ * (BR-3), so the list is capped here too.
+ */
+export const createChecklistItemsSchema = z.object({
+  texts: z
+    .array(checklistTextSchema)
+    .min(1, "Send at least one item.")
+    .max(
+      MAX_CHECKLIST_ITEMS,
+      `A checklist holds at most ${MAX_CHECKLIST_ITEMS} items. Anything bigger belongs in subtasks.`,
+    ),
+});
+
 export const updateChecklistItemSchema = z
   .object({
     text: checklistTextSchema.optional(),
@@ -42,5 +57,6 @@ export const moveChecklistItemSchema = z.object({
 });
 
 export type CreateChecklistItemInput = z.infer<typeof createChecklistItemSchema>;
+export type CreateChecklistItemsInput = z.infer<typeof createChecklistItemsSchema>;
 export type UpdateChecklistItemInput = z.infer<typeof updateChecklistItemSchema>;
 export type MoveChecklistItemInput = z.infer<typeof moveChecklistItemSchema>;

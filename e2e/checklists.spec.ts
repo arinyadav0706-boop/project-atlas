@@ -90,6 +90,36 @@ test("add with Enter, tick, edit, reorder, delete with Undo, and progress on the
   await expect(page.getByTitle("Checklist: 1 of 3 done").first()).toBeVisible({ timeout: 15000 });
 });
 
+// SUB-11: a paste of several lines is one item per non-empty line.
+test("pasting several lines adds one item per line, in order", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const stamp = Date.now();
+  const projectId = await createProject(page, `Checklist paste ${stamp}`);
+  const issue = await createTask(page, projectId, `Paste task ${stamp}`);
+  await page.goto(`/projects/${projectId}/issues/${issue.id}`);
+
+  const section = checklist(page);
+  await section.getByRole("button", { name: "Add checklist item" }).click();
+  const field = section.getByLabel("New checklist item");
+  const added = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/issues/${issue.id}/checklist`) && r.request().method() === "POST",
+  );
+  await field.evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, "Write tests\r\nUpdate runbook\n\n  Ping security  \n");
+  expect((await added).status()).toBe(201);
+  const rows = section.getByRole("list", { name: "Checklist items" }).getByRole("listitem");
+  await expect(rows).toHaveCount(3, { timeout: 15000 });
+  await expect(rows.nth(0)).toContainText("Write tests");
+  await expect(rows.nth(1)).toContainText("Update runbook");
+  await expect(rows.nth(2)).toContainText("Ping security");
+  await expect(section.getByText("0/3")).toBeVisible();
+  // The field is empty and still open for the next item.
+  await expect(field).toHaveValue("");
+});
+
 test("an item becomes a subtask", async ({ page }) => {
   await signInAs(page, DEMO_USERS.lead);
   const stamp = Date.now();

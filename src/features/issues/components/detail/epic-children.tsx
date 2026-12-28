@@ -10,32 +10,34 @@ import { SECTION_ACTION, SectionLabel } from "./detail-ui";
 import { IssueLink } from "./issue-link";
 import { useIssueRefresh } from "./issue-refresh";
 import { useIssueSurface } from "./issue-surface";
-import type { IssueChildDto } from "@/features/issues/types/issue.types";
+import { EPIC_CHILDREN_SHOWN, type IssueChildDto } from "@/features/issues/types/issue.types";
 
 // An epic's child issues (ADR-0026). Not in Stitch 11, whose sample is a bug;
 // drawn like its subtasks table so the page reads as one design, and bounded
 // the same way (04_issues BR-15). Shown on the page and in the drawer, with
-// how many are done and a way to add one (audit I-10).
-
-const SHOWN = 5;
+// how many are done and a way to add one (audit I-10). `items` is the first
+// EPIC_CHILDREN_SHOWN; the counts cover every child (PERF-17).
 
 export function EpicChildren({
   projectId,
   epicId,
   items,
+  total,
+  done,
   canAdd,
 }: {
   projectId: string;
   epicId: string;
   items: IssueChildDto[];
+  total: number;
+  done: number;
   /** A member who can create issues in this project. */
   canAdd: boolean;
 }) {
   const drawer = useIssueSurface() === "drawer";
   const refresh = useIssueRefresh();
   const [creating, setCreating] = useState(false);
-  const done = items.filter((c) => c.status === "DONE").length;
-  const pct = items.length === 0 ? 0 : Math.round((done / items.length) * 100);
+  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   const grid = drawer
     ? "grid grid-cols-[20px_64px_minmax(0,1fr)_auto] items-center gap-x-1"
     : "grid grid-cols-[44px_72px_minmax(0,1fr)_110px] items-center";
@@ -45,20 +47,20 @@ export function EpicChildren({
       <div className="flex items-center justify-between gap-3">
         <SectionLabel>
           <span id={`children-heading-${epicId}`}>Child issues</span>
-          {items.length > 0 && (
+          {total > 0 && (
             <span className="tabular-nums">
               {" "}
-              {done}/{items.length}
+              {done}/{total}
             </span>
           )}
         </SectionLabel>
         <div className="flex items-center gap-3">
-          {items.length > SHOWN && (
+          {total > EPIC_CHILDREN_SHOWN && (
             <Link
               href={`/projects/${projectId}/issues?epicId=${epicId}&group=none`}
               className={SECTION_ACTION}
             >
-              View all {items.length}
+              View all {total}
             </Link>
           )}
           {canAdd && (
@@ -74,14 +76,14 @@ export function EpicChildren({
         </div>
       </div>
 
-      {items.length > 0 && (
+      {total > 0 && (
         <div
           className="h-[5px] w-full overflow-hidden rounded-full bg-border"
           role="progressbar"
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`${done} of ${items.length} child issues done`}
+          aria-label={`${done} of ${total} child issues done`}
         >
           <div
             className="h-full rounded-full bg-success transition-[width] duration-300"
@@ -90,7 +92,7 @@ export function EpicChildren({
         </div>
       )}
 
-      {items.length === 0 ? (
+      {total === 0 ? (
         <p className="text-[13px] text-muted-foreground">
           No child issues yet.{" "}
           {canAdd
@@ -99,7 +101,7 @@ export function EpicChildren({
         </p>
       ) : (
         <ul className="overflow-hidden rounded-xl border border-border bg-surface">
-          {items.slice(0, SHOWN).map((child) => (
+          {items.slice(0, EPIC_CHILDREN_SHOWN).map((child) => (
             <li
               key={child.id}
               className={cn(

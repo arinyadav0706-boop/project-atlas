@@ -128,7 +128,9 @@ export const ProjectRepository = {
     });
   },
 
-  listMembers(projectId: string) {
+  // `take` serves the header's face stack (PERF-17); the pickers read them all
+  // until they move to the shared person picker (UX-29).
+  listMembers(projectId: string, take?: number) {
     return prisma.projectMember.findMany({
       where: { projectId, deletedAt: null },
       include: {
@@ -136,6 +138,20 @@ export const ProjectRepository = {
           select: { id: true, name: true, email: true, avatarUrl: true },
         },
       },
+      orderBy: { createdAt: "asc" },
+      take,
+    });
+  },
+
+  countMembers(projectId: string) {
+    return prisma.projectMember.count({ where: { projectId, deletedAt: null } });
+  },
+
+  /** The longest-standing lead, the one the header names (as `listMembers` order would). */
+  findFirstLead(projectId: string) {
+    return prisma.projectMember.findFirst({
+      where: { projectId, deletedAt: null, role: "LEAD" },
+      select: { user: { select: { name: true } } },
       orderBy: { createdAt: "asc" },
     });
   },

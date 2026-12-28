@@ -13,6 +13,7 @@ import { ChecklistRepository } from "@/features/checklists/repositories/checklis
 import { MAX_CHECKLIST_ITEMS } from "@/features/checklists/validation/checklist.schemas";
 import type {
   CreateChecklistItemInput,
+  CreateChecklistItemsInput,
   MoveChecklistItemInput,
   UpdateChecklistItemInput,
 } from "@/features/checklists/validation/checklist.schemas";
@@ -58,7 +59,17 @@ function audit(
   item: { id: string; text: string },
   extra: { before?: Record<string, unknown>; after?: Record<string, unknown> } = {},
 ) {
-  return AuditLogService.record({
+  return AuditLogService.record(auditEntry(ctx, actor, action, item, extra));
+}
+
+function auditEntry(
+  ctx: IssueContext,
+  actor: Actor,
+  action: string,
+  item: { id: string; text: string },
+  extra: { before?: Record<string, unknown>; after?: Record<string, unknown> } = {},
+) {
+  return {
     organizationId: ctx.organizationId,
     actorId: actor.userId,
     action,
@@ -68,7 +79,7 @@ function audit(
     // `issueId` puts the row in the issue's Activity (ADR-0061); the text is a
     // snapshot, so the line still reads right after the item changes or goes.
     afterData: { issueId: ctx.issueId, text: item.text, ...extra.after },
-  });
+  };
 }
 
 export const ChecklistService = {
@@ -89,6 +100,31 @@ export const ChecklistService = {
     });
     if (!row) throw this.full();
     await audit(ctx, actor, "CHECKLIST_ITEM_ADDED", row);
+    return this.dto(ctx);
+  },
+
+  /**
+   * Several items at the end, in order, in one request (SUB-11): a multi-line
+   * paste. All or none against the cap (BR-3); one Activity line per item, as
+   * if each had been added alone (BR-10).
+   */
+  async addMany(
+    actor: Actor,
+    issueId: string,
+    input: CreateChecklistItemsInput,
+  ): Promise<ChecklistDto> {
+    const ctx = await this.context(actor, issueId);
+    this.assertWrite(ctx);
+    const { added, room } = await ChecklistRepository.appendMany({
+      issueId,
+      texts: input.texts,
+      actorId: actor.userId,
+      max: MAX_CHECKLIST_ITEMS,
+    });
+    if (!added) throw this.noRoom(room, input.texts.length);
+    await AuditLogService.recordMany(
+      added.map((row) => auditEntry(ctx, actor, "CHECKLIST_ITEM_ADDED", row)),
+    );
     return this.dto(ctx);
   },
 
@@ -250,6 +286,14 @@ export const ChecklistService = {
   checked(): ConflictError {
     return new ConflictError(
       "A checked item is finished work. Uncheck it first if it needs its own subtask.",
+    );
+  },
+
+  /** A paste that won't fit (SUB-11): nothing was added, and how much would. */
+  noRoom(room: number, asked: number): ConflictError {
+    if (room === 0) return this.full();
+    return new ConflictError(
+      `This checklist has room for ${room} more ${room === 1 ? "item" : "items"}, and the paste has ${asked} lines, so nothing was added. A checklist holds at most ${MAX_CHECKLIST_ITEMS} items; anything bigger belongs in subtasks.`,
     );
   },
 

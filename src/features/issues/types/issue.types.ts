@@ -7,6 +7,10 @@ import type { IssueLinkDto } from "@/features/dependencies/types/dependency.type
  *  being readable. */
 export const MAX_SUBTASKS_PER_PARENT = 50;
 
+/** How many of an epic's children its page and drawer list (04_issues BR-15);
+ *  the rest are counted and reached through "View all" (PERF-17). */
+export const EPIC_CHILDREN_SHOWN = 5;
+
 export type IssueTypeDto = "EPIC" | "STORY" | "TASK" | "BUG" | "SUBTASK";
 
 /**
@@ -242,9 +246,12 @@ export interface IssueDetailDto extends IssueListItemDto {
   epicId: string | null;
   // Hierarchy (ADR-0026): the parent epic (for a child) and the child issues
   // (for an epic). `epic` is null when the issue has no parent; `children` is
-  // empty for non-epics (and populated only on the detail GET).
+  // empty for non-epics (and populated only on the detail GET). It holds the
+  // first EPIC_CHILDREN_SHOWN by rank; the counts cover them all (PERF-17).
   epic: EpicSummaryDto | null;
   children: IssueChildDto[];
+  childCount: number;
+  childDoneCount: number;
   // Subtasks (ADR-0045). `parent` is set only on a subtask; `subtasks` is
   // populated only for a type that may parent one, and both come back on the
   // detail GET so the page needs no second round-trip.
