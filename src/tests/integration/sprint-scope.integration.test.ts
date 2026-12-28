@@ -5,6 +5,7 @@ import { prisma } from "@/shared/lib/db";
 import { IssueService } from "@/features/issues/services/issue.service";
 import { SprintService } from "@/features/sprints/services/sprint.service";
 import { ReportService } from "@/features/reports/services/report.service";
+import { SprintScopeRepository } from "@/features/reports/repositories/sprint-scope.repository";
 import type { BurndownData, VelocityData } from "@/features/reports/types/report.types";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
@@ -158,6 +159,39 @@ describe("sprint scope (ADR-0091)", () => {
     await prisma.issue.update({ where: { id: a }, data: { status: "TODO", statusId: await statusFor(project.id, "TODO") } });
     const later = (await ReportService.runReport(actor, project.id, "velocity")).data as VelocityData;
     expect(later.sprints[0]!.points).toBe(3);
+  });
+
+  it("reads the sprint's moves in id chunks, merged in time order, the same as one read", async () => {
+    const { actor, project } = await seed("ch");
+    const ids = [];
+    for (const title of ["A", "B", "C", "D", "E"]) ids.push(await task(actor, project.id, title, 1));
+    const s = await SprintService.create(actor, project.id, { name: "S1" });
+    await SprintService.update(actor, s.id, dates());
+    await move(actor, ids[0]!, s.id);
+    await SprintService.start(actor, s.id);
+    const since = (await prisma.sprint.findUniqueOrThrow({ where: { id: s.id } })).scopeSnapshotAt!;
+    // Interleaved across chunks of one: E, then A out, then C, then E out —
+    // a minute apart, so the order can't hang on two writes' milliseconds.
+    const stamped: string[] = [];
+    for (const [id, to] of [[ids[4]!, s.id], [ids[0]!, null], [ids[2]!, s.id], [ids[4]!, null]] as const) {
+      await move(actor, id, to);
+      const row = await prisma.auditLog.findFirstOrThrow({
+        where: { entityId: id, action: "ISSUE_SPRINT_CHANGED", id: { notIn: stamped } },
+        orderBy: { createdAt: "desc" },
+      });
+      stamped.push(row.id);
+      await prisma.auditLog.update({ where: { id: row.id }, data: { createdAt: new Date(since.getTime() + stamped.length * 60_000) } });
+    }
+
+    const whole = await SprintScopeRepository.membershipChanges(project.id, s.id, since);
+    const chunked = await SprintScopeRepository.membershipChanges(project.id, s.id, since, 1);
+    expect(whole.map((c) => [c.issueId, c.from, c.to])).toEqual([
+      [ids[4], null, s.id],
+      [ids[0], s.id, null],
+      [ids[2], null, s.id],
+      [ids[4], s.id, null],
+    ]);
+    expect(chunked).toEqual(whole);
   });
 
   it("velocity takes the 8 most recently completed sprints, ordered by completion, not planned end", async () => {

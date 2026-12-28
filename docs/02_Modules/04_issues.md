@@ -70,7 +70,14 @@ and Sprint are all views over `Issue`.
 - BR-10 (the project's Issues page, Stitch 06/06b/06c): the list is grouped
   by the project's **own workflow statuses**, in workflow order — never a
   fixed four (30_workflow BR-1). Each group:
-  - shows its total under the current filters in its header;
+  - shows its total under the current filters in its header — `status` and
+    `openOnly` included, so the header (the sum of the groups), each group's
+    total and "Showing x of N" count exactly the rows the filter returns, and a
+    list opened from a number (Delivery, Reports, dashboards) adds up to that
+    number. A status the filter excludes has a total of 0 and, the list being
+    filtered, is hidden rather than drawn as an empty group. Only the status
+    chips (`counts`) are counted without `status`/`openOnly`, so each chip
+    keeps its number while the reader picks one (amended 2026-12-28);
   - pages on its own: 25 rows by default (25/50/100), keyset like every list
     (ADR-0040 §6), with "Showing 1–25 of N · Show 25 more · View all →" and
     the pages the cursor stack can reach;

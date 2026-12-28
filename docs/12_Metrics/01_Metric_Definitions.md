@@ -490,8 +490,9 @@ These terms mean exactly this, everywhere:
 - **Scope:** every **active** project in the caller's organization (Arin,
   2026-12-27: everyone sees all active projects, as 03_projects BR-7 lets
   everyone read each project's Reports), optionally one project and the
-  assignees of one team (the team's **direct** members, as the issue filter's
-  `teamId` reads it). All issue types, subtasks and epics included, as
+  assignees of one team (the team's **direct**, **active** members, as the
+  issue filter's `teamId` and Workload read it — a deactivated assignee's
+  issue belongs to no team; amended 2026-12-28). All issue types, subtasks and epics included, as
   Completed (§12) and the `completedFrom/To` filter include them.
 - **Formula:** per week, `count(issues Done now whose Resolved at falls in the
   week)`. Live and soft-deleted rules as everywhere (rule 6).
@@ -539,7 +540,8 @@ These terms mean exactly this, everywhere:
   - a team row for **every** live team, nested under its parent, counting the
     team's **direct members' issues only**; a parent's row does not include its
     sub-teams (the issue filter's `teamId` can't say "and below", RP-23);
-  - **No team** (assigned to someone in no team) and **Unassigned** rows.
+  - **No team** (assigned to someone in no team, or to a deactivated person)
+    and **Unassigned** rows.
   Both groupings sum the same per-(project, team, status) counts, so their
   totals are always equal.
 - **The list:** each count opens the issue list under the same filter

@@ -1214,8 +1214,9 @@ paths:
         path already fixes the scope. `statusId` narrows to one of the project's
         own statuses, which is how each status group on the page asks for its
         next page. `statusCounts` is the per-status total under the filter
-        WITHOUT `statusId`, so every group header can show its total from any
-        one response.
+        WITHOUT `statusId` (but with `status`/`openOnly`), so every group header
+        can show its total from any one response and the totals add up to the
+        rows the filter returns.
       parameters:
         - { in: query, name: statusId, schema: { type: string }, description: "One of this project's workflow statuses. An id from another project matches nothing." }
         - { in: query, name: status, schema: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }, description: "A status CATEGORY." }
@@ -1258,11 +1259,11 @@ paths:
                   nextCursor: { type: string, nullable: true }
                   counts:
                     type: object
-                    description: Totals per status CATEGORY plus ALL, under the filter without `status`.
+                    description: Totals per status CATEGORY plus ALL, under the filter without `status` and `openOnly` (the status chips).
                     additionalProperties: { type: integer }
                   statusCounts:
                     type: object
-                    description: Totals per workflow status id, under the filter without `statusId`. A status with no matching issue is absent.
+                    description: Totals per workflow status id, under the filter without `statusId`; `status` and `openOnly` still apply, so a status they exclude is absent. A status with no matching issue is absent.
                     additionalProperties: { type: integer }
     post:
       tags: [issues]
@@ -3431,7 +3432,12 @@ paths:
         Same filter parameters as `/issues/groups`. The scope is resolved from
         the unnarrowed filter, so a group pages through exactly the rows its
         total counted. A priority `key` that names no priority returns an
-        empty page.
+        empty page, and so does a `key` the filter's own term excludes
+        (`assigneeId=A` with key B or `none`, `unassigned=true` with a person,
+        `priority=HIGH` with LOW): the group is empty under the filter, and
+        narrowing to it must not replace the term the scope was computed from.
+        A page of a report's work is audited `MANAGEMENT_VIEW` like the first
+        page (ADR-0096 §4).
       parameters:
         - { in: query, name: by, required: true, schema: { type: string, enum: [assignee, priority] } }
         - { in: query, name: key, required: true, schema: { type: string, maxLength: 64 }, description: "A user id, a priority, or `none` for Unassigned." }

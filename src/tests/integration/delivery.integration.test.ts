@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/lib/db";
 import { DeliveryService } from "@/features/reports/services/delivery.service";
+import { DeliveryRepository } from "@/features/reports/repositories/delivery.repository";
 import { ReportService } from "@/features/reports/services/report.service";
 import { IssueService } from "@/features/issues/services/issue.service";
 import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
@@ -91,7 +92,10 @@ async function projectListCount(actor: Actor, href: string): Promise<number> {
   const projectId = url.pathname.split("/")[2]!;
   const { filter } = readListQuery(url.searchParams);
   const page = await IssueService.list(actor, projectId, { filter, take: 100 });
-  return filter.status ? page.counts[filter.status] : page.counts.ALL;
+  // The page's header: the sum of its group totals, which must be its rows.
+  const header = Object.values(page.statusCounts).reduce((a, b) => a + b, 0);
+  expect(page.items).toHaveLength(header);
+  return header;
 }
 
 beforeEach(reset);
@@ -242,6 +246,21 @@ describe("the Delivery page (11_reports BR-10)", () => {
     }
   });
 
+  it("counts a deactivated member's work under no team, as the team's list does (ADR-0096 §3)", async () => {
+    const { actor, child } = await world();
+    const mob = await prisma.teamMembership.findFirstOrThrow({ where: { teamId: child.id }, select: { userId: true } });
+    await prisma.user.update({ where: { id: mob.userId }, data: { isActive: false } });
+
+    const data = await DeliveryService.get(actor, { weeks: 4 });
+    expect(data.byTeam.find((t) => t.id === child.id)).toMatchObject({ open: 0, done: 0 });
+    expect(data.byTeam.find((t) => t.kind === "NO_TEAM")).toMatchObject({ open: 2, done: 1 });
+    const filter = parseIssueFilter(
+      new URL(deliveryIssuesHref(data.filters, { kind: "open" }, { team: { kind: "TEAM", teamId: child.id } })!, "http://x").searchParams,
+    );
+    expect((await SavedViewService.queryIssues(actor, filter)).totalCount).toBe(0);
+    expect((await DeliveryService.get(actor, { weeks: 4, teamId: child.id })).totals).toMatchObject({ open: 0, done: 0 });
+  });
+
   it("drops a filter that names an archived project or another organization's team", async () => {
     const { actor, archived } = await world();
     const foreignTeam = await prisma.team.create({
@@ -257,5 +276,38 @@ describe("the Delivery page (11_reports BR-10)", () => {
     const data = await DeliveryService.get(actor, { weeks: 4, projectId: mine.id });
     expect(data.filters.projectId).toBe(mine.id);
     expect(data.totals).toMatchObject({ open: 2, done: 0 });
+  });
+});
+
+describe("the finished window is the same instants in any session time zone", () => {
+  // `resolvedAt` is a `timestamp` (UTC wall clock); the window arrives as
+  // Dates. Compared raw, Postgres reads the column in the session's zone, so a
+  // server defaulting to Asia/Kolkata moved every week boundary by 5½ hours.
+  it("finds an issue finished at 12:00 UTC in [11:00, 13:00) and not in [06:00, 07:00)", async () => {
+    const { org: o, lead } = await org("tz");
+    const p = await project(o.id, lead.id, "TZ");
+    const { id } = await issue(p.id, lead.id);
+    await prisma.issue.update({
+      where: { id },
+      data: { status: "DONE", statusId: await statusFor(p.id, "DONE"), resolvedAt: new Date("2026-12-10T12:00:00Z") },
+    });
+    const scope = { kind: "project" as const, projectId: p.id };
+    const db = (await prisma.$queryRaw<{ db: string }[]>`SELECT current_database() AS db`)[0]!.db;
+    try {
+      for (const zone of ["Asia/Kolkata", "UTC", "America/New_York"]) {
+        await prisma.$executeRawUnsafe(`ALTER DATABASE "${db}" SET timezone TO '${zone}'`);
+        // A new session picks the database's setting up.
+        await prisma.$disconnect();
+        const session = await prisma.$queryRaw<{ tz: string }[]>`SELECT current_setting('TimeZone') AS tz`;
+        expect(session[0]?.tz).toBe(zone);
+        const hit = await DeliveryRepository.finishedIssues(scope, new Date("2026-12-10T11:00:00Z"), new Date("2026-12-10T13:00:00Z"));
+        expect(hit.map((r) => r.resolvedAt.toISOString())).toEqual(["2026-12-10T12:00:00.000Z"]);
+        const shifted = await DeliveryRepository.finishedIssues(scope, new Date("2026-12-10T06:00:00Z"), new Date("2026-12-10T07:00:00Z"));
+        expect(shifted).toEqual([]);
+      }
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER DATABASE "${db}" RESET timezone`);
+      await prisma.$disconnect();
+    }
   });
 });

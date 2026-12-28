@@ -18,6 +18,7 @@ import {
   PRIORITY_ORDER,
   capKeyedGroups,
   narrowToGroup,
+  groupKeyOutsideFilter,
   orderKeyedGroups,
 } from "@/features/issues/lib/issue-grouping";
 import type {
@@ -358,11 +359,17 @@ export const SavedViewService = {
   ): Promise<IssueGroupPageDto> {
     // A key that names no group of this kind is an empty group, like any lens.
     if (by === "priority" && !(PRIORITY_ORDER as readonly string[]).includes(key)) return { items: [], nextCursor: null };
+    const groupKey = by === "assignee" && key === UNASSIGNED_GROUP_KEY ? null : key;
+    // So is a key the filter's own term excludes: narrowing would REPLACE that
+    // term and read someone else's rows over a scope computed for the person
+    // the filter names (BR-2a). Answered before anything is read.
+    if (groupKeyOutsideFilter(by, applied, groupKey)) return { items: [], nextCursor: null };
     const filter = await withOrgToday(actor.organizationId, applied);
-    const { projectIds } = await resolveProjectScope(actor, filter);
+    const { projectIds, subjectUserId } = await resolveProjectScope(actor, filter);
+    // A manager paging a report's work is a management read, like the first page (ADR-0096 §4).
+    if (subjectUserId) await ManagementViewAudit.record(actor, subjectUserId, "ISSUES");
     const take = Math.min(Math.max(page.take ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
     if (projectIds.length === 0) return { items: [], nextCursor: null };
-    const groupKey = by === "assignee" && key === UNASSIGNED_GROUP_KEY ? null : key;
     const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
     const [rows, writable] = await Promise.all([
       SavedViewRepository.listIssues(projectIds, narrowToGroup(by, filter, groupKey), sort, { cursor: page.cursor, take }, predicates),

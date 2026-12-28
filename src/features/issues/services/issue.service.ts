@@ -99,9 +99,9 @@ type InternalCreateIssueInput = Omit<CreateIssueInput, "type"> & {
 const canWrite = canWriteContent;
 
 /**
- * The filter minus its status constraints — what the per-status totals are
- * counted under, so a group header keeps its number while the reader narrows
- * to one status.
+ * The filter minus its status constraints — what the one count read runs
+ * under, so the status chips keep their numbers while the reader narrows to
+ * one; `tally` puts the constraints back for the group totals.
  */
 function withoutStatus(filter: IssueFilter): IssueFilter {
   const rest = { ...filter };
@@ -127,15 +127,33 @@ function pageSizeOf(take: number | undefined): number {
 // existing importers keep working.
 export { MAX_KEYED_GROUPS };
 
-/** Category totals (the status chips) and per-status totals (the groups). */
+/**
+ * Whether a status category survives the filter's `status`/`openOnly` — the
+ * same rule `issueFilterWhere` applies, `status` beating `openOnly`.
+ */
+function inStatusScope(filter: IssueFilter, status: IssueStatusDto): boolean {
+  if (filter.status) return status === filter.status;
+  if (filter.openOnly) return status !== "DONE";
+  return true;
+}
+
+/**
+ * Category totals (the status chips) and per-status totals (the groups, the
+ * header and "Showing x of N"), from ONE count read under the status-free
+ * filter. The chips ignore `status`/`openOnly` so each keeps its number while
+ * the reader picks one; the group totals honour them, so a list opened from a
+ * card adds up to the card's number (04_issues BR-10).
+ */
 function tally(
   grouped: { status: IssueStatusDto; statusId: string; _count: { _all: number } }[],
+  filter: IssueFilter,
 ): { counts: IssueStatusCounts; statusCounts: Record<string, number> } {
   const counts: IssueStatusCounts = { ALL: 0, TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, DONE: 0 };
   const statusCounts: Record<string, number> = {};
   for (const row of grouped) {
     counts[row.status] += row._count._all;
     counts.ALL += row._count._all;
+    if (!inStatusScope(filter, row.status)) continue;
     statusCounts[row.statusId] = (statusCounts[row.statusId] ?? 0) + row._count._all;
   }
   return { counts, statusCounts };
@@ -419,7 +437,7 @@ export const IssueService = {
     return {
       items: items.map((row) => toIssueCardDto(row, clock.today)),
       nextCursor,
-      ...tally(grouped),
+      ...tally(grouped, filter),
     };
   },
 
@@ -450,7 +468,7 @@ export const IssueService = {
       WorkflowService.listStatuses(actor, projectId),
       IssueRepository.countByStatus(projectId, withoutStatus(filter), predicates),
     ]);
-    const { counts, statusCounts } = tally(grouped);
+    const { counts, statusCounts } = tally(grouped, filter);
     // A status filter outside this project's workflow narrows to nothing,
     // exactly as the list itself would.
     const shown = options.statusId
@@ -544,7 +562,7 @@ export const IssueService = {
       by: options.by,
       statuses,
       groups,
-      counts: tally(grouped).counts,
+      counts: tally(grouped, filter).counts,
       more,
     };
   },
@@ -571,7 +589,7 @@ export const IssueService = {
       IssueRepository.countByStatus(projectId, { ...filter, statusId: options.statusId }, predicates),
       WorkflowService.listStatuses(actor, projectId),
     ]);
-    const { statusCounts } = tally(grouped);
+    const { statusCounts } = tally(grouped, filter);
     const shown = options.statusId ? statuses.filter((s) => s.id === options.statusId) : statuses;
     const total = shown.reduce((sum, s) => sum + (statusCounts[s.id] ?? 0), 0);
     const outside: IssueNeighboursDto = { position: null, total, previousId: null, nextId: null };

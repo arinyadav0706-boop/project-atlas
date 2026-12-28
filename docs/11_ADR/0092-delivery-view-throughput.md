@@ -189,3 +189,25 @@ widget's options, so a widget and the Delivery page can never disagree.
   RP-21 (Issues workspace reach for non-members); RP-22 ("No team" filter);
   RP-23 (team subtree filter and totals); RP-24 (percentiles in SQL if rows
   grow; the 2,000-project picker cap); RP-25 (ADR-0095 time zone follow-through).
+
+## Amendment 2026-12-28 (bug hunt)
+
+- **Session time zone.** `finishedIssues` compared `resolvedAt` (a `timestamp`
+  column, UTC wall clock) with raw `Date` parameters, which Prisma sends as
+  `timestamptz`; Postgres then reads the column in the session's zone, so on
+  a server whose default zone isn't UTC every window shifted by the offset
+  (proven at +05:30 on Asia/Kolkata). The bounds are now
+  `(${d}::timestamptz AT TIME ZONE 'UTC')`, still a range on
+  `issues(projectId, resolvedAt)`; `delivery.integration.test.ts` checks the
+  same window in Asia/Kolkata, UTC and America/New_York. Other raw SQL of the
+  same shape: RP-26.
+- **Teams are active members.** A team row and the team filter count the
+  issues of the team's direct members **with active accounts**, as the issue
+  list's `teamId` and Workload read it (ADR-0096 §3); a deactivated
+  assignee's issue counts under No team. Before, Delivery counted it under
+  the team while Workload did not, and the list followed Delivery.
+- **The Throughput footer names the org's zone** ("Mon–Sun, Asia/Kolkata"),
+  not a fixed "UTC", since §2's weeks are cut on the org's clock.
+- **The lists add up.** A rollup or tile number opens `?status=` or
+  `?openOnly=true`; the project Issues page's header, group totals and pager
+  now honour both (04_issues BR-10), so the list's header equals the number.

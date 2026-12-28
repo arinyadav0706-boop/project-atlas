@@ -86,7 +86,12 @@ export function issueFilterWhere(
           },
         }
       : {}),
-    ...(filter.teamId ? { assignee: { teamMemberships: { some: { teamId: filter.teamId } } } } : {}),
+    // Active accounts only, as Workload counts a team (12_Metrics §2, ADR-0096
+    // §3): a deactivated member's issues would otherwise inflate the list a
+    // team's number opens.
+    ...(filter.teamId
+      ? { assignee: { isActive: true, deletedAt: null, teamMemberships: { some: { teamId: filter.teamId } } } }
+      : {}),
     // An explicit `type` wins: asking for BUG already answers the subtask
     // question, and applying both would let `type=BUG&subtask=only` return
     // nothing for a reason no reader could see (a subtask's type IS SUBTASK).

@@ -4,6 +4,7 @@ import { SavedViewRepository } from "@/features/saved-views/repositories/saved-v
 import { COUNT_CAP } from "@/features/saved-views/types/saved-view.types";
 import { MAX_KEYED_GROUPS } from "@/features/issues/lib/issue-grouping";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import type { Actor } from "@/shared/types/actor";
 
 // 22_saved_views BR-2b (`scope=all`, ADR-0098) and BR-21 (grouping, ADR-0099).
@@ -218,6 +219,35 @@ describe("grouped read (BR-21, ADR-0099)", () => {
     vi.clearAllMocks();
     expect(await SavedViewService.queryGroupPage(member, {}, "priority", "URGENT")).toEqual({ items: [], nextCursor: null });
     expect(repo.listIssues).not.toHaveBeenCalled();
+  });
+});
+
+describe("a group page under a person filter (ADR-0096 §4, BR-2a)", () => {
+  it("records the management read for a report's group page, as the first page does", async () => {
+    vi.mocked(PeopleVisibility.canViewUserWork).mockResolvedValue(true);
+    repo.projectIdsWorkedIn.mockResolvedValue([{ id: "p9" }] as never);
+    await SavedViewService.queryGroupPage(member, { assigneeId: "u-report" }, "priority", "HIGH");
+    expect(ManagementViewAudit.record).toHaveBeenCalledWith(member, "u-report", "ISSUES");
+    // The report's projects are in scope, the rows still theirs and HIGH.
+    const [projectIds, filter] = repo.listIssues.mock.calls[0]!;
+    expect(projectIds).toEqual(expect.arrayContaining(["p1", "p2", "p9"]));
+    expect(filter).toMatchObject({ assigneeId: "u-report", priority: "HIGH" });
+  });
+
+  it("answers a key the filter excludes with nothing, reading nobody's rows", async () => {
+    vi.mocked(PeopleVisibility.canViewUserWork).mockResolvedValue(true);
+    repo.projectIdsWorkedIn.mockResolvedValue([{ id: "p9" }] as never);
+    const empty = { items: [], nextCursor: null };
+    expect(await SavedViewService.queryGroupPage(member, { assigneeId: "u-report" }, "assignee", "u-other")).toEqual(empty);
+    expect(await SavedViewService.queryGroupPage(member, { assigneeId: "u-report" }, "assignee", "none")).toEqual(empty);
+    expect(await SavedViewService.queryGroupPage(member, { unassigned: true }, "assignee", "u-other")).toEqual(empty);
+    expect(await SavedViewService.queryGroupPage(member, { priority: "HIGH" }, "priority", "LOW")).toEqual(empty);
+    expect(repo.listIssues).not.toHaveBeenCalled();
+    expect(repo.projectIdsWorkedIn).not.toHaveBeenCalled();
+
+    // The filter's own person is its one group.
+    await SavedViewService.queryGroupPage(member, { assigneeId: "u-report" }, "assignee", "u-report");
+    expect(repo.listIssues.mock.calls[0]![1]).toMatchObject({ assigneeId: "u-report" });
   });
 });
 

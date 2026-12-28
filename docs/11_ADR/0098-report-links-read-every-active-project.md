@@ -125,3 +125,12 @@ own queries do (FILT-22).
   pill's "All (N)" counts archived projects too (FILT-24).
 - Follow-up: FILT-20 to FILT-22, FILT-24. New dashboard widgets that count
   Delivery's way (ADR-0092 §6, DSH-2) should link with `scope=all`.
+
+## Amendment 2026-12-28 (bug hunt)
+
+The project-row links (`/projects/{id}/issues?status=…` or `?openOnly=true`)
+opened a page whose header and group totals ignored `status`/`openOnly`, so
+"To do 1" opened "Issues 3" with empty In progress and Done groups. The
+project Issues page now totals under the whole filter (04_issues BR-10); the
+cross-project links were already right. `e2e/delivery.spec.ts` follows a
+rollup number and checks the opened header.

@@ -9,6 +9,9 @@ function sprintIdOf(data: Prisma.JsonValue | null): string | null {
   return null;
 }
 
+// Well under Postgres's 32,767 bind variables, with room for the rest of the where.
+export const ID_CHUNK = 10_000;
+
 // Reads behind burndown v2 and committed-vs-completed velocity (ADR-0091).
 // The writes live with the sprint lifecycle (sprint.repository: start,
 // complete); reports only read. Prisma is imported ONLY in *.repository.ts.
@@ -33,24 +36,33 @@ export const SprintScopeRepository = {
   // rows are not project-scoped, so the project's issues bound the search and
   // `entityType` leads the (entityType, entityId, createdAt) index. Not raw
   // SQL: a Date parameter compared with a `timestamp` column shifts by the
-  // session's time zone.
-  async membershipChanges(projectId: string, sprintId: string, since: Date) {
+  // session's time zone. The ids go in chunks: Postgres takes at most 32,767
+  // bind variables a statement, and a project past that many issues would
+  // otherwise fail the whole Reports page (P2035).
+  async membershipChanges(projectId: string, sprintId: string, since: Date, chunkSize = ID_CHUNK) {
     const issues = await prisma.issue.findMany({ where: { projectId }, select: { id: true } });
-    if (issues.length === 0) return [];
-    const rows = await prisma.auditLog.findMany({
-      where: {
-        entityType: "Issue",
-        action: "ISSUE_SPRINT_CHANGED",
-        entityId: { in: issues.map((i) => i.id) },
-        createdAt: { gt: since },
-        OR: [
-          { beforeData: { path: ["sprintId"], equals: sprintId } },
-          { afterData: { path: ["sprintId"], equals: sprintId } },
-        ],
-      },
-      select: { entityId: true, beforeData: true, afterData: true, createdAt: true },
-      orderBy: { createdAt: "asc" },
-    });
+    const rows: { entityId: string; beforeData: Prisma.JsonValue; afterData: Prisma.JsonValue; createdAt: Date }[] = [];
+    for (let i = 0; i < issues.length; i += chunkSize) {
+      const ids = issues.slice(i, i + chunkSize).map((issue) => issue.id);
+      rows.push(
+        ...(await prisma.auditLog.findMany({
+          where: {
+            entityType: "Issue",
+            action: "ISSUE_SPRINT_CHANGED",
+            entityId: { in: ids },
+            createdAt: { gt: since },
+            OR: [
+              { beforeData: { path: ["sprintId"], equals: sprintId } },
+              { afterData: { path: ["sprintId"], equals: sprintId } },
+            ],
+          },
+          select: { entityId: true, beforeData: true, afterData: true, createdAt: true },
+          orderBy: { createdAt: "asc" },
+        })),
+      );
+    }
+    // Each chunk is in order; the replay needs the merge in order too.
+    if (issues.length > chunkSize) rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     return rows.map((r) => ({
       issueId: r.entityId,
       from: sprintIdOf(r.beforeData),

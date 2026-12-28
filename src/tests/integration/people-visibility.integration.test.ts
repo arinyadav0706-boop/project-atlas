@@ -143,6 +143,31 @@ describe("the My team link counts what Workload counts (BR-2a, ADR-0096 §3)", (
 });
 
 describe("management reads are audited (ADR-0096 §4)", () => {
+  it("a group page of a report's work is audited like the first page, and a foreign key reads nothing", async () => {
+    const s = await seed("au9");
+    await s.issue(s.z.id, s.z.key, s.rep.id);
+    // deep's issue in Z: in the scope rep's filter opened, not in rep's rows.
+    await s.issue(s.z.id, s.z.key, s.deep.id);
+    const mgr = s.actor(s.mgr.id);
+
+    const page = await SavedViewService.queryGroupPage(mgr, { assigneeId: s.rep.id }, "priority", "MEDIUM");
+    expect(page.items.map((i) => i.assignee?.id)).toEqual([s.rep.id]);
+    const rows = await prisma.auditLog.findMany({ where: { action: "MANAGEMENT_VIEW" } });
+    expect(rows.map((r) => [r.actorId, r.entityId, r.afterData])).toEqual([[s.mgr.id, s.rep.id, { surface: "ISSUES" }]]);
+
+    // A key naming someone else can't swap the person after the scope was
+    // computed from rep (BR-2a): no deep rows, no Unassigned rows.
+    for (const key of [s.deep.id, "none"]) {
+      expect(await SavedViewService.queryGroupPage(mgr, { assigneeId: s.rep.id }, "assignee", key)).toEqual({
+        items: [],
+        nextCursor: null,
+      });
+    }
+    // rep's own key is rep's group.
+    const own = await SavedViewService.queryGroupPage(mgr, { assigneeId: s.rep.id }, "assignee", s.rep.id);
+    expect(own.items.map((i) => i.assignee?.id)).toEqual([s.rep.id]);
+  });
+
   it("writes one row per viewer, person and surface a day, and the log reads it", async () => {
     const s = await seed("au1");
     await s.issue(s.z.id, s.z.key, s.rep.id);
