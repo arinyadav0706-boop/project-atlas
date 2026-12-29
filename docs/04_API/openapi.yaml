@@ -3515,9 +3515,13 @@ paths:
                       of this view's projects" (BR-3).
                   projectsMatched:
                     type: integer
+                    nullable: true
                     description: >
                       How many of those projects hold at least one match, the
-                      "· 5 projects" beside the count (ADR-0069 §7).
+                      "· 5 projects" beside the count (ADR-0069 §7). `null`
+                      when more than 10,000 issues match (`totalCountCapped`):
+                      the per-project count is not read then, and the UI says
+                      "up to `projectsInScope` projects" (PERF-28).
                   totalCount: { type: integer, description: "Capped at 10,000 (BR-9a)." }
                   totalCountCapped: { type: boolean }
 
@@ -3530,10 +3534,12 @@ paths:
         `sort` and `take`, with the same server-side project scope. Groups are
         ordered as the project Issues page orders them (people most-loaded
         first, Unassigned last; priorities most urgent first); at most 30 are
-        read from `groupOffset`, each with its first page, and `more` counts
-        the groups after them ("Show more groups", FILT-14). The totals are
-        the flat list's (capped at 10,000). Every group's `total` is exact
-        however many issues match (FILT-23).
+        read from `groupOffset` (at most 10 while `search` is set, FILT-30),
+        each with its first page, and `more` counts the groups after them
+        ("Show more groups", FILT-14). The totals are the flat list's (capped
+        at 10,000), and `projectsMatched` is `null` past the cap as on
+        `GET /issues` (PERF-28). Every group's `total` is exact however many
+        issues match (FILT-23).
       parameters:
         - { in: query, name: by, required: true, schema: { type: string, enum: [assignee, priority] } }
         - { in: query, name: sort, schema: { type: string } }
@@ -3563,7 +3569,7 @@ paths:
                   totalCount: { type: integer }
                   totalCountCapped: { type: boolean }
                   projectsInScope: { type: integer }
-                  projectsMatched: { type: integer }
+                  projectsMatched: { type: integer, nullable: true, description: "As on `GET /issues`: `null` past 10,000 matches (PERF-28)." }
         "401": { description: Not signed in }
         "422": { description: "`by` missing or not assignee/priority, a negative `groupOffset`, or a malformed filter" }
 

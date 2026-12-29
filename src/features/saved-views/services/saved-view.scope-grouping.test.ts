@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
 import { COUNT_CAP } from "@/features/saved-views/types/saved-view.types";
-import { MAX_KEYED_GROUPS } from "@/features/issues/lib/issue-grouping";
+import { MAX_KEYED_GROUPS, SEARCH_GROUP_BATCH } from "@/features/issues/lib/issue-grouping";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import type { Actor } from "@/shared/types/actor";
@@ -288,6 +288,73 @@ describe("a group page under a person filter (ADR-0096 §4, BR-2a)", () => {
     // The filter's own person is its one group.
     await SavedViewService.queryGroupPage(member, { assigneeId: "u-report" }, "assignee", "u-report");
     expect(repo.listIssues.mock.calls[0]![1]).toMatchObject({ assigneeId: "u-report" });
+  });
+});
+
+describe("a grouped search reads a smaller batch of groups (FILT-30)", () => {
+  const people = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ assigneeId: `u-${String(i).padStart(2, "0")}`, _count: { _all: 100 - i } }));
+
+  it("reads SEARCH_GROUP_BATCH groups' pages under a search and counts the rest", async () => {
+    repo.countByAssignee.mockResolvedValue(people(MAX_KEYED_GROUPS + 4) as never);
+    const result = await SavedViewService.queryGroups(member, { search: "login" }, "assignee");
+    expect(result.groups).toHaveLength(SEARCH_GROUP_BATCH);
+    expect(result.more).toBe(MAX_KEYED_GROUPS + 4 - SEARCH_GROUP_BATCH);
+    expect(repo.listIssues).toHaveBeenCalledTimes(SEARCH_GROUP_BATCH);
+    // Totals still cover every group, read or not.
+    expect(result.totalCount).toBe(people(MAX_KEYED_GROUPS + 4).reduce((s, p) => s + p._count._all, 0));
+  });
+
+  it("Show more continues ten at a time, and the batches join up to the unsearched order", async () => {
+    repo.countByAssignee.mockResolvedValue(people(25) as never);
+    const keys: (string | null)[] = [];
+    let offset = 0;
+    for (;;) {
+      const batch = await SavedViewService.queryGroups(member, { search: "login" }, "assignee", undefined, { groupOffset: offset });
+      keys.push(...batch.groups.map((g) => g.key));
+      offset += batch.groups.length;
+      if (batch.more === 0) break;
+    }
+    const whole = await SavedViewService.queryGroups(member, {}, "assignee");
+    expect(keys).toEqual(whole.groups.map((g) => g.key));
+  });
+});
+
+describe("the project count is read only under the count cap (PERF-28)", () => {
+  it("skips the per-project groupBy past COUNT_CAP on the flat list and says null", async () => {
+    repo.countIssues.mockResolvedValue((COUNT_CAP + 1) as never);
+    const result = await SavedViewService.queryIssues(member, {});
+    expect(result).toMatchObject({ totalCountCapped: true, projectsMatched: null, projectsInScope: 2 });
+    expect(repo.matchedProjectCount).not.toHaveBeenCalled();
+  });
+
+  it("reads it at or under the cap", async () => {
+    repo.countIssues.mockResolvedValue(COUNT_CAP as never);
+    repo.matchedProjectCount.mockResolvedValue(2 as never);
+    const result = await SavedViewService.queryIssues(member, {});
+    expect(result).toMatchObject({ totalCountCapped: false, projectsMatched: 2 });
+    expect(repo.matchedProjectCount).toHaveBeenCalledTimes(1);
+  });
+
+  it("needs no read for no matches, or for one project in scope", async () => {
+    repo.countIssues.mockResolvedValue(0 as never);
+    expect((await SavedViewService.queryIssues(member, {})).projectsMatched).toBe(0);
+    repo.countIssues.mockResolvedValue((COUNT_CAP + 1) as never);
+    expect((await SavedViewService.queryIssues(member, { projectIds: ["p1"] })).projectsMatched).toBe(1);
+    expect(repo.matchedProjectCount).not.toHaveBeenCalled();
+  });
+
+  it("does the same on the grouped read, from the groups' sum", async () => {
+    repo.countByAssignee.mockResolvedValue([
+      { assigneeId: "u-a", _count: { _all: 9000 } },
+      { assigneeId: "u-b", _count: { _all: 6000 } },
+    ] as never);
+    expect((await SavedViewService.queryGroups(member, {}, "assignee")).projectsMatched).toBeNull();
+    expect(repo.matchedProjectCount).not.toHaveBeenCalled();
+    repo.countByAssignee.mockResolvedValue([{ assigneeId: "u-a", _count: { _all: 9000 } }] as never);
+    repo.matchedProjectCount.mockResolvedValue(2 as never);
+    expect((await SavedViewService.queryGroups(member, {}, "assignee")).projectsMatched).toBe(2);
+    expect(repo.matchedProjectCount).toHaveBeenCalledTimes(1);
   });
 });
 

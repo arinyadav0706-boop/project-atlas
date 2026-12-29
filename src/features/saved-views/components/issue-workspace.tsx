@@ -20,7 +20,7 @@ import { ViewPanel, type PanelCounts } from "@/features/saved-views/components/v
 import { ViewSwitcher } from "@/features/saved-views/components/view-switcher";
 import { IssueTable, type TableGroup } from "@/features/saved-views/components/issue-table";
 import { groupHeading } from "@/features/issues/components/group-heading";
-import { showMoreGroupsLabel } from "@/features/issues/lib/issue-grouping";
+import { groupBatchSize, showMoreGroupsLabel } from "@/features/issues/lib/issue-grouping";
 import { MoreFiltersPanel } from "@/features/saved-views/components/more-filters-panel";
 import {
   SORT_TEXT,
@@ -709,7 +709,8 @@ export function IssueWorkspace({
         <CountLine
           total={counted?.totalCount ?? null}
           capped={counted?.totalCountCapped ?? false}
-          projects={counted?.projectsMatched ?? 0}
+          projects={counted ? counted.projectsMatched : 0}
+          projectsInScope={counted?.projectsInScope ?? 0}
           loading={loading}
         />
 
@@ -748,7 +749,7 @@ export function IssueWorkspace({
                 onClick={() => void showMoreGroups()}
                 className="font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
               >
-                {loadingGroups ? "Loading…" : showMoreGroupsLabel(grouped.more)}
+                {loadingGroups ? "Loading…" : showMoreGroupsLabel(grouped.more, groupBatchSize(filter))}
               </button>
             </div>
           )}

@@ -22,6 +22,7 @@ import { canWriteContent } from "@/features/authorization/permission";
 import {
   PRIORITY_ORDER,
   capKeyedGroups,
+  groupBatchSize,
   narrowToGroup,
   groupKeyOutsideFilter,
   orderKeyedGroups,
@@ -219,6 +220,23 @@ function resolveProjectScope(actor: Actor, filter: IssueFilter): Promise<ListSco
   return listScoper(actor)(filter);
 }
 
+/**
+ * The "· 5 projects" beside the count (ADR-0069 §7), read only while the list
+ * is countable. Past COUNT_CAP the per-project groupBy would read every match
+ * for one chip, so it is skipped and `null` says "more than the cap matched":
+ * the count line reads "up to N projects" (PERF-28). No match, or one project
+ * in scope, needs no read at all.
+ */
+function matchedProjects(
+  counted: number,
+  projectsInScope: number,
+  count: () => Promise<number>,
+): Promise<number | null> {
+  if (counted === 0) return Promise.resolve(0);
+  if (projectsInScope === 1) return Promise.resolve(1);
+  return counted > COUNT_CAP ? Promise.resolve(null) : count();
+}
+
 function toViewDto(row: NonNullable<ViewRow>, actor: Actor): SavedViewDto {
   // Re-validated on the way out (BR-7/BR-8): the column is JSON and Postgres
   // cannot enforce its shape.
@@ -324,13 +342,16 @@ export const SavedViewService = {
     // Both queries, one round trip's worth of latency. The count is a
     // denominator only — retrieval stays keyset (ADR-0040 §6), so this adds a
     // bounded aggregate and no OFFSET anywhere.
+    const counting = SavedViewRepository.countIssues(projects, filter, COUNT_CAP, predicates);
     const [rows, counted, projectsMatched, writable] = await Promise.all([
       SavedViewRepository.listIssues(projects, filter, sort, {
         cursor: page.cursor,
         take,
       }, predicates),
-      SavedViewRepository.countIssues(projects, filter, COUNT_CAP, predicates),
-      SavedViewRepository.matchedProjectCount(projects, filter, predicates),
+      counting,
+      counting.then((c) =>
+        matchedProjects(c, projectsInScope, () => SavedViewRepository.matchedProjectCount(projects, filter, predicates)),
+      ),
       writableProjectIds(actor),
     ]);
 
@@ -367,7 +388,8 @@ export const SavedViewService = {
    * sum: they partition the list, so it is the flat count, capped the same way.
    *
    * `groupOffset` (FILT-14) skips the groups already shown: "Show more
-   * groups" reads the next `MAX_KEYED_GROUPS` in the same order.
+   * groups" reads the next batch in the same order — `MAX_KEYED_GROUPS`, or
+   * `SEARCH_GROUP_BATCH` while a search is on (FILT-30).
    */
   async queryGroups(
     actor: Actor,
@@ -393,8 +415,7 @@ export const SavedViewService = {
     if (projectsInScope === 0) return empty;
 
     const predicates = await CustomFieldService.resolvePredicates(actor, filter.customFields);
-    const [projectsMatched, keyed, writable] = await Promise.all([
-      SavedViewRepository.matchedProjectCount(projects, filter, predicates),
+    const [keyed, writable] = await Promise.all([
       by === "assignee"
         ? SavedViewRepository.countByAssignee(projects, filter, predicates).then((rows) =>
             rows.map((r) => ({ key: r.assigneeId, total: r._count._all })),
@@ -405,16 +426,21 @@ export const SavedViewService = {
       writableProjectIds(actor),
     ]);
     const counted = keyed.reduce((sum, g) => sum + g.total, 0);
-    const { read, more } = capKeyedGroups(orderKeyedGroups(by, keyed), page.groupOffset);
+    const { read, more } = capKeyedGroups(orderKeyedGroups(by, keyed), page.groupOffset, groupBatchSize(filter));
     const today = dayFromIso(filter.today);
-    const groups = await Promise.all(
-      read.map(async ({ key, total }) => {
-        const rows = await SavedViewRepository.listIssues(projects, narrowToGroup(by, filter, key), sort, { take }, predicates);
-        const hasMore = rows.length > take;
-        const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)), writable);
-        return { key, total, items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
-      }),
-    );
+    // The project count waits for the groups' sum (the capped count) and then
+    // runs beside the group pages, so it adds no step of its own (PERF-28).
+    const [projectsMatched, groups] = await Promise.all([
+      matchedProjects(counted, projectsInScope, () => SavedViewRepository.matchedProjectCount(projects, filter, predicates)),
+      Promise.all(
+        read.map(async ({ key, total }) => {
+          const rows = await SavedViewRepository.listIssues(projects, narrowToGroup(by, filter, key), sort, { take }, predicates);
+          const hasMore = rows.length > take;
+          const items = markReadOnly((hasMore ? rows.slice(0, take) : rows).map((row) => toIssueDto(row, today)), writable);
+          return { key, total, items, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null };
+        }),
+      ),
+    ]);
     return {
       ...empty,
       totalCount: Math.min(counted, COUNT_CAP),

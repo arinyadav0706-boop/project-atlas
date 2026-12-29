@@ -17,6 +17,20 @@ export const PRIORITY_ORDER: readonly IssuePriorityDto[] = ["HIGHEST", "HIGH", "
  */
 export const MAX_KEYED_GROUPS = 30;
 
+/**
+ * Groups per batch on the Issues workspace while a search is on (FILT-30). A
+ * title search can match tens of thousands of issues across the org, and each
+ * group's first page then filters that match set again: 30 of them measured
+ * 220 ms at 500k issues. Ten keep one request inside the 300 ms budget; Show
+ * more reads the rest ten at a time, in the same order.
+ */
+export const SEARCH_GROUP_BATCH = 10;
+
+/** How many groups one workspace request reads under this filter (FILT-14, FILT-30). */
+export function groupBatchSize(filter: Pick<IssueFilter, "search">): number {
+  return filter.search?.trim() ? SEARCH_GROUP_BATCH : MAX_KEYED_GROUPS;
+}
+
 /** A group's key and its total under the filter; `null` is Unassigned. */
 export interface KeyedCount {
   key: string | null;
@@ -44,15 +58,16 @@ export function orderKeyedGroups(by: KeyedGrouping, keyed: readonly KeyedCount[]
 export function capKeyedGroups(
   ordered: readonly KeyedCount[],
   offset = 0,
+  batch = MAX_KEYED_GROUPS,
 ): { read: KeyedCount[]; more: number } {
   const start = Math.max(0, Math.floor(offset));
-  const read = ordered.slice(start, start + MAX_KEYED_GROUPS);
+  const read = ordered.slice(start, start + batch);
   return { read, more: Math.max(0, ordered.length - start - read.length) };
 }
 
 /** "Show 30 more groups": the next batch, never more than one request reads. */
-export function showMoreGroupsLabel(more: number): string {
-  const next = Math.min(more, MAX_KEYED_GROUPS);
+export function showMoreGroupsLabel(more: number, batch = MAX_KEYED_GROUPS): string {
+  const next = Math.min(more, batch);
   return `Show ${next} more ${next === 1 ? "group" : "groups"}`;
 }
 
