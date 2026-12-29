@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_KEYED_GROUPS,
+  SEARCH_GROUP_BATCH,
   capKeyedGroups,
+  groupBatchSize,
   groupKeyOutsideFilter,
   narrowToGroup,
   orderKeyedGroups,
@@ -52,6 +54,27 @@ describe("capKeyedGroups (FILT-14)", () => {
     expect(showMoreGroupsLabel(1)).toBe("Show 1 more group");
     expect(showMoreGroupsLabel(4)).toBe("Show 4 more groups");
     expect(showMoreGroupsLabel(470)).toBe(`Show ${MAX_KEYED_GROUPS} more groups`);
+  });
+});
+
+describe("a smaller batch while a search is on (FILT-30)", () => {
+  it("reads SEARCH_GROUP_BATCH groups under a search, MAX_KEYED_GROUPS otherwise", () => {
+    expect(groupBatchSize({ search: "module 1" })).toBe(SEARCH_GROUP_BATCH);
+    expect(groupBatchSize({})).toBe(MAX_KEYED_GROUPS);
+    // Blank is no search: the list isn't narrowed, so neither is the batch.
+    expect(groupBatchSize({ search: "   " })).toBe(MAX_KEYED_GROUPS);
+  });
+
+  it("slices the same ordered list, so the small batches join up to the full list", () => {
+    const groups = Array.from({ length: 25 }, (_, i) => ({ key: `u${i}`, total: 1 }));
+    const batches = [0, 10, 20].map((offset) => capKeyedGroups(groups, offset, SEARCH_GROUP_BATCH));
+    expect(batches.map((b) => b.more)).toEqual([15, 5, 0]);
+    expect(batches.flatMap((b) => b.read)).toEqual(capKeyedGroups(groups).read);
+  });
+
+  it("labels the next small batch", () => {
+    expect(showMoreGroupsLabel(470, SEARCH_GROUP_BATCH)).toBe(`Show ${SEARCH_GROUP_BATCH} more groups`);
+    expect(showMoreGroupsLabel(3, SEARCH_GROUP_BATCH)).toBe("Show 3 more groups");
   });
 });
 

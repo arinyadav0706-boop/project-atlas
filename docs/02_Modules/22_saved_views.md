@@ -34,7 +34,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-7 | The stored filter is validated with the same schema as the query string, on write and on read. Unknown keys are stripped. |
 | BR-8 | A stored filter that fails validation resolves to the empty filter, and the view renders with a visible warning. It must never 500 — a rotted view still has to open so its owner can fix it. |
 | BR-9 | Results are keyset-paginated with the same page cap as every other list (`DEFAULT_PAGE_SIZE` 50, `MAX_PAGE_SIZE` 100). A cross-project query is not exempt. |
-| BR-9a | Every result carries `totalCount` — how many issues match, in the caller's resolved scope — counted with the SAME filter builder as the rows, so the two can never describe different sets. The count is bounded at `COUNT_CAP` = 10,000; past that `totalCountCapped` is true, `totalCount` is the cap, and the UI must render "10,000+" and must not derive a page count from it. Retrieval stays keyset — the count is a denominator, never an `OFFSET` (ADR-0040 §6). |
+| BR-9a | Every result carries `totalCount` — how many issues match, in the caller's resolved scope — counted with the SAME filter builder as the rows, so the two can never describe different sets. The count is bounded at `COUNT_CAP` = 10,000; past that `totalCountCapped` is true, `totalCount` is the cap, and the UI must render "10,000+" and must not derive a page count from it. Retrieval stays keyset — the count is a denominator, never an `OFFSET` (ADR-0040 §6). `projectsMatched` (the "· 5 projects") is counted only while the issues are not capped; past the cap it is `null` and the UI says "up to `projectsInScope` projects" (PERF-28, 12_Metrics §16). |
 | BR-10 | View names are unique per owner, trimmed, 1–80 characters. A duplicate name is a 409, not a silent second view. |
 | BR-11 | Deleting a view is a soft delete, like everything else (`deletedAt`). |
 | BR-12 | An issue appears at most once regardless of how many filter terms match it. |
@@ -51,7 +51,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-18 | **The Assignee picker offers only people the viewer may see** (ADR-0069 §4): active members of a project in the viewer's scope, plus the people the viewer manages (BR-2a, ADR-0096); for an org admin, every active person in the org. So a link from My team shows "Assignee: <name>", not "One person". **Under `scope=all`** (BR-2b) the list holds anyone's work, so the picker offers **every active member** instead, searched and paged from the people directory (`GET /people`, ADR-0101 §1; FILT-20, amended 2026-12-28); a person picked from it keeps their name on the chip. |
 | BR-19 | **A bad value in a link drops only itself** (ADR-0069 §5). The page leaves out each query value that fails validation and says which. The API still answers a bad value with 422. |
 | BR-20 | **Save writes into the view; Save as new makes another** (ADR-0069 §7). Save is offered only to the view's owner or an org admin (BR-5). Discard returns to the view's stored filter, sort and grouping. |
-| BR-21 | **Group by assignee or priority** (ADR-0099, FILT-12). The Group pill offers None, Assignee and Priority — the project Issues page's groupings less status, which means nothing across workflows. Groups are ordered, capped and narrowed by the project page's own code (04_issues BR-19): people most-loaded first and Unassigned last, priorities most urgent first, at most 30 groups read at once, each with its first page and "Show N more", and "Show N more groups" reads the next 30 in the same order (FILT-14, `groupOffset`). The count line is the flat list's (capped at 10,000, BR-9a). Grouping works however many issues match (FILT-23, 2026-12-29): the per-group totals come from one grouped count over the whole matching set, so each group's number is exactly the list it opens; ~50 ms at 500k issues (ADR-0099 §3 amendment). `group=assignee|priority` is in the URL; a saved view stores it (null = flat) and opening it restores it. Home's Upcoming links "Due today by assignee" here (02_home BR-16a). |
+| BR-21 | **Group by assignee or priority** (ADR-0099, FILT-12). The Group pill offers None, Assignee and Priority — the project Issues page's groupings less status, which means nothing across workflows. Groups are ordered, capped and narrowed by the project page's own code (04_issues BR-19): people most-loaded first and Unassigned last, priorities most urgent first, at most 30 groups read at once, each with its first page and "Show N more", and "Show N more groups" reads the next 30 in the same order (FILT-14, `groupOffset`). While a search is on the workspace reads **10** groups at a time instead (`SEARCH_GROUP_BATCH`, FILT-30, 2026-12-29): a title search can match tens of thousands of issues, and each group's page filters them again, so 30 pages measured 220 ms of a 342 ms response at 500k issues; the batches join up to the same groups in the same order, and the totals still cover every group. The count line is the flat list's (capped at 10,000, BR-9a). Grouping works however many issues match (FILT-23, 2026-12-29): the per-group totals come from one grouped count over the whole matching set, so each group's number is exactly the list it opens; ~50 ms at 500k issues (ADR-0099 §3 amendment). `group=assignee|priority` is in the URL; a saved view stores it (null = flat) and opening it restores it. Home's Upcoming links "Due today by assignee" here (02_home BR-16a). |
 
 ## 3. Database
 
@@ -96,7 +96,7 @@ backfilled — null is what every older view shows. No `NONE`: one spelling of
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/issues?<IssueFilter>&sort=&cursor=&take=` | The cross-project list. No view needed — this is the ad-hoc query. |
-| `GET` | `/api/issues/groups?<IssueFilter>&by=assignee\|priority&sort=&take=&groupOffset=` | The list grouped (BR-21): totals, ≤ 30 groups from `groupOffset` (default 0) with a page each, and `more` (groups after these). |
+| `GET` | `/api/issues/groups?<IssueFilter>&by=assignee\|priority&sort=&take=&groupOffset=` | The list grouped (BR-21): totals, ≤ 30 groups (≤ 10 while `search` is set, FILT-30) from `groupOffset` (default 0) with a page each, and `more` (groups after these). |
 | `GET` | `/api/issues/groups/page?<IssueFilter>&by=&key=&sort=&cursor=&take=` | The next page of one group (`key` = user id, priority, or `none` for Unassigned), over the unnarrowed filter's scope. |
 | `GET` | `/api/saved-views` | Views the caller may see: their own, plus shared. |
 | `POST` | `/api/saved-views` | Create. |
@@ -128,9 +128,11 @@ Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
 - **Grouped table** (BR-21): one column header, then per group the project
   Issues page's 40px sunken bar (▸/▾, avatar and name, or the priority mark,
   and the count), its rows, and "Show N more". "N more groups aren't shown.
-  Show 30 more groups" below the last (FILT-14). No footer paging while
-  grouped.
+  Show 30 more groups" below the last (FILT-14) — "Show 10 more groups" while
+  a search is on (FILT-30). No footer paging while grouped.
 - **Count line**: "312 issues · 5 projects" (projects with a matching issue).
+  Past 10,000 matches the project count isn't read: "10,000+ issues · up to
+  40 projects", 40 being the projects in scope (PERF-28, 12_Metrics §16).
 - **Table**: checkbox · Type · Key · Title (+ Blocked) · Project · Status ·
   Priority · Assignee · Due. No story points. A row opens the issue page.
 - **Footer**: "Showing 1–50 of 312", Rows per page (25, 50, 100), Previous and
@@ -191,6 +193,12 @@ link that was shipped without.
     the next groups after the last one shown, in the same order (FILT-14).
 22. Grouped with more than 10,000 matches, each group's total equals the
     count of the list it opens, and the count line reads "10,000+" (FILT-23).
+23. Grouped with a search on, the first request reads 10 groups and "Show 10
+    more groups" the next 10; together they are the groups, order, pages and
+    totals the unbatched read gave (FILT-30).
+24. With more than 10,000 matches over several projects the count line reads
+    "10,000+ issues · up to N projects" and no per-project count runs; at or
+    under the cap it is the exact count, as before (PERF-28).
 
 ## 7. Validation
 

@@ -598,6 +598,28 @@ These terms mean exactly this, everywhere:
 
 ---
 
+### 16. Issues workspace count line ("312 issues · 5 projects")
+
+- **Question:** how many issues match this list, and in how many projects?
+- **Scope:** the list's own resolved scope (22_saved_views BR-2, BR-2a, BR-2b),
+  live, under the same where-builder as its rows (BR-9a).
+- **Issues:** the match count, capped at `COUNT_CAP` = 10,000; past it
+  "10,000+" (BR-9a). Grouped, the groups' sum, capped the same way (they
+  partition the list).
+- **Projects:** the projects in scope holding at least one match, counted
+  only while the issues are not capped. Past the cap the per-project count is
+  not read (PERF-28, 2026-12-29): the API says `projectsMatched: null` and the
+  line reads **"10,000+ issues · up to N projects"**, N being the projects in
+  scope — a true bound, never a guessed count (rule 3). With one project in
+  scope the answer is that project, so "1 project" stays exact; no matches is
+  0 with no read.
+- **Where:** `SavedViewService.queryIssues` / `queryGroups`
+  (`matchedProjects`), `CountLine` / `projectsLabel` in `workspace-parts.tsx`
+  · **Spec:** `docs/02_Modules/22_saved_views.md` BR-9a · **ADR-0099**
+  (amendment 2026-12-29, PERF-28)
+
+---
+
 ## Planned metrics — definitions agreed up front
 
 Not implemented. Recorded here so the arithmetic is settled before anyone

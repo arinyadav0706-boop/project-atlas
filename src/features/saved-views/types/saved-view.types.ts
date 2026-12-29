@@ -116,8 +116,12 @@ export interface IssueQueryResultDto {
    * from "you are not in any of this view's projects" (BR-3).
    */
   projectsInScope: number;
-  /** How many of those projects hold at least one match ("· 5 projects"). */
-  projectsMatched: number;
+  /**
+   * How many of those projects hold at least one match ("· 5 projects").
+   * `null` when more than `COUNT_CAP` issues match: the per-project count is
+   * not read then, and the UI says "up to `projectsInScope` projects" (PERF-28).
+   */
+  projectsMatched: number | null;
 }
 
 /** One assignee or priority group across projects (ADR-0099): its total and first page. */
@@ -142,7 +146,8 @@ export interface IssueGroupedQueryResultDto {
   totalCount: number;
   totalCountCapped: boolean;
   projectsInScope: number;
-  projectsMatched: number;
+  /** As on the flat list: `null` past `COUNT_CAP` matches (PERF-28). */
+  projectsMatched: number | null;
 }
 
 /** A further page of one group, read over the same scope as its count. */

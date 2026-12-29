@@ -159,3 +159,49 @@ now taken from the groups' sum — they partition the list, so `min(sum,
 10,000)` and `sum > 10,000` are exactly the capped count — which drops a scan.
 A title search over ~57k matches measured 342 ms median (297 min), 220 ms of
 it the 30 group pages; that remainder is FILT-30.
+
+## Amendment 2026-12-29 (a grouped search reads ten groups at a time, FILT-30; the project count only under the cap, PERF-28)
+
+**Ten groups per batch while a search is on (FILT-30).** The grouped read's
+cost past the aggregate is its group pages: each is one bounded query, but
+under a title search each filters the whole match set again. The workspace
+now reads `SEARCH_GROUP_BATCH` (10) groups per request when the filter has a
+search (`groupBatchSize` in `issue-grouping.ts`), and "Show 10 more groups"
+reads the next ten; without a search it is 30, as before. The batches are
+slices of the one ordered list, so together they are exactly the groups,
+order, pages and totals the 30-group read gave (an oracle integration test
+checks this). The client's `groupOffset` is already "groups handed out", so
+the batch size needs no new parameter: both sides derive it from the filter.
+
+A top-N-per-group read (`LATERAL` / `ROW_NUMBER`, one query for every group's
+first page) was the alternative. It would need the list's where rewritten as
+SQL beside `issueFilterWhere` — a second where-builder for the same list,
+which BR-9a exists to prevent — and its sort keys and cursors redone in SQL
+for all ten sorts. Not worth it while ten pages fit the budget. The project
+Issues page keeps 30: its search covers one project's issues.
+
+**The project count only under the cap (PERF-28).** `matchedProjectCount`
+groups every match by project for the "· 5 projects" chip — at 500k issues
+49–160 ms unfiltered and 103–193 ms under a dense search, the largest single
+read of an unfiltered page. It now runs only when the capped count (flat) or
+the groups' sum (grouped) is at most `COUNT_CAP`; past it `projectsMatched`
+is `null` and the count line reads "10,000+ issues · up to N projects", N
+being the projects in scope (a true bound, 12_Metrics §16). No matches is 0
+and one project in scope is 1, with no read. Grouped, the count waits for the
+groups' sum and runs beside the group pages, so it adds no step.
+
+**Measured** on 500,000 issues in 200 projects with 500 people (the
+FILT-23 fixture), service calls timed directly, median of 9 per round, three
+rounds alternating old and new code, machine load average 14–31:
+
+| Read | Before (round medians) | After |
+|---|---|---|
+| Grouped by assignee, search "module 1" (~57k matches, 500 groups) | 1,043 · 756 · 355 ms | 170 · 198 · 244 ms |
+| Grouped by priority, same search | 255 · 219 · 120 ms | 111 · 118 · 137 ms |
+| Flat `scope=all`, no filter | 57 · 373 · 73 ms | 9 · 12 · 6 ms |
+| Grouped by assignee, no filter | 110 · 274 · 127 ms | 112 · 98 · 108 ms |
+| Flat, search "module 1" | 179 · 751 · 219 ms | 191 · 304 · 217 ms |
+
+The flat search is unchanged: its ~200 ms is the capped count itself, which
+Prisma compiles with an `ORDER BY id` inside the `LIMIT`ed subquery; a
+hand-written count without it measured 54 ms (PERF-36).

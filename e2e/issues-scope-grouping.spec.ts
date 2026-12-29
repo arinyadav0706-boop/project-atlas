@@ -148,3 +148,32 @@ test("the next batch of groups starts after the ones shown, in the same order", 
   ]);
   expect(workspace.more).toBe(0);
 });
+
+// FILT-30: with a search on, the workspace reads its groups ten at a time;
+// under ten groups that is one batch holding exactly the groups, totals and
+// rows of the matching issues. PERF-28: under the count cap the project count
+// is still read.
+test("a grouped search returns the matching issues' groups in one batch, with the project count", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const stamp = Date.now();
+  const key = ("G" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `Grouped search ${stamp}`, key);
+  for (const [title, priority] of [
+    [`Needle ${stamp} a`, "HIGH"],
+    [`Needle ${stamp} b`, "HIGH"],
+    [`Needle ${stamp} c`, "LOW"],
+    [`Hay ${stamp}`, "HIGHEST"],
+  ]) {
+    const res = await page.request.post(`/api/projects/${projectId}/issues`, { data: { type: "TASK", title, priority } });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+  type Grouped = { groups: { key: string | null; total: number; items: unknown[] }[]; more: number; projectsMatched: number | null; totalCount: number };
+  const res = await page.request.get(`/api/issues/groups?by=priority&projectIds=${projectId}&search=${encodeURIComponent(`Needle ${stamp}`)}`);
+  expect(res.status(), await res.text()).toBe(200);
+  const grouped = (await res.json()) as Grouped;
+  expect(grouped.groups.map((g) => [g.key, g.total, g.items.length])).toEqual([
+    ["HIGH", 2, 2],
+    ["LOW", 1, 1],
+  ]);
+  expect(grouped).toMatchObject({ more: 0, totalCount: 3, projectsMatched: 1 });
+});

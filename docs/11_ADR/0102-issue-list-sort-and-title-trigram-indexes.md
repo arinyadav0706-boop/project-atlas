@@ -60,4 +60,5 @@ extension.
 - Follow-up actions: `matchedProjectCount` still groups every match by
   project; with these indexes it is bounded by the matches, not the org.
   The cheaper "count only under the cap" variant PERF-27 sketches stays a
-  follow-up if measurements call for it (PERF-28).
+  follow-up if measurements call for it (PERF-28). Done 2026-12-29: it runs
+  only under the count cap (ADR-0099 amendment of that date).
