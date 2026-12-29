@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import {
   DropdownMenu,
@@ -32,6 +32,7 @@ import { zonedToday } from "@/shared/lib/org-day";
 import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import { QuickDueFilters, hasQuickDue } from "./quick-due-filters";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
+import { EpicMenuItems } from "./epic-menu-items";
 
 // Stitch 06's filter row. The four common facets are always-visible pills;
 // every value in force shows as its own blue chip with a ×, as 06c draws it;
@@ -57,7 +58,10 @@ export interface FilterOptions {
   members: { userId: string; name: string; avatarUrl: string | null }[];
   labels: { id: string; name: string }[];
   components: { id: string; name: string }[];
+  /** The first page of the project's epics, and the filter's epic after it (PERF-30). */
   epics: { id: string; key: string; title: string }[];
+  /** Set when `epics` was cut at a page: the Epic menu then searches this project's epics. */
+  epicSearchProjectId?: string;
   sprints: { id: string; name: string; status: string }[];
   /** The `teamId` filter's team name, named as the workspace names it (FILT-25); null when it isn't known. */
   teamName?: string | null;
@@ -114,7 +118,30 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
 
   const status = options.statuses.find((s) => s.id === query.statusId);
   const assignee = options.members.find((m) => m.userId === filter.assigneeId);
-  const epic = options.epics.find((e) => e.id === filter.epicId);
+  // An epic picked from a search is named until the page's own list names it.
+  const [pickedEpic, setPickedEpic] = useState<FilterOptions["epics"][number] | null>(null);
+  const epic =
+    options.epics.find((e) => e.id === filter.epicId) ??
+    (pickedEpic?.id === filter.epicId ? pickedEpic : undefined);
+  const epicItems = (listClassName: string) => (
+    <EpicMenuItems
+      projectId={options.epicSearchProjectId ?? null}
+      initial={{ epics: options.epics, hasMore: Boolean(options.epicSearchProjectId) }}
+      selectedId={filter.epicId}
+      onPick={(e) => {
+        setPickedEpic(e);
+        setFilter({ epicId: e.id });
+      }}
+      empty="No epics in this project"
+      listClassName={listClassName}
+      renderItem={(e) => (
+        <>
+          <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
+          <span className="truncate">{e.title}</span>
+        </>
+      )}
+    />
+  );
   const sprint = options.sprints.find((s) => s.id === filter.sprintId);
   const openSprints = options.sprints.filter((s) => s.status !== "COMPLETED");
   const narrowed =
@@ -227,16 +254,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
           </Facet>
 
           {epicPill && options.epics.length > 0 && (
-            <Facet label="Epic">
-              <div className={cn(MENU_LIST, "max-w-72")}>
-                {options.epics.map((e) => (
-                  <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
-                    <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
-                    <span className="truncate">{e.title}</span>
-                  </DropdownMenuItem>
-                ))}
-              </div>
-            </Facet>
+            <Facet label="Epic">{epicItems(cn(MENU_LIST, "max-w-72"))}</Facet>
           )}
 
           {filter.type && (
@@ -409,14 +427,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               {!epicPill && options.epics.length > 0 && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Epic</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className={cn(MENU_LIST, "max-w-72")}>
-                    {options.epics.map((e) => (
-                      <DropdownMenuItem key={e.id} onSelect={() => setFilter({ epicId: e.id })} className="gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">{e.key}</span>
-                        <span className="truncate">{e.title}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
+                  <DropdownMenuSubContent className="max-w-72">{epicItems(MENU_LIST)}</DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}
               {openSprints.length > 0 && (

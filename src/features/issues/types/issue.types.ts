@@ -122,6 +122,25 @@ export interface EpicSummaryDto {
   title: string;
 }
 
+// GET /projects/{id}/epics (PERF-30). The limits live here, not in the zod
+// schema, so the pickers read them without loading zod (PERF-26).
+export const EPIC_PAGE_SIZE = 50;
+export const EPIC_PAGE_MAX = 100;
+export const EPIC_QUERY_MAX = 100;
+/** Ids a caller can ask to have named: a filter or a field holds one. */
+export const EPIC_SELECTED_MAX = 20;
+
+/**
+ * One page of a project's epics, newest first. `hasMore` says the page was
+ * cut at its size, so a picker searches the server instead of its list.
+ * The asked-for `ids` that are epics of the project and not on the page
+ * follow it, so a chosen epic is always named.
+ */
+export interface EpicListDto {
+  epics: EpicSummaryDto[];
+  hasMore: boolean;
+}
+
 // A child issue shown on an epic's detail (ADR-0026).
 export interface IssueChildDto {
   id: string;

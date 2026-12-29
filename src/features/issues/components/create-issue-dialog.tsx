@@ -30,9 +30,11 @@ import {
   type CreateIssueOptions,
 } from "@/features/issues/hooks/use-create-issue-options";
 import type {
+  EpicListDto,
   IssueDetailDto,
   IssuePriorityDto,
 } from "@/features/issues/types/issue.types";
+import { CreateEpicPicker } from "./create-epic-picker";
 import type { CustomFieldValueDto } from "@/features/custom-fields/types/custom-field.types";
 import type { LabelDto } from "@/features/labels/types/label.types";
 import type { ProjectDirectoryPageDto } from "@/features/projects/types/project-directory.types";
@@ -149,6 +151,8 @@ interface Draft {
   labelIds: string[];
   custom: Record<string, CustomFieldValueDto>;
 }
+
+const NO_EPICS: EpicListDto = { epics: [], hasMore: false };
 
 const EMPTY: Draft = {
   type: "TASK",
@@ -267,7 +271,7 @@ export function CreateIssueDialog({
     }
   }
 
-  const loaded = useCreateIssueOptions(projectId, open);
+  const loaded = useCreateIssueOptions(projectId, open, initialEpicId);
   const options = loaded.status === "ready" ? loaded.options : null;
   const { labels, setLabels, canCreate: canCreateLabel } = useOrgLabels(open);
   const projects = useWritableProjects(open && !lockProject);
@@ -617,27 +621,19 @@ export function CreateIssueDialog({
             </Field>
             {draft.type !== "EPIC" && (
               <Field label="Epic" htmlFor="ci-epic">
-                <Picker
+                <CreateEpicPicker
+                  // A new project's epics start a new search.
+                  key={options?.project.id ?? "loading"}
                   id="ci-epic"
+                  projectId={options?.project.id ?? ""}
+                  page={options?.epics ?? NO_EPICS}
                   value={draft.epicId}
-                  searchable
-                  searchPlaceholder="Find an epic"
-                  clearLabel="None"
-                  placeholder="None"
-                  empty="No epics in this project"
-                  options={(options?.epics ?? []).map((e) => ({
-                    value: e.id,
-                    label: e.title,
-                    keywords: e.key,
-                  }))}
-                  display={
+                  display={(title) => (
                     <span className="flex min-w-0 items-center gap-1.5 rounded-[6px] bg-cat-violet-tint px-2 py-0.5 text-[12px] font-semibold text-cat-violet-ink">
                       <EpicIcon className="size-3.5" />
-                      <span className="truncate">
-                        {options?.epics.find((e) => e.id === draft.epicId)?.title}
-                      </span>
+                      <span className="truncate">{title}</span>
                     </span>
-                  }
+                  )}
                   onChange={(v) => set("epicId", v)}
                 />
               </Field>

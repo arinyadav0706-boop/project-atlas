@@ -6,7 +6,8 @@ import type {
   ProjectDto,
   ProjectMemberDto,
 } from "@/features/projects/types/project.types";
-import type { EpicSummaryDto } from "@/features/issues/types/issue.types";
+import type { EpicListDto } from "@/features/issues/types/issue.types";
+import { epicsUrl } from "@/features/issues/lib/epic-search";
 import type { SprintDto } from "@/features/sprints/types/sprint.types";
 import type {
   ComponentDto,
@@ -23,7 +24,8 @@ import type { WorkflowDto } from "@/features/workflow/types/workflow.types";
 export interface CreateIssueOptions {
   project: ProjectDto;
   members: ProjectMemberDto[];
-  epics: EpicSummaryDto[];
+  /** The first page, naming the epic the dialog starts under (PERF-30). */
+  epics: EpicListDto;
   /** ACTIVE first, then PLANNED; completed sprints can't take new issues. */
   sprints: SprintDto[];
   components: ComponentDto[];
@@ -41,7 +43,11 @@ type State =
  * project, so this is fetched rather than passed down: whatever page opened it
  * only knows its own project.
  */
-export function useCreateIssueOptions(projectId: string | null, open: boolean): State {
+export function useCreateIssueOptions(
+  projectId: string | null,
+  open: boolean,
+  startEpicId: string | null = null,
+): State {
   const [state, setState] = useState<State>({ status: "loading" });
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
@@ -60,7 +66,7 @@ export function useCreateIssueOptions(projectId: string | null, open: boolean): 
     Promise.all([
       apiRequest<ProjectDto>(base),
       apiRequest<ProjectMemberDto[]>(`${base}/members`),
-      apiRequest<{ epics: EpicSummaryDto[] }>(`${base}/epics`),
+      apiRequest<EpicListDto>(epicsUrl(wanted, { ids: [startEpicId] })),
       apiRequest<SprintDto[]>(`${base}/sprints`),
       apiRequest<ComponentListDto>(`${base}/components`),
       apiRequest<ProjectCustomFieldsDto>(`${base}/custom-fields`),
@@ -78,7 +84,7 @@ export function useCreateIssueOptions(projectId: string | null, open: boolean): 
           options: {
             project,
             members,
-            epics: epics.epics,
+            epics,
             sprints: open,
             components: components.items,
             fields: fields.enabled,
@@ -97,7 +103,7 @@ export function useCreateIssueOptions(projectId: string | null, open: boolean): 
     return () => {
       cancelled = true;
     };
-  }, [wanted]);
+  }, [wanted, startEpicId]);
 
   return state;
 }

@@ -37,7 +37,9 @@ import type { Actor } from "@/shared/types/actor";
 import { issueAudience } from "@/features/issues/services/issue-audience";
 import {
   EPIC_CHILDREN_SHOWN,
+  EPIC_PAGE_SIZE,
   SUBTASK_PARENT_TYPES,
+  type EpicListDto,
   type EpicSummaryDto,
   type IssueChildDto,
   type IssueDetailDto,
@@ -822,9 +824,24 @@ export const IssueService = {
 
   // A project's epics for the create/edit selector and the board Epic filter
   // (ADR-0026). Read-only; visible to any org member who can see the project.
-  async listEpics(actor: Actor, projectId: string): Promise<EpicSummaryDto[]> {
+  // A first page, searched on the server past it (PERF-30, BR-4c).
+  async listEpics(
+    actor: Actor,
+    projectId: string,
+    query: { q?: string; take?: number; ids?: string[] } = {},
+  ): Promise<EpicListDto> {
     await resolve(projectId, actor); // existence + tenant scope (F-1)
-    return IssueRepository.listEpics(projectId);
+    const take = query.take ?? EPIC_PAGE_SIZE;
+    const ids = query.ids ?? [];
+    const [rows, chosen] = await Promise.all([
+      IssueRepository.listEpics(projectId, { q: query.q || undefined, take: take + 1 }),
+      ids.length > 0 ? IssueRepository.epicsByIds(projectId, ids) : Promise.resolve([]),
+    ]);
+    const epics: EpicSummaryDto[] = rows.slice(0, take);
+    const shown = new Set(epics.map((e) => e.id));
+    // After the page, so the page itself reads as it always has.
+    for (const epic of chosen) if (!shown.has(epic.id)) epics.push(epic);
+    return { epics, hasMore: rows.length > take };
   },
 
   async create(
