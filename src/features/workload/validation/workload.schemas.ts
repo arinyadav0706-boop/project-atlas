@@ -20,7 +20,7 @@ export const workloadQuerySchema = z
   // Two scopes at once has no meaning: a team's people across every project,
   // or one project's people in that project — never both.
   .refine((q) => !(q.teamId && q.projectId), {
-    message: "Choose a team or a project, not both.",
+    error: "Choose a team or a project, not both.",
     path: ["projectId"],
   });
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -19,6 +20,7 @@ import type {
 // the issue. This exists so the issue page never has to grow without bound —
 // a discussion that outgrows its preview gets a URL of its own instead.
 export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
+  const router = useRouter();
   const [root, setRoot] = useState<CommentDto>(initial.root);
   const [replies, setReplies] = useState<CommentDto[]>(initial.replies);
   const [nextCursor, setNextCursor] = useState<string | null>(initial.nextCursor);
@@ -92,9 +94,13 @@ export function CommentThreadView({ initial }: { initial: CommentThreadDto }) {
           comment={root}
           onChanged={setRoot}
           // Deleting the root takes the thread with it (the service cascades to
-          // replies), so there is nothing left to show here.
+          // replies), so there is nothing left to show here. The issue page is
+          // dynamic, so the push renders it afresh without the thread; the
+          // refresh also drops the client cache, so Back cannot bring the
+          // deleted thread back from it (UPG-6).
           onDeleted={() => {
-            window.location.href = issueHref;
+            router.push(issueHref);
+            router.refresh();
           }}
         />
       </div>

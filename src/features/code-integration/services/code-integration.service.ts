@@ -67,7 +67,7 @@ function toLinkDto(row: CodeLinkRow): CodeLinkDto {
 // Opaque to the client, but carries BOTH halves of the keyset: an id alone
 // can't be resumed from without a second read, and occurredAt alone isn't
 // unique (BR-16).
-const cursorSchema = z.tuple([z.string().datetime(), z.string().min(1)]);
+const cursorSchema = z.tuple([z.iso.datetime(), z.string().min(1)]);
 
 export function encodeLinkCursor(row: { occurredAt: Date; id: string }): string {
   return Buffer.from(JSON.stringify([row.occurredAt.toISOString(), row.id])).toString(

@@ -81,6 +81,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches from the server; state is set from its response
     void load();
   }, [load]);
 

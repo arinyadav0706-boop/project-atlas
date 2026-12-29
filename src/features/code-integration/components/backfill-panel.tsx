@@ -117,6 +117,7 @@ export function BackfillPanel({
   }, [connection.id]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches from the server; state is set from its response
     if (connection.authMode === "APP") void load();
   }, [connection.authMode, load]);
 

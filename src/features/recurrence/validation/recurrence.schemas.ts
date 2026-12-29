@@ -43,7 +43,7 @@ const fields = {
   mode: z.enum(RECURRENCE_MODES),
   frequency: z.enum(RECURRENCE_FREQUENCIES),
   interval: z.number().int().min(1).max(MAX_INTERVAL),
-  startsOn: z.string().datetime(),
+  startsOn: z.iso.datetime(),
   weekdays: weekdayList.transform(tidyWeekdays),
   dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
   /** Minutes past local midnight. */
@@ -63,7 +63,7 @@ const fields = {
   reporterId: z.string().trim().min(1).optional(),
   dueInDays: z.number().int().min(0).max(365).nullable().optional(),
 
-  endsOn: z.string().datetime().nullable().optional(),
+  endsOn: z.iso.datetime().nullable().optional(),
   maxOccurrences: z.number().int().min(1).max(1000).nullable().optional(),
 };
 
@@ -88,30 +88,30 @@ const base = {
  * Each exists because the shape is legal but the schedule it describes is not
  * one anybody meant.
  */
-const coherent = <T extends z.ZodTypeAny>(schema: T) =>
+const coherent = <T extends z.ZodType>(schema: T) =>
   schema.superRefine((value, ctx) => {
     const v = value as Partial<z.infer<typeof createRecurrenceSchema>>;
     if (v.mode === "AFTER_COMPLETION" && !v.intervalDays) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Say how many days after completion the next one should appear.",
         path: ["intervalDays"],
       });
     }
     if (v.endsOn && v.startsOn && new Date(v.endsOn) <= new Date(v.startsOn)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "The end date has to be after the start date.",
         path: ["endsOn"],
       });
     }
   });
 
-export const createRecurrenceSchema = coherent(z.object(base).strict());
+export const createRecurrenceSchema = coherent(z.strictObject(base));
 
 // Only the keys sent are changed: no defaults here (see `fields`).
 export const updateRecurrenceSchema = coherent(
-  z.object(fields).partial().extend({ active: z.boolean().optional() }).strict(),
+  z.strictObject(fields).partial().extend({ active: z.boolean().optional() }),
 );
 
 export type CreateRecurrenceInput = z.infer<typeof createRecurrenceSchema>;

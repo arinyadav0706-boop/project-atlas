@@ -26,7 +26,7 @@ const changesSchema = z
   // An empty change set is a mistake, not a no-op (BR-2). Catching it here
   // means the service never has to reason about a request that does nothing.
   .refine((c) => Object.values(c).some((v) => v !== undefined), {
-    message: "Choose at least one field to change.",
+    error: "Choose at least one field to change.",
   });
 
 export const bulkEditSchema = z.object({

@@ -38,7 +38,7 @@ export const setFeatureFlagSchema = z
     reset: z.boolean().optional(),
   })
   .refine((v) => v.reset === true || typeof v.enabled === "boolean", {
-    message: "Provide `enabled` to set an override, or `reset: true` to clear it.",
+    error: "Provide `enabled` to set an override, or `reset: true` to clear it.",
   });
 export type SetFeatureFlagInput = z.infer<typeof setFeatureFlagSchema>;
 

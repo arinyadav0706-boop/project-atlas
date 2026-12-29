@@ -51,12 +51,19 @@ export function EpicSelect({
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  useEffect(() => {
-    if (open) requestAnimationFrame(() => inputRef.current?.focus());
-    else {
+  // Closing forgets the search, during render rather than in an effect, so
+  // nothing is committed with the old query once closed (UPG-1).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
       setQuery("");
       setActive(0);
     }
+  }
+
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
 
   // What it picked itself, else the first page (which names the value).

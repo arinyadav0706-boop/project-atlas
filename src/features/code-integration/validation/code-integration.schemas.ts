@@ -5,7 +5,7 @@ import { backfillWindowSchema } from "@/features/code-integration/validation/bac
 // One schema per action, shared client/server (Coding Standards §3).
 
 export const createConnectionSchema = z
-  .object({
+  .strictObject({
     name: z
       .string()
       .trim()
@@ -13,22 +13,20 @@ export const createConnectionSchema = z
       .max(60, "Keep the name under 60 characters."),
     provider: z.enum(CODE_PROVIDERS).default("GITLAB"),
     /** Self-managed GitLab is the common case, so the host is asked for. */
-    baseUrl: z.string().trim().url("That is not a valid URL."),
-  })
-  .strict();
+    baseUrl: z.string().trim().check(z.url("That is not a valid URL.")),
+  });
 
 export const updateConnectionSchema = z
-  .object({
+  .strictObject({
     name: z.string().trim().min(1).max(60).optional(),
-    baseUrl: z.string().trim().url().optional(),
+    baseUrl: z.string().trim().check(z.url()).optional(),
     active: z.boolean().optional(),
     /** Null switches the on-merge transition off again. */
     onMergeStatusId: z.string().trim().min(1).nullable().optional(),
     /** The backfill window for the next run (35/BR-9, ADR-0081 §5). */
     backfillDays: backfillWindowSchema.shape.backfillDays.optional(),
   })
-  .strict()
-  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
+  .refine((v) => Object.keys(v).length > 0, { error: "Nothing to update." });
 
 export const CODE_LINK_PAGE_SIZE = 10;
 
