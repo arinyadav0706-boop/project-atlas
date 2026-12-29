@@ -1,5 +1,6 @@
 import type { Prisma, SavedViewGroup } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
 import {
   issueFilterWhere,
   issueOrderBy,
@@ -74,6 +75,27 @@ const crossProjectSelect = {
     },
   },
 } as const;
+
+// What a caller may open (BR-4): their own, and every shared view. `mine` is
+// their own, `shared` everyone else's shared ones, as the panel splits them.
+function visibleViewsWhere(
+  organizationId: string,
+  userId: string,
+  page: { q?: string; owner?: "mine" | "shared" },
+): Prisma.SavedViewWhereInput {
+  const whose: Prisma.SavedViewWhereInput =
+    page.owner === "mine"
+      ? { ownerId: userId }
+      : page.owner === "shared"
+        ? { ownerId: { not: userId }, visibility: "SHARED" }
+        : { OR: [{ ownerId: userId }, { visibility: "SHARED" }] };
+  return {
+    organizationId,
+    deletedAt: null,
+    ...whose,
+    ...(page.q ? { name: insensitiveContains(page.q) } : {}),
+  };
+}
 
 export const SavedViewRepository = {
   /** Active projects the caller belongs to, in their org (BR-2). */
@@ -330,14 +352,25 @@ export const SavedViewRepository = {
 
   listViews(organizationId: string, userId: string) {
     return prisma.savedView.findMany({
-      where: {
-        organizationId,
-        deletedAt: null,
-        OR: [{ ownerId: userId }, { visibility: "SHARED" }],
-      },
+      where: visibleViewsWhere(organizationId, userId, {}),
       select: viewSelect,
       orderBy: [{ name: "asc" }],
     });
+  },
+
+  // A page of them by name, and how many match (BR-16a, FILT-29); the caller
+  // asks for one more than it shows to learn whether there are more.
+  async viewPage(
+    organizationId: string,
+    userId: string,
+    page: { q?: string; owner?: "mine" | "shared"; take: number },
+  ) {
+    const where = visibleViewsWhere(organizationId, userId, page);
+    const [rows, total] = await Promise.all([
+      prisma.savedView.findMany({ where, select: viewSelect, orderBy: [{ name: "asc" }, { id: "asc" }], take: page.take }),
+      prisma.savedView.count({ where }),
+    ]);
+    return { rows, total };
   },
 
   findById(id: string, organizationId: string) {

@@ -5,14 +5,16 @@ import {
   requireMutationActor,
 } from "@/features/authentication/services/actor.service";
 import { LabelService } from "@/features/labels/services/label.service";
-import { createLabelSchema } from "@/features/labels/validation/label.schemas";
+import { createLabelSchema, labelListQuerySchema } from "@/features/labels/validation/label.schemas";
 
-// GET /api/labels — all labels in the org, plus the viewer's create/manage
-// rights (17_labels.md). POST — create a label (any member, BR-1).
-export async function GET() {
+// GET /api/labels?q=&take=&ids= — a page of the org's labels, plus the
+// viewer's create/manage rights (17_labels BR-9). POST — create a label (any
+// member, BR-1).
+export async function GET(request: NextRequest) {
   return handleRoute(async () => {
     const actor = await requireActor();
-    return NextResponse.json(await LabelService.list(actor));
+    const query = labelListQuerySchema.parse(Object.fromEntries(request.nextUrl.searchParams));
+    return NextResponse.json(await LabelService.page(actor, query));
   });
 }
 

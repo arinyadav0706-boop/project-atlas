@@ -38,7 +38,8 @@ export default async function ProjectBoardPage(props: {
         group: query.group,
       }),
       ProjectService.listMembers(actor, params.projectId),
-      LabelService.list(actor),
+      // The filter's labels named even past the first page (FILT-29).
+      LabelService.page(actor, { ids: query.filter.labelIds ?? [] }),
       ComponentService.list(actor, params.projectId),
       // The filter's epic named even past the first page (PERF-30).
       IssueService.listEpics(actor, params.projectId, {
@@ -59,6 +60,7 @@ export default async function ProjectBoardPage(props: {
         statuses: board.columns.map((c) => c.status),
         members: members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl })),
         labels: labels.items.map((l) => ({ id: l.id, name: l.name })),
+        labelSearch: labels.hasMore,
         components: components.items.map((c) => ({ id: c.id, name: c.name })),
         epics: epics.epics,
         epicSearchProjectId: epics.hasMore ? params.projectId : undefined,

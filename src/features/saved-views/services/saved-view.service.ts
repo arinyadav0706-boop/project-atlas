@@ -40,7 +40,10 @@ import {
   type IssueQueryResultDto,
   type SavedViewDto,
   type SavedViewGroupDto,
+  type SavedViewListDto,
+  type SavedViewPageDto,
   type SavedViewSortDto,
+  SAVED_VIEW_PAGE_SIZE,
   UNASSIGNED_GROUP_KEY,
 } from "@/features/saved-views/types/saved-view.types";
 
@@ -568,9 +571,32 @@ export const SavedViewService = {
     return { view, result };
   },
 
+  // Every view the caller may open: for dashboards' view picker and card data
+  // (FILT-32). The workspace reads `page`.
   async list(actor: Actor): Promise<SavedViewDto[]> {
     const rows = await SavedViewRepository.listViews(actor.organizationId, actor.userId);
     return rows.map((row) => toViewDto(row, actor));
+  },
+
+  // A page of them by name, searched by name, with how many match (BR-16a).
+  async page(
+    actor: Actor,
+    query: { q?: string; take?: number; owner?: "mine" | "shared" } = {},
+  ): Promise<SavedViewPageDto> {
+    const take = query.take ?? SAVED_VIEW_PAGE_SIZE;
+    const { rows, total } = await SavedViewRepository.viewPage(actor.organizationId, actor.userId, {
+      q: query.q || undefined,
+      owner: query.owner,
+      take: take + 1,
+    });
+    return { views: rows.slice(0, take).map((row) => toViewDto(row, actor)), hasMore: rows.length > take, total };
+  },
+
+  // GET /saved-views: a page and the names its filters need, so a view
+  // opened from the View all dialog names its chips (BR-14c, BR-16a).
+  async listPage(actor: Actor, query: { q?: string; take?: number } = {}): Promise<SavedViewListDto> {
+    const page = await this.page(actor, query);
+    return { ...page, names: await this.filterNames(actor, page.views.map((v) => v.filter)) };
   },
 
   async get(actor: Actor, id: string): Promise<SavedViewDto> {

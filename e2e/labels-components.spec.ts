@@ -78,6 +78,9 @@ test("manage a component + label, then classify an issue (auto-assign)", async (
   // The label filter control narrows the board; the labeled card stays.
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("menuitem", { name: "Labels" }).click();
+  // Past a first page of the organization's labels the menu searches (17_labels BR-9).
+  const findLabel = page.getByRole("textbox", { name: "Find a label" });
+  if (await findLabel.isVisible()) await findLabel.fill("frontend");
   await page.getByRole("menuitemcheckbox", { name: "frontend" }).click();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/labelIds=/);

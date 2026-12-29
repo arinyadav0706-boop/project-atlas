@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
@@ -40,29 +40,17 @@ const SWATCHES: { name: string; hex: string }[] = [
 
 const PAGE = 10;
 
-export function LabelsManager({ initial, projectId }: { initial?: LabelListDto; projectId?: string }) {
+// `initial` is every label, read on the server (LabelService.list): GET /labels
+// is a picker's page (BR-9), and this table lists the whole set (FILT-32).
+export function LabelsManager({ initial, projectId }: { initial: LabelListDto; projectId?: string }) {
   // The settings nav counts labels; refresh it after a create or delete (audit S-1).
   const router = useRouter();
-  const [items, setItems] = useState<LabelDto[]>(initial?.items ?? []);
-  const [canCreate, setCanCreate] = useState(initial?.canCreate ?? false);
-  const [canManage, setCanManage] = useState(initial?.canManage ?? false);
-  const [loading, setLoading] = useState(!initial);
+  const [items, setItems] = useState<LabelDto[]>(initial.items);
+  const { canCreate, canManage } = initial;
   const [name, setName] = useState("");
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    if (initial) return;
-    apiRequest<LabelListDto>("/api/labels")
-      .then((data) => {
-        setItems(data.items);
-        setCanCreate(data.canCreate);
-        setCanManage(data.canManage);
-      })
-      .catch(() => toast.error("Couldn't load labels."))
-      .finally(() => setLoading(false));
-  }, [initial]);
 
   async function create() {
     const trimmed = name.trim();
@@ -129,9 +117,6 @@ export function LabelsManager({ initial, projectId }: { initial?: LabelListDto; 
         description="Shared across the organization. Renaming or recolouring changes them in every project."
       />
 
-      {loading ? (
-        <p className={cn("text-[13px]", MUTED)}>Loading labels…</p>
-      ) : (
         <>
           {canCreate && (
             <div className="mb-4 flex items-center gap-2.5">
@@ -227,7 +212,6 @@ export function LabelsManager({ initial, projectId }: { initial?: LabelListDto; 
             />
           )}
         </>
-      )}
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete the label “${deleting?.name ?? ""}”?`}

@@ -17,9 +17,11 @@ import {
 } from "@/features/saved-views/types/saved-view.types";
 import { parseGroupParam, savedViewSort } from "@/features/saved-views/validation/saved-view.schemas";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
-import { ALL_ISSUES, panelLists } from "@/features/saved-views/lib/panel-lists";
+import { ALL_ISSUES, MY_VIEWS_SHOWN, SHARED_VIEWS_SHOWN, panelLists } from "@/features/saved-views/lib/panel-lists";
 import type { PanelCount } from "@/features/saved-views/components/view-panel";
 import type { Actor } from "@/shared/types/actor";
+import { NotFoundError } from "@/shared/lib/errors";
+import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
 
 // Cross-project issues + saved views (22_saved_views.md §5, ADR-0040).
 //
@@ -34,17 +36,23 @@ export default async function IssuesPage({
   if (!actor) redirect("/sign-in");
 
   const params = await searchParams;
-  const [views, projects, filterableFields, people] = await Promise.all([
-    SavedViewService.list(actor),
+  // `?view=` names the view the link came from (ADR-0069 §7). With no filter
+  // of its own, the link opens the view as saved.
+  const viewId = first(params.view);
+  // The panel's lists, not every view: a page of each with its count (BR-16a).
+  const [mine, shared, projects, filterableFields, people] = await Promise.all([
+    SavedViewService.page(actor, { owner: "mine", take: MY_VIEWS_SHOWN }),
+    SavedViewService.page(actor, { owner: "shared", take: SHARED_VIEWS_SHOWN }),
     ProjectService.listActive(actor),
     CustomFieldService.filterable(actor),
     SavedViewService.assigneeOptions(actor),
   ]);
-
-  // `?view=` names the view the link came from (ADR-0069 §7). With no filter
-  // of its own, the link opens the view as saved.
-  const viewId = first(params.view);
-  const view = views.find((v) => v.id === viewId) ?? null;
+  const panelViews = [...mine.views, ...shared.views];
+  const view =
+    panelViews.find((v) => v.id === viewId) ??
+    (viewId ? await SavedViewService.get(actor, viewId).catch(staleViewIsNone) : null);
+  // The open view is known to the workspace even past the panel's lists.
+  const views = view && !panelViews.some((v) => v.id === view.id) ? [...panelViews, view] : panelViews;
   const query = toQuery(params);
   const { filter: linkFilter, dropped } = parseIssueFilterLeniently(query);
   const linkSaysMore = FILTER_OR_SORT.some((key) => query.has(key));
@@ -61,6 +69,7 @@ export default async function IssuesPage({
       people={people}
       currentUserId={actor.userId}
       views={views}
+      viewTotals={{ mine: mine.total, shared: shared.total }}
       // Not awaited: the list paints while the panel's numbers arrive (BR-16).
       counts={panelCounts(actor, views)}
       filterableFields={filterableFields}
@@ -86,7 +95,7 @@ const FILTER_OR_SORT = [
 ];
 
 /** All issues and each view the panel shows; a broken view is not counted (BR-16). */
-async function panelCounts(actor: Actor, views: Awaited<ReturnType<typeof SavedViewService.list>>) {
+async function panelCounts(actor: Actor, views: SavedViewDto[]) {
   const { mineShown, sharedShown } = panelLists(views, actor.userId);
   const counted = [...mineShown, ...sharedShown].filter((v) => !v.filterCorrupt);
   // A failed count blanks the numbers; it must not take the page down.
@@ -98,6 +107,12 @@ async function panelCounts(actor: Actor, views: Awaited<ReturnType<typeof SavedV
     out[v.id] = values[i + 1] ?? null;
   });
   return out;
+}
+
+/** A link to a view that is gone or private to someone else opens the list unfiltered. */
+function staleViewIsNone(error: unknown): null {
+  if (error instanceof NotFoundError) return null;
+  throw error;
 }
 
 function first(raw: string | string[] | undefined): string | undefined {

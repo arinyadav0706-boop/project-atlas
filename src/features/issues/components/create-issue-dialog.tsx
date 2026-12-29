@@ -273,7 +273,7 @@ export function CreateIssueDialog({
 
   const loaded = useCreateIssueOptions(projectId, open, initialEpicId);
   const options = loaded.status === "ready" ? loaded.options : null;
-  const { labels, setLabels, canCreate: canCreateLabel } = useOrgLabels(open);
+  const { labels, setLabels, hasMore: labelsHasMore, canCreate: canCreateLabel } = useOrgLabels(open);
   const projects = useWritableProjects(open && !lockProject);
 
   useCreateHotkey(withHotkey, () => setOpen(true));
@@ -783,6 +783,7 @@ export function CreateIssueDialog({
                     id="ci-labels"
                     values={draft.labelIds}
                     labels={labels}
+                    hasMore={labelsHasMore}
                     canCreate={canCreateLabel}
                     onCreate={createLabel}
                     onChange={(v) => set("labelIds", v)}

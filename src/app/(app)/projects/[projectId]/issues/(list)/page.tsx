@@ -89,7 +89,8 @@ export default async function ProjectIssuesPage(props: {
             take: FIRST_PAGE,
           }),
       ProjectService.listMembers(actor, params.projectId),
-      LabelService.list(actor),
+      // The filter's labels named even past the first page (FILT-29).
+      LabelService.page(actor, { ids: filter.labelIds ?? [] }),
       ComponentService.list(actor, params.projectId),
       // The filter's epic named even past the first page (PERF-30).
       IssueService.listEpics(actor, params.projectId, { ids: filter.epicId ? [filter.epicId] : [] }),
@@ -119,6 +120,7 @@ export default async function ProjectIssuesPage(props: {
       pageSize={FIRST_PAGE}
       members={members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
       labels={labels.items.map((l) => ({ id: l.id, name: l.name }))}
+      labelSearch={labels.hasMore}
       components={components.items.map((c) => ({ id: c.id, name: c.name }))}
       epics={epics.epics}
       epicSearchProjectId={epics.hasMore ? params.projectId : undefined}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
@@ -14,7 +15,21 @@ import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 import { cn } from "@/shared/lib/utils";
 import { VIEW_ICON, viewIcon } from "@/features/saved-views/lib/view-icon";
-import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
+import { apiRequest } from "@/shared/lib/api-client";
+import { matchByName, searchIsCurrent, searchParams, type SearchPage } from "@/shared/lib/paged-search";
+import { usePagedSearch } from "@/shared/hooks/use-paged-search";
+import {
+  MAX_VIEW_NAME_LENGTH,
+  SAVED_VIEW_PAGE_SIZE,
+  type FilterNamesDto,
+  type SavedViewDto,
+  type SavedViewListDto,
+} from "@/features/saved-views/types/saved-view.types";
+
+/** `/api/saved-views?…` for the View all dialog (BR-16a). */
+export function savedViewsUrl(params: { q?: string; take?: number } = {}): string {
+  return `/api/saved-views${searchParams(params, SAVED_VIEW_PAGE_SIZE)}`;
+}
 
 // The smaller pieces of Stitch 13: the header, the table footer, the 13c
 // empty result and warnings, and the two dialogs a view needs.
@@ -304,77 +319,144 @@ export function Notice({
 export function AllViewsDialog({
   open,
   onOpenChange,
-  views,
+  reloadKey,
   currentUserId,
   activeViewId,
   onSelect,
   onDelete,
+  onNames,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  views: SavedViewDto[];
+  /** Changes when the views may have: a save or a delete re-reads the list. */
+  reloadKey: number;
   currentUserId: string;
   activeViewId: string | null;
   onSelect: (view: SavedViewDto) => void;
   onDelete: (view: SavedViewDto) => void;
+  /** The names a page's filters need, so a view opened from here names its chips. */
+  onNames: (names: FilterNamesDto) => void;
 }) {
-  const mine = views.filter((v) => v.owner.id === currentUserId);
-  const shared = views.filter((v) => v.owner.id !== currentUserId);
+  const [query, setQuery] = useState("");
+  const [total, setTotal] = useState<number | null>(null);
+  const load = useCallback(
+    async (params: { q?: string }): Promise<SearchPage<SavedViewDto>> => {
+      const page = await apiRequest<SavedViewListDto>(savedViewsUrl({ q: params.q }));
+      onNames(page.names);
+      if (!params.q) setTotal(page.total);
+      return { items: page.views, hasMore: page.hasMore };
+    },
+    [onNames],
+  );
+  // Read on opening, again after a save or a delete (BR-16a).
+  const search = usePagedSearch<SavedViewDto>(`saved-views:${reloadKey}`, query, {
+    enabled: open,
+    load,
+    match: matchByName,
+  });
+  const stale = query.trim() !== "" && !searchIsCurrent(search, query);
+  const mine = search.items.filter((v) => v.owner.id === currentUserId);
+  const shared = search.items.filter((v) => v.owner.id !== currentUserId);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setQuery("");
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-h-[80vh] max-w-[480px] overflow-y-auto rounded-2xl">
         <DialogTitle>All views</DialogTitle>
-        <DialogDescription>Every view you can open: your own, and the ones shared with everyone.</DialogDescription>
-        {[
-          ["My views", mine],
-          ["Shared with me", shared],
-        ].map(([title, list]) =>
-          (list as SavedViewDto[]).length === 0 ? null : (
-            <section key={title as string} className="mt-4">
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                {title as string}
-              </h3>
-              <ul className="flex flex-col">
-                {(list as SavedViewDto[]).map((view) => (
-                  <li key={view.id} className="group flex items-center gap-2 rounded-lg pr-1 hover:bg-surface-sunken">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelect(view);
-                        onOpenChange(false);
-                      }}
-                      aria-current={view.id === activeViewId ? "true" : undefined}
-                      className={cn(
-                        "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                        view.id === activeViewId ? "text-accent" : "text-foreground-soft",
-                      )}
-                    >
-                      {view.owner.id === currentUserId ? (
-                        <MaterialSymbol name={VIEW_ICON[viewIcon(view.filter, currentUserId)]} size={18} className="shrink-0 text-muted-foreground" />
-                      ) : (
-                        <UserAvatar name={view.owner.name} src={view.owner.avatarUrl} className="size-[18px] text-[8px]" />
-                      )}
-                      <span className="truncate">{view.name}</span>
-                      {view.owner.id !== currentUserId && (
-                        <span className="shrink-0 text-xs font-normal text-muted-foreground">by {view.owner.name}</span>
-                      )}
-                    </button>
-                    {view.canEdit && (
+        <DialogDescription>
+          Every view you can open: your own, and the ones shared with everyone.
+          {total !== null && ` ${NUMBER.format(total)} ${total === 1 ? "view" : "views"}.`}
+        </DialogDescription>
+        {search.capped && (
+          <label className="relative mt-4 flex items-center">
+            <MaterialSymbol name={ms.search} size={18} className="pointer-events-none absolute left-3 text-muted-foreground" />
+            <input
+              autoFocus
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              maxLength={MAX_VIEW_NAME_LENGTH}
+              placeholder="Find a view"
+              aria-label="Find a view"
+              className="h-9 w-full rounded-full border border-border bg-surface pl-9 pr-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            />
+          </label>
+        )}
+        <div className={cn(stale && "opacity-60")} aria-busy={stale || search.status === "loading" || undefined}>
+          {search.status === "loading" && search.items.length === 0 && (
+            <p className="mt-4 text-[13px] text-muted-foreground">Loading views…</p>
+          )}
+          {search.status === "error" && (
+            <p className="mt-4 text-[13px] text-muted-foreground">
+              Couldn&apos;t load views.{" "}
+              <button type="button" onClick={search.retry} className="font-medium text-accent hover:underline">
+                Try again
+              </button>
+            </p>
+          )}
+          {search.status === "ready" && search.items.length === 0 && (
+            <p className="mt-4 text-[13px] text-muted-foreground">
+              {search.settledQuery ? `No views match “${search.settledQuery}”.` : "No saved views yet."}
+            </p>
+          )}
+          {(
+            [
+              ["My views", mine],
+              ["Shared with me", shared],
+            ] as const
+          ).map(([title, list]) =>
+            list.length === 0 ? null : (
+              <section key={title} className="mt-4">
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                  {title}
+                </h3>
+                <ul className="flex flex-col">
+                  {list.map((view) => (
+                    <li key={view.id} className="group flex items-center gap-2 rounded-lg pr-1 hover:bg-surface-sunken">
                       <button
                         type="button"
-                        aria-label={`Delete ${view.name}`}
-                        onClick={() => onDelete(view)}
-                        className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100"
+                        onClick={() => {
+                          onSelect(view);
+                          onOpenChange(false);
+                        }}
+                        aria-current={view.id === activeViewId ? "true" : undefined}
+                        className={cn(
+                          "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                          view.id === activeViewId ? "text-accent" : "text-foreground-soft",
+                        )}
                       >
-                        <MaterialSymbol name={ms.delete} size={16} />
+                        {view.owner.id === currentUserId ? (
+                          <MaterialSymbol name={VIEW_ICON[viewIcon(view.filter, currentUserId)]} size={18} className="shrink-0 text-muted-foreground" />
+                        ) : (
+                          <UserAvatar name={view.owner.name} src={view.owner.avatarUrl} className="size-[18px] text-[8px]" />
+                        )}
+                        <span className="truncate">{view.name}</span>
+                        {view.owner.id !== currentUserId && (
+                          <span className="shrink-0 text-xs font-normal text-muted-foreground">by {view.owner.name}</span>
+                        )}
                       </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ),
-        )}
+                      {view.canEdit && (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${view.name}`}
+                          onClick={() => onDelete(view)}
+                          className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100"
+                        >
+                          <MaterialSymbol name={ms.delete} size={16} />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+          )}
+          {search.hasMore && <p className="mt-3 px-2.5 text-xs text-muted-foreground">Type to find more</p>}
+        </div>
       </DialogContent>
     </Dialog>
   );

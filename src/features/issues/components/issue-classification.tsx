@@ -22,6 +22,9 @@ import type {
 import { DetailRow } from "@/features/issues/components/detail/detail-row";
 import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { cn } from "@/shared/lib/utils";
+import { searchIsCurrent } from "@/shared/lib/paged-search";
+import { useLabelSearch } from "@/features/labels/hooks/use-label-search";
+import { TypeToFindMore } from "@/features/issues/components/epic-menu-items";
 
 // Labels + components on the issue detail (17_labels.md, 18_components.md).
 // In the Details rows (Stitch 10, 11) they read as Stitch draws them: plain
@@ -77,12 +80,19 @@ export function IssueClassification({
     [components],
   );
 
-  const filtered = catalog.filter((l) =>
-    l.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
-  const exactExists = catalog.some(
+  // The first page, filtered in place; past it, the server is searched (17_labels BR-9).
+  const search = useLabelSearch(query, {
+    enabled: true,
+    initial: { items: catalog, hasMore: labelCatalog.hasMore },
+  });
+  const filtered = search.items;
+  const current = searchIsCurrent(search, query);
+  // A search always lists the exact match, so this holds past the first page too.
+  const exactExists = filtered.some(
     (l) => l.name.toLowerCase() === query.trim().toLowerCase(),
   );
+  // Create only once the list answers these words: the label may exist past the page.
+  const offerCreate = Boolean(query.trim()) && current && !exactExists;
 
   async function setIssueLabels(ids: string[]) {
     setBusy(true);
@@ -236,15 +246,18 @@ export function IssueClassification({
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
                     e.stopPropagation();
-                    if (e.key === "Enter" && query.trim() && !exactExists) {
+                    if (e.key === "Enter" && query.trim()) {
                       e.preventDefault();
-                      void createAndAddLabel();
+                      if (offerCreate) void createAndAddLabel();
                     }
                   }}
                   placeholder="Filter or create…"
                   className="mb-1 w-full rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
-                <div className="max-h-56 overflow-y-auto">
+                <div
+                  className={cn("max-h-56 overflow-y-auto", query.trim() && !current && "opacity-60")}
+                  aria-busy={(query.trim() !== "" && !current) || undefined}
+                >
                   {filtered.map((label) => (
                     <DropdownMenuItem
                       key={label.id}
@@ -256,7 +269,7 @@ export function IssueClassification({
                     >
                       <span
                         className="h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: label.color }}
+                        style={{ backgroundColor: label.color ?? LABEL_PALETTE[0] }}
                       />
                       <span className="flex-1 truncate">{label.name}</span>
                       {selectedLabelIds.has(label.id) && (
@@ -264,7 +277,7 @@ export function IssueClassification({
                       )}
                     </DropdownMenuItem>
                   ))}
-                  {query.trim() && !exactExists && labelCatalog.canCreate && (
+                  {offerCreate && labelCatalog.canCreate && (
                     <DropdownMenuItem
                       onSelect={(e) => {
                         e.preventDefault();
@@ -280,6 +293,16 @@ export function IssueClassification({
                       No labels yet.
                     </p>
                   )}
+                  {search.status === "error" && (
+                    <button
+                      type="button"
+                      onClick={search.retry}
+                      className="w-full px-2 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Couldn&apos;t search labels. Try again
+                    </button>
+                  )}
+                  {search.hasMore && <TypeToFindMore className="text-xs" />}
                 </div>
                 <ViewIssuesLinks
                   items={labels}

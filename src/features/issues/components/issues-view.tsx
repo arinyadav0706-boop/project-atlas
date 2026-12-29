@@ -140,6 +140,7 @@ export function IssuesView({
   pageSize,
   members,
   labels,
+  labelSearch,
   components,
   epics,
   epicSearchProjectId,
@@ -154,6 +155,7 @@ export function IssuesView({
   pageSize: number;
   members: FilterOptions["members"];
   labels: FilterOptions["labels"];
+  labelSearch?: FilterOptions["labelSearch"];
   components: FilterOptions["components"];
   epics: FilterOptions["epics"];
   epicSearchProjectId?: FilterOptions["epicSearchProjectId"];
@@ -477,6 +479,7 @@ export function IssuesView({
     statuses: data.statuses,
     members,
     labels,
+    labelSearch,
     components,
     epics,
     epicSearchProjectId,

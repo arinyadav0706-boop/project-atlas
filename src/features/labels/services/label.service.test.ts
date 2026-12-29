@@ -4,6 +4,8 @@ import type { Actor } from "@/shared/types/actor";
 vi.mock("@/features/labels/repositories/label.repository", () => ({
   LabelRepository: {
     listByOrg: vi.fn(),
+    listPage: vi.fn(),
+    findManyByIds: vi.fn(),
     findById: vi.fn(),
     findByNameCI: vi.fn(),
     listByIds: vi.fn(),
@@ -120,5 +122,44 @@ describe("LabelService.setForIssue", () => {
     await expect(LabelService.setForIssue(actor, "i-1", [])).rejects.toBeInstanceOf(
       ForbiddenError,
     );
+  });
+});
+
+describe("LabelService.page (17_labels BR-9, FILT-29)", () => {
+  const label = (id: string, name: string) => ({ id, name, color: "#2563EB" });
+
+  it("asks for one more than it shows and says the page was cut", async () => {
+    repo.listPage.mockResolvedValue([label("a", "a"), label("b", "b"), label("c", "c")] as never);
+    const page = await LabelService.page(actor, { take: 2 });
+    expect(repo.listPage).toHaveBeenCalledWith("org-1", { q: undefined, take: 3 });
+    expect(page.items.map((l) => l.id)).toEqual(["a", "b"]);
+    expect(page.hasMore).toBe(true);
+    expect(repo.findByNameCI).not.toHaveBeenCalled();
+    expect(repo.findManyByIds).not.toHaveBeenCalled();
+  });
+
+  it("names the chosen ids after the page, once", async () => {
+    repo.listPage.mockResolvedValue([label("a", "a")] as never);
+    repo.findManyByIds.mockResolvedValue([label("a", "a"), label("z", "zeta")] as never);
+    const page = await LabelService.page(actor, { ids: ["a", "z"] });
+    expect(repo.findManyByIds).toHaveBeenCalledWith("org-1", ["a", "z"]);
+    expect(page.items.map((l) => l.id)).toEqual(["a", "z"]);
+    expect(page.hasMore).toBe(false);
+  });
+
+  it("lists the exact match for the words even past the cut (BR-3)", async () => {
+    repo.listPage.mockResolvedValue([label("a", "a-bug"), label("b", "b-bug")] as never);
+    repo.findByNameCI.mockResolvedValue({ ...label("x", "Bug"), organizationId: "org-1" } as never);
+    const page = await LabelService.page(actor, { q: "bug", take: 1 });
+    expect(repo.listPage).toHaveBeenCalledWith("org-1", { q: "bug", take: 2 });
+    expect(repo.findByNameCI).toHaveBeenCalledWith("org-1", "bug");
+    expect(page.items).toEqual([label("a", "a-bug"), label("x", "Bug")]);
+    expect(page.hasMore).toBe(true);
+  });
+
+  it("keeps the rights the full list reports (BR-1, BR-2)", async () => {
+    repo.listPage.mockResolvedValue([] as never);
+    projects.isLeadAnywhere.mockResolvedValue(true);
+    expect(await LabelService.page(actor)).toEqual({ items: [], hasMore: false, canCreate: true, canManage: true });
   });
 });

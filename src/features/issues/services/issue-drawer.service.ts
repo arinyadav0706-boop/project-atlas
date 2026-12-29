@@ -47,7 +47,7 @@ export const IssueDrawerService = {
       SprintService.list(actor, projectId),
       CommentService.list(actor, issue.id, { order: "newest" }),
       AttachmentService.list(actor, issue.id),
-      LabelService.list(actor),
+      LabelService.page(actor),
       ComponentService.list(actor, projectId),
       LabelService.listForIssue(actor, issue.id),
       ComponentService.listForIssue(actor, issue.id),
