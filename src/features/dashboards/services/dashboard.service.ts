@@ -5,7 +5,7 @@ import { dayFromIso } from "@/shared/lib/org-day";
 import { withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { parseStoredFilter } from "@/features/saved-views/validation/saved-view.schemas";
-import { type ListScope, SavedViewService } from "@/features/saved-views/services/saved-view.service";
+import { type ListScope, SavedViewService, sameScope } from "@/features/saved-views/services/saved-view.service";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
@@ -345,10 +345,11 @@ export const DashboardService = {
     // The scope the card's link opens with (ADR-0098, FILT-21, DSH-24), so
     // the number and the list agree: the list's own, narrowed by the card's
     // projectIds, and widened only by the manager reach the list applies.
-    const { projectIds, subjectUserId } = await scopeOf(filter);
+    const cardScope = await scopeOf(filter);
+    const { projects, projectsInScope, subjectUserId } = cardScope;
     if (subjectUserId) subjects.add(subjectUserId);
 
-    if (projectIds.length === 0) {
+    if (projectsInScope === 0) {
       return widget.type === "BREAKDOWN"
         ? { widgetId: widget.id, kind: "breakdown", slices: [], total: 0, projectsInScope: 0, filter }
         : widget.type === "LIST"
@@ -362,14 +363,14 @@ export const DashboardService = {
     const dated = await withOrgToday(actor.organizationId, filter);
 
     if (widget.type === "STAT") {
-      const count = await DashboardRepository.countIssues(projectIds, dated, predicates);
-      return { widgetId: widget.id, kind: "stat", count, projectsInScope: projectIds.length, filter };
+      const count = await DashboardRepository.countIssues(projects, dated, predicates);
+      return { widgetId: widget.id, kind: "stat", count, projectsInScope, filter };
     }
 
     if (widget.type === "LIST") {
       const [rows, total] = await Promise.all([
-        DashboardRepository.listIssues(projectIds, dated, predicates, LIST_WIDGET_ROWS, sort),
-        DashboardRepository.countIssues(projectIds, dated, predicates),
+        DashboardRepository.listIssues(projects, dated, predicates, LIST_WIDGET_ROWS, sort),
+        DashboardRepository.countIssues(projects, dated, predicates),
       ]);
       const now = dayFromIso(dated.today);
       return {
@@ -377,24 +378,24 @@ export const DashboardService = {
         kind: "list",
         items: rows.map((r) => toIssueDto(r, now)),
         total,
-        projectsInScope: projectIds.length,
+        projectsInScope,
         filter,
       };
     }
 
     const by = (widget.breakdownBy ?? "STATUS") as BreakdownByDto;
-    const groups = await DashboardRepository.groupIssues(projectIds, dated, predicates, by);
+    const groups = await DashboardRepository.groupIssues(projects, dated, predicates, by);
     const labelled = await this.labelSlices(groups, by);
     // The total is the card's whole list, the one its total links to.
     const total = labelled.reduce((sum, s) => sum + s.count, 0);
     const slices =
-      by === "ASSIGNEE" ? await this.reachSlices(labelled, dated, projectIds, predicates, scopeOf) : labelled;
+      by === "ASSIGNEE" ? await this.reachSlices(labelled, dated, cardScope, predicates, scopeOf) : labelled;
     return {
       widgetId: widget.id,
       kind: "breakdown",
       slices,
       total,
-      projectsInScope: projectIds.length,
+      projectsInScope,
       filter,
     };
   },
@@ -453,8 +454,9 @@ export const DashboardService = {
    * person works in (22_saved_views BR-2a), so their bar can hold work the
    * card's whole list doesn't, and the bars may then add up to more than the
    * total. Bounded: at most BR-10's 12 named bars, one scope each (the
-   * viewer's projects and people scope are read once by `scopeOf`), and a
-   * recount only for a bar whose scope differs from the card's.
+   * viewer's projects, people scope and each person's reach are read once by
+   * `scopeOf`), and every bar whose scope differs from the card's recounted
+   * in ONE grouped read (DSH-26), not one count each.
    *
    * Not audited per bar: a breakdown is a roll-up (ADR-0096 §4, like Home's
    * Completed by assignee). The bar's link opens the list, which records it.
@@ -462,20 +464,26 @@ export const DashboardService = {
   async reachSlices(
     slices: BreakdownSliceDto[],
     dated: IssueFilter,
-    cardScope: string[],
+    cardScope: ListScope,
     predicates: ResolvedPredicate[],
     scopeOf: (filter: IssueFilter) => Promise<ListScope>,
   ): Promise<BreakdownSliceDto[]> {
-    const inCard = new Set(cardScope);
-    const counted = await Promise.all(
+    const scoped = await Promise.all(
       slices.map(async (slice) => {
         const narrowed = sliceFilter(dated, "ASSIGNEE", slice.key);
-        if (!narrowed) return slice;
-        const { projectIds } = await scopeOf(narrowed);
-        if (projectIds.length === inCard.size && projectIds.every((p) => inCard.has(p))) return slice;
-        const count = projectIds.length ? await DashboardRepository.countIssues(projectIds, narrowed, predicates) : 0;
-        return { ...slice, count };
+        if (!narrowed) return { slice, recount: null };
+        const scope = await scopeOf(narrowed);
+        return { slice, recount: sameScope(scope, cardScope) ? null : { scope, filter: narrowed } };
       }),
+    );
+    // A bar whose list reads no project at all is empty without a read.
+    const branches = scoped.flatMap(({ recount }) =>
+      recount && recount.scope.projectsInScope > 0 ? [{ scope: recount.scope.projects, filter: recount.filter }] : [],
+    );
+    const rows = branches.length ? await DashboardRepository.countByAssigneeAcross(branches, predicates) : [];
+    const byAssignee = new Map(rows.map((r) => [r.assigneeId ?? "__none__", r._count._all]));
+    const counted = scoped.map(({ slice, recount }) =>
+      recount ? { ...slice, count: byAssignee.get(slice.key) ?? 0 } : slice,
     );
     // Re-ranked on the counts shown; "Other" stays last, and a bar whose list
     // is empty is not drawn.

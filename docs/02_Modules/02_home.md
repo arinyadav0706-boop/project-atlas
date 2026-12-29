@@ -372,9 +372,11 @@ never by adding a box.
     No switcher on Home (HOME-30); "Largest of N teams" when there are
     several, and the header's **"View workload ›"** opens
     `/workload?teamId=<team>`, where the picker is.
-  - *Numbers:* `WorkloadService.getWorkload(actor)` — the call
-    `GET /api/workload` makes — mapped without arithmetic
-    (`home/lib/team-load.ts`). Bands, weeks and order are Workload's.
+  - *Numbers:* `WorkloadService.getWorkload(actor, {}, now, "rows")` — the
+    call `GET /api/workload` makes, asking for its rows and totals only
+    (HOME-32, 2026-12-29: the week grid, Project balance and unassigned count
+    aren't built) — mapped without arithmetic (`home/lib/team-load.ts`).
+    Bands, weeks and order are Workload's.
   - *Bands:* **Overloaded** (> 2 weeks), **Balanced** (0.5–2 weeks) and
     **Has room** (< 0.5 week, holding idle people first, then light ones,
     21_workload BR-21), each with its count and threshold; Has room adds

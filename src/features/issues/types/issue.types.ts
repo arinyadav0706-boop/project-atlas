@@ -248,8 +248,10 @@ export interface IssueKeyedGroupsDto {
   statuses: WorkflowStatusDto[];
   groups: IssueKeyedGroupDto[];
   counts: IssueStatusCounts;
-  /** Groups past the cap that were not read; the page says how many. */
+  /** Groups after these that were counted but not read: "Show more groups" reads them (FILT-14). */
   more: number;
+  /** Every group's issues, read or not: the list's count. */
+  total: number;
 }
 
 // Full shape for the detail view.

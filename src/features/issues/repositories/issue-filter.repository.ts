@@ -24,8 +24,21 @@ import { customFieldWhere } from "@/features/custom-fields/repositories/field-pr
  * rows it returns must depend on who is looking, not on what was saved.
  * `filter.projectIds` is deliberately ignored here.
  */
-export interface IssueQueryScope {
-  projectIds: string[];
+export type IssueQueryScope =
+  | { projectIds: string[] }
+  /**
+   * Every ACTIVE project of one organization — `scope=all` and an org admin's
+   * list (22_saved_views BR-2, BR-2b). A join on `projects` rather than an id
+   * list, so the query doesn't grow with the organization (FILT-22): the
+   * same set `DeliveryRepository` counts over.
+   */
+  | { activeProjectsOf: string };
+
+/** The scope as a `where` term, for any model with a `projectId` and a `project`. */
+export function projectScopeWhere(scope: IssueQueryScope) {
+  return "activeProjectsOf" in scope
+    ? { project: { organizationId: scope.activeProjectsOf, status: "ACTIVE" as const, deletedAt: null } }
+    : { projectId: { in: scope.projectIds } };
 }
 
 export function issueFilterWhere(
@@ -56,7 +69,7 @@ export function issueFilterWhere(
     ...(clauses.length ? { AND: clauses } : {}),
     // A single-project surface passes one id; `in` with one element plans the
     // same as equality, so Board and Backlog lose nothing by sharing this.
-    projectId: { in: scope.projectIds },
+    ...projectScopeWhere(scope),
     deletedAt: null,
     // `status` beats `openOnly`: asking for "In Review" is a narrower question
     // than "not done", and applying both would be redundant at best.

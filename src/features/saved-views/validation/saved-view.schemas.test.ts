@@ -36,6 +36,12 @@ describe("the workspace's group param", () => {
 
   it("requires `by` on the grouped read", () => {
     expect(issueGroupsQuerySchema.safeParse({}).success).toBe(false);
-    expect(issueGroupsQuerySchema.parse({ by: "priority", key: "HIGH" })).toEqual({ by: "priority", key: "HIGH" });
+    expect(issueGroupsQuerySchema.parse({ by: "priority", key: "HIGH" })).toEqual({ by: "priority", key: "HIGH", groupOffset: 0 });
+  });
+
+  it("reads the groups already shown as a whole, non-negative offset (FILT-14)", () => {
+    expect(issueGroupsQuerySchema.parse({ by: "assignee", groupOffset: "30" }).groupOffset).toBe(30);
+    expect(issueGroupsQuerySchema.safeParse({ by: "assignee", groupOffset: "-1" }).success).toBe(false);
+    expect(issueGroupsQuerySchema.safeParse({ by: "assignee", groupOffset: "2.5" }).success).toBe(false);
   });
 });

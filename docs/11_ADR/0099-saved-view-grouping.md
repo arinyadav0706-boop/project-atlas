@@ -129,3 +129,33 @@ first (or the previous group's last) row. Ordering by load costs the one
 `groupBy` the page already runs — no group's rows are read to find the
 order. Groups past the 30 drawn follow in the same order, so the arrows
 still visit every row once.
+
+## Amendment 2026-12-29 (show more groups, FILT-14; grouping past 10,000, FILT-23)
+
+**Show more groups (FILT-14).** Both Issues pages still read at most 30
+assignee or priority groups at once, each one bounded page query, but the
+groups past them are no longer a dead end: "Show 30 more groups" under the
+last asks for the next batch with `groupOffset` (the number of groups the
+server has handed out). The batch is a slice of the one ordered list
+(`capKeyedGroups(ordered, offset)` over `orderKeyedGroups`), so it continues
+the first batch's order exactly — the order the arrows already walk (FILT-11).
+The project page gets `GET /api/projects/{id}/issues/groups`, which reads the
+page's own query string with the page's parser; the workspace passes
+`groupOffset` to `GET /api/issues/groups`. If a group's load changes between
+batches and it moves into an earlier batch, the client draws it once. The
+project page's Issues count now covers every group (`total`), not only the
+ones read.
+
+**Grouping past 10,000 (FILT-23).** §3's "group only at ≤ 10,000 matches" is
+withdrawn, and with it `tooMany` and the "Too many issues to group" notice. A
+`LIMIT`ed aggregate would make group totals approximate, against the rule that
+a number is the list it opens, so the grouped read runs the exact `groupBy`
+over the whole matching set. Its output is bounded by the people (or five
+priorities), not the issues, and its input by the organization's issues:
+measured on a 500k-issue organization (200 projects, 500 people) it costs
+56–76 ms; the whole grouped response is 104–147 ms (machine load average
+20–30, shared with other runs). The count line stays the flat list's (BR-9a),
+now taken from the groups' sum — they partition the list, so `min(sum,
+10,000)` and `sum > 10,000` are exactly the capped count — which drops a scan.
+A title search over ~57k matches measured 342 ms median (297 min), 220 ms of
+it the 30 group pages; that remainder is FILT-30.

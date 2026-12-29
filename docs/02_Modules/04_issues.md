@@ -283,9 +283,11 @@ and Sprint are all views over `Issue`.
     **Priority** or None (`?group=`). By assignee, people come most-loaded
     first and Unassigned last; by priority, most urgent first; each group has
     its total and its first page, paged on its own like a status group. At
-    most 30 groups are read; the rest are counted and the page says how many
-    (narrow the filter to see them). Create issue is offered only in status
-    groups. The issue page's previous/next arrows walk the groups in this
+    most 30 groups are read at once; the rest are counted, and **Show N more
+    groups** below the last reads the next 30 in the same order (FILT-14,
+    `GET /api/projects/{id}/issues/groups?groupOffset=`, each group still one
+    bounded page). The Issues count covers every group, read or not. Create
+    issue is offered only in status groups. The issue page's previous/next arrows walk the groups in this
     order, group by group (BR-14; FILT-11 closed 2026-12-28).
   - The cross-project Issues page groups the same way, by the same code
     (`issues/lib/issue-grouping.ts`, `group-heading.tsx`; 22_saved_views

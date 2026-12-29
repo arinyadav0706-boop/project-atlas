@@ -954,3 +954,36 @@ describe("a project lead's view (BR-17)", () => {
     expect((await WorkloadService.getMyQueue(lead)).canViewTeam).toBe(true);
   });
 });
+
+// HOME-32 — Home's Team load asks for the rows and totals alone, on the same path.
+describe("rows and totals only (HOME-32)", () => {
+  const NOW = new Date("2026-08-06T09:00:00.000Z");
+  beforeEach(() => {
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana"), user("u2", "Bo"), user("u3", "Cy")] as never);
+    repo.openIssuesForUsers.mockResolvedValue([
+      { id: "i1", assigneeId: "u1", estimateMinutes: 6000, storyPoints: 3, dueDate: new Date("2026-08-12T00:00:00Z"), sprint: null, project: ALPHA },
+      { id: "i2", assigneeId: "u2", estimateMinutes: null, storyPoints: null, dueDate: null, sprint: null, project: BETA },
+      { id: "i3", assigneeId: "u1", estimateMinutes: 300, storyPoints: 1, dueDate: null, sprint: null, project: BETA },
+    ] as never);
+    repo.loggedByIssue.mockResolvedValue([{ issueId: "i1", _sum: { minutes: 600 } }] as never);
+    repo.unassignedBySprint.mockResolvedValue([{ sprintId: null, _count: { _all: 4 } }] as never);
+  });
+
+  it("returns the same team, rows and totals as the full answer, and skips the rest", async () => {
+    const full = await WorkloadService.getWorkload(manager, {}, NOW);
+    vi.mocked(repo.unassignedBySprint).mockClear();
+    const rows = await WorkloadService.getWorkload(manager, {}, NOW, "rows");
+    expect(rows.selectedTeamId).toBe(full.selectedTeamId);
+    expect(rows.teams).toEqual(full.teams);
+    expect(rows.rows).toEqual(full.rows);
+    expect(rows.totals).toEqual(full.totals);
+    expect(rows.workingWeek).toEqual(full.workingWeek);
+    // The full answer had a grid, projects and unassigned work; rows-only reads none of it.
+    expect(full.projects.length).toBeGreaterThan(0);
+    expect(full.unassigned.openIssues).toBe(4);
+    expect(rows.projects).toEqual([]);
+    expect(rows.grid.rows).toEqual([]);
+    expect(rows.unassigned.openIssues).toBe(0);
+    expect(repo.unassignedBySprint).not.toHaveBeenCalled();
+  });
+});

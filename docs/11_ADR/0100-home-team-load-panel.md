@@ -147,3 +147,15 @@ a new endpoint and a client panel (first-load weight). Deferred (HOME-30).
   for one team (HOME-32); one team only on Home (HOME-30); project leads
   without a team get nothing here (HOME-31).
 - **Follow-up:** HOME-30, HOME-31, HOME-32 in the backlog.
+
+## Amendment 2026-12-29 — rows and totals only (HOME-32)
+
+`WorkloadService.getWorkload` takes `parts: "all" | "rows"`. With `"rows"`
+the same code path selects the team and sums the same person buckets, then
+skips Project balance, the week grid's placement and the unassigned count
+(one grouped read). `HomeService.teamLoad` asks for `"rows"`, so the panel
+still equals `GET /api/workload` by construction; the equality integration
+test is unchanged and a unit test pins rows and totals equal between the two
+forms. Measured for a 15-person team with 4,000 open issues: 53–64 ms
+before, 54 ms after — no measurable difference at this size; the saving is
+one small read and some CPU, as the backlog row expected.

@@ -19,6 +19,7 @@ import { ViewPanel, type PanelCounts } from "@/features/saved-views/components/v
 import { ViewSwitcher } from "@/features/saved-views/components/view-switcher";
 import { IssueTable, type TableGroup } from "@/features/saved-views/components/issue-table";
 import { groupHeading } from "@/features/issues/components/group-heading";
+import { showMoreGroupsLabel } from "@/features/issues/lib/issue-grouping";
 import { MoreFiltersPanel } from "@/features/saved-views/components/more-filters-panel";
 import {
   SORT_TEXT,
@@ -168,10 +169,11 @@ export function IssueWorkspace({
   const [dropped, setDropped] = useState(droppedParams);
 
   const [result, setResult] = useState<IssueQueryResultDto | null>(null);
-  /** The grouped read, when grouped and no more than 10,000 issues match (ADR-0099). */
+  /** The grouped read, however many issues match (ADR-0099, FILT-23). */
   const [grouped, setGrouped] = useState<IssueGroupedQueryResultDto | null>(null);
-  /** Grouping was asked for but the list was too long to group: shown flat. */
-  const [tooManyToGroup, setTooManyToGroup] = useState(false);
+  /** Groups the server has handed out so far: where "Show more groups" starts (FILT-14). */
+  const [groupOffset, setGroupOffset] = useState(0);
+  const [loadingGroups, setLoadingGroups] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [groupLoading, setGroupLoading] = useState<string | null>(null);
   const [items, setItems] = useState<CrossProjectIssueDto[]>([]);
@@ -214,18 +216,12 @@ export function IssueWorkspace({
           q.set("by", nextGroup);
           const data = await apiRequest<IssueGroupedQueryResultDto>(`/api/issues/groups?${q.toString()}`);
           if (id !== requestId.current) return;
-          if (!data.tooMany) {
-            setGrouped(data);
-            setTooManyToGroup(false);
-            setResult(null);
-            setItems(data.groups.flatMap((g) => g.items));
-            setSelected(new Set());
-            return;
-          }
-          // Past 10,000 matches the list is shown flat, and says why.
-          setTooManyToGroup(true);
-        } else {
-          setTooManyToGroup(false);
+          setGrouped(data);
+          setGroupOffset(data.groups.length);
+          setResult(null);
+          setItems(data.groups.flatMap((g) => g.items));
+          setSelected(new Set());
+          return;
         }
         const data = await apiRequest<IssueQueryResultDto>(
           `/api/issues?${buildQuery(nextFilter, nextSort, page).toString()}`,
@@ -350,6 +346,30 @@ export function IssueWorkspace({
     },
     [grouped, filter, sort, pageSize],
   );
+
+  // The next batch of groups (FILT-14), in the order the first was drawn.
+  const showMoreGroups = useCallback(async () => {
+    if (!grouped) return;
+    const mine = requestId.current;
+    setLoadingGroups(true);
+    try {
+      const q = buildQuery(filter, sort, { pageSize });
+      q.set("by", grouped.by);
+      q.set("groupOffset", String(groupOffset));
+      const next = await apiRequest<IssueGroupedQueryResultDto>(`/api/issues/groups?${q.toString()}`);
+      if (mine !== requestId.current) return;
+      // A group whose load moved it up since the first read is already shown.
+      const onScreen = new Set(grouped.groups.map((g) => g.key));
+      const groups = [...grouped.groups, ...next.groups.filter((g) => !onScreen.has(g.key))];
+      setGrouped({ ...grouped, groups, more: next.more });
+      setGroupOffset(groupOffset + next.groups.length);
+      setItems(groups.flatMap((g) => g.items));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't load more groups.");
+    } finally {
+      setLoadingGroups(false);
+    }
+  }, [grouped, groupOffset, filter, sort, pageSize]);
 
   const goToTop = useCallback(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -657,12 +677,6 @@ export function IssueWorkspace({
           moreFilters={<MoreFiltersPanel filter={filter} fields={filterableFields} onChange={applyFilter} />}
         />
 
-        {tooManyToGroup && (
-          <Notice title="Too many issues to group.">
-            More than 10,000 issues match, so they&rsquo;re listed without groups. Narrow the filters to group them.
-          </Notice>
-        )}
-
         <CountLine
           total={counted?.totalCount ?? null}
           capped={counted?.totalCountCapped ?? false}
@@ -694,10 +708,20 @@ export function IssueWorkspace({
               />
             }
           />
-          {(grouped?.more ?? 0) > 0 && (
-            <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-              {grouped!.more} more {grouped!.more === 1 ? "group isn't" : "groups aren't"} shown. Narrow the filter to see them.
-            </p>
+          {grouped && grouped.more > 0 && (
+            <div className="flex items-center gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+              <span>
+                {grouped.more} more {grouped.more === 1 ? "group isn't" : "groups aren't"} shown.
+              </span>
+              <button
+                type="button"
+                disabled={loadingGroups}
+                onClick={() => void showMoreGroups()}
+                className="font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+              >
+                {loadingGroups ? "Loading…" : showMoreGroupsLabel(grouped.more)}
+              </button>
+            </div>
           )}
           {!grouped && result && items.length > 0 && (
             <TableFooter

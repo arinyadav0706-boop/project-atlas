@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { MAX_KEYED_GROUPS, capKeyedGroups, groupKeyOutsideFilter, narrowToGroup, orderKeyedGroups } from "./issue-grouping";
+import {
+  MAX_KEYED_GROUPS,
+  capKeyedGroups,
+  groupKeyOutsideFilter,
+  narrowToGroup,
+  orderKeyedGroups,
+  showMoreGroupsLabel,
+} from "./issue-grouping";
 
 // Shared by the project Issues page and the workspace (04_issues BR-19, ADR-0099).
 
@@ -30,6 +37,21 @@ describe("capKeyedGroups (FILT-14)", () => {
     const { read, more } = capKeyedGroups(groups);
     expect(read).toHaveLength(MAX_KEYED_GROUPS);
     expect(more).toBe(2);
+  });
+
+  it("reads the next batch from an offset, in the same order, and nothing past the end", () => {
+    const groups = Array.from({ length: MAX_KEYED_GROUPS * 2 + 5 }, (_, i) => ({ key: `u${i}`, total: 1 }));
+    const second = capKeyedGroups(groups, MAX_KEYED_GROUPS);
+    expect(second.read.map((g) => g.key)).toEqual(groups.slice(MAX_KEYED_GROUPS, MAX_KEYED_GROUPS * 2).map((g) => g.key));
+    expect(second.more).toBe(5);
+    expect(capKeyedGroups(groups, MAX_KEYED_GROUPS * 2)).toMatchObject({ more: 0 });
+    expect(capKeyedGroups(groups, 999)).toEqual({ read: [], more: 0 });
+  });
+
+  it("labels the next batch, never more than one request reads", () => {
+    expect(showMoreGroupsLabel(1)).toBe("Show 1 more group");
+    expect(showMoreGroupsLabel(4)).toBe("Show 4 more groups");
+    expect(showMoreGroupsLabel(470)).toBe(`Show ${MAX_KEYED_GROUPS} more groups`);
   });
 });
 

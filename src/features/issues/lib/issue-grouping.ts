@@ -10,7 +10,11 @@ export type KeyedGrouping = "assignee" | "priority";
 /** Most urgent first, as the Priority sort reads (04_issues BR-19). */
 export const PRIORITY_ORDER: readonly IssuePriorityDto[] = ["HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST"];
 
-/** Assignee or priority groups read on one page; the rest are only counted (FILT-14). */
+/**
+ * Assignee or priority groups read at once; the rest are counted, and "Show
+ * more groups" reads the next batch (FILT-14). Each group is one bounded page
+ * query, so a 500-person project never makes one request 500 queries.
+ */
 export const MAX_KEYED_GROUPS = 30;
 
 /** A group's key and its total under the filter; `null` is Unassigned. */
@@ -32,10 +36,24 @@ export function orderKeyedGroups(by: KeyedGrouping, keyed: readonly KeyedCount[]
     : PRIORITY_ORDER.flatMap((p) => keyed.filter((k) => k.key === p));
 }
 
-/** The groups read on one page, and how many past the cap were only counted. */
-export function capKeyedGroups(ordered: readonly KeyedCount[]): { read: KeyedCount[]; more: number } {
-  const read = ordered.slice(0, MAX_KEYED_GROUPS);
-  return { read, more: ordered.length - read.length };
+/**
+ * The batch of groups read from `offset` on (the groups already shown), and
+ * how many after it were only counted. Slicing the one ordered list keeps a
+ * later batch in exactly the order the first was drawn in.
+ */
+export function capKeyedGroups(
+  ordered: readonly KeyedCount[],
+  offset = 0,
+): { read: KeyedCount[]; more: number } {
+  const start = Math.max(0, Math.floor(offset));
+  const read = ordered.slice(start, start + MAX_KEYED_GROUPS);
+  return { read, more: Math.max(0, ordered.length - start - read.length) };
+}
+
+/** "Show 30 more groups": the next batch, never more than one request reads. */
+export function showMoreGroupsLabel(more: number): string {
+  const next = Math.min(more, MAX_KEYED_GROUPS);
+  return `Show ${next} more ${next === 1 ? "group" : "groups"}`;
 }
 
 /** The filter narrowed to one group: what that group's rows and pages read. */

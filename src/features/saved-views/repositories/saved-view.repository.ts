@@ -3,6 +3,8 @@ import { prisma } from "@/shared/lib/db";
 import {
   issueFilterWhere,
   issueOrderBy,
+  projectScopeWhere,
+  type IssueQueryScope,
 } from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
@@ -138,6 +140,19 @@ export const SavedViewRepository = {
     });
   },
 
+  /** How many projects that is: the list's "· N projects" under that scope (FILT-22). */
+  countActiveProjects(organizationId: string) {
+    return prisma.project.count({ where: { organizationId, status: "ACTIVE", deletedAt: null } });
+  },
+
+  /** The requested projects that are active in the org: `projectIds` narrowing every active project. */
+  activeProjectIdsAmong(organizationId: string, ids: string[]) {
+    return prisma.project.findMany({
+      where: { id: { in: ids }, organizationId, status: "ACTIVE", deletedAt: null },
+      select: { id: true },
+    });
+  },
+
   /**
    * One page of issues across the given projects.
    *
@@ -145,14 +160,14 @@ export const SavedViewRepository = {
    * so "is there more" costs no extra query.
    */
   listIssues(
-    projectIds: string[],
+    scope: IssueQueryScope,
     filter: IssueFilter,
     sort: SavedViewSortDto,
     page: { cursor?: string; take: number },
     customFields: ResolvedPredicate[] = [],
   ) {
     return prisma.issue.findMany({
-      where: issueFilterWhere({ projectIds }, filter, customFields),
+      where: issueFilterWhere(scope, filter, customFields),
       select: crossProjectSelect,
       orderBy: issueOrderBy(sort),
       take: page.take + 1,
@@ -177,13 +192,13 @@ export const SavedViewRepository = {
    * one integer.
    */
   countIssues(
-    projectIds: string[],
+    scope: IssueQueryScope,
     filter: IssueFilter,
     cap: number,
     customFields: ResolvedPredicate[] = [],
   ) {
     return prisma.issue.count({
-      where: issueFilterWhere({ projectIds }, filter, customFields),
+      where: issueFilterWhere(scope, filter, customFields),
       // cap + 1 so the service can tell "exactly at the cap" from "more than
       // the cap" — the difference between "10,000" and "10,000+".
       take: cap + 1,
@@ -195,18 +210,18 @@ export const SavedViewRepository = {
    * where as the list (ADR-0099). The service only asks once it has counted
    * at most `COUNT_CAP` matches, so the aggregate is bounded.
    */
-  countByAssignee(projectIds: string[], filter: IssueFilter, customFields: ResolvedPredicate[] = []) {
+  countByAssignee(scope: IssueQueryScope, filter: IssueFilter, customFields: ResolvedPredicate[] = []) {
     return prisma.issue.groupBy({
       by: ["assigneeId"],
-      where: issueFilterWhere({ projectIds }, filter, customFields),
+      where: issueFilterWhere(scope, filter, customFields),
       _count: { _all: true },
     });
   },
 
-  countByPriority(projectIds: string[], filter: IssueFilter, customFields: ResolvedPredicate[] = []) {
+  countByPriority(scope: IssueQueryScope, filter: IssueFilter, customFields: ResolvedPredicate[] = []) {
     return prisma.issue.groupBy({
       by: ["priority"],
-      where: issueFilterWhere({ projectIds }, filter, customFields),
+      where: issueFilterWhere(scope, filter, customFields),
       _count: { _all: true },
     });
   },
@@ -220,13 +235,13 @@ export const SavedViewRepository = {
    * the group count is bounded by the projects in scope, not by the issues.
    */
   async matchedProjectCount(
-    projectIds: string[],
+    scope: IssueQueryScope,
     filter: IssueFilter,
     customFields: ResolvedPredicate[] = [],
   ): Promise<number> {
     const groups = await prisma.issue.groupBy({
       by: ["projectId"],
-      where: issueFilterWhere({ projectIds }, filter, customFields),
+      where: issueFilterWhere(scope, filter, customFields),
     });
     return groups.length;
   },
@@ -260,7 +275,7 @@ export const SavedViewRepository = {
   // projects, teams, labels and people in their organization.
   async filterNames(
     organizationId: string,
-    projectIds: string[],
+    scope: IssueQueryScope,
     ids: {
       sprintIds: string[];
       teamIds: string[];
@@ -274,7 +289,7 @@ export const SavedViewRepository = {
     const [sprints, teams, issues, labels, components, people] = await Promise.all([
       ids.sprintIds.length
         ? prisma.sprint.findMany({
-            where: { id: { in: ids.sprintIds }, projectId: { in: projectIds } },
+            where: { id: { in: ids.sprintIds }, ...projectScopeWhere(scope) },
             select: { id: true, name: true },
           })
         : none,
@@ -286,7 +301,7 @@ export const SavedViewRepository = {
         : none,
       ids.issueIds.length
         ? prisma.issue.findMany({
-            where: { id: { in: ids.issueIds }, projectId: { in: projectIds } },
+            where: { id: { in: ids.issueIds }, ...projectScopeWhere(scope) },
             select: { id: true, key: true, title: true },
           })
         : none,
@@ -298,7 +313,7 @@ export const SavedViewRepository = {
         : none,
       ids.componentIds.length
         ? prisma.component.findMany({
-            where: { id: { in: ids.componentIds }, projectId: { in: projectIds } },
+            where: { id: { in: ids.componentIds }, ...projectScopeWhere(scope) },
             select: { id: true, name: true },
           })
         : none,

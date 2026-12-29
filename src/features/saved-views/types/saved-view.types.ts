@@ -131,15 +131,14 @@ export interface CrossProjectGroupDto {
 
 /**
  * The workspace grouped (ADR-0099). The totals are the flat list's (BR-9a),
- * so the count line reads the same grouped or not. Past `COUNT_CAP` matches
- * the list is not grouped: `tooMany` is true and `groups` is empty.
+ * so the count line reads the same grouped or not; each group's own total is
+ * exact however many match (FILT-23).
  */
 export interface IssueGroupedQueryResultDto {
   by: SavedViewGroupDto;
   groups: CrossProjectGroupDto[];
-  /** Groups past the cap that were counted but not read (FILT-14). */
+  /** Groups after these that were counted but not read: "Show more groups" reads them (FILT-14). */
   more: number;
-  tooMany: boolean;
   totalCount: number;
   totalCountCapped: boolean;
   projectsInScope: number;

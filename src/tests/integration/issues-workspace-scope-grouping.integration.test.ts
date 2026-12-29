@@ -9,7 +9,9 @@ import { createSavedViewSchema } from "@/features/saved-views/validation/saved-v
 import { parseIssueFilter } from "@/features/issues/validation/issue-filter.schemas";
 import { DUE_TODAY_BY_ASSIGNEE_HREF } from "@/features/home/lib/home-links";
 import { startOfDay } from "@/shared/lib/day";
+import { COUNT_CAP } from "@/features/saved-views/types/saved-view.types";
 import type { Actor } from "@/shared/types/actor";
+import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 
 // Integration — real Postgres. The Issues workspace over every active project
@@ -176,6 +178,43 @@ describe("grouped by assignee (FILT-12, ADR-0099)", () => {
     const result = await SavedViewService.queryGroups(w.actor(w.viewer), { due: "TODAY", openOnly: true, scope: "all" }, "assignee");
     expect(result.totalCount).toBe(4);
     expect(result.groups.find((g) => g.key === w.ben.id)!.items.every((i) => i.readOnly)).toBe(true);
+  });
+});
+
+describe("grouping past 10,000 matches (FILT-23)", () => {
+  it("groups with exact group totals that open lists of that size; the count line stays capped", async () => {
+    const w = await world();
+    const statusId = await statusFor(w.theirs.id, "TODO");
+    // 10,005 more open issues: Ana 6,000, Ben 4,005. One insert.
+    await prisma.issue.createMany({
+      data: Array.from({ length: COUNT_CAP + 5 }, (_, i) => ({
+        projectId: w.theirs.id,
+        key: `BULK-${i}`,
+        type: "TASK" as const,
+        title: `Bulk ${i}`,
+        status: "TODO" as const,
+        statusId,
+        priority: "MEDIUM" as const,
+        reporterId: w.lead.id,
+        assigneeId: i < 6000 ? w.ana.id : w.ben.id,
+        rank: `z-${String(i).padStart(6, "0")}`,
+      })),
+    });
+    const lead = w.actor(w.lead);
+    const grouped = await SavedViewService.queryGroups(lead, { openOnly: true }, "assignee");
+    expect(grouped).toMatchObject({ totalCount: COUNT_CAP, totalCountCapped: true });
+    // Ana: 6,000 + her 2 due today; Ben: 4,005 + 2 open of his; nobody: 1.
+    expect(grouped.groups.map((g) => [g.key, g.total])).toEqual([
+      [w.ana.id, 6002],
+      [w.ben.id, 4007],
+      [null, 1],
+    ]);
+    // Each number is the list its group opens.
+    for (const g of grouped.groups) {
+      const filter: IssueFilter = g.key ? { openOnly: true, assigneeId: g.key } : { openOnly: true, unassigned: true };
+      const [counted] = await SavedViewService.countFilters(lead, [filter]);
+      expect(counted!.count).toBe(Math.min(g.total, COUNT_CAP));
+    }
   });
 });
 

@@ -89,6 +89,9 @@ interface Person {
   avatarUrl: string | null;
 }
 
+/** What `getWorkload` builds: everything, or the rows and totals alone (HOME-32). */
+export type WorkloadParts = "all" | "rows";
+
 interface Aggregate {
   rows: WorkloadRowDto[];
   grid: WorkloadGridDto;
@@ -277,8 +280,12 @@ async function aggregatePeople(
   week: WorkingWeek,
   now: Date,
   activeSprintOnly: boolean,
+  parts: WorkloadParts = "all",
 ): Promise<Aggregate> {
   const weeklyCapacity = weeklyCapacityMinutes(week);
+  // Rows only (HOME-32): the person buckets are summed exactly as below; the
+  // project grouping and the week placement are skipped.
+  const rowsOnly = parts === "rows";
 
   const loggedByIssue = new Map<string, number>();
   if (issues.length > 0) {
@@ -334,6 +341,7 @@ async function aggregatePeople(
       bucket.logged += logged;
       bucket.remaining += remainingMinutes(issue.estimateMinutes, logged);
     }
+    if (rowsOnly) continue;
 
     // Same issue, second grouping (BR-16). Counts mirror the person bucket
     // exactly, so the two views are one arithmetic.
@@ -392,6 +400,10 @@ async function aggregatePeople(
       ? b.remainingMinutes - a.remainingMinutes
       : a.name.localeCompare(b.name),
   );
+
+  if (rowsOnly) {
+    return { rows, projects: [], unestimatedSprintIds, grid: emptyGrid(now, week) };
+  }
 
   // The grid follows the list's order, so a person occupies the same position
   // in both views and the toggle doesn't shuffle the team.
@@ -465,11 +477,15 @@ async function aggregatePeople(
 
 export const WorkloadService = {
   // `now` is injectable so the grid's week boundaries are testable; production
-  // callers never pass it.
+  // callers never pass it. `parts: "rows"` (HOME-32) is the same answer with
+  // only the rows and totals built: the grid comes back empty, Project
+  // balance and the unassigned count unread. Home's Team load reads it, so its
+  // figures equal this page's by construction.
   async getWorkload(
     actor: Actor,
     selection: WorkloadSelection = {},
     clock: Date = new Date(),
+    parts: WorkloadParts = "all",
   ): Promise<WorkloadDto> {
     const [scope, week, ledProjects, now] = await Promise.all([
       resolveScope(actor),
@@ -529,8 +545,8 @@ export const WorkloadService = {
     }
 
     const { rows, grid, projects, unestimatedSprintIds } = selectedTeamId
-      ? await this.aggregateTeam(actor, selectedTeamId, week, now, activeSprintOnly)
-      : await this.aggregateProject(actor, selectedProjectId!, week, now, activeSprintOnly);
+      ? await this.aggregateTeam(actor, selectedTeamId, week, now, activeSprintOnly, parts)
+      : await this.aggregateProject(actor, selectedProjectId!, week, now, activeSprintOnly, parts);
 
     const totals = rows.reduce<WorkloadTotalsDto>(
       (acc, r) => ({
@@ -550,7 +566,8 @@ export const WorkloadService = {
     const unassignedProjectIds = selectedProjectId
       ? [selectedProjectId]
       : projects.slice(0, UNASSIGNED_PROJECT_CAP).map((p) => p.projectId);
-    const unassigned = await this.unassigned(actor, unassignedProjectIds, activeSprintOnly);
+    const unassigned =
+      parts === "rows" ? EMPTY_UNASSIGNED : await this.unassigned(actor, unassignedProjectIds, activeSprintOnly);
 
     return {
       ...blank,
@@ -572,6 +589,7 @@ export const WorkloadService = {
     week: WorkingWeek = DEFAULT_WORKING_WEEK,
     now: Date = new Date(),
     activeSprintOnly = false,
+    parts: WorkloadParts = "all",
   ): Promise<Aggregate> {
     const members = (await WorkloadRepository.teamMembers(teamId)).map((m) => m.user);
     if (members.length === 0) {
@@ -582,7 +600,7 @@ export const WorkloadService = {
       actor.organizationId,
       { activeSprintOnly },
     );
-    return aggregatePeople(members, issues, week, now, activeSprintOnly);
+    return aggregatePeople(members, issues, week, now, activeSprintOnly, parts);
   },
 
   // A lead's project (BR-17): its active members, plus anyone else still
@@ -594,6 +612,7 @@ export const WorkloadService = {
     week: WorkingWeek = DEFAULT_WORKING_WEEK,
     now: Date = new Date(),
     activeSprintOnly = false,
+    parts: WorkloadParts = "all",
   ): Promise<Aggregate> {
     const [members, issues] = await Promise.all([
       WorkloadRepository.projectMembers(projectId),
@@ -611,7 +630,7 @@ export const WorkloadService = {
     if (others.length > 0) {
       people.push(...(await WorkloadRepository.activeUsersByIds(others, actor.organizationId)));
     }
-    return aggregatePeople(people, issues, week, now, activeSprintOnly);
+    return aggregatePeople(people, issues, week, now, activeSprintOnly, parts);
   },
 
   async unassigned(

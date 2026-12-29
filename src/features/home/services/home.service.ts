@@ -435,13 +435,14 @@ export const HomeService = {
   /**
    * BR-28 (ADR-0100): Workload's default team (the largest in scope, 21 BR-12)
    * as Workload computes it — the same call `GET /api/workload` makes, mapped
-   * without arithmetic. Undefined for anyone who may not open a team there.
+   * without arithmetic, asking for the rows and totals only (HOME-32): the
+   * week grid, Project balance and unassigned count aren't on Home. Undefined for anyone who may not open a team there.
    * Not audited: it is a roll-up, like the Workload team list (ADR-0096 §4);
    * the person drill-in each name opens is.
    */
   async teamLoad(actor: Actor): Promise<HomeTeamLoadDto | undefined> {
     if (!(await seesTeamLoad(actor))) return undefined;
-    return toTeamLoad(await WorkloadService.getWorkload(actor));
+    return toTeamLoad(await WorkloadService.getWorkload(actor, {}, new Date(), "rows"));
   },
 
   // BR-17: the caller's own queue, from the Workload module's own definitions.

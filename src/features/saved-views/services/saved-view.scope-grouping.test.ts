@@ -21,6 +21,8 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
       memberProjectIds: vi.fn(),
       memberRoles: vi.fn(),
       allProjectIds: vi.fn(),
+      countActiveProjects: vi.fn(),
+      activeProjectIdsAmong: vi.fn(),
       listIssues: vi.fn(),
       countIssues: vi.fn(),
       matchedProjectCount: vi.fn(),
@@ -74,6 +76,9 @@ beforeEach(() => {
     { projectId: "p2", role: "VIEWER" },
   ] as never);
   repo.allProjectIds.mockResolvedValue([{ id: "p1" }, { id: "p2" }, { id: "p3" }] as never);
+  repo.countActiveProjects.mockResolvedValue(3 as never);
+  repo.activeProjectIdsAmong.mockImplementation((async (_org: string, ids: string[]) =>
+    ["p1", "p2", "p3"].filter((id) => ids.includes(id)).map((id) => ({ id }))) as never);
   repo.listIssues.mockResolvedValue([] as never);
   repo.countIssues.mockResolvedValue(0 as never);
   repo.matchedProjectCount.mockResolvedValue(0 as never);
@@ -87,31 +92,44 @@ beforeEach(() => {
 
 describe("scope=all reads every active project (BR-2b, ADR-0098)", () => {
   it("reads every active project for a member, not just their own", async () => {
-    await SavedViewService.queryIssues(member, { scope: "all" });
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
-    expect(repo.allProjectIds).toHaveBeenCalledWith("org-1");
+    const result = await SavedViewService.queryIssues(member, { scope: "all" });
+    // A join on the org's active projects, not an id list (FILT-22).
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ activeProjectsOf: "org-1" });
+    expect(repo.countActiveProjects).toHaveBeenCalledWith("org-1");
+    expect(repo.allProjectIds).not.toHaveBeenCalled();
+    expect(result.projectsInScope).toBe(3);
+  });
+
+  it("reads a manager's report under scope=all without their projects: every active project already holds them", async () => {
+    vi.mocked(PeopleVisibility.canViewUserWork).mockResolvedValue(true);
+    await SavedViewService.queryIssues(member, { scope: "all", assigneeId: "u-report" });
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ activeProjectsOf: "org-1" });
+    expect(repo.projectIdsWorkedIn).not.toHaveBeenCalled();
+    // Still a management read (ADR-0096 §4).
+    expect(ManagementViewAudit.record).toHaveBeenCalledWith(member, "u-report", "ISSUES");
   });
 
   it("leaves the default list on the member's own projects", async () => {
     await SavedViewService.queryIssues(member, {});
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
-    expect(repo.allProjectIds).not.toHaveBeenCalled();
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
+    expect(repo.countActiveProjects).not.toHaveBeenCalled();
   });
 
   it("still narrows by projectIds, now to any active project", async () => {
     await SavedViewService.queryIssues(member, { scope: "all", projectIds: ["p3", "gone"] });
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p3"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p3"] });
+    expect(repo.activeProjectIdsAmong).toHaveBeenCalledWith("org-1", ["p3", "gone"]);
   });
 
   it("counts the panel's views over the scope each one asks for", async () => {
-    repo.countIssues.mockImplementation((async (projectIds: string[]) => projectIds.length) as never);
+    repo.countIssues.mockImplementation((async (scope: { projectIds?: string[] }) => scope.projectIds?.length ?? 3) as never);
     const counts = await SavedViewService.countFilters(member, [{}, { scope: "all" }]);
     expect(counts.map((c) => c.count)).toEqual([2, 3]);
   });
 
   it("names a filter's ids from every active project when it reads them", async () => {
     await SavedViewService.filterNames(member, [{ scope: "all", sprintId: "s1" }]);
-    expect(repo.filterNames.mock.calls[0]![1]).toEqual(["p1", "p2", "p3"]);
+    expect(repo.filterNames.mock.calls[0]![1]).toEqual({ activeProjectsOf: "org-1" });
   });
 });
 
@@ -151,9 +169,9 @@ describe("grouped read (BR-21, ADR-0099)", () => {
       ["u-b", 1],
       [null, 3],
     ]);
-    expect(result).toMatchObject({ by: "assignee", more: 0, tooMany: false, totalCount: 6, projectsInScope: 3 });
+    expect(result).toMatchObject({ by: "assignee", more: 0, totalCount: 6, projectsInScope: 3 });
     // Every group reads the same projects, narrowed to its person.
-    for (const call of repo.listIssues.mock.calls) expect(call[0]).toEqual(["p1", "p2", "p3"]);
+    for (const call of repo.listIssues.mock.calls) expect(call[0]).toEqual({ activeProjectsOf: "org-1" });
     expect(repo.listIssues.mock.calls.map((c) => [c[1].assigneeId, c[1].unassigned, c[1].due])).toEqual([
       ["u-a", undefined, "TODAY"],
       ["u-b", undefined, "TODAY"],
@@ -185,12 +203,34 @@ describe("grouped read (BR-21, ADR-0099)", () => {
     expect(repo.listIssues).toHaveBeenCalledTimes(MAX_KEYED_GROUPS);
   });
 
-  it("does not group past COUNT_CAP matches: no aggregate, the caller shows the flat list", async () => {
+  it("reads the next batch of groups from groupOffset, in the first batch's order (FILT-14)", async () => {
+    repo.countIssues.mockResolvedValue(100 as never);
+    // Loads 100, 99, … so the order is by load, not by the rows' order here.
+    const keyed = Array.from({ length: MAX_KEYED_GROUPS + 4 }, (_, i) => ({ assigneeId: `u-${i}`, _count: { _all: 100 - i } }));
+    repo.countByAssignee.mockResolvedValue([...keyed].reverse() as never);
+    const first = await SavedViewService.queryGroups(member, {}, "assignee");
+    const next = await SavedViewService.queryGroups(member, {}, "assignee", undefined, { groupOffset: first.groups.length });
+    expect(next.groups.map((g) => g.key)).toEqual(["u-30", "u-31", "u-32", "u-33"]);
+    expect(next.more).toBe(0);
+    expect([...first.groups, ...next.groups].map((g) => g.key)).toEqual(keyed.map((k) => k.assigneeId));
+    // The second request reads only its own four groups' pages.
+    expect(repo.listIssues).toHaveBeenCalledTimes(MAX_KEYED_GROUPS + 4);
+  });
+
+  it("groups past COUNT_CAP matches with exact group totals; the count line stays the flat list's (FILT-23)", async () => {
     repo.countIssues.mockResolvedValue((COUNT_CAP + 1) as never);
+    repo.countByAssignee.mockResolvedValue([
+      { assigneeId: "u-a", _count: { _all: 9000 } },
+      { assigneeId: "u-b", _count: { _all: 6000 } },
+    ] as never);
     const result = await SavedViewService.queryGroups(member, {}, "assignee");
-    expect(result).toMatchObject({ tooMany: true, groups: [], totalCount: COUNT_CAP, totalCountCapped: true });
-    expect(repo.countByAssignee).not.toHaveBeenCalled();
-    expect(repo.listIssues).not.toHaveBeenCalled();
+    expect(result.groups.map((g) => [g.key, g.total])).toEqual([
+      ["u-a", 9000],
+      ["u-b", 6000],
+    ]);
+    // The count line is the groups' sum, capped as the flat list caps it: no second scan.
+    expect(result).toMatchObject({ totalCount: COUNT_CAP, totalCountCapped: true });
+    expect(repo.countIssues).not.toHaveBeenCalled();
   });
 
   it("returns no groups, and runs no query, when nothing is visible", async () => {
@@ -207,7 +247,7 @@ describe("grouped read (BR-21, ADR-0099)", () => {
     repo.projectIdsWorkedIn.mockResolvedValue([{ id: "p9" }] as never);
     await SavedViewService.queryGroupPage(member, {}, "assignee", "u-report", undefined, { cursor: "c1", take: 25 });
     const [projectIds, filter, , page] = repo.listIssues.mock.calls[0]!;
-    expect(projectIds).toEqual(["p1", "p2"]);
+    expect(projectIds).toEqual({ projectIds: ["p1", "p2"] });
     expect(filter).toMatchObject({ assigneeId: "u-report" });
     expect(page).toEqual({ cursor: "c1", take: 25 });
   });
@@ -230,7 +270,7 @@ describe("a group page under a person filter (ADR-0096 §4, BR-2a)", () => {
     expect(ManagementViewAudit.record).toHaveBeenCalledWith(member, "u-report", "ISSUES");
     // The report's projects are in scope, the rows still theirs and HIGH.
     const [projectIds, filter] = repo.listIssues.mock.calls[0]!;
-    expect(projectIds).toEqual(expect.arrayContaining(["p1", "p2", "p9"]));
+    expect(projectIds).toEqual({ projectIds: expect.arrayContaining(["p1", "p2", "p9"]) });
     expect(filter).toMatchObject({ assigneeId: "u-report", priority: "HIGH" });
   });
 

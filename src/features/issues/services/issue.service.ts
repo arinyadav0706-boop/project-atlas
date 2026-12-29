@@ -582,7 +582,9 @@ export const IssueService = {
    *
    * Assignee groups come most-loaded first, Unassigned last: "due today, by
    * whom" is read top-down. Past `MAX_KEYED_GROUPS` the rest are counted, not
-   * read, so a 500-person project can't turn one page into 500 queries.
+   * read, so a 500-person project can't turn one page into 500 queries;
+   * `groupOffset` reads the next batch in the same order ("Show more groups",
+   * FILT-14), the order the arrows walk (FILT-11).
    */
   async listGroupedBy(
     actor: Actor,
@@ -593,6 +595,7 @@ export const IssueService = {
       statusId?: string;
       sort?: ProjectIssueSortDto;
       take?: number;
+      groupOffset?: number;
     },
   ): Promise<IssueKeyedGroupsDto> {
     await resolve(projectId, actor);
@@ -607,7 +610,8 @@ export const IssueService = {
       IssueRepository.countByStatus(projectId, withoutStatus(filter), predicates),
       keyedCounts(projectId, options.by, scoped, predicates),
     ]);
-    const { read, more } = capKeyedGroups(orderKeyedGroups(options.by, keyed));
+    const ordered = orderKeyedGroups(options.by, keyed);
+    const { read, more } = capKeyedGroups(ordered, options.groupOffset);
     const groups = await Promise.all(
       read.map(async ({ key, total }) => {
         const narrowed = narrowToGroup(options.by, filter, key);
@@ -634,6 +638,7 @@ export const IssueService = {
       groups,
       counts: tally(grouped, filter).counts,
       more,
+      total: ordered.reduce((sum, g) => sum + g.total, 0),
     };
   },
 

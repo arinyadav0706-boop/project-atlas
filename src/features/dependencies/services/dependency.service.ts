@@ -9,7 +9,7 @@ import { canWriteContent, elevate } from "@/features/authorization/permission";
 import { logSwallowed } from "@/shared/lib/swallowed";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { IssueRepository } from "@/features/issues/repositories/issue.repository";
-import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
+import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { DependencyRepository } from "@/features/dependencies/repositories/dependency.repository";
 import { MAX_LINKS_PER_ISSUE } from "@/features/dependencies/validation/dependency.schemas";
@@ -235,14 +235,14 @@ export const DependencyService = {
     return canWriteContent(role);
   },
 
-  /** The viewer's projects — the same rule as ADR-0040 §1. */
-  async visibleProjectIds(actor: Actor): Promise<string[]> {
-    if (actor.orgRole === "ADMIN") {
-      return (await SavedViewRepository.allProjectIds(actor.organizationId)).map((p) => p.id);
-    }
-    return (
-      await SavedViewRepository.memberProjectIds(actor.organizationId, actor.userId)
-    ).map((m) => m.projectId);
+  /**
+   * The viewer's projects — the same rule as ADR-0040 §1, from the saved-views
+   * service that owns it (RBAC-11), not its repository. A link panel is not
+   * filtered to a person, so the manager reach (22_saved_views BR-2a) never
+   * applies: this is the scope an unfiltered Issues list reads.
+   */
+  visibleProjectIds(actor: Actor): Promise<string[]> {
+    return SavedViewService.projectScope(actor);
   },
 };
 
