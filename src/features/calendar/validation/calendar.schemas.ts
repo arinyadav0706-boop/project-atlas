@@ -27,17 +27,16 @@ const dayString = z
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "That isn't a real date.");
 
 export const calendarWindowSchema = z
-  .object({ from: dayString, to: dayString })
-  .strict()
+  .strictObject({ from: dayString, to: dayString })
   .refine((v) => v.from <= v.to, {
-    message: "The window has to end on or after it starts.",
+    error: "The window has to end on or after it starts.",
     path: ["to"],
   })
   .refine(
     (v) =>
       (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86_400_000 + 1 <=
       MAX_WINDOW_DAYS,
-    { message: `A calendar window can't be wider than ${MAX_WINDOW_DAYS} days.`, path: ["to"] },
+    { error: `A calendar window can't be wider than ${MAX_WINDOW_DAYS} days.`, path: ["to"] },
   );
 
 export type CalendarWindowInput = z.infer<typeof calendarWindowSchema>;

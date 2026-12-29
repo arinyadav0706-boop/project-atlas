@@ -30,7 +30,7 @@ export const scheduleIssueSchema = z
   // and anything that comes later.
   .refine(
     (v) => !(v.startDate && v.dueDate) || v.startDate <= v.dueDate,
-    { message: "A start date can't be after the due date.", path: ["startDate"] },
+    { error: "A start date can't be after the due date.", path: ["startDate"] },
   );
 
 export type ScheduleIssueInput = z.infer<typeof scheduleIssueSchema>;

@@ -4,9 +4,11 @@ import { GRANTABLE_CAPABILITIES } from "@/features/admin/authz/capabilities";
 const orgRole = z.enum(["ADMIN", "MEMBER"]);
 
 // Invite (14_user_management.md BR-2/BR-3). Domain allow-list is checked in the
-// service (it needs env), not here.
+// service (it needs env), not here. `.check(z.email())` rather than `z.email()`:
+// a format schema tests the raw value before any `.trim()` chained after it, so
+// " Ada@Example.com " would be refused instead of trimmed and lower-cased (GL-14).
 export const inviteUserSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(255),
+  email: z.string().trim().toLowerCase().check(z.email()).max(255),
   name: z.string().trim().min(1).max(100),
   orgRole: orgRole.default("MEMBER"),
 });
@@ -19,7 +21,7 @@ export const updateUserAdminSchema = z
     isActive: z.boolean().optional(),
   })
   .refine((v) => v.orgRole !== undefined || v.isActive !== undefined, {
-    message: "Provide orgRole and/or isActive.",
+    error: "Provide orgRole and/or isActive.",
   });
 export type UpdateUserAdminInput = z.infer<typeof updateUserAdminSchema>;
 

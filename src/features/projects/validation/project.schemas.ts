@@ -25,8 +25,9 @@ export const updateProjectSchema = z.object({
   defaultBillable: z.boolean().nullable().optional(),
 });
 
+// `z.email("…")` on its own would also put this message on a non-string body.
 export const addProjectMemberSchema = z.object({
-  email: z.string().email("Enter a valid email of an existing user"),
+  email: z.string().check(z.email("Enter a valid email of an existing user")),
   role: z.enum(["LEAD", "MEMBER", "VIEWER"]),
 });
 

@@ -11,13 +11,13 @@ export const notificationListQuerySchema = z.object({
   take: z.coerce.number().int().min(1).max(50).optional(),
   view: z.enum(NOTIFICATION_VIEWS).default("all"),
   projectIds: z.array(z.string().min(1).max(64)).max(50).default([]),
-  since: z.string().datetime({ offset: true }).optional(),
+  since: z.iso.datetime({ offset: true }).optional(),
 });
 
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
 
 export const notificationSummaryQuerySchema = z.object({
-  since: z.string().datetime({ offset: true }).optional(),
+  since: z.iso.datetime({ offset: true }).optional(),
 });
 
 /** Reads the list query off a URL's search params (`projectId` repeats). */

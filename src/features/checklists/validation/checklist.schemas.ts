@@ -48,7 +48,7 @@ export const updateChecklistItemSchema = z
     done: z.boolean().optional(),
   })
   .refine((v) => v.text !== undefined || v.done !== undefined, {
-    message: "Send the new text, the done state, or both.",
+    error: "Send the new text, the done state, or both.",
   });
 
 /** BR-7: where the item should end up. Past the end means "last". */

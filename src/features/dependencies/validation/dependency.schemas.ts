@@ -37,7 +37,7 @@ export const createLinkSchema = z
   // Exactly one. Accepting both would mean deciding which wins, and silently
   // ignoring one of two contradictory instructions is worse than refusing.
   .refine((v) => Boolean(v.targetId) !== Boolean(v.targetKey), {
-    message: "Name the other issue either by id or by key, not both.",
+    error: "Name the other issue either by id or by key, not both.",
     path: ["targetKey"],
   });
 
