@@ -65,7 +65,8 @@ test("the view panel counts every view, and View all finds them", async ({ page 
     const find = dialog.getByRole("textbox", { name: "Find a view" });
     // A search field only once there are more than a page of views.
     if (await find.isVisible()) await find.fill(`View ${tag} 8`);
-    await dialog.getByRole("button", { name: `View ${tag} 8` }).click();
+    // Exact: each row also has a "Delete View …" button.
+    await dialog.getByRole("button", { name: `View ${tag} 8`, exact: true }).click();
     await expect(page.getByRole("heading", { name: `View ${tag} 8` })).toBeVisible({ timeout: 15000 });
   } finally {
     for (const id of ids) await page.request.delete(`/api/saved-views/${id}`);
