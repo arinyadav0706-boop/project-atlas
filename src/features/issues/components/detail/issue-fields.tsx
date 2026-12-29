@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, X, Zap } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
@@ -21,6 +21,7 @@ import { PRIORITIES, PRIORITY_META } from "@/features/issues/components/issue-li
 import { useIssueEdit } from "./issue-edit-lock";
 import { DETAIL_TRIGGER, DETAIL_VALUE, DRAWER_DETAIL_VALUE } from "./detail-ui";
 import { useIssueSurface } from "./issue-surface";
+import { EpicMenuItems } from "@/features/issues/components/epic-menu-items";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type {
   EpicSummaryDto,
@@ -409,8 +410,8 @@ export function PriorityValue({ priority }: { priority: IssuePriorityDto }) {
 
 /**
  * The epic chip. For someone who can edit it opens the epic menu, whose first
- * item goes to the epic; for anyone else it is the link. Epics are fetched on
- * first open, as the Edit dialog's picker does.
+ * item goes to the epic; for anyone else it is the link. Epics are read when
+ * the menu opens, a first page searched past it (PERF-30).
  */
 export function EpicValue({
   projectId,
@@ -426,15 +427,7 @@ export function EpicValue({
   onChange: (epicId: string | null) => void;
 }) {
   const drawer = useIssueSurface() === "drawer";
-  const [epics, setEpics] = useState<EpicSummaryDto[] | null>(null);
   const epicHref = epic ? `/projects/${projectId}/issues/${epic.id}` : null;
-
-  function load(open: boolean) {
-    if (!open || epics !== null) return;
-    apiRequest<{ epics: EpicSummaryDto[] }>(`/api/projects/${projectId}/epics`)
-      .then((r) => setEpics(r.epics))
-      .catch(() => setEpics([]));
-  }
 
   // Stitch 10: Material bolt 13px, 3px tall padding; Stitch 11: a filled
   // lucide bolt 11px, 2px.
@@ -470,7 +463,7 @@ export function EpicValue({
   }
 
   return (
-    <DropdownMenu onOpenChange={load}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -498,29 +491,22 @@ export function EpicValue({
           {!epic && <Check className="ml-auto size-4 text-accent" />}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <div className="max-h-64 overflow-y-auto">
-          {epics === null && (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">Loading…</p>
-          )}
-          {epics?.length === 0 && (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
-              No epics in this project.
-            </p>
-          )}
-          {epics?.map((e) => (
-            <DropdownMenuItem
-              key={e.id}
-              onSelect={() => e.id !== epic?.id && onChange(e.id)}
-              className="gap-2"
-            >
+        <EpicMenuItems
+          projectId={projectId}
+          selectedId={epic?.id}
+          onPick={(e) => e.id !== epic?.id && onChange(e.id)}
+          empty="No epics in this project."
+          listClassName="max-h-64 overflow-y-auto"
+          renderItem={(e) => (
+            <>
               <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
                 {e.key}
               </span>
               <span className="truncate">{e.title}</span>
               {e.id === epic?.id && <Check className="ml-auto size-4 shrink-0 text-accent" />}
-            </DropdownMenuItem>
-          ))}
-        </div>
+            </>
+          )}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );

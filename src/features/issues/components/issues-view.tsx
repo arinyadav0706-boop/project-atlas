@@ -138,6 +138,7 @@ export function IssuesView({
   labels,
   components,
   epics,
+  epicSearchProjectId,
   sprints,
   teamName = null,
   canWrite,
@@ -151,6 +152,7 @@ export function IssuesView({
   labels: FilterOptions["labels"];
   components: FilterOptions["components"];
   epics: FilterOptions["epics"];
+  epicSearchProjectId?: FilterOptions["epicSearchProjectId"];
   sprints: FilterOptions["sprints"];
   teamName?: FilterOptions["teamName"];
   canWrite: boolean;
@@ -433,6 +435,7 @@ export function IssuesView({
     labels,
     components,
     epics,
+    epicSearchProjectId,
     sprints,
     teamName,
   };

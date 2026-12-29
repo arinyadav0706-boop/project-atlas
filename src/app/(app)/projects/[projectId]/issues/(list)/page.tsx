@@ -90,7 +90,8 @@ export default async function ProjectIssuesPage(props: {
       ProjectService.listMembers(actor, params.projectId),
       LabelService.list(actor),
       ComponentService.list(actor, params.projectId),
-      IssueService.listEpics(actor, params.projectId),
+      // The filter's epic named even past the first page (PERF-30).
+      IssueService.listEpics(actor, params.projectId, { ids: filter.epicId ? [filter.epicId] : [] }),
       SprintService.list(actor, params.projectId),
       // The inline status menu offers only the moves the workflow allows
       // (30_workflow BR-6); the server still checks each one.
@@ -118,7 +119,8 @@ export default async function ProjectIssuesPage(props: {
       members={members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl }))}
       labels={labels.items.map((l) => ({ id: l.id, name: l.name }))}
       components={components.items.map((c) => ({ id: c.id, name: c.name }))}
-      epics={epics}
+      epics={epics.epics}
+      epicSearchProjectId={epics.hasMore ? params.projectId : undefined}
       sprints={sprints.map((s) => ({ id: s.id, name: s.name, status: s.status }))}
       teamName={teamName}
       canWrite={canWrite}

@@ -334,6 +334,10 @@ export function Picker({
   invalid,
   disabled,
   empty = "Nothing to choose",
+  selected,
+  onSearch,
+  stale = false,
+  footer,
 }: {
   id?: string;
   value: string | null;
@@ -349,16 +353,32 @@ export function Picker({
   invalid?: boolean;
   disabled?: boolean;
   empty?: string;
+  /** The chosen option when `options` (a search's answer) may not hold it. */
+  selected?: PickerOption | null;
+  /**
+   * The words typed, for a picker whose `options` are already the server's
+   * answer to them (PERF-30); it then doesn't filter them again.
+   */
+  onSearch?: (query: string) => void;
+  /** The options answer other words than the typed ones: dimmed. */
+  stale?: boolean;
+  /** Under the options, e.g. "Type to find more". */
+  footer?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const chosen = options.find((o) => o.value === value) ?? null;
-  const shown = options.filter((o) => matches(o, query));
+  const chosen =
+    selected !== undefined ? selected : (options.find((o) => o.value === value) ?? null);
+  const shown = onSearch ? options : options.filter((o) => matches(o, query));
+  const typed = (next: string) => {
+    setQuery(next);
+    onSearch?.(next);
+  };
 
   function pick(next: string | null) {
     onChange(next);
     setOpen(false);
-    setQuery("");
+    typed("");
   }
 
   return (
@@ -366,7 +386,7 @@ export function Picker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setQuery("");
+        if (!next) typed("");
       }}
     >
       <PopoverTrigger asChild>
@@ -395,14 +415,18 @@ export function Picker({
             <input
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => typed(e.target.value)}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               className="h-7 w-full bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
         )}
-        <div role="listbox" className="max-h-64 overflow-y-auto">
+        <div
+          role="listbox"
+          aria-busy={stale || undefined}
+          className={cn("max-h-64 overflow-y-auto", stale && "opacity-60")}
+        >
           {clearLabel && !query && (
             <button
               type="button"
@@ -437,6 +461,7 @@ export function Picker({
           {shown.length === 0 && (
             <p className="px-3 py-2 text-[13px] text-muted-foreground">{empty}</p>
           )}
+          {footer}
         </div>
       </PopoverContent>
     </Popover>
