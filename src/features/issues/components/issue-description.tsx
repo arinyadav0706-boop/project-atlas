@@ -34,10 +34,13 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
   // Re-seed whenever the saved text changes underneath (someone else's edit
-  // arriving via a refresh), but never while typing.
-  useEffect(() => {
+  // arriving via a refresh), but never while typing. During render rather than
+  // in an effect, so no frame shows the old text (UPG-1).
+  const [seededFrom, setSeededFrom] = useState({ description: issue.description, editing });
+  if (seededFrom.description !== issue.description || seededFrom.editing !== editing) {
+    setSeededFrom({ description: issue.description, editing });
     if (!editing) setValue(issue.description ?? "");
-  }, [issue.description, editing]);
+  }
 
   useEffect(() => {
     if (editing) ref.current?.focus();

@@ -11,6 +11,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the class the pre-paint script set; the server can't know it, so reading it during render would mismatch hydration
     setIsDark(document.documentElement.classList.contains("dark"));
   }, []);
 

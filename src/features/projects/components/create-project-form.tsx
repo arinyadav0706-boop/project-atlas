@@ -117,6 +117,7 @@ export function CreateProjectForm({
             )}
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? "new-project-name-error" : undefined}
+            // eslint-disable-next-line react-hooks/refs -- false positive: register() only stores this onChange; ownKey is read when the input fires, never during render
             {...form.register("name", {
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                 if (ownKey.current) return;
@@ -153,6 +154,7 @@ export function CreateProjectForm({
                 ? "new-project-key-error new-project-key-note"
                 : "new-project-key-note"
             }
+            // eslint-disable-next-line react-hooks/refs -- false positive: register() only stores this onChange; ownKey is written when the input fires, never during render
             {...form.register("key", {
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                 // Through the form: it has already stored what was typed. Setting

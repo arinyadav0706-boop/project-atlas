@@ -126,6 +126,7 @@ export function CalendarView({
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches from the server; the synchronous setState is that request's loading flag
     void load(filter, window.from, window.to);
   }, [filter, window, load]);
 

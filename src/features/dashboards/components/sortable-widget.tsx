@@ -32,7 +32,12 @@ export function SortableWidget({
   currentUserId: string;
   now: number;
 }) {
-  const sortable = useSortable({ id: widget.id, disabled: !editing });
+  // Destructured: the compiler treats an object holding `setNodeRef` as a ref,
+  // so reading `isDragging` off it during render looked like reading a ref.
+  const { setNodeRef, isDragging, transform, transition, attributes, listeners } = useSortable({
+    id: widget.id,
+    disabled: !editing,
+  });
 
   // The wrapper is the grid's direct child, so the column span belongs here.
   // It stays in its slot (dnd-kit measures it without transforms anyway) and
@@ -40,10 +45,10 @@ export function SortableWidget({
   // slot the carried card will land in.
   return (
     <div
-      ref={sortable.setNodeRef}
-      className={cn("relative min-w-0", widgetSpanClass(widget.width), sortable.isDragging && "z-10")}
+      ref={setNodeRef}
+      className={cn("relative min-w-0", widgetSpanClass(widget.width), isDragging && "z-10")}
     >
-      {sortable.isDragging && (
+      {isDragging && (
         <div
           aria-hidden
           className="absolute inset-0 rounded-[14px] border-[1.5px] border-dashed border-eagle bg-[rgba(39,110,202,0.06)]"
@@ -52,8 +57,8 @@ export function SortableWidget({
       <div
         className="relative h-full"
         style={{
-          transform: CSS.Transform.toString(sortable.transform),
-          transition: sortable.transition,
+          transform: CSS.Transform.toString(transform),
+          transition: transition,
         }}
       >
         <WidgetCard
@@ -66,7 +71,7 @@ export function SortableWidget({
           now={now}
           // Stitch 17b: the card lifts and tilts while it is carried.
           className={cn(
-            sortable.isDragging &&
+            isDragging &&
               "translate-x-1 -translate-y-1.5 rotate-[1.5deg] border-2 border-solid border-eagle shadow-[0_16px_36px_rgba(11,13,18,0.14)]",
           )}
           dragHandle={
@@ -74,12 +79,12 @@ export function SortableWidget({
               <button
                 type="button"
                 aria-label={`Reorder ${widget.title}`}
-                {...sortable.attributes}
-                {...sortable.listeners}
+                {...attributes}
+                {...listeners}
                 className={cn(
                   // 18px in the row like Stitch's glyph; the 24px box is the hit area.
                   "-m-[3px] inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:cursor-grabbing",
-                  sortable.isDragging
+                  isDragging
                     ? "text-eagle"
                     : "text-[#8C929C] hover:text-foreground dark:text-control-off",
                 )}

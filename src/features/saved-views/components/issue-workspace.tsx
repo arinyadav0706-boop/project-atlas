@@ -279,6 +279,7 @@ export function IssueWorkspace({
   // Re-query whenever the question or the page changes, and keep the URL in
   // step. `replaceState`, not a push: typing should not add history entries.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- re-queries the server; the synchronous setState is that request's loading flag
     void run(filter, sort, { cursor: cursors.at(-1), pageSize }, group);
     const url = shareableUrl(filter, sort, pageSize, activeViewId, group);
     lastWritten.current = normalizeLinkQuery(url.split("?")[1] ?? "");
@@ -417,12 +418,18 @@ export function IssueWorkspace({
 
   const [bulkStatuses, setBulkStatuses] = useState<WorkflowStatusDto[]>([]);
   const [bulkMembers, setBulkMembers] = useState<{ userId: string; name: string }[]>([]);
-  useEffect(() => {
+  // No single project: nothing to offer. Cleared during render rather than in
+  // an effect, so no frame of the bar shows the last project's lists (UPG-1).
+  const [bulkFor, setBulkFor] = useState(selectedProjectId);
+  if (bulkFor !== selectedProjectId) {
+    setBulkFor(selectedProjectId);
     if (!selectedProjectId) {
       setBulkStatuses([]);
       setBulkMembers([]);
-      return;
     }
+  }
+  useEffect(() => {
+    if (!selectedProjectId) return;
     let cancelled = false;
     void (async () => {
       try {

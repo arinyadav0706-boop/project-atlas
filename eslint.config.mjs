@@ -42,22 +42,16 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
 
-      // Two React Compiler advisory rules that arrived with Next 16, kept as
-      // warnings rather than errors — deliberately, and with an expiry.
-      //
-      // `refs` fires on dnd-kit's `setNodeRef`, which is the library's own
-      // prescribed API; we cannot satisfy the rule without abandoning dnd-kit.
-      // `set-state-in-effect` fires on the notification bell's poller and on
-      // mount-time syncs from the DOM — subscribing to an external system is
-      // what an effect is *for*, and it is the example the rule's own docs
-      // allow.
-      //
-      // Some of the 14 are probably worth acting on. Working out which is a
-      // behavioural change, and bundling behavioural changes into a framework
-      // upgrade is how an upgrade becomes unreviewable (ADR-0039). Tracked as
-      // UPG-1; this drops back to "error" when that is closed.
-      "react-hooks/refs": "warn",
-      "react-hooks/set-state-in-effect": "warn",
+      // Two React Compiler advisory rules that arrived with Next 16. They
+      // were warnings through the upgrade (ADR-0039) and are errors again
+      // since UPG-1 went through every site: state derived or reset in an
+      // effect now happens during render, and what is left is suppressed one
+      // line at a time with the reason beside it — fetches from the server,
+      // a hydration-safe read of the DOM, and react-hook-form `register()`
+      // options that only read a ref when the input fires. A new suppression
+      // has to say which of those it is, or why it is something else.
+      "react-hooks/refs": "error",
+      "react-hooks/set-state-in-effect": "error",
 
       // Feature Architecture §4 + ADR-0036, enforced rather than remembered.
       "no-restricted-imports": [

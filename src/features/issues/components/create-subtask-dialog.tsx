@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useIssueRefresh } from "@/features/issues/components/detail/issue-refresh";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -68,15 +68,20 @@ export function CreateSubtaskDialog({
   const [estimateHours, setEstimateHours] = useState<string>("");
   const [saving, setSaving] = useState(false);
 
-  // Seeded each time it opens, so a cancelled attempt does not reappear.
-  useEffect(() => {
-    if (!open) return;
-    setTitle(initialTitle);
-    setDescription("");
-    setPriority("MEDIUM");
-    setAssigneeId(UNASSIGNED);
-    setEstimateHours("");
-  }, [open, initialTitle]);
+  // Seeded each time it opens, so a cancelled attempt does not reappear —
+  // during render rather than in an effect, so the first frame is already the
+  // seeded one (UPG-1). The initial state above is the seed for the first open.
+  const [seededFor, setSeededFor] = useState({ open, initialTitle });
+  if (seededFor.open !== open || seededFor.initialTitle !== initialTitle) {
+    setSeededFor({ open, initialTitle });
+    if (open) {
+      setTitle(initialTitle);
+      setDescription("");
+      setPriority("MEDIUM");
+      setAssigneeId(UNASSIGNED);
+      setEstimateHours("");
+    }
+  }
 
   const trimmed = title.trim();
 

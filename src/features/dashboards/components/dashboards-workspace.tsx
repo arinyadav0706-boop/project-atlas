@@ -157,6 +157,7 @@ export function DashboardsWorkspace({
   // `persist` instead — keying this on the widget count too would fire a second
   // identical request every time a card was added or removed.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches from the server; the synchronous setState is that request's loading flag
     if (dashboardId) void loadData(dashboardId);
   }, [dashboardId, loadData]);
 
