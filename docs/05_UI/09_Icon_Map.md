@@ -1,8 +1,16 @@
 # Icon map
 
-The approved screens use Google's Material Symbols. The app uses
-[lucide](https://lucide.dev), through `lucide-react`. This page says which
-lucide icon stands for each thing, so every module makes the same choice.
+The approved screens use Google's Material Symbols, and the screens ported
+from Stitch draw them exactly: `<MaterialSymbol name={ms.<icon>} />`, with
+`import * as ms from "@/shared/components/icons/material-symbols.generated"`.
+Each icon is its own module, so a page ships only the icons its code names;
+read `ms.<icon>` directly, never index `ms` or pass it around (PERF-18,
+05_Performance "Icons, one module each"). New icons go through
+`scripts/icons/build-material-symbols.py`.
+
+Components not yet ported still use [lucide](https://lucide.dev) through
+`lucide-react`. This page says which lucide icon stands for each thing, so
+those modules make the same choice until they're ported.
 
 **How to use it:** find the meaning, not the Material name. The screens
 sometimes use one Material icon for two things, or two for one thing. If a
