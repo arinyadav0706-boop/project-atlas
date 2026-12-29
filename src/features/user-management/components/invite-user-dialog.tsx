@@ -12,6 +12,7 @@ import type {
 import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Dialog,
   DialogClose,
@@ -124,7 +125,7 @@ export function InviteUserDialog({
             aria-label="Close"
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#6B6D7C] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:bg-muted"
           >
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </DialogClose>
         </div>
 
@@ -170,7 +171,7 @@ export function InviteUserDialog({
               <PillSelect
                 id="invite-role"
                 className="w-full"
-                icon="expand_more"
+                icon={ms.expand_more}
                 iconSize={18}
                 iconClassName="right-3 text-[#6B6D7C] dark:text-muted-foreground"
                 selectClassName={cn(FIELD, "rounded-xl pr-9")}

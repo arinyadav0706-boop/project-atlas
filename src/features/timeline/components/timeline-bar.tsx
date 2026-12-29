@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   barBox,
   daysBetween,
@@ -317,7 +318,7 @@ export function TimelineBar({
               {inside && <span className="min-w-0 truncate font-sans">{label}</span>}
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
-              {inside && <MaterialSymbol name="lock" size={14} />}
+              {inside && <MaterialSymbol name={ms.lock} size={14} />}
               {canEdit && <Grip dark faint />}
             </span>
           </>
@@ -358,7 +359,7 @@ export function TimelineBar({
                 </span>
               </span>
               <span className="flex items-center gap-1.5 text-[11px] leading-tight text-[#E9ECEF]">
-                <MaterialSymbol name="warning" size={14} className="text-danger" />
+                <MaterialSymbol name={ms.warning} size={14} className="text-danger" />
                 {liveConflict}
               </span>
             </>

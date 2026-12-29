@@ -6,6 +6,7 @@ import { ProfileCard } from "@/features/profile/components/profile-card";
 import type { ProfileDto } from "@/features/profile/types/profile.types";
 import type { ProjectRoleDto } from "@/features/projects/types/project.types";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { DataPagination } from "@/shared/components/ui/data-pagination";
 import { stableColour } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
@@ -21,7 +22,7 @@ export function AccessCard({ profile }: { profile: ProfileDto }) {
   return (
     <ProfileCard
       title="Access"
-      icon={<MaterialSymbol name="shield:fill=1" size={20} />}
+      icon={<MaterialSymbol name={ms.shield_fill1} size={20} />}
       tone="violet"
       order={2}
       action={

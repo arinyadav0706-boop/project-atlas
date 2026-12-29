@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogClose } from "@/shared/components/ui/dialog";
 import { ICON_BUTTON } from "@/shared/components/settings/settings-parts";
 import { FieldError } from "@/features/admin/components/admin-parts";
@@ -102,8 +103,8 @@ export function CategoriesDialog({
         }}
         className={cn(PANEL_INPUT, "h-8 max-w-[260px]")}
       />
-      {action("check", "Save name", () => void commitName())}
-      {action("close", "Cancel rename", () => setRenaming(null))}
+      {action(ms.check, "Save name", () => void commitName())}
+      {action(ms.close, "Cancel rename", () => setRenaming(null))}
     </span>
   );
 
@@ -118,7 +119,7 @@ export function CategoriesDialog({
           <DialogTitle className="text-xl font-semibold text-[#0B0D12] dark:text-foreground">Manage categories</DialogTitle>
           <DialogDescription className="sr-only">Rename, reorder, add and archive activity categories.</DialogDescription>
           <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </DialogClose>
         </div>
 
@@ -139,16 +140,16 @@ export function CategoriesDialog({
                     </span>
                   </span>
                   <span className="flex gap-1">
-                    {action("edit", `Rename ${c.name}`, () => setRenaming({ id: c.id, name: c.name }))}
-                    {action("arrow_upward", `Move ${c.name} up`, () => void run(() => timesheetAdminApi.updateCategory(c.id, { move: "up" })), i === 0)}
+                    {action(ms.edit, `Rename ${c.name}`, () => setRenaming({ id: c.id, name: c.name }))}
+                    {action(ms.arrow_upward, `Move ${c.name} up`, () => void run(() => timesheetAdminApi.updateCategory(c.id, { move: "up" })), i === 0)}
                     {action(
-                      "arrow_downward",
+                      ms.arrow_downward,
                       `Move ${c.name} down`,
                       () => void run(() => timesheetAdminApi.updateCategory(c.id, { move: "down" })),
                       i === live.length - 1,
                     )}
                     {action(
-                      "inventory_2",
+                      ms.inventory_2,
                       `Archive ${c.name}`,
                       () => void run(() => timesheetAdminApi.updateCategory(c.id, { archived: true }), `${c.name} archived`),
                       c.activeCount > 0,
@@ -162,7 +163,7 @@ export function CategoriesDialog({
         </ul>
 
         <p className="mb-4 flex items-center gap-1.5 text-xs text-[#5F6672] dark:text-muted-foreground">
-          <MaterialSymbol name="info" size={16} />
+          <MaterialSymbol name={ms.info} size={16} />
           A category can be archived once it has no active activities.
         </p>
         <FieldError message={error ?? undefined} />

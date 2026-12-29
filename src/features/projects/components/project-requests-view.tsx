@@ -7,6 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { lazyResolver } from "@/shared/lib/lazy-resolver";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
@@ -135,7 +136,7 @@ export function ProjectRequestsView({
         href="/projects"
         className="inline-flex items-center gap-1 rounded text-xs font-medium text-[#5F6672] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:text-foreground"
       >
-        <MaterialSymbol name="arrow_back" size={14} />
+        <MaterialSymbol name={ms.arrow_back} size={14} />
         Projects
       </Link>
       <header className="mt-2 flex flex-wrap items-end justify-between gap-4">

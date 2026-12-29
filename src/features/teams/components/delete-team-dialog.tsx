@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Dialog,
   DialogClose,
@@ -60,11 +61,11 @@ export function DeleteTeamDialog({
           aria-label="Close"
           className="absolute right-5 top-5 flex size-8 items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:bg-muted"
         >
-          <MaterialSymbol name="close" size={20} />
+          <MaterialSymbol name={ms.close} size={20} />
         </DialogClose>
         <div className="mb-3.5 flex items-center gap-3.5 pr-8">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#FDEDEC] text-[#C2413F] dark:bg-danger-tint dark:text-danger-text">
-            <MaterialSymbol name="delete" size={20} />
+            <MaterialSymbol name={ms.delete} size={20} />
           </div>
           <DialogTitle className="text-lg font-semibold leading-[1.3] tracking-[-0.01em] text-[#0B0D12] dark:text-foreground">
             Delete {team?.name}?

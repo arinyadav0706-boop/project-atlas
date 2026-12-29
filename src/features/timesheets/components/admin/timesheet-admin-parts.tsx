@@ -1,4 +1,5 @@
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import type { BillableSetting } from "@/features/timesheets/types/timesheet-admin.types";
 
@@ -54,7 +55,7 @@ export function AdminSearch(props: React.InputHTMLAttributes<HTMLInputElement>) 
   return (
     <span className="relative flex w-[280px] items-center">
       <MaterialSymbol
-        name="search"
+        name={ms.search}
         size={16}
         className="pointer-events-none absolute left-3 text-[#5F6672] dark:text-muted-foreground"
       />

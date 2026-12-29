@@ -30,6 +30,7 @@ import {
   SectionLabel,
 } from "@/features/issues/components/detail/detail-ui";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   RELATION_LABEL,
   RELATION_ORDER,
@@ -161,7 +162,7 @@ export function LinkPanel({
             >
               {drawer ? (
                 <>
-                  <MaterialSymbol name="add" size={14} />
+                  <MaterialSymbol name={ms.add} size={14} />
                   Link issue
                 </>
               ) : (

@@ -7,6 +7,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { SectionLabel } from "./detail/detail-ui";
 import { useIssueEdit } from "./detail/issue-edit-lock";
 import { useIssueSurface } from "./detail/issue-surface";
@@ -112,7 +113,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
             onClick={() => setEditing(true)}
             className="flex w-full items-center gap-2 rounded-xl border border-dashed border-border px-3 py-3 text-left text-[13px] text-muted-foreground transition-colors hover:border-accent/50 hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {drawer ? <MaterialSymbol name="add" size={14} /> : <Plus className="h-3.5 w-3.5" />}
+            {drawer ? <MaterialSymbol name={ms.add} size={14} /> : <Plus className="h-3.5 w-3.5" />}
             Add a description
           </button>
         ) : (
@@ -137,7 +138,7 @@ export function IssueDescription({ issue }: { issue: IssueDetailDto }) {
               // as the label alone, as Stitch draws it.
               className="-my-1 rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent group-hover/desc:opacity-100"
             >
-              {drawer ? <MaterialSymbol name="edit" size={14} /> : <Pencil className="h-3.5 w-3.5" />}
+              {drawer ? <MaterialSymbol name={ms.edit} size={14} /> : <Pencil className="h-3.5 w-3.5" />}
             </button>
           )
         }

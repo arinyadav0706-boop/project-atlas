@@ -1,6 +1,7 @@
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type {
   BreakdownByDto,
   DeliveryWidgetDataDto,
@@ -134,21 +135,21 @@ export function describeDeliveryWidget(data: DeliveryWidgetDataDto): string {
 export function statIcon(filter: IssueFilter): { icon: MaterialSymbolName; tone: string } {
   switch (filter.type) {
     case "BUG":
-      return { icon: "bug_report:fill=1", tone: "bg-[#FCE8EF] text-cat-pink dark:bg-cat-pink-tint" };
+      return { icon: ms.bug_report_fill1, tone: "bg-[#FCE8EF] text-cat-pink dark:bg-cat-pink-tint" };
     case "EPIC":
-      return { icon: "bolt:fill=1", tone: "bg-cat-violet-tint text-cat-violet-ink" };
+      return { icon: ms.bolt_fill1, tone: "bg-cat-violet-tint text-cat-violet-ink" };
     case "STORY":
-      return { icon: "bookmark:fill=1", tone: "bg-cat-green-tint text-cat-green-ink" };
+      return { icon: ms.bookmark_fill1, tone: "bg-cat-green-tint text-cat-green-ink" };
     case "TASK":
-      return { icon: "check_box:fill=1", tone: "bg-cat-blue-tint text-cat-blue-ink" };
+      return { icon: ms.check_box_fill1, tone: "bg-cat-blue-tint text-cat-blue-ink" };
     case "SUBTASK":
-      return { icon: "subdirectory_arrow_right:opsz=24", tone: "bg-cat-cyan-tint text-cat-cyan-ink" };
+      return { icon: ms.subdirectory_arrow_right_opsz24, tone: "bg-cat-cyan-tint text-cat-cyan-ink" };
   }
   if (filter.due || filter.dueFrom || filter.dueTo) {
-    return { icon: "calendar_today:fill=1", tone: "bg-cat-orange-tint text-cat-orange-ink" };
+    return { icon: ms.calendar_today_fill1, tone: "bg-cat-orange-tint text-cat-orange-ink" };
   }
   if (filter.assigneeId || filter.unassigned) {
-    return { icon: "person:fill=1", tone: "bg-[#F1EDFB] text-cat-violet dark:bg-cat-violet-tint" };
+    return { icon: ms.person_fill1, tone: "bg-[#F1EDFB] text-cat-violet dark:bg-cat-violet-tint" };
   }
-  return { icon: "tag", tone: "bg-accent-tint text-accent" };
+  return { icon: ms.tag, tone: "bg-accent-tint text-accent" };
 }

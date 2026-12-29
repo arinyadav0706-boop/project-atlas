@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
 import { cn } from "@/shared/lib/utils";
@@ -137,7 +138,7 @@ export function IssueTable({
                         >
                           <span className="text-muted-foreground">
                             <MaterialSymbol
-                              name={group.collapsed ? "arrow_right:opsz=24" : "arrow_drop_down:opsz=24"}
+                              name={group.collapsed ? ms.arrow_right_opsz24 : ms.arrow_drop_down_opsz24}
                               size={16}
                             />
                           </span>

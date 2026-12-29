@@ -136,6 +136,12 @@ Server/Client split is correct. Watch items:
   `useOpenedOnce`, `LazyCreateIssueDialog`). Measure First Load JS on a
   webpack build after any feature that adds client code (05 §Performance
   budgets); a page over budget is a bug, not a reason to raise it.
+- **Name icons as `ms.<icon>`** (`import * as ms from
+  "@/shared/components/icons/material-symbols.generated"`). Each icon is a
+  module of its own, so a page ships only the icons its code names. Never
+  index the namespace (`ms[name]`) or pass `ms` around: that ships all 231.
+  A set picked at run time is a map of `ms.` members (`VIEW_ICON`), and
+  `material-symbol.test.ts` fails on anything else (PERF-18).
 - Long lists must be **paginated** (done for issues) and, once page sizes
   climb, **virtualized** (`@tanstack/react-virtual`). Until then, keep row
   entrance animations capped (the issue list caps stagger delay).
@@ -421,6 +427,54 @@ team panel and delete confirmation. Customize Home was already done
 (PERF-26). Not measured in the agent run (no production build): re-measure
 Dashboards (< 310 kB), admin Users (< 310), Settings › Members (< 335) and
 admin Teams (< 270) on the next `next build --webpack` (UX-31).
+
+### Icons, one module each (2026-12-29, PERF-18)
+
+`MaterialSymbol` used to look a name up in one table of all 231 icon paths,
+so any page drawing one icon shipped all of them (27.7 kB gzip). Now
+`scripts/icons/build-material-symbols.py` writes each icon to its own module
+(`icons/material-symbols/<icon>.ts`), and `material-symbols.generated.ts` only
+re-exports them by name. Call sites name the icon:
+`<MaterialSymbol name={ms.home} />`, `name={open ? ms.expand_less : ms.expand_more}`,
+`{ icon: ms.tag }` in a config object. The `name` prop now carries the path
+itself, typed `MaterialSymbolName`, a branded string only the generated
+modules make, so a misspelt icon fails tsc as before.
+
+Why this shape:
+
+- **Nothing changes on screen.** `MaterialSymbol` draws the same `<svg>`
+  with the same attributes (a unit test compares the markup), and it still
+  renders on the server, so each icon's path is in the HTML on the first
+  paint, cold load or not. An external SVG sprite was turned down because its
+  icons arrive after the first paint on a cold load.
+- **One module per icon, not one module of exports.** Tried on Next's own
+  webpack: with every icon in one module, webpack drops only the icons no
+  page uses and puts the module, holding every icon any page uses, in a
+  chunk that every page loads. So nearly nothing is saved. With one module
+  per icon and an index of re-exports only, webpack follows each `ms.home`
+  to `home.ts` and skips the index, so each chunk holds just the icons its
+  own code names. Like the rest of these rules, this holds for webpack
+  builds (`next build --webpack`), which is what we ship.
+- **Least churn.** A codemod used the type checker to rewrite every string
+  typed as an icon name (670 in 159 files) to `ms.<icon>`. A dozen sets
+  typed as plain string or literal unions were converted by hand. Saved
+  views keep `viewIcon()` returning a name and look the icon up in
+  `VIEW_ICON`, an explicit map of `ms.` members. Rendering icons only in
+  server components was not an option, because 125 of the 153 files that
+  draw icons are client components.
+- **Rules that keep it working** (`material-symbol.test.ts`): import the
+  namespace as `ms` and only read `ms.<icon>`, since indexing or passing it
+  around would ship every icon again; the index holds re-exports only;
+  every `ms.` name exists; one module per icons.json entry; the generator,
+  run on the committed paths, writes exactly the committed files. Running
+  the generator on the font reproduces every path byte for byte.
+
+Expected First Load JS, from what each route's code imports (no production
+build in the agent run): about 2.5–3 kB of icons on the lightest pages (the
+shell names 23), 5–8 kB on Home, Issues, Board and Backlog (45–74 icons),
+instead of 27.7 kB. That is about 24 kB less on the shell-only pages and
+Sign in, and 19–22 kB less on the project tabs, minus about 20 B gzip of
+webpack wrapper per icon. Re-measure on the next `next build --webpack`.
 
 ## Future-proofing flags (plan, don't build yet)
 

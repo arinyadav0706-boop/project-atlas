@@ -6,6 +6,7 @@ import {
   MaterialSymbol,
   type MaterialSymbolName,
 } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,17 +59,17 @@ const STATUS_LINE: Record<string, string> = {
 
 /** The priority icons at Stitch 10's optical size (20). */
 const PRIORITY_ICON: Record<IssueDetailDto["priority"], MaterialSymbolName> = {
-  HIGHEST: "keyboard_double_arrow_up",
-  HIGH: "keyboard_arrow_up",
-  MEDIUM: "drag_handle",
-  LOW: "keyboard_arrow_down",
-  LOWEST: "keyboard_double_arrow_down",
+  HIGHEST: ms.keyboard_double_arrow_up,
+  HIGH: ms.keyboard_arrow_up,
+  MEDIUM: ms.drag_handle,
+  LOW: ms.keyboard_arrow_down,
+  LOWEST: ms.keyboard_double_arrow_down,
 };
 
 function Chevron({ muted = false }: { muted?: boolean }) {
   return (
     <MaterialSymbol
-      name="expand_more"
+      name={ms.expand_more}
       size={14}
       className={muted ? "text-muted-foreground" : undefined}
     />
@@ -221,7 +222,7 @@ export function IssueControlRow({
           )}
           value={
             <>
-              <MaterialSymbol name="numbers" size={14} className="text-muted-foreground" />
+              <MaterialSymbol name={ms.numbers} size={14} className="text-muted-foreground" />
               {issue.storyPoints !== null ? `${issue.storyPoints} pts` : "Points"}
             </>
           }
@@ -240,7 +241,7 @@ export function IssueControlRow({
         value={
           <>
             <MaterialSymbol
-              name="cached"
+              name={ms.cached}
               size={14}
               className="text-muted-foreground"
             />
@@ -287,7 +288,7 @@ function DuePill({
   );
   const content = (
     <>
-      <MaterialSymbol name="event" size={14} />
+      <MaterialSymbol name={ms.event} size={14} />
       {label}
       {overdue && <span className="sr-only">(overdue)</span>}
     </>

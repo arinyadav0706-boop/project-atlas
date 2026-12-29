@@ -3,6 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { WidgetCard, widgetSpanClass } from "@/features/dashboards/components/widget-card";
 import type {
@@ -83,7 +84,7 @@ export function SortableWidget({
                     : "text-[#8C929C] hover:text-foreground dark:text-control-off",
                 )}
               >
-                <MaterialSymbol name="drag_indicator" size={18} />
+                <MaterialSymbol name={ms.drag_indicator} size={18} />
               </button>
             ) : null
           }

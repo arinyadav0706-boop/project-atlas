@@ -7,6 +7,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { preload } from "@/shared/lib/preload";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { CountPill, HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { myDayApi } from "@/features/my-day/api/my-day-api";
 import { announceMyDay, useMyDayChanged } from "@/features/my-day/lib/my-day-events";
@@ -121,7 +122,7 @@ export function MyDayPanel({ initial }: { initial: MyDayDto }) {
         <div className="flex min-h-0 flex-col lg:col-span-2">
           {day.total > 0 && <Progress done={day.done} total={day.total} />}
           {day.items.length === 0 ? (
-            <HomeEmpty icon="checklist" tone="orange" title="Plan your day">
+            <HomeEmpty icon={ms.checklist} tone="orange" title="Plan your day">
               Pick what you&apos;ll work on today from the suggestions, or search for an issue. Only you see this plan.
             </HomeEmpty>
           ) : (
@@ -266,7 +267,7 @@ function AddToToday({
     <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
       <label className="relative block">
         <span className="sr-only">Search issues to add to today</span>
-        <MaterialSymbol name="search" size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <MaterialSymbol name={ms.search} size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
           value={query}
@@ -308,7 +309,7 @@ function AddToToday({
                   onClick={onCarryOver}
                   className="mt-2 inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  <MaterialSymbol name="history" size={14} />
+                  <MaterialSymbol name={ms.history} size={14} />
                   Carry over
                 </button>
               </div>
@@ -416,7 +417,7 @@ function SuggestionRow({
           title="Add to today"
           className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border text-foreground-soft hover:bg-surface-sunken disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <MaterialSymbol name="add" size={16} />
+          <MaterialSymbol name={ms.add} size={16} />
         </button>
       )}
     </li>

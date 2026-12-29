@@ -21,6 +21,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { useIssueSurface } from "./issue-surface";
 import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
 import type { IssueDetailDto } from "@/features/issues/types/issue.types";
@@ -100,7 +101,7 @@ export function IssueActionsMenu({
           <button type="button" aria-label="More actions" className={BAR_BUTTON}>
             {/* Stitch 10's drawer draws Material more_horiz 18; Stitch 11's page a lucide 16. */}
             {surface === "drawer" ? (
-              <MaterialSymbol name="more_horiz" size={18} className="text-muted-foreground" />
+              <MaterialSymbol name={ms.more_horiz} size={18} className="text-muted-foreground" />
             ) : (
               <MoreHorizontal className="size-4 text-muted-foreground" />
             )}

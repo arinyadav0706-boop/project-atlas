@@ -1,6 +1,7 @@
 "use client";
 
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { CopyPill } from "@/shared/components/ui/copy-pill";
 import { cn } from "@/shared/lib/utils";
 import { scopeTone, type ScopeTone } from "@/features/public-api/lib/developer-display";
@@ -250,7 +251,7 @@ export function NeverAgainNote({ children, compact }: { children: React.ReactNod
       )}
     >
       <MaterialSymbol
-        name="warning"
+        name={ms.warning}
         size={compact ? 16 : 18}
         className={cn(
           "shrink-0",

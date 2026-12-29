@@ -14,6 +14,7 @@ import {
 import { lazyModule } from "@/shared/lib/lazy-module";
 import type { updateProfileSchema } from "@/features/profile/validation/profile.schemas";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { apiRequest } from "@/shared/lib/api-client";
 import { initialsOf } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
@@ -37,7 +38,7 @@ export function IdentityCard({ profile }: { profile: ProfileDto }) {
   return (
     <ProfileCard
       title="Identity"
-      icon={<MaterialSymbol name="person:fill=1" size={20} />}
+      icon={<MaterialSymbol name={ms.person_fill1} size={20} />}
       tone="blue"
       order={0}
       gap="gap-5"
@@ -176,7 +177,7 @@ function AvatarField({
               )}
               onClick={remove}
             >
-              <MaterialSymbol name="delete" size={16} />
+              <MaterialSymbol name={ms.delete} size={16} />
             </button>
           )}
         </div>
@@ -311,7 +312,7 @@ function NameForm({
               role="alert"
               className="flex items-center gap-1.5 text-xs text-danger-text"
             >
-              <MaterialSymbol name="error" size={15} className="text-danger" />
+              <MaterialSymbol name={ms.error} size={15} className="text-danger" />
               <span>{error}</span>
             </div>
           )}
@@ -322,7 +323,7 @@ function NameForm({
           </label>
           <div className="relative flex items-center">
             <MaterialSymbol
-              name="lock"
+              name={ms.lock}
               size={16}
               className="pointer-events-none absolute left-3.5 text-muted-foreground"
             />

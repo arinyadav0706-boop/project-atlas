@@ -3,6 +3,7 @@ import { UserAvatar } from "@/shared/components/ui/avatar";
 import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { hoursText } from "@/features/home/lib/home-display";
 import type { HomeTeamTimesheetsDto } from "@/features/home/types/home.types";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Team timesheets (BR-22, BR-24): team managers only, furthest behind first.
 // Overtime is red. "View all →" opens Team timesheets (38 BR-22).
@@ -24,7 +25,7 @@ export function TeamTimesheetsPanel({ data }: { data: HomeTeamTimesheetsDto }) {
       }
     >
       {data.people.length === 0 ? (
-        <HomeEmpty icon="groups" tone="blue" title="No one to show">
+        <HomeEmpty icon={ms.groups} tone="blue" title="No one to show">
           People you manage who keep timesheets show up here.
         </HomeEmpty>
       ) : (

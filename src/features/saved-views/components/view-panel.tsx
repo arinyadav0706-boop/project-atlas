@@ -2,9 +2,10 @@
 
 import { Suspense, use } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
-import { viewIcon } from "@/features/saved-views/lib/view-icon";
+import { VIEW_ICON, viewIcon } from "@/features/saved-views/lib/view-icon";
 import { ALL_ISSUES, panelLists } from "@/features/saved-views/lib/panel-lists";
 import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
 
@@ -93,7 +94,7 @@ export function ViewPanel({
         >
           <span className="flex items-center gap-2.5">
             <MaterialSymbol
-              name="list"
+              name={ms.list}
               size={18}
               className={allActive ? "text-accent" : "text-muted-foreground"}
             />
@@ -126,7 +127,7 @@ export function ViewPanel({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <MaterialSymbol
-                    name={viewIcon(view.filter, currentUserId)}
+                    name={VIEW_ICON[viewIcon(view.filter, currentUserId)]}
                     size={18}
                     className={cn("shrink-0", active ? "text-accent" : "text-muted-foreground")}
                   />
@@ -199,7 +200,7 @@ export function ViewPanel({
           onClick={onNew}
           className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <MaterialSymbol name="add" size={18} className="text-muted-foreground" />
+          <MaterialSymbol name={ms.add} size={18} className="text-muted-foreground" />
           New view
         </button>
       </div>

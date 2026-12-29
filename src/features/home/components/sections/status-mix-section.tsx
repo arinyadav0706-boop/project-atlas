@@ -5,6 +5,7 @@ import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { homeIssuesHref } from "@/features/home/lib/home-links";
 import type { HomePeriod } from "@/features/home/lib/home-period";
 import type { Actor } from "@/shared/types/actor";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Workload by status (BR-17): my open work only. Blocked cuts across the three
 // statuses, so it is a note rather than a slice; Done is never in it. The
@@ -72,7 +73,7 @@ export async function StatusMixSection({
       }
     >
       {total === 0 ? (
-        <HomeEmpty icon="task_alt" tone="green" title="No open work">
+        <HomeEmpty icon={ms.task_alt} tone="green" title="No open work">
           {sprintOnly ? "Nothing of yours is open in this sprint." : "Issues assigned to you that are still open show up here."}
         </HomeEmpty>
       ) : (

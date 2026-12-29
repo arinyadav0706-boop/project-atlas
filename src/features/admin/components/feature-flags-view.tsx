@@ -6,6 +6,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
   AdminSwitch,
@@ -66,7 +67,7 @@ export function FeatureFlagsView({ initialFlags }: { initialFlags: FeatureFlagDt
       <div className="flex flex-wrap items-center gap-3">
         <span className="relative flex w-[280px] items-center">
           <MaterialSymbol
-            name="search"
+            name={ms.search}
             size={18}
             className="pointer-events-none absolute left-3 text-[#5F6672] dark:text-muted-foreground"
           />
@@ -183,7 +184,7 @@ export function FeatureFlagsView({ initialFlags }: { initialFlags: FeatureFlagDt
       </div>
 
       <p className="flex items-center gap-2 text-xs text-[#5F6672] dark:text-muted-foreground">
-        <MaterialSymbol name="info" size={16} />
+        <MaterialSymbol name={ms.info} size={16} />
         A flag applies to the whole organization. Reset returns it to its default.
       </p>
     </div>

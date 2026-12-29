@@ -6,7 +6,8 @@ import { toast } from "@/shared/lib/toast";
 import { ApiRequestError, apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { MAX_VIEW_NAME_LENGTH } from "@/features/saved-views/types/saved-view.types";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
@@ -146,7 +147,7 @@ function SaveViewForm({
           aria-label="Close"
           className="flex size-7 shrink-0 items-center justify-center rounded-full text-hint transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <MaterialSymbol name="close" size={18} />
+          <MaterialSymbol name={ms.close} size={18} />
         </DialogClose>
       </div>
 
@@ -180,7 +181,7 @@ function SaveViewForm({
           />
           {nameError && (
             <div id="view-name-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-danger-ink">
-              <MaterialSymbol name="error" size={15} />
+              <MaterialSymbol name={ms.error} size={15} />
               <span>{nameError}</span>
             </div>
           )}
@@ -193,7 +194,7 @@ function SaveViewForm({
               value="PRIVATE"
               current={visibility}
               onPick={setVisibility}
-              icon="lock"
+              icon={ms.lock}
               title="Private"
               detail="Only you"
               detailClass="text-xs leading-[18px]"
@@ -202,7 +203,7 @@ function SaveViewForm({
               value="SHARED"
               current={visibility}
               onPick={setVisibility}
-              icon="group"
+              icon={ms.group}
               title="Shared"
               detail="Everyone in your organization can open it (read-only)"
               detailClass="text-[11px] leading-[1.35]"
@@ -261,7 +262,7 @@ function VisibilityCard({
   value: SavedViewVisibilityDto;
   current: SavedViewVisibilityDto;
   onPick: (value: SavedViewVisibilityDto) => void;
-  icon: "lock" | "group";
+  icon: MaterialSymbolName;
   title: string;
   detail: string;
   /** Stitch 13b sets Private's line at 12px and Shared's longer one at 11px. */
@@ -285,7 +286,7 @@ function VisibilityCard({
       />
       <span className="flex items-center justify-between">
         <MaterialSymbol name={icon} size={18} className={on ? "text-eagle" : "text-muted-foreground"} />
-        {on && <MaterialSymbol name="check_circle" size={18} className="text-eagle" />}
+        {on && <MaterialSymbol name={ms.check_circle} size={18} className="text-eagle" />}
       </span>
       <span className="mt-2 block text-[13px] font-semibold text-foreground">{title}</span>
       <span className={cn("mt-0.5 block text-muted-foreground", detailClass)}>{detail}</span>

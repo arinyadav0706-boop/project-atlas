@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { TypeIcon, statusPillClass } from "@/features/issues/components/issue-list-parts";
 import { StatusBar, StatusLegend } from "./status-bar";
 import {
@@ -100,7 +101,7 @@ function Header({
           tight ? "size-7" : "size-8",
         )}
       >
-        <MaterialSymbol name="close:opsz=24" size={20} />
+        <MaterialSymbol name={ms.close_opsz24} size={20} />
         <span className="sr-only">Close</span>
       </DialogClose>
     </div>
@@ -165,7 +166,7 @@ function DateField({
           )}
         />
         <MaterialSymbol
-          name="calendar_today"
+          name={ms.calendar_today}
           size={18}
           className={cn(
             "pointer-events-none absolute right-3 top-2.5",
@@ -573,7 +574,7 @@ export function StartSprintDialog({
           {blocked && (
             // Stitch 09c.
             <div role="alert" className="flex items-start gap-2.5 rounded-[10px] border border-danger-line bg-[#FFF0F0] p-3 dark:bg-danger-tint">
-              <MaterialSymbol name="error" size={20} className="shrink-0 text-danger-ink" />
+              <MaterialSymbol name={ms.error} size={20} className="shrink-0 text-danger-ink" />
               <div className="text-[13px]">
                 <span className="block font-semibold text-danger-ink">{activeSprint.name} is still active</span>
                 <span className="text-foreground-soft">
@@ -625,14 +626,14 @@ export function StartSprintDialog({
 
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border-subtle bg-surface-sunken p-3 text-xs font-medium text-foreground-soft">
             <span className="flex items-center gap-2">
-              <MaterialSymbol name="task_alt" size={16} className="text-muted-foreground" />
+              <MaterialSymbol name={ms.task_alt} size={16} className="text-muted-foreground" />
               {NUMBERS.format(issues)} {issues === 1 ? "issue" : "issues"}
             </span>
             {issues === 0 ? (
               <>
                 <span aria-hidden className="h-4 w-px bg-border" />
                 <span className="flex items-center gap-2">
-                  <MaterialSymbol name="warning" size={16} className="text-cat-orange" />
+                  <MaterialSymbol name={ms.warning} size={16} className="text-cat-orange" />
                   Drag issues into {sprint.name} before starting
                 </span>
               </>
@@ -641,7 +642,7 @@ export function StartSprintDialog({
                 <span aria-hidden className="h-4 w-px bg-border" />
                 <span className="flex items-center gap-2">
                   <MaterialSymbol
-                    name="person_off"
+                    name={ms.person_off}
                     size={16}
                     className={unassigned > 0 ? "text-cat-orange" : "text-muted-foreground"}
                   />
@@ -651,7 +652,7 @@ export function StartSprintDialog({
                   <>
                     <span aria-hidden className="h-4 w-px bg-border" />
                     <span className="flex items-center gap-2">
-                      <MaterialSymbol name="schedule" size={16} className="text-muted-foreground" />
+                      <MaterialSymbol name={ms.schedule} size={16} className="text-muted-foreground" />
                       {ends > 1 ? `Ends in ${ends} days` : ends === 1 ? "Ends tomorrow" : ends === 0 ? "Ends today" : "Ends in the past"}
                     </span>
                   </>
@@ -839,7 +840,7 @@ export function CompleteSprintDialog({
               >
                 {listOpen ? "Hide" : "Show"} {NUMBERS.format(openCount)} open {openCount === 1 ? "issue" : "issues"}
                 <MaterialSymbol
-                  name="expand_more:opsz=24"
+                  name={ms.expand_more_opsz24}
                   size={16}
                   className={cn("transition-transform", listOpen && "rotate-180")}
                 />
@@ -874,7 +875,7 @@ export function CompleteSprintDialog({
         )}
 
         <div className="mt-3 flex items-start gap-2.5 rounded-lg bg-surface-sunken p-2.5">
-          <MaterialSymbol name="info" size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
+          <MaterialSymbol name={ms.info} size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
           <p className="text-xs leading-relaxed text-muted-foreground">
             Completed sprints can&apos;t be reopened. Done issues stay with {sprint.name} for reports.
           </p>

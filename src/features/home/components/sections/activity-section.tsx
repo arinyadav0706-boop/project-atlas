@@ -6,6 +6,7 @@ import { UserAvatar } from "@/shared/components/ui/avatar";
 import { AdminCapability, hasCapability } from "@/features/admin/authz/capabilities";
 import type { Actor } from "@/shared/types/actor";
 import type { ActivityItemDto, HomeActivityTab } from "@/features/home/types/home.types";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 const TABS: { tab: HomeActivityTab; label: string }[] = [
   { tab: "all", label: "All" },
@@ -54,7 +55,7 @@ const EMPTY: Record<HomeActivityTab, string> = {
 function ActivityList({ tab, items }: { tab: HomeActivityTab; items: ActivityItemDto[] }) {
   if (items.length === 0) {
     return (
-      <HomeEmpty icon="history" tone="violet" title="Nothing new">
+      <HomeEmpty icon={ms.history} tone="violet" title="Nothing new">
         {EMPTY[tab]}
       </HomeEmpty>
     );

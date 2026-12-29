@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import { cn } from "@/shared/lib/utils";
@@ -122,7 +123,7 @@ export function LabelsManager({ initial, projectId }: { initial?: LabelListDto; 
   return (
     <SettingsCard>
       <CardHeader
-        icon="label"
+        icon={ms.label}
         tile="bg-[rgba(230,73,128,0.12)] text-[#E64980] dark:bg-cat-pink-tint dark:text-cat-pink-ink"
         title="Labels"
         description="Shared across the organization. Renaming or recolouring changes them in every project."
@@ -168,7 +169,7 @@ export function LabelsManager({ initial, projectId }: { initial?: LabelListDto; 
 
           {items.length > 5 && (
             <div className="relative mb-4 flex w-[280px] max-w-full items-center">
-              <MaterialSymbol name="search" size={16} className={cn("pointer-events-none absolute left-3", MUTED)} />
+              <MaterialSymbol name={ms.search} size={16} className={cn("pointer-events-none absolute left-3", MUTED)} />
               <input
                 type="search"
                 aria-label="Filter labels"
@@ -338,7 +339,7 @@ function LabelRow({
               title="Save"
               className="inline-flex size-7 items-center justify-center rounded-full bg-[#2373CF] text-white hover:bg-[#1F63B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              <MaterialSymbol name="check" size={16} />
+              <MaterialSymbol name={ms.check} size={16} />
             </button>
             <button
               type="button"
@@ -347,7 +348,7 @@ function LabelRow({
               title="Cancel"
               className="inline-flex size-7 items-center justify-center rounded-full border border-[#E8EAED] bg-surface text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-muted-foreground dark:hover:bg-muted"
             >
-              <MaterialSymbol name="close" size={16} />
+              <MaterialSymbol name={ms.close} size={16} />
             </button>
           </div>
         </td>
@@ -383,7 +384,7 @@ function LabelRow({
               title="Edit"
               className={cn(ICON_BUTTON, "size-7")}
             >
-              <MaterialSymbol name="edit" size={16} />
+              <MaterialSymbol name={ms.edit} size={16} />
             </button>
             <button
               type="button"
@@ -392,7 +393,7 @@ function LabelRow({
               title="Delete"
               className={cn(ICON_BUTTON, "size-7 hover:bg-danger-tint hover:text-[#C2413F] dark:hover:text-danger-text")}
             >
-              <MaterialSymbol name="delete" size={16} />
+              <MaterialSymbol name={ms.delete} size={16} />
             </button>
           </div>
         )}

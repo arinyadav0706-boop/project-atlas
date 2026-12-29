@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PRIORITY_META } from "@/features/issues/components/issue-list-parts";
 import type { BoardGroupDto, BoardLaneDto } from "@/features/board/types/board.types";
 import type { IssuePriorityDto } from "@/features/issues/types/issue.types";
@@ -47,19 +48,19 @@ export function BoardLaneHeader({
       )}
     >
       <span className={cn("text-muted-foreground transition-transform", !open && "-rotate-90")}>
-        <MaterialSymbol name="expand_more:opsz=24" size={18} />
+        <MaterialSymbol name={ms.expand_more_opsz24} size={18} />
       </span>
       {group === "ASSIGNEE" &&
         (lane.key === "none" ? (
           <span className="flex size-6 items-center justify-center rounded-full border border-dashed border-outline-variant text-muted-foreground">
-            <MaterialSymbol name="person" size={14} />
+            <MaterialSymbol name={ms.person} size={14} />
           </span>
         ) : (
           <UserAvatar name={lane.label} src={lane.avatarUrl} className="size-6 text-[10px]" />
         ))}
       {group === "EPIC" && lane.issueKey && (
         <span className="flex items-center gap-1 text-cat-violet-ink">
-          <MaterialSymbol name="bolt:opsz=24" size={16} />
+          <MaterialSymbol name={ms.bolt_opsz24} size={16} />
           <span className="font-mono text-xs font-semibold">{lane.issueKey}</span>
         </span>
       )}

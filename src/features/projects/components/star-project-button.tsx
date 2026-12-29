@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 
 // Toggles a project pin (Favorites, ADR-0012). Optimistic; reverts on failure.
@@ -50,7 +51,7 @@ export function StarProjectButton({
           : "text-star-empty hover:text-foreground",
       )}
     >
-      <MaterialSymbol name={starred ? "star:fill=1,opsz=24" : "star:opsz=24"} size={20} />
+      <MaterialSymbol name={starred ? ms.star_fill1_opsz24 : ms.star_opsz24} size={20} />
     </button>
   );
 }

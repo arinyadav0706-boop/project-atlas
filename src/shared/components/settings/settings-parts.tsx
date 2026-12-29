@@ -1,4 +1,5 @@
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 
 // The pieces every project-settings section shares (Stitch 22–22i, ADR-0078).
@@ -113,7 +114,7 @@ export function CardHeader({
 export function ReadOnlyBanner({ role }: { role: string | null }) {
   return (
     <p className="flex items-center gap-2.5 rounded-xl bg-[#EAF3FD] px-4 py-3 text-[13px] font-medium text-[#1F63B8] dark:bg-accent-tint dark:text-primary-ink">
-      <MaterialSymbol name="lock" size={18} className="text-[#2373CF] dark:text-primary-ink" />
+      <MaterialSymbol name={ms.lock} size={18} className="text-[#2373CF] dark:text-primary-ink" />
       <span>
         You&apos;re viewing this project&apos;s settings
         {role ? ` as a ${role.toLowerCase()}` : " without being a member"}. Only a
@@ -129,7 +130,7 @@ export function PillSelect({
   selectClassName,
   iconClassName,
   iconSize = 16,
-  icon = "expand_more",
+  icon = ms.expand_more,
   children,
   ...props
 }: React.SelectHTMLAttributes<HTMLSelectElement> & {

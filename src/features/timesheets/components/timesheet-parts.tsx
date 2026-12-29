@@ -2,6 +2,7 @@
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { deadlineLabel, dateTimeLabel, minutesLabel, percent } from "@/features/timesheets/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
@@ -63,7 +64,7 @@ export function StatusChips({ week }: { week: TimesheetWeekDto }) {
       {pill}
       {week.locked && (
         <span className={cn(CHIP, "bg-[#F5EEED] text-[#845C58] dark:bg-[#33272A] dark:text-[#D9B8B3]")}>
-          <MaterialSymbol name="lock" size={13} />
+          <MaterialSymbol name={ms.lock} size={13} />
           Locked
         </span>
       )}
@@ -91,7 +92,7 @@ export function PageHeader({
   const head = (
     <div className="flex min-w-0 items-center gap-3">
       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
-        <MaterialSymbol name="schedule" size={22} />
+        <MaterialSymbol name={ms.schedule} size={22} />
       </div>
       <h1 className="truncate text-[22px] font-semibold tracking-[-0.01em] text-foreground">{title}</h1>
       <StatusChips week={week} />
@@ -124,7 +125,7 @@ export function HrHint({ week }: { week: TimesheetWeekDto }) {
       className="flex items-center justify-between rounded-xl bg-accent-tint px-4 py-2.5 text-[13px] text-foreground-soft"
     >
       <div className="flex items-center gap-2">
-        <MaterialSymbol name="info" size={18} className="text-brand" />
+        <MaterialSymbol name={ms.info} size={18} className="text-brand" />
         <span>
           Leave &amp; holidays aren&apos;t synced from HR (HROne). Expected hours are calculated for a full working week (
           {days} {days === 1 ? "day" : "days"}).
@@ -310,7 +311,7 @@ export function SummaryTiles({ week, compact = false }: { week: TimesheetWeekDto
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
             <div className={cn(TILE_ICON, icon, "bg-accent-tint text-brand")}>
-              <MaterialSymbol name="schedule:fill=1,opsz=20" size={20} />
+              <MaterialSymbol name={ms.schedule_fill1_opsz20} size={20} />
             </div>
             <div className="flex min-w-0 flex-col">
               <span className={LABEL}>Logged</span>
@@ -362,7 +363,7 @@ export function SummaryTiles({ week, compact = false }: { week: TimesheetWeekDto
       </div>
       <div className={cn(TILE, "flex items-center gap-3")}>
         <div className={cn(TILE_ICON, icon, "bg-success-tint text-[#18A53D] dark:text-[#69DB7C]")}>
-          <MaterialSymbol name="attach_money:fill=1" size={20} />
+          <MaterialSymbol name={ms.attach_money_fill1} size={20} />
         </div>
         <div className="flex flex-col">
           <span className={LABEL}>Billable</span>
@@ -371,7 +372,7 @@ export function SummaryTiles({ week, compact = false }: { week: TimesheetWeekDto
       </div>
       <div className={cn(TILE, "flex items-center gap-3")}>
         <div className={cn(TILE_ICON, icon, "bg-warning-tint text-[#EF6200] dark:text-[#FF9F5A]")}>
-          <MaterialSymbol name="work_outline:fill=1" size={20} />
+          <MaterialSymbol name={ms.work_outline_fill1} size={20} />
         </div>
         <div className="flex flex-col">
           <span className={LABEL}>Non-billable</span>

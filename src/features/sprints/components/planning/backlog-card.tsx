@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type { SprintWithProgressDto } from "@/features/sprints/types/sprint.types";
 import { CARD } from "./sprint-card";
 import { sprintRange } from "./sprint-dates";
@@ -60,7 +61,7 @@ export function EpicGroupHeader({
       className="flex h-10 w-full select-none items-center gap-2.5 border-b border-border bg-surface-sunken px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     >
       <MaterialSymbol
-        name="expand_more:opsz=24"
+        name={ms.expand_more_opsz24}
         size={16}
         className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")}
       />
@@ -71,7 +72,7 @@ export function EpicGroupHeader({
           epicKey ? "bg-cat-violet-tint text-cat-violet-ink" : "bg-muted text-muted-foreground",
         )}
       >
-        {epicKey && <MaterialSymbol name="bolt:opsz=24" size={14} className="shrink-0" />}
+        {epicKey && <MaterialSymbol name={ms.bolt_opsz24} size={14} className="shrink-0" />}
         <span className="truncate">{title}</span>
       </span>
       <span className="text-xs font-medium text-muted-foreground">{NUMBERS.format(count)}</span>
@@ -107,7 +108,7 @@ export function CompletedSprints({
       >
         <span className="flex items-center gap-3">
           <MaterialSymbol
-            name="expand_more:opsz=24"
+            name={ms.expand_more_opsz24}
             size={16}
             className={cn("text-muted-foreground transition-transform", !open && "-rotate-90")}
           />
@@ -117,7 +118,7 @@ export function CompletedSprints({
           </span>
         </span>
         <MaterialSymbol
-          name="chevron_right"
+          name={ms.chevron_right}
           size={16}
           className={cn("text-[#8C919D] transition-transform dark:text-muted-foreground", open && "rotate-90")}
         />
@@ -161,7 +162,7 @@ export function CompletedSprints({
                     aria-label={`Delete ${s.name}`}
                     className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-danger-tint hover:text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    <MaterialSymbol name="delete" size={16} />
+                    <MaterialSymbol name={ms.delete} size={16} />
                   </button>
                 )}
               </div>

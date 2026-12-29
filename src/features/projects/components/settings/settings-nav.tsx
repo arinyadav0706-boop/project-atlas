@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { CountPill } from "@/shared/components/settings/settings-parts";
 import type { SettingsSection } from "@/features/projects/types/settings.types";
@@ -10,18 +11,18 @@ import type { SettingsSection } from "@/features/projects/types/settings.types";
 export type SettingsCounts = Partial<Record<SettingsSection, number>>;
 
 const ITEMS: { section: SettingsSection; label: string; icon: MaterialSymbolName }[] = [
-  { section: "general", label: "General", icon: "tune" },
-  { section: "members", label: "Members", icon: "group" },
-  { section: "statuses", label: "Statuses & workflow", icon: "account_tree" },
-  { section: "labels", label: "Labels", icon: "label" },
-  { section: "components", label: "Components", icon: "widgets" },
-  { section: "fields", label: "Custom fields", icon: "tune" },
+  { section: "general", label: "General", icon: ms.tune },
+  { section: "members", label: "Members", icon: ms.group },
+  { section: "statuses", label: "Statuses & workflow", icon: ms.account_tree },
+  { section: "labels", label: "Labels", icon: ms.label },
+  { section: "components", label: "Components", icon: ms.widgets },
+  { section: "fields", label: "Custom fields", icon: ms.tune },
 ];
 
 // After the divider: the two sections that act on their own (Stitch 23).
 const ONWARD: { section: SettingsSection; label: string; icon: MaterialSymbolName }[] = [
-  { section: "automations", label: "Automations", icon: "bolt" },
-  { section: "recurring", label: "Recurring work", icon: "event_repeat" },
+  { section: "automations", label: "Automations", icon: ms.bolt },
+  { section: "recurring", label: "Recurring work", icon: ms.event_repeat },
 ];
 
 // Stitch 22's 240px section list. Links, so every section has its own URL

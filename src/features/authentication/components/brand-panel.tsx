@@ -2,11 +2,12 @@ import type { CSSProperties } from "react";
 import { BrandScene } from "@/features/authentication/components/brand-scene";
 import { LogoMark } from "@/shared/components/brand/logo";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 const FEATURES = [
-  { icon: "group", title: "Team Collaboration", text: "Work together seamlessly" },
-  { icon: "trending_up", title: "Real-time Tracking", text: "Stay updated with real-time insights" },
-  { icon: "verified_user", title: "Enterprise Ready", text: "Secure, scalable and built for teams" },
+  { icon: ms.group, title: "Team Collaboration", text: "Work together seamlessly" },
+  { icon: ms.trending_up, title: "Real-time Tracking", text: "Stay updated with real-time insights" },
+  { icon: ms.verified_user, title: "Enterprise Ready", text: "Secure, scalable and built for teams" },
 ] as const;
 
 // Stitch's 19 stops: dark blue behind the white words to 32%, then a fade to

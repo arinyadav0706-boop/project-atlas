@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
@@ -131,7 +132,7 @@ export function MembersSettings({
   return (
     <SettingsCard>
       <CardHeader
-        icon="group"
+        icon={ms.group}
         tile="bg-[#F3E8FF] text-[#7C3AED] dark:bg-cat-violet-tint dark:text-cat-violet-ink"
         title="Members"
         description="Who can see and work on this project."
@@ -154,7 +155,7 @@ export function MembersSettings({
       {members.length > SEARCH_FROM && (
         <div className="relative mb-4 w-80 max-w-full">
           <MaterialSymbol
-            name="search"
+            name={ms.search}
             size={18}
             className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2", MUTED)}
           />
@@ -244,7 +245,7 @@ export function MembersSettings({
                       title="Remove member"
                       className={cn(ICON_BUTTON, "size-8 rounded-lg hover:bg-danger-tint hover:text-[#C2413F] dark:hover:text-danger-text")}
                     >
-                      <MaterialSymbol name="delete" size={18} />
+                      <MaterialSymbol name={ms.delete} size={18} />
                     </button>
                   </td>
                 )}

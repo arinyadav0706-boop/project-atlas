@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -149,7 +150,7 @@ export function PalettePanel({
       {
         id: "create",
         label: "Create issue",
-        icon: "add",
+        icon: ms.add,
         tile: "bg-[#EEF5FE] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink",
         shortcut: "C",
         run: () => openCreateIssue(),
@@ -159,7 +160,7 @@ export function PalettePanel({
       list.push({
         id: "board",
         label: "Go to Board",
-        icon: "view_kanban",
+        icon: ms.view_kanban,
         tile: "bg-[#F3F0FF] text-[#7950F2] dark:bg-cat-violet-tint dark:text-cat-violet-ink",
         href: `/projects/${boardProjectId}/board`,
       });
@@ -168,14 +169,14 @@ export function PalettePanel({
       {
         id: "timesheet",
         label: "Open my timesheet",
-        icon: "schedule",
+        icon: ms.schedule,
         tile: "bg-[#FFF3EA] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink",
         href: "/timesheets",
       },
       {
         id: "switch",
         label: "Switch project",
-        icon: "swap_horiz",
+        icon: ms.swap_horiz,
         tile: "bg-[#EBFBEE] text-[#2B8A3E] dark:bg-cat-green-tint dark:text-cat-green-ink",
         href: "/projects",
       },
@@ -195,11 +196,11 @@ export function PalettePanel({
       {
         id: "search-all",
         label: "Search all issues",
-        icon: "manage_search",
+        icon: ms.manage_search,
         tile: "",
         href: `/issues?search=${encodeURIComponent(q)}`,
       },
-      { id: "create-q", label: `Create issue “${q}”`, icon: "add", tile: "", run: () => openCreateIssue({ title: q }) },
+      { id: "create-q", label: `Create issue “${q}”`, icon: ms.add, tile: "", run: () => openCreateIssue({ title: q }) },
     ],
     [q],
   );
@@ -328,7 +329,7 @@ export function PalettePanel({
         {/* Input row */}
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#EEF0F3] px-5 dark:border-border">
           <div className="flex flex-1 items-center gap-3">
-            <MaterialSymbol name="search" size={20} className="text-muted-foreground" />
+            <MaterialSymbol name={ms.search} size={20} className="text-muted-foreground" />
             <input
               ref={inputRef}
               value={query}
@@ -398,7 +399,7 @@ export function PalettePanel({
         {noResults ? (
           <div className="flex h-[500px] max-h-[60vh] flex-col items-center justify-center px-6 text-center" id={listboxId} role="listbox" aria-label="No results">
             <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink">
-              <MaterialSymbol name="search" size={24} />
+              <MaterialSymbol name={ms.search} size={24} />
             </div>
             <h3 className="mb-1.5 text-[15px] font-semibold text-foreground">No matches for “{q}”</h3>
             <p className="mb-5 max-w-[380px] text-[13px] leading-[1.4] text-muted-foreground">

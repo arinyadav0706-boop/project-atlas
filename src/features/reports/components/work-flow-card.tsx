@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { percentOf, sankeyLayout, type SankeyLink } from "@/shared/components/charts";
 import type { IssueStatusDto, IssueTypeDto } from "@/features/issues/types/issue.types";
 import {
@@ -516,7 +517,7 @@ export function WorkFlowCard({ initial, projectId }: { initial: WorkFlowData; pr
               // Below 900px the table is the only view, so there is nothing to switch.
               className="hidden h-7 min-[900px]:flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-xs font-medium text-foreground-soft hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <MaterialSymbol name={table ? "show_chart:opsz=24" : "table_rows:opsz=24"} size={16} />
+              <MaterialSymbol name={table ? ms.show_chart_opsz24 : ms.table_rows_opsz24} size={16} />
               {table ? "View as chart" : "View as table"}
             </button>
           )}
@@ -542,7 +543,7 @@ export function WorkFlowCard({ initial, projectId }: { initial: WorkFlowData; pr
       </p>
       <div className={cn("transition-opacity", loading && "opacity-60")}>
         {data.total === 0 ? (
-          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title="No issues yet">
+          <ReportEmpty icon={ms.show_chart_opsz24} tone="blue" title="No issues yet">
             Work flow appears once the {data.sprint ? "sprint" : "project"} has issues.
           </ReportEmpty>
         ) : (

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ProfileCard } from "@/features/profile/components/profile-card";
 import type { ProfileDto } from "@/features/profile/types/profile.types";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Switch } from "@/shared/components/ui/switch";
 import { apiRequest } from "@/shared/lib/api-client";
 import { toast } from "@/shared/lib/toast";
@@ -49,7 +50,7 @@ export function NotificationsCard({ profile }: { profile: ProfileDto }) {
   return (
     <ProfileCard
       title="Notifications"
-      icon={<MaterialSymbol name="notifications:fill=1" size={20} />}
+      icon={<MaterialSymbol name={ms.notifications_fill1} size={20} />}
       tone="orange"
       order={1}
     >

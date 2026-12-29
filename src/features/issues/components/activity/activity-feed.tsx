@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { apiRequest } from "@/shared/lib/api-client";
 import { ISSUE_REFRESHED } from "@/features/issues/components/detail/issue-refresh";
 import { cn } from "@/shared/lib/utils";
@@ -35,28 +36,28 @@ const EMPTY: Record<
   { icon: React.ReactNode; title: string; description: string }
 > = {
   all: {
-    icon: <MaterialSymbol name="history" size={20} />,
+    icon: <MaterialSymbol name={ms.history} size={20} />,
     title: "No activity yet",
     description:
       "Status changes, comments, files, time and edits on this issue will show here.",
   },
   status: {
-    icon: <MaterialSymbol name="swap_horiz" size={20} />,
+    icon: <MaterialSymbol name={ms.swap_horiz} size={20} />,
     title: "No status changes yet",
     description: "Each move between statuses will show here.",
   },
   comments: {
-    icon: <MaterialSymbol name="chat_bubble" size={20} />,
+    icon: <MaterialSymbol name={ms.chat_bubble} size={20} />,
     title: "No comment activity yet",
     description: "New, edited and deleted comments will show here.",
   },
   files: {
-    icon: <MaterialSymbol name="attach_file" size={20} />,
+    icon: <MaterialSymbol name={ms.attach_file} size={20} />,
     title: "No file activity yet",
     description: "Attachments added or deleted will show here.",
   },
   time: {
-    icon: <MaterialSymbol name="schedule" size={20} />,
+    icon: <MaterialSymbol name={ms.schedule} size={20} />,
     title: "No time activity yet",
     description: "Logged time and estimate changes will show here.",
   },
@@ -294,7 +295,7 @@ export function ActivityFeed({
         <EmptyState
           compact
           tone="danger"
-          icon={<MaterialSymbol name="error" size={20} />}
+          icon={<MaterialSymbol name={ms.error} size={20} />}
           title="Couldn't load activity"
           description={load.message}
           action={
@@ -363,7 +364,7 @@ export function ActivityFeed({
                         ? "Couldn't load — try again"
                         : "Show older activity"}
                   </span>
-                  <MaterialSymbol name="expand_more" size={14} />
+                  <MaterialSymbol name={ms.expand_more} size={14} />
                 </button>
               )}
             </div>

@@ -2,6 +2,7 @@ import { cn } from "@/shared/lib/utils";
 import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import { barShares } from "@/features/home/lib/home-display";
 import type { HomeCompletedByAssigneeDto } from "@/features/home/types/home.types";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Completed by assignee (BR-22, BR-23): built only for team managers and
 // org admins, so the page renders it only when the service returned it.
@@ -32,7 +33,7 @@ export function CompletedByAssigneePanel({
       }
     >
       {data.people.length === 0 ? (
-        <HomeEmpty icon="bar_chart:opsz=24" tone="violet" title="Nothing completed yet">
+        <HomeEmpty icon={ms.bar_chart_opsz24} tone="violet" title="Nothing completed yet">
           {sprintName ? "Work your team finishes in this sprint shows here." : "Once you have an active sprint, your team's completed work shows here."}
         </HomeEmpty>
       ) : (

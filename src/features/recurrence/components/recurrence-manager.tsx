@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import {
@@ -126,7 +127,7 @@ export function RecurrenceManager({
   return (
     <SettingsCard className={RISE}>
       <CardHeader
-        icon="event_repeat:fill=1"
+        icon={ms.event_repeat_fill1}
         tile={TILE}
         title="Recurring work"
         titleExtra={
@@ -254,7 +255,7 @@ export function RecurrenceManager({
                         title="Edit"
                         onClick={() => setEditing({ id: r.id, value: fromDto(r) })}
                       >
-                        <MaterialSymbol name="edit" size={17} />
+                        <MaterialSymbol name={ms.edit} size={17} />
                       </button>
                       <button
                         type="button"
@@ -263,7 +264,7 @@ export function RecurrenceManager({
                         title="Delete"
                         onClick={() => setDeleting(r)}
                       >
-                        <MaterialSymbol name="delete" size={17} />
+                        <MaterialSymbol name={ms.delete} size={17} />
                       </button>
                     </>
                   )}
@@ -277,7 +278,7 @@ export function RecurrenceManager({
               MUTED,
             )}
           >
-            <MaterialSymbol name="info" size={15} />
+            <MaterialSymbol name={ms.info} size={15} />
             {zones.length === 1
               ? `Times are in ${zones[0]}.`
               : "Times are in each schedule's own time zone."}{" "}
@@ -355,7 +356,7 @@ function EmptySchedules() {
   return (
     <div className="flex h-[220px] flex-col items-center justify-center border-t border-[#E8EAED] px-4 py-6 text-center dark:border-border">
       <div className={cn("mb-3.5 flex size-14 items-center justify-center rounded-[14px]", TILE)}>
-        <MaterialSymbol name="event_repeat" size={26} />
+        <MaterialSymbol name={ms.event_repeat} size={26} />
       </div>
       <h3 className={cn("mb-1.5 text-[15px] font-semibold", INK)}>Stop re-typing the same ticket</h3>
       <p className={cn("max-w-[460px] text-[13px] leading-[1.45]", MUTED)}>

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -65,7 +66,7 @@ export function EstimateEditor({
             className,
           )}
         >
-          {withIcon && <MaterialSymbol name="edit" size={14} />}
+          {withIcon && <MaterialSymbol name={ms.edit} size={14} />}
           <span>{label}</span>
         </button>
       </PopoverTrigger>

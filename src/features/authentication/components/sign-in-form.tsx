@@ -10,6 +10,7 @@ import {
 import { credentialsSchema } from "@/features/authentication/validation/credentials.schema";
 import { GoogleIcon, MicrosoftIcon } from "@/shared/components/brand/provider-icons";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Button } from "@/shared/components/ui/button";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { Input } from "@/shared/components/ui/input";
@@ -180,7 +181,7 @@ function PasswordForm({ refused }: { refused: boolean }) {
             className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full text-hint transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <MaterialSymbol
-              name={showPassword ? "visibility_off:opsz=24" : "visibility:opsz=24"}
+              name={showPassword ? ms.visibility_off_opsz24 : ms.visibility_opsz24}
               size={18}
             />
           </button>
@@ -203,7 +204,7 @@ function SubmitButton() {
       className="h-11 w-full bg-eagle bg-none text-body font-medium shadow-sm hover:bg-eagle-hover hover:brightness-100"
     >
       Sign in
-      {!pending && <MaterialSymbol name="arrow_forward" size={18} />}
+      {!pending && <MaterialSymbol name={ms.arrow_forward} size={18} />}
     </Button>
   );
 }

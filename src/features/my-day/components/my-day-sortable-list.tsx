@@ -20,6 +20,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   PLAN_HANDLE_CLASS,
   PLAN_LIST_CLASS,
@@ -114,7 +115,7 @@ function SortableRow(props: PlanRowProps) {
         data-focus-key={`handle:${item.id}`}
         className={PLAN_HANDLE_CLASS}
       >
-        <MaterialSymbol name="drag_indicator" size={18} />
+        <MaterialSymbol name={ms.drag_indicator} size={18} />
       </button>
       <PlanRowContent {...props} />
     </li>

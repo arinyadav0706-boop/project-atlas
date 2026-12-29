@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/shared/lib/utils";
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 
 // Stitch 14's and 15's date field: a pale pill with "Pick date" and a calendar
 // icon on the right. It stays a native date input underneath, so the keyboard,
@@ -24,7 +24,7 @@ export function DateField({
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
-  icon: "calendar_today" | "event";
+  icon: MaterialSymbolName;
   label: string;
   min?: string;
   invalid?: boolean;

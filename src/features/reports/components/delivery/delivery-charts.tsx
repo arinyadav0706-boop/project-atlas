@@ -18,6 +18,7 @@ import {
 import { deliveryIssuesHref, type DeliveryLinkScope } from "@/features/reports/lib/delivery";
 import type { DeliveryDto } from "@/features/reports/types/delivery.types";
 import { CardMenu, ReportEmpty, ReportPanel } from "@/features/reports/components/report-parts";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // The Delivery page's two trends (11_reports BR-10): throughput and cycle
 // time per week, from the same finished issues. A bar or a point opens the
@@ -70,7 +71,7 @@ export function ThroughputCard({ data, scope, className }: { data: DeliveryDto; 
       }
     >
       {total === 0 ? (
-        <ReportEmpty icon="bar_chart:opsz=24" tone="blue" title="Nothing finished yet">
+        <ReportEmpty icon={ms.bar_chart_opsz24} tone="blue" title="Nothing finished yet">
           No issue reached Done in these {data.range.weeks} weeks.
         </ReportEmpty>
       ) : (
@@ -128,7 +129,7 @@ export function CycleTrendCard({ data, scope, className }: { data: DeliveryDto; 
       }
     >
       {cycleTime.sampleSize === 0 ? (
-        <ReportEmpty icon="timelapse:fill=1,opsz=24" tone="orange" title="Not enough data">
+        <ReportEmpty icon={ms.timelapse_fill1_opsz24} tone="orange" title="Not enough data">
           {cycleTime.doneCount > 0
             ? `${cycleTime.doneCount} ${cycleTime.doneCount === 1 ? "issue" : "issues"} finished, but none has a recorded move into In Progress.`
             : `No issue reached Done in these ${data.range.weeks} weeks.`}

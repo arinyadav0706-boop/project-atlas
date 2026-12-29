@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { LazyCreateIssueDialog } from "./lazy-create-issue-dialog";
 import {
   OPEN_CREATE_ISSUE_EVENT,
@@ -46,7 +47,7 @@ export function TopBarCreate() {
           aria-keyshortcuts="c"
           className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-action-stitch px-4 text-xs font-medium text-white shadow-[0_1px_2px_rgba(37,105,201,0.2)] transition-all hover:bg-action-stitch-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
         >
-          <MaterialSymbol name="add" size={16} />
+          <MaterialSymbol name={ms.add} size={16} />
           Create
         </button>
       }

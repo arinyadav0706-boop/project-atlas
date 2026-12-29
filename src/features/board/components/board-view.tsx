@@ -21,6 +21,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Bleed, Workspace } from "@/shared/components/layout/app-frame";
 import { LazyCreateIssueDialog } from "@/features/issues/components/lazy-create-issue-dialog";
 import {
@@ -577,7 +578,7 @@ export function BoardView({
       {!canWrite && (
         // Stitch 07b.
         <div className="mx-4 mb-5 flex h-10 shrink-0 items-center gap-2.5 rounded-[10px] border border-border bg-surface px-4 md:mx-8">
-          <MaterialSymbol name="visibility:wght=450" size={18} className="text-muted-foreground" />
+          <MaterialSymbol name={ms.visibility_wght450} size={18} className="text-muted-foreground" />
           <span className="truncate text-[13px] text-foreground-soft">
             You have view access to {projectName}. Ask a project lead to make changes.
           </span>
@@ -672,7 +673,7 @@ export function BoardView({
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[480px] flex-col items-center justify-center p-6 text-center">
               <div className="pointer-events-auto flex flex-col items-center">
                 <div className="mb-4 flex size-24 items-center justify-center rounded-2xl bg-accent-tint text-accent">
-                  <MaterialSymbol name="view_kanban:wght=450" size={40} />
+                  <MaterialSymbol name={ms.view_kanban_wght450} size={40} />
                 </div>
                 <h3 className="mb-1.5 text-lg font-semibold text-foreground">No issues on this board</h3>
                 <p className="mb-6 text-sm text-muted-foreground">
@@ -699,7 +700,7 @@ export function BoardView({
                       onClick={() => setCreateIn(statuses[0]?.id ?? null)}
                       className="inline-flex h-9 items-center gap-1.5 rounded-full bg-eagle px-4 text-[13px] font-semibold text-white shadow-card transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
-                      <MaterialSymbol name="add:wght=450" size={16} />
+                      <MaterialSymbol name={ms.add_wght450} size={16} />
                       Create issue
                     </button>
                   )}

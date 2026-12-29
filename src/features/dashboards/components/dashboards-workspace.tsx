@@ -20,6 +20,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { PageShell } from "@/shared/components/ui/page-shell";
@@ -317,7 +318,7 @@ export function DashboardsWorkspace({
                   onClick={deleteDashboard}
                   className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[12px] font-medium text-danger-ink transition-colors hover:bg-danger-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  <MaterialSymbol name="delete" size={16} />
+                  <MaterialSymbol name={ms.delete} size={16} />
                   Delete dashboard
                 </button>
               </div>
@@ -458,7 +459,7 @@ function Header({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#F5EEED] text-[#845C58] dark:bg-[#2B2322] dark:text-[#CFA9A4]">
-          <MaterialSymbol name="grid_view:fill=1" size={20} />
+          <MaterialSymbol name={ms.grid_view_fill1} size={20} />
         </span>
         <h1 className="truncate text-[24px] font-semibold tracking-[-0.01em] text-foreground">
           {dashboard.name}
@@ -469,7 +470,7 @@ function Header({
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground">
-            <MaterialSymbol name="lock" size={14} />
+            <MaterialSymbol name={ms.lock} size={14} />
             Private
           </span>
         )}
@@ -503,7 +504,7 @@ function Header({
         </div>
       ) : (
         <span className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
-          <MaterialSymbol name="lock" size={16} />
+          <MaterialSymbol name={ms.lock} size={16} />
           View only
         </span>
       )}

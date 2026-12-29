@@ -10,6 +10,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
@@ -342,7 +343,7 @@ export function TimelineView({
               aria-label={`${conflicts} scheduling ${conflicts === 1 ? "conflict" : "conflicts"}. Show the next`}
               className="ml-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-[#FFD8D8] bg-[#FFF0F0] px-2.5 text-[12px] font-semibold text-danger-ink transition-colors hover:bg-[#FFE4E4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-danger-line dark:bg-danger-tint"
             >
-              <MaterialSymbol name="warning" size={15} />
+              <MaterialSymbol name={ms.warning} size={15} />
               {conflicts} scheduling {conflicts === 1 ? "conflict" : "conflicts"}
             </button>
           )
@@ -367,7 +368,7 @@ export function TimelineView({
             className="mx-3 my-1.5 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#FDF3E3] px-4 py-2 text-[12px] font-medium text-[#9A5B0B] dark:bg-warning-tint dark:text-warning-ink"
           >
             <span className="flex items-center gap-2">
-              <MaterialSymbol name="warning" size={16} />
+              <MaterialSymbol name={ms.warning} size={16} />
               Showing {rows.length} of {data.scheduledTotal.toLocaleString()} issues — the{" "}
               {rows.length} due soonest. Narrow the filters to see the rest.
             </span>
@@ -546,7 +547,7 @@ export function TimelineView({
           saying where arrows come from tells them apart. */}
       {moving ? (
         <p className="mb-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <MaterialSymbol name="info" size={16} />
+          <MaterialSymbol name={ms.info} size={16} />
           Release to save. Dates snap to whole days. Conflicts are warnings — nothing else moves.
         </p>
       ) : (
@@ -554,7 +555,7 @@ export function TimelineView({
         rows.length > 0 &&
         data.links.length === 0 && (
           <p className="mb-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <MaterialSymbol name="info" size={16} />
+            <MaterialSymbol name={ms.info} size={16} />
             Dependency arrows appear when issues have Blocks links.
           </p>
         )
@@ -615,7 +616,7 @@ function AxisHeader({
                 end of one ("R 2026"). */}
             {m.width >= 140 && (
               <span className="sticky left-[212px] flex items-center gap-1.5 sm:left-[312px]">
-                <MaterialSymbol name="calendar_month" size={14} className="text-muted-foreground" />
+                <MaterialSymbol name={ms.calendar_month} size={14} className="text-muted-foreground" />
                 {m.label}
               </span>
             )}
@@ -697,7 +698,7 @@ function RailRow({
     >
       {head ? (
         <>
-          <MaterialSymbol name="bolt" size={18} className="text-cat-violet" />
+          <MaterialSymbol name={ms.bolt} size={18} className="text-cat-violet" />
           {/* Stitch's #7950F2 is 4.48:1 on the epic row; nearest passing (UI-48). */}
           <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-[#784EF0] dark:text-cat-violet">
             {row.key}
@@ -735,7 +736,7 @@ function RailRow({
               Moving…
             </span>
           ) : (
-            done && <MaterialSymbol name="check" size={14} className="text-solid-green" />
+            done && <MaterialSymbol name={ms.check} size={14} className="text-solid-green" />
           )}
         </>
       )}
@@ -798,7 +799,7 @@ function EmptyChart({
         )}
       </div>
       <p className="mt-7 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <MaterialSymbol name="info" size={15} />
+        <MaterialSymbol name={ms.info} size={15} />
         Dependency arrows appear when issues have Blocks links.
       </p>
     </div>

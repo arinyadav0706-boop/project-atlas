@@ -1,4 +1,5 @@
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillSelect } from "@/shared/components/settings/settings-parts";
 import { cn } from "@/shared/lib/utils";
 
@@ -21,7 +22,7 @@ export function FieldError({ message, id }: { message?: string; id?: string }) {
       role="alert"
       className="mt-1.5 flex items-center gap-1.5 text-xs text-[#C2413F] dark:text-danger-text"
     >
-      <MaterialSymbol name="error" size={15} className="text-[#E8706E] dark:text-danger-text" />
+      <MaterialSymbol name={ms.error} size={15} className="text-[#E8706E] dark:text-danger-text" />
       <span>{message}</span>
     </p>
   );
@@ -71,7 +72,7 @@ export function SearchPill({
   return (
     <span className={cn("relative flex w-60 items-center", className)}>
       <MaterialSymbol
-        name="search"
+        name={ms.search}
         size={17}
         className="pointer-events-none absolute left-3 text-[#5F6672] dark:text-muted-foreground"
       />
@@ -141,7 +142,7 @@ export function FilterPill({
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        icon="arrow_drop_down"
+        icon={ms.arrow_drop_down}
         className="absolute inset-0"
         iconClassName={cn("right-3 text-[#5F6672] dark:text-muted-foreground", on && "invisible")}
         selectClassName={cn(
@@ -165,7 +166,7 @@ export function FilterPill({
           onClick={() => onChange("")}
           className="absolute right-2 flex size-5 items-center justify-center rounded-full text-[#1C6EC9] hover:bg-[#D6E7FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink dark:hover:bg-muted"
         >
-          <MaterialSymbol name="close" size={16} />
+          <MaterialSymbol name={ms.close} size={16} />
         </button>
       )}
     </span>

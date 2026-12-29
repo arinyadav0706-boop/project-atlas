@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { timesheetAdminApi } from "@/features/timesheets/api/timesheet-admin-api";
 import type { ClientOptionDto } from "@/features/timesheets/types/timesheet-admin.types";
@@ -96,7 +97,7 @@ export function ClientPicker({
           {value?.name ?? (allowNone ? "No client" : "Choose a client")}
         </span>
         <MaterialSymbol
-          name={open ? "expand_less" : "expand_more"}
+          name={open ? ms.expand_less : ms.expand_more}
           size={18}
           className="text-[#5F6672] dark:text-muted-foreground"
         />
@@ -120,7 +121,7 @@ export function ClientPicker({
           {allowNone && (
             <button type="button" role="option" aria-selected={value === null} className={item(value === null)} onClick={() => choose(null)}>
               No client
-              {value === null && <MaterialSymbol name="check" size={16} />}
+              {value === null && <MaterialSymbol name={ms.check} size={16} />}
             </button>
           )}
           {options === null ? (
@@ -142,7 +143,7 @@ export function ClientPicker({
                   onClick={() => choose({ id: c.id, name: c.name, defaultBillable: c.defaultBillable })}
                 >
                   <span className="truncate">{c.name}</span>
-                  {on && <MaterialSymbol name="check" size={16} />}
+                  {on && <MaterialSymbol name={ms.check} size={16} />}
                 </button>
               );
             })

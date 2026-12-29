@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useRef } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -185,7 +186,7 @@ export function DueCell({
           onClick={() => editing.onEdit(item, { field: "dueDate", day: null })}
           className="relative z-[1] mr-0.5 rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/due:opacity-100"
         >
-          <MaterialSymbol name="close:opsz=24" size={14} />
+          <MaterialSymbol name={ms.close_opsz24} size={14} />
         </button>
       )}
       <button

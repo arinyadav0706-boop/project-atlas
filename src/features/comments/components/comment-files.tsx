@@ -1,6 +1,7 @@
 import { File, Loader2, X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type {
   CommentAttachmentDto,
   CommentsVariant,
@@ -48,14 +49,14 @@ export function CommentFiles({
           >
             {drawer ? (
               <>
-                <MaterialSymbol name="description" size={16} className="text-eagle" />
+                <MaterialSymbol name={ms.description} size={16} className="text-eagle" />
                 <span className="truncate font-mono text-[12px] font-medium text-foreground">
                   {file.fileName}
                 </span>
                 <span className="shrink-0 text-micro text-muted-foreground">
                   ({formatFileSize(file.sizeBytes)})
                 </span>
-                <MaterialSymbol name="download" size={14} className="ml-0.5 text-muted-foreground" />
+                <MaterialSymbol name={ms.download} size={14} className="ml-0.5 text-muted-foreground" />
               </>
             ) : (
               <>

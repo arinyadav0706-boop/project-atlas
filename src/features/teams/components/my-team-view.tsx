@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillMenu } from "@/shared/components/ui/pill-menu";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
@@ -20,7 +21,7 @@ export function MyTeamHeader() {
   return (
     <div className="flex items-center gap-3.5">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
-        <MaterialSymbol name="account_tree" size={22} />
+        <MaterialSymbol name={ms.account_tree} size={22} />
       </span>
       <div>
         <h1 className="mb-0.5 text-[24px] font-semibold leading-tight tracking-[-0.01em] text-foreground">
@@ -39,7 +40,7 @@ export function MyTeamNotice({ title, body }: { title: string; body: string }) {
   return (
     <div className={cn(CARD, "mt-5 flex h-[360px] flex-col items-center justify-center p-6 text-center")}>
       <span className="mb-4 flex size-14 items-center justify-center rounded-[14px] bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
-        <MaterialSymbol name="account_tree" size={28} />
+        <MaterialSymbol name={ms.account_tree} size={28} />
       </span>
       <h2 className="mb-1.5 text-[16px] font-semibold text-foreground">{title}</h2>
       <p className="max-w-[380px] text-[14px] text-muted-foreground">{body}</p>
@@ -87,7 +88,7 @@ export function MyTeamView({ reports }: { reports: MyTeamReportDto[] }) {
       <div className="mt-5 flex flex-wrap items-center gap-3">
       <label className="relative flex w-full items-center sm:w-[360px]">
         <MaterialSymbol
-          name="search"
+          name={ms.search}
           size={18}
           className="pointer-events-none absolute left-3.5 text-muted-foreground"
         />
