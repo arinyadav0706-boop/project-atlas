@@ -1247,6 +1247,11 @@ model Issue {
   @@index([updatedAt(sort: Desc), id])
   // Substring title search, `ILIKE '%…%'`, which no B-tree can serve (ADR-0102).
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  // An epic's children: Timeline roll-up, the epic's child list (ADR-0103).
+  @@index([epicId])
+  // A project's epics in picker order (ADR-0103; a partial index can't be
+  // declared in Prisma 5).
+  @@index([projectId, type, createdAt(sort: Desc), id(sort: Desc)])
   @@map("issues")
 }
 
