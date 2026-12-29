@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 // The same filter language the Board uses (ADR-0008) — one translation, so the
 // two surfaces cannot disagree about what a filter means.
@@ -47,27 +48,83 @@ export const BacklogRepository = {
   // grouped count under the filter. Subtasks are already out, so an issue's
   // own epicId is its group.
   async epicCounts(projectId: string, filter: IssueFilter = {}) {
-    const rest = { ...filter };
-    delete rest.epicId;
-    delete rest.noEpic;
     const rows = await prisma.issue.groupBy({
       by: ["epicId"],
-      where: planningWhere(projectId, null, rest),
+      where: planningWhere(projectId, null, groupFilter(filter)),
       _count: { _all: true },
     });
     return new Map(rows.map((r) => [r.epicId, r._count._all]));
   },
 
-  // The project's epics for the group headers, oldest first (the board's
-  // lane order, ADR-0064).
-  epics(projectId: string) {
+  // One page of the epics that head a group, oldest first (the board's lane
+  // order, ADR-0064), keyset by (createdAt, id); `take + 1` tells the service
+  // whether more follow (PERF-31). An epic heads a group when it has backlog
+  // issues under the filter — the same issues `epicCounts` counts — or, when
+  // `openEmpty`, whenever it is not done: an open epic is a drop target even
+  // when empty.
+  epicGroupPage(
+    projectId: string,
+    filter: IssueFilter,
+    openEmpty: boolean,
+    page: { after?: string; take: number },
+  ) {
     return prisma.issue.findMany({
-      where: { projectId, type: "EPIC", deletedAt: null },
+      where: epicGroupWhere(projectId, filter, openEmpty),
       select: { id: true, key: true, title: true, status: true },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: page.take + 1,
+      ...(page.after ? { cursor: { id: page.after }, skip: 1 } : {}),
     });
   },
+
+  // How many group epics come after `after` (all of them without it), for
+  // "Show N more epics".
+  countEpicGroups(projectId: string, filter: IssueFilter, openEmpty: boolean, after?: string) {
+    return prisma.issue.count({
+      where: epicGroupWhere(projectId, filter, openEmpty),
+      ...(after
+        ? { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }], cursor: { id: after }, skip: 1 }
+        : {}),
+    });
+  },
+
+  // The epicIds backlog issues still carry that are no longer this project's
+  // live epics: each is a "Deleted epic" group. Grouped in the database, so
+  // the read is as long as the answer, not as the project's epics.
+  async deletedEpicIds(projectId: string, filter: IssueFilter): Promise<string[]> {
+    const rows = await prisma.issue.groupBy({
+      by: ["epicId"],
+      where: {
+        ...planningWhere(projectId, null, groupFilter(filter)),
+        epic: { is: { NOT: liveEpicWhere(projectId) } },
+      },
+      orderBy: { epicId: "asc" },
+    });
+    return rows.map((r) => r.epicId).filter((id): id is string => id !== null);
+  },
 };
+
+// Every group is read under the page's filter minus the group itself.
+function groupFilter(filter: IssueFilter): IssueFilter {
+  const rest = { ...filter };
+  delete rest.epicId;
+  delete rest.noEpic;
+  return rest;
+}
+
+function liveEpicWhere(projectId: string) {
+  return { projectId, type: "EPIC", deletedAt: null } satisfies Prisma.IssueWhereInput;
+}
+
+function epicGroupWhere(projectId: string, filter: IssueFilter, openEmpty: boolean): Prisma.IssueWhereInput {
+  return {
+    ...liveEpicWhere(projectId),
+    OR: [
+      { children: { some: planningWhere(projectId, null, groupFilter(filter)) } },
+      ...(openEmpty ? [{ status: { not: "DONE" as const } }] : []),
+    ],
+  };
+}
 
 // `sprintId: null` and "no subtasks" are the backlog's DEFINITION, not filters
 // the caller may override. A backlog showing sprinted issues would not be a

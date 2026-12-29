@@ -12,7 +12,9 @@ vi.mock("@/features/backlog/repositories/backlog.repository", () => ({
     listUnscheduled: vi.fn(),
     countUnscheduled: vi.fn(),
     epicCounts: vi.fn(),
-    epics: vi.fn(),
+    epicGroupPage: vi.fn(),
+    countEpicGroups: vi.fn(),
+    deletedEpicIds: vi.fn(),
   },
 }));
 vi.mock("@/features/projects/services/project.service", () => ({
@@ -139,6 +141,37 @@ describe("getBacklog", () => {
 describe("group by epic (BR-11, ADR-0065)", () => {
   const epic = (id: string, status = "TODO") => ({ id, key: `ENG-${id}`, title: `Epic ${id}`, status });
 
+  // The project's live epics, oldest first, and the backlog's per-epic
+  // counts; the mocks answer as the repository's where clauses and keyset
+  // would.
+  function projectEpics(all: ReturnType<typeof epic>[], counts: Map<string | null, number>) {
+    repo.epicCounts.mockResolvedValue(counts);
+    const heads = (openEmpty: boolean) =>
+      all.filter((e) => (counts.get(e.id) ?? 0) > 0 || (openEmpty && e.status !== "DONE"));
+    repo.epicGroupPage.mockImplementation((async (
+      _p: string,
+      _f: unknown,
+      openEmpty: boolean,
+      page: { after?: string; take: number },
+    ) => {
+      const list = heads(openEmpty);
+      const start = page.after ? list.findIndex((e) => e.id === page.after) + 1 : 0;
+      return list.slice(start, start + page.take + 1);
+    }) as never);
+    repo.countEpicGroups.mockImplementation((async (
+      _p: string,
+      _f: unknown,
+      openEmpty: boolean,
+      after?: string,
+    ) => {
+      const list = heads(openEmpty);
+      return after ? list.length - (list.findIndex((e) => e.id === after) + 1) : list.length;
+    }) as never);
+    repo.deletedEpicIds.mockResolvedValue(
+      [...counts.keys()].filter((id): id is string => id !== null && !all.some((e) => e.id === id)),
+    );
+  }
+
   beforeEach(() => {
     projects.getContext.mockResolvedValue(ctx);
     projects.getMemberRole.mockResolvedValue("MEMBER");
@@ -146,8 +179,8 @@ describe("group by epic (BR-11, ADR-0065)", () => {
   });
 
   it("counts every group on the server and opens the first 3 with issues", async () => {
-    repo.epics.mockResolvedValue([epic("e1"), epic("e2"), epic("e3"), epic("e4"), epic("e5")] as never);
-    repo.epicCounts.mockResolvedValue(
+    projectEpics(
+      [epic("e1"), epic("e2"), epic("e3"), epic("e4"), epic("e5")],
       new Map<string | null, number>([["e1", 412], ["e3", 268], ["e4", 97], ["e5", 3], [null, 1363]]),
     );
     const dto = await BacklogService.getBacklog(actor, "proj-1", {}, { take: 25 }, { group: "EPIC" });
@@ -165,11 +198,48 @@ describe("group by epic (BR-11, ADR-0065)", () => {
     expect(dto.total).toBe(412 + 268 + 97 + 3 + 1363);
     expect(dto.items).toEqual([]);
     expect(repo.listUnscheduled).toHaveBeenCalledWith("proj-1", { epicId: "e1", today: TODAY, timeZone: ZONE }, { take: 25 });
+    // Fewer epics than a page: every group at once, nothing more to show.
+    expect(dto.epicCursor).toBeNull();
+    expect(dto.moreEpics).toBe(0);
+  });
+
+  it("pages the epic groups 50 at a time, Deleted epic and No epic with the first (PERF-31)", async () => {
+    const all = Array.from({ length: 120 }, (_, i) => epic(`e${i + 1}`, i % 10 === 9 ? "DONE" : "TODO"));
+    // e120 is done but has issues, so it still heads a group; e10, e20… don't.
+    projectEpics(all, new Map<string | null, number>([["e1", 5], ["e120", 2], ["gone", 4], [null, 7]]));
+    const first = await BacklogService.getBacklog(actor, "proj-1", {}, {}, { group: "EPIC" });
+    const heads = all.filter((e) => e.status !== "DONE" || e.id === "e120");
+    expect(first.groups!.map((g) => g.title)).toEqual([
+      ...heads.slice(0, 50).map((e) => e.title),
+      "Deleted epic",
+      "No epic",
+    ]);
+    expect(first.epicCursor).toBe(heads[49]!.id);
+    expect(first.moreEpics).toBe(heads.length - 50);
+    expect(first.total).toBe(5 + 2 + 4 + 7);
+
+    const second = await BacklogService.getBacklog(
+      actor, "proj-1", {}, {}, { group: "EPIC", epicCursor: first.epicCursor! },
+    );
+    // Only epic groups, all closed until opened.
+    expect(second.groups!.map((g) => g.title)).toEqual(heads.slice(50, 100).map((e) => e.title));
+    expect(second.groups!.every((g) => g.items === null)).toBe(true);
+    expect(second.moreEpics).toBe(heads.length - 100);
+    expect(second.total).toBe(first.total);
+
+    const last = await BacklogService.getBacklog(
+      actor, "proj-1", {}, {}, { group: "EPIC", epicCursor: second.epicCursor! },
+    );
+    expect(last.groups!.map((g) => [g.title, g.count])).toEqual(
+      heads.slice(100).map((e) => [e.title, e.id === "e120" ? 2 : 0]),
+    );
+    expect(last.epicCursor).toBeNull();
+    expect(last.moreEpics).toBe(0);
+    expect(repo.deletedEpicIds).toHaveBeenCalledTimes(1);
   });
 
   it("hides a done epic with no backlog issues, and empty groups under a filter", async () => {
-    repo.epics.mockResolvedValue([epic("done", "DONE"), epic("open")] as never);
-    repo.epicCounts.mockResolvedValue(new Map<string | null, number>([[null, 2]]));
+    projectEpics([epic("done", "DONE"), epic("open")], new Map<string | null, number>([[null, 2]]));
     const plain = await BacklogService.getBacklog(actor, "proj-1", {}, {}, { group: "EPIC" });
     expect(plain.groups!.map((g) => g.title)).toEqual(["Epic open", "No epic"]);
 
@@ -183,8 +253,7 @@ describe("group by epic (BR-11, ADR-0065)", () => {
   });
 
   it("counts issues whose epic no longer exists as a Deleted epic group", async () => {
-    repo.epics.mockResolvedValue([] as never);
-    repo.epicCounts.mockResolvedValue(new Map<string | null, number>([["gone", 4]]));
+    projectEpics([], new Map<string | null, number>([["gone", 4]]));
     const dto = await BacklogService.getBacklog(actor, "proj-1", {}, {}, { group: "EPIC" });
     expect(dto.groups!.map((g) => [g.title, g.count])).toEqual([
       ["Deleted epic", 4],

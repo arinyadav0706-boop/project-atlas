@@ -45,7 +45,12 @@ import {
   backlogSearch,
   type BacklogQuery,
 } from "@/features/backlog/lib/backlog-url";
-import type { BacklogDto, BacklogGroupDto } from "@/features/backlog/types/backlog.types";
+import {
+  BACKLOG_EPIC_GROUPS_PAGE,
+  type BacklogDto,
+  type BacklogEpicGroupDto,
+  type BacklogGroupDto,
+} from "@/features/backlog/types/backlog.types";
 import {
   SPRINT_SECTION_PAGE,
   type SprintIssuePageDto,
@@ -66,7 +71,7 @@ import {
 } from "./planning/list-ids";
 import { DragRow, PlanningList, markDragEnd } from "./planning/planning-list";
 import { MoreButton, SprintCard } from "./planning/sprint-card";
-import { BacklogCard, CompletedSprints, EpicGroupHeader } from "./planning/backlog-card";
+import { BacklogCard, CompletedSprints, EpicGroupHeader, MoreEpicsRow } from "./planning/backlog-card";
 import {
   CompleteSprintDialog,
   CreateSprintDialog,
@@ -175,6 +180,16 @@ function fromProps(panel: SprintPanelDto, backlog: BacklogDto, pageSize: number)
   return { sections, unloaded };
 }
 
+/** The epic-group paging as the first page left it (PERF-31). */
+function firstEpicPage(backlog: BacklogDto) {
+  return {
+    groups: [] as BacklogEpicGroupDto[],
+    cursor: backlog.epicCursor,
+    more: backlog.moreEpics,
+    loading: false,
+  };
+}
+
 type DialogState =
   | { kind: "create" }
   | { kind: "start" | "complete" | "edit" | "delete"; sprint: SprintWithProgressDto }
@@ -213,13 +228,31 @@ export function SprintPlanningView({
 
   // New server data (a navigation, or a refresh after a write) replaces every
   // list. Adjusted during render so stale rows are never painted.
-  const [seen, setSeen] = useState({ panel, backlog });
+  const view = backlogSearch(query);
+  const [seen, setSeen] = useState({ panel, backlog, view });
   const [{ sections, unloaded }, setLists] = useState(() => fromProps(panel, backlog, pageSize));
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
+  // Epic groups past the first page (PERF-31), loaded by "Show N more epics".
+  const [moreEpics, setMoreEpics] = useState(() => firstEpicPage(backlog));
   if (seen.panel !== panel || seen.backlog !== backlog) {
-    setSeen({ panel, backlog });
+    setSeen({ panel, backlog, view });
     const next = fromProps(panel, backlog, pageSize);
+    // A refresh (same filter and group, after a write) keeps the epic groups
+    // loaded past the first page, with their lists as they stand: otherwise a
+    // drop into one would fold it back behind "Show more". A navigation starts
+    // again from the first page.
+    const inFirst = new Set((backlog.groups ?? []).map((g) => g.epicId));
+    const kept =
+      seen.view === view && backlog.groups
+        ? moreEpics.groups.filter((g) => !inFirst.has(g.epicId))
+        : [];
+    for (const g of kept) {
+      const key = backlogGroupId(g.epicId);
+      if (sections[key]) next.sections[key] = sections[key];
+      if (unloaded.has(key)) next.unloaded.add(key);
+    }
+    setMoreEpics(kept.length > 0 ? { ...moreEpics, groups: kept, loading: false } : firstEpicPage(backlog));
     setLists(next);
     setSelected(new Set());
     // A group that comes back unread starts closed again.
@@ -337,6 +370,45 @@ export function SprintPlanningView({
     },
     [sections, setSections, urlFor],
   );
+
+  const showMoreEpics = async () => {
+    const cursor = moreEpics.cursor;
+    if (!cursor || moreEpics.loading) return;
+    const mine = generation.current;
+    setMoreEpics((m) => ({ ...m, loading: true }));
+    try {
+      const res = await apiRequest<BacklogDto>(
+        `/api/projects/${projectId}/backlog${backlogApiQuery(query.filter, {
+          group: "EPIC",
+          epicCursor: cursor,
+        })}`,
+      );
+      if (generation.current !== mine) return;
+      // Closed, like any group that doesn't open with the page: each reads its
+      // issues when opened, and is a drop target once open.
+      const fresh = (res.groups ?? []).filter((g) => !(backlogGroupId(g.epicId) in sections));
+      setLists((l) => {
+        const nextSections = { ...l.sections };
+        const nextUnloaded = new Set(l.unloaded);
+        for (const g of fresh) {
+          const key = backlogGroupId(g.epicId);
+          nextSections[key] = pageState({ items: [], nextCursor: null, total: g.count }, pageSize);
+          nextUnloaded.add(key);
+        }
+        return { sections: nextSections, unloaded: nextUnloaded };
+      });
+      setMoreEpics((m) => ({
+        groups: [...m.groups, ...fresh],
+        cursor: res.epicCursor,
+        more: res.moreEpics,
+        loading: false,
+      }));
+    } catch (error) {
+      if (generation.current !== mine) return;
+      setMoreEpics((m) => ({ ...m, loading: false }));
+      toast.error(error instanceof Error ? error.message : "Could not load more epics.");
+    }
+  };
 
   const toggle = (key: string) => {
     const opening = !isOpen(key);
@@ -558,6 +630,26 @@ export function SprintPlanningView({
   };
 
   const groups = backlog.groups;
+  const epicGroup = (g: BacklogEpicGroupDto) => {
+    const key = backlogGroupId(g.epicId);
+    const open = isOpen(key);
+    return (
+      <div key={key} className="border-b border-border last:border-b-0">
+        <EpicGroupHeader
+          epicKey={g.epicKey}
+          title={g.title}
+          count={sections[key]?.total ?? g.count}
+          open={open}
+          onToggle={() => toggle(key)}
+        />
+        {open &&
+          list(
+            key,
+            g.epicId ? `Drag issues here to add them to ${g.title}` : "Issues with no epic land here",
+          )}
+      </div>
+    );
+  };
 
   return (
     <Bleed fill={false} className={cn("pb-10", navigating && "opacity-80 transition-opacity")}>
@@ -695,28 +787,20 @@ export function SprintPlanningView({
                   No backlog issues match this filter.
                 </p>
               ) : (
-                groups.map((g) => {
-                  const key = backlogGroupId(g.epicId);
-                  const open = isOpen(key);
-                  return (
-                    <div key={key} className="border-b border-border last:border-b-0">
-                      <EpicGroupHeader
-                        epicKey={g.epicKey}
-                        title={g.title}
-                        count={sections[key]?.total ?? g.count}
-                        open={open}
-                        onToggle={() => toggle(key)}
-                      />
-                      {open &&
-                        list(
-                          key,
-                          g.epicId
-                            ? `Drag issues here to add them to ${g.title}`
-                            : "Issues with no epic land here",
-                        )}
-                    </div>
-                  );
-                })
+                <>
+                  {/* Epic groups in their order, those loaded past the first
+                      page after them, then "Show N more epics", then Deleted
+                      epic and No epic — today's order once every page is in. */}
+                  {[...groups.filter((g) => g.epicKey !== null), ...moreEpics.groups].map(epicGroup)}
+                  {moreEpics.cursor && moreEpics.more > 0 && (
+                    <MoreEpicsRow
+                      count={Math.min(moreEpics.more, BACKLOG_EPIC_GROUPS_PAGE)}
+                      loading={moreEpics.loading}
+                      onShowMore={() => void showMoreEpics()}
+                    />
+                  )}
+                  {groups.filter((g) => g.epicKey === null).map(epicGroup)}
+                </>
               )
             ) : (
               list(

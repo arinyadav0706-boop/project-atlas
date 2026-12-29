@@ -77,3 +77,20 @@ Today the page cannot say any of that honestly:
   backlog is.
 - **Allow reorder while filtered** by dropping between visible neighbours.
   Rejected: it changes positions relative to rows the user cannot see.
+
+## Amendment — 2026-12-29: epic groups come a page at a time (PERF-31)
+
+The grouped read listed every epic in the project, because every open epic is
+a group and a drop target even when empty; a plain cap would have hidden
+groups people drag into. It now reads the epic groups 50 at a time, keyset by
+(`createdAt`, `id`) — the same order — with the group rule moved into the
+query (an epic with backlog issues under the filter, or any not-done epic
+when unfiltered). The response adds `epicCursor` and `moreEpics`; a request
+with `epicCursor` returns the next 50 epic groups only, all closed. Deleted
+epic and No epic come with the first page, which the page draws after the
+loaded epic groups and a "Show N more epics" row, so the final order is
+unchanged. Deleted-epic groups are found by a grouped read of backlog issues
+whose epic is no longer a live epic of the project. A group from a later page
+opens and accepts drops like any other; an epic not loaded yet stays reachable
+through the issue's epic field. Projects with 50 epics or fewer see no change.
+06_backlog BR-11.

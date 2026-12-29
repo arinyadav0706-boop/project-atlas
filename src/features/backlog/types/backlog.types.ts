@@ -20,9 +20,17 @@ export interface BacklogDto {
   appliedFilter: IssueFilter;
   // Present only when grouped by epic (BR-11); `items` is then empty.
   groups: BacklogEpicGroupDto[] | null;
+  // Grouped only (PERF-31): epic groups come a page at a time. The cursor for
+  // the next page (null = no more), and how many epic groups follow this page.
+  epicCursor: string | null;
+  moreEpics: number;
 }
 
 export const BACKLOG_GROUPS = ["NONE", "EPIC"] as const;
+
+// Epic groups per page (PERF-31): more than most projects have, so for them
+// the grouped backlog is every epic at once, as it always was.
+export const BACKLOG_EPIC_GROUPS_PAGE = 50;
 export type BacklogGroupDto = (typeof BACKLOG_GROUPS)[number];
 
 // One epic group of the backlog (BR-11, ADR-0065): a true count under the

@@ -79,6 +79,34 @@ export function EpicGroupHeader({
   );
 }
 
+/**
+ * "Show N more epics" (PERF-31): epic groups come 50 at a time, and the next
+ * ones join the list above this row, each a group like the rest.
+ */
+export function MoreEpicsRow({
+  count,
+  loading,
+  onShowMore,
+}: {
+  /** How many the next page brings, not how many are left in all. */
+  count: number;
+  loading: boolean;
+  onShowMore: () => void;
+}) {
+  return (
+    <div className="flex h-10 items-center border-b border-border bg-surface-sunken px-4 text-xs text-muted-foreground">
+      <button
+        type="button"
+        disabled={loading}
+        onClick={onShowMore}
+        className="rounded font-medium text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+      >
+        {loading ? "Loading…" : `Show ${NUMBERS.format(count)} more ${count === 1 ? "epic" : "epics"}`}
+      </button>
+    </div>
+  );
+}
+
 export function CompletedSprints({
   sprints,
   open,

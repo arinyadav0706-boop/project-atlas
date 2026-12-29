@@ -6,6 +6,7 @@ import {
 import { ProjectService } from "@/features/projects/services/project.service";
 import { NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
+import { BACKLOG_EPIC_GROUPS_PAGE } from "@/features/backlog/types/backlog.types";
 import type {
   BacklogDto,
   BacklogEpicGroupDto,
@@ -37,13 +38,14 @@ export const BacklogService = {
   //
   // `group: "EPIC"` returns the epic groups instead of a flat page (BR-11,
   // ADR-0065). A group's later pages are the flat read narrowed by `epicId` or
-  // `noEpic`, without `group`.
+  // `noEpic`, without `group`. `epicCursor` reads the next page of epic groups
+  // (PERF-31).
   async getBacklog(
     actor: Actor,
     projectId: string,
     applied: IssueFilter = {},
     page: { cursor?: string; take?: number } = {},
-    view: { group?: BacklogGroupDto } = {},
+    view: { group?: BacklogGroupDto; epicCursor?: string } = {},
   ): Promise<BacklogDto> {
     // Existence + tenant scope (F-1): a project outside the caller's org is
     // treated as absent — never reveal existence across organizations.
@@ -62,28 +64,45 @@ export const BacklogService = {
     const now = dayFromIso(filter.today);
 
     if (view.group === "EPIC") {
-      const [counts, epics] = await Promise.all([
-        BacklogRepository.epicCounts(projectId, filter),
-        BacklogRepository.epics(projectId),
-      ]);
-      const known = new Set(epics.map((e) => e.id));
       const narrowed = isIssueFilterActive(filter);
+      // An open epic is a drop target even when empty; a done one only shows
+      // while it still has backlog issues. Under a filter, dragging is off
+      // (BR-8), so an empty group would be a header with nothing to offer.
+      const openEmpty = !narrowed;
+      // The epic groups come a page at a time (PERF-31): a project with
+      // hundreds of epics would otherwise draw hundreds of headers. A later
+      // page is only epic groups; Deleted epic and No epic come with the first.
+      const later = view.epicCursor !== undefined;
+      // The count is of the epic groups after the cursor this request came
+      // with (all of them, on the first page), so it runs alongside the page
+      // rather than after it.
+      const [counts, pagePlusOne, deleted, fromCursor] = await Promise.all([
+        BacklogRepository.epicCounts(projectId, filter),
+        BacklogRepository.epicGroupPage(projectId, filter, openEmpty, {
+          after: view.epicCursor,
+          take: BACKLOG_EPIC_GROUPS_PAGE,
+        }),
+        later ? Promise.resolve(null) : BacklogRepository.deletedEpicIds(projectId, filter),
+        BacklogRepository.countEpicGroups(projectId, filter, openEmpty, view.epicCursor),
+      ]);
+      const hasMoreEpics = pagePlusOne.length > BACKLOG_EPIC_GROUPS_PAGE;
+      const epics = hasMoreEpics ? pagePlusOne.slice(0, BACKLOG_EPIC_GROUPS_PAGE) : pagePlusOne;
+      const epicCursor = hasMoreEpics ? (epics.at(-1)?.id ?? null) : null;
+      const moreEpics = epicCursor ? Math.max(fromCursor - epics.length, 0) : 0;
       const groups: Omit<BacklogEpicGroupDto, "items" | "nextCursor">[] = [
-        // An open epic is a drop target even when empty; a done one only shows
-        // while it still has backlog issues. Under a filter, dragging is off
-        // (BR-8), so an empty group would be a header with nothing to offer.
-        ...epics
-          .filter((e) => (counts.get(e.id) ?? 0) > 0 || (e.status !== "DONE" && !narrowed))
-          .map((e) => ({ epicId: e.id, epicKey: e.key, title: e.title, count: counts.get(e.id) ?? 0 })),
-        // An epicId that is no longer an epic (deleted since) still has issues
-        // that must be counted somewhere.
-        ...[...counts.entries()]
-          .filter(([id]) => id !== null && !known.has(id))
-          .map(([id, count]) => ({ epicId: id, epicKey: null, title: "Deleted epic", count })),
-        { epicId: null, epicKey: null, title: "No epic", count: counts.get(null) ?? 0 },
+        ...epics.map((e) => ({ epicId: e.id, epicKey: e.key, title: e.title, count: counts.get(e.id) ?? 0 })),
+        ...(deleted
+          ? [
+              // An epicId that is no longer an epic (deleted since) still has
+              // issues that must be counted somewhere.
+              ...deleted.map((id) => ({ epicId: id, epicKey: null, title: "Deleted epic", count: counts.get(id) ?? 0 })),
+              { epicId: null, epicKey: null, title: "No epic", count: counts.get(null) ?? 0 },
+            ]
+          : []),
       ].filter((g) => g.epicId !== null || g.count > 0 || !narrowed);
+      // A later page's groups start closed and read their issues when opened.
       const opened = new Set(
-        groups.filter((g) => g.count > 0).slice(0, BACKLOG_GROUPS_OPEN).map((g) => g.epicId),
+        later ? [] : groups.filter((g) => g.count > 0).slice(0, BACKLOG_GROUPS_OPEN).map((g) => g.epicId),
       );
       const filled = await Promise.all(
         groups.map(async (g) => {
@@ -105,9 +124,13 @@ export const BacklogService = {
         items: [],
         nextCursor: null,
         canWrite: canWrite(role),
-        total: filled.reduce((sum, g) => sum + g.count, 0),
+        // Every group's count, loaded or not: each backlog issue is in
+        // exactly one group, so this is the backlog under the filter.
+        total: [...counts.values()].reduce((sum, n) => sum + n, 0),
         appliedFilter: applied,
         groups: filled,
+        epicCursor,
+        moreEpics,
       };
     }
 
@@ -135,6 +158,8 @@ export const BacklogService = {
       // its own optimistic idea of the filter.
       appliedFilter: applied,
       groups: null,
+      epicCursor: null,
+      moreEpics: 0,
     };
   },
 };

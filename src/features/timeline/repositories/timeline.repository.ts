@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
+import { addDays, startOfDay } from "@/shared/lib/day";
 import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
@@ -26,6 +28,28 @@ const rowSelect = {
     },
   },
 } as const;
+
+// A child an epic's roll-up spans (BR-6): live, with a due date. Any type and
+// any project, as the epic's own page counts its children.
+const liveDatedChild = { deletedAt: null, dueDate: { not: null } } satisfies Prisma.IssueWhereInput;
+
+/**
+ * Epics carrying no due date of their own — the ONLY ones the roll-up is for
+ * (BR-6). `datedIssues` requires a due date by definition, so an epic that has
+ * none is absent from it; deriving the roll-up set from that result would mean
+ * it never fired for exactly the epics it exists to serve.
+ */
+function undatedEpicWhere(
+  projectId: string,
+  filter: IssueFilter,
+  predicates: ResolvedPredicate[],
+): Prisma.IssueWhereInput {
+  return {
+    ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
+    type: "EPIC",
+    dueDate: null,
+  };
+}
 
 export const TimelineRepository = {
   /**
@@ -110,38 +134,86 @@ export const TimelineRepository = {
   },
 
   /**
-   * Epics carrying no due date of their own — the ONLY ones the roll-up is for
-   * (BR-6).
+   * The undated epics' roll-ups (BR-6), soonest rolled-up due date first, cut
+   * in the database (PERF-31): per epic, the min start and min/max due of its
+   * live dated children. The service turns each into a span.
    *
-   * A separate query because `datedIssues` requires a due date by definition,
-   * so an epic that has none is absent from it. Deriving the roll-up set from
-   * that result would mean it never fired for exactly the epics it exists to
-   * serve — which is the shape of the bug this method was written to fix.
+   * Only epics carrying no due date of their own: one that has dates keeps
+   * them (BR-6), and `datedIssues` already draws it. An epic with no live
+   * dated child has nothing to span, so it never appears here.
+   *
+   * The first `take` by rolled-up due date, PLUS every epic whose roll-up is
+   * due on the same day as the last of them. The service breaks a same-day
+   * tie by key, and that order is JavaScript's `localeCompare`, which no
+   * database collation promises to match; bringing every epic tied on the
+   * boundary day keeps the service's cut exactly what it was when it saw
+   * every epic.
    */
-  undatedEpics(projectId: string, filter: IssueFilter, predicates: ResolvedPredicate[]) {
-    return prisma.issue.findMany({
+  async epicRollUps(
+    projectId: string,
+    filter: IssueFilter,
+    predicates: ResolvedPredicate[],
+    take: number,
+  ) {
+    const where: Prisma.IssueWhereInput = {
+      ...liveDatedChild,
+      epic: { is: undatedEpicWhere(projectId, filter, predicates) },
+    };
+    const query = {
+      by: ["epicId"],
+      where,
+      _min: { startDate: true, dueDate: true },
+      _max: { dueDate: true },
+      orderBy: [{ _max: { dueDate: "asc" } }, { epicId: "asc" }],
+    } satisfies Prisma.IssueGroupByArgs;
+    const first = await prisma.issue.groupBy({ ...query, take });
+    const last = first.at(-1)?._max.dueDate;
+    if (first.length < take || !last) return first;
+    const day = startOfDay(last);
+    const ties = await prisma.issue.groupBy({
+      ...query,
+      having: { dueDate: { _max: { gte: day, lt: addDays(day, 1) } } },
+    });
+    const seen = new Set(first.map((g) => g.epicId));
+    return [...first, ...ties.filter((g) => !seen.has(g.epicId))];
+  },
+
+  /**
+   * How many undated epics roll up at all, for "200 of N" (BR-17). Bounded
+   * like `countByScheduled`; the service clamps the sum to the same cap.
+   */
+  countRolledUpEpics(
+    projectId: string,
+    filter: IssueFilter,
+    predicates: ResolvedPredicate[],
+    cap: number,
+  ) {
+    return prisma.issue.count({
       where: {
-        ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
-        type: "EPIC",
-        dueDate: null,
+        ...undatedEpicWhere(projectId, filter, predicates),
+        children: { some: liveDatedChild },
       },
-      select: rowSelect,
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: cap + 1,
     });
   },
 
   /**
-   * Children of the epics on screen, for the roll-up (BR-6).
-   *
-   * Only their dates — the roll-up needs a min and a max, not whole rows, and
-   * an epic with 200 children should not cost 200 card selects.
+   * Of these epics, the ones with a live dated child: drawn from their
+   * children, so the tray does not offer them too. Bounded by the tray.
    */
-  childDatesForEpics(epicIds: string[]) {
-    if (epicIds.length === 0) return Promise.resolve([]);
-    return prisma.issue.findMany({
-      where: { epicId: { in: epicIds }, deletedAt: null, dueDate: { not: null } },
-      select: { epicId: true, startDate: true, dueDate: true },
+  async epicsWithDatedChildren(epicIds: string[]): Promise<Set<string>> {
+    if (epicIds.length === 0) return new Set();
+    const rows = await prisma.issue.findMany({
+      where: { id: { in: epicIds }, type: "EPIC", children: { some: liveDatedChild } },
+      select: { id: true },
     });
+    return new Set(rows.map((r) => r.id));
+  },
+
+  /** Whole rows for the rolled-up epics that made the cut. */
+  rowsByIds(ids: string[]) {
+    if (ids.length === 0) return Promise.resolve([]);
+    return prisma.issue.findMany({ where: { id: { in: ids } }, select: rowSelect });
   },
 
   /** Sprint bands (BR-9). Only sprints that have real dates to draw. */

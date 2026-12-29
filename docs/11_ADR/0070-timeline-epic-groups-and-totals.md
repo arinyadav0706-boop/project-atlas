@@ -87,3 +87,21 @@ already filled in, so only the due date is needed.
   cap's choice of bars to the grouping.
 - **Page the tray.** Fifty is enough to act on; the total says when there are
   more, and the filter narrows them.
+
+## Amendment — 2026-12-29: the undated-epic roll-up runs in the database (PERF-31)
+
+The chart read every undated epic under the filter, every dated child of
+those epics, rolled each epic up in JavaScript and only then cut to the 200
+due soonest, because an undated epic's due date is not known until it is
+rolled up. The roll-up is now one grouped read: per undated epic, the min
+start and min/max due of its live dated children (any type), ordered by the
+rolled-up due date and limited to 201 in the database, plus every epic whose
+roll-up is due on the same day as the 201st, so the service's same-day
+tie-break by key picks exactly the bars it picked before. Only those epics
+are read whole. "200 of N" counts rolled-up epics with a capped count, and
+the tray asks which of its own (at most 50) epics have a dated child, so a
+rolled-up epic that misses the 200 is still not offered as unscheduled. The
+bars, the tray and both totals are unchanged; an integration test keeps the
+old implementation as its oracle on a project with more than 200 epics. The
+children read still scans for `epicId`, which has no index (PERF-35).
+28_timeline §3.

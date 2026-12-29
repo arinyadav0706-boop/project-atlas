@@ -12,7 +12,7 @@ import {
   TIMELINE_COUNT_CAP,
 } from "@/features/timeline/validation/timeline.schemas";
 import type { ScheduleIssueInput } from "@/features/timeline/validation/timeline.schemas";
-import { isConflict, spanOf, toDayString, unionSpan } from "@/features/timeline/lib/scale";
+import { isConflict, spanOf, startOfDay, toDayString } from "@/features/timeline/lib/scale";
 import type { Span } from "@/features/timeline/lib/scale";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { withOrgToday } from "@/shared/lib/org-day.server";
@@ -66,28 +66,49 @@ export const TimelineService = {
       datedPlusOne,
       unscheduled,
       sprints,
-      undatedEpics,
+      rollUps,
+      rolledCount,
       scheduledCount,
       unscheduledCount,
     ] = await Promise.all([
       TimelineRepository.datedIssues(projectId, filter, predicates, MAX_TIMELINE_ROWS),
       TimelineRepository.unscheduledIssues(projectId, filter, predicates, MAX_UNSCHEDULED_ROWS),
       TimelineRepository.sprintsWithDates(projectId),
+      // One more than the chart draws, as `datedIssues` reads: the cut below
+      // needs the 200 soonest roll-ups, and "more than 200 in all" needs one
+      // past them.
       wantsEpics
-        ? TimelineRepository.undatedEpics(projectId, filter, predicates)
-        : Promise.resolve([] as Row[]),
+        ? TimelineRepository.epicRollUps(projectId, filter, predicates, MAX_TIMELINE_ROWS + 1)
+        : Promise.resolve([]),
+      wantsEpics
+        ? TimelineRepository.countRolledUpEpics(projectId, filter, predicates, TIMELINE_COUNT_CAP)
+        : Promise.resolve(0),
       TimelineRepository.countByScheduled(projectId, filter, predicates, true, TIMELINE_COUNT_CAP),
       TimelineRepository.countByScheduled(projectId, filter, predicates, false, TIMELINE_COUNT_CAP),
     ]);
 
     // BR-6 — an Epic with no dates of its own spans its children. Epics that DO
     // carry dates are left alone: somebody made a decision there, and a
-    // computed span must not overwrite it.
-    const rollupById = await this.rollUpEpics(undatedEpics.map((e) => e.id));
-    const rolledRows = undatedEpics
-      .map((e) => ({ row: e, span: rollupById.get(e.id) }))
-      .filter((x): x is { row: Row; span: Span } => Boolean(x.span))
-      .map(({ row, span }) => toRow(row, span));
+    // computed span must not overwrite it. The roll-up and the soonest-due cut
+    // run in the database (PERF-31); only the epics that can still make the
+    // chart come back, and only they are read whole.
+    const spanById = new Map<string, Span>();
+    for (const g of rollUps) {
+      const span = rollUpSpan(g._min, g._max);
+      if (g.epicId && span) spanById.set(g.epicId, span);
+    }
+    const [epicRows, trayRolled] = await Promise.all([
+      TimelineRepository.rowsByIds([...spanById.keys()]),
+      // A rolled-up epic is drawn (from its children), so it is not also
+      // offered in the tray as if it were missing from the chart — whether or
+      // not it made the 200.
+      wantsEpics
+        ? TimelineRepository.epicsWithDatedChildren(
+            unscheduled.filter((r) => r.type === "EPIC").map((r) => r.id),
+          )
+        : Promise.resolve(new Set<string>()),
+    ]);
+    const rolledRows = epicRows.map((row) => toRow(row, spanById.get(row.id)));
 
     const datedRows = datedPlusOne.map((r) => toRow(r));
 
@@ -111,26 +132,22 @@ export const TimelineService = {
     });
 
     // Arrows only between bars that are actually drawn (BR-7).
-    const spanById = new Map<string, Span | null>(
+    const drawn = new Map<string, Span | null>(
       rows.map((r) => [r.id, spanOf({ startDate: r.startDate, dueDate: r.dueDate })]),
     );
-    const rawLinks = await TimelineRepository.linksAmong([...spanById.keys()]);
+    const rawLinks = await TimelineRepository.linksAmong([...drawn.keys()]);
     const links: TimelineLinkDto[] = rawLinks.map((l) => ({
       id: l.id,
       blockerId: l.sourceId,
       dependentId: l.targetId,
       // BR-8, decided here rather than in the browser: one clock, one answer,
       // and the header's count cannot disagree with the arrows' colour.
-      conflict: isConflict(spanById.get(l.sourceId) ?? null, spanById.get(l.targetId) ?? null),
+      conflict: isConflict(drawn.get(l.sourceId) ?? null, drawn.get(l.targetId) ?? null),
     }));
-
-    // A rolled-up epic is drawn (from its children), so it is not also
-    // offered in the tray as if it were missing from the chart.
-    const rolledIds = new Set(rolledRows.map((r) => r.id));
 
     return {
       rows,
-      unscheduled: unscheduled.filter((r) => !rolledIds.has(r.id)).map((r) => toRow(r)),
+      unscheduled: unscheduled.filter((r) => !trayRolled.has(r.id)).map((r) => toRow(r)),
       sprints: sprints.map((s) => ({
         id: s.id,
         name: s.name,
@@ -144,41 +161,13 @@ export const TimelineService = {
       // Rolled-up epics are drawn but carry no due date of their own, so the
       // dated count misses them; adding them keeps "200 of N" counting the
       // same things the chart draws.
-      scheduledTotal: Math.min(scheduledCount + rolledRows.length, TIMELINE_COUNT_CAP),
+      scheduledTotal: Math.min(scheduledCount + rolledCount, TIMELINE_COUNT_CAP),
       unscheduledTotal: Math.min(
-        Math.max(unscheduledCount - rolledRows.length, 0),
+        Math.max(unscheduledCount - rolledCount, 0),
         TIMELINE_COUNT_CAP,
       ),
       canEdit: canWriteContent(role),
     };
-  },
-
-  /**
-   * `epicId → span`, from each epic's children (BR-6).
-   *
-   * One query for all of them rather than one per epic: a project with thirty
-   * epics on screen would otherwise be thirty round-trips for what is a
-   * grouped min/max.
-   */
-  async rollUpEpics(epicIds: string[]): Promise<Map<string, Span>> {
-    const result = new Map<string, Span>();
-    if (epicIds.length === 0) return result;
-
-    const children = await TimelineRepository.childDatesForEpics(epicIds);
-    const byEpic = new Map<string, Span[]>();
-    for (const child of children) {
-      if (!child.epicId) continue;
-      const span = spanOf({ startDate: child.startDate, dueDate: child.dueDate });
-      if (!span) continue;
-      const list = byEpic.get(child.epicId);
-      if (list) list.push(span);
-      else byEpic.set(child.epicId, [span]);
-    }
-    for (const [epicId, spans] of byEpic) {
-      const union = unionSpan(spans);
-      if (union) result.set(epicId, union);
-    }
-    return result;
   },
 
   /**
@@ -269,6 +258,26 @@ export const TimelineService = {
     return { context, role };
   },
 };
+
+/**
+ * An epic's span from its children's aggregates (BR-6): the same answer as the
+ * union of each child's `spanOf`, without reading the children.
+ *
+ * A child's span starts at its start, or at its due date when it has no start
+ * or its start is after its due date (the one fact `spanOf` can defend). The
+ * earliest of those is the earliest of every start and every due date: a
+ * start after its own due date is never the earliest, since that due date is
+ * earlier. Days are taken after the min/max, which picks the same day.
+ */
+export function rollUpSpan(
+  min: { startDate: Date | null; dueDate: Date | null },
+  max: { dueDate: Date | null },
+): Span | null {
+  if (!min.dueDate || !max.dueDate) return null;
+  const earliest =
+    min.startDate && min.startDate.getTime() < min.dueDate.getTime() ? min.startDate : min.dueDate;
+  return { start: startOfDay(earliest), end: startOfDay(max.dueDate) };
+}
 
 /** `YYYY-MM-DD` → midnight UTC. Null passes through as "clear it". */
 function parseDay(value: string | null | undefined): Date | null {

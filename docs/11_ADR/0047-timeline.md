@@ -192,3 +192,10 @@ view says which it is.
 **Not decided here.** Auto-rescheduling dependents, critical path, a
 cross-project portfolio timeline, baselines, milestones as a distinct entity,
 and export to image.
+
+## Amendment — 2026-12-29: roll-up in the database (PERF-31)
+
+BR-6's roll-up of undated epics, and the 200-row cut by due date that it
+feeds, now run in the database (grouped min/max over live dated children,
+ordered and limited there) instead of over every undated epic in JavaScript.
+Same bars, tray and totals. Details in ADR-0070's amendment of the same date.
