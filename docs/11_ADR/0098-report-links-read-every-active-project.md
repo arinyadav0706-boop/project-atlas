@@ -163,3 +163,20 @@ every active project. `DashboardService.data` now reads the same set as
 says "all N active projects". The card editor still offers no scope control:
 the term arrives with a saved view or the API. Delivery cards already counted
 and linked this way (ADR-0097).
+
+## Amendment 2026-12-29 — every active project is a join, not an id list (FILT-22)
+
+§5 left `scope=all` and the org-admin list passing every active project id
+to `issueFilterWhere` as an `IN` list. `IssueQueryScope` now has a second
+form, `{ activeProjectsOf: organizationId }`, which the where builder spells
+as a relation filter on `projects(organizationId, status = ACTIVE, deletedAt
+IS NULL)` — the set `DeliveryRepository` joins on. `SavedViewService`'s
+scoper returns it for both paths, with the project count from one `count`
+(`projectsInScope`); `projectIds` still narrows, resolved as "these ids that
+are active in the org". A manager's reach can't add to this set (every
+project it names is active in the org), so only the audit subject is read
+for it. Results are unchanged (integration-tested: archived projects and
+other organizations stay out); dashboards and the chip names read the same
+form. Measured on 500k issues and 200 projects, the flat list was 54–67 ms
+before and after: the id list cost nothing measurable at that size; the join
+keeps the query from growing with the organization.

@@ -130,3 +130,15 @@ export type TransitionIssueInput = z.infer<typeof transitionIssueSchema>;
 // predates scoping) may omit it — the service treats a missing scope as "board"
 // (ADR-0013). The route always parses first, producing a value with scope set.
 export type ReorderIssueInput = z.input<typeof reorderIssueSchema>;
+
+/**
+ * "Show more groups" (FILT-14, 04_issues BR-19): how many assignee or
+ * priority groups are already on screen, so the next read starts after them.
+ */
+export const groupOffsetSchema = z.coerce.number().int().min(0).max(100_000).default(0);
+
+/** The project Issues page's next batch of assignee or priority groups. */
+export const issueKeyedGroupsQuerySchema = z.object({
+  by: z.enum(["assignee", "priority"]),
+  groupOffset: groupOffsetSchema,
+});

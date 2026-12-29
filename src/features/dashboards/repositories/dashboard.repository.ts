@@ -4,6 +4,7 @@ import { prisma } from "@/shared/lib/db";
 import {
   issueFilterWhere,
   issueOrderBy,
+  type IssueQueryScope,
 } from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
@@ -167,12 +168,29 @@ export const DashboardRepository = {
   // ── Widget data ──────────────────────────────────────────────────────────
 
   countIssues(
-    projectIds: string[],
+    scope: IssueQueryScope,
     filter: IssueFilter,
     predicates: ResolvedPredicate[],
   ) {
     return prisma.issue.count({
-      where: issueFilterWhere({ projectIds }, filter, predicates),
+      where: issueFilterWhere(scope, filter, predicates),
+    });
+  },
+
+  /**
+   * Each named assignee bar's count over its own list's scope (DSH-26): one
+   * grouped read whose OR has one branch per bar — exactly the where that
+   * bar's own count would run. Every branch names a different assignee (or
+   * Unassigned), so grouping by assignee hands each bar back its own count.
+   */
+  countByAssigneeAcross(
+    branches: { scope: IssueQueryScope; filter: IssueFilter }[],
+    predicates: ResolvedPredicate[],
+  ) {
+    return prisma.issue.groupBy({
+      by: ["assigneeId"],
+      where: { OR: branches.map((b) => issueFilterWhere(b.scope, b.filter, predicates)) },
+      _count: { _all: true },
     });
   },
 
@@ -184,7 +202,7 @@ export const DashboardRepository = {
    * pulling 3,600 rows to count four statuses would be absurd.
    */
   groupIssues(
-    projectIds: string[],
+    scope: IssueQueryScope,
     filter: IssueFilter,
     predicates: ResolvedPredicate[],
     by: BreakdownByDto,
@@ -196,20 +214,20 @@ export const DashboardRepository = {
     // sort is free at that size and the query stays typed.
     return prisma.issue.groupBy({
       by: [column],
-      where: issueFilterWhere({ projectIds }, filter, predicates),
+      where: issueFilterWhere(scope, filter, predicates),
       _count: { _all: true },
     });
   },
 
   listIssues(
-    projectIds: string[],
+    scope: IssueQueryScope,
     filter: IssueFilter,
     predicates: ResolvedPredicate[],
     take: number,
     sort: IssueSortDto,
   ) {
     return prisma.issue.findMany({
-      where: issueFilterWhere({ projectIds }, filter, predicates),
+      where: issueFilterWhere(scope, filter, predicates),
       select: {
         id: true,
         key: true,

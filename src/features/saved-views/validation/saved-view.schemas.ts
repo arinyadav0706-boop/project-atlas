@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { issueFilterSchema } from "@/features/issues/validation/issue-filter.schemas";
+import { groupOffsetSchema } from "@/features/issues/validation/issue.schemas";
 import { MAX_VIEW_NAME_LENGTH, SAVED_VIEW_GROUPS } from "@/features/saved-views/types/saved-view.types";
 
 // One schema per action, shared client/server (Coding Standards §3).
@@ -65,11 +66,13 @@ export function parseStoredFilter(value: unknown): {
 
 /**
  * The workspace's grouped read (ADR-0099): `by` is required; `key` names one
- * group to page through (a user id, a priority, or "none" for Unassigned).
+ * group to page through (a user id, a priority, or "none" for Unassigned);
+ * `groupOffset` skips the groups already shown (FILT-14).
  */
 export const issueGroupsQuerySchema = z.object({
   by: savedViewGroup,
   key: z.string().trim().min(1).max(64).optional(),
+  groupOffset: groupOffsetSchema,
 });
 
 /** `?group=` on the workspace's address: anything but the two words is flat. */

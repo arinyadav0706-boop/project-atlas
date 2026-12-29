@@ -34,7 +34,9 @@ the full answer. Since 2026-12-27 a short form is on **Home** as the **Team
 load** panel (02_home BR-28, ADR-0100): the default team (BR-12) in three
 bands — Overloaded, Balanced, Has room (BR-21's order) — with the first five
 names each, linking to `/workload/people?teamId=…&person=…`. It is built from
-`getWorkload` with no arithmetic of its own, for BR-8's **team path only** (not
+`getWorkload` with no arithmetic of its own — asking it for the rows and
+totals only (`parts: "rows"`, HOME-32: the grid, Project balance and the
+unassigned count are skipped on the same code path) — for BR-8's **team path only** (not
 a project lead's view, BR-17), and like the team list it is not audited
 (ADR-0096 §4). A change to the bands, their order or BR-8 changes it too.
 

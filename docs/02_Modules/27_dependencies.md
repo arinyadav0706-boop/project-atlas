@@ -27,7 +27,7 @@ configurable link-type catalogue.
 | BR-3 | Symmetric links are normalised so the smaller id is always `source`. Without it "A relates to B" and "B relates to A" are two rows the unique index cannot see are one fact. |
 | BR-4 | No self-links. No duplicate `(source, target, type)` — enforced by a unique index, and by normalising direction for symmetric types first. |
 | BR-5 | Both issues must be in the caller's **organisation**, and the caller must be able to see both to *create* a link. Projects may differ (ADR-0046 §3). |
-| BR-6 | On read, a link to an issue in a project the viewer cannot see renders as a **restricted placeholder** — the link is shown, the issue's title is not. Hiding it would make the list silently incomplete. |
+| BR-6 | On read, a link to an issue in a project the viewer cannot see renders as a **restricted placeholder** — the link is shown, the issue's title is not. Hiding it would make the list silently incomplete. "Can see" is the unfiltered Issues list's scope (22_saved_views BR-2), read from `SavedViewService.projectScope` (RBAC-11, 2026-12-29): the panel isn't filtered to a person, so a manager's reach (BR-2a) never widens it. |
 | BR-7 | A `BLOCKS` link that would close a cycle is refused (409) with the path named. Bounded walk; a graph exceeding `MAX_CYCLE_NODES` refuses rather than hanging. |
 | BR-8 | A blocked issue **can** be marked Done. The UI warns and names the open blockers; the API allows it. Deliberately unlike the subtask rule (ADR-0046 §5) — a subtask is part of its parent, a blocker is a separate issue and the assertion goes stale. |
 | BR-9 | When an issue moves to `DONE`, the assignees of every issue it was blocking are notified that they are unblocked. Best-effort, like all notifications (ADR-0019). |

@@ -27,6 +27,7 @@ vi.mock("@/features/dashboards/repositories/dashboard.repository", () => ({
     setWidgets: vi.fn(),
     countIssues: vi.fn(),
     groupIssues: vi.fn(),
+    countByAssigneeAcross: vi.fn(),
     listIssues: vi.fn(),
     usersByIds: vi.fn(),
   },
@@ -36,6 +37,8 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", () => ({
     listViews: vi.fn(),
     memberProjectIds: vi.fn(),
     allProjectIds: vi.fn(),
+    countActiveProjects: vi.fn(),
+    activeProjectIdsAmong: vi.fn(),
     projectIdsWorkedIn: vi.fn(),
   },
 }));
@@ -108,6 +111,10 @@ beforeEach(() => {
     { id: "p2" },
     { id: "p3" },
   ] as never);
+  views.countActiveProjects.mockResolvedValue(3 as never);
+  views.activeProjectIdsAmong.mockImplementation((async (_org: string, ids: string[]) =>
+    ["p1", "p2", "p3"].filter((id) => ids.includes(id)).map((id) => ({ id }))) as never);
+  repo.countByAssigneeAcross.mockResolvedValue([] as never);
   views.projectIdsWorkedIn.mockResolvedValue([] as never);
   people.scope.mockResolvedValue({ orgWide: false, teamIds: new Set(), reports: new Set() });
   people.canViewUserWork.mockResolvedValue(false);
@@ -117,13 +124,13 @@ beforeEach(() => {
 describe("results are scoped to the viewer", () => {
   it("counts only within the member's projects", async () => {
     await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
   });
 
   it("gives an org admin their whole org", async () => {
     repo.findById.mockResolvedValue(dashboard({ ownerId: "u-admin" }) as never);
     await DashboardService.data(admin, "d1");
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ activeProjectsOf: "org-1" });
   });
 
   it("treats a widget's projectIds as a narrowing, never a widening", async () => {
@@ -132,7 +139,7 @@ describe("results are scoped to the viewer", () => {
     );
     // p3 exists but this member is not in it.
     await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p2"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p2"] });
   });
 
   it("returns an empty widget, and runs no query, when nothing is visible", async () => {
@@ -157,7 +164,7 @@ describe("a card whose filter reads every active project", () => {
   it("counts every active project for a member, not only theirs", async () => {
     repo.findById.mockResolvedValue(dashboard({ widgets: [widget({ filter: { scope: "all" } })] }) as never);
     const [data] = await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ activeProjectsOf: "org-1" });
     expect(data).toMatchObject({ projectsInScope: 3, filter: { scope: "all" } });
   });
 
@@ -169,7 +176,7 @@ describe("a card whose filter reads every active project", () => {
       { id: "v1", name: "Finished", filter: { scope: "all", status: "DONE" }, visibility: "PRIVATE", ownerId: "u1", owner: { id: "u1", name: "Me" }, sort: "UPDATED_DESC" },
     ] as never);
     await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ activeProjectsOf: "org-1" });
   });
 
   it("still narrows to the card's own projects, and reads the org's projects once", async () => {
@@ -183,13 +190,17 @@ describe("a card whose filter reads every active project", () => {
       }) as never,
     );
     await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls.map((c) => c[0])).toEqual([["p3"], ["p1", "p2", "p3"], ["p1", "p2"]]);
-    expect(views.allProjectIds).toHaveBeenCalledTimes(1);
+    expect(repo.countIssues.mock.calls.map((c) => c[0])).toEqual([
+      { projectIds: ["p3"] },
+      { activeProjectsOf: "org-1" },
+      { projectIds: ["p1", "p2"] },
+    ]);
+    expect(views.countActiveProjects).toHaveBeenCalledTimes(1);
   });
 
   it("reads no extra projects when no card asks for them", async () => {
     await DashboardService.data(member, "d1");
-    expect(views.allProjectIds).not.toHaveBeenCalled();
+    expect(views.countActiveProjects).not.toHaveBeenCalled();
   });
 });
 
@@ -420,7 +431,7 @@ describe("a manager's cards use the list's reach (DSH-24)", () => {
       }) as never,
     );
     const [stat] = await DashboardService.data(member, "d1");
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p9"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2", "p9"] });
     expect(stat).toMatchObject({ kind: "stat", projectsInScope: 3 });
     expect(audit.record).toHaveBeenCalledTimes(1);
     expect(audit.record).toHaveBeenCalledWith(member, "rep", "ISSUES");
@@ -439,7 +450,7 @@ describe("a manager's cards use the list's reach (DSH-24)", () => {
       { assigneeId: "rep", _count: { _all: 2 } },
       { assigneeId: null, _count: { _all: 1 } },
     ] as never);
-    repo.countIssues.mockResolvedValue(9 as never);
+    repo.countByAssigneeAcross.mockResolvedValue([{ assigneeId: "rep", _count: { _all: 9 } }] as never);
     const [data] = await DashboardService.data(member, "d1");
     expect(data).toMatchObject({
       total: 8,
@@ -449,12 +460,53 @@ describe("a manager's cards use the list's reach (DSH-24)", () => {
         { key: "__none__", count: 1 },
       ],
     });
-    // Only the report's bar is recounted, over their list's scope and filter.
-    expect(repo.countIssues).toHaveBeenCalledTimes(1);
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p9"]);
-    expect(repo.countIssues.mock.calls[0]![1]).toMatchObject({ assigneeId: "rep" });
+    // Only the report's bar is recounted, over their list's scope and filter,
+    // in one grouped read (DSH-26).
+    expect(repo.countIssues).not.toHaveBeenCalled();
+    expect(repo.countByAssigneeAcross).toHaveBeenCalledTimes(1);
+    const [branches] = repo.countByAssigneeAcross.mock.calls[0]!;
+    expect(branches).toHaveLength(1);
+    expect(branches[0]!.scope).toEqual({ projectIds: ["p1", "p2", "p9"] });
+    expect(branches[0]!.filter).toMatchObject({ assigneeId: "rep" });
     // A breakdown is a roll-up: the bar's list records the read when opened.
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("recounts every report's bar in one grouped read, and reads each person's reach once per dashboard (DSH-26)", async () => {
+    people.canViewUserWork.mockImplementation(async (_a, id) => id === "rep-a" || id === "rep-b");
+    views.projectIdsWorkedIn.mockImplementation((async (_org: string, who: { userId: string }) =>
+      who.userId === "rep-a" ? [{ id: "p8" }] : [{ id: "p9" }]) as never);
+    const breakdown = (id: string) => widget({ id, type: "BREAKDOWN", breakdownBy: "ASSIGNEE" });
+    repo.findById.mockResolvedValue(dashboard({ widgets: [breakdown("w1"), breakdown("w2")] }) as never);
+    repo.groupIssues.mockResolvedValue([
+      { assigneeId: "rep-a", _count: { _all: 1 } },
+      { assigneeId: "rep-b", _count: { _all: 2 } },
+      { assigneeId: "peer", _count: { _all: 3 } },
+    ] as never);
+    repo.countByAssigneeAcross.mockResolvedValue([
+      { assigneeId: "rep-a", _count: { _all: 6 } },
+      { assigneeId: "rep-b", _count: { _all: 4 } },
+    ] as never);
+    const [first, second] = await DashboardService.data(member, "d1");
+    for (const card of [first, second]) {
+      expect(card).toMatchObject({
+        slices: [
+          { key: "rep-a", count: 6 },
+          { key: "rep-b", count: 4 },
+          { key: "peer", count: 3 },
+        ],
+      });
+    }
+    // One read per card, each branch its own bar's scope and person.
+    expect(repo.countByAssigneeAcross).toHaveBeenCalledTimes(2);
+    const [branches] = repo.countByAssigneeAcross.mock.calls[0]!;
+    expect(branches.map((b) => [b.filter.assigneeId, b.scope])).toEqual([
+      ["rep-b", { projectIds: ["p1", "p2", "p9"] }],
+      ["rep-a", { projectIds: ["p1", "p2", "p8"] }],
+    ]);
+    expect(repo.countIssues).not.toHaveBeenCalled();
+    // Two people's reach, read once each for both cards.
+    expect(views.projectIdsWorkedIn).toHaveBeenCalledTimes(2);
   });
 
   it("gives someone who manages nobody no extra reach and no recount", async () => {
@@ -466,7 +518,8 @@ describe("a manager's cards use the list's reach (DSH-24)", () => {
     repo.groupIssues.mockResolvedValue([{ assigneeId: "peer", _count: { _all: 5 } }] as never);
     await DashboardService.data(member, "d1");
     expect(views.projectIdsWorkedIn).not.toHaveBeenCalled();
-    expect(repo.countIssues.mock.calls.map((c) => c[0])).toEqual([["p1", "p2"]]);
+    expect(repo.countIssues.mock.calls.map((c) => c[0])).toEqual([{ projectIds: ["p1", "p2"] }]);
+    expect(repo.countByAssigneeAcross).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
   });
 });

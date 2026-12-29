@@ -25,7 +25,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-1 | The result set is always the intersection of (a) the projects the viewer may see (BR-2, or every active project under `scope=all`, BR-2b) and (b) the view's `projectIds`, if it has any. A view is a lens over the viewer's own access, never a grant of access. |
 | BR-2 | A viewer "may see" a project if they hold any project role on it, or they are an org `ADMIN`. Same rule the project pages already apply — resolved server-side, per request. |
 | BR-2a | **A manager's person or team filter reaches their people's projects** (ADR-0096 §3). When the filter names a person the viewer may see by the people-visibility rule (their report, at any depth; not themselves), or a team in the viewer's managed scope, the projects in scope also include every **active** project that person — or that team's direct members — works in: a live project membership, or live work assigned to them there. The assignee or team term still narrows the rows to that work; `projectIds` still narrows; the general, unfiltered list stays BR-2. The view panel's counts use the same reach (BR-16), and so do dashboard cards, through the same code (`SavedViewService.listScopes`; 25_dashboards BR-3/BR-14, DSH-24, 2026-12-28). Opening a report's work this way is audited `MANAGEMENT_VIEW` (ADR-0096 §4), on a group's further pages too; a group page whose key the filter's own assignee or priority term excludes is empty, so a key can't swap the person after the scope was computed from them (amended 2026-12-28). Why only this case: 03_projects BR-7 already lets everyone read every active project, so BR-2 is a lens over "my projects", not a security boundary; widening everyone's default list was not asked for, while a manager's link to a report's work must count what Workload counts. An org admin's scope is already every active project, so nothing changes for them. |
-| BR-2b | **A report's link reads every active project** (ADR-0098, RP-21). A filter with `scope=all` reads every **ACTIVE** project in the viewer's organization — the reach 03_projects BR-7 gives everyone, and the set Delivery counts — instead of BR-2's. Cross-project reports put it on their links (Delivery: every link that opens `/issues`), so a list holds exactly what its number counted, for a member of every project or of none. It shows as a chip, **"All active projects"**, whose × returns to BR-2. A saved view keeps it in its filter; the panel's counts (BR-16), the total (BR-9a) and chip names (BR-14c) read the same scope. Archived projects never come in. Without it, the daily list stays BR-2. |
+| BR-2b | **A report's link reads every active project** (ADR-0098, RP-21). A filter with `scope=all` reads every **ACTIVE** project in the viewer's organization — the reach 03_projects BR-7 gives everyone, and the set Delivery counts — instead of BR-2's. Cross-project reports put it on their links (Delivery: every link that opens `/issues`), so a list holds exactly what its number counted, for a member of every project or of none. It shows as a chip, **"All active projects"**, whose × returns to BR-2. A saved view keeps it in its filter; the panel's counts (BR-16), the total (BR-9a) and chip names (BR-14c) read the same scope. Archived projects never come in. Without it, the daily list stays BR-2. The query reads this set — and an org admin's BR-2 set — through a join on `projects(organizationId, status, deletedAt)`, not a list of every project id (FILT-22, 2026-12-29); `projectIds` still narrows it. |
 | BR-2c | **Reading is not writing** (ADR-0098 §4). A row in a project the viewer isn't a LEAD or MEMBER of (not a member, or a VIEWER) is `readOnly`: its checkbox is disabled ("View only: you're not a member of …"), and select-all and shift-ranges skip it. The server still refuses the write: 403 on an edit or move, a failed row in a bulk edit. |
 | BR-3 | `projectIds` naming a project the viewer cannot see is **silently dropped**, not an error. A shared view must open for everyone it was shared with, showing each person their own slice. |
 | BR-4 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). No other level exists in V1. |
@@ -51,7 +51,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-18 | **The Assignee picker offers only people the viewer may see** (ADR-0069 §4): active members of a project in the viewer's scope, plus the people the viewer manages (BR-2a, ADR-0096); for an org admin, every active person in the org. So a link from My team shows "Assignee: <name>", not "One person". **Under `scope=all`** (BR-2b) the list holds anyone's work, so the picker offers **every active member** instead, searched and paged from the people directory (`GET /people`, ADR-0101 §1; FILT-20, amended 2026-12-28); a person picked from it keeps their name on the chip. |
 | BR-19 | **A bad value in a link drops only itself** (ADR-0069 §5). The page leaves out each query value that fails validation and says which. The API still answers a bad value with 422. |
 | BR-20 | **Save writes into the view; Save as new makes another** (ADR-0069 §7). Save is offered only to the view's owner or an org admin (BR-5). Discard returns to the view's stored filter, sort and grouping. |
-| BR-21 | **Group by assignee or priority** (ADR-0099, FILT-12). The Group pill offers None, Assignee and Priority — the project Issues page's groupings less status, which means nothing across workflows. Groups are ordered, capped and narrowed by the project page's own code (04_issues BR-19): people most-loaded first and Unassigned last, priorities most urgent first, at most 30 groups read (the rest named, FILT-14), each with its first page and "Show N more". The count line is the flat list's. Grouping needs at most 10,000 matches (BR-9a's cap); past that the list is shown flat with "Too many issues to group" (FILT-23). `group=assignee|priority` is in the URL; a saved view stores it (null = flat) and opening it restores it. Home's Upcoming links "Due today by assignee" here (02_home BR-16a). |
+| BR-21 | **Group by assignee or priority** (ADR-0099, FILT-12). The Group pill offers None, Assignee and Priority — the project Issues page's groupings less status, which means nothing across workflows. Groups are ordered, capped and narrowed by the project page's own code (04_issues BR-19): people most-loaded first and Unassigned last, priorities most urgent first, at most 30 groups read at once, each with its first page and "Show N more", and "Show N more groups" reads the next 30 in the same order (FILT-14, `groupOffset`). The count line is the flat list's (capped at 10,000, BR-9a). Grouping works however many issues match (FILT-23, 2026-12-29): the per-group totals come from one grouped count over the whole matching set, so each group's number is exactly the list it opens; ~50 ms at 500k issues (ADR-0099 §3 amendment). `group=assignee|priority` is in the URL; a saved view stores it (null = flat) and opening it restores it. Home's Upcoming links "Due today by assignee" here (02_home BR-16a). |
 
 ## 3. Database
 
@@ -96,7 +96,7 @@ backfilled — null is what every older view shows. No `NONE`: one spelling of
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/issues?<IssueFilter>&sort=&cursor=&take=` | The cross-project list. No view needed — this is the ad-hoc query. |
-| `GET` | `/api/issues/groups?<IssueFilter>&by=assignee\|priority&sort=&take=` | The list grouped (BR-21): totals, the first ≤ 30 groups with a page each, `more`, `tooMany`. |
+| `GET` | `/api/issues/groups?<IssueFilter>&by=assignee\|priority&sort=&take=&groupOffset=` | The list grouped (BR-21): totals, ≤ 30 groups from `groupOffset` (default 0) with a page each, and `more` (groups after these). |
 | `GET` | `/api/issues/groups/page?<IssueFilter>&by=&key=&sort=&cursor=&take=` | The next page of one group (`key` = user id, priority, or `none` for Unassigned), over the unnarrowed filter's scope. |
 | `GET` | `/api/saved-views` | Views the caller may see: their own, plus shared. |
 | `POST` | `/api/saved-views` | Create. |
@@ -127,8 +127,9 @@ Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
   (BR-21).
 - **Grouped table** (BR-21): one column header, then per group the project
   Issues page's 40px sunken bar (▸/▾, avatar and name, or the priority mark,
-  and the count), its rows, and "Show N more". "N more groups aren't shown"
-  below the last. No footer paging while grouped.
+  and the count), its rows, and "Show N more". "N more groups aren't shown.
+  Show 30 more groups" below the last (FILT-14). No footer paging while
+  grouped.
 - **Count line**: "312 issues · 5 projects" (projects with a matching issue).
 - **Table**: checkbox · Type · Key · Title (+ Blocked) · Project · Status ·
   Priority · Assignee · Due. No story points. A row opens the issue page.
@@ -186,6 +187,10 @@ link that was shipped without.
     FILT-20).
 20. Delivery's No team number opens `noTeam=true`, and the list's total equals
     it, a deactivated or deleted-team assignee's issues included (BR-14e).
+21. Grouped by assignee with more than 30 people, "Show 30 more groups" adds
+    the next groups after the last one shown, in the same order (FILT-14).
+22. Grouped with more than 10,000 matches, each group's total equals the
+    count of the list it opens, and the count line reads "10,000+" (FILT-23).
 
 ## 7. Validation
 

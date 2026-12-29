@@ -131,6 +131,41 @@ describe("the Issues page grouped by assignee and priority (BR-19)", () => {
     expect(page.groups[2]!.items.map((i) => i.title)).toEqual(["nobody"]);
   });
 
+  it("reads the next batch of groups after the first, in order, and the arrows cross the batch edge (FILT-14, FILT-11)", async () => {
+    const s = await seed();
+    const org = await prisma.project.findUniqueOrThrow({ where: { id: s.project.id }, select: { organizationId: true } });
+    // MAX_KEYED_GROUPS + 3 people: the first 30 hold two issues, the rest one.
+    // Ties go by id, and ids made one after another sort in that order.
+    const people = [];
+    for (let i = 0; i < 33; i++) {
+      people.push(
+        await prisma.user.create({
+          data: { organizationId: org.organizationId, email: `p${i}@daily.example.com`, name: `P${String(i).padStart(2, "0")}` },
+        }),
+      );
+    }
+    for (const [i, person] of people.entries()) {
+      for (let k = 0; k < (i < 30 ? 2 : 1); k++) await s.issue({ title: `${person.name}-${k}`, assigneeId: person.id });
+    }
+    await s.issue({ title: "nobody" });
+    const lead = s.actor(s.lead.id);
+    const first = await IssueService.listGroupedBy(lead, s.project.id, { by: "assignee" });
+    expect(first.groups).toHaveLength(30);
+    expect(first).toMatchObject({ more: 4, total: 30 * 2 + 3 + 1 });
+    const next = await IssueService.listGroupedBy(lead, s.project.id, { by: "assignee", groupOffset: 30 });
+    expect(next.groups.map((g) => g.key)).toEqual([people[30]!.id, people[31]!.id, people[32]!.id, null]);
+    expect(next).toMatchObject({ more: 0, total: first.total });
+    // The order "Show more groups" draws is the order the arrows walk: the
+    // last row of the first batch steps into the first row of the next.
+    const lastOfFirst = first.groups.at(-1)!.items.at(-1)!;
+    const arrows = await IssueService.neighbours(lead, s.project.id, lastOfFirst.id, {
+      filter: {},
+      sort: "RANK",
+      group: "assignee",
+    });
+    expect(arrows.nextId).toBe(next.groups[0]!.items[0]!.id);
+  });
+
   it("groups by priority, most urgent first, and narrows to one workflow status", async () => {
     const s = await seed();
     await s.issue({ title: "low", priority: "LOW" });

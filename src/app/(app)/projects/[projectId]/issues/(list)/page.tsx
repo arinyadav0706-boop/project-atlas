@@ -52,6 +52,7 @@ export default async function ProjectIssuesPage(props: {
               counts: grouped.counts,
               by: grouped.by,
               more: grouped.more,
+              total: grouped.total,
               groups: grouped.groups.map((g) => ({
                 statusId: null,
                 key: g.key,

@@ -19,6 +19,8 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
       memberProjectIds: vi.fn(),
       memberRoles: vi.fn(),
       allProjectIds: vi.fn(),
+      countActiveProjects: vi.fn(),
+      activeProjectIdsAmong: vi.fn(),
       listIssues: vi.fn(),
       countIssues: vi.fn(),
       matchedProjectCount: vi.fn(),
@@ -68,6 +70,9 @@ beforeEach(() => {
     { id: "p2" },
     { id: "p3" },
   ] as never);
+  repo.countActiveProjects.mockResolvedValue(3 as never);
+  repo.activeProjectIdsAmong.mockImplementation((async (_org: string, ids: string[]) =>
+    ["p1", "p2", "p3"].filter((id) => ids.includes(id)).map((id) => ({ id }))) as never);
   repo.memberRoles.mockResolvedValue([
     { projectId: "p1", role: "MEMBER" },
     { projectId: "p2", role: "LEAD" },
@@ -88,7 +93,7 @@ describe("project scope", () => {
     await SavedViewService.queryIssues(member, {});
     // Positional arg 0 is the resolved scope; the rest (filter, sort, paging,
     // custom-field predicates) are asserted elsewhere.
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
   });
 
   // ADR-0043 §2 — the client sends field ids, never types. With no predicates
@@ -98,15 +103,17 @@ describe("project scope", () => {
     expect(repo.listIssues.mock.calls[0]![4]).toEqual([]);
   });
 
-  it("gives an org admin every project in their org", async () => {
-    await SavedViewService.queryIssues(admin, {});
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p3"]);
+  it("gives an org admin every project in their org, as a join rather than an id list (FILT-22)", async () => {
+    const result = await SavedViewService.queryIssues(admin, {});
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ activeProjectsOf: "org-1" });
+    expect(repo.allProjectIds).not.toHaveBeenCalled();
+    expect(result.projectsInScope).toBe(3);
   });
 
   it("treats the filter's projectIds as a narrowing, never a widening", async () => {
     // p3 exists, but this member is not in it. Asking for it must not grant it.
     await SavedViewService.queryIssues(member, { projectIds: ["p2", "p3"] });
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p2"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p2"] });
   });
 
   it("returns an empty result, and runs no query, when nothing is visible", async () => {
@@ -140,14 +147,14 @@ describe("manager reach", () => {
     await SavedViewService.queryIssues(member, { assigneeId: "report-1", openOnly: true });
     expect(visibility.canViewUserWork).toHaveBeenCalledWith(member, "report-1", "MANAGE_TEAMS", expect.anything());
     expect(repo.projectIdsWorkedIn).toHaveBeenCalledWith("org-1", { userId: "report-1" });
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p7"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2", "p7"] });
     expect(audit.record).toHaveBeenCalledWith(member, "report-1", "ISSUES");
   });
 
   it("adds nothing for a person the viewer does not manage", async () => {
     await SavedViewService.queryIssues(member, { assigneeId: "colleague" });
     expect(repo.projectIdsWorkedIn).not.toHaveBeenCalled();
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
     expect(audit.record).not.toHaveBeenCalled();
   });
 
@@ -155,7 +162,7 @@ describe("manager reach", () => {
     visibility.canViewUserWork.mockResolvedValue(true);
     await SavedViewService.queryIssues(member, { openOnly: true });
     expect(visibility.canViewUserWork).not.toHaveBeenCalled();
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
   });
 
   it("adds nothing for the viewer's own work or for an admin", async () => {
@@ -168,7 +175,7 @@ describe("manager reach", () => {
   it("still lets the view's projects narrow the reach", async () => {
     visibility.canViewUserWork.mockResolvedValue(true);
     await SavedViewService.queryIssues(member, { assigneeId: "report-1", projectIds: ["p7"] });
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p7"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p7"] });
   });
 
   it("reads a managed team's projects for a team filter (BR-14a)", async () => {
@@ -176,21 +183,21 @@ describe("manager reach", () => {
     await SavedViewService.queryIssues(member, { teamId: "t1", hasEstimate: false });
     expect(visibility.scope).toHaveBeenCalledWith(member, "MANAGE_TEAMS");
     expect(repo.projectIdsWorkedIn).toHaveBeenCalledWith("org-1", { teamId: "t1" });
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2", "p7"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2", "p7"] });
     expect(audit.record).not.toHaveBeenCalled();
   });
 
   it("does not widen for a team the viewer does not manage", async () => {
     await SavedViewService.queryIssues(member, { teamId: "t9" });
     expect(repo.projectIdsWorkedIn).not.toHaveBeenCalled();
-    expect(repo.listIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.listIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
   });
 
   it("counts a view with the same reach as its list (BR-16)", async () => {
     visibility.canViewUserWork.mockResolvedValue(true);
     await SavedViewService.countFilters(member, [{}, { assigneeId: "report-1" }]);
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
-    expect(repo.countIssues.mock.calls[1]![0]).toEqual(["p1", "p2", "p7"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
+    expect(repo.countIssues.mock.calls[1]![0]).toEqual({ projectIds: ["p1", "p2", "p7"] });
     expect(audit.record).not.toHaveBeenCalled();
   });
 });
@@ -379,9 +386,9 @@ describe("countFilters (BR-16)", () => {
       { count: 12, capped: false },
       { count: 3, capped: false },
     ]);
-    expect(repo.countIssues.mock.calls[0]![0]).toEqual(["p1", "p2"]);
+    expect(repo.countIssues.mock.calls[0]![0]).toEqual({ projectIds: ["p1", "p2"] });
     // p9 is not the member's: a view narrows, never widens (BR-1).
-    expect(repo.countIssues.mock.calls[1]![0]).toEqual(["p2"]);
+    expect(repo.countIssues.mock.calls[1]![0]).toEqual({ projectIds: ["p2"] });
     expect(repo.memberProjectIds).toHaveBeenCalledTimes(1);
   });
 

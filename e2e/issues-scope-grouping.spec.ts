@@ -118,3 +118,33 @@ test("Home's Due today by assignee opens the Issues list grouped by person, and 
     if (viewId) await page.request.delete(`/api/saved-views/${viewId}`);
   }
 });
+
+// FILT-14: "Show more groups" reads the next batch after the groups on screen,
+// in the same order, on both Issues pages. Priority has five groups, so an
+// offset of three leaves the last two.
+test("the next batch of groups starts after the ones shown, in the same order", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const stamp = Date.now();
+  const key = ("B" + stamp.toString(36).toUpperCase()).slice(0, 10);
+  const projectId = await createProject(page, `Batches ${stamp}`, key);
+  for (const priority of ["HIGHEST", "HIGH", "MEDIUM", "LOW", "LOWEST"]) {
+    const res = await page.request.post(`/api/projects/${projectId}/issues`, {
+      data: { type: "TASK", title: `Batch ${stamp} ${priority}`, priority },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+  type Batch = { groups: { key: string | null; total: number }[]; more: number };
+
+  const project = (await (await page.request.get(`/api/projects/${projectId}/issues/groups?group=priority&groupOffset=3`)).json()) as Batch & { total: number };
+  expect(project.groups.map((g) => g.key)).toEqual(["LOW", "LOWEST"]);
+  expect(project).toMatchObject({ more: 0, total: 5 });
+
+  const workspace = (await (
+    await page.request.get(`/api/issues/groups?by=priority&projectIds=${projectId}&groupOffset=3`)
+  ).json()) as Batch;
+  expect(workspace.groups.map((g) => [g.key, g.total])).toEqual([
+    ["LOW", 1],
+    ["LOWEST", 1],
+  ]);
+  expect(workspace.more).toBe(0);
+});

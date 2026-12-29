@@ -218,3 +218,22 @@ Founder decision 2026-12-28: "cards match the list".
   can't be. A breakdown's bars write nothing: a breakdown is a roll-up (§4,
   like Home's Completed by assignee); the bar's link opens the list, which
   records the read then.
+
+## Amendment 2026-12-29 — dependency panels and report bars (RBAC-11, DSH-26)
+
+- **Dependency panels (RBAC-11, second half).** `DependencyService` no longer
+  reads `SavedViewRepository` itself: its "may see" set is
+  `SavedViewService.projectScope` — the scope an unfiltered Issues list reads
+  (22_saved_views BR-2). A link panel isn't filtered to a person, so the
+  manager reach of §3 never applies, and what the panel shows is unchanged:
+  an integration test pins a manager whose report works in a project the
+  manager isn't in, and that link stays restricted.
+- **Report bars in one read (DSH-26).** A breakdown by assignee recounts
+  every bar whose list scope differs from the card's in one grouped count:
+  the `OR` has one branch per bar, each exactly that bar's list's where, and
+  every branch names a different assignee, so grouping by assignee returns
+  each bar its own count. Each person's reach is read once per dashboard
+  (the scoper memoises it). Measured: a 12-card dashboard of assignee
+  breakdowns for a manager with 15 reports went from 126 ms to 91 ms
+  (12 counts and 12 reach reads per card → 1 count per card, 15 reach reads
+  in all); the DSH-24 integration tests are unchanged and green.

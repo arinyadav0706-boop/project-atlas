@@ -42,10 +42,12 @@ import {
 } from "@/features/issues/lib/issue-list-url";
 import type {
   IssueDetailDto,
+  IssueKeyedGroupsDto,
   IssueListItemDto,
   IssueListPageDto,
   IssueStatusCounts,
 } from "@/features/issues/types/issue.types";
+import { showMoreGroupsLabel } from "@/features/issues/lib/issue-grouping";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type { BulkEditChanges } from "@/features/bulk-edit/validation/bulk-edit.schemas";
 import type {
@@ -76,8 +78,10 @@ export interface IssueListData {
   counts: IssueStatusCounts;
   /** Set when the groups are people or priorities rather than statuses. */
   by?: "assignee" | "priority";
-  /** Groups past the cap that were counted but not read. */
+  /** Groups after these that were counted but not read: "Show more groups" reads them (FILT-14). */
   more?: number;
+  /** Every group's issues, read or not, when grouped by assignee or priority. */
+  total?: number;
 }
 
 const SEARCH_DELAY_MS = 300;
@@ -112,7 +116,7 @@ function isDueTodayByAssignee(query: IssueListQuery): boolean {
   );
 }
 
-function fromData(data: IssueListData, pageSize: number): Record<string, GroupState> {
+function fromData(data: Pick<IssueListData, "groups">, pageSize: number): Record<string, GroupState> {
   return Object.fromEntries(
     data.groups.map((g) => [
       keyOf(g),
@@ -169,10 +173,16 @@ export function IssuesView({
   const [seen, setSeen] = useState(data);
   const [groups, setGroups] = useState(() => fromData(data, pageSize));
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Batches "Show more groups" read after the server's (FILT-14), and where
+  // the next one starts: the server's order, so appending keeps it.
+  const [extra, setExtra] = useState<{ groups: ListGroup[]; offset: number; more: number } | null>(null);
+  const [loadingGroups, setLoadingGroups] = useState(false);
   if (seen !== data) {
     setSeen(data);
     setGroups(fromData(data, pageSize));
     setSelected(new Set());
+    setExtra(null);
+    setLoadingGroups(false);
   }
   // Responses for a list that has since been replaced are dropped.
   const generation = useRef(0);
@@ -295,6 +305,40 @@ export function IssuesView({
     },
     [groups, projectId, query, data.by],
   );
+
+  // The next batch of assignee or priority groups (FILT-14), read with the
+  // page's own query so it answers the same question as the groups above.
+  const loadMoreGroups = async () => {
+    if (!data.by) return;
+    const mine = generation.current;
+    const offset = extra ? extra.offset : data.groups.length;
+    setLoadingGroups(true);
+    const q = new URLSearchParams(issueListSearch(query).slice(1));
+    q.delete("cols");
+    q.set("groupOffset", String(offset));
+    q.set("take", String(pageSize));
+    try {
+      const res = await apiRequest<IssueKeyedGroupsDto>(`/api/projects/${projectId}/issues/groups?${q}`);
+      if (generation.current !== mine) return;
+      // A group that moved up since the first read (its load changed) is
+      // already on screen; it isn't drawn twice.
+      const onScreen = new Set([...data.groups, ...(extra?.groups ?? [])].map(keyOf));
+      const fresh: ListGroup[] = res.groups
+        .map((g) => ({ statusId: null, key: g.key, total: g.total, items: g.items, nextCursor: g.nextCursor }))
+        .filter((g) => !onScreen.has(keyOf(g)));
+      setGroups((all) => ({ ...all, ...fromData({ groups: fresh }, pageSize) }));
+      setExtra((prev) => ({
+        groups: [...(prev?.groups ?? []), ...fresh],
+        offset: offset + res.groups.length,
+        more: res.more,
+      }));
+    } catch (error) {
+      if (generation.current !== mine) return;
+      toast.error(error instanceof Error ? error.message : "Could not load more groups.");
+    } finally {
+      if (generation.current === mine) setLoadingGroups(false);
+    }
+  };
 
   const onSelect = useCallback((id: string, on: boolean) => {
     setSelected((prev) => {
@@ -441,7 +485,9 @@ export function IssuesView({
   };
   const narrowed = isNarrowed(query);
   const memberById = new Map(members.map((m) => [m.userId, m]));
-  const shown = data.groups
+  const allGroups = extra ? [...data.groups, ...extra.groups] : data.groups;
+  const moreGroups = extra ? extra.more : (data.more ?? 0);
+  const shown = allGroups
     .map((g) => ({
       group: g,
       status: g.statusId ? (statusById.get(g.statusId) ?? null) : null,
@@ -450,7 +496,8 @@ export function IssuesView({
     // Empty statuses are worth showing on an unfiltered list (somewhere to
     // create into); under a filter they are noise.
     .filter(({ group }) => group.total > 0 || (!narrowed && group.statusId !== null));
-  const total = data.groups.reduce((sum, g) => sum + g.total, 0);
+  // Grouped by person or priority, the count covers groups not yet read too.
+  const total = data.total ?? data.groups.reduce((sum, g) => sum + g.total, 0);
   const thisYear = new Date().getFullYear();
   const selectable = canWrite;
 
@@ -529,7 +576,7 @@ export function IssuesView({
                       <DropdownMenuItem
                         onSelect={() =>
                           setOpenState(
-                            Object.fromEntries(data.groups.map((g) => [keyOf(g), true])),
+                            Object.fromEntries(allGroups.map((g) => [keyOf(g), true])),
                           )
                         }
                       >
@@ -538,7 +585,7 @@ export function IssuesView({
                       <DropdownMenuItem
                         onSelect={() =>
                           setOpenState(
-                            Object.fromEntries(data.groups.map((g) => [keyOf(g), false])),
+                            Object.fromEntries(allGroups.map((g) => [keyOf(g), false])),
                           )
                         }
                       >
@@ -618,7 +665,7 @@ export function IssuesView({
                       status={status}
                       heading={heading}
                       state={state}
-                      last={index === shown.length - 1 && !data.more}
+                      last={index === shown.length - 1 && !moreGroups}
                       collapsed={status || heading ? isCollapsed(key) : false}
                       onToggle={() =>
                         setOpenState((o) => ({ ...o, [key]: isCollapsed(key) }))
@@ -652,10 +699,20 @@ export function IssuesView({
                     />
                   );
                 })}
-                {(data.more ?? 0) > 0 && (
-                  <p className="border-t border-border bg-surface-sunken px-4 py-2.5 text-xs text-muted-foreground">
-                    {data.more} more {data.more === 1 ? "group isn't" : "groups aren't"} shown. Narrow the filter to see them.
-                  </p>
+                {moreGroups > 0 && (
+                  <div className="flex items-center gap-3 border-t border-border bg-surface-sunken px-4 py-2.5 text-xs text-muted-foreground">
+                    <span>
+                      {moreGroups} more {moreGroups === 1 ? "group isn't" : "groups aren't"} shown.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={loadingGroups}
+                      onClick={() => void loadMoreGroups()}
+                      className="font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+                    >
+                      {loadingGroups ? "Loading…" : showMoreGroupsLabel(moreGroups)}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

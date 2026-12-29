@@ -310,7 +310,7 @@ describe("Team load is built only for those who may open a team on Workload (BR-
     expect(await HomeService.availablePanels(mgr)).toContain("teamLoad");
     const load = await HomeService.teamLoad(mgr);
     // No selection: the same default team as GET /api/workload (21 BR-12).
-    expect(workload.getWorkload).toHaveBeenCalledWith(mgr);
+    expect(workload.getWorkload).toHaveBeenCalledWith(mgr, {}, expect.any(Date), "rows");
     expect(load?.team).toEqual(dto.teams[0]);
   });
 
