@@ -17,7 +17,7 @@ import {
   type ProjectIssueSortDto,
 } from "@/features/issues/types/issue-sort.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
-import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+import { insensitiveContains, insensitiveEquals } from "@/shared/lib/insensitive-equals";
 import { statusWrite } from "@/features/issues/lib/resolution";
 
 // Prisma is imported ONLY in *.repository.ts files. Key generation reads
@@ -226,11 +226,31 @@ export const IssueRepository = {
 
   // A project's epics for selectors + the board Epic filter (ADR-0026). Lean
   // summary, newest first so recent epics surface at the top of the picker.
-  listEpics(projectId: string) {
+  // A page, searched by title or key (PERF-30); the caller asks for one more
+  // than it shows to learn whether there are more.
+  listEpics(projectId: string, page: { q?: string; take: number }) {
     return prisma.issue.findMany({
-      where: { projectId, type: "EPIC", deletedAt: null },
+      where: {
+        projectId,
+        type: "EPIC",
+        deletedAt: null,
+        ...(page.q
+          ? { OR: [{ title: insensitiveContains(page.q) }, { key: insensitiveContains(page.q) }] }
+          : {}),
+      },
       select: { id: true, key: true, title: true },
-      orderBy: [{ createdAt: "desc" }],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: page.take,
+    });
+  },
+
+  // These ids, as far as they are live epics of this project: a chosen epic,
+  // named even when it is past the picker's first page (PERF-30).
+  epicsByIds(projectId: string, ids: string[]) {
+    return prisma.issue.findMany({
+      where: { id: { in: ids }, projectId, type: "EPIC", deletedAt: null },
+      select: { id: true, key: true, title: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
   },
 

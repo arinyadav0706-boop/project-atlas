@@ -45,7 +45,10 @@ export default async function ProjectBacklogPage(props: {
         { take: BACKLOG_PAGE_SIZE },
         { group: query.group },
       ),
-      IssueService.listEpics(actor, params.projectId),
+      // The filter's epic named even past the first page (PERF-30).
+      IssueService.listEpics(actor, params.projectId, {
+        ids: query.filter.epicId ? [query.filter.epicId] : [],
+      }),
       ProjectService.listMembers(actor, params.projectId),
       LabelService.list(actor),
       ComponentService.list(actor, params.projectId),
@@ -66,7 +69,8 @@ export default async function ProjectBacklogPage(props: {
         members: members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl })),
         labels: labels.items.map((l) => ({ id: l.id, name: l.name })),
         components: components.items.map((c) => ({ id: c.id, name: c.name })),
-        epics,
+        epics: epics.epics,
+        epicSearchProjectId: epics.hasMore ? params.projectId : undefined,
         // Open sprints, for the bulk bar's Move to sprint.
         sprints: panel.sprints.map((s) => ({ id: s.sprint.id, name: s.sprint.name, status: s.sprint.status })),
       }}

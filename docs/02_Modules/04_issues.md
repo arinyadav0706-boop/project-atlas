@@ -36,6 +36,19 @@ and Sprint are all views over `Issue`.
 - BR-4b (hierarchy display): the issue detail shows the **parent Epic** (for a
   child) and the **child issues** (for an Epic), both clickable; the create/edit
   forms expose a searchable Epic selector for non-epic types only.
+- BR-4c (epic pickers at scale — PERF-30, 2026-12-29): every epic picker
+  (the Edit dialog's selector, the issue page's Epic menu, Create's Epic
+  field) and the Board, Backlog and Issues Epic filters read a **first page**
+  of the project's epics, newest first (50), with the chosen epic named after
+  it even when it is older. While that page holds every epic, a picker filters
+  it in place, exactly as before. When it was cut, the picker searches the
+  server by title or key as you type (debounced, newest answer only), shows
+  "Type to find more" under a cut list, and the menus without a search field
+  (the issue page's Epic menu, the Epic filters) gain one above the list.
+  Enter acts only on a list that answers the words typed now (the person
+  picker's guard, ADR-0101 §2); a click picks the row it lands on. A filter's
+  epic is named on its chip from the page's own read (the chosen id is asked
+  for by the page), and an epic picked from a search stays named until then.
 - BR-5 (status transitions — the one fixed V1 workflow, PRD FR-3.2): only
   the transitions below are allowed; anything else returns `422`:
 
@@ -337,7 +350,9 @@ carry `startDate`),
 by key, from the same services as the page),
 `POST /issues/bulk/delete`
 (23_bulk_edit BR-15),
-`POST /issues/{issueId}/transition`, `PATCH /issues/{issueId}/rank` —
+`POST /issues/{issueId}/transition`, `PATCH /issues/{issueId}/rank`,
+`GET /projects/{projectId}/epics?q=&take=&ids=` (BR-4c: a page, searched, the
+chosen ids named; returns `{ epics, hasMore }`) —
 `docs/04_API/openapi.yaml`.
 
 ## UI
@@ -477,6 +492,11 @@ all development", is its own page (34_code_integration BR-16).
   one each step (BR-14, FILT-11).
 - Given `noTeam=true`, then the list holds exactly the issues Delivery's No
   team row counts (BR-22).
+- Given a project with more than 50 epics, when an epic picker or Epic filter
+  opens, then it lists the newest 50 with "Type to find more", and typing an
+  older epic's title or key finds it; given a filter or field already set to
+  that older epic, then its chip or field names it. Given fewer epics, then
+  the pickers look and behave as before (BR-4c).
 
 ## Validation
 
@@ -489,6 +509,10 @@ BR-20), `sprintId` (optional, nullable), `labelIds` and `componentIds`
 (optional, at most 50 each, duplicates ignored — BR-12). `UpdateIssueInput` mirrors the same field constraints,
 all optional, and adds `reporterId` (optional, non-empty, not nullable;
 `LEAD` only and an active project member — BR-16).
+`EpicListQuery` (`GET /projects/{projectId}/epics`, BR-4c): `q` (optional,
+trimmed, at most 100 characters, no NUL), `take` (1–100, default 50), `ids`
+(optional, comma-separated, at most 20, duplicates ignored); anything else
+is a 422.
 
 ## Future Scope
 
