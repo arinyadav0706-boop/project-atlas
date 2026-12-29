@@ -1409,7 +1409,7 @@ paths:
                   comments: { type: object, description: "As GET /issues/{issueId}/comments?order=newest" }
                   attachments: { type: object, description: "As GET /issues/{issueId}/attachments" }
                   labels: { type: array, items: { type: object } }
-                  labelCatalog: { type: object, description: "As GET /labels" }
+                  labelCatalog: { type: object, description: "As GET /labels: its first page (17_labels BR-9)" }
                   components: { type: array, items: { type: object } }
                   componentCatalog: { type: object, description: "As GET /projects/{projectId}/components" }
                   timeTracking: { type: object, description: "As GET /issues/{issueId}/worklogs" }
@@ -2406,7 +2406,38 @@ paths:
   /labels:
     get:
       tags: [labels]
-      summary: All org labels + the viewer's create/manage rights (17_labels.md)
+      summary: A page of the org's labels + the viewer's create/manage rights (17_labels.md)
+      description: >
+        A page of the organization's live labels by name, for the label
+        pickers and the Board, Backlog and Issues Label filters (17_labels
+        BR-9, FILT-29). `hasMore` says the page was cut at `take`; a picker
+        then searches with `q` instead of filtering its own list. With `q`,
+        the label named exactly `q` (any case) is on the page even when the
+        cut would leave it off, so a picker never offers to create a label
+        that exists (BR-3). Each id in `ids` that is a live label of the
+        organization and not already on the page follows it, by name,
+        whatever `q` is, so a chosen label is always named; other ids are
+        ignored. Any org member may call it.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 50 }
+          description: >
+            Case-insensitive match on any part of the name; trimmed, empty =
+            every label. `%`, `_` and `\` match themselves (SEC-7). A NUL
+            character is refused with 422.
+        - name: take
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: ids
+          in: query
+          required: false
+          schema: { type: string }
+          description: >
+            Comma-separated label ids to name even past the page (a filter's or
+            an issue's chosen labels); at most 50, duplicates ignored.
       responses:
         "200":
           description: OK
@@ -2414,13 +2445,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, canCreate, canManage]
+                required: [items, hasMore, canCreate, canManage]
                 properties:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/Label" }
+                  hasMore:
+                    type: boolean
+                    description: More labels match than `take`; the exact match and the asked-for `ids` aren't counted.
                   canCreate: { type: boolean }
                   canManage: { type: boolean }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [labels]
       summary: Create a label (any org member, BR-1). Case-insensitive unique per org.
@@ -3569,13 +3604,44 @@ paths:
   /saved-views:
     get:
       tags: [saved-views]
-      summary: The caller's views plus every SHARED view in their org (BR-4)
+      summary: A page of the caller's views plus every SHARED view in their org (BR-4, BR-16a)
+      description: >
+        The views the caller may open — their own and every SHARED view in
+        their organization — by name, for the workspace's View all dialog
+        (22_saved_views BR-16a, FILT-29). `hasMore` says the page was cut at
+        `take`; the dialog then searches with `q` instead of filtering its own
+        list. `total` is how many views match `q`. `names` names the ids in
+        these views' filters, as `filterNames` does for the page (BR-14c), so a
+        view opened from the dialog shows named chips.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 80 }
+          description: >
+            Case-insensitive match on any part of the name; trimmed, empty =
+            every view. `%`, `_` and `\` match themselves (SEC-7). A NUL
+            character is refused with 422.
+        - name: take
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
         "200":
           description: OK
           content:
             application/json:
-              schema: { type: array, items: { $ref: "#/components/schemas/SavedViewDto" } }
+              schema:
+                type: object
+                required: [views, hasMore, total, names]
+                properties:
+                  views: { type: array, items: { $ref: "#/components/schemas/SavedViewDto" } }
+                  hasMore: { type: boolean, description: More views match than `take`. }
+                  total: { type: integer, description: How many views match `q`. }
+                  names:
+                    type: object
+                    description: "FilterNamesDto: sprints, teams, issues, labels, components and people, each an id → name map."
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [saved-views]
       summary: Create a saved view

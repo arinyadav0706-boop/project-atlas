@@ -23,16 +23,22 @@ import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types
 
 export function ViewSwitcher({
   views,
+  total,
   activeView,
   onSelect,
   onClear,
   onDelete,
+  onViewAll,
 }: {
+  /** The panel's first pages and the open view (22_saved_views BR-16a). */
   views: SavedViewDto[];
+  /** Every view the caller may open; past `views`, "View all" opens the dialog. */
+  total: number;
   activeView: SavedViewDto | null;
   onSelect: (view: SavedViewDto) => void;
   onClear: () => void;
   onDelete: (view: SavedViewDto) => void;
+  onViewAll: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -81,6 +87,12 @@ export function ViewSwitcher({
             </button>
           </DropdownMenuItem>
         ))}
+
+        {total > views.length && (
+          <DropdownMenuItem onSelect={onViewAll} className="text-accent">
+            View all {total} views
+          </DropdownMenuItem>
+        )}
 
         {views.length === 0 && (
           <p className="px-2 py-1.5 text-meta text-muted-foreground">

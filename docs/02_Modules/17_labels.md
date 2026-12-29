@@ -39,6 +39,20 @@ filter for it is reliable — the property free-text tags can't guarantee.
   cross-project list (`/issues?labelIds=<id>`). Delete asks first ("It comes off
   every issue that has it, in every project"), since a label is org-wide. Every
   change refreshes the page so counts and pickers agree (2026-12-26, audit S-1, S-2, S-4).
+- **BR-9 (pickers at scale — FILT-29, 2026-12-29)**: the label pickers (the
+  issue page's and drawer's Labels menu, Create's Labels field) and the Board,
+  Backlog and Issues Label filters read a **first page** of the organization's
+  labels by name (50), with the chosen labels (a filter's) named after it.
+  While that page holds every label, a picker filters it in place, exactly as
+  before. When it was cut, the picker searches the server by name as you type
+  (debounced, newest answer only, `%` and `_` literal — SEC-7) and shows "Type
+  to find more" under a cut list; the Label filter menu, which had no search
+  field, gains one above the list. A search always lists the label named
+  exactly what was typed, so the pickers never offer to create a label that
+  exists (BR-3). Enter acts only on a list that answers the words typed now
+  (ADR-0101 §2); a label picked from a search stays named on its chip. The
+  Settings → Labels table, the settings nav's count and the automation rule
+  builder still read every label (FILT-32).
 
 ## Data
 
@@ -50,7 +64,8 @@ index over live rows.
 
 ## API
 
-- `GET /api/labels` — all live labels for the org (for pickers + filters).
+- `GET /api/labels?q=&take=&ids=` — a page of the org's live labels by name
+  (for pickers + filters, BR-9): `{ items, hasMore, canCreate, canManage }`.
 - `POST /api/labels` — create `{ name, color }` (BR-1).
 - `PATCH /api/labels/{id}` — rename/recolor (BR-2).
 - `DELETE /api/labels/{id}` — soft delete (BR-2).
@@ -81,6 +96,17 @@ index over live rows.
 - A VIEWER sees chips/filters but no add/remove or management controls.
 - A non-LEAD member cannot rename or delete a label (403).
 - Filtering the board by a label shows only issues carrying it.
+- Given an organization with more than 50 labels, when a label picker or the
+  Label filter opens, then it lists the first 50 by name with "Type to find
+  more", and typing a later label's name finds it; given a filter already set
+  to that label, then its chip names it. Given fewer labels, then the pickers
+  look and behave as before (BR-9).
+
+## Validation
+
+`LabelListQuery` (`GET /api/labels`, BR-9): `q` (optional, trimmed, at most
+50 characters, no NUL), `take` (1–100, default 50), `ids` (optional,
+comma-separated, at most 50, duplicates ignored); anything else is a 422.
 
 ## Future Scope (deferred — ADR-0018, backlog)
 

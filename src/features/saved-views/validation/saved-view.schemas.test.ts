@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  savedViewListQuerySchema,
   createSavedViewSchema,
   issueGroupsQuerySchema,
   parseGroupParam,
@@ -43,5 +44,19 @@ describe("the workspace's group param", () => {
     expect(issueGroupsQuerySchema.parse({ by: "assignee", groupOffset: "30" }).groupOffset).toBe(30);
     expect(issueGroupsQuerySchema.safeParse({ by: "assignee", groupOffset: "-1" }).success).toBe(false);
     expect(issueGroupsQuerySchema.safeParse({ by: "assignee", groupOffset: "2.5" }).success).toBe(false);
+  });
+});
+
+describe("GET /saved-views's query (BR-16a, FILT-29)", () => {
+  it("defaults to a page of 50 and trims the words", () => {
+    expect(savedViewListQuerySchema.parse({})).toEqual({ take: 50 });
+    expect(savedViewListQuerySchema.parse({ q: "  mine ", take: "20" })).toEqual({ q: "mine", take: 20 });
+  });
+
+  it("refuses a NUL, long words and a size out of range", () => {
+    expect(savedViewListQuerySchema.safeParse({ q: "a\u0000b" }).success).toBe(false);
+    expect(savedViewListQuerySchema.safeParse({ q: "x".repeat(81) }).success).toBe(false);
+    expect(savedViewListQuerySchema.safeParse({ take: "0" }).success).toBe(false);
+    expect(savedViewListQuerySchema.safeParse({ take: "101" }).success).toBe(false);
   });
 });

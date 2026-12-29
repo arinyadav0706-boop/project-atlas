@@ -53,6 +53,7 @@ const ROW =
 
 export function ViewPanel({
   views,
+  totals,
   activeViewId,
   currentUserId,
   counts,
@@ -61,6 +62,8 @@ export function ViewPanel({
   onViewAll,
 }: {
   views: SavedViewDto[];
+  /** How many views each list holds; `views` is only their first pages (BR-16a). */
+  totals: { mine: number; shared: number };
   activeViewId: string | null;
   currentUserId: string;
   counts: PanelCounts;
@@ -68,7 +71,7 @@ export function ViewPanel({
   onNew: () => void;
   onViewAll: () => void;
 }) {
-  const { mine, shared, mineShown, sharedShown } = panelLists(views, currentUserId);
+  const { mineShown, sharedShown, mineTotal, sharedTotal } = panelLists(views, currentUserId, totals);
   const allActive = activeViewId === null;
 
   return (
@@ -106,7 +109,7 @@ export function ViewPanel({
         </button>
 
         <Section title="My views">
-          {mine.length === 0 && (
+          {mineTotal === 0 && (
             <p className="px-2.5 text-xs text-muted-foreground">
               Views you save appear here.
             </p>
@@ -143,12 +146,12 @@ export function ViewPanel({
               </button>
             );
           })}
-          {mine.length > mineShown.length && (
-            <ViewAllLink onClick={onViewAll}>View all {mine.length} views →</ViewAllLink>
+          {mineTotal > mineShown.length && (
+            <ViewAllLink onClick={onViewAll}>View all {mineTotal} views →</ViewAllLink>
           )}
         </Section>
 
-        {shared.length > 0 && (
+        {sharedTotal > 0 && (
           <Section title="Shared with me" last>
             {sharedShown.map((view) => {
               const active = view.id === activeViewId;
@@ -187,8 +190,8 @@ export function ViewPanel({
                 </button>
               );
             })}
-            {shared.length > sharedShown.length && (
-              <ViewAllLink onClick={onViewAll}>View all {shared.length} →</ViewAllLink>
+            {sharedTotal > sharedShown.length && (
+              <ViewAllLink onClick={onViewAll}>View all {sharedTotal} →</ViewAllLink>
             )}
           </Section>
         )}

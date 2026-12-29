@@ -74,7 +74,7 @@ export default async function IssueDetailPage(props: {
       SprintService.list(actor, params.projectId),
       CommentService.list(actor, params.issueId, { order: "newest" }),
       AttachmentService.list(actor, params.issueId),
-      LabelService.list(actor),
+      LabelService.page(actor),
       ComponentService.list(actor, params.projectId),
       LabelService.listForIssue(actor, params.issueId),
       ComponentService.listForIssue(actor, params.issueId),

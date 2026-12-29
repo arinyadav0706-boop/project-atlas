@@ -34,6 +34,7 @@ import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import { QuickDueFilters, hasQuickDue } from "./quick-due-filters";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import { EpicMenuItems } from "./epic-menu-items";
+import { LabelMenuItems } from "./label-menu-items";
 
 // Stitch 06's filter row. The four common facets are always-visible pills;
 // every value in force shows as its own blue chip with a ×, as 06c draws it;
@@ -57,7 +58,10 @@ const PILL_LOOK: Record<IssueListLook, string> = {
 export interface FilterOptions {
   statuses: WorkflowStatusDto[];
   members: { userId: string; name: string; avatarUrl: string | null }[];
+  /** The first page of the organization's labels, and the filter's labels after it (FILT-29). */
   labels: { id: string; name: string }[];
+  /** Set when `labels` was cut at a page: the Labels menu then searches the server. */
+  labelSearch?: boolean;
   components: { id: string; name: string }[];
   /** The first page of the project's epics, and the filter's epic after it (PERF-30). */
   epics: { id: string; key: string; title: string }[];
@@ -143,6 +147,10 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
       )}
     />
   );
+  // Labels picked from a search are named until the page's own list names them.
+  const [pickedLabels, setPickedLabels] = useState<FilterOptions["labels"]>([]);
+  const labelName = (id: string) =>
+    (options.labels.find((l) => l.id === id) ?? pickedLabels.find((l) => l.id === id))?.name;
   const sprint = options.sprints.find((s) => s.id === filter.sprintId);
   const openSprints = options.sprints.filter((s) => s.status !== "COMPLETED");
   const narrowed =
@@ -322,7 +330,7 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
           )}
           {(filter.labelIds ?? []).map((id) => (
             <Chip key={id} label="Label" onRemove={() => toggleIn("labelIds", id)}>
-              {options.labels.find((l) => l.id === id)?.name ?? "Label"}
+              {labelName(id) ?? "Label"}
             </Chip>
           ))}
           {(filter.componentIds ?? []).map((id) => (
@@ -411,17 +419,16 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
               {options.labels.length > 0 && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Labels</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className={MENU_LIST}>
-                    {options.labels.map((l) => (
-                      <DropdownMenuCheckboxItem
-                        key={l.id}
-                        checked={(filter.labelIds ?? []).includes(l.id)}
-                        onSelect={(event) => event.preventDefault()}
-                        onCheckedChange={() => toggleIn("labelIds", l.id)}
-                      >
-                        {l.name}
-                      </DropdownMenuCheckboxItem>
-                    ))}
+                  <DropdownMenuSubContent>
+                    <LabelMenuItems
+                      initial={{ items: options.labels, hasMore: Boolean(options.labelSearch) }}
+                      selectedIds={filter.labelIds ?? []}
+                      onToggle={(l) => {
+                        setPickedLabels((known) => (known.some((k) => k.id === l.id) ? known : [...known, { id: l.id, name: l.name }]));
+                        toggleIn("labelIds", l.id);
+                      }}
+                      listClassName={MENU_LIST}
+                    />
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}

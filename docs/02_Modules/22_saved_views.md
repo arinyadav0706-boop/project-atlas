@@ -47,6 +47,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-14d | **A new link resets the open list** (audit I-16). Following a link to `/issues?…` while the workspace is already open (the sidebar's Issues, ⌘K's "Search issues", a person's issues) starts over with that link's filter, sort and view, as a fresh visit would. The workspace's own address-bar updates and the refresh after saving a view do not reset it. |
 | BR-15 | **Search matches the title or the key.** `VWP-42` finds keys that start with it, in any letter case. A plain number, `42`, finds issue 42 in every project in scope. Anything else is searched in titles only, so a word that is also a project key ("log") does not return that whole project. |
 | BR-16 | **The view panel counts what it shows** (ADR-0069 §2). All issues and each view in the panel carry a count, worked out with the same filter builder and scope as the list (BR-9a) and capped the same way ("10,000+"). A view whose filter is broken (BR-8) shows "—". The "View all" dialog has no counts. |
+| BR-16a | **The panel reads a page of views, with a count** (FILT-29, 2026-12-29). The page reads the first 8 of the caller's own views and the first 5 shared views by name, and how many of each there are, instead of every view; "View all N views →" uses the count. The view a `?view=` link opens is read by id when it isn't among them. The **View all** dialog (and, below `xl`, the view dropdown's "View all N views") reads `GET /saved-views` when it opens: a first page by name (50) split into My views and Shared with me, with the total. While that page holds every view it filters it in place as you type; when it was cut, it searches the server by name (debounced, newest answer only, `%` and `_` literal — SEC-7) and shows "Type to find more" under a cut list. Each page brings its views' filter names (BR-14c), so a view opened from the dialog names its chips. Dashboards' saved-view picker still reads every view (FILT-32). |
 | BR-17 | **A view's icon comes from its filter** (ADR-0069 §3), first match wins: Bug only → bug; a due filter → calendar; blocked → block; no estimate → hourglass; assigned to me → person; else a filter icon. Shared views show the owner's avatar. |
 | BR-18 | **The Assignee picker offers only people the viewer may see** (ADR-0069 §4): active members of a project in the viewer's scope, plus the people the viewer manages (BR-2a, ADR-0096); for an org admin, every active person in the org. So a link from My team shows "Assignee: <name>", not "One person". **Under `scope=all`** (BR-2b) the list holds anyone's work, so the picker offers **every active member** instead, searched and paged from the people directory (`GET /people`, ADR-0101 §1; FILT-20, amended 2026-12-28); a person picked from it keeps their name on the chip. |
 | BR-19 | **A bad value in a link drops only itself** (ADR-0069 §5). The page leaves out each query value that fails validation and says which. The API still answers a bad value with 422. |
@@ -98,7 +99,7 @@ backfilled — null is what every older view shows. No `NONE`: one spelling of
 | `GET` | `/api/issues?<IssueFilter>&sort=&cursor=&take=` | The cross-project list. No view needed — this is the ad-hoc query. |
 | `GET` | `/api/issues/groups?<IssueFilter>&by=assignee\|priority&sort=&take=&groupOffset=` | The list grouped (BR-21): totals, ≤ 30 groups from `groupOffset` (default 0) with a page each, and `more` (groups after these). |
 | `GET` | `/api/issues/groups/page?<IssueFilter>&by=&key=&sort=&cursor=&take=` | The next page of one group (`key` = user id, priority, or `none` for Unassigned), over the unnarrowed filter's scope. |
-| `GET` | `/api/saved-views` | Views the caller may see: their own, plus shared. |
+| `GET` | `/api/saved-views?q=&take=` | A page of the views the caller may see (their own, plus shared) by name, searched by name: `{ views, hasMore, total, names }` (BR-16a). |
 | `POST` | `/api/saved-views` | Create. |
 | `PATCH` | `/api/saved-views/{id}` | Rename / re-filter / re-share. Owner or org admin (BR-5). |
 | `DELETE` | `/api/saved-views/{id}` | Soft delete. Owner or org admin. |
@@ -112,7 +113,9 @@ Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
   All issues with its count, **My views** (up to 8) and **Shared with me** (up
   to 5, with the owner's avatar and name), each with a count (BR-16) and an
   icon (BR-17); "View all N views →" when there are more; "+ New view" at the
-  bottom. Below `xl` a view dropdown takes its place.
+  bottom. Below `xl` a view dropdown takes its place, ending in "View all N
+  views" when the panel's lists are cut. The **View all** dialog has a search
+  field, the total, and "Type to find more" under a cut list (BR-16a).
 - **Header**: the view's name, a Private or Shared chip, "Unsaved changes",
   and Discard · Save as new · Save (BR-20). ⋯ for Rename, Sharing and Delete
   when the caller may edit the view.
@@ -191,6 +194,10 @@ link that was shipped without.
     the next groups after the last one shown, in the same order (FILT-14).
 22. Grouped with more than 10,000 matches, each group's total equals the
     count of the list it opens, and the count line reads "10,000+" (FILT-23).
+23. Given more than 8 views of their own, the panel shows 8 and "View all N
+    views →" with the right N; the View all dialog lists the first 50 by name
+    with "Type to find more", and typing a later view's name finds it; opening
+    it names its filter's chips (BR-16a).
 
 ## 7. Validation
 
@@ -201,6 +208,9 @@ may clear it); `visibility` the enum. `issueGroupsQuerySchema`: `by` required,
 `key` 1–64 characters; a priority key that names no priority is an empty
 group. `?group=` on the page reads only the two words; anything else is flat. The filter parser is
 shared with the query string, so the two cannot disagree (BR-7).
+`savedViewListQuerySchema` (`GET /saved-views`, BR-16a): `q` (optional,
+trimmed, at most 80 characters, no NUL), `take` (1–100, default 50); anything
+else is a 422.
 
 ## 8. Future Scope
 

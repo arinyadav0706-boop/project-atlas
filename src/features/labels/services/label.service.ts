@@ -5,9 +5,10 @@ import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import { elevate, canWriteContent } from "@/features/authorization/permission";
-import type { LabelDto, LabelListDto } from "@/features/labels/types/label.types";
+import { LABEL_PAGE_SIZE, type LabelDto, type LabelListDto } from "@/features/labels/types/label.types";
 import type {
   CreateLabelInput,
+  LabelListQuery,
   UpdateLabelInput,
 } from "@/features/labels/validation/label.schemas";
 
@@ -46,6 +47,8 @@ async function resolveIssueForWrite(actor: Actor, issueId: string) {
 }
 
 export const LabelService = {
+  // Every label: for the screens that show the whole set (Settings → Labels,
+  // its nav count, the automation rule builder — FILT-32). Pickers read `page`.
   async list(actor: Actor): Promise<LabelListDto> {
     const [items, isLeadAnywhere] = await Promise.all([
       LabelRepository.listByOrg(actor.organizationId),
@@ -53,6 +56,38 @@ export const LabelService = {
     ]);
     return {
       items,
+      hasMore: false,
+      canCreate: canCreateLabel(),
+      canManage: canManageLabels(actor, isLeadAnywhere),
+    };
+  },
+
+  // A first page for the pickers and Label filters, searched on the server
+  // past it, the chosen ids named after it (BR-9, FILT-29).
+  async page(actor: Actor, query: Partial<LabelListQuery> = {}): Promise<LabelListDto> {
+    const take = query.take ?? LABEL_PAGE_SIZE;
+    const q = query.q || undefined;
+    const ids = query.ids ?? [];
+    const [rows, exact, chosen, isLeadAnywhere] = await Promise.all([
+      LabelRepository.listPage(actor.organizationId, { q, take: take + 1 }),
+      // BR-3: the label of exactly these words is listed, so no picker offers
+      // to create it again.
+      q ? LabelRepository.findByNameCI(actor.organizationId, q) : Promise.resolve(null),
+      ids.length > 0 ? LabelRepository.findManyByIds(actor.organizationId, ids) : Promise.resolve([]),
+      ProjectService.isLeadAnywhere(actor),
+    ]);
+    const items: LabelDto[] = rows.slice(0, take);
+    const shown = new Set(items.map((l) => l.id));
+    // After the page, so the page itself reads as it always has.
+    const extra = exact ? [{ id: exact.id, name: exact.name, color: exact.color }, ...chosen] : chosen;
+    for (const label of extra) {
+      if (shown.has(label.id)) continue;
+      shown.add(label.id);
+      items.push(label);
+    }
+    return {
+      items,
+      hasMore: rows.length > take,
       canCreate: canCreateLabel(),
       canManage: canManageLabels(actor, isLeadAnywhere),
     };

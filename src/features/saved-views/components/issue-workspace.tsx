@@ -3,6 +3,7 @@
 import type { ProjectMemberDto } from "@/features/projects/types/project.types";
 import type { FilterNamesDto } from "@/features/saved-views/types/saved-view.types";
 import { normalizeLinkQuery } from "@/features/saved-views/lib/link-query";
+import { mergeFilterNames } from "@/features/saved-views/lib/panel-lists";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
@@ -104,6 +105,7 @@ export function IssueWorkspace({
   people,
   currentUserId,
   views,
+  viewTotals,
   counts,
   filterableFields,
   initialView,
@@ -121,6 +123,8 @@ export function IssueWorkspace({
   currentUserId: string;
   /** From the server; a save, rename or delete refreshes the route. */
   views: SavedViewDto[];
+  /** How many of their own and shared views there are; `views` holds the panel's first pages (BR-16a). */
+  viewTotals: { mine: number; shared: number };
   /** The panel's capped counts, still resolving when the list first paints. */
   counts: PanelCounts;
   /** Fields at least one project enables — the ones worth offering (ADR-0043). */
@@ -275,6 +279,21 @@ export function IssueWorkspace({
   useEffect(() => {
     refreshingViews.current = false;
   }, [views]);
+  // ...and the View all dialog reads its list again (BR-16a). Counted during
+  // render, as React has a prop's change tracked without an effect.
+  const [seenViews, setSeenViews] = useState(views);
+  const [viewsVersion, setViewsVersion] = useState(0);
+  if (seenViews !== views) {
+    setSeenViews(views);
+    setViewsVersion((n) => n + 1);
+  }
+  // Names a View all page brought for its views' filters (BR-14c).
+  const [moreNames, setMoreNames] = useState<FilterNamesDto | null>(null);
+  const addNames = useCallback(
+    (next: FilterNamesDto) => setMoreNames((known) => mergeFilterNames(next, known)),
+    [],
+  );
+  const names = useMemo(() => mergeFilterNames(filterNames, moreNames), [filterNames, moreNames]);
 
   // Re-query whenever the question or the page changes, and keep the URL in
   // step. `replaceState`, not a push: typing should not add history entries.
@@ -546,13 +565,13 @@ export function IssueWorkspace({
 
   const summary = useMemo(
     () => [
-      ...filterChips(filter, knownPeople, currentUserId, filterNames).map((c) => c.label),
+      ...filterChips(filter, knownPeople, currentUserId, names).map((c) => c.label),
       `Project: ${projectText(filter, projects)}`,
       ...(filter.search ? [`Search: “${filter.search}”`] : []),
       `Sort: ${SORT_TEXT[sort]}`,
       ...(group ? [`Grouped by ${group}`] : []),
     ],
-    [filter, knownPeople, currentUserId, projects, sort, group, filterNames],
+    [filter, knownPeople, currentUserId, projects, sort, group, names],
   );
 
   const peopleById = useMemo(() => new Map(knownPeople.map((p) => [p.id, p])), [knownPeople]);
@@ -598,6 +617,7 @@ export function IssueWorkspace({
       <div className="flex min-h-0 flex-1">
       <ViewPanel
         views={views}
+        totals={viewTotals}
         activeViewId={activeViewId}
         currentUserId={currentUserId}
         counts={counts}
@@ -610,10 +630,12 @@ export function IssueWorkspace({
         <div className="mb-3 xl:hidden">
           <ViewSwitcher
             views={views}
+            total={viewTotals.mine + viewTotals.shared}
             activeView={activeView}
             onSelect={selectView}
             onClear={() => selectView(null)}
             onDelete={(view) => setDeleting(view)}
+            onViewAll={() => setAllViewsOpen(true)}
           />
         </div>
 
@@ -668,7 +690,7 @@ export function IssueWorkspace({
         )}
 
         <WorkspaceFilterRow
-          names={filterNames}
+          names={names}
           onPersonPicked={rememberPerson}
           filter={filter}
           sort={sort}
@@ -791,11 +813,12 @@ export function IssueWorkspace({
       <AllViewsDialog
         open={allViewsOpen}
         onOpenChange={setAllViewsOpen}
-        views={views}
+        reloadKey={viewsVersion}
         currentUserId={currentUserId}
         activeViewId={activeViewId}
         onSelect={selectView}
         onDelete={(view) => setDeleting(view)}
+        onNames={addNames}
       />
 
       <DeleteViewDialog

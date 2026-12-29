@@ -42,6 +42,11 @@ export interface FilterNamesDto {
   people: Record<string, string>;
 }
 
+// GET /saved-views (FILT-29, BR-16a). Here, not in the zod schema, so the
+// workspace reads them without loading zod (PERF-26).
+export const SAVED_VIEW_PAGE_SIZE = 50;
+export const SAVED_VIEW_PAGE_MAX = 100;
+
 export interface SavedViewDto {
   id: string;
   name: string;
@@ -149,4 +154,18 @@ export interface IssueGroupedQueryResultDto {
 export interface IssueGroupPageDto {
   items: CrossProjectIssueDto[];
   nextCursor: string | null;
+}
+
+/** A page of the views the caller may open, by name (BR-16a). */
+export interface SavedViewPageDto {
+  views: SavedViewDto[];
+  /** More match than were read: the dialog searches the server. */
+  hasMore: boolean;
+  /** How many views match the words, read or not. */
+  total: number;
+}
+
+/** GET /saved-views: a page and the names its filters need (BR-14c). */
+export interface SavedViewListDto extends SavedViewPageDto {
+  names: FilterNamesDto;
 }

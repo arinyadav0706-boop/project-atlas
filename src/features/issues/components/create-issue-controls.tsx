@@ -9,6 +9,8 @@ import {
   PopoverTrigger,
 } from "@/shared/components/ui/popover";
 import { cn } from "@/shared/lib/utils";
+import { searchIsCurrent } from "@/shared/lib/paged-search";
+import { useLabelSearch, type LabelOption } from "@/features/labels/hooks/use-label-search";
 
 // Stitch 12's form parts. Classes are 12's own; hexes are tokens (#0B0D12
 // foreground, #5F6672 muted-foreground, #E8EAED border, #1F63B8 accent). The
@@ -577,19 +579,24 @@ export function MultiPicker({
 
 /**
  * 12's Labels: chips and a text input in one box; typing suggests labels and
- * offers to create one (17_labels BR-1).
+ * offers to create one (17_labels BR-1). Past a cut first page the
+ * suggestions come from the server (BR-9).
  */
 export function LabelInput({
   id,
   values,
   labels,
+  hasMore = false,
   onChange,
   canCreate,
   onCreate,
 }: {
   id?: string;
   values: string[];
+  /** The first page of the organization's labels, and any created here. */
   labels: { id: string; name: string }[];
+  /** The first page was cut: suggestions are searched on the server. */
+  hasMore?: boolean;
   onChange: (values: string[]) => void;
   canCreate: boolean;
   onCreate: (name: string) => Promise<string | null>;
@@ -597,23 +604,27 @@ export function LabelInput({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Labels added from a search, so their chips stay named.
+  const [picked, setPicked] = useState<LabelOption[]>([]);
   const input = useRef<HTMLInputElement>(null);
-  const byId = new Map(labels.map((l) => [l.id, l]));
+  const search = useLabelSearch(query, { enabled: true, initial: { items: labels, hasMore } });
+  const current = searchIsCurrent(search, query);
+  const byId = new Map([...picked, ...labels].map((l) => [l.id, l]));
   const q = query.trim();
-  const suggestions = labels
-    .filter(
-      (l) => !values.includes(l.id) && l.name.toLowerCase().includes(q.toLowerCase()),
-    )
-    .slice(0, 8);
-  const exact = labels.some((l) => l.name.toLowerCase() === q.toLowerCase());
+  const suggestions = search.items.filter((l) => !values.includes(l.id)).slice(0, 8);
+  // A search always lists the exact match, so this holds past the first page.
+  const exact = search.items.some((l) => l.name.toLowerCase() === q.toLowerCase());
   const first = suggestions[0];
   // 12's blue check marks the label that Enter adds (see onKeyDown below).
+  // Only an answer to these words may be picked from, or created past.
   const enterPicks =
-    q && first && (first.name.toLowerCase() === q.toLowerCase() || !canCreate)
+    q && current && first && (first.name.toLowerCase() === q.toLowerCase() || !canCreate)
       ? first.id
       : null;
 
   function add(labelId: string) {
+    const label = search.items.find((l) => l.id === labelId);
+    if (label && !byId.has(labelId)) setPicked((known) => [...known, label]);
     onChange([...values, labelId]);
     setQuery("");
     input.current?.focus();
@@ -629,7 +640,7 @@ export function LabelInput({
 
   return (
     <Popover
-      open={open && (suggestions.length > 0 || (canCreate && q.length > 0))}
+      open={open && (suggestions.length > 0 || (canCreate && q.length > 0) || search.hasMore)}
       onOpenChange={setOpen}
     >
       <PopoverAnchor asChild>
@@ -658,7 +669,7 @@ export function LabelInput({
               if (e.key === "Enter" && q) {
                 e.preventDefault();
                 if (enterPicks) add(enterPicks);
-                else void create();
+                else if (current && !exact) void create();
               } else if (e.key === "Backspace" && !query && values.length > 0) {
                 onChange(values.slice(0, -1));
               } else if (e.key === "ArrowDown") {
@@ -696,7 +707,10 @@ export function LabelInput({
             {label.id === enterPicks && <CheckIcon className="size-4 text-brand" />}
           </button>
         ))}
-        {canCreate && q && !exact && (
+        {search.hasMore && !q && (
+          <p className="px-3 py-1.5 text-[12px] text-muted-foreground">Type to find more</p>
+        )}
+        {canCreate && q && current && !exact && (
           <button
             type="button"
             data-option

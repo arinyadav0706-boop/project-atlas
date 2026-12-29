@@ -14,6 +14,7 @@ import type {
   ComponentListDto,
 } from "@/features/components/types/component.types";
 import type { LabelDto, LabelListDto } from "@/features/labels/types/label.types";
+import { labelsUrl } from "@/features/labels/lib/label-search";
 import type {
   CustomFieldDefinitionDto,
   ProjectCustomFieldsDto,
@@ -108,17 +109,22 @@ export function useCreateIssueOptions(
   return state;
 }
 
-/** The organization's labels, loaded once per open dialog (17_labels BR-1). */
+/**
+ * The first page of the organization's labels, loaded once per open dialog
+ * (17_labels BR-1); past it the field searches the server (BR-9).
+ */
 export function useOrgLabels(open: boolean) {
   const [labels, setLabels] = useState<LabelDto[]>([]);
+  const [hasMore, setHasMore] = useState(false);
   const [canCreate, setCanCreate] = useState(false);
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    apiRequest<LabelListDto>("/api/labels")
+    apiRequest<LabelListDto>(labelsUrl())
       .then((list) => {
         if (cancelled) return;
         setLabels(list.items);
+        setHasMore(list.hasMore);
         setCanCreate(list.canCreate);
       })
       .catch(() => {
@@ -128,5 +134,5 @@ export function useOrgLabels(open: boolean) {
       cancelled = true;
     };
   }, [open]);
-  return { labels, setLabels, canCreate };
+  return { labels, setLabels, hasMore, canCreate };
 }

@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/db";
-import { insensitiveEquals } from "@/shared/lib/insensitive-equals";
+import { insensitiveContains, insensitiveEquals } from "@/shared/lib/insensitive-equals";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // Labels are org-scoped entities; the issue<->label link lives in `issue_labels`.
@@ -16,6 +16,27 @@ export const LabelRepository = {
       where: { organizationId, deletedAt: null },
       select: labelSelect,
       orderBy: [{ name: "asc" }],
+    });
+  },
+
+  // A page by name, searched on any part of it (17_labels BR-9); the caller
+  // asks for one more than it shows to learn whether there are more.
+  listPage(organizationId: string, page: { q?: string; take: number }) {
+    return prisma.label.findMany({
+      where: { organizationId, deletedAt: null, ...(page.q ? { name: insensitiveContains(page.q) } : {}) },
+      select: labelSelect,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: page.take,
+    });
+  },
+
+  // These ids, as far as they are live labels of the organization: a chosen
+  // label, named even when it is past a picker's first page (BR-9).
+  findManyByIds(organizationId: string, ids: string[]) {
+    return prisma.label.findMany({
+      where: { id: { in: ids }, organizationId, deletedAt: null },
+      select: labelSelect,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
     });
   },
 
