@@ -66,6 +66,7 @@ Decisions here are recorded formally in `docs/11_ADR/0002-tech-stack-selection.m
 | GitHub Actions | Free for the required volume, integrates directly with the repo, no extra account/tool for the team to learn |
 | ESLint + Prettier | Enforce `04_Coding_Standards.md` automatically |
 | Vitest / Playwright (Phase 3+) | Unit + e2e testing; introduced in `docs/08_Testing/` |
+| React Testing Library + happy-dom (dev only) | Component tests (`*.test.tsx`), added 2026-12-29 for PERF-19; never shipped to the browser. happy-dom rather than jsdom: current jsdom needs Node 22.22+, and CI and local run Node 22 below that |
 | Docker + Docker Compose | Local parity with production and the path to Azure |
 
 ## 8. Explicitly Rejected (for now) and Why

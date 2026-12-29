@@ -59,6 +59,9 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
     "@playwright/test": "^1.61.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.16.5",
     "@types/react": "^19.2.18",
@@ -69,6 +72,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.1.8",
+    "happy-dom": "^21.0.4",
     "playwright-core": "^1.61.1",
     "postcss": "^8.4.47",
     "prettier": "^3.3.3",

@@ -7,8 +7,9 @@ type Loader = () => Promise<unknown>;
 const started = new WeakMap<Loader, Promise<unknown>>();
 
 /** Starts `load` once and returns the same promise to every later caller. */
-export function preload(load: Loader): Promise<unknown> {
-  let pending = started.get(load);
+export function preload<T>(load: () => Promise<T>): Promise<T> {
+  // Only `load` itself ever stores under `load`, so what comes back is its own result.
+  let pending = started.get(load) as Promise<T> | undefined;
   if (!pending) {
     // A failed fetch is retried by the next caller rather than remembered.
     pending = load().catch((error: unknown) => {
@@ -25,14 +26,17 @@ export function preload(load: Loader): Promise<unknown> {
  * competes with what the page needs to show. Returns a cancel function.
  */
 export function preloadWhenIdle(load: Loader): () => void {
-  let cancelled = false;
-  let cancelIdle = () => {};
-  const run = () => {
-    if (cancelled) return;
+  return whenIdle(() => {
     preload(load).catch(() => {
       // Idle preloading is best effort; opening the thing loads it again.
     });
-  };
+  });
+}
+
+/** Calls `run` once the browser is idle after the page has loaded. Returns a cancel function. */
+export function whenIdle(run: () => void): () => void {
+  let cancelled = false;
+  let cancelIdle = () => {};
   const schedule = () => {
     if (cancelled) return;
     if (typeof window.requestIdleCallback === "function") {

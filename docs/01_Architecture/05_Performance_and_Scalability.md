@@ -133,7 +133,9 @@ Server/Client split is correct. Watch items:
   uses `lazyModule` (PERF-26). zod costs about 32 kB gzip.
 - **Anything that opens on a click loads apart from the page** — when idle,
   or when the pointer or focus reaches its button (`preloadWhenIdle`,
-  `useOpenedOnce`, `LazyCreateIssueDialog`). Measure First Load JS on a
+  `useOpenedOnce`, `LazyCreateIssueDialog`). A Radix trigger itself can wait
+  too, behind a plain button that looks and reads the same
+  (`useDeferredTrigger`, PERF-19); keep its focus and early-press handling. Measure First Load JS on a
   webpack build after any feature that adds client code (05 §Performance
   budgets); a page over budget is a bug, not a reason to raise it.
 - **Name icons as `ms.<icon>`** (`import * as ms from
@@ -475,6 +477,52 @@ shell names 23), 5–8 kB on Home, Issues, Board and Backlog (45–74 icons),
 instead of 27.7 kB. That is about 24 kB less on the shell-only pages and
 Sign in, and 19–22 kB less on the project tabs, minus about 20 B gzip of
 webpack wrapper per icon. Re-measure on the next `next build --webpack`.
+
+### The top bar's menu and bell, on demand (2026-12-29, PERF-19)
+
+The avatar menu (Radix `DropdownMenu`) and the bell (`Popover`) were the
+last Radix code in the shell: Menu, Popper, DismissableLayer, FocusScope,
+Collection and RovingFocus loaded with every page so either could open.
+Now the page draws a plain `<button>` for each, with the same face
+(`AccountButton`, `NotificationBellButton`, shared by both versions), the
+same accessible name (`Account, <name>`, `Notifications (3 unread)`),
+`aria-haspopup` (`menu`, `dialog`) and `aria-expanded="false"`, and the
+unread dot. The Radix version (`account-menu.tsx`,
+`notification-bell-popover.tsx`) loads when the page is idle or the pointer
+or focus reaches the button, and replaces the plain one as soon as it
+arrives (`useDeferredTrigger`, `shared/hooks/use-deferred-trigger.ts`). The
+bell's list still loads apart again, as before (PERF-16).
+
+A swap mustn't cost anyone their place or their press:
+
+- **Focus.** If the plain button had focus when the code arrived, the real
+  trigger takes it, before the menu's own focus handling runs, so a menu
+  opened at that moment still returns focus to it on close. The focus check
+  and the swap are one synchronous step (`flushSync`).
+- **A press before the code.** The plain button takes the presses the Radix
+  trigger would: for the menu, pointer down and Enter, Space or ArrowDown;
+  for the bell, a click or Enter/Space. Each is remembered (a second press
+  takes it back, as a toggle) and the real one mounts open. Pointer down
+  counts for the bell too, because if the code lands between press and
+  release the click reaches no button. A menu opened by a key puts focus on
+  its first item, as Radix does when it sees the key itself; an early bell
+  open fetches its list as opening always has.
+- **Nothing else changes.** Once swapped, it is the same Radix component as
+  before. The e2e specs that open them (`sign-in.spec.ts`,
+  `notifications.spec.ts`) needed no change.
+
+Covered by component tests (React Testing Library on happy-dom,
+`lazy-account-menu.test.tsx`, `notification-bell.test.tsx`), which hold
+each chunk back until the test lets it arrive.
+
+What it saves depends on the page. Every page loses the Radix Menu code
+(Menu, Collection, RovingFocus) unless it draws a dropdown menu of its own.
+Popper, DismissableLayer and FocusScope go only from pages that draw no
+Radix menu, popover, select or tooltip themselves, the lightest being
+Profile, admin Organization and admin Feature flags. Most other pages
+(Home's panel menu, list pagination, filters) still load them for their own
+controls, so they save less. Not measured in the agent run (no production
+build); measure on the next `next build --webpack`.
 
 ## Future-proofing flags (plan, don't build yet)
 

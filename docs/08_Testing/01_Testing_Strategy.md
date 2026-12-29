@@ -10,6 +10,7 @@ documented standards and actual coverage.
 | Layer | Runs against | Proves | Where |
 |---|---|---|---|
 | **Unit** | Pure logic, mocked repo | Business rules & workflow in isolation | `src/**/*.test.ts` |
+| **Component** | React Testing Library on happy-dom, mocked API | Focus, keyboard and open/close behaviour a page's markup can't show (first: PERF-19's on-demand top-bar menus) | `src/**/*.test.tsx`, each starting `// @vitest-environment happy-dom`; runs in `npm test` |
 | **RBAC matrix** | Service + mocked repo | Every (role × action) allow/deny — the `15_roles.md` standard | `*.rbac.test.ts` |
 | **API contract** | Route handlers, mocked services | Auth guard, Zod validation, status codes, error→HTTP mapping | `src/app/api/**/route.test.ts` |
 | **Integration** | **Real Postgres** | Actual SQL: pagination, soft-delete, key-gen under concurrency, tenant isolation | `src/**/*.integration.test.ts` |
