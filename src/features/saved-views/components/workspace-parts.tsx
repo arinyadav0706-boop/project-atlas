@@ -126,13 +126,13 @@ export function WorkspaceHeader({
   );
 }
 
-/** "312 issues · 5 projects" (ADR-0069 §7). */
 /** "5 projects", or "up to 40 projects" when only the scope is known (PERF-28). */
 export function projectsLabel(projects: number | null, projectsInScope: number): string {
   const n = projects ?? projectsInScope;
   return `${projects === null ? "up to " : ""}${NUMBER.format(n)} ${n === 1 ? "project" : "projects"}`;
 }
 
+/** "312 issues · 5 projects" (ADR-0069 §7). */
 export function CountLine({
   total,
   capped,
