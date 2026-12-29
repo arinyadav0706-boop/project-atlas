@@ -42,6 +42,7 @@ import {
   weekdayDate,
 } from "@/features/reports/lib/report-kpis";
 import { CardMenu, ReportEmpty, ReportPanel } from "./report-parts";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // The Stitch 16 chart cards. Each draws through the shared ECharts wrapper
 // (ADR-0036); only the burndown fetches, because its sprint and unit are the
@@ -287,15 +288,15 @@ export function BurndownCard({
             <Chart buildOption={buildOption} height={260} summary={burndownSummary(points, data.unit)} />
           </>
         ) : data.reasonCode === "NOT_STARTED" && data.startDate ? (
-          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title={`${data.sprintName} hasn't started`}>
+          <ReportEmpty icon={ms.show_chart_opsz24} tone="blue" title={`${data.sprintName} hasn't started`}>
             The burndown begins on the sprint&apos;s start date, {weekdayDate(data.startDate)}.
           </ReportEmpty>
         ) : data.reasonCode === "NO_DATES" ? (
-          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title={`${data.sprintName} has no dates yet`}>
+          <ReportEmpty icon={ms.show_chart_opsz24} tone="blue" title={`${data.sprintName} has no dates yet`}>
             The burndown begins once the sprint has a start and an end date.
           </ReportEmpty>
         ) : (
-          <ReportEmpty icon="show_chart:opsz=24" tone="blue" title="No sprint yet">
+          <ReportEmpty icon={ms.show_chart_opsz24} tone="blue" title="No sprint yet">
             {data.reason ?? "Plan a sprint on the Backlog to see its burndown here."}
           </ReportEmpty>
         )}
@@ -359,7 +360,7 @@ export function StatusCard({
       footer={<p className="mt-2 text-[11px] text-muted-foreground">All live issues, Done included</p>}
     >
       {data.total === 0 ? (
-        <ReportEmpty icon="task_alt:opsz=24" tone="green" title="No issues yet">
+        <ReportEmpty icon={ms.task_alt_opsz24} tone="green" title="No issues yet">
           The breakdown appears once the project has issues.
         </ReportEmpty>
       ) : (
@@ -481,7 +482,7 @@ export function VelocityCard({
       }
     >
       {n === 0 ? (
-        <ReportEmpty icon="bar_chart:opsz=24" tone="violet" title="No completed sprints yet">
+        <ReportEmpty icon={ms.bar_chart_opsz24} tone="violet" title="No completed sprints yet">
           Velocity appears after your first sprint is completed.
         </ReportEmpty>
       ) : (

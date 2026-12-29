@@ -2,6 +2,7 @@
 
 import { Suspense, lazy, useEffect, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
 import { preload, preloadWhenIdle } from "@/shared/lib/preload";
 import type { HomePanelId } from "@/features/home/lib/home-layout";
@@ -35,7 +36,7 @@ export function CustomizeHome({ layout, available }: { layout: HomeLayoutDto; av
         onFocus={warm}
         className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <MaterialSymbol name="tune" size={16} className="text-muted-foreground" />
+        <MaterialSymbol name={ms.tune} size={16} className="text-muted-foreground" />
         Customize
       </button>
       {mounted && (

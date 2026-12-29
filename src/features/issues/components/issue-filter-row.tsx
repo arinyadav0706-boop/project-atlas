@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -144,11 +145,11 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
             )}
           >
             {look === "issues" ? (
-              <MaterialSymbol name="search:opsz=24" size={16} />
+              <MaterialSymbol name={ms.search_opsz24} size={16} />
             ) : look === "board" ? (
-              <MaterialSymbol name="search:wght=450" size={16} />
+              <MaterialSymbol name={ms.search_wght450} size={16} />
             ) : (
-              <MaterialSymbol name="search" size={14} />
+              <MaterialSymbol name={ms.search} size={14} />
             )}
             <input
               type="search"
@@ -379,11 +380,11 @@ export function IssueFilterRow<Q extends FilterRowQuery>({
                 )}
               >
                 {look === "issues" ? (
-                  <MaterialSymbol name="add:opsz=24" size={16} />
+                  <MaterialSymbol name={ms.add_opsz24} size={16} />
                 ) : look === "board" ? (
-                  <MaterialSymbol name="add:wght=450" size={14} />
+                  <MaterialSymbol name={ms.add_wght450} size={14} />
                 ) : (
-                  <MaterialSymbol name="add:wght=600" size={12} />
+                  <MaterialSymbol name={ms.add_wght600} size={12} />
                 )}
                 Filter
               </button>
@@ -608,11 +609,11 @@ function Caret() {
   return (
     <span className="text-muted-foreground">
       {look === "issues" ? (
-        <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+        <MaterialSymbol name={ms.arrow_drop_down_opsz24} size={16} />
       ) : look === "board" ? (
-        <MaterialSymbol name="expand_more:wght=450" size={14} />
+        <MaterialSymbol name={ms.expand_more_wght450} size={14} />
       ) : (
-        <MaterialSymbol name="expand_more" size={12} />
+        <MaterialSymbol name={ms.expand_more} size={12} />
       )}
     </span>
   );
@@ -706,7 +707,7 @@ function Chip({
         aria-label={`Remove ${label}`}
         className="ml-0.5 rounded-full hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <MaterialSymbol name="close:opsz=24" size={14} />
+        <MaterialSymbol name={ms.close_opsz24} size={14} />
       </button>
     </span>
   );

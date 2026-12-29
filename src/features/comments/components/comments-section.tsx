@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
@@ -321,7 +322,7 @@ export function CommentsSection({
                 >
                   <span>Show older comments</span>
                   {drawer ? (
-                    <MaterialSymbol name="expand_more" size={16} />
+                    <MaterialSymbol name={ms.expand_more} size={16} />
                   ) : (
                     <span aria-hidden>▾</span>
                   )}

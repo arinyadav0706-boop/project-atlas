@@ -3,6 +3,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { apiRequest } from "@/shared/lib/api-client";
 import { preload, preloadWhenIdle } from "@/shared/lib/preload";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
@@ -85,7 +86,7 @@ export function NotificationBell() {
           aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ""}`}
           className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <MaterialSymbol name="notifications" size={20} />
+          <MaterialSymbol name={ms.notifications} size={20} />
           {/* A dot, as Stitch draws it; the number is in the label. */}
           {unread > 0 && <span className="absolute right-2 top-2 size-1.5 rounded-full bg-brand" />}
         </button>

@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import type {
@@ -265,7 +266,7 @@ function PageBody({
           className="flex items-center justify-between gap-3 py-1.5 text-xs"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <MaterialSymbol name="alt_route:opsz=24" size={14} className="text-hint" />
+            <MaterialSymbol name={ms.alt_route_opsz24} size={14} className="text-hint" />
             <span className="truncate rounded bg-accent-tint px-1.5 py-0.5 font-mono text-xs text-accent hover:underline">
               {branch.title}
             </span>
@@ -318,7 +319,7 @@ function MergeRequestRow({ link }: { link: CodeLinkDto }) {
     >
       <span className="flex min-w-0 items-center gap-2">
         <MaterialSymbol
-          name="call_merge:opsz=24"
+          name={ms.call_merge_opsz24}
           size={14}
           className={mergeIconTone(link.state)}
         />
@@ -395,7 +396,7 @@ function DrawerBody({
           {...EXTERNAL}
           className="flex min-w-0 items-center gap-2 text-xs"
         >
-          <MaterialSymbol name="alt_route" size={16} className="text-muted-foreground" />
+          <MaterialSymbol name={ms.alt_route} size={16} className="text-muted-foreground" />
           <span className="truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent hover:underline">
             {branch.title}
           </span>
@@ -405,7 +406,7 @@ function DrawerBody({
           "latest" is the one commit, on the host (audit I-14). */}
       {latestCommit && (
         <span className="flex items-center gap-2 pl-0.5 text-xs text-muted-foreground">
-          <MaterialSymbol name="commit" size={15} />
+          <MaterialSymbol name={ms.commit} size={15} />
           <span suppressHydrationWarning>
             <Link
               href={developmentHref(projectId, issueId, "COMMIT")}
@@ -435,7 +436,7 @@ function DrawerBody({
           )}
         >
           <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-            <MaterialSymbol name="call_merge" size={16} className={mergeIconTone(mr.state)} />
+            <MaterialSymbol name={ms.call_merge} size={16} className={mergeIconTone(mr.state)} />
             <span className="truncate group-hover:underline">
               {mergeRequestRef(mr)} {mr.title}
             </span>

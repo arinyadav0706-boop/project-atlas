@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { Switch } from "@/shared/components/ui/switch";
 import {
@@ -209,7 +210,7 @@ export function WebhooksCard({
                                 onClick={() => onEdit(hook)}
                                 className="flex size-[30px] items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
                               >
-                                <MaterialSymbol name="edit" size={18} />
+                                <MaterialSymbol name={ms.edit} size={18} />
                               </button>
                               <button
                                 type="button"
@@ -219,7 +220,7 @@ export function WebhooksCard({
                                 onClick={() => onDelete(hook)}
                                 className="flex size-[30px] items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#FFF0F3] hover:text-[#CD2F6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:text-muted-foreground dark:hover:bg-danger-tint dark:hover:text-danger-text"
                               >
-                                <MaterialSymbol name="delete" size={18} />
+                                <MaterialSymbol name={ms.delete} size={18} />
                               </button>
                             </span>
                           </td>
@@ -231,7 +232,7 @@ export function WebhooksCard({
                               <p className="flex items-start gap-1.5 text-xs text-[#B45309] dark:text-warning-ink">
                                 {/* #F76707 is 2.9:1 on the hover grey; #F26400 keeps the icon at 3:1. */}
                                 <MaterialSymbol
-                                  name="warning"
+                                  name={ms.warning}
                                   size={15}
                                   className="mt-px shrink-0 text-[#F26400] dark:text-warning-ink"
                                 />

@@ -1,4 +1,5 @@
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import type {
@@ -20,14 +21,14 @@ export const TYPE_META: Record<
   IssueTypeDto,
   { label: string; icon: MaterialSymbolName; icon20: MaterialSymbolName; tone: string }
 > = {
-  EPIC: { label: "Epic", icon: "bolt:opsz=24", icon20: "bolt", tone: "text-cat-violet" },
-  STORY: { label: "Story", icon: "bookmark:opsz=24", icon20: "bookmark", tone: "text-type-story" },
-  TASK: { label: "Task", icon: "check_box:opsz=24", icon20: "check_box", tone: "text-brand" },
-  BUG: { label: "Bug", icon: "bug_report:opsz=24", icon20: "bug_report", tone: "text-cat-pink" },
+  EPIC: { label: "Epic", icon: ms.bolt_opsz24, icon20: ms.bolt, tone: "text-cat-violet" },
+  STORY: { label: "Story", icon: ms.bookmark_opsz24, icon20: ms.bookmark, tone: "text-type-story" },
+  TASK: { label: "Task", icon: ms.check_box_opsz24, icon20: ms.check_box, tone: "text-brand" },
+  BUG: { label: "Bug", icon: ms.bug_report_opsz24, icon20: ms.bug_report, tone: "text-cat-pink" },
   SUBTASK: {
     label: "Subtask",
-    icon: "subdirectory_arrow_right:opsz=24",
-    icon20: "subdirectory_arrow_right",
+    icon: ms.subdirectory_arrow_right_opsz24,
+    icon20: ms.subdirectory_arrow_right,
     tone: "text-type-subtask",
   },
 };
@@ -58,27 +59,27 @@ export const PRIORITY_META: Record<
 > = {
   HIGHEST: {
     label: "Highest",
-    icon: "keyboard_double_arrow_up:opsz=24",
-    icon20: "keyboard_double_arrow_up",
+    icon: ms.keyboard_double_arrow_up_opsz24,
+    icon20: ms.keyboard_double_arrow_up,
     tone: "text-danger-ink",
   },
   HIGH: {
     label: "High",
-    icon: "keyboard_arrow_up:opsz=24",
-    icon20: "keyboard_arrow_up",
+    icon: ms.keyboard_arrow_up_opsz24,
+    icon20: ms.keyboard_arrow_up,
     tone: "text-cat-orange-ink",
   },
-  MEDIUM: { label: "Medium", icon: "drag_handle:opsz=24", icon20: "drag_handle", tone: "text-eagle" },
+  MEDIUM: { label: "Medium", icon: ms.drag_handle_opsz24, icon20: ms.drag_handle, tone: "text-eagle" },
   LOW: {
     label: "Low",
-    icon: "keyboard_arrow_down:opsz=24",
-    icon20: "keyboard_arrow_down",
+    icon: ms.keyboard_arrow_down_opsz24,
+    icon20: ms.keyboard_arrow_down,
     tone: "text-muted-foreground",
   },
   LOWEST: {
     label: "Lowest",
-    icon: "keyboard_double_arrow_down:opsz=24",
-    icon20: "keyboard_double_arrow_down",
+    icon: ms.keyboard_double_arrow_down_opsz24,
+    icon20: ms.keyboard_double_arrow_down,
     tone: "text-muted-foreground",
   },
 };

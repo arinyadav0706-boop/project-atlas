@@ -1,6 +1,7 @@
 "use client";
 
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { stableTint } from "@/shared/lib/stable-colour";
@@ -315,7 +316,7 @@ export function IssuePreview({
           </Field>
           <Field label="Priority">
             <span className={cn("flex items-center gap-1", priority.tone)}>
-              <MaterialSymbol name="flag" size={16} />
+              <MaterialSymbol name={ms.flag} size={16} />
               <span>{priority.label}</span>
             </span>
           </Field>

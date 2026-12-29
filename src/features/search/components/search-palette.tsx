@@ -2,6 +2,7 @@
 
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { preload, preloadWhenIdle } from "@/shared/lib/preload";
 import type { SearchRecentItem } from "@/features/search/types/search.types";
 
@@ -67,7 +68,7 @@ export function SearchPalette() {
         aria-keyshortcuts="Meta+K Control+K"
         className="flex h-9 w-full items-center gap-2 rounded-full border border-border bg-surface-sunken px-3 text-xs text-muted-foreground transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <MaterialSymbol name="search" size={18} />
+        <MaterialSymbol name={ms.search} size={18} />
         <span className="hidden flex-1 truncate text-left sm:inline">Search</span>
         <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
           ⌘K

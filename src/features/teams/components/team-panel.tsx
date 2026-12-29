@@ -5,6 +5,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   Drawer,
@@ -171,7 +172,7 @@ function PanelBody({
           {editing ? `Name, manager, parent team and members of ${team?.name}.` : "Name, manager and parent team."}
         </DrawerDescription>
         <DrawerClose aria-label="Close panel" className={cn(ROUND_X, "size-8")}>
-          <MaterialSymbol name="close" size={20} />
+          <MaterialSymbol name={ms.close} size={20} />
         </DrawerClose>
       </div>
 
@@ -211,7 +212,7 @@ function PanelBody({
             id="team-parent"
             value={parentId}
             onChange={(e) => setParentId(e.target.value)}
-            icon="keyboard_arrow_down"
+            icon={ms.keyboard_arrow_down}
             iconSize={18}
             iconClassName={cn("right-3", MUTED)}
             className="w-full"
@@ -242,7 +243,7 @@ function PanelBody({
             onClick={() => onDelete(team)}
             className="inline-flex items-center gap-1.5 rounded text-[13px] font-semibold text-[#C2413F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-danger-text"
           >
-            <MaterialSymbol name="delete" size={18} />
+            <MaterialSymbol name={ms.delete} size={18} />
             <span>Delete team</span>
           </button>
         ) : (
@@ -333,7 +334,7 @@ function ManagerField({
           onClick={() => onChange(null)}
           className={cn(ROUND_X, "size-6")}
         >
-          <MaterialSymbol name="close" size={16} />
+          <MaterialSymbol name={ms.close} size={16} />
         </button>
       )}
     </div>
@@ -437,7 +438,7 @@ function Members({
             onFocus={warmPersonPicker}
             className="flex h-9 w-full items-center gap-2 rounded-full border border-[#E8EAED] bg-[#F8F9FA] px-3.5 text-left text-[13px] font-medium text-[#2E3440] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 dark:border-border dark:bg-surface-sunken dark:text-foreground-soft dark:hover:bg-muted"
           >
-            <MaterialSymbol name="person_add" size={17} className={MUTED} />
+            <MaterialSymbol name={ms.person_add} size={17} className={MUTED} />
             Add member
           </button>
         </PopoverTrigger>
@@ -485,7 +486,7 @@ function Members({
                 aria-label={`Remove ${m.name}`}
                 className={cn(ROUND_X, "size-[26px]")}
               >
-                <MaterialSymbol name="close" size={16} />
+                <MaterialSymbol name={ms.close} size={16} />
               </button>
             </li>
           ))}

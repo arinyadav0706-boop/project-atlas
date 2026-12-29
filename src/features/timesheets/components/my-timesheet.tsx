@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { TimesheetGrid, rowDomId, type RowAction } from "@/features/timesheets/components/timesheet-grid";
 import { cellDomId } from "@/features/timesheets/components/timesheet-cell";
 import type { AddRowKind } from "@/features/timesheets/components/add-row-dialog";
@@ -193,7 +194,7 @@ export function MyTimesheet({
   const emptyState = (
     <div className="flex h-[260px] flex-col items-center justify-center p-6 text-center">
       <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
-        <MaterialSymbol name="schedule" size={28} />
+        <MaterialSymbol name={ms.schedule} size={28} />
       </div>
       <p className="mb-1.5 text-[15px] font-semibold text-foreground">Nothing logged this week yet</p>
       <p className="mb-5 max-w-[420px] text-[13px] text-muted-foreground">
@@ -224,7 +225,7 @@ export function MyTimesheet({
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <PageHeader title="My timesheet" week={week}>
           <button type="button" aria-label="Previous week" onClick={() => go(addDays(p, -1))} className={cn(OUTLINE, "w-9 px-0 text-foreground-soft")}>
-            <MaterialSymbol name="chevron_left" size={18} />
+            <MaterialSymbol name={ms.chevron_left} size={18} />
           </button>
           <button
             type="button"
@@ -232,7 +233,7 @@ export function MyTimesheet({
             onClick={() => go(addDays(week.periodEnd, 1))}
             className={cn(OUTLINE, "w-9 px-0 text-foreground-soft")}
           >
-            <MaterialSymbol name="chevron_right" size={18} />
+            <MaterialSymbol name={ms.chevron_right} size={18} />
           </button>
           <label className={cn(OUTLINE, "relative cursor-pointer text-foreground focus-within:ring-2 focus-within:ring-brand tabular-nums")}>
             <span>{periodLabel(p, week.periodEnd)}</span>
@@ -259,7 +260,7 @@ export function MyTimesheet({
             role="alert"
             className="flex items-center gap-2.5 rounded-xl border border-[#F5C2C0] bg-danger-tint px-4 py-2.5 text-[13px] text-foreground-soft dark:border-[#5A2A2A]"
           >
-            <MaterialSymbol name="error:fill=1" size={18} className="text-danger-text dark:text-[#F4A3A1]" />
+            <MaterialSymbol name={ms.error_fill1} size={18} className="text-danger-text dark:text-[#F4A3A1]" />
             <div>
               <span className="font-semibold text-[#C1413F] dark:text-[#F4A3A1]">Returned for changes</span>{" "}
               <span className="ml-1.5">
@@ -274,7 +275,7 @@ export function MyTimesheet({
         {/* Not drawn in Stitch: who unlocked the week and why (BR-34). */}
         {week.unlockedBy && !week.locked && week.status !== "SUBMITTED" && (
           <div className="flex items-center gap-2 rounded-xl bg-surface-sunken px-4 py-2.5 text-[13px] text-foreground-soft">
-            <MaterialSymbol name="info" size={18} className="text-muted-foreground" />
+            <MaterialSymbol name={ms.info} size={18} className="text-muted-foreground" />
             <span>
               Unlocked by <span className="font-semibold">{week.unlockedBy.name}</span> — “{week.unlockedBy.reason}”. Changes send
               it back for approval.
@@ -412,7 +413,7 @@ export function MyTimesheet({
               key={`${problem.code}-${problem.rowId}-${problem.date}-${i}`}
               className="flex items-start gap-2.5 rounded-xl border border-l-[3px] border-line border-l-danger bg-background px-3.5 py-3"
             >
-              <MaterialSymbol name="error:fill=1" size={18} className="mt-px text-danger" />
+              <MaterialSymbol name={ms.error_fill1} size={18} className="mt-px text-danger" />
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="text-[13px] font-semibold text-foreground">{PROBLEM_TITLE[problem.code]}</div>
                 <div className="text-[12px] text-muted-foreground">{problemWhere(problem, week.rows)}</div>
@@ -430,7 +431,7 @@ export function MyTimesheet({
           ))}
           {week.problems.length === 0 && (
             <div className="flex items-center gap-2.5 rounded-xl border border-l-[3px] border-line border-l-success bg-background px-3.5 py-3 text-[13px] text-foreground">
-              <MaterialSymbol name="check_circle:fill=1" size={18} className="text-[#18A53D] dark:text-[#69DB7C]" />
+              <MaterialSymbol name={ms.check_circle_fill1} size={18} className="text-[#18A53D] dark:text-[#69DB7C]" />
               All fixed — you can submit now.
             </div>
           )}

@@ -3,6 +3,7 @@
 import type { FilterNamesDto } from "@/features/saved-views/types/saved-view.types";
 import { useEffect, useMemo, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   DropdownMenu,
@@ -363,7 +364,7 @@ export function WorkspaceFilterRow({
             ×
           </span>
         ) : (
-          <MaterialSymbol name="close" size={15} />
+          <MaterialSymbol name={ms.close} size={15} />
         )}
       </button>
     </span>
@@ -490,7 +491,7 @@ function SearchBox({
     return (
       <label className={cn("relative flex shrink-0 items-center", width)}>
         <MaterialSymbol
-          name="search"
+          name={ms.search}
           size={17}
           className="pointer-events-none absolute left-2.5 text-muted-foreground"
         />
@@ -517,7 +518,7 @@ function SearchBox({
             }}
             className="absolute right-2 flex text-muted-foreground hover:text-foreground"
           >
-            <MaterialSymbol name="close" size={15} />
+            <MaterialSymbol name={ms.close} size={15} />
           </button>
         )}
       </label>
@@ -533,7 +534,7 @@ function SearchBox({
           : "w-[180px] border-border focus-within:border-eagle",
       )}
     >
-      <MaterialSymbol name="search" size={16} className="shrink-0 text-muted-foreground" />
+      <MaterialSymbol name={ms.search} size={16} className="shrink-0 text-muted-foreground" />
       <input
         type="search"
         value={text}
@@ -556,7 +557,7 @@ function SearchBox({
           }}
           className="flex shrink-0 text-muted-foreground hover:text-foreground"
         >
-          <MaterialSymbol name="close" size={16} />
+          <MaterialSymbol name={ms.close} size={16} />
         </button>
       )}
     </label>
@@ -564,7 +565,7 @@ function SearchBox({
 }
 
 function Caret({ size = 16 }: { size?: number }) {
-  return <MaterialSymbol name="arrow_drop_down" size={size} className="text-muted-foreground" />;
+  return <MaterialSymbol name={ms.arrow_drop_down} size={size} className="text-muted-foreground" />;
 }
 
 function ProjectPill({
@@ -752,7 +753,7 @@ function AssigneePill({
         onClick={() => onChange(without(filter, "assigneeId", "unassigned"))}
         className="rounded-full hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <MaterialSymbol name="close" size={15} />
+        <MaterialSymbol name={ms.close} size={15} />
       </button>
     </span>
   ) : (

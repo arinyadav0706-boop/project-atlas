@@ -7,6 +7,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -445,7 +446,7 @@ export function EpicValue({
       )}
     >
       {drawer ? (
-        <MaterialSymbol name="bolt" size={13} />
+        <MaterialSymbol name={ms.bolt} size={13} />
       ) : (
         <Zap className="size-[11px] shrink-0 fill-current" aria-hidden />
       )}
@@ -557,7 +558,7 @@ export function DayValue({
     >
       {overdue &&
         (drawer ? (
-          <MaterialSymbol name="event" size={14} />
+          <MaterialSymbol name={ms.event} size={14} />
         ) : (
           <CalendarDays className="size-3.5" aria-hidden />
         ))}

@@ -21,6 +21,7 @@ import {
   stagger,
 } from "@/shared/components/settings/settings-parts";
 import { ADMIN_FIELD, ADMIN_LABEL, FieldError } from "./admin-parts";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Who can create projects (ADR-0090, 13_admin BR-7), in the admin's words.
 const POLICY_CHOICES: { value: ProjectCreationPolicyDto; title: string; hint: string }[] = [
@@ -94,7 +95,7 @@ export function OrganizationSettingsForm({ settings }: { settings: OrgSettingsDt
       <div className={RISE}>
       <SettingsCard label="Identity">
         <CardHeader
-          icon="apartment"
+          icon={ms.apartment}
           tile="bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink"
           title="Identity"
           description="How your organization appears in EAGLES."
@@ -137,7 +138,7 @@ export function OrganizationSettingsForm({ settings }: { settings: OrgSettingsDt
       <div className={RISE} style={stagger(1, 60)}>
       <SettingsCard label="Working week">
         <CardHeader
-          icon="date_range"
+          icon={ms.date_range}
           tile="bg-[#FDF3E3] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink"
           title="Working week"
           description="Used to turn estimates into weeks of work and to work out expected timesheet hours."
@@ -195,7 +196,7 @@ export function OrganizationSettingsForm({ settings }: { settings: OrgSettingsDt
       <div className={RISE} style={stagger(2, 60)}>
       <SettingsCard label="Project creation">
         <CardHeader
-          icon="layers"
+          icon={ms.layers}
           tile="bg-[#EBFBEE] text-[#2B8A3E] dark:bg-cat-green-tint dark:text-cat-green-ink"
           title="Project creation"
           description="Who can create projects. Everyone else can ask for one."

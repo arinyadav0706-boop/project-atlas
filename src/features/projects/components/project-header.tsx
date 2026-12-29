@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { ProjectKeyChip } from "@/shared/components/ui/project-key-chip";
 import { Badge } from "@/shared/components/ui/badge";
 import { ViewOnlyBadge } from "@/shared/components/ui/view-only-badge";
@@ -207,11 +208,11 @@ export function ProjectHeader({
                   )}
                 >
                   {look === "board" ? (
-                    <MaterialSymbol name="add:wght=450" size={16} />
+                    <MaterialSymbol name={ms.add_wght450} size={16} />
                   ) : look === "backlog" ? (
-                    <MaterialSymbol name="add:wght=600" size={14} />
+                    <MaterialSymbol name={ms.add_wght600} size={14} />
                   ) : (
-                    <MaterialSymbol name="add:opsz=24" size={16} />
+                    <MaterialSymbol name={ms.add_opsz24} size={16} />
                   )}
                   Create issue
                 </button>

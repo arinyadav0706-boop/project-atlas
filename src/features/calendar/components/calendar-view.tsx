@@ -9,6 +9,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
@@ -251,10 +252,10 @@ export function CalendarView({
           </h2>
           <div className="ml-1 flex items-center gap-1">
             <button type="button" onClick={() => step(-1)} aria-label="Previous" className={ROUND}>
-              <MaterialSymbol name="chevron_left" size={18} />
+              <MaterialSymbol name={ms.chevron_left} size={18} />
             </button>
             <button type="button" onClick={() => step(1)} aria-label="Next" className={ROUND}>
-              <MaterialSymbol name="chevron_right" size={18} />
+              <MaterialSymbol name={ms.chevron_right} size={18} />
             </button>
           </div>
           <button
@@ -291,7 +292,7 @@ export function CalendarView({
           role="status"
           className="flex items-center gap-2 rounded-[20px] bg-warning-tint px-4 py-2.5 text-[12px] font-medium text-warning-ink"
         >
-          <MaterialSymbol name="warning" size={16} />
+          <MaterialSymbol name={ms.warning} size={16} />
           More issues fall in this window than the calendar draws. Narrow the filters to see
           the rest.
         </p>

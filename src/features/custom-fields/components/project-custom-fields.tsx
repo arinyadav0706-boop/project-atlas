@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import {
   CardHeader,
@@ -31,14 +32,14 @@ import { MAX_FIELDS_PER_PROJECT } from "@/features/custom-fields/validation/cust
 // Stitch draws Select, Text, URL and User; the other four take the nearest of
 // its tile colours.
 const TYPE: Record<CustomFieldTypeDto, { word: string; icon: MaterialSymbolName; tile: string }> = {
-  SELECT: { word: "Select", icon: "list", tile: "bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink" },
-  MULTI_SELECT: { word: "Multi-select", icon: "checklist", tile: "bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink" },
-  TEXT: { word: "Text", icon: "notes", tile: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-cat-violet-tint dark:text-cat-violet-ink" },
-  NUMBER: { word: "Number", icon: "numbers", tile: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-cat-violet-tint dark:text-cat-violet-ink" },
-  URL: { word: "URL", icon: "link", tile: "bg-[#ECFDF5] text-[#047857] dark:bg-cat-green-tint dark:text-cat-green-ink" },
-  CHECKBOX: { word: "Checkbox", icon: "check_box", tile: "bg-[#ECFDF5] text-[#047857] dark:bg-cat-green-tint dark:text-cat-green-ink" },
-  USER: { word: "User", icon: "person", tile: "bg-[#FFF1F2] text-[#BE123C] dark:bg-cat-pink-tint dark:text-cat-pink-ink" },
-  DATE: { word: "Date", icon: "calendar_today", tile: "bg-[#FFF1F2] text-[#BE123C] dark:bg-cat-pink-tint dark:text-cat-pink-ink" },
+  SELECT: { word: "Select", icon: ms.list, tile: "bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink" },
+  MULTI_SELECT: { word: "Multi-select", icon: ms.checklist, tile: "bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink" },
+  TEXT: { word: "Text", icon: ms.notes, tile: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-cat-violet-tint dark:text-cat-violet-ink" },
+  NUMBER: { word: "Number", icon: ms.numbers, tile: "bg-[#F3E8FF] text-[#7E22CE] dark:bg-cat-violet-tint dark:text-cat-violet-ink" },
+  URL: { word: "URL", icon: ms.link, tile: "bg-[#ECFDF5] text-[#047857] dark:bg-cat-green-tint dark:text-cat-green-ink" },
+  CHECKBOX: { word: "Checkbox", icon: ms.check_box, tile: "bg-[#ECFDF5] text-[#047857] dark:bg-cat-green-tint dark:text-cat-green-ink" },
+  USER: { word: "User", icon: ms.person, tile: "bg-[#FFF1F2] text-[#BE123C] dark:bg-cat-pink-tint dark:text-cat-pink-ink" },
+  DATE: { word: "Date", icon: ms.calendar_today, tile: "bg-[#FFF1F2] text-[#BE123C] dark:bg-cat-pink-tint dark:text-cat-pink-ink" },
 };
 
 const STEP =
@@ -92,7 +93,7 @@ export function ProjectCustomFields({
   return (
     <SettingsCard>
       <CardHeader
-        icon="tune"
+        icon={ms.tune}
         tile="bg-[#EAF2FC] text-[#276ECA] dark:bg-cat-blue-tint dark:text-cat-blue-ink"
         title="Custom fields"
         titleExtra={
@@ -138,7 +139,7 @@ export function ProjectCustomFields({
                   title="Move up"
                   onClick={() => move(i, -1)}
                 >
-                  <MaterialSymbol name="arrow_upward" size={15} />
+                  <MaterialSymbol name={ms.arrow_upward} size={15} />
                 </button>
                 <button
                   type="button"
@@ -148,7 +149,7 @@ export function ProjectCustomFields({
                   title="Move down"
                   onClick={() => move(i, 1)}
                 >
-                  <MaterialSymbol name="arrow_downward" size={15} />
+                  <MaterialSymbol name={ms.arrow_downward} size={15} />
                 </button>
                 <button
                   type="button"
@@ -158,7 +159,7 @@ export function ProjectCustomFields({
                   title="Remove"
                   onClick={() => void commit(state.enabled.filter((f) => f.id !== field.id))}
                 >
-                  <MaterialSymbol name="remove" size={15} />
+                  <MaterialSymbol name={ms.remove} size={15} />
                 </button>
               </Row>
             ))}
@@ -179,7 +180,7 @@ export function ProjectCustomFields({
                   onClick={() => void commit([...state.enabled, field])}
                   className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#276ECA] text-white transition-colors hover:bg-[#1F63B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
                 >
-                  <MaterialSymbol name="add" size={16} />
+                  <MaterialSymbol name={ms.add} size={16} />
                 </button>
               </Row>
             ))}

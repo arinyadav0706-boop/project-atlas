@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { timesheetApi } from "@/features/timesheets/api/timesheet-api";
 import { cn } from "@/shared/lib/utils";
 import { DIALOG, DIALOG_TITLE, type ProjectOption } from "@/features/timesheets/components/timesheet-parts";
@@ -112,12 +113,12 @@ export function AddRowDialog({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <button type="button" aria-label="Back" onClick={() => setChosen(null)} className={cn(CLOSE, "text-foreground-soft")}>
-                <MaterialSymbol name="arrow_back" size={20} />
+                <MaterialSymbol name={ms.arrow_back} size={20} />
               </button>
               <DialogTitle className={DIALOG_TITLE}>{title}</DialogTitle>
             </div>
             <DialogClose aria-label="Close" className={CLOSE}>
-              <MaterialSymbol name="close" size={20} />
+              <MaterialSymbol name={ms.close} size={20} />
             </DialogClose>
           </div>
           <DialogDescription className="mt-0 text-[13px] leading-normal text-muted-foreground">
@@ -170,10 +171,10 @@ export function AddRowDialog({
                   onClick={() => setProjectId("")}
                   className="relative z-10 flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
-                  <MaterialSymbol name="close" size={16} />
+                  <MaterialSymbol name={ms.close} size={16} />
                 </button>
               ) : (
-                <MaterialSymbol name="expand_more" size={18} className="pointer-events-none text-muted-foreground" />
+                <MaterialSymbol name={ms.expand_more} size={18} className="pointer-events-none text-muted-foreground" />
               )}
             </div>
           </div>
@@ -239,7 +240,7 @@ export function AddRowDialog({
             : "Meetings, client calls, HR and other work that isn't an issue."}
         </DialogDescription>
         <div className="relative flex w-full items-center">
-          <MaterialSymbol name="search" size={18} className="pointer-events-none absolute left-3.5 text-muted-foreground" />
+          <MaterialSymbol name={ms.search} size={18} className="pointer-events-none absolute left-3.5 text-muted-foreground" />
           <input
             ref={searchRef}
             aria-label={kind === "ISSUE" ? "Search issues by key or title" : "Search activities"}
@@ -266,7 +267,7 @@ export function AddRowDialog({
                       className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left focus-visible:outline-none"
                     >
                       <span aria-hidden className={cn(TILE, "bg-accent-tint text-brand")}>
-                        <MaterialSymbol name="check_box:fill=1" size={16} />
+                        <MaterialSymbol name={ms.check_box_fill1} size={16} />
                       </span>
                       <span className="min-w-0">
                         <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-foreground">
@@ -339,7 +340,7 @@ function ActivityGroup({
                 className="flex h-11 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none"
               >
                 <span aria-hidden className={cn(TILE, "bg-warning-tint text-[#EF6200] dark:text-[#FF9F5A]")}>
-                  <MaterialSymbol name={categoryOf.get(a.categoryId) === "Internal" ? "work_outline:fill=1" : "group:fill=1"} size={16} />
+                  <MaterialSymbol name={categoryOf.get(a.categoryId) === "Internal" ? ms.work_outline_fill1 : ms.group_fill1} size={16} />
                 </span>
                 <span className="truncate text-[13px] font-medium text-foreground">{a.name}</span>
                 {required && (
@@ -359,7 +360,7 @@ function ActivityGroup({
                   a.favourite ? "text-[#C98000] dark:text-[#F5B400]" : "text-[#8C9197] dark:text-muted-foreground",
                 )}
               >
-                <MaterialSymbol name={a.favourite ? "star:fill=1" : "star"} size={18} />
+                <MaterialSymbol name={a.favourite ? ms.star_fill1 : ms.star} size={18} />
               </button>
             </li>
           );

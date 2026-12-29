@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import {
   DropdownMenu,
@@ -143,7 +144,7 @@ export function WidgetCard({
           <h3 className="truncate text-[14px] font-semibold text-foreground">{widget.title}</h3>
           {widget.filterCorrupt && (
             <span title="This card's saved filter could not be read" className="text-warning-ink">
-              <MaterialSymbol name="warning" size={16} />
+              <MaterialSymbol name={ms.warning} size={16} />
               <span className="sr-only">This card&apos;s saved filter could not be read</span>
             </span>
           )}
@@ -160,13 +161,13 @@ export function WidgetCard({
           )}
           {editing ? (
             <button type="button" onClick={onEdit} aria-label={`Edit ${widget.title}`} className={ICON_BUTTON}>
-              <MaterialSymbol name="edit" size={18} />
+              <MaterialSymbol name={ms.edit} size={18} />
             </button>
           ) : canEdit ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label={`More for ${widget.title}`} className={ICON_BUTTON}>
-                  <MaterialSymbol name="more_horiz" size={18} />
+                  <MaterialSymbol name={ms.more_horiz} size={18} />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -211,7 +212,7 @@ function Body({
     return (
       <div className="flex flex-col items-center gap-2.5 px-3 text-center">
         <span className="inline-flex size-12 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
-          <MaterialSymbol name="visibility_off" size={22} />
+          <MaterialSymbol name={ms.visibility_off} size={22} />
         </span>
         <p className="text-[14px] font-semibold text-foreground">Unavailable</p>
         <p className="text-[12px] leading-[1.45] text-muted-foreground">{data.reason}</p>
@@ -275,7 +276,7 @@ function Body({
               {item.type === "BUG" ? (
                 // Stitch 17 fills the bug; the shared TypeIcon draws it outlined.
                 <span title="Bug" className="inline-flex shrink-0 text-cat-pink">
-                  <MaterialSymbol name="bug_report:fill=1" size={16} />
+                  <MaterialSymbol name={ms.bug_report_fill1} size={16} />
                   <span className="sr-only">Bug</span>
                 </span>
               ) : (
@@ -405,7 +406,7 @@ function PeopleBars({
           <span className="flex w-[150px] shrink-0 items-center gap-2">
             {s.key.startsWith("__") ? (
               <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <MaterialSymbol name="person" size={14} />
+                <MaterialSymbol name={ms.person} size={14} />
               </span>
             ) : (
               <UserAvatar name={s.label} src={s.avatarUrl} className="size-5 text-[9px]" />
@@ -464,7 +465,7 @@ function Footer({
       title={text}
       className="flex items-center gap-1.5 truncate border-t border-border pt-3 text-[12px] text-muted-foreground"
     >
-      {widget.savedViewName && <MaterialSymbol name="bookmark" size={14} />}
+      {widget.savedViewName && <MaterialSymbol name={ms.bookmark} size={14} />}
       <span className="truncate">{text}</span>
     </p>
   );

@@ -7,6 +7,7 @@ import { reviewHref } from "@/features/timesheets/lib/review-href";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { FilterPill } from "@/features/admin/components/admin-parts";
@@ -169,7 +170,7 @@ export function ApprovalsInbox({
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <KpiTile
-          icon="inbox:fill=1"
+          icon={ms.inbox_fill1}
           tint="bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink"
           label="Waiting for me"
           value={`${(summary?.waiting ?? 0).toLocaleString("en-US")}${data.totalCapped ? "+" : ""}`}
@@ -177,7 +178,7 @@ export function ApprovalsInbox({
           onClick={() => setParams({ flag: undefined })}
         />
         <KpiTile
-          icon="schedule:fill=1"
+          icon={ms.schedule_fill1}
           tint="bg-[#FFF0F6] text-[#E64980] dark:bg-[color-mix(in_srgb,#E64980_18%,transparent)] dark:text-[#F783AC]"
           label="Late"
           value={(summary?.late ?? 0).toLocaleString("en-US")}
@@ -186,7 +187,7 @@ export function ApprovalsInbox({
           onClick={() => setParams({ flag: filters.flag === "late" ? undefined : "late" })}
         />
         <KpiTile
-          icon="replay:fill=1"
+          icon={ms.replay_fill1}
           tint="bg-[#F3F0FF] text-[#7950F2] dark:bg-cat-violet-tint dark:text-cat-violet-ink"
           label="Resubmitted"
           value={(summary?.resubmitted ?? 0).toLocaleString("en-US")}
@@ -340,7 +341,7 @@ function WaitingList({
                 )}
               >
                 <MaterialSymbol
-                  name="expand_more"
+                  name={ms.expand_more}
                   size={18}
                   className={cn("text-[#5F6672] transition-transform motion-reduce:transition-none dark:text-muted-foreground", !open && "-rotate-90")}
                 />
@@ -437,7 +438,7 @@ function WaitingList({
                                 {isClient && item.submittedAt ? stampLabel(item.submittedAt) : ""}
                               </td>
                               <td className="text-center">
-                                <MaterialSymbol name="chevron_right" size={18} className="text-[#5F6672] dark:text-muted-foreground" />
+                                <MaterialSymbol name={ms.chevron_right} size={18} className="text-[#5F6672] dark:text-muted-foreground" />
                               </td>
                             </tr>
                           );
@@ -592,12 +593,12 @@ function DecidedList({
                 <td className="px-3">
                   {item.decision === "RETURNED" ? (
                     <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C0392B] dark:text-[#F4A3A1]">
-                      <MaterialSymbol name="undo" size={16} />
+                      <MaterialSymbol name={ms.undo} size={16} />
                       Returned
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1E7B34] dark:text-[#7FD98F]">
-                      <MaterialSymbol name="check" size={16} />
+                      <MaterialSymbol name={ms.check} size={16} />
                       Approved
                     </span>
                   )}
@@ -615,7 +616,7 @@ function DecidedList({
                   </div>
                 </td>
                 <td className="text-center">
-                  <MaterialSymbol name="chevron_right" size={18} className="text-[#5F6672] dark:text-muted-foreground" />
+                  <MaterialSymbol name={ms.chevron_right} size={18} className="text-[#5F6672] dark:text-muted-foreground" />
                 </td>
               </tr>
             ))}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { clockLabel, dayHeading, hoursLabel } from "@/features/timesheets/lib/format";
 import type { TimesheetRowDto } from "@/features/timesheets/types/timesheet.types";
@@ -75,7 +76,7 @@ export function ReturnLinesDialog({
                             : "bg-warning-tint text-[#EF6200] dark:text-[#FF9F5A]",
                         )}
                       >
-                        <MaterialSymbol name={r.kind === "ISSUE" ? "check_box:fill=1" : "work_outline:fill=1"} size={14} />
+                        <MaterialSymbol name={r.kind === "ISSUE" ? ms.check_box_fill1 : ms.work_outline_fill1} size={14} />
                       </span>
                       {r.issue && <span className="shrink-0 font-mono text-xs text-[#5F6672] dark:text-muted-foreground">{r.issue.key}</span>}
                       <span className="truncate text-[13px] font-medium text-[#0B0D12] dark:text-foreground">

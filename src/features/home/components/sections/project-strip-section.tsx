@@ -7,6 +7,7 @@ import { stableColour } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import type { Actor } from "@/shared/types/actor";
 import type { HomeProjectDto } from "@/features/home/types/home.types";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Stitch 02 fills each project's bar in its key tile's colour. Same order as
 // the stable palette, so the bar and the tile always share a hue.
@@ -35,7 +36,7 @@ export async function ProjectStripSection({ actor }: { actor: Actor }) {
       className="h-full"
     >
       {projects.length === 0 ? (
-        <HomeEmpty icon="grid_view" tone="blue" title="No recent projects">
+        <HomeEmpty icon={ms.grid_view} tone="blue" title="No recent projects">
           Projects you open show up here, starred ones first.
         </HomeEmpty>
       ) : (

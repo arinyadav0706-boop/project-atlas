@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import type { TimesheetStatusDto } from "@/features/timesheets/types/timesheet.types";
 
@@ -203,7 +204,7 @@ export function EmptyBlock({
   return (
     <div className={cn(CARD, "flex h-80 flex-col items-center justify-center gap-2.5 p-6 text-center")}>
       <span className="mb-1 flex size-14 items-center justify-center rounded-full bg-[#E9F7EC] text-[#40C057] dark:bg-success-tint dark:text-[#7FD98F]">
-        <MaterialSymbol name="check_circle:fill=1" size={28} />
+        <MaterialSymbol name={ms.check_circle_fill1} size={28} />
       </span>
       <p className="text-lg font-semibold text-[#0B0D12] dark:text-foreground">{title}</p>
       <p className="text-sm text-[#5F6672] dark:text-muted-foreground">{body}</p>

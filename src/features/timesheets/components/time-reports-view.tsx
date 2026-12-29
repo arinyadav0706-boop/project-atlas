@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Chart } from "@/shared/components/charts/chart";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
@@ -122,7 +123,7 @@ export function TimeReportsView({
 
   const exportButton = (
     <button type="button" disabled={nothing} onClick={() => setExporting(true)} className={cn(PILL, "px-3.5")}>
-      <MaterialSymbol name="download" size={16} className={MUTED} />
+      <MaterialSymbol name={ms.download} size={16} className={MUTED} />
       <span>Export CSV</span>
     </button>
   );
@@ -225,7 +226,7 @@ function Toolbar({ r, go, href }: { r: TimeReportDto; go: (next: Next) => void; 
           <ScopePicker r={r} go={go} />
         ) : (
           <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#2E3440] dark:text-foreground-soft">
-            <MaterialSymbol name="person" size={18} className={MUTED} />
+            <MaterialSymbol name={ms.person} size={18} className={MUTED} />
             <span>Your time</span>
           </span>
         )}
@@ -250,7 +251,7 @@ function Toolbar({ r, go, href }: { r: TimeReportDto; go: (next: Next) => void; 
       </div>
       {!r.canSeeOthers && (
         <p className={cn("flex items-center gap-1.5 pl-0.5 text-xs", MUTED)}>
-          <MaterialSymbol name="info" size={15} />
+          <MaterialSymbol name={ms.info} size={15} />
           <span>You can see your own time. Team managers, and people HR gives access to, see their teams.</span>
         </p>
       )}
@@ -272,7 +273,7 @@ function ScopePicker({ r, go }: { r: TimeReportDto; go: (next: Next) => void }) 
   return (
     <span className="relative inline-flex">
       <span aria-hidden className={PILL}>
-        <MaterialSymbol name="group" size={16} className={MUTED} />
+        <MaterialSymbol name={ms.group} size={16} className={MUTED} />
         <span>{r.scope.label}</span>
         <span className={cn("text-[11px]", MUTED)}>▾</span>
       </span>
@@ -329,7 +330,7 @@ function PeriodPicker({ r, go }: { r: TimeReportDto; go: (next: Next) => void })
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className={cn(PILL, "tabular-nums")} aria-label={`Period: ${label}`}>
-        <MaterialSymbol name="calendar_today" size={16} className={MUTED} />
+        <MaterialSymbol name={ms.calendar_today} size={16} className={MUTED} />
         <span>{label}</span>
         <span className={cn("text-[11px]", MUTED)}>▾</span>
       </PopoverTrigger>
@@ -507,7 +508,7 @@ function Tiles({ r }: { r: TimeReportDto }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Tile
-        icon="schedule:fill=1"
+        icon={ms.schedule_fill1}
         tint="bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink"
         label="Logged"
         value={bigHoursLabel(t.loggedMinutes)}
@@ -520,14 +521,14 @@ function Tiles({ r }: { r: TimeReportDto }) {
         }
       />
       <Tile
-        icon="sell:fill=1"
+        icon={ms.sell_fill1}
         tint="bg-[#EBF9EE] text-[#2F9E44] dark:bg-success-tint dark:text-success-ink"
         label="Billable"
         value={t.loggedMinutes === 0 ? "—" : bigHoursLabel(t.billableMinutes)}
         note={t.loggedMinutes === 0 ? "Nothing to split yet" : `${percentLabel(t.billableShare)} · non-billable ${bigHoursLabel(nonBillable)}`}
       />
       <Tile
-        icon="target:fill=1"
+        icon={ms.target_fill1}
         tint="bg-[#F3F0FF] text-[#7950F2] dark:bg-[color-mix(in_srgb,#7950F2_18%,transparent)] dark:text-[#B197FC]"
         label="Logged vs expected"
         value={narrowed || t.expectedMinutes === 0 ? "—" : percentLabel(ratio(t.loggedMinutes, t.expectedMinutes))}
@@ -544,7 +545,7 @@ function Tiles({ r }: { r: TimeReportDto }) {
       />
       {onePerson ? (
         <Tile
-          icon="event_available:fill=1"
+          icon={ms.event_available_fill1}
           tint="bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink"
           label="Days logged"
           value={t.daysLogged.toLocaleString("en-US")}
@@ -552,7 +553,7 @@ function Tiles({ r }: { r: TimeReportDto }) {
         />
       ) : (
         <Tile
-          icon="group:fill=1"
+          icon={ms.group_fill1}
           tint="bg-[#FFF4E6] text-[#E8590C] dark:bg-cat-orange-tint dark:text-cat-orange-ink"
           label="People"
           value={t.peopleInScope.toLocaleString("en-US")}
@@ -579,7 +580,7 @@ function LoggedByDayCard({ r, countsLabel }: { r: TimeReportDto; countsLabel: st
         <h2 className={cn("text-base font-semibold", INK)}>{title}</h2>
         <div className="flex h-[260px] flex-col items-center justify-center gap-2.5 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
-            <MaterialSymbol name="schedule" size={24} />
+            <MaterialSymbol name={ms.schedule} size={24} />
           </span>
           <div className="flex flex-col gap-1">
             <p className={cn("text-base font-semibold", INK)}>
@@ -852,7 +853,7 @@ function GroupRow({ g, filterHref, cell }: { g: TimeReportGroup; filterHref: str
   const name =
     g.id === null ? (
       <span className={cn("flex items-center gap-2 italic", MUTED)}>
-        <MaterialSymbol name="category" size={16} />
+        <MaterialSymbol name={ms.category} size={16} />
         <span>{g.kind === "project" ? "No project (activities)" : g.label}</span>
       </span>
     ) : (

@@ -5,6 +5,7 @@ import { Suspense, lazy, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { RISE, stagger } from "@/shared/components/settings/settings-parts";
 import { LIST_CARD } from "@/features/admin/components/admin-parts";
@@ -115,7 +116,7 @@ export function PolicyAdmin({
   const cards: { title: string; icon: MaterialSymbolName; tint: string; rows: React.ReactNode[] }[] = [
     {
       title: "Week and deadline",
-      icon: "calendar_month:fill=1",
+      icon: ms.calendar_month_fill1,
       tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink",
       rows: [
         <Row key="w" label="Week starts on" value={WEEKDAYS[current.weekStartDay]} />,
@@ -125,7 +126,7 @@ export function PolicyAdmin({
     },
     {
       title: "Locking",
-      icon: "lock:fill=1",
+      icon: ms.lock_fill1,
       tint: "bg-[#F3F0FF] text-[#7950F2] dark:bg-cat-violet-tint dark:text-cat-violet-ink",
       rows: [
         <Row key="a" label="Lock a week when it's approved" value={<Toggle on={current.autoLockOnApproval} />} />,
@@ -146,7 +147,7 @@ export function PolicyAdmin({
     },
     {
       title: "Hours and notes",
-      icon: "schedule:fill=1",
+      icon: ms.schedule_fill1,
       tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink",
       rows: [
         <Row key="ot" label="Overtime above" value={d("overtimeDailyMinutes")} />,
@@ -162,7 +163,7 @@ export function PolicyAdmin({
     },
     {
       title: "Approvers",
-      icon: "how_to_reg:fill=1",
+      icon: ms.how_to_reg_fill1,
       tint: "bg-[#E9F7EC] text-[#40C057] dark:bg-success-tint dark:text-success-ink",
       rows: [
         <Row key="r" label="Reporting manager" value={<Toggle on={relations.includes("REPORTING")} />} note="Their team's manager" />,
@@ -207,7 +208,7 @@ export function PolicyAdmin({
           )}
         >
           <p className="flex items-center gap-2 text-sm text-[#2E3440] dark:text-foreground-soft">
-            <MaterialSymbol name="event_upcoming:fill=1" size={18} className="text-[#2F7EDA] dark:text-primary-ink" />
+            <MaterialSymbol name={ms.event_upcoming_fill1} size={18} className="text-[#2F7EDA] dark:text-primary-ink" />
             <span>
               <strong className="font-semibold text-[#0B0D12] dark:text-foreground">Scheduled change</strong> · takes
               effect{" "}

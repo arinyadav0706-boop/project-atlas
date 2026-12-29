@@ -1,5 +1,6 @@
 import { AdminCapability } from "@/features/admin/authz/capabilities";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // The admin console's sections are registry entries, not hardcoded markup
 // (ADR-0022 §3). A new admin area (Users, Roles, Policy, Billing) is one entry
@@ -23,8 +24,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Organization",
     href: "/admin/organization",
     capability: AdminCapability.MANAGE_ORGANIZATION,
-    icon: "corporate_fare",
-    iconFilled: "corporate_fare:fill=1",
+    icon: ms.corporate_fare,
+    iconFilled: ms.corporate_fare_fill1,
     order: 10,
   },
   {
@@ -32,8 +33,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Users",
     href: "/admin/users",
     capability: AdminCapability.MANAGE_USERS,
-    icon: "group",
-    iconFilled: "group:fill=1",
+    icon: ms.group,
+    iconFilled: ms.group_fill1,
     order: 15,
   },
   {
@@ -41,8 +42,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Teams",
     href: "/admin/teams",
     capability: AdminCapability.MANAGE_TEAMS,
-    icon: "groups",
-    iconFilled: "groups:fill=1",
+    icon: ms.groups,
+    iconFilled: ms.groups_fill1,
     order: 18,
   },
   {
@@ -51,8 +52,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Timesheets",
     href: "/admin/timesheets",
     capability: AdminCapability.MANAGE_TIMESHEETS,
-    icon: "schedule",
-    iconFilled: "schedule:fill=1",
+    icon: ms.schedule,
+    iconFilled: ms.schedule_fill1,
     order: 18.5,
   },
   {
@@ -60,8 +61,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Custom fields",
     href: "/admin/custom-fields",
     capability: AdminCapability.MANAGE_CUSTOM_FIELDS,
-    icon: "tune",
-    iconFilled: "tune:fill=1",
+    icon: ms.tune,
+    iconFilled: ms.tune_fill1,
     order: 19,
   },
   {
@@ -69,8 +70,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Code",
     href: "/admin/code",
     capability: AdminCapability.MANAGE_CODE_CONNECTIONS,
-    icon: "code",
-    iconFilled: "code:fill=1",
+    icon: ms.code,
+    iconFilled: ms.code_fill1,
     order: 20,
   },
   {
@@ -78,8 +79,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Feature flags",
     href: "/admin/feature-flags",
     capability: AdminCapability.MANAGE_FEATURE_FLAGS,
-    icon: "flag",
-    iconFilled: "flag:fill=1",
+    icon: ms.flag,
+    iconFilled: ms.flag_fill1,
     order: 20,
   },
   {
@@ -87,8 +88,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     label: "Audit log",
     href: "/admin/audit-log",
     capability: AdminCapability.VIEW_AUDIT_LOG,
-    icon: "history",
-    iconFilled: "history:fill=1",
+    icon: ms.history,
+    iconFilled: ms.history_fill1,
     order: 30,
   },
 ];

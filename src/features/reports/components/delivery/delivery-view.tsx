@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillMenu } from "@/shared/components/ui/pill-menu";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { formatPerWeek } from "@/shared/components/charts";
@@ -95,7 +96,7 @@ export function DeliveryView({ data }: { data: DeliveryDto }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cat-blue-tint text-cat-blue">
-            <MaterialSymbol name="bar_chart" size={22} />
+            <MaterialSymbol name={ms.bar_chart} size={22} />
           </span>
           <div>
             <h1 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.01em] text-foreground">Delivery</h1>
@@ -130,7 +131,7 @@ export function DeliveryView({ data }: { data: DeliveryDto }) {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Kpi
-          icon="task_alt:fill=1,opsz=24"
+          icon={ms.task_alt_fill1_opsz24}
           tile="bg-cat-green-tint text-cat-green"
           label={`Finished · last ${data.range.weeks} weeks`}
           value={throughput.total.toLocaleString("en-US")}
@@ -141,7 +142,7 @@ export function DeliveryView({ data }: { data: DeliveryDto }) {
             : `avg ${formatPerWeek(throughput.averagePerWeek)} over whole weeks`}
         </Kpi>
         <Kpi
-          icon="timelapse:fill=1,opsz=24"
+          icon={ms.timelapse_fill1_opsz24}
           tile="bg-cat-orange-tint text-cat-orange"
           label="Cycle time · median"
           value={cycleTime.medianDays === null ? null : `${cycleTime.medianDays} ${cycleTime.medianDays === 1 ? "day" : "days"}`}
@@ -154,7 +155,7 @@ export function DeliveryView({ data }: { data: DeliveryDto }) {
             : `85% within ${cycleTime.p85Days} d · mean ${cycleTime.meanDays} d · ${cycleTime.sampleSize} measured`}
         </Kpi>
         <Kpi
-          icon="speed:fill=1,opsz=24"
+          icon={ms.speed_fill1_opsz24}
           tile="bg-cat-violet-tint text-cat-violet"
           label="Open now"
           value={totals.open.toLocaleString("en-US")}

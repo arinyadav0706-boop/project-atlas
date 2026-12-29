@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import { apiRequest } from "@/shared/lib/api-client";
 import { initialsOf, stableTinted } from "@/shared/lib/stable-colour";
@@ -44,11 +45,11 @@ const STATUS_PILL: Record<IssueStatusDto, { label: string; tone: string }> = {
 // Stitch 19's priority: a 15px arrow in its own colour beside a plain label.
 // Stitch draws High, Medium and Low; the doubles extend the same two colours.
 const PRIORITY_MARK: Record<IssuePriorityDto, { label: string; icon: MaterialSymbolName; tone: string }> = {
-  HIGHEST: { label: "Highest", icon: "keyboard_double_arrow_up:opsz=24", tone: "text-[#E8706E]" },
-  HIGH: { label: "High", icon: "keyboard_arrow_up:opsz=24", tone: "text-[#E8706E]" },
-  MEDIUM: { label: "Medium", icon: "drag_handle:opsz=24", tone: "text-[#E59A2F]" },
-  LOW: { label: "Low", icon: "keyboard_arrow_down:opsz=24", tone: "text-muted-foreground" },
-  LOWEST: { label: "Lowest", icon: "keyboard_double_arrow_down:opsz=24", tone: "text-muted-foreground" },
+  HIGHEST: { label: "Highest", icon: ms.keyboard_double_arrow_up_opsz24, tone: "text-[#E8706E]" },
+  HIGH: { label: "High", icon: ms.keyboard_arrow_up_opsz24, tone: "text-[#E8706E]" },
+  MEDIUM: { label: "Medium", icon: ms.drag_handle_opsz24, tone: "text-[#E59A2F]" },
+  LOW: { label: "Low", icon: ms.keyboard_arrow_down_opsz24, tone: "text-muted-foreground" },
+  LOWEST: { label: "Lowest", icon: ms.keyboard_double_arrow_down_opsz24, tone: "text-muted-foreground" },
 };
 
 /** Anchor id, used to bring a deep-linked person into view. */
@@ -133,7 +134,7 @@ export function PeopleSection({
   const search = (
     <label className="relative flex w-full items-center sm:w-[240px]">
       <MaterialSymbol
-        name="search"
+        name={ms.search}
         size={18}
         className="pointer-events-none absolute left-3 text-muted-foreground"
       />
@@ -149,7 +150,7 @@ export function PeopleSection({
 
   const shell = (children: React.ReactNode, withSearch: boolean) => (
     <WorkloadDetailShell
-      icon="group:fill=1"
+      icon={ms.group_fill1}
       title="All people"
       subtitle="Everyone on the team, grouped by how much is queued."
       teamName={teamName}
@@ -164,7 +165,7 @@ export function PeopleSection({
     return shell(
       <div className={cn(CARD, "flex flex-col items-center px-6 py-14 text-center")}>
         <span className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
-          <MaterialSymbol name="group" size={28} />
+          <MaterialSymbol name={ms.group} size={28} />
         </span>
         <p className="text-[15px] font-semibold text-foreground">This team has no members yet</p>
         <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">
@@ -198,7 +199,7 @@ export function PeopleSection({
                 className="flex h-10 w-full items-center gap-2 border-b border-border bg-surface-sunken px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
               >
                 <MaterialSymbol
-                  name="expand_more"
+                  name={ms.expand_more}
                   size={18}
                   className={cn("text-muted-foreground transition-transform", !open && "-rotate-90")}
                 />
@@ -326,7 +327,7 @@ function PersonRow({
     >
       <span className="flex min-w-0 items-center gap-3">
         <MaterialSymbol
-          name={open ? "expand_more" : "chevron_right"}
+          name={open ? ms.expand_more : ms.chevron_right}
           size={18}
           className="text-muted-foreground"
         />

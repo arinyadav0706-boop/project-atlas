@@ -4,6 +4,7 @@ import { hasCapability } from "@/features/admin/authz/capabilities";
 import { ADMIN_SECTIONS } from "@/features/admin/registry/admin-sections";
 import { AdminConsoleNav } from "@/features/admin/components/admin-console-nav";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PageShell } from "@/shared/components/ui/page-shell";
 
 // The admin console shell (13_admin.md, ADR-0022 §3, Stitch 24 / ADR-0080).
@@ -23,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="flex items-center gap-3.5">
         {/* The Admin module's lavender, on the header chip only. */}
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F0F4] text-[#5E5A73] dark:bg-muted dark:text-foreground-soft">
-          <MaterialSymbol name="verified_user:fill=1" size={22} />
+          <MaterialSymbol name={ms.verified_user_fill1} size={22} />
         </div>
         <div className="min-w-0">
           <h1 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#0B0D12] dark:text-foreground">

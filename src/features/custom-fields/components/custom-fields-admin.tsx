@@ -5,6 +5,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
   Dialog,
@@ -46,14 +47,14 @@ import {
 // of the same hue (UI-74 a).
 
 const TYPE: Record<CustomFieldTypeDto, { label: string; icon: MaterialSymbolName; ink: string }> = {
-  TEXT: { label: "Text", icon: "short_text", ink: "text-[#2F7EDA]" },
-  NUMBER: { label: "Number", icon: "tag", ink: "text-[#40C057]" },
-  DATE: { label: "Date", icon: "calendar_today", ink: "text-[#2F7EDA]" },
-  CHECKBOX: { label: "Checkbox", icon: "check_box", ink: "text-[#40C057]" },
-  SELECT: { label: "Select", icon: "arrow_drop_down_circle", ink: "text-[#F76707]" },
-  MULTI_SELECT: { label: "Multi-select", icon: "checklist", ink: "text-[#7950F2]" },
-  USER: { label: "User", icon: "person", ink: "text-[#E64980]" },
-  URL: { label: "URL", icon: "link", ink: "text-[#15AABF]" },
+  TEXT: { label: "Text", icon: ms.short_text, ink: "text-[#2F7EDA]" },
+  NUMBER: { label: "Number", icon: ms.tag, ink: "text-[#40C057]" },
+  DATE: { label: "Date", icon: ms.calendar_today, ink: "text-[#2F7EDA]" },
+  CHECKBOX: { label: "Checkbox", icon: ms.check_box, ink: "text-[#40C057]" },
+  SELECT: { label: "Select", icon: ms.arrow_drop_down_circle, ink: "text-[#F76707]" },
+  MULTI_SELECT: { label: "Multi-select", icon: ms.checklist, ink: "text-[#7950F2]" },
+  USER: { label: "User", icon: ms.person, ink: "text-[#E64980]" },
+  URL: { label: "URL", icon: ms.link, ink: "text-[#15AABF]" },
 };
 
 const FIELD_INPUT =
@@ -179,9 +180,9 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {(
           [
-            { id: "all", label: "Fields", value: fields.length, icon: "tune:fill=1" as const, tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink" },
-            { id: "required", label: "Required", value: required, icon: "error:fill=1" as const, tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink" },
-            { id: "unused", label: "Not enabled anywhere", value: unused, icon: "visibility_off:fill=1" as const, tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground" },
+            { id: "all", label: "Fields", value: fields.length, icon: ms.tune_fill1, tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink" },
+            { id: "required", label: "Required", value: required, icon: ms.error_fill1, tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink" },
+            { id: "unused", label: "Not enabled anywhere", value: unused, icon: ms.visibility_off_fill1, tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground" },
           ] as const
         ).map(({ id, ...t }, i) => (
           <StatTile
@@ -201,7 +202,7 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
       <div className="flex items-center justify-between gap-3">
         <div className="relative w-full max-w-xs">
           <MaterialSymbol
-            name="search"
+            name={ms.search}
             size={16}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5F6672] dark:text-muted-foreground"
           />
@@ -341,7 +342,7 @@ export function CustomFieldsAdmin({ initial }: { initial: CustomFieldDefinitionD
                           aria-label={`Actions for ${field.name}`}
                           className={cn(ICON_BUTTON, "size-7")}
                         >
-                          <MaterialSymbol name="more_horiz" size={18} />
+                          <MaterialSymbol name={ms.more_horiz} size={18} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => open(field)}>Edit</DropdownMenuItem>
@@ -481,7 +482,7 @@ function FieldDialog({
               {editing ? "Edit field" : "New field"}
             </DialogTitle>
             <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
-              <MaterialSymbol name="close" size={20} />
+              <MaterialSymbol name={ms.close} size={20} />
             </DialogClose>
           </div>
           <DialogDescription className="sr-only">
@@ -514,7 +515,7 @@ function FieldDialog({
                   className="flex h-10 items-center justify-between rounded-xl border border-[#E3E5E9] bg-[#F3F5F8] px-3.5 dark:border-border dark:bg-surface-sunken"
                 >
                   <span className="text-sm text-[#5F6672] dark:text-muted-foreground">{TYPE[draft.type].label}</span>
-                  <MaterialSymbol name="lock" size={18} className="text-[#5F6672] dark:text-muted-foreground" />
+                  <MaterialSymbol name={ms.lock} size={18} className="text-[#5F6672] dark:text-muted-foreground" />
                 </div>
                 <p className={HELP}>
                   The type can&apos;t change: it would reinterpret every stored value. Delete and recreate
@@ -600,7 +601,7 @@ function FieldDialog({
                       aria-hidden="true"
                       className="flex shrink-0 cursor-grab text-[#8C939F] active:cursor-grabbing dark:text-muted-foreground"
                     >
-                      <MaterialSymbol name="drag_indicator" size={18} />
+                      <MaterialSymbol name={ms.drag_indicator} size={18} />
                     </span>
                     <input
                       aria-label={`Option ${i + 1}`}
@@ -630,7 +631,7 @@ function FieldDialog({
                         onChange({ ...draft, options: draft.options.filter((_, j) => j !== i) })
                       }
                     >
-                      <MaterialSymbol name="close" size={18} />
+                      <MaterialSymbol name={ms.close} size={18} />
                     </button>
                   </li>
                 ))}
@@ -654,7 +655,7 @@ function FieldDialog({
                 onClick={onDelete}
                 className="inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-[#C2413F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-danger-text"
               >
-                <MaterialSymbol name="delete" size={18} />
+                <MaterialSymbol name={ms.delete} size={18} />
                 Delete field
               </button>
             ) : (

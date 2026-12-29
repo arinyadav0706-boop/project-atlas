@@ -1,6 +1,7 @@
 "use client";
 
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -30,7 +31,7 @@ export function SecretOnce({ revealed, onClose }: { revealed: RevealedSecret; on
         className={cn(DIALOG_SHELL, token ? "w-[min(520px,94vw)]" : "w-[min(560px,94vw)]")}
       >
         <DialogClose aria-label="Close" className={cn(DIALOG_CLOSE, "absolute right-5 top-5")}>
-          <MaterialSymbol name="close" size={20} />
+          <MaterialSymbol name={ms.close} size={20} />
         </DialogClose>
         <div className="flex items-center gap-3.5 pr-9">
           <span
@@ -41,7 +42,7 @@ export function SecretOnce({ revealed, onClose }: { revealed: RevealedSecret; on
                 : "bg-[#F1EDFB] text-[#7A5CD6] dark:bg-cat-violet-tint dark:text-cat-violet-ink",
             )}
           >
-            <MaterialSymbol name={token ? "key" : "webhook"} size={20} />
+            <MaterialSymbol name={token ? ms.key : ms.webhook} size={20} />
           </span>
           <div className="min-w-0">
             <DialogTitle className={cn("text-lg font-semibold leading-[1.3]", INK)}>

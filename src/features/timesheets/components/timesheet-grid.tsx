@@ -8,6 +8,7 @@ import {
 } from "@/shared/components/ui/dropdown-menu";
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { DASH, TimesheetCell } from "@/features/timesheets/components/timesheet-cell";
 import { MENU_ITEM, POPOVER } from "@/features/timesheets/components/timesheet-parts";
 import { dayHeading, dayLong, minutesLabel } from "@/features/timesheets/lib/format";
@@ -37,7 +38,7 @@ function RowIcon({ row }: { row: TimesheetRowDto }) {
   if (row.kind === "ISSUE") {
     return (
       <span aria-label="Issue" role="img" className={cn(tile, "bg-accent-tint text-brand")}>
-        <MaterialSymbol name="check_box:fill=1" size={16} />
+        <MaterialSymbol name={ms.check_box_fill1} size={16} />
       </span>
     );
   }
@@ -45,7 +46,7 @@ function RowIcon({ row }: { row: TimesheetRowDto }) {
   const internal = row.activity?.categoryName === "Internal";
   return (
     <span aria-label="Activity" role="img" className={cn(tile, "bg-warning-tint text-[#EF6200] dark:text-[#FF9F5A]")}>
-      <MaterialSymbol name={internal ? "work_outline:fill=1" : "group:fill=1"} size={16} />
+      <MaterialSymbol name={internal ? ms.work_outline_fill1 : ms.group_fill1} size={16} />
     </span>
   );
 }
@@ -244,7 +245,7 @@ export function TimesheetGrid({
                           )}
                           {row.pinned && (
                             <span role="img" aria-label="Recurring" className="shrink-0 text-muted-foreground">
-                              <MaterialSymbol name="push_pin" size={14} />
+                              <MaterialSymbol name={ms.push_pin} size={14} />
                             </span>
                           )}
                         </div>
@@ -360,7 +361,7 @@ function Checkbox({ label, checked, onChange }: { label: string; checked: boolea
         onChange={onChange}
         className="peer absolute inset-0 m-0 size-4 cursor-pointer appearance-none rounded border-[1.5px] border-[#8C9197] bg-background checked:border-brand checked:bg-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 dark:border-muted-foreground"
       />
-      <MaterialSymbol name="check" size={13} className="pointer-events-none absolute inset-0 m-auto hidden text-white peer-checked:block" />
+      <MaterialSymbol name={ms.check} size={13} className="pointer-events-none absolute inset-0 m-auto hidden text-white peer-checked:block" />
     </span>
   );
 }
@@ -391,7 +392,7 @@ function RowMenu({
           aria-label={`Actions for ${label}`}
           className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-accent-tint data-[state=open]:text-brand"
         >
-          <MaterialSymbol name="more_horiz" size={18} />
+          <MaterialSymbol name={ms.more_horiz} size={18} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="left" align="start" sideOffset={8} className={cn("flex w-[184px] min-w-0 flex-col gap-0.5", POPOVER)}>

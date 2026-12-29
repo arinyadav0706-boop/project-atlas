@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -59,7 +60,7 @@ export function NewWebhookDialog({
             {editing ? "Edit webhook" : "New webhook"}
           </DialogTitle>
           <DialogClose aria-label="Close" className={DIALOG_CLOSE}>
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </DialogClose>
         </div>
         <DialogDescription className="sr-only">

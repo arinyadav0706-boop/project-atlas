@@ -8,6 +8,7 @@ import { z } from "zod";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Dialog,
   DialogClose,
@@ -100,7 +101,7 @@ function GeneralCard({ project, client, isLead }: { project: ProjectDto; client:
   return (
     <SettingsCard>
       <CardHeader
-        icon="settings"
+        icon={ms.settings}
         tile="bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink"
         title="General"
         description="The basics people see across EAGLES."
@@ -137,7 +138,7 @@ function GeneralCard({ project, client, isLead }: { project: ProjectDto; client:
                 className="h-[38px] w-full rounded-full border border-[#E8EAED] bg-[#F8F9FA] pl-3.5 pr-[38px] font-mono text-[13px] text-[#5F6672] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 dark:border-border dark:bg-surface-sunken dark:text-muted-foreground"
               />
               <MaterialSymbol
-                name="lock"
+                name={ms.lock}
                 size={16}
                 className={cn("pointer-events-none absolute right-3.5", MUTED)}
               />
@@ -350,10 +351,10 @@ function DangerZone({ project }: { project: ProjectDto }) {
             aria-label="Close dialog"
             className="absolute right-5 top-5 flex size-8 items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:bg-muted"
           >
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </DialogClose>
           <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-[#FDEDEC] text-[#C2413F] dark:bg-danger-tint dark:text-danger-text">
-            <MaterialSymbol name="delete" size={20} />
+            <MaterialSymbol name={ms.delete} size={20} />
           </div>
           <DialogTitle className={cn("mb-2 text-lg font-semibold leading-[1.4] tracking-normal", INK)}>
             Delete {project.key}?

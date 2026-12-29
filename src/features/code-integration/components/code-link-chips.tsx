@@ -1,4 +1,5 @@
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import type { CodeLinkStateDto } from "@/features/code-integration/types/code-integration.types";
 import { pipelineView, type PipelineOutcome } from "./code-link-format";
@@ -58,8 +59,8 @@ export function StateChip({
 // Material Symbols, as Stitch draws them: optical size 24 on the issue page
 // (11), whose font loads no opsz axis, and 20 on View all development (11b).
 const PIPELINE_ICON = {
-  page: { PASSED: "check:opsz=24", FAILED: "close:opsz=24", RUNNING: "sync:opsz=24" },
-  table: { PASSED: "check", FAILED: "close", RUNNING: "sync" },
+  page: { PASSED: ms.check_opsz24, FAILED: ms.close_opsz24, RUNNING: ms.sync_opsz24 },
+  table: { PASSED: ms.check, FAILED: ms.close, RUNNING: ms.sync },
 } as const;
 
 function PipelineIcon({

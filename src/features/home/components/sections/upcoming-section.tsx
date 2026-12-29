@@ -6,6 +6,7 @@ import type { UpcomingItemDto } from "@/features/home/types/home.types";
 import { MyDayService } from "@/features/my-day/services/my-day.service";
 import { AddToMyDayRowButton } from "@/features/my-day/components/add-to-my-day-button";
 import { DUE_TODAY_BY_ASSIGNEE_HREF } from "@/features/home/lib/home-links";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 const KIND_LABEL: Record<UpcomingItemDto["kind"], string> = {
   DUE: "Due",
@@ -31,7 +32,7 @@ export async function UpcomingSection({ actor, projectIds }: { actor: Actor; pro
       link={{ href: DUE_TODAY_BY_ASSIGNEE_HREF, label: "Due today by assignee" }}
     >
       {items.length === 0 ? (
-        <HomeEmpty icon="calendar_today" tone="blue" title="Nothing in the next two weeks">
+        <HomeEmpty icon={ms.calendar_today} tone="blue" title="Nothing in the next two weeks">
           Your due dates and sprint starts and ends show up here.
         </HomeEmpty>
       ) : (

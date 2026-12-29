@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -81,7 +82,7 @@ export function CardMenu({
         aria-label={`${card} options`}
         className="flex size-7 items-center justify-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <MaterialSymbol name="more_horiz:opsz=24" size={18} />
+        <MaterialSymbol name={ms.more_horiz_opsz24} size={18} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {items.map((item) => (
@@ -180,7 +181,7 @@ export function KpiStrip({
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Kpi
-        icon="bolt:fill=1,opsz=24"
+        icon={ms.bolt_fill1_opsz24}
         tone="blue"
         label={progress.sprintName ? `${progress.sprintName} progress` : "Sprint progress"}
         value={progress.percent === null ? null : `${progress.percent}%`}
@@ -206,7 +207,7 @@ export function KpiStrip({
         </div>
       </Kpi>
       <Kpi
-        icon="speed:fill=1,opsz=24"
+        icon={ms.speed_fill1_opsz24}
         tone="violet"
         label="Average velocity"
         value={avg.points === null ? null : `${avg.points} pts`}
@@ -219,7 +220,7 @@ export function KpiStrip({
               : `last ${avg.sprints} completed sprints`}
         </span>
       </Kpi>
-      <Kpi icon="timelapse:fill=1,opsz=24" tone="orange" label="Cycle time" value={cycleTimeText(cycleTime)}>
+      <Kpi icon={ms.timelapse_fill1_opsz24} tone="orange" label="Cycle time" value={cycleTimeText(cycleTime)}>
         <span className={SUB}>
           {cycleTime.averageDays === null
             ? cycleTime.doneCount > 0
@@ -228,7 +229,7 @@ export function KpiStrip({
             : `mean · median ${cycleTime.medianDays} d · 85% ≤ ${cycleTime.p85Days} d · ${cycleTime.sampleSize} ${cycleTime.sampleSize === 1 ? "issue" : "issues"}`}
         </span>
       </Kpi>
-      <Kpi icon="task_alt:fill=1,opsz=24" tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
+      <Kpi icon={ms.task_alt_fill1_opsz24} tone="green" label="Open issues" value={open.open.toLocaleString("en-US")}>
         <span className={SUB}>
           of {open.total.toLocaleString("en-US")} · {open.done.toLocaleString("en-US")} done
         </span>

@@ -2,6 +2,7 @@
 
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +40,7 @@ export function Chevron({
       className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       <MaterialSymbol
-        name="expand_more:opsz=24"
+        name={ms.expand_more_opsz24}
         size={16}
         className={cn("transition-transform", !open && "-rotate-90")}
       />
@@ -54,7 +55,7 @@ export function MoreButton({ label, children }: { label: string; children: React
         aria-label={label}
         className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-surface-sunken"
       >
-        <MaterialSymbol name="more_horiz:opsz=24" size={16} />
+        <MaterialSymbol name={ms.more_horiz_opsz24} size={16} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
         {children}

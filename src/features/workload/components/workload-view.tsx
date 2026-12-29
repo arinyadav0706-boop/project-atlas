@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillMenu } from "@/shared/components/ui/pill-menu";
 import { SegmentedControl } from "@/shared/components/ui/segmented-control";
 import { apiRequest } from "@/shared/lib/api-client";
@@ -39,7 +40,7 @@ const WORK_FILTERS: { value: WorkFilter; label: string }[] = [
   { value: "active", label: "Active sprints" },
 ];
 
-function Notice({ icon, title, body }: { icon: "group" | "speed"; title: string; body: string }) {
+function Notice({ icon, title, body }: { icon: MaterialSymbolName; title: string; body: string }) {
   return (
     <div className={cn(CARD, "flex flex-col items-center px-6 py-14 text-center")}>
       <span className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
@@ -85,7 +86,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)]">
-          <MaterialSymbol name="speed" size={22} />
+          <MaterialSymbol name={ms.speed} size={22} />
         </span>
         <div>
           <h1 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.01em] text-foreground">
@@ -133,7 +134,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
       <div className="mx-auto flex max-w-7xl flex-col gap-4">
         {header}
         <Notice
-          icon="speed"
+          icon={ms.speed}
           title="You don't manage a team or lead a project yet"
           body="An admin can make you a team's manager or a project's lead, and this page will show that load."
         />
@@ -160,7 +161,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
 
       {rows.length === 0 ? (
         <Notice
-          icon="group"
+          icon={ms.group}
           title={projectScope ? "This project has no members yet" : "This team has no members yet"}
           body={
             projectScope

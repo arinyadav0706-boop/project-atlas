@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
 import { toast } from "@/shared/lib/toast";
@@ -38,7 +39,7 @@ export function ProjectRequestStrip({ requests }: { requests: ProjectRequestDto[
     >
       {requests.map((request) => (
         <div key={request.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-          <MaterialSymbol name="hourglass_empty" size={18} className="shrink-0 text-brand" />
+          <MaterialSymbol name={ms.hourglass_empty} size={18} className="shrink-0 text-brand" />
           <p className="min-w-0 flex-1 text-[13px] text-eagle">
             Your request for <strong className="font-semibold">{request.name}</strong> is waiting for
             an admin.

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import {
   INK,
@@ -187,7 +188,7 @@ export function RunLog({
                       className="flex size-7 items-center justify-center rounded-full text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:bg-muted"
                     >
                       <MaterialSymbol
-                        name={expanded ? "expand_more" : "chevron_right"}
+                        name={expanded ? ms.expand_more : ms.chevron_right}
                         size={18}
                       />
                     </button>

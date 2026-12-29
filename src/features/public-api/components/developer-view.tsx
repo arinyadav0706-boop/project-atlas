@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
 import {
@@ -200,7 +201,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
         </Link>
         <div className="flex items-center gap-3.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF0FB] text-[#4B5FBF] dark:bg-cat-blue-tint dark:text-cat-blue-ink">
-            <MaterialSymbol name="code" size={22} />
+            <MaterialSymbol name={ms.code} size={22} />
           </span>
           <div>
             <h1 className={cn("text-[22px] font-semibold leading-[1.25] tracking-[-0.01em]", INK)}>
@@ -217,7 +218,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <KpiTile
-          icon="key"
+          icon={ms.key}
           tint="bg-[#EAF3FD] text-[#2F7EDA] dark:bg-cat-blue-tint dark:text-cat-blue-ink"
           label="Active tokens"
           value={counts.activeTokens}
@@ -227,7 +228,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
         {admin && (
           <>
             <KpiTile
-              icon="webhook"
+              icon={ms.webhook}
               tint="bg-[#F1EDFB] text-[#7950F2] dark:bg-cat-violet-tint dark:text-cat-violet-ink"
               label="Webhooks"
               value={counts.webhooks}
@@ -235,7 +236,7 @@ export function DeveloperView({ baseUrl }: { baseUrl: string }) {
               style={stagger(1)}
             />
             <KpiTile
-              icon="warning"
+              icon={ms.warning}
               tint="bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink"
               label="Needs attention"
               value={counts.needsAttention}

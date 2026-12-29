@@ -11,6 +11,7 @@ import {
 } from "@/features/issues/components/detail/detail-ui";
 import { useIssueSurface } from "@/features/issues/components/detail/issue-surface";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   isDeletePending,
   onAttachmentRestored,
@@ -269,7 +270,7 @@ function AttachmentTile({
               className="size-full object-cover"
             />
           ) : drawer ? (
-            <MaterialSymbol name={image ? "image" : "description"} size={18} />
+            <MaterialSymbol name={image ? ms.image : ms.description} size={18} />
           ) : (
             <Icon className="size-[18px]" aria-hidden />
           )}
@@ -296,7 +297,7 @@ function AttachmentTile({
           className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           aria-label={`Download ${attachment.fileName}`}
         >
-          {drawer ? <MaterialSymbol name="download" size={16} /> : <Download className="size-4" />}
+          {drawer ? <MaterialSymbol name={ms.download} size={16} /> : <Download className="size-4" />}
         </a>
         {attachment.canDelete && (
           <button
@@ -305,7 +306,7 @@ function AttachmentTile({
             className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/file:opacity-100"
             aria-label={`Delete ${attachment.fileName}`}
           >
-            {drawer ? <MaterialSymbol name="delete" size={16} /> : <Trash2 className="size-4" />}
+            {drawer ? <MaterialSymbol name={ms.delete} size={16} /> : <Trash2 className="size-4" />}
           </button>
         )}
       </div>

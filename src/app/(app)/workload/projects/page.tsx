@@ -9,6 +9,7 @@ import { scopeLabel } from "@/features/workload/lib/team-label";
 import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/workload-query";
 import { workloadQueryFromSearchParams } from "@/features/workload/validation/workload.schemas";
 import { WorkloadDetailShell } from "@/features/workload/components/workload-detail-shell";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Every project this team has open work in — the complete list the dashboard
 // card shows the top five of.
@@ -35,7 +36,7 @@ export default async function WorkloadProjectsPage({
 
   return (
     <WorkloadDetailShell
-      icon="layers:fill=1"
+      icon={ms.layers_fill1}
       title="Project balance"
       subtitle="Every project the team has open work in, most remaining first."
       teamName={scopeLabel(data)}

@@ -22,6 +22,7 @@ import { StatusSwatch } from "@/features/workflow/components/status-swatch";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import { statusPillClass } from "@/features/issues/components/issue-list-parts";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DRAWER_SECTION_LABEL,
   SECTION_ACTION,
@@ -249,7 +250,7 @@ export function SubtaskPanel({
                   {/* Stitch's #15AABF is 2.8:1 on white; the icon takes the nearest shade at 3:1 (UI-48). */}
                   <span className="flex items-center text-type-subtask">
                     <MaterialSymbol
-                      name={drawer ? "subdirectory_arrow_right" : "subdirectory_arrow_right:opsz=24"}
+                      name={drawer ? ms.subdirectory_arrow_right : ms.subdirectory_arrow_right_opsz24}
                       size={drawer ? 14 : 16}
                     />
                     <span className="sr-only">Subtask</span>
@@ -401,7 +402,7 @@ export function SubtaskPanel({
                 onClick={() => setComposing(true)}
                 className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold text-accent hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
               >
-                <MaterialSymbol name="add" size={16} />
+                <MaterialSymbol name={ms.add} size={16} />
                 Create subtask
               </button>
             ) : (

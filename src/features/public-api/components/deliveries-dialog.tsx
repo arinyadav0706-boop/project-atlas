@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
@@ -75,7 +76,7 @@ export function DeliveriesDialog({
             aria-label="Close"
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F8F9FA] text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:bg-muted dark:text-muted-foreground dark:hover:text-foreground"
           >
-            <MaterialSymbol name="close" size={18} />
+            <MaterialSymbol name={ms.close} size={18} />
           </DialogClose>
         </div>
 
@@ -156,7 +157,7 @@ export function DeliveriesDialog({
                               className="inline-flex size-[28px] items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
                             >
                               <MaterialSymbol
-                                name={redelivering === row.id ? "sync" : "replay:fill=1"}
+                                name={redelivering === row.id ? ms.sync : ms.replay_fill1}
                                 size={18}
                                 className={redelivering === row.id ? "animate-spin motion-reduce:animate-none" : undefined}
                               />
@@ -174,7 +175,7 @@ export function DeliveriesDialog({
                               className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                             >
                               <MaterialSymbol
-                                name={expanded ? "expand_more" : "chevron_right"}
+                                name={expanded ? ms.expand_more : ms.chevron_right}
                                 size={18}
                                 className={expanded ? INK : MUTED}
                               />
