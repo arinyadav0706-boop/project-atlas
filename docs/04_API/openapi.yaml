@@ -1364,7 +1364,7 @@ paths:
                         total: { type: integer }
                         items: { type: array, items: { type: object } }
                         nextCursor: { type: string, nullable: true }
-                  counts: { type: object, description: Status-category totals, as GET /projects/{projectId}/issues returns them. }
+                  counts: { type: object, description: "Status-category totals, as GET /projects/{projectId}/issues returns them." }
                   more: { type: integer, description: Groups after this batch, counted but not read. }
                   total: { type: integer, description: Every group's issues, read or not. }
         "401": { description: Not signed in }
