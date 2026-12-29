@@ -88,6 +88,7 @@ export function StatusManager({
   }, [projectId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches from the server when the page didn't; state is set from its response
     if (!initial) void load();
   }, [load, initial]);
 
@@ -413,7 +414,13 @@ function InlineName({
   onSave: (name: string) => Promise<unknown>;
 }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  // A rename saved (or refetched) replaces the draft, during render rather than
+  // in an effect (UPG-1).
+  const [seededFrom, setSeededFrom] = useState(value);
+  if (seededFrom !== value) {
+    setSeededFrom(value);
+    setDraft(value);
+  }
 
   return (
     <input
@@ -690,10 +697,14 @@ function TransitionSection({
   const [enforce, setEnforce] = useState(data.enforceTransitions);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  // A refetched workflow replaces the grid, during render rather than in an
+  // effect (UPG-1).
+  const [seededFrom, setSeededFrom] = useState(data);
+  if (seededFrom !== data) {
+    setSeededFrom(data);
     setAllowed(new Set(data.transitions.map((t) => key(t.fromStatusId, t.toStatusId))));
     setEnforce(data.enforceTransitions);
-  }, [data]);
+  }
 
   /**
    * Persist the pair.

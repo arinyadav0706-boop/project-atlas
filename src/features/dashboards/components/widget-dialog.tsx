@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -159,26 +159,34 @@ export function WidgetDialog({
   const [source, setSource] = useState<"filter" | "view">("filter");
 
   // Seed each time it opens, so cancelling then reopening does not show the
-  // abandoned attempt.
-  useEffect(() => {
-    if (!open) return;
-    setDraft(
-      widget
-        ? {
-            id: widget.id,
-            title: widget.title,
-            type: widget.type,
-            width: widget.width,
-            filter: widget.filter,
-            savedViewId: widget.savedViewId,
-            breakdownBy: widget.breakdownBy,
-            sort: widget.sort,
-            options: widget.options,
-          }
-        : BLANK,
-    );
-    setSource(widget?.savedViewId ? "view" : "filter");
-  }, [open, widget]);
+  // abandoned attempt. During render rather than in an effect, so the first
+  // frame is already the seeded one (UPG-1); null until the first render, which
+  // seeds too when it mounts open.
+  const [seededFor, setSeededFor] = useState<{
+    open: boolean;
+    widget: DashboardWidgetDto | null;
+  } | null>(null);
+  if (seededFor === null || seededFor.open !== open || seededFor.widget !== widget) {
+    setSeededFor({ open, widget });
+    if (open) {
+      setDraft(
+        widget
+          ? {
+              id: widget.id,
+              title: widget.title,
+              type: widget.type,
+              width: widget.width,
+              filter: widget.filter,
+              savedViewId: widget.savedViewId,
+              breakdownBy: widget.breakdownBy,
+              sort: widget.sort,
+              options: widget.options,
+            }
+          : BLANK,
+      );
+      setSource(widget?.savedViewId ? "view" : "filter");
+    }
+  }
 
   function patch(next: Partial<WidgetDraft>) {
     setDraft((prev) => ({ ...prev, ...next }));

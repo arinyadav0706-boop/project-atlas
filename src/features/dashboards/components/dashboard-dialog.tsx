@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { Button } from "@/shared/components/ui/button";
@@ -46,11 +46,20 @@ export function DashboardDialog({
   const [visibility, setVisibility] = useState<DashboardVisibilityDto>("PRIVATE");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setName(dashboard?.name ?? "");
-    setVisibility(dashboard?.visibility ?? "PRIVATE");
-  }, [open, dashboard]);
+  // Seeded each time it opens, during render rather than in an effect, so the
+  // first frame of the dialog already shows the dashboard's own values (UPG-1).
+  // null until the first render, which seeds too when it mounts open.
+  const [seededFor, setSeededFor] = useState<{
+    open: boolean;
+    dashboard: DashboardDto | null;
+  } | null>(null);
+  if (seededFor === null || seededFor.open !== open || seededFor.dashboard !== dashboard) {
+    setSeededFor({ open, dashboard });
+    if (open) {
+      setName(dashboard?.name ?? "");
+      setVisibility(dashboard?.visibility ?? "PRIVATE");
+    }
+  }
 
   const trimmed = name.trim();
   const valid = trimmed.length > 0 && trimmed.length <= MAX_DASHBOARD_NAME;
