@@ -7,7 +7,7 @@ import { updateCustomFieldSchema } from "@/features/custom-fields/validation/cus
 type Params = { params: Promise<{ fieldId: string }> };
 
 // PATCH — rename, describe, toggle required, edit options. A `type` in the body
-// is rejected by the schema's `.strict()`: the type is immutable (BR-2), and a
+// is rejected by the schema's `z.strictObject`: the type is immutable (BR-2), and a
 // silent no-op would be worse than an error.
 export async function PATCH(request: NextRequest, props: Params) {
   const { fieldId } = await props.params;

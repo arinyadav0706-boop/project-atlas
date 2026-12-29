@@ -21,7 +21,7 @@ export const durationSchema = z
     const minutes = parseDuration(raw);
     if (minutes === null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Enter a duration like 1:30, 1.5, 1h 30m or 90m (up to 24h).",
       });
       return z.NEVER;
@@ -47,11 +47,11 @@ export const rowInputSchema = z
   })
   .superRefine((v, ctx) => {
     if (Boolean(v.issueId) === Boolean(v.activityId)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Choose an issue or an activity." });
+      ctx.addIssue({ code: "custom", message: "Choose an issue or an activity." });
     }
     if (v.issueId && (v.projectId || v.clientId)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Project and client tags apply to activities only.",
       });
     }
@@ -69,7 +69,7 @@ export const updateRowSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.issueId && v.activityId) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Choose an issue or an activity, not both." });
+      ctx.addIssue({ code: "custom", message: "Choose an issue or an activity, not both." });
     }
   });
 export type UpdateRowInput = z.infer<typeof updateRowSchema>;
@@ -87,7 +87,7 @@ export const approveManySchema = z.object({
     .min(1)
     .max(50)
     .refine((items) => new Set(items.map((i) => i.timesheetId)).size === items.length, {
-      message: "Each timesheet can be listed once.",
+      error: "Each timesheet can be listed once.",
     }),
 });
 export type ApproveManyInput = z.infer<typeof approveManySchema>;

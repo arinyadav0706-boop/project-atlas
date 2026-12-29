@@ -114,7 +114,7 @@ The matrix above is realized by these shared primitives — the audit trail for
 | Admin powers → capabilities | `requireCapability(actor, cap)` over `resolveCapabilities` | user-management, organization, feature-flag, audit-log services |
 | Create a project / review requests (ADR-0090) | `canCreateProjects(actor, policy)`, `canReviewProjectRequests(actor)` over `hasCapability(…, CREATE_PROJECTS)` | `project.service.create`, `project-request.service` |
 | ≥1 active ADMIN per org | `UserManagementRepository.countOtherActiveAdmins` | `user-management.service.update` |
-| Self-service profile | `.strict()` schema with no privileged keys | `profile.schemas.ts` / `profile.service` |
+| Self-service profile | strict schema (`z.strictObject`) with no privileged keys | `profile.schemas.ts` / `profile.service` |
 | Tenant isolation (F-1) | org-scoped resolve before every action | every feature service |
 
 ## Database

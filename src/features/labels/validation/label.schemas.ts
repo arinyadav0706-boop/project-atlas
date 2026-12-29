@@ -26,7 +26,7 @@ export const updateLabelSchema = z
     color: labelColorSchema.optional(),
   })
   .refine((v) => v.name !== undefined || v.color !== undefined, {
-    message: "Nothing to update.",
+    error: "Nothing to update.",
   });
 
 // Replace the full set of labels on an issue (idempotent PUT, BR-1).

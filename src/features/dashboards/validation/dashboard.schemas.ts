@@ -42,11 +42,10 @@ export const createDashboardSchema = z.object({
 });
 
 export const updateDashboardSchema = z
-  .object({
+  .strictObject({
     name: z.string().trim().min(1).max(MAX_DASHBOARD_NAME).optional(),
     visibility: dashboardVisibility.optional(),
-  })
-  .strict();
+  });
 
 // ── Delivery cards (BR-15, ADR-0097) ─────────────────────────────────────
 // Their options are the Delivery page's filters (11_reports BR-10), stored in
@@ -142,7 +141,7 @@ export const widgetSchema = z
   // carrying a setting that does nothing. Both are rejected rather than
   // silently normalised, so a bad client learns instead of guessing.
   .refine((w) => (w.type === "BREAKDOWN" ? Boolean(w.breakdownBy) : !w.breakdownBy), {
-    message: "Choose what to group by (breakdown widgets only).",
+    error: "Choose what to group by (breakdown widgets only).",
     path: ["breakdownBy"],
   });
 

@@ -127,7 +127,7 @@ of the app already reads live from the `User` row.
 
 `UpdateProfileInput`: `name` (1–100 chars, trimmed, optional),
 `notificationsEnabled` (boolean, optional); **at least one** field present; no
-other keys accepted (`.strict()`). Avatar upload: MIME in the image allow-list
+other keys accepted (`z.strictObject`). Avatar upload: MIME in the image allow-list
 and size ≤ 2 MB, enforced in the service (never trusting the client-declared
 type — sniffed on serve). `email`, `orgRole`, `isActive` are not part of any
 input schema in this module.

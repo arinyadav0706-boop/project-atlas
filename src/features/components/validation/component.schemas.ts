@@ -28,7 +28,7 @@ export const updateComponentSchema = z
   })
   .refine(
     (v) => v.name !== undefined || v.description !== undefined || v.ownerId !== undefined,
-    { message: "Nothing to update." },
+    { error: "Nothing to update." },
   );
 
 // Replace the full set of components on an issue (idempotent PUT, BR-2).

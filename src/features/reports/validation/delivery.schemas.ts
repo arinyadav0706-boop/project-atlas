@@ -14,7 +14,7 @@ export const deliveryQuerySchema = z.object({
     z
       .number()
       .refine((n): n is DeliveryRange => (DELIVERY_RANGES as readonly number[]).includes(n), {
-        message: `Use one of ${DELIVERY_RANGES.join(", ")}.`,
+        error: `Use one of ${DELIVERY_RANGES.join(", ")}.`,
       }),
   ),
   projectId: optionalId,
