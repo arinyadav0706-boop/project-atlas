@@ -66,6 +66,7 @@ Decisions here are recorded formally in `docs/11_ADR/0002-tech-stack-selection.m
 | GitHub Actions | Free for the required volume, integrates directly with the repo, no extra account/tool for the team to learn |
 | ESLint + Prettier | Enforce `04_Coding_Standards.md` automatically |
 | Vitest / Playwright (Phase 3+) | Unit + e2e testing; introduced in `docs/08_Testing/` |
+| React Testing Library + jsdom (dev only) | Component tests (`*.test.tsx`, each with a `// @vitest-environment jsdom` docblock), added 2026-12-29 for UPG-1 and PERF-19; never shipped to the browser. jsdom is locked at 27.0.1, whose engines allow the local Node 22.11 (later 27.x releases want 22.12+, see UPG-5) |
 | Docker + Docker Compose | Local parity with production and the path to Azure |
 
 ## 8. Explicitly Rejected (for now) and Why

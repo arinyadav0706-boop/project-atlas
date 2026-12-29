@@ -1,19 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { signOut, useSession } from "next-auth/react";
-import { UserAvatar } from "@/shared/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/shared/components/ui/dropdown-menu";
+import { useSession } from "next-auth/react";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { SearchPalette } from "@/features/search/components/search-palette";
 import { TopBarCreate } from "@/features/issues/components/top-bar-create";
 import { TopBarBreadcrumb } from "./breadcrumb";
 import { TopBarSlotTarget } from "./top-bar-slot";
+import { LazyAccountMenu } from "./lazy-account-menu";
 
 // On every page, as Stitch draws it (05, 06, 08, 12): where you are on the
 // left; search, Create, notifications and the account on the right.
@@ -52,33 +45,7 @@ export function TopBar({
         )}
         <TopBarCreate />
         <NotificationBell />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              aria-label={`Account, ${name}`}
-              className="rounded-full transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              <UserAvatar
-                name={name}
-                src={image}
-                own
-                // Stitch 05 sets no tracking on the initials.
-                className="size-8 text-xs font-semibold [&>*]:tracking-normal"
-              />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <div className="px-2.5 py-1.5 text-meta font-medium text-foreground">
-              {name}
-            </div>
-            <DropdownMenuItem asChild>
-              <Link href="/profile">Profile</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => signOut({ redirectTo: "/sign-in" })}>
-              Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <LazyAccountMenu name={name} image={image} />
       </div>
     </header>
   );

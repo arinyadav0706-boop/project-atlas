@@ -10,7 +10,7 @@ documented standards and actual coverage.
 | Layer | Runs against | Proves | Where |
 |---|---|---|---|
 | **Unit** | Pure logic, mocked repo | Business rules & workflow in isolation | `src/**/*.test.ts` |
-| **Component** | React Testing Library on jsdom (a `// @vitest-environment jsdom` docblock per file), API client and router mocked | What a client component's state does as props change: seeding, re-seeding, reset on close (UPG-1) | `src/**/*.test.tsx` |
+| **Component** | React Testing Library on jsdom (a `// @vitest-environment jsdom` docblock per file), API client and router mocked | What a client component's state does as props change (seeding, re-seeding, reset on close — UPG-1), and focus, keyboard and open/close behaviour a page's markup can't show (PERF-19's on-demand top-bar menus) | `src/**/*.test.tsx` |
 | **RBAC matrix** | Service + mocked repo | Every (role × action) allow/deny — the `15_roles.md` standard | `*.rbac.test.ts` |
 | **API contract** | Route handlers, mocked services | Auth guard, Zod validation, status codes, error→HTTP mapping | `src/app/api/**/route.test.ts` |
 | **Integration** | **Real Postgres** | Actual SQL: pagination, soft-delete, key-gen under concurrency, tenant isolation | `src/**/*.integration.test.ts` |
