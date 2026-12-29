@@ -13,8 +13,8 @@ export const createSprintSchema = z.object({
 export const updateSprintSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   goal: z.string().trim().max(2000).nullable().optional(),
-  startDate: z.string().datetime().nullable().optional(),
-  endDate: z.string().datetime().nullable().optional(),
+  startDate: z.iso.datetime().nullable().optional(),
+  endDate: z.iso.datetime().nullable().optional(),
 });
 
 // Reorder the planned-sprint queue (FUT-8): the desired order of sprint ids.

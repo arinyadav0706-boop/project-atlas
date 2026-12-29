@@ -31,43 +31,39 @@ const id = z.string().trim().min(1);
  * the project. Refused here; the engine treats it as never-holding as well
  * (belt and braces, `isConditionUsable`).
  */
-const chosen = <T extends z.ZodTypeAny>(item: T) =>
+const chosen = <T extends z.ZodType>(item: T) =>
   z.array(item).min(1, "Pick at least one value.").max(20);
 
 export const automationConditionSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("TYPE_IS"), types: chosen(issueType) }).strict(),
-  z.object({ kind: z.literal("PRIORITY_IS"), priorities: chosen(issuePriority) }).strict(),
-  z
-    .object({ kind: z.literal("STATUS_CATEGORY_IS"), categories: chosen(statusCategory) })
-    .strict(),
-  z.object({ kind: z.literal("STATUS_IS"), statusIds: chosen(id) }).strict(),
+  z.strictObject({ kind: z.literal("TYPE_IS"), types: chosen(issueType) }),
+  z.strictObject({ kind: z.literal("PRIORITY_IS"), priorities: chosen(issuePriority) }),
+  z.strictObject({ kind: z.literal("STATUS_CATEGORY_IS"), categories: chosen(statusCategory) }),
+  z.strictObject({ kind: z.literal("STATUS_IS"), statusIds: chosen(id) }),
   // `null` is a legal member: "unassigned" is a real state people build rules
   // around ("when an urgent bug lands unassigned, tell the lead").
-  z.object({ kind: z.literal("ASSIGNEE_IS"), userIds: chosen(id.nullable()) }).strict(),
-  z.object({ kind: z.literal("HAS_LABEL"), labelIds: chosen(id) }).strict(),
+  z.strictObject({ kind: z.literal("ASSIGNEE_IS"), userIds: chosen(id.nullable()) }),
+  z.strictObject({ kind: z.literal("HAS_LABEL"), labelIds: chosen(id) }),
 ]);
 
 export const automationActionSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("SET_STATUS"), statusId: id }).strict(),
-  z.object({ kind: z.literal("ASSIGN"), userId: id.nullable() }).strict(),
-  z.object({ kind: z.literal("SET_PRIORITY"), priority: issuePriority }).strict(),
+  z.strictObject({ kind: z.literal("SET_STATUS"), statusId: id }),
+  z.strictObject({ kind: z.literal("ASSIGN"), userId: id.nullable() }),
+  z.strictObject({ kind: z.literal("SET_PRIORITY"), priority: issuePriority }),
   z
-    .object({
+    .strictObject({
       kind: z.literal("ADD_COMMENT"),
       body: z
         .string()
         .trim()
         .min(1, "Write the comment the rule should post.")
         .max(2000, "Keep an automated comment under 2000 characters."),
-    })
-    .strict(),
+    }),
   z
-    .object({
+    .strictObject({
       kind: z.literal("NOTIFY"),
       target: z.enum(["ASSIGNEE", "REPORTER", "USER"]),
       userId: id.optional(),
-    })
-    .strict(),
+    }),
 ]);
 
 /** The stored document halves, parsed on the way in AND on the way out (BR-6). */
@@ -83,7 +79,7 @@ const withNamedRecipient = (actions: unknown[], ctx: z.RefinementCtx) => {
   (actions as z.infer<typeof automationActionSchema>[]).forEach((action, index) => {
     if (action.kind === "NOTIFY" && action.target === "USER" && !action.userId) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Choose who to notify.",
         path: [index, "userId"],
       });
@@ -116,7 +112,7 @@ const ruleName = z
   .max(80, "Keep a rule name under 80 characters.");
 
 export const createAutomationSchema = z
-  .object({
+  .strictObject({
     name: ruleName,
     trigger: z.enum(AUTOMATION_TRIGGERS),
     enabled: z.boolean().default(true),
@@ -124,26 +120,23 @@ export const createAutomationSchema = z
     // At least one: a rule that does nothing is not a rule, and saving it
     // produces a run log full of "the rule has no actions".
     actions: ruleActionsSchema,
-  })
-  .strict();
+  });
 
 export const updateAutomationSchema = z
-  .object({
+  .strictObject({
     name: ruleName.optional(),
     trigger: z.enum(AUTOMATION_TRIGGERS).optional(),
     enabled: z.boolean().optional(),
     conditions: conditionsDocumentSchema.optional(),
     actions: ruleActionsSchema.optional(),
   })
-  .strict()
-  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
+  .refine((v) => Object.keys(v).length > 0, { error: "Nothing to update." });
 
 export const runLogQuerySchema = z
-  .object({
+  .strictObject({
     ruleId: id.optional(),
     take: z.coerce.number().int().min(1).max(100).default(50),
-  })
-  .strict();
+  });
 
 export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
 export type UpdateAutomationInput = z.infer<typeof updateAutomationSchema>;

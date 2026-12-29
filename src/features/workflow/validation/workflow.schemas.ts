@@ -23,63 +23,57 @@ const statusName = z
   .max(40, "Keep a status name under 40 characters.");
 
 export const createStatusSchema = z
-  .object({
+  .strictObject({
     name: statusName,
     category: statusCategory,
     color: statusColor,
-  })
-  .strict();
+  });
 
 export const updateStatusSchema = z
-  .object({
+  .strictObject({
     name: statusName.optional(),
     category: statusCategory.optional(),
     color: statusColor.optional(),
     /** Only `true` is meaningful: a project always has exactly one default. */
     isDefault: z.literal(true).optional(),
   })
-  .strict()
-  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+  .refine((v) => Object.keys(v).length > 0, { error: "Nothing to change." });
 
 export const deleteStatusSchema = z
-  .object({
+  .strictObject({
     /**
      * Required, always (BR-6). A status with issues on it cannot simply vanish,
      * and asking at the point of deletion is the only moment the person knows
      * where those issues should go.
      */
     replacementId: z.string().trim().min(1, "Choose where its issues should go."),
-  })
-  .strict();
+  });
 
 export const reorderStatusesSchema = z
-  .object({
+  .strictObject({
     /**
      * The COMPLETE ordered list (BR-8). Sending only the moved id invites two
      * clients to interleave into an order neither of them chose.
      */
     statusIds: z.array(z.string().trim().min(1)).min(1).max(MAX_STATUSES_PER_PROJECT),
-  })
-  .strict();
+  });
 
 export const transitionsSchema = z
-  .object({
+  .strictObject({
     enforce: z.boolean(),
     transitions: z
       .array(
         z
-          .object({
+          .strictObject({
             fromStatusId: z.string().trim().min(1),
             toStatusId: z.string().trim().min(1),
-          })
-          .strict(),
+          }),
       )
       // n statuses have at most n×(n−1) ordered pairs; the cap bounds the write.
       .max(MAX_STATUSES_PER_PROJECT * MAX_STATUSES_PER_PROJECT),
   })
-  .strict()
   .refine((v) => v.transitions.every((t) => t.fromStatusId !== t.toStatusId), {
-    message: "A status can always stay where it is; don't list it as a transition.",
+    error: "A status can always stay where it is; don't list it as a transition.",
     path: ["transitions"],
   });
 

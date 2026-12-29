@@ -30,16 +30,15 @@ export const createCustomFieldSchema = z.object({
 });
 
 // `type` is absent on purpose: it is immutable (BR-2). A client that sends it
-// gets a 422 from `.strict()` rather than a silent no-op, which is the
+// gets a 422 from `z.strictObject` rather than a silent no-op, which is the
 // difference between "we ignored you" and "that is not allowed".
 export const updateCustomFieldSchema = z
-  .object({
+  .strictObject({
     name: z.string().trim().min(1).max(MAX_FIELD_NAME).optional(),
     description: z.string().trim().max(300).nullable().optional(),
     required: z.boolean().optional(),
     options: z.array(optionInput).max(MAX_OPTIONS).optional(),
-  })
-  .strict();
+  });
 
 /** Replace a project's enabled set and its order in one call. */
 export const setProjectFieldsSchema = z.object({

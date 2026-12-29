@@ -44,7 +44,7 @@ export const activityInputSchema = z
     teamIds: activityFields.teamIds.default([]),
   })
   .refine((v) => v.visibleToAllTeams || v.teamIds.length > 0, {
-    message: "Choose at least one team.",
+    error: "Choose at least one team.",
     path: ["teamIds"],
   });
 export type ActivityInput = z.infer<typeof activityInputSchema>;
@@ -56,9 +56,9 @@ export const activityPatchSchema = z
     archived: z.boolean(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." })
+  .refine((v) => Object.keys(v).length > 0, { error: "Nothing to change." })
   .refine((v) => v.visibleToAllTeams !== false || (v.teamIds?.length ?? 0) > 0, {
-    message: "Choose at least one team.",
+    error: "Choose at least one team.",
     path: ["teamIds"],
   });
 export type ActivityPatch = z.infer<typeof activityPatchSchema>;
@@ -71,7 +71,7 @@ export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export const categoryPatchSchema = z
   .object({ name: categoryInputSchema.shape.name, move, archived: z.boolean() })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+  .refine((v) => Object.keys(v).length > 0, { error: "Nothing to change." });
 export type CategoryPatch = z.infer<typeof categoryPatchSchema>;
 
 export const clientInputSchema = z.object({
@@ -89,7 +89,7 @@ export const clientPatchSchema = z
     archived: z.boolean(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
+  .refine((v) => Object.keys(v).length > 0, { error: "Nothing to change." });
 export type ClientPatch = z.infer<typeof clientPatchSchema>;
 
 export const clientsQuerySchema = z.object({
@@ -137,7 +137,7 @@ export const policyChangeSchema = z
     approvalMode: z.enum(["PARALLEL", "SEQUENTIAL"]),
   })
   .refine((v) => new Set(v.approverRelations).size === v.approverRelations.length, {
-    message: "Each approver can be chosen once.",
+    error: "Each approver can be chosen once.",
     path: ["approverRelations"],
   });
 export type PolicyChangeInput = z.infer<typeof policyChangeSchema>;

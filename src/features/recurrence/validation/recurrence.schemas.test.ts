@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import {
   createRecurrenceSchema,
   updateRecurrenceSchema,
@@ -40,5 +41,47 @@ describe("createRecurrenceSchema", () => {
       type: "TASK",
       priority: "MEDIUM",
     });
+  });
+});
+
+// UPG-7: `z.ZodIssueCode.custom` → "custom", `z.string().datetime()` →
+// `z.iso.datetime()`, `.strict()` → `z.strictObject`. Same issues, same order.
+describe("recurrence issues after the zod 4 API swap", () => {
+  const issues = (r: z.ZodSafeParseResult<unknown>) =>
+    r.success ? [] : r.error.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }));
+  const valid = { name: "Weekly sync", startsOn: "2026-12-28T00:00:00.000Z", title: "Prepare the sync" };
+
+  it("keeps the cross-field messages and paths", () => {
+    expect(
+      issues(
+        createRecurrenceSchema.safeParse({
+          ...valid,
+          mode: "AFTER_COMPLETION",
+          endsOn: "2026-12-01T00:00:00Z",
+        }),
+      ),
+    ).toEqual([
+      { code: "custom", path: ["intervalDays"], message: "Say how many days after completion the next one should appear." },
+      { code: "custom", path: ["endsOn"], message: "The end date has to be after the start date." },
+    ]);
+  });
+
+  it("takes a UTC datetime and refuses an offset or a bare date", () => {
+    expect(createRecurrenceSchema.safeParse(valid).success).toBe(true);
+    expect(issues(createRecurrenceSchema.safeParse({ ...valid, startsOn: "2026-12-28T00:00:00+05:30" }))).toEqual([
+      { code: "invalid_format", path: ["startsOn"], message: "Invalid ISO datetime" },
+    ]);
+    expect(issues(updateRecurrenceSchema.safeParse({ endsOn: "2026-12-28" }))).toEqual([
+      { code: "invalid_format", path: ["endsOn"], message: "Invalid ISO datetime" },
+    ]);
+  });
+
+  it("names the unknown key on create and update", () => {
+    expect(issues(createRecurrenceSchema.safeParse({ ...valid, bogus: 1 }))).toEqual([
+      { code: "unrecognized_keys", path: [], message: 'Unrecognized key: "bogus"' },
+    ]);
+    expect(issues(updateRecurrenceSchema.safeParse({ active: true, bogus: 1 }))).toEqual([
+      { code: "unrecognized_keys", path: [], message: 'Unrecognized key: "bogus"' },
+    ]);
   });
 });

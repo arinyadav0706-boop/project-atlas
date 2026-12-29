@@ -25,11 +25,11 @@ export const createIssueSchema = z.object({
   assigneeId: z.string().nullable().optional(),
   epicId: z.string().nullable().optional(),
   storyPoints: z.number().int().min(0).max(100).nullable().optional(),
-  dueDate: z.string().datetime().nullable().optional(),
+  dueDate: z.iso.datetime().nullable().optional(),
   // The planned start (04_issues BR-20), so "started today" is visible from
   // the moment the issue exists. Not after the due date — checked by the
   // service, as the schedule endpoint does (28_timeline BR-4).
-  startDate: z.string().datetime().nullable().optional(),
+  startDate: z.iso.datetime().nullable().optional(),
   // Optional effort estimate in minutes (time tracking, ADR-0030). Server-side
   // this is LEAD-only — a non-lead who sends it is rejected (BR-5).
   estimateMinutes: z.number().int().min(0).max(100000).nullable().optional(),
@@ -71,7 +71,7 @@ export const updateIssueSchema = z.object({
    */
   parentId: z.string().trim().min(1).nullable().optional(),
   storyPoints: z.number().int().min(0).max(100).nullable().optional(),
-  dueDate: z.string().datetime().nullable().optional(),
+  dueDate: z.iso.datetime().nullable().optional(),
   expectedVersion,
 });
 
@@ -88,7 +88,7 @@ export const createSubtaskSchema = z.object({
   description: z.string().trim().max(20000).optional(),
   priority: issuePriority.default("MEDIUM"),
   assigneeId: z.string().nullable().optional(),
-  dueDate: z.string().datetime().nullable().optional(),
+  dueDate: z.iso.datetime().nullable().optional(),
   estimateMinutes: z.number().int().min(0).max(100000).nullable().optional(),
   customFields: z.record(z.string().trim().min(1), z.unknown()).optional(),
 });
