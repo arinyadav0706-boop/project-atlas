@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { ICON_BUTTON, PillSelect } from "@/shared/components/settings/settings-parts";
 import { AdminSwitch, FieldError } from "@/features/admin/components/admin-parts";
@@ -88,7 +89,7 @@ export function ClientDialog({
           </DialogTitle>
           <DialogDescription className="sr-only">Name, currency and whether its time is billable by default.</DialogDescription>
           <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </DialogClose>
         </div>
 
@@ -114,7 +115,7 @@ export function ClientDialog({
               disabled={busy}
               className={cn(TEXT_ACTION, "self-start text-[#1C6EC9] dark:text-primary-ink")}
             >
-              <MaterialSymbol name="unarchive" size={16} />
+              <MaterialSymbol name={ms.unarchive} size={16} />
               Restore {clash.name}
             </button>
           )}
@@ -128,7 +129,7 @@ export function ClientDialog({
             id={`${ids}-currency`}
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
-            icon="expand_more"
+            icon={ms.expand_more}
             iconSize={18}
             className="w-full"
             iconClassName="right-3 text-[#5F6672] dark:text-muted-foreground"
@@ -180,7 +181,7 @@ export function ClientDialog({
         <div className="flex items-center justify-between border-t border-[#E8EAED] pt-4 dark:border-border">
           {client && !client.archived ? (
             <button type="button" className={TEXT_ACTION} onClick={() => onArchive(client)}>
-              <MaterialSymbol name="inventory_2" size={18} />
+              <MaterialSymbol name={ms.inventory_2} size={18} />
               Archive client
             </button>
           ) : (

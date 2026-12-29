@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -193,7 +194,7 @@ export function IssueBulkBar({
             CLOSE[look],
           )}
         >
-          <MaterialSymbol name="close:opsz=24" size={16} />
+          <MaterialSymbol name={ms.close_opsz24} size={16} />
         </button>
       </div>
 
@@ -246,9 +247,9 @@ function Field({
           <span>{label}</span>
           <span className="text-muted-foreground">
             {look === "backlog" ? (
-              <MaterialSymbol name="expand_more" size={14} />
+              <MaterialSymbol name={ms.expand_more} size={14} />
             ) : (
-              <MaterialSymbol name="arrow_drop_down:opsz=24" size={16} />
+              <MaterialSymbol name={ms.arrow_drop_down_opsz24} size={16} />
             )}
           </span>
         </button>

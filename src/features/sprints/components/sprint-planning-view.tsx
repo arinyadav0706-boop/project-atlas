@@ -22,6 +22,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { Bleed } from "@/shared/components/layout/app-frame";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -121,7 +122,7 @@ function GroupMenu({
           >
             <span>{current?.short ?? value}</span>
             <MaterialSymbol
-              name="expand_more"
+              name={ms.expand_more}
               size={12}
               className={grouped ? "text-brand" : "text-muted-foreground"}
             />
@@ -676,7 +677,7 @@ export function SprintPlanningView({
                 // Stitch's #2F7EDA words are 4.1:1 at 12px; they take the accent ink (UI-48).
                 className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand bg-surface px-3.5 text-xs font-semibold text-accent transition-colors hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <MaterialSymbol name="add:wght=600" size={14} />
+                <MaterialSymbol name={ms.add_wght600} size={14} />
                 Create sprint
               </button>
             )}
@@ -688,7 +689,7 @@ export function SprintPlanningView({
         {!canWrite && (
           // The same line the Board shows a viewer (Stitch 07b).
           <div className="flex h-10 items-center gap-2.5 rounded-[10px] border border-border bg-surface px-4">
-            <MaterialSymbol name="visibility:opsz=24" size={18} className="text-muted-foreground" />
+            <MaterialSymbol name={ms.visibility_opsz24} size={18} className="text-muted-foreground" />
             <span className="truncate text-[13px] text-foreground-soft">
               You have view access to {projectName}. Ask a project lead to make changes.
             </span>

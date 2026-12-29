@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { timesheetAdminApi } from "@/features/timesheets/api/timesheet-admin-api";
 import { minutesLabel } from "@/features/timesheets/lib/format";
@@ -51,7 +52,7 @@ export function ArchiveActivityDialog({
         className={cn(ADMIN_DIALOG, "w-[min(480px,94vw)]")}
       >
         <span className="mb-4 flex size-10 items-center justify-center rounded-xl bg-[rgba(247,103,7,0.12)] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink">
-          <MaterialSymbol name="inventory_2" size={20} />
+          <MaterialSymbol name={ms.inventory_2} size={20} />
         </span>
         <DialogTitle className="mb-3 text-xl font-semibold text-[#0B0D12] dark:text-foreground">
           Archive {activity.name}?
@@ -61,13 +62,13 @@ export function ArchiveActivityDialog({
         </DialogDescription>
         <div className="mb-3 flex flex-col gap-2 rounded-[10px] bg-[#F8F9FA] p-3 text-[13px] text-[#2E3440] dark:bg-surface-sunken dark:text-foreground-soft">
           <p className="flex items-center gap-2">
-            <MaterialSymbol name="schedule" size={16} className="text-[#5F6672] dark:text-muted-foreground" />
+            <MaterialSymbol name={ms.schedule} size={16} className="text-[#5F6672] dark:text-muted-foreground" />
             {activity.usageMinutes30d === 0
               ? "No time logged in the last 30 days"
               : `${minutesLabel(activity.usageMinutes30d)} logged in the last 30 days`}
           </p>
           <p className="flex items-start gap-2">
-            <MaterialSymbol name="push_pin" size={16} className="mt-px text-[#5F6672] dark:text-muted-foreground" />
+            <MaterialSymbol name={ms.push_pin} size={16} className="mt-px text-[#5F6672] dark:text-muted-foreground" />
             {pinned === 0
               ? "Nobody has it pinned."
               : `${pinned} ${pinned === 1 ? "person has" : "people have"} it pinned — it won't be added to their new weeks.`}

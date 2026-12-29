@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { usePagination } from "@/shared/hooks/use-pagination";
 import { cn } from "@/shared/lib/utils";
@@ -32,7 +33,7 @@ export function FilterField({
   return (
     <span className="relative flex items-center">
       <MaterialSymbol
-        name="search"
+        name={ms.search}
         size={16}
         className="pointer-events-none absolute left-3 text-[#5F6672] dark:text-muted-foreground"
       />
@@ -108,7 +109,7 @@ export function TokensCard({
       {tokens.length === 0 ? (
         <div className="flex h-[180px] flex-col items-center justify-center gap-2.5 rounded-xl border border-[#E8EAED] text-center dark:border-border">
           <span className="flex size-14 items-center justify-center rounded-[14px] bg-[#EAF3FD] text-[#2F7EDA] dark:bg-cat-blue-tint dark:text-cat-blue-ink">
-            <MaterialSymbol name="key" size={26} />
+            <MaterialSymbol name={ms.key} size={26} />
           </span>
           <div>
             <p className={cn("text-sm font-semibold", INK)}>No tokens yet.</p>

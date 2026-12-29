@@ -4,6 +4,7 @@ import { Suspense, lazy, useRef, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
   DropdownMenu,
@@ -95,13 +96,13 @@ export function ClientsAdmin({ initial }: { initial: AdminClientPageDto }) {
   const from = total === 0 ? 0 : (pageNo - 1) * CLIENT_PAGE_SIZE + 1;
   const tiles = [
     {
-      icon: "business:fill=1" as const,
+      icon: ms.business_fill1,
       tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink",
       label: "Active",
       value: summary.active,
     },
     {
-      icon: "inventory_2:fill=1" as const,
+      icon: ms.inventory_2_fill1,
       tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground",
       label: "Archived",
       value: summary.archived,
@@ -200,7 +201,7 @@ export function ClientsAdmin({ initial }: { initial: AdminClientPageDto }) {
                   <td className="px-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger aria-label={`Actions for ${c.name}`} className={cn(ICON_BUTTON, "size-7")}>
-                        <MaterialSymbol name="more_horiz" size={18} />
+                        <MaterialSymbol name={ms.more_horiz} size={18} />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => setEditing(c)}>Edit</DropdownMenuItem>
@@ -216,7 +217,7 @@ export function ClientsAdmin({ initial }: { initial: AdminClientPageDto }) {
           </tbody>
         </table>
         <p className="flex items-center gap-1.5 border-y border-[#E8EAED] px-4 py-2.5 text-xs text-[#5F6672] dark:border-border dark:text-muted-foreground">
-          <MaterialSymbol name="info" size={15} />
+          <MaterialSymbol name={ms.info} size={15} />
           Currency is stored for invoicing later. EAGLES shows no rates or amounts.
         </p>
         <PillPagination

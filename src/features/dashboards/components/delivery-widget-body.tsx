@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Chart,
   burndownDayLabel,
@@ -81,7 +82,7 @@ function Headline({
         className="inline-flex shrink-0 items-center gap-0.5 rounded text-[12px] font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         Delivery
-        <MaterialSymbol name="chevron_right" size={16} />
+        <MaterialSymbol name={ms.chevron_right} size={16} />
       </Link>
     </div>
   );

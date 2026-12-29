@@ -5,6 +5,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   ColumnHeader,
   GroupFooter,
@@ -142,7 +143,7 @@ export function PlanningList({
           <span className="flex items-center gap-2">
             {draggable && (
               <MaterialSymbol
-                name="arrow_downward:opsz=24"
+                name={ms.arrow_downward_opsz24}
                 size={16}
                 className="text-[#8C919D] dark:text-hint"
               />
@@ -156,7 +157,7 @@ export function PlanningList({
             onClick={onCreate}
             className="mt-2 flex h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-eagle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            <MaterialSymbol name="add:opsz=24" size={16} />
+            <MaterialSymbol name={ms.add_opsz24} size={16} />
             Create issue
           </button>
         )}
@@ -202,7 +203,7 @@ export function PlanningList({
           onClick={onCreate}
           className="flex h-10 w-full items-center gap-2 bg-surface px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-eagle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
         >
-          <MaterialSymbol name="add:wght=600" size={14} />
+          <MaterialSymbol name={ms.add_wght600} size={14} />
           Create issue
         </button>
       )}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { initialsOf, stableColour, stableTint } from "@/shared/lib/stable-colour";
 import { PAGE_SIZE_OPTIONS, pageWindow } from "@/shared/lib/pagination";
 import { cn } from "@/shared/lib/utils";
@@ -183,7 +184,7 @@ export function IssueGroup({
           >
             <span className="text-muted-foreground">
               <MaterialSymbol
-                name={collapsed ? "arrow_right:opsz=24" : "arrow_drop_down:opsz=24"}
+                name={collapsed ? ms.arrow_right_opsz24 : ms.arrow_drop_down_opsz24}
                 size={16}
               />
             </span>
@@ -238,7 +239,7 @@ export function IssueGroup({
               onClick={onCreate}
               className="flex h-9 w-full items-center gap-2 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-sunken hover:text-eagle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
             >
-              <MaterialSymbol name="add:opsz=24" size={16} />
+              <MaterialSymbol name={ms.add_opsz24} size={16} />
               Create issue
             </button>
           )}
@@ -357,9 +358,9 @@ export function GroupFooter({
               >
                 <span>{pageSize}</span>
                 {backlog ? (
-                  <MaterialSymbol name="expand_more" size={12} />
+                  <MaterialSymbol name={ms.expand_more} size={12} />
                 ) : (
-                  <MaterialSymbol name="arrow_drop_down:opsz=24" size={14} />
+                  <MaterialSymbol name={ms.arrow_drop_down_opsz24} size={14} />
                 )}
               </button>
             </DropdownMenuTrigger>
@@ -508,7 +509,7 @@ export function IssueRow({
           : cn("rounded-full border border-control-off bg-surface", backlog && "hover:border-brand"),
       )}
     >
-      {selected && <MaterialSymbol name="check:wght=700,opsz=24" size={backlog ? 10 : 13} />}
+      {selected && <MaterialSymbol name={ms.check_wght700_opsz24} size={backlog ? 10 : 13} />}
     </button>
   );
 
@@ -530,12 +531,12 @@ export function IssueRow({
       {(item.blockedBy ?? 0) > 0 &&
         (backlog ? (
           <span className={cn(chip, "flex items-center gap-1 bg-danger-tint font-medium text-danger-text")}>
-            <MaterialSymbol name="warning" size={10} />
+            <MaterialSymbol name={ms.warning} size={10} />
             Blocked by {item.blockedBy}
           </span>
         ) : (
           <span className={cn(chip, "flex items-center gap-1 bg-danger-tint font-medium text-danger-ink")}>
-            <MaterialSymbol name="link_off:opsz=24" size={12} />
+            <MaterialSymbol name={ms.link_off_opsz24} size={12} />
             Blocked by {item.blockedBy}
           </span>
         ))}
@@ -565,7 +566,7 @@ export function IssueRow({
           title="Subtasks done"
           className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"
         >
-          <MaterialSymbol name="check_box:opsz=24" size={13} />
+          <MaterialSymbol name={ms.check_box_opsz24} size={13} />
           {item.subtaskProgress.done}/{item.subtaskProgress.total}
         </span>
       )}
@@ -736,7 +737,7 @@ function SelectCircle({ on, label, onToggle }: { on: boolean; label: string; onT
         on ? "bg-brand text-white" : "border border-control-off bg-surface hover:border-brand",
       )}
     >
-      {on && <MaterialSymbol name="check:wght=700,opsz=24" size={10} />}
+      {on && <MaterialSymbol name={ms.check_wght700_opsz24} size={10} />}
     </button>
   );
 }

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { DRAWER_PARAM, withDrawerIssue } from "@/features/issues/lib/issue-drawer-url";
 import { preload, preloadWhenIdle } from "@/shared/lib/preload";
@@ -152,7 +153,7 @@ function CloseButton() {
       aria-label="Close"
       className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
-      <MaterialSymbol name="close" size={18} />
+      <MaterialSymbol name={ms.close} size={18} />
     </DialogPrimitive.Close>
   );
 }

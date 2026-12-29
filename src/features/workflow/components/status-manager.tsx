@@ -23,6 +23,7 @@ import {
 } from "@/shared/components/ui/select";
 import { Switch } from "@/shared/components/ui/switch";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { StatusSwatch, statusColorClass } from "@/features/workflow/components/status-swatch";
 import {
@@ -119,7 +120,7 @@ export function StatusManager({
 
   const header = (
     <CardHeader
-      icon="account_tree"
+      icon={ms.account_tree}
       tile="bg-[#E6F5F4] text-[#1A9C95] dark:bg-cat-cyan-tint dark:text-cat-cyan-ink"
       title="Statuses"
       titleClassName="font-bold"
@@ -127,7 +128,7 @@ export function StatusManager({
       action={
         data.canManage ? (
           <button type="button" className={PRIMARY_BUTTON} onClick={() => setAdding(true)} disabled={busy}>
-            <MaterialSymbol name="add" size={18} />
+            <MaterialSymbol name={ms.add} size={18} />
             Add status
           </button>
         ) : undefined
@@ -166,7 +167,7 @@ export function StatusManager({
                 <td className="px-3 text-center">
                   {s.isDefault && (
                     <span className="inline-flex" title="New issues start here">
-                      <MaterialSymbol name="star:fill=1" size={18} className={STAR_ON} />
+                      <MaterialSymbol name={ms.star_fill1} size={18} className={STAR_ON} />
                       <span className="sr-only">Default</span>
                     </span>
                   )}
@@ -250,7 +251,7 @@ export function StatusManager({
                 >
                   <td className="pr-2">
                     <div className="flex items-center gap-1 text-[#9AA0A6]">
-                      <MaterialSymbol name="drag_indicator" size={18} className="cursor-grab" />
+                      <MaterialSymbol name={ms.drag_indicator} size={18} className="cursor-grab" />
                       {/* Keyboard equivalent of the drag, always present. */}
                       <button
                         type="button"
@@ -259,7 +260,7 @@ export function StatusManager({
                         aria-label={`Move ${status.name} up`}
                         className={arrow}
                       >
-                        <MaterialSymbol name="arrow_upward" size={16} />
+                        <MaterialSymbol name={ms.arrow_upward} size={16} />
                       </button>
                       <button
                         type="button"
@@ -268,7 +269,7 @@ export function StatusManager({
                         aria-label={`Move ${status.name} down`}
                         className={arrow}
                       >
-                        <MaterialSymbol name="arrow_downward" size={16} />
+                        <MaterialSymbol name={ms.arrow_downward} size={16} />
                       </button>
                     </div>
                   </td>
@@ -343,7 +344,7 @@ export function StatusManager({
                       className="inline-flex items-center justify-center rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default"
                     >
                       <MaterialSymbol
-                        name={status.isDefault ? "star:fill=1" : "star"}
+                        name={status.isDefault ? ms.star_fill1 : ms.star}
                         size={18}
                         className={status.isDefault ? STAR_ON : STAR_OFF}
                       />
@@ -358,7 +359,7 @@ export function StatusManager({
                       onClick={() => setDeleting(status)}
                       className={cn(ICON_BUTTON, "size-7 rounded-lg")}
                     >
-                      <MaterialSymbol name="delete" size={18} />
+                      <MaterialSymbol name={ms.delete} size={18} />
                     </button>
                   </td>
                 </tr>
@@ -822,7 +823,7 @@ function TransitionSection({
                             )}
                           >
                             {allowed.has(key(from.id, to.id)) && (
-                              <MaterialSymbol name="check:wght=700,opsz=24" size={15} />
+                              <MaterialSymbol name={ms.check_wght700_opsz24} size={15} />
                             )}
                           </span>
                         </label>

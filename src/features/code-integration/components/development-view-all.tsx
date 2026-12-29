@@ -7,6 +7,7 @@ import {
   Search,
 } from "lucide-react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -177,7 +178,7 @@ export function DevelopmentViewAll({
           <label className="relative w-60">
             <span className="sr-only">Search {noun}</span>
             <MaterialSymbol
-              name="search"
+              name={ms.search}
               size={16}
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
@@ -207,7 +208,7 @@ export function DevelopmentViewAll({
               ))}
             </select>
             <MaterialSymbol
-              name="expand_more"
+              name={ms.expand_more}
               size={16}
               className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
@@ -286,7 +287,7 @@ export function DevelopmentViewAll({
                     void load({ ...query, cursors: query.cursors.slice(0, -1) })
                   }
                 >
-                  <MaterialSymbol name="chevron_left" size={16} />
+                  <MaterialSymbol name={ms.chevron_left} size={16} />
                 </PagerButton>
                 <span
                   aria-current="page"
@@ -315,7 +316,7 @@ export function DevelopmentViewAll({
                     void load({ ...query, cursors: [...query.cursors, page.nextCursor] })
                   }
                 >
-                  <MaterialSymbol name="chevron_right" size={16} />
+                  <MaterialSymbol name={ms.chevron_right} size={16} />
                 </PagerButton>
               </nav>
             </div>
@@ -451,7 +452,7 @@ function Row({ link, issueKey }: { link: CodeLinkDto; issueKey: string }) {
           aria-label={`Open ${where} ${link.title} on the Git host`}
           className="flex items-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <MaterialSymbol name="open_in_new" size={15} />
+          <MaterialSymbol name={ms.open_in_new} size={15} />
         </a>
       </div>
     </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { parseDuration } from "@/features/time-tracking/lib/duration";
 import { minutesLabel } from "@/features/timesheets/lib/format";
 import { POPOVER, PRIMARY, DIALOG_BUTTON } from "@/features/timesheets/components/timesheet-parts";
@@ -143,7 +144,7 @@ export function TimesheetCell({
             )}
           >
             {clock(cell.minutes)}
-            <MaterialSymbol name="layers" size={14} className="text-muted-foreground" />
+            <MaterialSymbol name={ms.layers} size={14} className="text-muted-foreground" />
           </button>
         </PopoverTrigger>
         <PopoverContent className={cn("w-64 p-4 text-[13px]", POPOVER)}>
@@ -211,7 +212,7 @@ export function TimesheetCell({
       >
         {cell.minutes ? clock(cell.minutes) : editable ? <span className="text-[#707782] dark:text-muted-foreground">0:00</span> : "—"}
         {missingNote && editable && (
-          <MaterialSymbol name="error:fill=1" size={14} className="pointer-events-none absolute right-[5px] text-danger" />
+          <MaterialSymbol name={ms.error_fill1} size={14} className="pointer-events-none absolute right-[5px] text-danger" />
         )}
       </button>
 
@@ -241,7 +242,7 @@ export function TimesheetCell({
                 />
               )}
               <MaterialSymbol
-                name="chat_bubble"
+                name={ms.chat_bubble}
                 size={12}
                 className={cn(
                   cell.note ? "hidden text-brand group-hover/cell:block" : "text-muted-foreground opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100",

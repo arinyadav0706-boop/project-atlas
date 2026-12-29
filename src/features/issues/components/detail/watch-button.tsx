@@ -7,6 +7,7 @@ import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 import { BAR_BUTTON } from "./issue-actions-menu";
 import { useIssueSurface } from "./issue-surface";
@@ -85,7 +86,7 @@ export function WatchButton({ issueId, version }: { issueId: string; version: nu
             className={BAR_BUTTON}
           >
             <MaterialSymbol
-              name={watching ? "visibility:fill=1" : "visibility"}
+              name={watching ? ms.visibility_fill1 : ms.visibility}
               size={18}
               className={watching ? "text-primary" : "text-muted-foreground"}
             />

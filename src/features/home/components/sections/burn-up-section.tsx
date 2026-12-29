@@ -6,6 +6,7 @@ import { HomeEmpty, HomePanel } from "@/features/home/components/home-panel";
 import type { HomeSprintDto } from "@/features/home/types/home.types";
 import type { IssueTypeDto } from "@/features/issues/types/issue.types";
 import type { Actor } from "@/shared/types/actor";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Row 2 of Stitch 02: my sprint's burn-up (BR-19), the Reports burndown
 // turned over. Drawn as Stitch drew it, in SVG; the dot is HTML so the
@@ -15,7 +16,7 @@ export async function BurnUpSection({ actor, sprint }: { actor: Actor; sprint: H
   if (!data) {
     return (
       <HomePanel id="home-burn-up" title="Sprint burn-up" wide className="h-full" hide="burnUp">
-        <HomeEmpty icon="show_chart:opsz=24" title="No active sprint">
+        <HomeEmpty icon={ms.show_chart_opsz24} title="No active sprint">
           When you have issues in an active sprint with start and end dates, its burn-up shows here.
         </HomeEmpty>
       </HomePanel>

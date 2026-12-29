@@ -6,6 +6,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { Loader2 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { statusPillClass } from "@/features/issues/components/issue-list-parts";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
@@ -120,7 +121,7 @@ export function BoardColumn({
               onClick={onCreate}
               className="mt-1 flex h-8 w-full shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <MaterialSymbol name="add:wght=450" size={16} />
+              <MaterialSymbol name={ms.add_wght450} size={16} />
               Create issue
             </button>
           )}
@@ -150,7 +151,7 @@ export function BoardColumn({
           // its transitions; the server refuses the move either way.
           <div className="absolute inset-0 z-10 flex select-none flex-col items-center justify-center bg-surface/70 p-6 text-center backdrop-blur-[1px]">
             <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-surface text-muted-foreground shadow-card">
-              <MaterialSymbol name="lock:wght=450" size={20} />
+              <MaterialSymbol name={ms.lock_wght450} size={20} />
             </div>
             <p className="text-sm font-semibold text-foreground">
               Can&apos;t move {blocked.from} → {blocked.to}
@@ -172,7 +173,7 @@ function DropSlot() {
   return (
     // #2F7EDA reaches 3:1 on the tint, enough for a border and an icon.
     <div className="flex h-[108px] shrink-0 flex-col items-center justify-center gap-1 rounded-[10px] border-2 border-dashed border-brand bg-accent-tint text-accent">
-      <MaterialSymbol name="arrow_downward:wght=450" size={20} className="text-brand" />
+      <MaterialSymbol name={ms.arrow_downward_wght450} size={20} className="text-brand" />
       <span className="text-[11px] font-semibold tracking-wide">Drop issue here</span>
     </div>
   );

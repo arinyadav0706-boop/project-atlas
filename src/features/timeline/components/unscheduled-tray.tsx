@@ -6,6 +6,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { DateField } from "@/features/timeline/components/date-field";
 import { addDays, toDayString } from "@/features/timeline/lib/scale";
@@ -67,7 +68,7 @@ export function UnscheduledTray({
           </span>
         </div>
         <span className="hidden items-center gap-1 text-[12px] text-muted-foreground md:flex">
-          <MaterialSymbol name="info" size={16} />
+          <MaterialSymbol name={ms.info} size={16} />
           Assign dates to populate Gantt bars
         </span>
       </div>
@@ -206,7 +207,7 @@ function TrayRow({
             value={start}
             onChange={setStart}
             placeholder="Pick date"
-            icon="calendar_today"
+            icon={ms.calendar_today}
             label={`Start date for ${item.key}`}
           />
         ) : (
@@ -219,7 +220,7 @@ function TrayRow({
             value={due}
             onChange={setDue}
             placeholder="Pick date"
-            icon="event"
+            icon={ms.event}
             label={`Due date for ${item.key}`}
           />
         ) : (

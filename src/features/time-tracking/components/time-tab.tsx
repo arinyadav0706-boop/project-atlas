@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Loader2 } from "lucide-react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { pageWindow } from "@/shared/lib/pagination";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -290,7 +291,7 @@ function LogForm({
     >
       <div className="mb-4 flex items-center gap-2">
         <div className="flex size-6 items-center justify-center rounded-lg bg-accent-tint text-eagle">
-          <MaterialSymbol name="timer" size={15} />
+          <MaterialSymbol name={ms.timer} size={15} />
         </div>
         <h3 id={`${id}-title`} className="text-sm font-semibold text-foreground">
           {editing ? "Edit time log" : "Log time"}
@@ -338,7 +339,7 @@ function LogForm({
               }}
               className="absolute left-1.5 z-10 flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <MaterialSymbol name="calendar_today" size={16} />
+              <MaterialSymbol name={ms.calendar_today} size={16} />
             </button>
             <Input
               ref={dateRef}
@@ -398,7 +399,7 @@ function LogForm({
           {busy ? (
             <Loader2 aria-hidden className="size-[15px] animate-spin" />
           ) : (
-            !editing && <MaterialSymbol name="add" size={15} />
+            !editing && <MaterialSymbol name={ms.add} size={15} />
           )}
           {editing ? "Save" : "Log time"}
         </button>
@@ -597,7 +598,7 @@ function LogRow({
               aria-label={`Actions for ${log.user.name}'s ${formatDuration(log.minutes)} on ${date}`}
               className="flex size-6 items-center justify-center rounded text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
             >
-              <MaterialSymbol name="more_horiz" size={16} />
+              <MaterialSymbol name={ms.more_horiz} size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
@@ -724,7 +725,7 @@ function Pager({
               ))}
             </select>
             <MaterialSymbol
-              name="expand_more"
+              name={ms.expand_more}
               size={14}
               className="pointer-events-none absolute right-1.5 text-muted-foreground"
             />
@@ -738,7 +739,7 @@ function Pager({
             onClick={() => onPage(page - 1)}
             className={PAGER_BUTTON}
           >
-            <MaterialSymbol name="chevron_left" size={14} />
+            <MaterialSymbol name={ms.chevron_left} size={14} />
           </button>
           {pageWindow(page, pageCount).map((n, i) =>
             n === null ? (
@@ -771,7 +772,7 @@ function Pager({
             onClick={() => onPage(page + 1)}
             className={PAGER_BUTTON}
           >
-            <MaterialSymbol name="chevron_right" size={14} />
+            <MaterialSymbol name={ms.chevron_right} size={14} />
           </button>
         </div>
       </div>

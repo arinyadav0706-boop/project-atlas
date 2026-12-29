@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Toaster as Sonner } from "sonner";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { toasterReady } from "@/shared/lib/toaster-host";
 
 // Stitch 27d and 27e: a white card at the bottom right, a 3px coloured left
@@ -22,15 +23,15 @@ export function Toaster() {
       icons={{
         success: (
           <MaterialSymbol
-            name="check_circle:fill=1"
+            name={ms.check_circle_fill1}
             size={18}
             className="text-toast-success"
           />
         ),
-        warning: <MaterialSymbol name="warning" size={18} className="text-warning" />,
-        error: <MaterialSymbol name="error" size={18} className="text-danger" />,
-        info: <MaterialSymbol name="info" size={18} className="text-brand" />,
-        close: <MaterialSymbol name="close" size={16} />,
+        warning: <MaterialSymbol name={ms.warning} size={18} className="text-warning" />,
+        error: <MaterialSymbol name={ms.error} size={18} className="text-danger" />,
+        info: <MaterialSymbol name={ms.info} size={18} className="text-brand" />,
+        close: <MaterialSymbol name={ms.close} size={16} />,
       }}
       toastOptions={{
         unstyled: true,

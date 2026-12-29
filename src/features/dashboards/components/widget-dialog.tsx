@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Select,
   SelectContent,
@@ -50,16 +51,16 @@ import type {
 type TypeOption = { value: WidgetTypeDto; label: string; icon: MaterialSymbolName };
 
 const ISSUE_TYPES: TypeOption[] = [
-  { value: "STAT", label: "Number", icon: "tag" },
-  { value: "BREAKDOWN", label: "Breakdown", icon: "bar_chart" },
-  { value: "LIST", label: "List", icon: "format_list_bulleted" },
+  { value: "STAT", label: "Number", icon: ms.tag },
+  { value: "BREAKDOWN", label: "Breakdown", icon: ms.bar_chart },
+  { value: "LIST", label: "List", icon: ms.format_list_bulleted },
 ];
 
 /** The Delivery page's three views (BR-15), over every active project. */
 const DELIVERY_TYPES: TypeOption[] = [
-  { value: "THROUGHPUT", label: "Throughput", icon: "task_alt" },
-  { value: "CYCLE_TIME", label: "Cycle time", icon: "timelapse:fill=1,opsz=24" },
-  { value: "DELIVERY_ROLLUP", label: "Rollup", icon: "table_rows:opsz=24" },
+  { value: "THROUGHPUT", label: "Throughput", icon: ms.task_alt },
+  { value: "CYCLE_TIME", label: "Cycle time", icon: ms.timelapse_fill1_opsz24 },
+  { value: "DELIVERY_ROLLUP", label: "Rollup", icon: ms.table_rows_opsz24 },
 ];
 
 const RANGES = DELIVERY_RANGES.map((weeks) => ({ value: String(weeks) as `${DeliveryRange}`, label: `${weeks} weeks` }));
@@ -124,7 +125,7 @@ const PILL_FIELD =
 const SELECT_FIELD = cn(PILL_FIELD, "[&>svg:last-child]:hidden");
 
 function Chevron() {
-  return <MaterialSymbol name="expand_more" size={18} className="text-muted-foreground" />;
+  return <MaterialSymbol name={ms.expand_more} size={18} className="text-muted-foreground" />;
 }
 
 export function WidgetDialog({
@@ -270,7 +271,7 @@ export function WidgetDialog({
             // Stitch's 20px glyph sits on a 27px line; the wider box is the hit area.
             className="-mr-1 inline-flex h-[27px] w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </button>
         </div>
         <DialogDescription className="sr-only">
@@ -373,14 +374,14 @@ export function WidgetDialog({
               <SourceCard
                 active={source === "filter"}
                 onClick={() => setSource("filter")}
-                icon="filter_alt"
+                icon={ms.filter_alt}
                 title="Build a filter"
                 hint="Pick projects, types, statuses…"
               />
               <SourceCard
                 active={source === "view"}
                 onClick={() => setSource("view")}
-                icon="bookmark"
+                icon={ms.bookmark}
                 title="Use a saved view"
                 hint="Stays in sync when the view changes"
               />
@@ -459,7 +460,7 @@ export function WidgetDialog({
               }}
               className="inline-flex items-center gap-1.5 rounded-full text-[13px] font-semibold text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <MaterialSymbol name="delete" size={18} />
+              <MaterialSymbol name={ms.delete} size={18} />
               Remove card
             </button>
           ) : (
@@ -705,7 +706,7 @@ function SourceCard({
 }: {
   active: boolean;
   onClick: () => void;
-  icon: "filter_alt" | "bookmark";
+  icon: MaterialSymbolName;
   title: string;
   hint: string;
 }) {
@@ -724,7 +725,7 @@ function SourceCard({
     >
       <span className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
         <span className={active ? "text-eagle" : "text-muted-foreground"}>
-          <MaterialSymbol name={active && icon === "bookmark" ? "bookmark:fill=1" : icon} size={18} />
+          <MaterialSymbol name={active && icon === ms.bookmark ? ms.bookmark_fill1 : icon} size={18} />
         </span>
         {title}
       </span>

@@ -10,9 +10,10 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 import { cn } from "@/shared/lib/utils";
-import { viewIcon } from "@/features/saved-views/lib/view-icon";
+import { VIEW_ICON, viewIcon } from "@/features/saved-views/lib/view-icon";
 import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
 
 // The smaller pieces of Stitch 13: the header, the table footer, the 13c
@@ -56,7 +57,7 @@ export function WorkspaceHeader({
         </h1>
         {view && (
           <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground">
-            <MaterialSymbol name={view.visibility === "SHARED" ? "group" : "lock"} size={14} />
+            <MaterialSymbol name={view.visibility === "SHARED" ? ms.group : ms.lock} size={14} />
             {view.visibility === "SHARED" ? "Shared" : "Private"}
           </span>
         )}
@@ -81,7 +82,7 @@ export function WorkspaceHeader({
         )}
         {broken && view?.canEdit && (
           <button type="button" onClick={onEditFilters} className={OUTLINE_PILL}>
-            <MaterialSymbol name="tune" size={16} className="text-muted-foreground" />
+            <MaterialSymbol name={ms.tune} size={16} className="text-muted-foreground" />
             Edit filters
           </button>
         )}
@@ -109,7 +110,7 @@ export function WorkspaceHeader({
                 aria-label="View options"
                 className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <MaterialSymbol name="more_horiz" size={20} />
+                <MaterialSymbol name={ms.more_horiz} size={20} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -194,7 +195,7 @@ export function TableFooter({
               className="flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <span>Rows: {pageSize} / page</span>
-              <MaterialSymbol name="arrow_drop_down" size={16} />
+              <MaterialSymbol name={ms.arrow_drop_down} size={16} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -252,7 +253,7 @@ export function EmptyResult({
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
       <div className="mb-4 flex size-[60px] items-center justify-center rounded-full bg-accent-tint">
-        <MaterialSymbol name="search" size={30} className="text-brand" />
+        <MaterialSymbol name={ms.search} size={30} className="text-brand" />
       </div>
       <h2 className="mb-2 text-base font-semibold leading-[22px] text-foreground">{title}</h2>
       <p className="mb-6 max-w-[420px] text-[13px] leading-5 text-muted-foreground">{body}</p>
@@ -290,7 +291,7 @@ export function Notice({
       className="mb-4 flex items-center justify-between gap-3 rounded-[10px] border border-[#FFD8A8] bg-warning-tint px-4 py-3 dark:border-[color-mix(in_srgb,hsl(var(--warning))_45%,transparent)]"
     >
       <div className="flex items-center gap-2.5">
-        <MaterialSymbol name="warning" size={20} className="shrink-0 text-warning-ink" />
+        <MaterialSymbol name={ms.warning} size={20} className="shrink-0 text-warning-ink" />
         <div className="text-[13px] leading-[18px] text-[#7F4000] dark:text-warning-ink">
           <span className="font-semibold">{title}</span> {children}
         </div>
@@ -349,7 +350,7 @@ export function AllViewsDialog({
                       )}
                     >
                       {view.owner.id === currentUserId ? (
-                        <MaterialSymbol name={viewIcon(view.filter, currentUserId)} size={18} className="shrink-0 text-muted-foreground" />
+                        <MaterialSymbol name={VIEW_ICON[viewIcon(view.filter, currentUserId)]} size={18} className="shrink-0 text-muted-foreground" />
                       ) : (
                         <UserAvatar name={view.owner.name} src={view.owner.avatarUrl} className="size-[18px] text-[8px]" />
                       )}
@@ -365,7 +366,7 @@ export function AllViewsDialog({
                         onClick={() => onDelete(view)}
                         className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-danger-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100"
                       >
-                        <MaterialSymbol name="delete" size={16} />
+                        <MaterialSymbol name={ms.delete} size={16} />
                       </button>
                     )}
                   </li>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeWidget, filterPhrases, statIcon } from "@/features/dashboards/lib/describe-widget";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 describe("describeWidget", () => {
   const base = { breakdownBy: null, sort: null, projectsInScope: 3, currentUserId: "me" } as const;
@@ -56,9 +57,9 @@ describe("describeWidget", () => {
 
 describe("statIcon", () => {
   it("picks the clearest subject of the filter", () => {
-    expect(statIcon({ type: "BUG", due: "THIS_WEEK" }).icon).toBe("bug_report:fill=1");
-    expect(statIcon({ due: "THIS_WEEK", unassigned: true }).icon).toBe("calendar_today:fill=1");
-    expect(statIcon({ unassigned: true }).icon).toBe("person:fill=1");
-    expect(statIcon({}).icon).toBe("tag");
+    expect(statIcon({ type: "BUG", due: "THIS_WEEK" }).icon).toBe(ms.bug_report_fill1);
+    expect(statIcon({ due: "THIS_WEEK", unassigned: true }).icon).toBe(ms.calendar_today_fill1);
+    expect(statIcon({ unassigned: true }).icon).toBe(ms.person_fill1);
+    expect(statIcon({}).icon).toBe(ms.tag);
   });
 });

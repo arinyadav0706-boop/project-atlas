@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Bleed } from "@/shared/components/layout/app-frame";
 import {
   DropdownMenu,
@@ -137,6 +138,7 @@ export function IssuesView({
   labels,
   components,
   epics,
+  epicSearchProjectId,
   sprints,
   teamName = null,
   canWrite,
@@ -150,6 +152,7 @@ export function IssuesView({
   labels: FilterOptions["labels"];
   components: FilterOptions["components"];
   epics: FilterOptions["epics"];
+  epicSearchProjectId?: FilterOptions["epicSearchProjectId"];
   sprints: FilterOptions["sprints"];
   teamName?: FilterOptions["teamName"];
   canWrite: boolean;
@@ -432,6 +435,7 @@ export function IssuesView({
     labels,
     components,
     epics,
+    epicSearchProjectId,
     sprints,
     teamName,
   };
@@ -473,7 +477,7 @@ export function IssuesView({
                 }}
                 className="flex h-8 items-center gap-1 rounded-full px-2 font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
-                <MaterialSymbol name="event" size={16} />
+                <MaterialSymbol name={ms.event} size={16} />
                 Due today by assignee
               </button>
             )}
@@ -516,7 +520,7 @@ export function IssuesView({
                     aria-label="List options"
                     className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    <MaterialSymbol name="more_horiz:opsz=24" size={18} />
+                    <MaterialSymbol name={ms.more_horiz_opsz24} size={18} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -569,7 +573,7 @@ export function IssuesView({
                     className="mt-4 flex items-center gap-1.5 rounded-full border border-outline-variant px-4 py-2 text-sm font-medium text-foreground-soft shadow-sm transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98]"
                   >
                     <span className="text-muted-foreground">
-                      <MaterialSymbol name="filter_alt_off:opsz=24" size={16} />
+                      <MaterialSymbol name={ms.filter_alt_off_opsz24} size={16} />
                     </span>
                     Clear filters
                   </button>
@@ -590,7 +594,7 @@ export function IssuesView({
                       onClick={() => setCreateIn(ALL)}
                       className="mt-4 flex h-9 items-center gap-1.5 rounded-full bg-eagle px-4 text-sm font-semibold text-white transition-colors hover:bg-eagle-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
                     >
-                      <MaterialSymbol name="add:opsz=24" size={18} />
+                      <MaterialSymbol name={ms.add_opsz24} size={18} />
                       Create issue
                     </button>
                   )

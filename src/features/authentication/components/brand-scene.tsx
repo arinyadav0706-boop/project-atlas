@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 
 // The floating cards on the sign-in page (docs/05_UI/stitch/01-sign-in). A
@@ -198,7 +199,7 @@ function SprintCard() {
             style={{ ...text(9.5), gap: u(4), color: "#424752" }}
           >
             <span style={{ color: BLUE }}>
-              <Icon name="trending_up" px={12} />
+              <Icon name={ms.trending_up} px={12} />
             </span>
             Burn-up progression
           </span>
@@ -370,7 +371,7 @@ export function BrandScene({ className }: { className?: string }) {
               className="flex items-center justify-center text-white"
               style={{ width: u(28), height: u(28), borderRadius: u(12), background: BLUE }}
             >
-              <Icon name="check" px={16} />
+              <Icon name={ms.check} px={16} />
             </span>
             <div>
               <span
@@ -439,7 +440,7 @@ export function BrandScene({ className }: { className?: string }) {
               style={{ ...text(9.5), paddingTop: u(8), color: SOFT }}
             >
               <span className="flex items-center" style={{ gap: u(4) }}>
-                <Icon name="schedule" px={12} />
+                <Icon name={ms.schedule} px={12} />
                 2h left
               </span>
               <Pill tone="good" square>

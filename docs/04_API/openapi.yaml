@@ -3167,6 +3167,36 @@ paths:
     get:
       tags: [issues]
       summary: List the project's Epics (for selectors and the board Epic filter, ADR-0026)
+      description: >
+        A page of the project's live epics, newest first (created, then id),
+        for the epic pickers and the Board, Backlog and Issues Epic filters
+        (04_issues BR-4c, PERF-30). `hasMore` says the page was cut at `take`;
+        a picker then searches with `q` instead of filtering its own list.
+        Each id in `ids` that is a live epic of this project and not already
+        on the page follows it, newest first, whatever `q` is, so a chosen
+        epic is always named; other ids are ignored. Any member of the
+        project's organization may call it; a project outside the caller's
+        organization is 404.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+          description: >
+            Case-insensitive match on any part of the title or key; trimmed,
+            empty = every epic. `%`, `_` and `\` match themselves (SEC-7). A NUL
+            character is refused with 422.
+        - name: take
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: ids
+          in: query
+          required: false
+          schema: { type: string }
+          description: >
+            Comma-separated epic ids to name even past the page (a filter's or
+            a field's chosen epic); at most 20, duplicates ignored.
       responses:
         "200":
           description: OK
@@ -3174,11 +3204,16 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [epics, hasMore]
                 properties:
                   epics:
                     type: array
                     items: { $ref: "#/components/schemas/EpicSummary" }
+                  hasMore:
+                    type: boolean
+                    description: More epics match than `take`; the asked-for `ids` aren't counted.
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /projects/{projectId}/reports:
     parameters:

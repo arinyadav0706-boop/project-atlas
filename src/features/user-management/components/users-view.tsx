@@ -8,6 +8,7 @@ import { apiRequest, ApiRequestError } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol, type MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
   DropdownMenu,
@@ -60,7 +61,7 @@ const GRANTS: {
     capability: "VIEW_TIME_REPORTS",
     filter: "Time reports",
     chip: "Time reports",
-    chipIcon: "visibility",
+    chipIcon: ms.visibility,
     chipTone:
       "bg-[#E6F5F4] text-[#12766F] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]",
     menu: "Can view time reports",
@@ -70,7 +71,7 @@ const GRANTS: {
     capability: "CREATE_PROJECTS",
     filter: "Creates projects",
     chip: "Creates projects",
-    chipIcon: "layers",
+    chipIcon: ms.layers,
     // #1C6EC9 on #EAF3FD passes (the admin blue, UI-73 a).
     chipTone: "bg-[#EAF3FD] text-[#1C6EC9] dark:bg-accent-tint dark:text-primary-ink",
     menu: "Can create projects",
@@ -93,28 +94,28 @@ const TILES: {
   {
     id: "all",
     label: "All",
-    icon: "group:fill=1",
+    icon: ms.group_fill1,
     tile: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink",
     filter: {},
   },
   {
     id: "active",
     label: "Active",
-    icon: "check_circle:fill=1",
+    icon: ms.check_circle_fill1,
     tile: "bg-[#EBFBEE] text-[#40C057] dark:bg-success-tint dark:text-success-ink",
     filter: { status: "active" },
   },
   {
     id: "deactivated",
     label: "Deactivated",
-    icon: "person_off:fill=1",
+    icon: ms.person_off_fill1,
     tile: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground",
     filter: { status: "inactive" },
   },
   {
     id: "admins",
     label: "Admins",
-    icon: "admin_panel_settings:fill=1",
+    icon: ms.admin_panel_settings_fill1,
     tile: "bg-[#F3F0FF] text-[#7950F2] dark:bg-cat-violet-tint dark:text-cat-violet-ink",
     filter: { role: "ADMIN" },
   },
@@ -452,7 +453,7 @@ function UserRow({
             <TooltipTrigger asChild>
               <span tabIndex={0} aria-label={`${user.orgRole === "ADMIN" ? "Admin" : "Member"}, locked`} className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                 <AdminPill tone={user.orgRole === "ADMIN" ? "violet" : "grey"}>
-                  <MaterialSymbol name="lock" size={13} />
+                  <MaterialSymbol name={ms.lock} size={13} />
                   {user.orgRole === "ADMIN" ? "Admin" : "Member"}
                 </AdminPill>
               </span>
@@ -516,7 +517,7 @@ function UserRow({
                 aria-label={`Actions for ${user.name}`}
                 className="inline-flex size-7 items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
               >
-                <MaterialSymbol name="more_horiz" size={18} />
+                <MaterialSymbol name={ms.more_horiz} size={18} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -528,7 +529,7 @@ function UserRow({
                 className="gap-2.5"
               >
                 <MaterialSymbol
-                  name="person"
+                  name={ms.person}
                   size={18}
                   className="text-[#5F6672] dark:text-muted-foreground"
                 />

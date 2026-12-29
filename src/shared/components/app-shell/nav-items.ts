@@ -1,4 +1,5 @@
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Icons as Stitch's rails in 13–27 draw them: 20px at optical size 20, filled
 // for the page you are on.
@@ -24,24 +25,24 @@ export interface NavAccess {
  */
 export function navItems({ isOrgAdmin, managesTeam, hasWorkloadScope = false }: NavAccess): NavItem[] {
   return [
-    { href: "/home", label: "Home", icon: "home", activeIcon: "home:fill=1,opsz=20" },
-    { href: "/projects", label: "Projects", icon: "grid_view", activeIcon: "grid_view:fill=1,opsz=20" },
+    { href: "/home", label: "Home", icon: ms.home, activeIcon: ms.home_fill1_opsz20 },
+    { href: "/projects", label: "Projects", icon: ms.grid_view, activeIcon: ms.grid_view_fill1_opsz20 },
     // Everyone gets Issues and Dashboards: the service limits the rows to the
     // projects the person belongs to (ADR-0040, ADR-0044 §1).
-    { href: "/issues", label: "Issues", icon: "list_alt", activeIcon: "list_alt:fill=1,opsz=20" },
-    { href: "/notifications", label: "Inbox", icon: "mail", activeIcon: "mail:fill=1,opsz=20" },
-    { href: "/dashboards", label: "Dashboards", icon: "trending_up", activeIcon: "trending_up:fill=1,opsz=20" },
+    { href: "/issues", label: "Issues", icon: ms.list_alt, activeIcon: ms.list_alt_fill1_opsz20 },
+    { href: "/notifications", label: "Inbox", icon: ms.mail, activeIcon: ms.mail_fill1_opsz20 },
+    { href: "/dashboards", label: "Dashboards", icon: ms.trending_up, activeIcon: ms.trending_up_fill1_opsz20 },
     // Everyone, every active project (11_reports BR-10, ADR-0092).
-    { href: "/reports/delivery", label: "Delivery", icon: "bar_chart", activeIcon: "bar_chart" },
-    { href: "/timesheets", label: "Timesheets", icon: "schedule", activeIcon: "schedule:fill=1,opsz=20" },
+    { href: "/reports/delivery", label: "Delivery", icon: ms.bar_chart, activeIcon: ms.bar_chart },
+    { href: "/timesheets", label: "Timesheets", icon: ms.schedule, activeIcon: ms.schedule_fill1_opsz20 },
     // ADR-0032, and 21_workload.md BR-8 / BR-17.
     ...(managesTeam
       ? ([
-          { href: "/my-team", label: "My team", icon: "account_tree", activeIcon: "account_tree:fill=1,opsz=20" },
+          { href: "/my-team", label: "My team", icon: ms.account_tree, activeIcon: ms.account_tree_fill1_opsz20 },
         ] satisfies NavItem[])
       : []),
     ...(managesTeam || isOrgAdmin || hasWorkloadScope
-      ? ([{ href: "/workload", label: "Workload", icon: "speed", activeIcon: "speed:fill=1,opsz=20" }] satisfies NavItem[])
+      ? ([{ href: "/workload", label: "Workload", icon: ms.speed, activeIcon: ms.speed_fill1_opsz20 }] satisfies NavItem[])
       : []),
   ];
 }
@@ -50,8 +51,8 @@ export function navItems({ isOrgAdmin, managesTeam, hasWorkloadScope = false }: 
 export const ADMIN_ITEM: NavItem = {
   href: "/admin",
   label: "Admin",
-  icon: "settings",
-  activeIcon: "settings:fill=1,opsz=20",
+  icon: ms.settings,
+  activeIcon: ms.settings_fill1_opsz20,
 };
 
 // Pages that have no sidebar link of their own.

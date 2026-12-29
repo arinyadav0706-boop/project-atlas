@@ -2,14 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, X } from "lucide-react";
-import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
+import { useEpicSearch } from "@/features/issues/hooks/use-epic-search";
+import { epicListIsCurrent } from "@/features/issues/lib/epic-search";
+import { TypeToFindMore } from "./epic-menu-items";
 import type { EpicSummaryDto } from "@/features/issues/types/issue.types";
 
 // Searchable Epic combobox (ADR-0026). Hand-rolled (no combobox lib, consistent
 // with the ⌘K palette): a trigger + a filterable panel with a "No epic" option,
-// keyboard navigation (↑/↓/Enter/Escape), and an empty state. Fetches the
-// project's epics once, on first open.
+// keyboard navigation (↑/↓/Enter/Escape), and an empty state. Reads the first
+// page of the project's epics, naming the chosen one, and searches the server
+// past it (PERF-30).
 export function EpicSelect({
   projectId,
   value,
@@ -25,27 +28,18 @@ export function EpicSelect({
   excludeId?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [epics, setEpics] = useState<EpicSummaryDto[] | null>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [picked, setPicked] = useState<EpicSummaryDto | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // Load epics on first open; cache for the dialog's lifetime.
-  useEffect(() => {
-    if (!open || epics !== null) return;
-    let cancelled = false;
-    apiRequest<{ epics: EpicSummaryDto[] }>(`/api/projects/${projectId}/epics`)
-      .then((data) => {
-        if (!cancelled) setEpics(data.epics.filter((e) => e.id !== excludeId));
-      })
-      .catch(() => {
-        if (!cancelled) setEpics([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, epics, projectId, excludeId]);
+  // Read on open, or at once when there is an epic to name on the trigger.
+  const search = useEpicSearch(projectId, query, {
+    enabled: open || value !== null,
+    selectedIds: [value],
+  });
+  const loading = search.status === "loading" && search.epics.length === 0;
+  const current = epicListIsCurrent(search, query);
 
   // Close on outside click / Escape.
   useEffect(() => {
@@ -65,25 +59,25 @@ export function EpicSelect({
     }
   }, [open]);
 
-  const selected = useMemo(
-    () => epics?.find((e) => e.id === value) ?? null,
-    [epics, value],
-  );
+  // What it picked itself, else the first page (which names the value).
+  const selected =
+    value === null
+      ? null
+      : picked?.id === value
+        ? picked
+        : (search.firstPage.find((e) => e.id === value) ?? null);
 
-  const filtered = useMemo(() => {
-    const list = epics ?? [];
-    const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (e) => e.title.toLowerCase().includes(q) || e.key.toLowerCase().includes(q),
-    );
-  }, [epics, query]);
+  const filtered = useMemo(
+    () => search.epics.filter((e) => e.id !== excludeId),
+    [search.epics, excludeId],
+  );
 
   // Flat option list: index 0 is always "No epic", then the filtered epics.
   const options = [null, ...filtered];
 
   function choose(index: number) {
     const opt = options[index];
+    if (opt) setPicked(opt);
     onChange(opt ? opt.id : null);
     setOpen(false);
   }
@@ -97,7 +91,8 @@ export function EpicSelect({
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(active);
+      // Only an answer to these words may be picked from.
+      if (current) choose(active);
     } else if (e.key === "Escape") {
       e.preventDefault();
       setOpen(false);
@@ -156,7 +151,10 @@ export function EpicSelect({
               className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <ul className="max-h-56 overflow-y-auto py-1">
+          <ul
+            className={cn("max-h-56 overflow-y-auto py-1", query.trim() && !current && "opacity-60")}
+            aria-busy={(query.trim() !== "" && !current) || undefined}
+          >
             {options.map((opt, i) => (
               <li key={opt?.id ?? "__none__"}>
                 <button
@@ -182,18 +180,31 @@ export function EpicSelect({
                 </button>
               </li>
             ))}
-            {epics !== null && filtered.length === 0 && query.trim() && (
+            {search.status === "ready" && filtered.length === 0 && search.settledQuery && (
               <li className="px-3 py-2 text-center text-xs text-muted-foreground">
-                No epics match “{query.trim()}”.
+                No epics match “{search.settledQuery}”.
               </li>
             )}
-            {epics !== null && epics.length === 0 && !query.trim() && (
+            {search.status === "ready" && filtered.length === 0 && !search.settledQuery && (
               <li className="px-3 py-2 text-center text-xs text-muted-foreground">
                 No epics in this project yet.
               </li>
             )}
-            {epics === null && (
+            {search.status === "error" && (
+              <li className="px-3 py-2 text-center text-xs text-muted-foreground">
+                Couldn&apos;t load epics.{" "}
+                <button type="button" onClick={search.retry} className="underline">
+                  Try again
+                </button>
+              </li>
+            )}
+            {loading && (
               <li className="px-3 py-2 text-center text-xs text-muted-foreground">Loading…</li>
+            )}
+            {search.hasMore && (
+              <li>
+                <TypeToFindMore className="px-3 text-center text-xs" />
+              </li>
             )}
           </ul>
         </div>

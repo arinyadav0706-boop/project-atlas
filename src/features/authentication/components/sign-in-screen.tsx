@@ -2,6 +2,7 @@ import { BrandPanel } from "@/features/authentication/components/brand-panel";
 import { AskAdmin, SignInForm } from "@/features/authentication/components/sign-in-form";
 import { LogoMark } from "@/shared/components/brand/logo";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { ThemeToggle } from "@/shared/components/theme-toggle";
 
 /** Screen 01 (docs/05_UI/stitch/01-sign-in). */
@@ -25,7 +26,7 @@ export function SignInScreen({ errorMessage }: { errorMessage: string | null }) 
                 role="alert"
                 className="mb-4 flex items-start gap-2 rounded-card bg-danger-tint px-4 py-3 text-control text-danger-ink"
               >
-                <MaterialSymbol name="error" size={16} className="mt-px" />
+                <MaterialSymbol name={ms.error} size={16} className="mt-px" />
                 {errorMessage}
               </p>
             )}

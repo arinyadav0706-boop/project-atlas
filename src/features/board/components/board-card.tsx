@@ -6,6 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { LINKS_ANCHOR } from "@/features/issues/lib/issue-drawer-url";
 import {
@@ -27,18 +28,18 @@ const CHIP = "inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-
 // Stitch 07 sets its symbols at optical size 20, weight 450, a touch heavier
 // than the Issues list's; and it draws Medium as "=", where the list uses a grip.
 const PRIORITY_ICON: Record<IssueListItemDto["priority"], MaterialSymbolName> = {
-  HIGHEST: "keyboard_double_arrow_up:wght=450",
-  HIGH: "keyboard_arrow_up:wght=450",
-  MEDIUM: "equal:wght=450",
-  LOW: "keyboard_arrow_down:wght=450",
-  LOWEST: "keyboard_double_arrow_down:wght=450",
+  HIGHEST: ms.keyboard_double_arrow_up_wght450,
+  HIGH: ms.keyboard_arrow_up_wght450,
+  MEDIUM: ms.equal_wght450,
+  LOW: ms.keyboard_arrow_down_wght450,
+  LOWEST: ms.keyboard_double_arrow_down_wght450,
 };
 const TYPE_ICON: Record<IssueListItemDto["type"], MaterialSymbolName> = {
-  BUG: "bug_report:wght=450",
-  STORY: "bookmark:wght=450",
-  TASK: "check_box:wght=450",
-  EPIC: "bolt:wght=450",
-  SUBTASK: "subdirectory_arrow_right:wght=450",
+  BUG: ms.bug_report_wght450,
+  STORY: ms.bookmark_wght450,
+  TASK: ms.check_box_wght450,
+  EPIC: ms.bolt_wght450,
+  SUBTASK: ms.subdirectory_arrow_right_wght450,
 };
 
 export function BoardCard({
@@ -102,7 +103,7 @@ export function BoardCard({
         </span>
         {done && (
           <span className="text-cat-green-ink" title="Done">
-            <MaterialSymbol name="check_circle:wght=450" size={16} />
+            <MaterialSymbol name={ms.check_circle_wght450} size={16} />
           </span>
         )}
       </div>
@@ -148,7 +149,7 @@ export function BoardCard({
                 "relative z-10 gap-1 bg-danger-tint font-semibold text-danger-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               )}
             >
-              <MaterialSymbol name="link_off:wght=450" size={12} />
+              <MaterialSymbol name={ms.link_off_wght450} size={12} />
               Blocked by {item.blockedBy}
             </a>
           )}
@@ -186,7 +187,7 @@ export function BoardCard({
           )}
           {item.subtaskProgress && (
             <span className="flex items-center gap-0.5 text-[11px]" title="Subtasks done">
-              <MaterialSymbol name="check_box:wght=450" size={13} />
+              <MaterialSymbol name={ms.check_box_wght450} size={13} />
               {item.subtaskProgress.done}/{item.subtaskProgress.total}
             </span>
           )}

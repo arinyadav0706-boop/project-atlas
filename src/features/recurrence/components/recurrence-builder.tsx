@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { zonedToday } from "@/shared/lib/org-day";
 import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
@@ -336,7 +337,7 @@ export function RecurrenceBuilder({
           title="Close"
           className={cn(ICON_BUTTON, "absolute right-[22px] top-[22px] size-8")}
         >
-          <MaterialSymbol name="close" size={20} />
+          <MaterialSymbol name={ms.close} size={20} />
         </button>
         <div className="mb-5 pr-10">
           <DialogTitle className={cn("mb-3 text-lg font-semibold", INK)}>
@@ -593,7 +594,7 @@ export function RecurrenceBuilder({
                     ))}
                   </select>
                   <MaterialSymbol
-                    name="expand_more"
+                    name={ms.expand_more}
                     size={16}
                     className={cn("pointer-events-none absolute right-2.5", MUTED)}
                   />
@@ -708,7 +709,7 @@ export function RecurrenceBuilder({
                         className="flex items-center gap-2 text-[13px] text-[#2E3440] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150 dark:text-foreground-soft"
                       >
                         <MaterialSymbol
-                          name="calendar_today"
+                          name={ms.calendar_today}
                           size={16}
                           className="text-[#2F7EDA] dark:text-primary-ink"
                         />

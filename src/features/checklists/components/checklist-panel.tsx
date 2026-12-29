@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DRAWER_SECTION_LABEL,
   SECTION_ACTION,
@@ -515,7 +516,7 @@ function ChecklistSection({
                       }}
                       className="-ml-1 flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-hint opacity-0 transition-opacity hover:text-muted-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100 active:cursor-grabbing max-sm:opacity-100"
                     >
-                      <MaterialSymbol name="drag_indicator" size={16} />
+                      <MaterialSymbol name={ms.drag_indicator} size={16} />
                     </button>
                   )}
                   <Checkbox
@@ -579,7 +580,7 @@ function ChecklistSection({
                           aria-label={`Actions for "${item.text}"`}
                           className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-surface-sunken hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100"
                         >
-                          <MaterialSymbol name="more_horiz" size={16} />
+                          <MaterialSymbol name={ms.more_horiz} size={16} />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-[200px]">
@@ -681,7 +682,7 @@ function ChecklistSection({
                   drawer ? "px-3 py-2 text-[12px]" : "px-3.5 py-2.5 text-[13px]",
                 )}
               >
-                <MaterialSymbol name="add" size={16} />
+                <MaterialSymbol name={ms.add} size={16} />
                 Add checklist item
               </button>
             )}

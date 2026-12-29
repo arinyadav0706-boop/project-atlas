@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { PRIMARY } from "@/features/timesheets/components/timesheet-parts";
@@ -140,12 +141,12 @@ export function CsvExportDialog({
         </div>
 
         <div className="flex items-center gap-2">
-          <MaterialSymbol name="description" size={18} className="text-[#5F6672] dark:text-muted-foreground" />
+          <MaterialSymbol name={ms.description} size={18} className="text-[#5F6672] dark:text-muted-foreground" />
           <span className="break-all font-mono text-xs text-[#2E3440] dark:text-foreground-soft">{choice.filename}</span>
         </div>
 
         <div className="flex items-center gap-2.5 rounded-[10px] bg-[#F8F9FA] px-3.5 py-3 dark:bg-surface-sunken">
-          <MaterialSymbol name="shield" size={18} className="shrink-0 text-[#5F6672] dark:text-muted-foreground" />
+          <MaterialSymbol name={ms.shield} size={18} className="shrink-0 text-[#5F6672] dark:text-muted-foreground" />
           <span className="text-[13px] text-[#2E3440] dark:text-foreground-soft">
             This file contains people&apos;s time. Each export is recorded in the audit log.
           </span>
@@ -165,7 +166,7 @@ export function CsvExportDialog({
             {busy ? (
               <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />
             ) : (
-              <MaterialSymbol name="download" size={18} />
+              <MaterialSymbol name={ms.download} size={18} />
             )}
             <span>Download CSV</span>
           </button>

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import {
   CardHeader,
@@ -171,7 +172,7 @@ export function AutomationsManager({
   return (
     <SettingsCard className={RISE}>
       <CardHeader
-        icon="bolt:fill=1"
+        icon={ms.bolt_fill1}
         tile={TILE}
         title="Automations"
         titleExtra={
@@ -221,7 +222,7 @@ export function AutomationsManager({
           {rules.length >= FILTER_FROM && (
             <div className="relative mb-3 max-w-xs">
               <MaterialSymbol
-                name="search"
+                name={ms.search}
                 size={16}
                 className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2", MUTED)}
               />
@@ -312,7 +313,7 @@ export function AutomationsManager({
                         title="Edit"
                         onClick={() => setEditing({ rule })}
                       >
-                        <MaterialSymbol name="edit" size={17} />
+                        <MaterialSymbol name={ms.edit} size={17} />
                       </button>
                       <button
                         type="button"
@@ -321,7 +322,7 @@ export function AutomationsManager({
                         title="Delete"
                         onClick={() => setDeleting(rule)}
                       >
-                        <MaterialSymbol name="delete" size={17} />
+                        <MaterialSymbol name={ms.delete} size={17} />
                       </button>
                     </>
                   )}
@@ -335,7 +336,7 @@ export function AutomationsManager({
               MUTED,
             )}
           >
-            <MaterialSymbol name="info" size={15} />
+            <MaterialSymbol name={ms.info} size={15} />
             Changes a rule makes never trigger another rule.
           </p>
         </>
@@ -427,7 +428,7 @@ function EmptyRules({ onStart }: { onStart?: () => void }) {
   return (
     <div className="flex h-60 flex-col items-center justify-center border-t border-[#E8EAED] px-4 py-6 text-center dark:border-border">
       <div className="mb-3.5 flex size-14 items-center justify-center rounded-[14px] bg-[#EEF0FB] text-[#637AD5] dark:bg-cat-violet-tint dark:text-cat-violet-ink">
-        <MaterialSymbol name="bolt:fill=1" size={26} />
+        <MaterialSymbol name={ms.bolt_fill1} size={26} />
       </div>
       <h3 className={cn("mb-1.5 text-[15px] font-semibold", INK)}>Let the project do its own admin</h3>
       <p className={cn("mb-3.5 max-w-[460px] text-[13px] leading-[1.45]", MUTED)}>

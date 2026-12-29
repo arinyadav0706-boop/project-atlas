@@ -14,6 +14,7 @@ vi.mock("@/features/issues/repositories/issue.repository", () => ({
     findDetail: vi.fn(),
     findEpic: vi.fn(),
     listEpics: vi.fn(),
+    epicsByIds: vi.fn(),
     listChildren: vi.fn(),
     countChildren: vi.fn(),
     detachChildren: vi.fn(),
@@ -1135,6 +1136,20 @@ describe("epic hierarchy (ADR-0026)", () => {
   it("listEpics returns the project's epics", async () => {
     repo.listEpics.mockResolvedValue([{ id: "epic-1", key: "ENG-1", title: "Epic" }] as never);
     const epics = await IssueService.listEpics(actor, "proj-1");
-    expect(epics).toEqual([{ id: "epic-1", key: "ENG-1", title: "Epic" }]);
+    expect(epics).toEqual({ epics: [{ id: "epic-1", key: "ENG-1", title: "Epic" }], hasMore: false });
+    // One more than the page, to learn whether there are more (PERF-30).
+    expect(repo.listEpics).toHaveBeenCalledWith("proj-1", { q: undefined, take: 51 });
+    expect(repo.epicsByIds).not.toHaveBeenCalled();
+  });
+
+  it("listEpics cuts the page, says so, and names the chosen ids after it (PERF-30)", async () => {
+    const row = (n: number) => ({ id: `e${n}`, key: `ENG-${n}`, title: `Epic ${n}` });
+    repo.listEpics.mockResolvedValue([row(1), row(2), row(3)] as never);
+    repo.epicsByIds.mockResolvedValue([row(2), row(9)] as never);
+    const page = await IssueService.listEpics(actor, "proj-1", { q: "ep", take: 2, ids: ["e2", "e9"] });
+    expect(repo.listEpics).toHaveBeenCalledWith("proj-1", { q: "ep", take: 3 });
+    expect(repo.epicsByIds).toHaveBeenCalledWith("proj-1", ["e2", "e9"]);
+    expect(page.hasMore).toBe(true);
+    expect(page.epics.map((e) => e.id)).toEqual(["e1", "e2", "e9"]);
   });
 });

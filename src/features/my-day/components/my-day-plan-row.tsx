@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { dueLabel } from "@/features/my-day/lib/my-day-display";
 import type { MyDayItemDto } from "@/features/my-day/types/my-day.types";
 
@@ -62,7 +63,7 @@ export function PlanRowContent({ item, today, busy, onTick, onRemove }: PlanRowP
         className="flex size-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default"
       >
         {item.done ? (
-          <MaterialSymbol name="check_circle:fill=1" size={20} className="text-cat-green-ink" />
+          <MaterialSymbol name={ms.check_circle_fill1} size={20} className="text-cat-green-ink" />
         ) : (
           <span aria-hidden className="size-[18px] rounded-full border-2 border-border-strong transition-colors group-hover:border-cat-green" />
         )}
@@ -98,7 +99,7 @@ export function PlanRowContent({ item, today, busy, onTick, onRemove }: PlanRowP
         data-focus-key={`remove:${item.id}`}
         className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-surface-sunken focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
       >
-        <MaterialSymbol name="close" size={16} />
+        <MaterialSymbol name={ms.close} size={16} />
       </button>
     </>
   );
@@ -116,7 +117,7 @@ export function StaticPlanList({ items, today, busy, onTick, onRemove }: PlanLis
       {items.map((item) => (
         <li key={item.id} className={planRowClass()}>
           <span aria-hidden className={cn(PLAN_HANDLE_CLASS, "cursor-default hover:bg-transparent")}>
-            <MaterialSymbol name="drag_indicator" size={18} />
+            <MaterialSymbol name={ms.drag_indicator} size={18} />
           </span>
           <PlanRowContent item={item} today={today} busy={busy} onTick={onTick} onRemove={onRemove} />
         </li>

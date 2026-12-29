@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   HOME_ROWS,
   moveRow,
@@ -114,7 +115,7 @@ export function CustomizeHomeDialog({
                       onClick={() => move(index, -1)}
                       aria-label={`Move ${ROW_LABEL[row]} up`}
                     >
-                      <MaterialSymbol name="keyboard_arrow_up:opsz=24" size={20} />
+                      <MaterialSymbol name={ms.keyboard_arrow_up_opsz24} size={20} />
                     </button>
                     <button
                       type="button"
@@ -123,7 +124,7 @@ export function CustomizeHomeDialog({
                       onClick={() => move(index, 1)}
                       aria-label={`Move ${ROW_LABEL[row]} down`}
                     >
-                      <MaterialSymbol name="keyboard_arrow_down:opsz=24" size={20} />
+                      <MaterialSymbol name={ms.keyboard_arrow_down_opsz24} size={20} />
                     </button>
                   </span>
                 </div>
@@ -156,7 +157,7 @@ export function CustomizeHomeDialog({
             loading={busy === "reset"}
             onClick={() => void run("reset")}
           >
-            <MaterialSymbol name="restart_alt" size={16} />
+            <MaterialSymbol name={ms.restart_alt} size={16} />
             Reset to default
           </Button>
           <div className="flex gap-2">

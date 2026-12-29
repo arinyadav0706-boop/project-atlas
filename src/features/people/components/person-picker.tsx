@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { usePeopleSearch } from "@/features/people/hooks/use-people-search";
@@ -149,7 +150,7 @@ export function PersonPicker({
         onClick={() => inputRef.current?.focus()}
         className="flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-[20px] border border-[#E3E5E9] bg-surface py-1.5 pl-3 pr-2 transition-colors focus-within:border-[#276ECA] focus-within:ring-2 focus-within:ring-focus/30 dark:border-border"
       >
-        <MaterialSymbol name="search" size={18} className={MUTED} />
+        <MaterialSymbol name={ms.search} size={18} className={MUTED} />
         {multiple &&
           selected.map((person) => (
             <span
@@ -169,7 +170,7 @@ export function PersonPicker({
                 }}
                 className="flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-[#D6E6FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none dark:hover:bg-muted"
               >
-                <MaterialSymbol name="close" size={14} />
+                <MaterialSymbol name={ms.close} size={14} />
               </button>
             </span>
           ))}
@@ -206,7 +207,7 @@ export function PersonPicker({
       >
         {status === "error" ? (
           <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
-            <MaterialSymbol name="error" size={22} className="text-[#C2413F] dark:text-danger-text" />
+            <MaterialSymbol name={ms.error} size={22} className="text-[#C2413F] dark:text-danger-text" />
             <p className="text-[13px] font-medium text-[#16181D] dark:text-foreground">Couldn&apos;t load people.</p>
             <button
               type="button"
@@ -221,7 +222,7 @@ export function PersonPicker({
         ) : status === "ready" && people.length === 0 ? (
           <div className="flex flex-col items-center gap-1.5 px-5 py-6 text-center">
             <span className="mb-1 flex size-10 items-center justify-center rounded-full bg-[#F1F3F5] dark:bg-muted">
-              <MaterialSymbol name="manage_search" size={22} className={MUTED} />
+              <MaterialSymbol name={ms.manage_search} size={22} className={MUTED} />
             </span>
             <p className="text-[13px] font-semibold text-[#16181D] dark:text-foreground">
               {settledQuery ? <>No one matches &ldquo;{settledQuery}&rdquo;</> : "No people to show"}
@@ -290,7 +291,7 @@ export function PersonPicker({
                     {reason}
                   </span>
                 ) : picked ? (
-                  <MaterialSymbol name="check_circle:fill=1" size={20} className="text-[#276ECA] dark:text-primary-ink" />
+                  <MaterialSymbol name={ms.check_circle_fill1} size={20} className="text-[#276ECA] dark:text-primary-ink" />
                 ) : multiple ? (
                   <span aria-hidden className="size-[18px] shrink-0 rounded-full border-[1.5px] border-[#91959A] dark:border-muted-foreground" />
                 ) : null}

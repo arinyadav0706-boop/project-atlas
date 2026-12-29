@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
@@ -105,7 +106,7 @@ export function AuditLogView({ page, filters }: { page: AuditLogPageDto; filters
             {pagination.total.toLocaleString("en-US")} {pagination.total === 1 ? "entry" : "entries"}
           </span>
           <span className="flex items-center gap-1.5 text-xs font-medium text-[#5F6672] dark:text-muted-foreground">
-            <MaterialSymbol name="lock" size={15} />
+            <MaterialSymbol name={ms.lock} size={15} />
             Read-only
           </span>
         </div>
@@ -183,10 +184,10 @@ function Who({ actor }: { actor: AuditLogEntryDto["actor"] }) {
   }
   const tile =
     actor.kind === "AUTOMATION"
-      ? { icon: "bolt:fill=1" as const, cls: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink", top: "Automation" }
+      ? { icon: ms.bolt_fill1, cls: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink", top: "Automation" }
       : actor.kind === "CONNECTION"
-        ? { icon: "code" as const, cls: "bg-[#F1F3F5] text-[#2E3440] dark:bg-muted dark:text-foreground-soft", top: "Code connection" }
-        : { icon: "settings" as const, cls: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground", top: null };
+        ? { icon: ms.code, cls: "bg-[#F1F3F5] text-[#2E3440] dark:bg-muted dark:text-foreground-soft", top: "Code connection" }
+        : { icon: ms.settings, cls: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground", top: null };
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", tile.cls)}>
@@ -315,7 +316,7 @@ function AuditRow({
           )}
         </span>
         <span aria-hidden className="flex justify-end text-[#5F6672] dark:text-muted-foreground">
-          <MaterialSymbol name={open ? "expand_less" : "chevron_right"} size={18} />
+          <MaterialSymbol name={open ? ms.expand_less : ms.chevron_right} size={18} />
         </span>
       </div>
       {open && (
@@ -397,7 +398,7 @@ function DateRangePill({
           )}
         >
           <MaterialSymbol
-            name="calendar_today"
+            name={ms.calendar_today}
             size={15}
             className={on ? "text-[#1C6EC9] dark:text-primary-ink" : "text-[#5F6672] dark:text-muted-foreground"}
           />
@@ -467,7 +468,7 @@ function DateRangePill({
           onClick={() => onApply({})}
           className="absolute right-2 flex size-5 items-center justify-center rounded-full text-[#1C6EC9] hover:bg-[#D6E7FB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-primary-ink dark:hover:bg-muted"
         >
-          <MaterialSymbol name="close" size={16} />
+          <MaterialSymbol name={ms.close} size={16} />
         </button>
       )}
     </span>

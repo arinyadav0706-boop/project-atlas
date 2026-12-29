@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { reviewHref } from "@/features/timesheets/lib/review-href";
 import { useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import { cn } from "@/shared/lib/utils";
@@ -102,18 +103,18 @@ export function TeamWeekView({
     value: number;
     note?: string;
   }[] = [
-    { id: "all", label: "People", icon: "group:fill=1", tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink", value: summary.people },
+    { id: "all", label: "People", icon: ms.group_fill1, tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink", value: summary.people },
     {
       id: "not_submitted",
       label: "Not submitted",
-      icon: "edit_off:fill=1",
+      icon: ms.edit_off_fill1,
       tint: "bg-[#FFF0F6] text-[#E64980] dark:bg-[color-mix(in_srgb,#E64980_18%,transparent)] dark:text-[#F783AC]",
       value: summary.notSubmitted,
       note: summary.overdue > 0 ? `${summary.overdue.toLocaleString("en-US")} overdue` : undefined,
     },
-    { id: "waiting", label: "Waiting for approval", icon: "hourglass_empty:fill=1", tint: "bg-[#E3FAFC] text-[#15AABF] dark:bg-[color-mix(in_srgb,#15AABF_18%,transparent)] dark:text-[#66D9E8]", value: summary.waiting },
-    { id: "returned", label: "Returned", icon: "undo:fill=1", tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink", value: summary.returned },
-    { id: "approved", label: "Approved", icon: "check:fill=1", tint: "bg-[#EBFBEE] text-[#40C057] dark:bg-success-tint dark:text-success-ink", value: summary.approved },
+    { id: "waiting", label: "Waiting for approval", icon: ms.hourglass_empty_fill1, tint: "bg-[#E3FAFC] text-[#15AABF] dark:bg-[color-mix(in_srgb,#15AABF_18%,transparent)] dark:text-[#66D9E8]", value: summary.waiting },
+    { id: "returned", label: "Returned", icon: ms.undo_fill1, tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink", value: summary.returned },
+    { id: "approved", label: "Approved", icon: ms.check_fill1, tint: "bg-[#EBFBEE] text-[#40C057] dark:bg-success-tint dark:text-success-ink", value: summary.approved },
   ];
 
   const pages = Math.max(1, Math.ceil(initial.total / size));
@@ -193,13 +194,13 @@ export function TeamWeekView({
             onClick={() => setExporting(true)}
             className={cn(PILL, "h-9 px-3.5")}
           >
-            <MaterialSymbol name="download" size={16} />
+            <MaterialSymbol name={ms.download} size={16} />
             <span>Export CSV</span>
           </button>
           </div>
         </div>
         <p className="flex items-center gap-1.5 pl-0.5 text-xs text-[#5F6672] dark:text-muted-foreground">
-          <MaterialSymbol name="schedule" size={15} />
+          <MaterialSymbol name={ms.schedule} size={15} />
           <span className="tabular-nums">
             {deadline ? (deadline.overdue ? `Deadline was ${deadline.when}` : `Deadline ${deadline.when} (${deadline.relative})`) : " "}
           </span>

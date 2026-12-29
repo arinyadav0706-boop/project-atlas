@@ -11,6 +11,7 @@ import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/worklo
 import type { HomeTeamLoadBandDto, HomeTeamLoadDto } from "@/features/home/types/home.types";
 import type { WorkloadStatus } from "@/features/workload/types/workload.types";
 import type { Actor } from "@/shared/types/actor";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 
 // Team load (02_home BR-28, ADR-0100): who on the manager's team is
 // overloaded, without opening Workload. A server component with no client
@@ -48,7 +49,7 @@ export async function TeamLoadSection({ actor, className }: { actor: Actor; clas
     return (
       <div className={className}>
         <HomePanel id={ID} title="Team load" link={{ href: "/workload", label: "View workload ›" }} className="h-full">
-          <HomeEmpty icon="error" tone="pink" title="Team load didn't load">
+          <HomeEmpty icon={ms.error} tone="pink" title="Team load didn't load">
             Reload the page, or open Workload for the same figures.
           </HomeEmpty>
         </HomePanel>
@@ -95,11 +96,11 @@ export function TeamLoadPanel({ data }: { data: HomeTeamLoadDto }) {
       }
     >
       {!team ? (
-        <HomeEmpty icon="groups" tone="blue" title="No teams yet">
+        <HomeEmpty icon={ms.groups} tone="blue" title="No teams yet">
           Once your organization has teams, the largest one&apos;s load shows here.
         </HomeEmpty>
       ) : data.people === 0 ? (
-        <HomeEmpty icon="groups" tone="blue" title={`No one in ${team.name} yet`}>
+        <HomeEmpty icon={ms.groups} tone="blue" title={`No one in ${team.name} yet`}>
           People added to this team show here with their load.
         </HomeEmpty>
       ) : (

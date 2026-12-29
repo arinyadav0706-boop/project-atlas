@@ -11,6 +11,7 @@ import {
   MaterialSymbol,
   type MaterialSymbolName,
 } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type { IssueTypeDto } from "@/features/issues/types/issue.types";
 
 // The small pieces Stitch 11 (the issue page) and 10 (the drawer) share, so a
@@ -44,11 +45,11 @@ export const DRAWER_SECTION_LABEL = "text-[12px] tracking-[0.04em]";
  * (20), where the Issues list's TYPE_META carries the 24 of Stitch 06.
  */
 export const DRAWER_TYPE_ICON: Record<IssueTypeDto, MaterialSymbolName> = {
-  BUG: "bug_report",
-  STORY: "bookmark",
-  TASK: "check_box",
-  EPIC: "bolt",
-  SUBTASK: "subdirectory_arrow_right",
+  BUG: ms.bug_report,
+  STORY: ms.bookmark,
+  TASK: ms.check_box,
+  EPIC: ms.bolt,
+  SUBTASK: ms.subdirectory_arrow_right,
 };
 
 /** A text action in a section header ("+ Link issue", "View all"). */

@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import { initialsOf, stableColour } from "@/shared/lib/stable-colour";
 import {
@@ -167,7 +168,7 @@ function ValueChips<T extends string | null>({
               onClick={() => onChange(selected.filter((v) => v !== value))}
               className="rounded-full text-[#5F6672] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:text-foreground"
             >
-              <MaterialSymbol name="close" size={14} />
+              <MaterialSymbol name={ms.close} size={14} />
             </button>
           </span>
         );
@@ -294,7 +295,7 @@ function ConditionRow({
         aria-label={`Remove “${CONDITION_LABEL[condition.kind]}”`}
         title="Remove"
       >
-        <MaterialSymbol name="delete" size={16} />
+        <MaterialSymbol name={ms.delete} size={16} />
       </button>
     </div>
   );
@@ -351,7 +352,7 @@ function PersonSelect({
         ))}
       </select>
       <MaterialSymbol
-        name="expand_more"
+        name={ms.expand_more}
         size={16}
         className={cn("pointer-events-none absolute right-1.5", MUTED)}
       />
@@ -470,7 +471,7 @@ function ActionRow({
           aria-label={`Remove “${ACTION_LABEL[action.kind]}”`}
           title="Remove"
         >
-          <MaterialSymbol name="delete" size={16} />
+          <MaterialSymbol name={ms.delete} size={16} />
         </button>
       </div>
       {action.kind === "ADD_COMMENT" && (
@@ -614,7 +615,7 @@ export function RuleBuilder({
             title="Close"
             className={cn(ICON_BUTTON, "size-8")}
           >
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </button>
         </div>
 
@@ -707,7 +708,7 @@ export function RuleBuilder({
               </p>
             </div>
             <p className={cn("flex items-start gap-1.5 text-xs leading-[1.4]", MUTED)}>
-              <MaterialSymbol name="info" size={15} className="mt-px" />
+              <MaterialSymbol name={ms.info} size={15} className="mt-px" />
               Changes a rule makes never trigger another rule.
             </p>
           </div>

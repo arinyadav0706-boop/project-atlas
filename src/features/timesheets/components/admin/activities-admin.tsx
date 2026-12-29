@@ -5,6 +5,7 @@ import { Suspense, lazy, useMemo, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,20 +92,20 @@ export function ActivitiesAdmin({ initial }: { initial: AdminActivitiesDto }) {
   const shown = groups.reduce((n, g) => n + g.rows.length, 0);
   const tiles = [
     {
-      icon: "list:fill=1" as const,
+      icon: ms.list_fill1,
       tint: "bg-[#EAF3FD] text-[#2F7EDA] dark:bg-accent-tint dark:text-primary-ink",
       label: "Activities",
       value: summary.active,
       note: `in ${summary.categories} ${summary.categories === 1 ? "category" : "categories"}`,
     },
     {
-      icon: "business_center:fill=1" as const,
+      icon: ms.business_center_fill1,
       tint: "bg-[#FFF4E6] text-[#F76707] dark:bg-cat-orange-tint dark:text-cat-orange-ink",
       label: "Client required",
       value: summary.clientRequired,
     },
     {
-      icon: "inventory_2:fill=1" as const,
+      icon: ms.inventory_2_fill1,
       tint: "bg-[#F1F3F5] text-[#5F6672] dark:bg-muted dark:text-muted-foreground",
       label: "Archived",
       value: summary.archived,
@@ -223,7 +224,7 @@ export function ActivitiesAdmin({ initial }: { initial: AdminActivitiesDto }) {
                               <span className="flex flex-wrap gap-1.5">
                                 {a.teams.map((t) => (
                                   <span key={t.id} className={cn(GREY_CHIP, "items-center gap-1")}>
-                                    <MaterialSymbol name="groups" size={14} className="text-[#5F6672] dark:text-muted-foreground" />
+                                    <MaterialSymbol name={ms.groups} size={14} className="text-[#5F6672] dark:text-muted-foreground" />
                                     {t.name}
                                   </span>
                                 ))}
@@ -256,7 +257,7 @@ export function ActivitiesAdmin({ initial }: { initial: AdminActivitiesDto }) {
                                 aria-label={`Actions for ${a.name}`}
                                 className={cn(ICON_BUTTON, "size-7")}
                               >
-                                <MaterialSymbol name="more_horiz" size={18} />
+                                <MaterialSymbol name={ms.more_horiz} size={18} />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem onSelect={() => setEditing(a)}>Edit</DropdownMenuItem>
@@ -337,7 +338,7 @@ function CategoryRows({
             className="flex items-center gap-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <MaterialSymbol
-              name="expand_more"
+              name={ms.expand_more}
               size={16}
               className={cn(
                 "text-[#5F6672] transition-transform duration-150 motion-reduce:transition-none dark:text-muted-foreground",

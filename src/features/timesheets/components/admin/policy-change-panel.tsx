@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Drawer,
   DrawerClose,
@@ -137,7 +138,7 @@ export function PolicyChangePanel({
                 {view.scheduled ? "Edit scheduled change" : "Schedule a change"}
               </DrawerTitle>
               <DrawerClose aria-label="Close panel" className={cn(ICON_BUTTON, "size-8")}>
-                <MaterialSymbol name="close" size={20} />
+                <MaterialSymbol name={ms.close} size={20} />
               </DrawerClose>
             </div>
             <DrawerDescription className="text-sm text-[#5F6672] dark:text-muted-foreground">

@@ -6,6 +6,7 @@ import { homeIssuesHref } from "@/features/home/lib/home-links";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { StatusPill, priorityLabel } from "@/features/issues/components/issue-meta";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import type { IssueListItemDto, IssuePriorityDto } from "@/features/issues/types/issue.types";
 import type { Actor } from "@/shared/types/actor";
@@ -92,7 +93,7 @@ const COLUMNS = {
 function WorkList({ tab, items, inMyDay }: { tab: HomeWorkTab; items: IssueListItemDto[]; inMyDay: Set<string> }) {
   if (items.length === 0) {
     return (
-      <HomeEmpty icon="task_alt" tone="blue" title={EMPTY[tab].title}>
+      <HomeEmpty icon={ms.task_alt} tone="blue" title={EMPTY[tab].title}>
         {EMPTY[tab].body}
       </HomeEmpty>
     );
@@ -156,7 +157,7 @@ function Row({ item, columns, showAssignee }: { item: IssueListItemDto; columns:
       </span>
       <span className="px-3">
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-medium text-foreground-soft">
-          <MaterialSymbol name="flag:fill=1" size={14} className={FLAG[item.priority]} />
+          <MaterialSymbol name={ms.flag_fill1} size={14} className={FLAG[item.priority]} />
           {priorityLabel(item.priority)}
         </span>
       </span>

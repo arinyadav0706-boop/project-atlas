@@ -5,6 +5,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { useIsClient } from "@/features/timesheets/hooks/use-is-client";
 import { providerSetup } from "@/features/code-integration/lib/provider-catalog";
 import { ago, lastRunTotal, until } from "@/features/code-integration/lib/when";
@@ -54,7 +55,7 @@ function LastRun({
     case "SUCCEEDED":
       return (
         <span className="inline-flex items-center gap-1.5 tabular-nums text-[#2E3440] dark:text-foreground-soft">
-          <MaterialSymbol name="check_circle:fill=1" size={15} className="text-[#40C057]" />
+          <MaterialSymbol name={ms.check_circle_fill1} size={15} className="text-[#40C057]" />
           Scanned {n(run.scanned)} · linked {n(run.linked)}
         </span>
       );
@@ -63,7 +64,7 @@ function LastRun({
       // polite about it (BR-11).
       return (
         <span className={cn("inline-flex items-center gap-1.5 tabular-nums", muted)}>
-          <MaterialSymbol name="schedule" size={15} className="motion-safe:animate-pulse" />
+          <MaterialSymbol name={ms.schedule} size={15} className="motion-safe:animate-pulse" />
           Paused for rate limits — resuming {now ? until(run.resumeAfter, now) : "shortly"} · {n(run.linked)}{" "}
           linked so far
         </span>
@@ -71,7 +72,7 @@ function LastRun({
     case "FAILED":
       return (
         <span className="inline-flex items-center gap-1.5 text-[#C2413F] dark:text-danger-text">
-          <MaterialSymbol name="error" size={15} />
+          <MaterialSymbol name={ms.error} size={15} />
           {run.error ?? "Failed."}
         </span>
       );
@@ -178,7 +179,7 @@ export function BackfillPanel({
       <h3 className="text-sm font-semibold text-[#0B0D12] dark:text-foreground">Backfill</h3>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[#2E3440] dark:text-foreground-soft">
-          <MaterialSymbol name="check_circle:fill=1" size={18} className="text-[#40C057]" />
+          <MaterialSymbol name={ms.check_circle_fill1} size={18} className="text-[#40C057]" />
           {connection.connectedAccount ? `Connected as ${connection.connectedAccount}` : "Connected"}
         </span>
         <div className="flex items-center gap-3">

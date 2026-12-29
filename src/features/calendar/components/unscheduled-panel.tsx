@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useIssueDrawerLink } from "@/features/issues/components/drawer/use-issue-drawer-link";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { TypeIcon } from "@/features/issues/components/issue-list-parts";
 import { DateField } from "@/features/timeline/components/date-field";
 import type { DragPayload } from "@/features/calendar/hooks/use-day-drag";
@@ -181,7 +182,7 @@ function PanelRow({
       >
         {canEdit && (
           // Stitch's #9AA0A6 is 2.6:1; the outline grey that passes (UI-48).
-          <MaterialSymbol name="drag_indicator" size={16} className="text-star-empty" />
+          <MaterialSymbol name={ms.drag_indicator} size={16} className="text-star-empty" />
         )}
         <TypeIcon type={item.type} size={16} />
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.key}</span>
@@ -210,7 +211,7 @@ function PanelRow({
             min={item.startDate ?? undefined}
             onChange={pick}
             placeholder="Due date"
-            icon="calendar_today"
+            icon={ms.calendar_today}
             label={`Due date for ${item.key}`}
             invalid={Boolean(error)}
             describedBy={error ? `due-error-${item.id}` : undefined}

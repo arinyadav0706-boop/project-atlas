@@ -3,6 +3,7 @@ import {
   MaterialSymbol,
   type MaterialSymbolName,
 } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { cn } from "@/shared/lib/utils";
 import { statusPillClass } from "@/features/issues/components/issue-list-parts";
@@ -20,15 +21,15 @@ import {
 
 // Stitch 10d's Material Symbols, each at the size it draws them.
 const RAIL: Record<ActivityIcon, { icon: MaterialSymbolName; size: number; tone: string }> = {
-  status: { icon: "swap_horiz", size: 15, tone: "bg-accent-tint text-accent" },
-  comment: { icon: "chat_bubble", size: 14, tone: "bg-muted text-muted-foreground" },
-  time: { icon: "schedule", size: 14, tone: "bg-muted text-muted-foreground" },
-  estimate: { icon: "timer", size: 14, tone: "bg-muted text-muted-foreground" },
-  file: { icon: "attach_file", size: 14, tone: "bg-muted text-muted-foreground" },
-  edit: { icon: "edit", size: 14, tone: "bg-muted text-muted-foreground" },
-  delete: { icon: "delete", size: 14, tone: "bg-danger-tint text-danger-ink" },
-  created: { icon: "add_circle", size: 15, tone: "bg-success-tint text-success-ink" },
-  automation: { icon: "bolt", size: 15, tone: "bg-cat-violet-tint text-cat-violet-ink" },
+  status: { icon: ms.swap_horiz, size: 15, tone: "bg-accent-tint text-accent" },
+  comment: { icon: ms.chat_bubble, size: 14, tone: "bg-muted text-muted-foreground" },
+  time: { icon: ms.schedule, size: 14, tone: "bg-muted text-muted-foreground" },
+  estimate: { icon: ms.timer, size: 14, tone: "bg-muted text-muted-foreground" },
+  file: { icon: ms.attach_file, size: 14, tone: "bg-muted text-muted-foreground" },
+  edit: { icon: ms.edit, size: 14, tone: "bg-muted text-muted-foreground" },
+  delete: { icon: ms.delete, size: 14, tone: "bg-danger-tint text-danger-ink" },
+  created: { icon: ms.add_circle, size: 15, tone: "bg-success-tint text-success-ink" },
+  automation: { icon: ms.bolt, size: 15, tone: "bg-cat-violet-tint text-cat-violet-ink" },
 };
 
 function Segment({
@@ -115,7 +116,7 @@ export function ActivityRow({
                   aria-hidden
                   className="mr-1.5 inline-flex size-[18px] items-center justify-center rounded-full bg-cat-violet-tint align-middle text-cat-violet-ink"
                 >
-                  <MaterialSymbol name="bolt" size={12} />
+                  <MaterialSymbol name={ms.bolt} size={12} />
                 </span>
                 <span className="rounded bg-cat-violet-tint px-1.5 py-0.5 align-middle text-micro font-semibold uppercase tracking-wider text-cat-violet-ink">
                   Automation

@@ -3,6 +3,7 @@ import { cn } from "@/shared/lib/utils";
 import { HomeService } from "@/features/home/services/home.service";
 import { CountPill, HomeEmpty, HomePanel, IconTile, type TileTone } from "@/features/home/components/home-panel";
 import type { MaterialSymbolName } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import type { AttentionItemDto, AttentionKind } from "@/features/home/types/home.types";
 import type { Actor } from "@/shared/types/actor";
 
@@ -10,13 +11,13 @@ import type { Actor } from "@/shared/types/actor";
 // Every registered source renders the same way; the tile says why the item is
 // here before the words do. No "Dismiss all" (UI-31).
 const KIND: Record<AttentionKind, { icon: MaterialSymbolName; tone: TileTone; why: string }> = {
-  BLOCKED: { icon: "warning", tone: "pink", why: "Blocked" },
-  OVERDUE: { icon: "alarm", tone: "orange", why: "Overdue" },
-  MENTION: { icon: "alternate_email", tone: "cyan", why: "Mentioned" },
-  UPDATED: { icon: "swap_horiz", tone: "blue", why: "Changed" },
-  ASSIGNED: { icon: "person_add", tone: "blue", why: "Assigned" },
-  REVIEW_REQUEST: { icon: "rate_review", tone: "violet", why: "Review requested" },
-  APPROVAL: { icon: "task_alt", tone: "green", why: "Approval" },
+  BLOCKED: { icon: ms.warning, tone: "pink", why: "Blocked" },
+  OVERDUE: { icon: ms.alarm, tone: "orange", why: "Overdue" },
+  MENTION: { icon: ms.alternate_email, tone: "cyan", why: "Mentioned" },
+  UPDATED: { icon: ms.swap_horiz, tone: "blue", why: "Changed" },
+  ASSIGNED: { icon: ms.person_add, tone: "blue", why: "Assigned" },
+  REVIEW_REQUEST: { icon: ms.rate_review, tone: "violet", why: "Review requested" },
+  APPROVAL: { icon: ms.task_alt, tone: "green", why: "Approval" },
 };
 
 export async function AttentionSection({ actor, projectIds }: { actor: Actor; projectIds: string[] }) {
@@ -46,7 +47,7 @@ export async function AttentionSection({ actor, projectIds }: { actor: Actor; pr
       }
     >
       {items.length === 0 ? (
-        <HomeEmpty icon="inbox" tone="green" title="You're all caught up!">
+        <HomeEmpty icon={ms.inbox} tone="green" title="You're all caught up!">
           Blockers, overdue work, mentions and changes to your issues show up here.
         </HomeEmpty>
       ) : (

@@ -3,6 +3,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
 import {
@@ -179,7 +180,7 @@ export function TeamsView({
       </div>
 
       <p className={cn("flex items-center gap-2 px-1 text-xs", MUTED)}>
-        <MaterialSymbol name="info" size={16} />
+        <MaterialSymbol name={ms.info} size={16} />
         <span>A person belongs to at most one team. Adding them to another team moves them.</span>
       </p>
 
@@ -270,7 +271,7 @@ function TeamRow({
                 className="-ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:bg-muted"
               >
                 <MaterialSymbol
-                  name="keyboard_arrow_down"
+                  name={ms.keyboard_arrow_down}
                   size={18}
                   className={cn(
                     "transition-transform duration-150 motion-reduce:transition-none",
@@ -331,7 +332,7 @@ function TeamRow({
               aria-label={`Actions for ${team.name}`}
               className="inline-flex size-7 items-center justify-center rounded-full text-[#5F6672] transition-colors hover:bg-[#F1F3F5] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
             >
-              <MaterialSymbol name="more_horiz" size={18} />
+              <MaterialSymbol name={ms.more_horiz} size={18} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

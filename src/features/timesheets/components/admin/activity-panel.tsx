@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import {
   Drawer,
   DrawerClose,
@@ -161,7 +162,7 @@ export function ActivityPanel({
               Name, category, billable, what it requires and who sees it.
             </DrawerDescription>
             <DrawerClose aria-label="Close panel" className={cn(ICON_BUTTON, "size-8")}>
-              <MaterialSymbol name="close" size={20} />
+              <MaterialSymbol name={ms.close} size={20} />
             </DrawerClose>
           </div>
 
@@ -182,7 +183,7 @@ export function ActivityPanel({
             <FieldError id={`${ids}-name-error`} message={error?.field === "name" ? error.message : undefined} />
             {clash && (
               <button type="button" onClick={restoreClash} disabled={saving} className={cn(TEXT_ACTION, "self-start text-[#1C6EC9] dark:text-primary-ink")}>
-                <MaterialSymbol name="unarchive" size={16} />
+                <MaterialSymbol name={ms.unarchive} size={16} />
                 Restore {clash.name}
               </button>
             )}
@@ -196,7 +197,7 @@ export function ActivityPanel({
               id={`${ids}-category`}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              icon="expand_more"
+              icon={ms.expand_more}
               iconSize={18}
               className="w-full"
               iconClassName="right-3 text-[#5F6672] dark:text-muted-foreground"
@@ -293,7 +294,7 @@ export function ActivityPanel({
                     .filter((t) => teamIds.includes(t.id))
                     .map((t) => (
                       <span key={t.id} className={cn(GREY_CHIP, "items-center gap-1.5 px-2.5 py-1")}>
-                        <MaterialSymbol name="groups" size={15} className="text-[#5F6672] dark:text-muted-foreground" />
+                        <MaterialSymbol name={ms.groups} size={15} className="text-[#5F6672] dark:text-muted-foreground" />
                         {t.name}
                         <button
                           type="button"
@@ -301,7 +302,7 @@ export function ActivityPanel({
                           onClick={() => setTeamIds((prev) => prev.filter((x) => x !== t.id))}
                           className="rounded-full text-[#5F6672] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground"
                         >
-                          <MaterialSymbol name="close" size={14} />
+                          <MaterialSymbol name={ms.close} size={14} />
                         </button>
                       </span>
                     ))}
@@ -318,7 +319,7 @@ export function ActivityPanel({
                             onClick={() => setTeamIds((prev) => [...prev, t.id])}
                             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[#2E3440] hover:bg-[#F1F3F5] focus-visible:bg-[#F1F3F5] focus-visible:outline-none dark:text-foreground-soft dark:hover:bg-muted"
                           >
-                            <MaterialSymbol name="groups" size={16} className="text-[#5F6672] dark:text-muted-foreground" />
+                            <MaterialSymbol name={ms.groups} size={16} className="text-[#5F6672] dark:text-muted-foreground" />
                             {t.name}
                           </button>
                         ))}
@@ -333,7 +334,7 @@ export function ActivityPanel({
           </fieldset>
 
           <div className="flex items-start gap-2.5 rounded-[10px] bg-[#F8F9FA] p-3 dark:bg-surface-sunken">
-            <MaterialSymbol name="info" size={18} className="mt-px text-[#5F6672] dark:text-muted-foreground" />
+            <MaterialSymbol name={ms.info} size={18} className="mt-px text-[#5F6672] dark:text-muted-foreground" />
             <span className="text-xs leading-[1.45] text-[#2E3440] dark:text-foreground-soft">
               Changes apply to time logged from now on. Submitted weeks keep their rules.
             </span>
@@ -344,7 +345,7 @@ export function ActivityPanel({
         <div className="flex items-center justify-between border-t border-[#E8EAED] px-6 py-4 dark:border-border">
           {activity && !activity.archived ? (
             <button type="button" className={TEXT_ACTION} onClick={() => onArchive(activity)}>
-              <MaterialSymbol name="inventory_2" size={18} />
+              <MaterialSymbol name={ms.inventory_2} size={18} />
               Archive activity
             </button>
           ) : (

@@ -75,3 +75,22 @@ None of these are implemented now; nothing added today blocks them.
 - No new index needed: child/epic lookups are covered by the existing
   `issues(projectId, …)` locality and the primary key; `listChildren(epicId)`
   filters a small per-epic set. Revisit only if epics grow very large.
+
+## Amendment 2026-12-29 — epic pickers read a page (PERF-30)
+
+The "list a project's epics" helper returned every epic, and each picker
+filtered that list in the browser. A bare `take` would have dropped older
+epics from search and left a chosen older epic unnamed, so
+`GET /projects/{id}/epics` now takes `q` (title or key, escaped per SEC-7),
+`take` (default 50, at most 100) and `ids` (the chosen epics, named after the
+page whatever `q` is), and returns `{ epics, hasMore }`. The pickers
+(`EpicSelect`, the issue page's Epic menu, Create's Epic field) and the
+Board, Backlog and Issues Epic filters share one hook: while the first page
+holds every epic they filter it in place as before, so a project of tens of
+epics sees no change; past it they search the server, debounced, with the
+person picker's stale-list guard on Enter (ADR-0101 §2) and "Type to find
+more" under a cut list. The Board, Backlog and Issues pages ask for the
+filter's epic id, so its chip is named without a second read; the Issues
+workspace keeps naming its epic chip through `filterNames`. Rules in
+04_issues BR-4c. The query still walks the project's issues to find its
+epics (no epic-only index): logged as PERF-34.

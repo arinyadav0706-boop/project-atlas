@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 
 // Stitch 29's page head: the module tile, "Timesheets" and the tab row
@@ -79,7 +80,7 @@ export function TimesheetsHeader({
     <div className="flex w-full flex-col gap-3">
       <div className="flex items-center gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F5F4] text-[#1A9C95] dark:bg-[color-mix(in_srgb,#1A9C95_18%,transparent)] dark:text-[#5CCFC8]">
-          <MaterialSymbol name="schedule" size={22} />
+          <MaterialSymbol name={ms.schedule} size={22} />
         </div>
         <h1 className="text-[28px] font-semibold leading-[1.2] tracking-[-0.02em] text-[#0B0D12] dark:text-foreground">
           Timesheets

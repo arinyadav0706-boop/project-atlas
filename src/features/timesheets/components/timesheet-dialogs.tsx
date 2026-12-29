@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "@/shared/lib/toast";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 import {
   DIALOG,
@@ -202,13 +203,13 @@ export function ManageRecurringDialog({ open, onOpenChange }: { open: boolean; o
                     </div>
                   </div>
                   <button type="button" className={ICON_BUTTON} aria-label={`Move ${p.label} up`} disabled={index === 0} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index - 1))}>
-                    <MaterialSymbol name="keyboard_arrow_up" size={18} />
+                    <MaterialSymbol name={ms.keyboard_arrow_up} size={18} />
                   </button>
                   <button type="button" className={ICON_BUTTON} aria-label={`Move ${p.label} down`} disabled={index === pins.length - 1} onClick={() => void run(() => timesheetApi.reorderPinned(p.id, index + 1))}>
-                    <MaterialSymbol name="keyboard_arrow_down" size={18} />
+                    <MaterialSymbol name={ms.keyboard_arrow_down} size={18} />
                   </button>
                   <button type="button" className={ICON_BUTTON} aria-label={`Stop ${p.label} recurring`} onClick={() => void run(() => timesheetApi.removePinned(p.id))}>
-                    <MaterialSymbol name="delete" size={18} />
+                    <MaterialSymbol name={ms.delete} size={18} />
                   </button>
                 </li>
               ))}
@@ -222,10 +223,10 @@ export function ManageRecurringDialog({ open, onOpenChange }: { open: boolean; o
 
 // Stitch's decision colours (21c, 21d), at their passing shades (UI-48).
 const STATUS_ICON = {
-  APPROVED: <MaterialSymbol name="check_circle:fill=1" size={18} className="mt-px text-[#18A53D] dark:text-[#69DB7C]" />,
-  RETURNED: <MaterialSymbol name="error:fill=1" size={18} className="mt-px text-danger-text dark:text-[#F4A3A1]" />,
-  PENDING: <MaterialSymbol name="hourglass_empty" size={18} className="mt-px text-muted-foreground" />,
-  SKIPPED: <MaterialSymbol name="block" size={18} className="mt-px text-muted-foreground" />,
+  APPROVED: <MaterialSymbol name={ms.check_circle_fill1} size={18} className="mt-px text-[#18A53D] dark:text-[#69DB7C]" />,
+  RETURNED: <MaterialSymbol name={ms.error_fill1} size={18} className="mt-px text-danger-text dark:text-[#F4A3A1]" />,
+  PENDING: <MaterialSymbol name={ms.hourglass_empty} size={18} className="mt-px text-muted-foreground" />,
+  SKIPPED: <MaterialSymbol name={ms.block} size={18} className="mt-px text-muted-foreground" />,
 } as const;
 
 const STATUS_TEXT = { APPROVED: "Approved", RETURNED: "Returned", PENDING: "Waiting", SKIPPED: "Not needed" } as const;

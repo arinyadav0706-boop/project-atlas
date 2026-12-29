@@ -6,6 +6,7 @@ import {
   MaterialSymbol,
   type MaterialSymbolName,
 } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -59,10 +60,10 @@ const TOOLS: {
   glyph?: string;
   glyphClass?: string;
 }[] = [
-  { format: "bold", label: "Bold", symbol: "format_bold", glyph: "B", glyphClass: "font-bold" },
-  { format: "italic", label: "Italic", symbol: "format_italic", glyph: "I", glyphClass: "italic" },
-  { format: "code", label: "Code", symbol: "code", glyph: "<>", glyphClass: "font-mono" },
-  { format: "link", label: "Link", symbol: "link" },
+  { format: "bold", label: "Bold", symbol: ms.format_bold, glyph: "B", glyphClass: "font-bold" },
+  { format: "italic", label: "Italic", symbol: ms.format_italic, glyph: "I", glyphClass: "italic" },
+  { format: "code", label: "Code", symbol: ms.code, glyph: "<>", glyphClass: "font-mono" },
+  { format: "link", label: "Link", symbol: ms.link },
 ];
 
 // A chip in the composer. `id` is null until the upload lands.
@@ -554,7 +555,7 @@ export function CommentComposer({
                         </span>
                       )}
                       {active && (
-                        <MaterialSymbol name="keyboard_return" size={14} className="text-eagle" />
+                        <MaterialSymbol name={ms.keyboard_return} size={14} className="text-eagle" />
                       )}
                     </button>
                   </li>
@@ -636,7 +637,7 @@ export function CommentComposer({
               {variant === "page" ? (
                 <Paperclip className="size-3.5" aria-hidden />
               ) : (
-                <MaterialSymbol name="attach_file" size={17} />
+                <MaterialSymbol name={ms.attach_file} size={17} />
               )}
             </button>
             <input

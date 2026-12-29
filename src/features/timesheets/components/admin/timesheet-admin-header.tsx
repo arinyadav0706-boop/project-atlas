@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { cn } from "@/shared/lib/utils";
 
 export type TimesheetAdminTab = "activities" | "clients" | "policy";
@@ -17,7 +18,7 @@ export function TimesheetAdminHeader({ active }: { active: TimesheetAdminTab }) 
     <div className="flex flex-col gap-3.5">
       <div className="flex items-center gap-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[#E6F5F4] text-[#1A9C95] dark:bg-cat-cyan-tint dark:text-cat-cyan-ink">
-          <MaterialSymbol name="schedule:fill=1" size={18} />
+          <MaterialSymbol name={ms.schedule_fill1} size={18} />
         </span>
         <h2 className="text-xl font-semibold leading-[1.25] text-[#0B0D12] dark:text-foreground">Timesheets</h2>
       </div>

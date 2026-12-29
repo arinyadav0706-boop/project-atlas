@@ -5,6 +5,7 @@ import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { CopyPill } from "@/shared/components/ui/copy-pill";
 import {
   Dialog,
@@ -129,7 +130,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
 
       {connections.length === 0 ? (
         <div className="rounded-[14px] border border-dashed border-[#E8EAED] px-6 py-10 text-center dark:border-border">
-          <MaterialSymbol name="code" size={22} className="mx-auto text-[#5F6672] dark:text-muted-foreground" />
+          <MaterialSymbol name={ms.code} size={22} className="mx-auto text-[#5F6672] dark:text-muted-foreground" />
           <p className="mt-2 text-[13px] font-medium text-[#0B0D12] dark:text-foreground">No connections yet</p>
           <p className="mx-auto mt-1 max-w-lg text-xs leading-relaxed text-[#5F6672] dark:text-muted-foreground">
             Put an issue key — <code className="font-mono">VWP-123</code> — in a branch name, a commit message,
@@ -199,7 +200,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                       aria-label={`Actions for ${connection.name}`}
                       className={cn(ICON_BUTTON, "size-7")}
                     >
-                      <MaterialSymbol name="more_horiz" size={18} />
+                      <MaterialSymbol name={ms.more_horiz} size={18} />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
@@ -284,7 +285,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                           key={note}
                           className="flex items-start gap-2 text-xs text-[#5F6672] dark:text-muted-foreground"
                         >
-                          <MaterialSymbol name="check" size={16} className="shrink-0 text-[#40C057]" />
+                          <MaterialSymbol name={ms.check} size={16} className="shrink-0 text-[#40C057]" />
                           {note}
                         </li>
                       ))}
@@ -310,7 +311,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
               </DialogDescription>
             </div>
             <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
-              <MaterialSymbol name="close" size={20} />
+              <MaterialSymbol name={ms.close} size={20} />
             </DialogClose>
           </div>
           {editing && (
@@ -374,7 +375,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
               </DialogDescription>
             </div>
             <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "size-8")}>
-              <MaterialSymbol name="close" size={20} />
+              <MaterialSymbol name={ms.close} size={20} />
             </DialogClose>
           </div>
           <div className="mt-5 flex flex-col gap-4">
@@ -462,13 +463,13 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
       <Dialog open={revealed !== null} onOpenChange={(o) => !o && setRevealed(null)}>
         <DialogContent closeButton={false} overlayClassName="bg-[rgba(16,24,40,0.24)]" className={DIALOG}>
           <DialogClose aria-label="Close" className={cn(ICON_BUTTON, "absolute right-5 top-5 size-8")}>
-            <MaterialSymbol name="close" size={20} />
+            <MaterialSymbol name={ms.close} size={20} />
           </DialogClose>
           {revealed && (
             <div className="flex flex-col gap-5">
               <div className="flex items-start gap-3.5 pr-8">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E7F5EE] text-[#16794B] dark:bg-success-tint dark:text-success-ink">
-                  <MaterialSymbol name="check_circle:fill=1" size={22} />
+                  <MaterialSymbol name={ms.check_circle_fill1} size={22} />
                 </span>
                 <div>
                   <DialogTitle className="text-lg font-semibold leading-[1.3] text-[#0B0D12] dark:text-foreground">
@@ -488,7 +489,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
                 <ul className="flex flex-col gap-1.5">
                   {providerSetup(revealed.provider).mustDo.map((note) => (
                     <li key={note} className="flex items-start gap-2 text-xs text-[#5F6672] dark:text-muted-foreground">
-                      <MaterialSymbol name="check" size={16} className="shrink-0 text-[#40C057]" />
+                      <MaterialSymbol name={ms.check} size={16} className="shrink-0 text-[#40C057]" />
                       {note}
                     </li>
                   ))}
@@ -496,7 +497,7 @@ export function CodeConnectionsAdmin({ initial }: { initial: CodeConnectionDto[]
               )}
               {/* #C2413F on #FDEDEC is 4.49:1 → #C1413F. */}
               <p className="flex items-center gap-2.5 rounded-xl bg-[#FDEDEC] px-3.5 py-3 text-[13px] font-medium leading-[1.4] text-[#C1413F] dark:bg-danger-tint dark:text-danger-text">
-                <MaterialSymbol name="info" size={18} className="shrink-0" />
+                <MaterialSymbol name={ms.info} size={18} className="shrink-0" />
                 You won&apos;t see this secret again — copy it now.
               </p>
               <div className="mt-1 flex justify-end">

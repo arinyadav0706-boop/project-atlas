@@ -8,6 +8,7 @@ import { toast } from "@/shared/lib/toast";
 import { relativeTime } from "@/shared/lib/relative-time";
 import { cn } from "@/shared/lib/utils";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
+import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { IssueRefreshProvider } from "@/features/issues/components/detail/issue-refresh";
 import { IssueEditLockProvider } from "@/features/issues/components/detail/issue-edit-lock";
 import { IssueSurfaceProvider } from "@/features/issues/components/detail/issue-surface";
@@ -182,7 +183,7 @@ export function IssueDrawerView({
                     className={BAR_BUTTON}
                   >
                     <MaterialSymbol
-                      name="link"
+                      name={ms.link}
                       size={18}
                       className="text-muted-foreground"
                     />
@@ -195,7 +196,7 @@ export function IssueDrawerView({
                     className={BAR_BUTTON}
                   >
                     <MaterialSymbol
-                      name="open_in_full"
+                      name={ms.open_in_full}
                       size={16}
                       className="text-muted-foreground"
                     />
@@ -210,7 +211,7 @@ export function IssueDrawerView({
                     aria-label="Close"
                     className="ml-1 flex size-9 items-center justify-center rounded-lg border border-border bg-surface text-foreground-soft transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
-                    <MaterialSymbol name="close" size={18} />
+                    <MaterialSymbol name={ms.close} size={18} />
                   </DialogPrimitive.Close>
                 </div>
               </div>
