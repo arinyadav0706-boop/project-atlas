@@ -3008,7 +3008,16 @@ paths:
           description: >
             EPIC (with no `epicId`/`noEpic`) returns `groups` with true counts
             under the filter and the first page of the first 3 non-empty groups;
-            `items` is then empty (06_backlog BR-11, ADR-0065).
+            `items` is then empty (06_backlog BR-11, ADR-0065). Epic groups
+            come 50 at a time (PERF-31): see `epicCursor`.
+        - name: epicCursor
+          in: query
+          schema: { type: string, maxLength: 200 }
+          description: >
+            With `group=EPIC`: the next page of epic groups after this epic
+            (the previous response's `epicCursor`). The response's `groups`
+            are then only epic groups, all closed (`items: null`); Deleted
+            epic and No epic come with the first page only (06_backlog BR-11).
         - { in: query, name: epicId, schema: { type: string }, description: "One epic group's page." }
         - { in: query, name: noEpic, schema: { type: boolean }, description: "The No epic group's page." }
         - { in: query, name: search, schema: { type: string, maxLength: 100 } }
@@ -7258,6 +7267,15 @@ components:
           nullable: true
           description: Present only for `group=EPIC` (06_backlog BR-11)
           items: { $ref: "#/components/schemas/BacklogEpicGroup" }
+        epicCursor:
+          type: string
+          nullable: true
+          description: >
+            `group=EPIC` only: pass as `epicCursor` for the next 50 epic groups;
+            null when this page holds the last of them (PERF-31)
+        moreEpics:
+          type: integer
+          description: Epic groups after this page (0 when none, and when not grouped)
 
     BacklogEpicGroup:
       type: object

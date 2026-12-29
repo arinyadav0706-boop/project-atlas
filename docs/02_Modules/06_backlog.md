@@ -99,6 +99,18 @@ New scopes (e.g. `sprint`) are added without touching existing callers.
     `noEpic=true` for No epic (a new field of the shared filter, ADR-0065).
   - Dragging into a group still reassigns the epic (BR-7), unfiltered only
     (BR-8).
+  - **Epic groups come 50 at a time** (PERF-31, 2026-12-29). The first
+    response carries the first 50 epic groups in the order above, then
+    Deleted epic and No epic; when more epics head groups, a **"Show N more
+    epics"** row under the loaded epic groups reads the next 50
+    (`epicCursor`), which join the list above it. Once every page is in, the
+    order is the one above. Groups from a later page start closed; opened,
+    each reads its first page and is a drop target like any other. A refresh
+    after a write keeps the groups already loaded; a filter or group change
+    starts again from the first page. An epic not loaded yet can still be
+    given an issue through the issue's epic field (drawer, create dialog) or
+    the bulk bar's paths, as before. A project with 50 epics or fewer sees
+    every group at once, exactly as before.
 - BR-12 (**URL state**): the filter and the group live in the page URL, like
   the Board (05_board BR-13), so a filtered, grouped backlog can be shared and
   Back restores it.
@@ -125,7 +137,9 @@ covering index **`issues(projectId, sprintId, rank)`** for the backlog query
   `cursor` and `take`. With **`group=EPIC`** (and no `epicId`/`noEpic`) it
   returns `groups: BacklogEpicGroupDto[]` (`epicId`, `epicKey`, `title`,
   `count`, `items` or null when closed, `nextCursor`) and an empty `items`
-  (BR-11, ADR-0065).
+  (BR-11, ADR-0065). Epic groups come 50 at a time: `epicCursor` and
+  `moreEpics` in the response, and `epicCursor=<id>` on the request for the
+  next 50 (only epic groups, all closed) (PERF-31).
 - **`PATCH /api/issues/{issueId}/rank`** with `scope: "backlog"` — reorder within
   the backlog (ADR-0013). Shared endpoint with the Board.
 - **`PATCH /api/issues/{issueId}`** (`sprintId`) — assign to a sprint (activates

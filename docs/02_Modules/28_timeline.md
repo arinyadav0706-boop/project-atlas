@@ -58,6 +58,20 @@ model Issue {
 
 One column. Arrows, conflicts and sprint bands all read tables that exist.
 
+**The undated-epic roll-up runs in the database** (PERF-31, 2026-12-29). One
+grouped read over the children of the undated epics that match the filter
+(live, dated, any type): per epic `min(startDate)`, `min(dueDate)`,
+`max(dueDate)`, ordered by the rolled-up due date and limited to 201, plus
+every epic whose roll-up falls due on the same day as the 201st (the service
+breaks a same-day tie by key, which no collation is promised to match). The
+service turns each into BR-6's span (`rollUpSpan`: the earliest start or due
+date, to the latest due date, as days) and reads whole rows only for those
+epics. A capped count of rolled-up epics feeds BR-17's totals, and the tray
+asks which of its own epics have a dated child. Same bars, tray and totals as
+the old read, which rolled up every undated epic in JavaScript; proven against
+it in `timeline-rollup.integration.test.ts`. The children read has no
+`epicId` index to use (PERF-35).
+
 ## 4. API
 
 | Method | Path | Purpose |
