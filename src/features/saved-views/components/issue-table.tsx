@@ -13,11 +13,20 @@ import {
   formatDue,
   statusPillClass,
 } from "@/features/issues/components/issue-list-parts";
+import {
+  AssigneeCell,
+  DueCell,
+  PriorityCell,
+  StatusCell,
+  useRowEditing,
+} from "@/features/issues/components/issue-row-cells";
 import type { CrossProjectIssueDto } from "@/features/saved-views/types/saved-view.types";
 
 // Stitch 13's table (ADR-0069 §8): Type · Key · Title (+ Blocked) · Project ·
 // Status · Priority · Assignee · Due, on one grid so the header and the rows
 // line up. Below `md` it scrolls sideways rather than dropping columns.
+// Status, priority, assignee and due edit in place where the row's project
+// lets the caller edit (04_issues BR-21, FILT-15); `readOnly` rows draw values.
 
 const GRID =
   "grid grid-cols-[36px_44px_72px_minmax(0,1fr)_128px_104px_96px_56px_72px] items-center pl-1.5 pr-3.5";
@@ -193,6 +202,29 @@ function Row({
   const blockedBy = row.blockedBy ?? 0;
   const statusName = row.workflowStatus?.name ?? CATEGORY_LABEL[row.status];
   const statusColor = row.workflowStatus?.color ?? CATEGORY_COLOR[row.status];
+  const editing = useRowEditing();
+  const pill = (
+    <span
+      className={cn(
+        "inline-flex h-[22px] max-w-full items-center truncate rounded px-2 text-[11px] font-semibold",
+        statusPillClass(statusColor),
+      )}
+    >
+      {statusName}
+    </span>
+  );
+  const priority = <PriorityMark priority={row.priority} size={18} opsz={20} />;
+  const face = row.assignee ? (
+    <UserAvatar
+      name={row.assignee.name}
+      src={row.assignee.avatarUrl}
+      title={row.assignee.name}
+      alt={row.assignee.name}
+      className="text-[10px] [&>span]:tracking-normal"
+    />
+  ) : (
+    <span title="Unassigned" className="size-6 rounded-full border border-dashed border-border" />
+  );
 
   return (
     <div
@@ -256,40 +288,29 @@ function Row({
         <span className="truncate text-xs text-muted-foreground">{row.projectName}</span>
       </div>
       <div role="cell" className="min-w-0">
-        <span
-          className={cn(
-            "inline-flex h-[22px] max-w-full items-center truncate rounded px-2 text-[11px] font-semibold",
-            statusPillClass(statusColor),
-          )}
-        >
-          {statusName}
-        </span>
+        {editing ? <StatusCell item={row} editing={editing} pill={pill} className="max-w-full" /> : pill}
       </div>
       <div role="cell" className="text-xs">
-        <PriorityMark priority={row.priority} size={18} opsz={20} />
+        {editing ? <PriorityCell item={row} editing={editing} mark={priority} /> : priority}
       </div>
       <div role="cell" className="relative z-10 flex justify-center">
-        {row.assignee ? (
-          <UserAvatar
-            name={row.assignee.name}
-            src={row.assignee.avatarUrl}
-            title={row.assignee.name}
-            alt={row.assignee.name}
-            className="text-[10px] [&>span]:tracking-normal"
-          />
-        ) : (
-          <span title="Unassigned" className="size-6 rounded-full border border-dashed border-border" />
-        )}
+        {editing ? <AssigneeCell item={row} editing={editing} face={face} /> : face}
       </div>
-      <div
-        role="cell"
-        className={cn(
-          "text-right text-xs tabular-nums",
-          row.dueOverdue ? "font-semibold text-danger-ink" : "text-muted-foreground",
-        )}
-      >
-        {row.dueDate ? formatDue(row.dueDate, thisYear) : "—"}
-      </div>
+      {editing ? (
+        <div role="cell" className="flex justify-end">
+          <DueCell item={row} editing={editing} thisYear={thisYear} look="table" />
+        </div>
+      ) : (
+        <div
+          role="cell"
+          className={cn(
+            "text-right text-xs tabular-nums",
+            row.dueOverdue ? "font-semibold text-danger-ink" : "text-muted-foreground",
+          )}
+        >
+          {row.dueDate ? formatDue(row.dueDate, thisYear) : "—"}
+        </div>
+      )}
     </div>
   );
 }

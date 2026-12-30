@@ -606,8 +606,20 @@ export function IssueRow({
   );
 
   const due = item.dueDate ? formatDue(item.dueDate, thisYear) : "—";
-  // The Issues page edits in place (BR-21); elsewhere the row is read-only.
+  // The Issues page and the Backlog edit in place (BR-21, FILT-15); with no
+  // provider (the drag overlay) the row is read-only.
   const editing = useRowEditing();
+  const backlogPill = (
+    <span
+      className={cn(
+        "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 align-middle text-xs font-medium",
+        statusPillClass(item.workflowStatus?.color ?? "slate"),
+      )}
+      title={item.workflowStatus?.name}
+    >
+      {item.workflowStatus?.name ?? item.status}
+    </span>
+  );
   const statusPill = (
     <span
       className={cn(
@@ -650,30 +662,44 @@ export function IssueRow({
             {title}
             {chips}
           </div>
-          <div className={COL.status}>
-            <span
-              className={cn(
-                "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 align-middle text-xs font-medium",
-                statusPillClass(item.workflowStatus?.color ?? "slate"),
-              )}
-              title={item.workflowStatus?.name}
-            >
-              {item.workflowStatus?.name ?? item.status}
-            </span>
-          </div>
-          <div className={COL.priority}>
-            <PriorityMark priority={item.priority} look="backlog" />
-          </div>
-          <div className={COL.assignee}>{assignee}</div>
-          <span
-            className={cn(
-              COL.due,
-              item.dueOverdue ? "font-medium text-danger-text" : "text-muted-foreground",
-            )}
-            title={item.dueOverdue ? "Overdue" : undefined}
-          >
-            {due}
-          </span>
+          {editing ? (
+            // FILT-15: the Backlog edits in place too, in Stitch 08's type.
+            <>
+              <div className={COL.status}>
+                <StatusCell item={item} editing={editing} pill={backlogPill} className="max-w-full" />
+              </div>
+              <div className={COL.priority}>
+                <PriorityCell
+                  item={item}
+                  editing={editing}
+                  mark={<PriorityMark priority={item.priority} look="backlog" />}
+                />
+              </div>
+              <div className={COL.assignee}>
+                <AssigneeCell item={item} editing={editing} face={assignee} />
+              </div>
+              <div className={COL.due}>
+                <DueCell item={item} editing={editing} thisYear={thisYear} look="backlog" />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={COL.status}>{backlogPill}</div>
+              <div className={COL.priority}>
+                <PriorityMark priority={item.priority} look="backlog" />
+              </div>
+              <div className={COL.assignee}>{assignee}</div>
+              <span
+                className={cn(
+                  COL.due,
+                  item.dueOverdue ? "font-medium text-danger-text" : "text-muted-foreground",
+                )}
+                title={item.dueOverdue ? "Overdue" : undefined}
+              >
+                {due}
+              </span>
+            </>
+          )}
         </>
       ) : (
         <>

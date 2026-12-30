@@ -33,6 +33,21 @@ export function allowedStatuses(
   return statuses.filter((s) => s.id === currentId || next.has(s.id));
 }
 
+/**
+ * From each status to the statuses it may move to, as the status menu reads
+ * it; null when the project doesn't enforce transitions (30_workflow BR-10).
+ */
+export function allowedMovesOf(workflow: {
+  statuses: readonly { id: string }[];
+  transitions: readonly { fromStatusId: string; toStatusId: string }[];
+  enforceTransitions: boolean;
+}): Record<string, string[]> | null {
+  if (!workflow.enforceTransitions) return null;
+  const moves: Record<string, string[]> = Object.fromEntries(workflow.statuses.map((s) => [s.id, [] as string[]]));
+  for (const t of workflow.transitions) moves[t.fromStatusId]?.push(t.toStatusId);
+  return moves;
+}
+
 /** The row as it will look once the write lands, drawn before it does. */
 export function applyRowEdit(
   item: IssueListItemDto,
