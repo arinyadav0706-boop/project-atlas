@@ -1,7 +1,7 @@
 "use client";
 
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   DndContext,
@@ -34,6 +34,9 @@ import { IssueBulkBar } from "@/features/issues/components/issue-bulk-bar";
 import { LazyCreateIssueDialog } from "@/features/issues/components/lazy-create-issue-dialog";
 import type { GroupState } from "@/features/issues/components/issue-group";
 import { useIssueChanged } from "@/features/issues/components/drawer/issue-changed";
+import { RowEditingProvider, type RowEditing } from "@/features/issues/components/issue-row-cells";
+import { useRowEdits } from "@/features/issues/hooks/use-row-edits";
+import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import { isIssueFilterActive } from "@/features/issues/lib/issue-filter-query";
 import { reportBulk } from "@/features/bulk-edit/lib/report-bulk";
 import type {
@@ -206,6 +209,7 @@ export function SprintPlanningView({
   backlog,
   pageSize,
   options,
+  rowEdit,
   thisYear,
 }: {
   projectId: string;
@@ -215,6 +219,15 @@ export function SprintPlanningView({
   backlog: BacklogDto;
   pageSize: number;
   options: FilterOptions;
+  /**
+   * Inline edit (04_issues BR-21, FILT-15), as the project Issues page knows
+   * it: whether the viewer may edit this project's issues, and its workflow.
+   */
+  rowEdit: {
+    canEdit: boolean;
+    statuses: readonly WorkflowStatusDto[];
+    allowedMoves: Record<string, string[]> | null;
+  };
   thisYear: number;
 }) {
   const router = useRouter();
@@ -269,6 +282,38 @@ export function SprintPlanningView({
   useEffect(() => {
     generation.current += 1;
   }, [panel, backlog]);
+
+  // ---- Inline edit (FILT-15) ----------------------------------------------
+  // A row changes where it is; a status edit doesn't move it between lists or
+  // touch the sprint's numbers until the page is next read (BR-21).
+  const replaceItem = useCallback(
+    (id: string, next: (item: IssueListItemDto) => IssueListItemDto) =>
+      setSections((all) =>
+        Object.fromEntries(
+          Object.entries(all).map(([k, list]) => [
+            k,
+            list.items.some((i) => i.id === id)
+              ? { ...list, items: list.items.map((i) => (i.id === id ? next(i) : i)) }
+              : list,
+          ]),
+        ),
+      ),
+    [setSections],
+  );
+  const members = options.members;
+  const membersOf = useCallback(() => members, [members]);
+  const edits = useRowEdits({ replaceItem, membersOf, generation });
+  const rowOptions = useMemo(
+    () => ({ statuses: rowEdit.statuses, allowedMoves: rowEdit.allowedMoves, members }),
+    [rowEdit.statuses, rowEdit.allowedMoves, members],
+  );
+  const editing: RowEditing = {
+    canEdit: () => rowEdit.canEdit,
+    optionsFor: () => rowOptions,
+    pending: edits.pending,
+    onEdit: (item, edit) => void edits.onEdit(item, edit),
+    showStart: false,
+  };
 
   const isOpen = (key: string, byDefault = !unloaded.has(key)) =>
     key in openState ? openState[key]! : byDefault;
@@ -702,6 +747,7 @@ export function SprintPlanningView({
           </p>
         )}
 
+        <RowEditingProvider value={editing}>
         <DndContext
           // A fixed id: dnd-kit numbers its aria ids from a module counter, which
           // differs between the server render and the client and fails hydration.
@@ -815,6 +861,7 @@ export function SprintPlanningView({
 
           <DragOverlay>{dragged && <DragRow item={dragged} thisYear={thisYear} />}</DragOverlay>
         </DndContext>
+        </RowEditingProvider>
 
         {panel.completedSprints.length > 0 && (
           <CompletedSprints

@@ -12,7 +12,11 @@ import { AppFrame } from "@/shared/components/layout/app-frame";
 import { issueFilterToQuery } from "@/features/issues/lib/issue-filter-query";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { BulkActionBar } from "@/features/bulk-edit/components/bulk-action-bar";
-import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
+import type { WorkflowDto, WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
+import { RowEditingProvider, type RowEditing, type RowOptions } from "@/features/issues/components/issue-row-cells";
+import { useRowEdits } from "@/features/issues/hooks/use-row-edits";
+import { allowedMovesOf } from "@/features/issues/lib/row-edit";
+import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 import type { BulkEditChanges } from "@/features/bulk-edit/validation/bulk-edit.schemas";
 import type { BulkEditResultDto } from "@/features/bulk-edit/types/bulk-edit.types";
 import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
@@ -482,6 +486,69 @@ export function IssueWorkspace({
     };
   }, [selectedProjectId]);
 
+  // Inline edit (04_issues BR-21, FILT-15). Each row edits by its own project:
+  // the server marks the rows the caller may not edit `readOnly` (a VIEWER's,
+  // a non-member's), and each menu offers that project's workflow moves and
+  // people, read the first time a cell of that project is used.
+  const [rowOptions, setRowOptions] = useState<Record<string, RowOptions>>({});
+  const optionsAsked = useRef(new Set<string>());
+  const prefetchOptions = useCallback((item: IssueListItemDto) => {
+    const { projectId } = item;
+    if (optionsAsked.current.has(projectId)) return;
+    optionsAsked.current.add(projectId);
+    void (async () => {
+      try {
+        const [workflow, members] = await Promise.all([
+          apiRequest<WorkflowDto>(`/api/projects/${projectId}/statuses`),
+          apiRequest<ProjectMemberDto[]>(`/api/projects/${projectId}/members`),
+        ]);
+        setRowOptions((all) => ({
+          ...all,
+          [projectId]: {
+            statuses: workflow.statuses,
+            allowedMoves: allowedMovesOf(workflow),
+            members: members.map((m) => ({ userId: m.userId, name: m.name, avatarUrl: m.avatarUrl })),
+          },
+        }));
+      } catch (error) {
+        // Asked again the next time a cell is used.
+        optionsAsked.current.delete(projectId);
+        toast.error(error instanceof Error ? error.message : "Couldn't load that project's choices.");
+      }
+    })();
+  }, []);
+  const replaceRow = useCallback((id: string, next: (item: IssueListItemDto) => IssueListItemDto) => {
+    const swap = (rows: CrossProjectIssueDto[]) =>
+      rows.some((r) => r.id === id) ? rows.map((r) => (r.id === id ? { ...r, ...next(r) } : r)) : rows;
+    setItems(swap);
+    setGrouped((g) =>
+      g
+        ? {
+            ...g,
+            groups: g.groups.map((group) => {
+              const rows = swap(group.items);
+              return rows === group.items ? group : { ...group, items: rows };
+            }),
+          }
+        : g,
+    );
+  }, []);
+  const membersOf = useCallback(
+    (item: IssueListItemDto) => rowOptions[item.projectId]?.members ?? [],
+    [rowOptions],
+  );
+  // A new question reads a new list: a write landing after it leaves those rows alone.
+  const edits = useRowEdits({ replaceItem: replaceRow, membersOf, generation: requestId });
+  const editing: RowEditing = {
+    // The cells hand back this table's own rows, so the server's mark is there.
+    canEdit: (item) => !("readOnly" in item && item.readOnly === true),
+    optionsFor: (item) => rowOptions[item.projectId] ?? null,
+    prefetch: prefetchOptions,
+    pending: edits.pending,
+    onEdit: (item, edit) => void edits.onEdit(item, edit),
+    showStart: false,
+  };
+
   async function applyBulk(changes: BulkEditChanges) {
     setApplying(true);
     try {
@@ -715,6 +782,7 @@ export function IssueWorkspace({
         />
 
         <div className="shrink-0 overflow-hidden rounded-[14px] border border-border bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.02)]">
+          <RowEditingProvider value={editing}>
           <IssueTable
             rows={items}
             groups={tableGroups}
@@ -738,6 +806,7 @@ export function IssueWorkspace({
               />
             }
           />
+          </RowEditingProvider>
           {grouped && grouped.more > 0 && (
             <div className="flex items-center gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
               <span>

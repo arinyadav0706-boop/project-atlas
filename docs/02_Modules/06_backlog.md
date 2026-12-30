@@ -120,6 +120,22 @@ New scopes (e.g. `sprint`) are added without touching existing callers.
   Issues page bulk bar with **Move to sprint** (any open sprint, or Backlog),
   Assignee, Priority and Delete, all through the bulk-edit endpoint
   (23_bulk_edit). Selection clears when the filter or group changes.
+- BR-14 (**Inline edit, FILT-15**, 2026-12-30): a row's status, priority,
+  assignee and due date edit in place — the backlog's rows, its epic groups'
+  and the open sprint cards' alike — exactly as on the project Issues page
+  (04_issues BR-21): the same cells and menus, the same writes
+  (`POST /issues/{id}/transition`, `PATCH /issues/{id}`,
+  `PATCH /issues/{id}/schedule`), optimistic with a rollback and a toast. Who
+  may edit is the page's answer for the project, the Issues page's own rule:
+  ACTIVE, and a LEAD or MEMBER (an org admin counts as a lead); a VIEWER sees
+  values. The status menu offers the workflow's moves from the row's status;
+  the assignee menu the project's members. An edited row stays in its list
+  and place until the page is next read, and a sprint card's numbers wait
+  too. Editing works while a filter is on (dragging doesn't, BR-8).
+  - **Drag and edit don't mix.** A press on a cell, or anywhere in its open
+    menu, never starts a drag (pointer or keyboard); a drag that ends over a
+    cell doesn't open it (the drop's click is swallowed); the card the
+    pointer carries is a picture with no controls.
 
 ## Database
 
@@ -166,6 +182,9 @@ splits the Backlog card into epic groups, each with its own count and footer.
 The Backlog card's ⋯ (Stitch 08, right of the count chip) holds **Create
 issue** into the backlog, for people who can write; a viewer gets no ⋯
 rather than an empty one (2026-12-16, Arin: every ⋯ gets one real action).
+Rows edit in place (BR-14, FILT-15): Status, Priority, Assignee and Due are
+buttons in Stitch 08's own type (the 12px pill, the backlog priority mark,
+the solid avatar, the muted date), each with a hover ground and a focus ring.
 
 ## Acceptance Criteria
 
@@ -179,6 +198,13 @@ rather than an empty one (2026-12-16, Arin: every ⋯ gets one real action).
   API call returns `403`.
 - Given a reorder with `scope=backlog`, when a neighbour is not unscheduled
   (`sprintId != null`), then it is rejected server-side.
+- Given a MEMBER, when they change a backlog row's priority, status or due
+  date in place, then the row shows it at once, stays where it is, and a
+  reload shows it saved; given the write is refused, then the row goes back
+  and a toast says why. Given a VIEWER, then the cells are values (BR-14).
+- Given a MEMBER presses a row's status cell and moves the pointer, then no
+  drag starts and the menu opens; a press-and-drag on the row's key still
+  reorders (BR-14).
 
 ## Validation
 

@@ -13,6 +13,8 @@ vi.mock("@/features/dependencies/repositories/dependency.repository", () => ({
     findBlockingPath: vi.fn(),
     findByKey: vi.fn(),
     keysByIds: vi.fn(),
+    searchCandidates: vi.fn(),
+    findCandidateByKey: vi.fn(),
   },
 }));
 vi.mock("@/features/issues/repositories/issue.repository", () => ({
@@ -34,7 +36,7 @@ import { ProjectService } from "@/features/projects/services/project.service";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { DependencyService } from "./dependency.service";
-import { ConflictError, ForbiddenError, ValidationError } from "@/shared/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { MAX_LINKS_PER_ISSUE } from "@/features/dependencies/validation/dependency.schemas";
 
 // Issue dependencies (docs/02_Modules/27_dependencies.md, ADR-0046).
@@ -310,5 +312,89 @@ describe("closing a blocker", () => {
     await expect(
       DependencyService.notifyUnblocked(actor, { id: "b", key: "ENG-2" }),
     ).resolves.toBeUndefined();
+  });
+});
+
+// BR-14 (DEP-3) — the link row's search.
+describe("candidates", () => {
+  function candidate(id: string, key: string, over: Record<string, unknown> = {}) {
+    return {
+      id,
+      key,
+      title: `Title of ${key}`,
+      type: "TASK",
+      projectId: "proj-1",
+      project: { key: "ENG", name: "Engineering" },
+      workflowStatus: { name: "To do", color: "slate" },
+      ...over,
+    };
+  }
+
+  beforeEach(() => {
+    repo.searchCandidates.mockResolvedValue([] as never);
+    repo.findCandidateByKey.mockResolvedValue(null as never);
+  });
+
+  it("searches only the viewer's projects, never the issue itself, one past the page", async () => {
+    views.memberProjectIds.mockResolvedValue([{ projectId: "proj-1" }, { projectId: "proj-2" }] as never);
+    await DependencyService.candidates(actor, "a", { q: "auth", take: 20 });
+    expect(repo.searchCandidates).toHaveBeenCalledWith({
+      organizationId: "org-1",
+      projectIds: ["proj-1", "proj-2"],
+      excludeId: "a",
+      search: "auth",
+      take: 21,
+    });
+    // Words are not a key: no exact-key lookup.
+    expect(repo.findCandidateByKey).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing for under two characters, or a viewer with no projects", async () => {
+    expect(await DependencyService.candidates(actor, "a", { q: " a ", take: 20 })).toEqual({ items: [], hasMore: false });
+    views.memberProjectIds.mockResolvedValue([] as never);
+    expect(await DependencyService.candidates(actor, "a", { q: "auth", take: 20 })).toEqual({ items: [], hasMore: false });
+    expect(repo.searchCandidates).not.toHaveBeenCalled();
+  });
+
+  it("refuses an issue that doesn't exist, or is another organisation's", async () => {
+    issues.findProjectId.mockResolvedValue(null as never);
+    await expect(DependencyService.candidates(actor, "zz", { q: "auth", take: 20 })).rejects.toBeInstanceOf(NotFoundError);
+    issues.findProjectId.mockResolvedValue({ id: "a", projectId: "proj-x" } as never);
+    projects.getContext.mockResolvedValue({ ...ctx("proj-x"), organizationId: "org-2" } as never);
+    await expect(DependencyService.candidates(actor, "a", { q: "auth", take: 20 })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("lists the exact key first, once, and says the page was cut", async () => {
+    repo.searchCandidates.mockResolvedValue([candidate("x", "ENG-420"), candidate("y", "ENG-42")] as never);
+    repo.findCandidateByKey.mockResolvedValue(candidate("y", "ENG-42") as never);
+    const page = await DependencyService.candidates(actor, "a", { q: "eng-42", take: 1 });
+    expect(repo.findCandidateByKey).toHaveBeenCalledWith(expect.objectContaining({ key: "eng-42", excludeId: "a" }));
+    expect(page.items.map((i) => i.key)).toEqual(["ENG-42"]);
+    expect(page.hasMore).toBe(true);
+    expect(page.items[0]).toEqual({
+      id: "y",
+      key: "ENG-42",
+      title: "Title of ENG-42",
+      type: "TASK",
+      projectId: "proj-1",
+      projectKey: "ENG",
+      projectName: "Engineering",
+      workflowStatus: { name: "To do", color: "slate" },
+      linked: [],
+    });
+  });
+
+  it("marks how each row is already linked, read from this issue", async () => {
+    repo.searchCandidates.mockResolvedValue([candidate("b", "ENG-2"), candidate("c", "ENG-3")] as never);
+    repo.listForIssue.mockResolvedValue([
+      linkRow(), // b BLOCKS a
+      linkRow({ id: "link-2", type: "RELATES_TO", sourceId: "a", targetId: "b" }),
+    ] as never);
+    const page = await DependencyService.candidates(actor, "a", { q: "title", take: 20 });
+    expect(page.items.map((i) => [i.key, i.linked])).toEqual([
+      ["ENG-2", ["IS_BLOCKED_BY", "RELATES_TO"]],
+      ["ENG-3", []],
+    ]);
+    expect(page.hasMore).toBe(false);
   });
 });
