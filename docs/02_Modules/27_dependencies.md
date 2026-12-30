@@ -35,6 +35,7 @@ configurable link-type catalogue.
 | BR-11 | Creating or removing a link needs write access to **at least one** of the two issues' projects — the same bar as editing an issue. Reading follows normal issue visibility. |
 | BR-12 | Deleting an issue (soft) hides its links from both ends. Links are not separately soft-deleted when their issue goes; the query filters on the issues' own `deletedAt`. |
 | BR-13 | `GET /api/issues?blocked=true` returns issues with at least one **open** blocker. Not "has any blocker" — an issue blocked by finished work is not blocked. |
+| BR-14 | **Finding the other issue** (DEP-3, 2026-12-30). The link row's field takes a key or words. `GET /api/issues/{id}/links/candidates?q=` answers it: the same match as the Issues list's search (22_saved_views BR-15 — `VWP-42` finds keys starting with it, `42` finds issue 42 in every project, anything else is a title substring, `%` `_` `\` literal per SEC-7), across **every project the viewer can see** — `SavedViewService.projectScope`, the BR-6 scope, decided in the service, so a picker never names an issue the panel would then mask. Never the issue itself, nor deleted issues or projects. A typed key that names an issue exactly is listed first. At most `take` rows (default 20, at most 50) with `hasMore`, newest-updated first; under 2 characters returns nothing. Each row says how it is **already linked** to this issue (`linked`, the relations from this end): the row is marked, and picking the relation it already has is refused by the server with the existing 409 — the picker shows that row disabled rather than letting the request fail. Reading candidates needs only BR-11's read access; creating still goes through BR-4..BR-11, so the cycle refusal (BR-7) and the 50-link cap (BR-10) are unchanged. |
 
 ## 3. Database
 
@@ -68,6 +69,7 @@ that could fall out of step with it.
 |---|---|---|
 | `GET` | `/api/issues/{id}/links` | Every link on this issue, both directions, grouped. |
 | `POST` | `/api/issues/{id}/links` | Link this issue to another (`type`, `targetKey` or `targetId`, `direction`). |
+| `GET` | `/api/issues/{id}/links/candidates` | Issues this one could link to, for the link row's search (BR-14; `q`, `take`). |
 | `DELETE` | `/api/issue-links/{linkId}` | Remove a link. |
 | `GET` | `/api/issues?blocked=true` | Everything with an open blocker (BR-13). |
 
@@ -80,7 +82,30 @@ The issue detail response gains `links` and `openBlockers`.
   "Relates to", "Duplicates", "Duplicated by" — because a reader should not have
   to work out the direction from an arrow glyph.
 - **Add link** — one row: relationship picker, then an issue search by key or
-  title (cross-project, scoped to what the viewer can see).
+  title (cross-project, scoped to what the viewer can see; BR-14). The field is
+  a WAI-ARIA combobox (the person picker's pattern, ADR-0101 §2): typing asks
+  the server after a 200 ms pause, newest answer only, and a listbox under the
+  field shows each match as **key · title · project · status pill**, in the
+  issue page's Stitch row style. ↑/↓ move the highlight (disabled rows are
+  skipped; the first arrow on a closed list only reopens it), Enter links the
+  highlighted issue by id, Escape closes the list and a second Escape closes
+  the row. A closed list highlights nothing. A new answer highlights the exact-key match,
+  else the first match for words; for a key with no exact match nothing is
+  highlighted.
+  - **A key still works exactly as before.** Enter (or Link) with nothing
+    highlighted, or before the answer for what is typed has arrived, sends the
+    typed text as `targetKey` when it reads as a key — so `VWP-42` + Enter
+    links VWP-42 however fast it is typed, and a key in a project the viewer
+    is not a member of is still refused or accepted by the server as it always
+    was. Words with no settled answer do nothing on Enter (the person picker's
+    stale-list guard, `enterAction`/`listIsCurrent`): Enter must never link
+    whatever an older search happened to show.
+  - Rows already linked to this issue carry "Linked · Blocks" (the sentences
+    they already make). A row whose link is the relation being chosen is
+    disabled with "Already linked this way"; another relation to the same
+    issue is still allowed, as the table allows it.
+  - A cut list ends with "Type to find more"; no match says "No issues match
+    “…”", with "Press Enter to link by key" when the text reads as a key.
 - **Blocked badge** on board cards and list rows when an issue has an open
   blocker. Red-tinted, with the blocker count.
 - **Completing a blocked issue** — a confirm dialog naming the open blockers,
@@ -102,12 +127,20 @@ The issue detail response gains `links` and `openBlockers`.
    returning it once the blocker is Done.
 8. The 51st link on one issue is a 409.
 9. Self-linking is a 422.
+10. Typing `VWP-42` and Enter links VWP-42, as it did before the search (BR-14).
+11. Typing words lists matching issues from every project the viewer can see,
+    and none from a project they can't; the issue itself is never listed.
+12. ↓ then Enter links the highlighted issue; a row already linked the chosen
+    way is disabled; `%` and `_` match only themselves.
 
 ## 7. Validation
 
 `createLinkSchema` — `type` enum; exactly one of `targetId` / `targetKey`;
 `direction` (`outward` | `inward`, default `outward`) so "blocks" and "is
 blocked by" are both expressible from one form without a second endpoint.
+
+`linkCandidatesQuerySchema` — `q` trimmed, at most 100 characters, no NUL
+(Postgres refuses one in text); `take` 1–50, default 20.
 
 ## 8. Future Scope
 

@@ -243,7 +243,7 @@ export function completedWhere(
  * looking at. Global discovery is the ⌘K palette's job (ADR-0021), which uses
  * the FTS indexes.
  */
-function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
+export function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
   if (!search) return [];
   const inTitle: Prisma.IssueWhereInput = { title: insensitiveContains(search) };
   const text = search.trim().toUpperCase();
