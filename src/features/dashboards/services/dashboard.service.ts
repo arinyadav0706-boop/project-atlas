@@ -285,9 +285,11 @@ export const DashboardService = {
     // The Issues list's own scope (22_saved_views BR-2, BR-2a, BR-2b). A
     // card's projectIds only narrow it; only the list's manager reach widens it.
     const scopeOf = SavedViewService.listScopes(actor);
-    // Saved views the viewer may actually see — a widget pointing at someone
-    // else's private view must not silently fall back to unfiltered (BR-5).
-    const views = issueCards ? await SavedViewService.list(actor) : [];
+    // The cards' saved views, by id, as far as the viewer may see them — a
+    // widget pointing at someone else's private view must not silently fall
+    // back to unfiltered (BR-5). Only these, not every view (FILT-32).
+    const viewIds = dashboard.widgets.flatMap((w) => (w.savedViewId ? [w.savedViewId] : []));
+    const views = issueCards ? await SavedViewService.visibleByIds(actor, viewIds) : [];
     const viewById = new Map(views.map((v) => [v.id, v]));
     // People whose work a card opened as their manager (ADR-0096 §4).
     const subjects = new Set<string>();

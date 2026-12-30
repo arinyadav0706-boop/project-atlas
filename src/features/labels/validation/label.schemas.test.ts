@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelListQuerySchema } from "./label.schemas";
+import { labelListQuerySchema, labelTableQuerySchema } from "./label.schemas";
 import { labelsUrl } from "@/features/labels/lib/label-search";
 
 // GET /labels's query (17_labels BR-9, Validation; FILT-29).
@@ -30,5 +30,28 @@ describe("labelsUrl", () => {
   it("leaves the defaults out", () => {
     expect(labelsUrl()).toBe("/api/labels");
     expect(labelsUrl({ q: "ops", ids: ["x", null] })).toBe("/api/labels?q=ops&ids=x");
+  });
+});
+
+describe("labelTableQuerySchema (BR-10, FILT-32)", () => {
+  it("defaults to the first page of ten", () => {
+    expect(labelTableQuerySchema.parse({})).toEqual({ page: 1, pageSize: 10 });
+  });
+
+  it("reads the URL's words, page and size", () => {
+    expect(labelTableQuerySchema.parse({ q: " api ", page: "3", pageSize: "25" })).toEqual({
+      q: "api",
+      page: 3,
+      pageSize: 25,
+    });
+  });
+
+  it("reads the default for a hand-edited value instead of failing the page", () => {
+    expect(labelTableQuerySchema.parse({ q: "a\u0000b", page: "-2", pageSize: "13" })).toEqual({
+      q: undefined,
+      page: 1,
+      pageSize: 10,
+    });
+    expect(labelTableQuerySchema.parse({ page: "x", pageSize: "1000" })).toEqual({ page: 1, pageSize: 10 });
   });
 });

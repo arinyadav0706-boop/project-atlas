@@ -135,6 +135,7 @@ Project settings → **Automations** (`/projects/{id}/settings/automations`), dr
   - When, If and Then are stacked cards joined by a connector, in that order, matching the shape the other tools use.
   - Counters show "N of 10 conditions" and "N of 5 actions".
   - Condition values are removable chips with an add picker.
+  - "Has label" adds from a menu of the organization's labels: a first page of 50 by name, and a "Find a label" field that searches the server once the page was cut (17_labels BR-9, FILT-32). It starts with no label chosen. The page reads, by id, only the labels its rules use, to name them in the rule list and the builder; a label picked in the builder is named from the pick.
   - An "In plain words" card shows the sentence live.
   - The footer names what's missing ("Choose who to notify.") and keeps Save disabled until the rule is complete.
 - **Run log (23c):**

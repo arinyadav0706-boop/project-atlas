@@ -120,12 +120,50 @@ describe("GET /labels (17_labels BR-9, FILT-29)", () => {
     expect((await read(actor, `?ids=${tooMany}`)).status).toBe(422);
   });
 
-  it("leaves the full list to the screens that show every label (FILT-32)", async () => {
+  it("leaves the full list to the Settings table, a page at a time with a count (BR-10, FILT-32)", async () => {
     const { org, actor } = await seedOrg("ll7");
     await labels(org.id, Array.from({ length: 55 }, (_, i) => `label ${String(i).padStart(2, "0")}`));
     expect((await read(actor)).body.items).toHaveLength(50);
-    const all = await LabelService.list(actor);
-    expect(all.items).toHaveLength(55);
-    expect(all.hasMore).toBe(false);
+
+    const first = await LabelService.table(actor);
+    expect(first.items.map((l) => l.name)).toEqual(Array.from({ length: 10 }, (_, i) => `label 0${i}`));
+    expect(first).toMatchObject({ total: 55, page: 1, pageSize: 10, q: "" });
+
+    const last = await LabelService.table(actor, { page: 3, pageSize: 25 });
+    expect(last.items.map((l) => l.name)).toEqual(["label 50", "label 51", "label 52", "label 53", "label 54"]);
+    // Past the last page reads the last.
+    const past = await LabelService.table(actor, { page: 99, pageSize: 50 });
+    expect(past.page).toBe(2);
+    expect(past.items).toHaveLength(5);
+
+    expect(await LabelService.count(actor)).toBe(55);
+  });
+
+  it("searches the Settings table by name with % and _ literal, in the caller's organization (SEC-7)", async () => {
+    const { org, actor } = await seedOrg("ll8");
+    await labels(org.id, ["50% done", "500 done", "a_b", "axb", "Alpha"]);
+    const stranger = await seedOrg("ll8x");
+    await labels(stranger.org.id, ["alpha theirs"]);
+
+    const pct = await LabelService.table(actor, { q: "%" });
+    expect(pct.items.map((l) => l.name)).toEqual(["50% done"]);
+    expect(pct.total).toBe(1);
+    expect((await LabelService.table(actor, { q: "_" })).items.map((l) => l.name)).toEqual(["a_b"]);
+    const alpha = await LabelService.table(actor, { q: "ALPHA" });
+    expect(alpha.items.map((l) => l.name)).toEqual(["Alpha"]);
+    expect(alpha.q).toBe("ALPHA");
+    expect(await LabelService.count(actor)).toBe(5);
+  });
+
+  it("names labels by id for the automation rules, only live ones of the organization (BR-9)", async () => {
+    const { org, actor } = await seedOrg("ll9");
+    const [a, gone] = await labels(org.id, ["kept", "gone"]);
+    await prisma.label.update({ where: { id: gone!.id }, data: { deletedAt: new Date() } });
+    const stranger = await seedOrg("ll9x");
+    const [theirs] = await labels(stranger.org.id, ["theirs"]);
+
+    const named = await LabelService.named(actor, [a!.id, gone!.id, theirs!.id, a!.id]);
+    expect(named.map((l) => l.name)).toEqual(["kept"]);
+    expect(await LabelService.named(actor, [])).toEqual([]);
   });
 });

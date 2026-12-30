@@ -10,24 +10,27 @@ const labelSelect = {
   color: true,
 } as const;
 
+function labelsWhere(organizationId: string, q?: string) {
+  return { organizationId, deletedAt: null, ...(q ? { name: insensitiveContains(q) } : {}) };
+}
+
 export const LabelRepository = {
-  listByOrg(organizationId: string) {
+  // A page by name, searched on any part of it (BR-9, BR-10); a picker asks
+  // for one more than it shows to learn whether there are more.
+  listPage(organizationId: string, page: { q?: string; skip?: number; take: number }) {
     return prisma.label.findMany({
-      where: { organizationId, deletedAt: null },
+      where: labelsWhere(organizationId, page.q),
       select: labelSelect,
-      orderBy: [{ name: "asc" }],
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: page.skip,
+      take: page.take,
     });
   },
 
-  // A page by name, searched on any part of it (17_labels BR-9); the caller
-  // asks for one more than it shows to learn whether there are more.
-  listPage(organizationId: string, page: { q?: string; take: number }) {
-    return prisma.label.findMany({
-      where: { organizationId, deletedAt: null, ...(page.q ? { name: insensitiveContains(page.q) } : {}) },
-      select: labelSelect,
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-      take: page.take,
-    });
+  // How many live labels match: the Settings table's total and the nav's
+  // count (BR-10).
+  count(organizationId: string, q?: string) {
+    return prisma.label.count({ where: labelsWhere(organizationId, q) });
   },
 
   // These ids, as far as they are live labels of the organization: a chosen

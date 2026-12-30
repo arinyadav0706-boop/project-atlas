@@ -28,7 +28,6 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Switch } from "@/shared/components/ui/switch";
 import type { CustomFieldDefinitionDto } from "@/features/custom-fields/types/custom-field.types";
 import type { ProjectOption } from "@/features/saved-views/components/issue-filter-bar";
-import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
 import { useOpenedOnce } from "@/shared/hooks/use-opened-once";
 import { preloadWhenIdle } from "@/shared/lib/preload";
 import { DashboardRail } from "@/features/dashboards/components/dashboard-rail";
@@ -89,7 +88,6 @@ export function DashboardsWorkspace({
   initialDashboard,
   projects,
   currentUserId,
-  savedViews,
   filterableFields,
   deliveryChoices,
 }: {
@@ -98,7 +96,6 @@ export function DashboardsWorkspace({
   initialDashboard: DashboardDto | null;
   projects: ProjectOption[];
   currentUserId: string;
-  savedViews: SavedViewDto[];
   filterableFields: CustomFieldDefinitionDto[];
   /** A delivery card's project and team choices: the Delivery page's (BR-15). */
   deliveryChoices: DeliveryChoices;
@@ -423,7 +420,6 @@ export function DashboardsWorkspace({
             cardCount={widgetCount}
             projects={projects}
             currentUserId={currentUserId}
-            savedViews={savedViews}
             filterableFields={filterableFields}
             deliveryChoices={deliveryChoices}
             onSave={saveWidget}

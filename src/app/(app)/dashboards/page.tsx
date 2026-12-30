@@ -4,7 +4,6 @@ export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import { getActor } from "@/features/authentication/services/actor.service";
 import { ProjectService } from "@/features/projects/services/project.service";
-import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { CustomFieldService } from "@/features/custom-fields/services/custom-field.service";
 import { DeliveryService } from "@/features/reports/services/delivery.service";
 import { DashboardService } from "@/features/dashboards/services/dashboard.service";
@@ -25,10 +24,10 @@ export default async function DashboardsPage({
   const params = await searchParams;
   const requested = typeof params.d === "string" ? params.d : undefined;
 
-  const [dashboards, projects, savedViews, filterableFields, deliveryChoices] = await Promise.all([
+  // The card dialog's saved views are searched as it opens (FILT-32).
+  const [dashboards, projects, filterableFields, deliveryChoices] = await Promise.all([
     DashboardService.list(actor),
     ProjectService.list(actor),
-    SavedViewService.list(actor),
     CustomFieldService.filterable(actor),
     // A delivery card picks from every active project, as the Delivery page
     // does (BR-15) — not only the viewer's, which `projects` is.
@@ -55,7 +54,6 @@ export default async function DashboardsPage({
       initialDashboard={initialDashboard}
       projects={projects.map((p) => ({ id: p.id, key: p.key, name: p.name }))}
       currentUserId={actor.userId}
-      savedViews={savedViews}
       filterableFields={filterableFields}
       deliveryChoices={deliveryChoices}
     />

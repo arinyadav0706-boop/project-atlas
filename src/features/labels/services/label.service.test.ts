@@ -3,7 +3,7 @@ import type { Actor } from "@/shared/types/actor";
 
 vi.mock("@/features/labels/repositories/label.repository", () => ({
   LabelRepository: {
-    listByOrg: vi.fn(),
+    count: vi.fn(),
     listPage: vi.fn(),
     findManyByIds: vi.fn(),
     findById: vi.fn(),
@@ -161,5 +161,43 @@ describe("LabelService.page (17_labels BR-9, FILT-29)", () => {
     repo.listPage.mockResolvedValue([] as never);
     projects.isLeadAnywhere.mockResolvedValue(true);
     expect(await LabelService.page(actor)).toEqual({ items: [], hasMore: false, canCreate: true, canManage: true });
+  });
+});
+
+describe("LabelService.table and named (17_labels BR-9, BR-10, FILT-32)", () => {
+  const label = (id: string, name: string) => ({ id, name, color: "#2563EB" });
+
+  it("reads the page the count allows, the last when asked past it", async () => {
+    repo.count.mockResolvedValue(23);
+    repo.listPage.mockResolvedValue([label("w", "w")] as never);
+    const table = await LabelService.table(actor, { q: "w", page: 7, pageSize: 10 });
+    expect(repo.count).toHaveBeenCalledWith("org-1", "w");
+    expect(repo.listPage).toHaveBeenCalledWith("org-1", { q: "w", skip: 20, take: 10 });
+    expect(table).toEqual({
+      items: [label("w", "w")],
+      total: 23,
+      page: 3,
+      pageSize: 10,
+      q: "w",
+      canCreate: true,
+      canManage: false,
+    });
+  });
+
+  it("reads the first page of ten with no words, even with no labels at all", async () => {
+    repo.count.mockResolvedValue(0);
+    repo.listPage.mockResolvedValue([] as never);
+    const table = await LabelService.table(actor);
+    expect(repo.listPage).toHaveBeenCalledWith("org-1", { q: undefined, skip: 0, take: 10 });
+    expect(table).toMatchObject({ page: 1, total: 0, q: "" });
+  });
+
+  it("names labels by id once each, and reads nothing for none", async () => {
+    repo.findManyByIds.mockResolvedValue([label("a", "a")] as never);
+    expect(await LabelService.named(actor, ["a", "a", "b"])).toEqual([label("a", "a")]);
+    expect(repo.findManyByIds).toHaveBeenCalledWith("org-1", ["a", "b"]);
+    repo.findManyByIds.mockClear();
+    expect(await LabelService.named(actor, [])).toEqual([]);
+    expect(repo.findManyByIds).not.toHaveBeenCalled();
   });
 });

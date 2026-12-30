@@ -599,8 +599,12 @@ export const SavedViewService = {
 
   // Every view the caller may open: for dashboards' view picker and card data
   // (FILT-32). The workspace reads `page`.
-  async list(actor: Actor): Promise<SavedViewDto[]> {
-    const rows = await SavedViewRepository.listViews(actor.organizationId, actor.userId);
+  // These views, as far as the caller may open them (BR-4, FILT-32): an id
+  // that is gone or someone else's private view is simply not returned.
+  async visibleByIds(actor: Actor, ids: string[]): Promise<SavedViewDto[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const rows = await SavedViewRepository.findVisibleByIds(actor.organizationId, actor.userId, unique);
     return rows.map((row) => toViewDto(row, actor));
   },
 
@@ -619,10 +623,20 @@ export const SavedViewService = {
   },
 
   // GET /saved-views: a page and the names its filters need, so a view
-  // opened from the View all dialog names its chips (BR-14c, BR-16a).
-  async listPage(actor: Actor, query: { q?: string; take?: number } = {}): Promise<SavedViewListDto> {
-    const page = await this.page(actor, query);
-    return { ...page, names: await this.filterNames(actor, page.views.map((v) => v.filter)) };
+  // opened from the View all dialog names its chips (BR-14c, BR-16a). The
+  // asked-for `ids` follow the page, so a picker names its chosen view
+  // (FILT-32); `hasMore` and `total` don't count them.
+  async listPage(
+    actor: Actor,
+    query: { q?: string; take?: number; ids?: string[] } = {},
+  ): Promise<SavedViewListDto> {
+    const [page, chosen] = await Promise.all([
+      this.page(actor, { q: query.q, take: query.take }),
+      this.visibleByIds(actor, query.ids ?? []),
+    ]);
+    const shown = new Set(page.views.map((v) => v.id));
+    const views = [...page.views, ...chosen.filter((v) => !shown.has(v.id))];
+    return { ...page, views, names: await this.filterNames(actor, views.map((v) => v.filter)) };
   },
 
   async get(actor: Actor, id: string): Promise<SavedViewDto> {

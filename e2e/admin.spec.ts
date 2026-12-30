@@ -140,8 +140,13 @@ test("Teams: the edit panel opens with the team, and delete says what happens", 
     const panel = page.getByRole("dialog", { name: "Edit team" });
     await expect(panel.getByLabel("Name")).toHaveValue(name);
     await expect(panel.getByText(`${name} and the teams under it can't be picked.`)).toBeVisible();
-    await expect(panel.getByRole("option", { name })).toHaveCount(0);
     await expect(panel.getByText("No members yet. Use Add member to add someone.")).toBeVisible();
+    // The Parent team picker never offers the team itself (BR-4, BR-12).
+    await panel.getByRole("button", { name: "Parent team No parent team", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search parent teams" }).fill(name);
+    await expect(page.getByText(`No teams match “${name}”.`)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("listbox", { name: "Parent teams" }).getByRole("option", { name, exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     await panel.getByRole("button", { name: "Delete team" }).click();
     const confirm = page.getByRole("dialog", { name: `Delete ${name}?` });
@@ -182,6 +187,43 @@ test("Teams: ?team= opens that team, and a parent's name opens the parent (S-16)
   } finally {
     await page.request.delete(`/api/admin/teams/${child.id}`);
     await page.request.delete(`/api/admin/teams/${parent.id}`);
+  }
+});
+
+test("Teams: the Parent team picker searches the server and never offers the team's own sub-teams (FILT-31)", async ({ page }) => {
+  await signIn(page, DEMO_USERS.admin);
+  const tag = Date.now().toString(36);
+  const root = (await (await page.request.post("/api/admin/teams", { data: { name: `E2E Root ${tag}` } })).json()) as { id: string };
+  const leaf = (await (
+    await page.request.post("/api/admin/teams", { data: { name: `E2E Leaf ${tag}`, parentTeamId: root.id } })
+  ).json()) as { id: string };
+  const other = (await (await page.request.post("/api/admin/teams", { data: { name: `E2E Other ${tag}` } })).json()) as { id: string };
+  try {
+    await page.goto(`/admin/teams?team=${root.id}`);
+    const panel = page.getByRole("dialog", { name: "Edit team" });
+    await expect(panel.getByLabel("Name")).toHaveValue(`E2E Root ${tag}`);
+
+    await panel.getByRole("button", { name: "Parent team No parent team", exact: true }).click();
+    const search = page.getByRole("searchbox", { name: "Search parent teams" });
+    const options = page.getByRole("listbox", { name: "Parent teams" });
+    // Its sub-team is left out on the server, however long the list is.
+    await search.fill(`E2E Leaf ${tag}`);
+    await expect(page.getByText(`No teams match “E2E Leaf ${tag}”.`)).toBeVisible({ timeout: 15000 });
+    await search.fill(`E2E Other ${tag}`);
+    await options.getByRole("option", { name: `E2E Other ${tag}`, exact: true }).click();
+    await expect(panel.getByRole("button", { name: `Parent team E2E Other ${tag}`, exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Save changes" }).click();
+    await expect(panel).toBeHidden();
+
+    // The list, read from the server, shows the new parent on the row.
+    const main = page.locator("#main");
+    await main.getByRole("textbox", { name: "Search teams" }).fill(`E2E Root ${tag}`);
+    const row = main.getByRole("row", { name: new RegExp(`E2E Root ${tag}`) });
+    await expect(row.getByRole("button", { name: `E2E Other ${tag}`, exact: true })).toBeVisible({ timeout: 15000 });
+  } finally {
+    await page.request.delete(`/api/admin/teams/${leaf.id}`);
+    await page.request.delete(`/api/admin/teams/${root.id}`);
+    await page.request.delete(`/api/admin/teams/${other.id}`);
   }
 });
 

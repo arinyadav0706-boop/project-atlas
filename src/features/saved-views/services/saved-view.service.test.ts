@@ -26,7 +26,7 @@ vi.mock("@/features/saved-views/repositories/saved-view.repository", async (orig
       matchedProjectCount: vi.fn(),
       assigneeOptions: vi.fn(),
       projectIdsWorkedIn: vi.fn(),
-      listViews: vi.fn(),
+      findVisibleByIds: vi.fn(),
       findById: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),

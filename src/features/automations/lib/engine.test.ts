@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  labelIdsOf,
   conditionHolds,
   describeCondition,
   describeRule,
@@ -366,5 +367,17 @@ describe("ruleSentence (Stitch 23)", () => {
   it("says when there are no actions yet", () => {
     const parts = ruleSentence({ trigger: "STATUS_CHANGED", conditions: [], actions: [] });
     expect(ruleSentenceText(parts)).toBe("When status changes, then (no actions yet).");
+  });
+});
+
+describe("labelIdsOf (FILT-32)", () => {
+  it("collects every Has label id once, across rules, and nothing else", () => {
+    const rules = [
+      { conditions: [{ kind: "HAS_LABEL" as const, labelIds: ["a", "b"] }, { kind: "TYPE_IS" as const, types: ["BUG" as const] }] },
+      { conditions: [{ kind: "HAS_LABEL" as const, labelIds: ["b", "c"] }] },
+      { conditions: [] },
+    ];
+    expect(labelIdsOf(rules)).toEqual(["a", "b", "c"]);
+    expect(labelIdsOf([])).toEqual([]);
   });
 });

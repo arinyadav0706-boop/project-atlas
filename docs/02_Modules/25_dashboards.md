@@ -26,7 +26,7 @@ not scheduled digests, not free pixel layout.
 | BR-2 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). Only the owner — or an org admin — may edit or delete. |
 | BR-3 | Every **issue** widget's results (`STAT`, `BREAKDOWN`, `LIST`) are scoped to the **viewer's** projects. A widget's `projectIds` narrows that set; it can never widen it (ADR-0040 §1). Two exceptions: the delivery widgets (BR-15), and an issue widget whose filter — its own, or its saved view's — carries `scope=all` (22_saved_views BR-2b, ADR-0098), which counts **every active project in the organization**, the set the list it opens reads (FILT-21, 2026-12-28); `projectIds` still narrows it, and the footer says "all N active projects". **A card's scope is the Issues list's, computed by the list's own code** (`SavedViewService.listScopes`, DSH-24, founder decision 2026-12-28 "cards match the list"): so a manager's card whose filter names someone they manage, or a team they manage, also reads the projects that person or team works in (22_saved_views BR-2a), exactly as the list it opens does; nobody else gains anything. A card filtered to a report writes the list's `MANAGEMENT_VIEW` row (surface `ISSUES`, once per viewer, person and UTC day, shared with the list; ADR-0096 §4), before the data is returned. |
 | BR-4 | A widget carries either an inline `filter` or a `savedViewId`, never both. A `savedViewId` is read live, so editing the view updates the widget. The computed data returns the filter it used, and `Open` links with that filter, so the list always matches the number. |
-| BR-5 | A widget referencing a saved view the viewer cannot see (someone else's `PRIVATE`) renders as unavailable, not as unfiltered. Falling back to "everything" would silently show a wider set than intended. |
+| BR-5 | A widget referencing a saved view the viewer cannot see (someone else's `PRIVATE`) renders as unavailable, not as unfiltered. Falling back to "everything" would silently show a wider set than intended. The cards' views are read by id — only those the dashboard's cards name, and only if the viewer may open them (FILT-32, 2026-12-30) — not the viewer's whole list of views. |
 | BR-6 | Widget types: `STAT`, `BREAKDOWN`, `LIST` (issue cards) and `THROUGHPUT`, `CYCLE_TIME`, `DELIVERY_ROLLUP` (delivery cards, BR-15). A `BREAKDOWN` groups by `status`, `priority`, `type` or `assignee` and draws as horizontal bars. Bars for every dimension, not a donut: a breakdown by assignee routinely has 13 slices, and a 13-segment donut is unreadable at card size (backlog DSH-5). |
 | BR-7 | At most 12 widgets per dashboard. Beyond that it is a report, not a dashboard, and the batched load stops being one cheap request. |
 | BR-8 | Layout is `position` (order) + `width` (`SMALL`/`MEDIUM`/`LARGE` = 1/2/3 of a 3-column grid). Reflows to one column below `lg`. |
@@ -154,7 +154,12 @@ Route `/dashboards`, sidebar entry for everyone. Built to Stitch 17 and
   Medium · Large ("Medium = 2 of 3 columns"), Break down by for a breakdown,
   Sort for a list with its own filter (BR-13), and the source as two cards —
   Build a filter, or Use a saved view ("Stays in sync when the view
-  changes"). "7 of 12 cards on this dashboard". Remove card lives here.
+  changes"). The saved view is picked from a searchable list ("Search
+  views"), read from `GET /saved-views` when it opens: a first page of 50 by
+  name with the card's own view named after it, searched on the server once
+  the page was cut, "Type to find more" under a cut list (FILT-32,
+  2026-12-30); the page no longer reads every view to draw the dialog.
+  "7 of 12 cards on this dashboard". Remove card lives here.
   This dialog and the dashboard name/visibility dialog load apart from the
   page, when it is idle, and stay mounted from their first opening (PERF-21).
 - **Empty dashboard** — an empty state with the add action, not a blank grid.

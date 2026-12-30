@@ -5,10 +5,17 @@ import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/lib/errors";
 import type { Actor } from "@/shared/types/actor";
 import { elevate, canWriteContent } from "@/features/authorization/permission";
-import { LABEL_PAGE_SIZE, type LabelDto, type LabelListDto } from "@/features/labels/types/label.types";
+import {
+  LABEL_PAGE_SIZE,
+  LABEL_TABLE_SIZE,
+  type LabelDto,
+  type LabelListDto,
+  type LabelTableDto,
+} from "@/features/labels/types/label.types";
 import type {
   CreateLabelInput,
   LabelListQuery,
+  LabelTableQuery,
   UpdateLabelInput,
 } from "@/features/labels/validation/label.schemas";
 
@@ -47,19 +54,45 @@ async function resolveIssueForWrite(actor: Actor, issueId: string) {
 }
 
 export const LabelService = {
-  // Every label: for the screens that show the whole set (Settings → Labels,
-  // its nav count, the automation rule builder — FILT-32). Pickers read `page`.
-  async list(actor: Actor): Promise<LabelListDto> {
-    const [items, isLeadAnywhere] = await Promise.all([
-      LabelRepository.listByOrg(actor.organizationId),
+  // Project Settings → Labels (BR-10, FILT-32): a management table, so every
+  // label, one page at a time by name, with how many match.
+  async table(actor: Actor, query: Partial<LabelTableQuery> = {}): Promise<LabelTableDto> {
+    const pageSize = query.pageSize ?? LABEL_TABLE_SIZE;
+    const q = query.q || undefined;
+    const [total, isLeadAnywhere] = await Promise.all([
+      LabelRepository.count(actor.organizationId, q),
       ProjectService.isLeadAnywhere(actor),
     ]);
+    // Past the last page reads the last, as a deletion can leave one behind.
+    const page = Math.min(Math.max(1, query.page ?? 1), Math.max(1, Math.ceil(total / pageSize)));
+    const items = await LabelRepository.listPage(actor.organizationId, {
+      q,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
     return {
       items,
-      hasMore: false,
+      total,
+      page,
+      pageSize,
+      q: q ?? "",
       canCreate: canCreateLabel(),
       canManage: canManageLabels(actor, isLeadAnywhere),
     };
+  },
+
+  // The settings nav's label count (BR-10).
+  count(actor: Actor): Promise<number> {
+    return LabelRepository.count(actor.organizationId);
+  },
+
+  // These labels by id, as far as they are live labels of the organization:
+  // names for what refers to labels without a picker's page in hand (the
+  // automation rules, BR-9).
+  async named(actor: Actor, ids: string[]): Promise<LabelDto[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    return LabelRepository.findManyByIds(actor.organizationId, unique);
   },
 
   // A first page for the pickers and Label filters, searched on the server

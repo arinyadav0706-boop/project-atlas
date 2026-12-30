@@ -28,7 +28,7 @@ export default async function ProjectSettingsLayout(props: {
         ProjectService.get(actor, projectId),
         ProjectService.countMembers(actor, projectId),
         WorkflowService.listStatuses(actor, projectId),
-        LabelService.list(actor),
+        LabelService.count(actor),
         ComponentService.list(actor, projectId),
         CustomFieldService.forProject(actor, projectId),
         AutomationService.count(actor, projectId),
@@ -43,7 +43,7 @@ export default async function ProjectSettingsLayout(props: {
         counts={{
           members: memberCount,
           statuses: statuses.length,
-          labels: labels.items.length,
+          labels,
           components: components.items.length,
           fields: fields.enabled.length,
           automations: rules,

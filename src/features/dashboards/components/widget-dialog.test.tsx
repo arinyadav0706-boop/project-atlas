@@ -25,7 +25,6 @@ const base = {
   cardCount: 1,
   projects: [],
   currentUserId: "u1",
-  savedViews: [],
   filterableFields: [],
   deliveryChoices: { projects: [], teams: [] },
   onSave: () => {},

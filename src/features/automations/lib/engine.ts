@@ -172,6 +172,15 @@ const TRIGGER_TEXT: Record<AutomationTriggerDto, string> = {
  * status is In Review → assign to Priya" while the run log, written server-side
  * with no name lookup in hand, falls back to a shape that is still true.
  */
+/** Every label the rules' "Has label" conditions name: what the page reads by id (FILT-32). */
+export function labelIdsOf(rules: Pick<AutomationRuleDto, "conditions">[]): string[] {
+  const ids = new Set<string>();
+  for (const rule of rules) {
+    for (const c of rule.conditions) if (c.kind === "HAS_LABEL") for (const id of c.labelIds) ids.add(id);
+  }
+  return [...ids];
+}
+
 export interface NameBook {
   statuses?: Record<string, string>;
   users?: Record<string, string>;
