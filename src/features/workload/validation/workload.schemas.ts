@@ -34,7 +34,23 @@ export const workloadUserQuerySchema = z.object({
   sprint: sprint.optional(),
 });
 
+// A grid cell's issues (BR-22): the page's narrowing, plus which column. A
+// date's being one of the grid's current weeks is the service's check — only
+// it knows the organization's today.
+export const workloadCellQuerySchema = z
+  .object({
+    week: z.union([z.enum(["overdue", "later", "unscheduled"]), z.iso.date()]),
+    teamId: id.optional(),
+    projectId: id.optional(),
+    sprint: sprint.optional(),
+  })
+  .refine((q) => !(q.teamId && q.projectId), {
+    error: "Choose a team or a project, not both.",
+    path: ["projectId"],
+  });
+
 export type WorkloadQuery = z.infer<typeof workloadQuerySchema>;
+export type WorkloadCellQuery = z.infer<typeof workloadCellQuerySchema>;
 export type WorkloadUserQuery = z.infer<typeof workloadUserQuerySchema>;
 
 /**

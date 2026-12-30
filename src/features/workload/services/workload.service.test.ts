@@ -12,6 +12,7 @@ vi.mock("@/features/workload/repositories/workload.repository", () => ({
     findTeam: vi.fn(),
     teamMembers: vi.fn(),
     openIssuesForUsers: vi.fn(),
+    openIssuesForCell: vi.fn(),
     loggedByIssue: vi.fn(),
     openIssuesForUserDetailed: vi.fn(),
     openEstimatesForUser: vi.fn(),
@@ -36,7 +37,7 @@ import { WorkloadRepository } from "@/features/workload/repositories/workload.re
 import { PeopleVisibilityRepository } from "@/features/authorization/repositories/people-visibility.repository";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { WorkloadService } from "./workload.service";
-import { NotFoundError } from "@/shared/lib/errors";
+import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
 const repo = vi.mocked(WorkloadRepository);
 const vis = vi.mocked(PeopleVisibilityRepository);
@@ -985,5 +986,155 @@ describe("rows and totals only (HOME-32)", () => {
     expect(rows.grid.rows).toEqual([]);
     expect(rows.unassigned.openIssues).toBe(0);
     expect(repo.unassignedBySprint).not.toHaveBeenCalled();
+  });
+});
+
+// ── A grid cell's issues (BR-22) ────────────────────────────────────────────
+// The list must be the cell: same issues, same allocation, same scope and
+// audit as the drill-in.
+
+describe("a grid cell's issues (BR-22)", () => {
+  // A Thursday. Horizon: Aug 3–7, Aug 10–14, Aug 17–21, Aug 24–28.
+  const NOW = new Date("2026-08-06T09:00:00.000Z");
+  const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const issue = (id: string, over: Record<string, unknown>) => ({
+    id,
+    key: `A-${id.slice(1)}`,
+    title: `Issue ${id}`,
+    status: "TODO",
+    assigneeId: "u1",
+    estimateMinutes: null,
+    storyPoints: null,
+    dueDate: null,
+    sprint: null,
+    project: ALPHA,
+    ...over,
+  });
+  const ISSUES = [
+    // Thu 6 → Fri 21 Aug: 200 / 500 / 500.
+    issue("i1", { estimateMinutes: 1200, dueDate: utc("2026-08-21") }),
+    // Thu 6 → Fri 14 Aug: 2 + 5 days of 700 → 200 / 500.
+    issue("i2", { estimateMinutes: 700, dueDate: utc("2026-08-14") }),
+    // Sprint 10 → 14 Aug, no due date: all in week 2, inferred.
+    issue("i3", {
+      estimateMinutes: 300,
+      sprint: { id: "s1", startDate: utc("2026-08-10"), endDate: utc("2026-08-14") },
+    }),
+    // No minutes: unestimated, and overrun by its log.
+    issue("i4", { dueDate: utc("2026-08-14") }),
+    issue("i5", { estimateMinutes: 60, dueDate: utc("2026-08-14") }),
+    // Undated.
+    issue("i6", { estimateMinutes: 90 }),
+  ];
+  const TEAM = { week: "2026-08-10", teamId: "t1" } as const;
+
+  beforeEach(() => {
+    vis.memberIdsOfTeams.mockResolvedValue([{ userId: "u1" }] as never);
+    repo.findTeam.mockResolvedValue({ id: "t1", organizationId: "org-1", name: "Payments" } as never);
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana")] as never);
+    repo.activeUsersByIds.mockResolvedValue([{ id: "u1" }] as never);
+    repo.openIssuesForCell.mockResolvedValue(ISSUES as never);
+    repo.openIssuesForUsers.mockResolvedValue(ISSUES as never);
+    repo.loggedByIssue.mockResolvedValue([{ issueId: "i5", _sum: { minutes: 90 } }] as never);
+  });
+
+  it("lists the issues the cell counts, with the cell's share each, summing to the grid's cell", async () => {
+    const res = await WorkloadService.getCellIssues(manager, "u1", TEAM, NOW);
+    expect(res.issues.map((i) => [i.key, i.minutes, i.inferred])).toEqual([
+      ["A-1", 500, false],
+      ["A-2", 500, false],
+      ["A-3", 300, true],
+    ]);
+    expect(res).toMatchObject({ userId: "u1", week: "2026-08-10", label: "Aug 10–14", minutes: 1300, issueCount: 3 });
+
+    const grid = (await WorkloadService.getWorkload(manager, { teamId: "t1" }, NOW)).grid;
+    const row = grid.rows.find((r) => r.userId === "u1")!;
+    expect(row.weeks[1]!.minutes).toBe(res.minutes);
+  });
+
+  it("reads every column the grid has, and nothing for the unestimated or overrun", async () => {
+    const week1 = await WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "2026-08-03" }, NOW);
+    expect(week1.issues.map((i) => [i.key, i.minutes])).toEqual([
+      ["A-1", 200],
+      ["A-2", 200],
+    ]);
+    const unscheduled = await WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "unscheduled" }, NOW);
+    expect(unscheduled).toMatchObject({ label: "Unscheduled", minutes: 90, issueCount: 1 });
+    const overdue = await WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "overdue" }, NOW);
+    expect(overdue).toMatchObject({ label: "Overdue", minutes: 0, issues: [] });
+    for (const r of [week1, unscheduled, overdue]) {
+      expect(r.issues.map((i) => i.key)).not.toContain("A-4");
+      expect(r.issues.map((i) => i.key)).not.toContain("A-5");
+    }
+  });
+
+  it("refuses a week no longer on the grid, before reading or auditing anything", async () => {
+    await expect(
+      WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "2026-07-27" }, NOW),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(repo.openIssuesForCell).not.toHaveBeenCalled();
+  });
+
+  it("audits a manager's read of a report's cell as the drill-in does (ADR-0096 §4)", async () => {
+    await WorkloadService.getCellIssues(manager, "u1", TEAM, NOW);
+    expect(audit.record).toHaveBeenCalledWith(manager, "u1", "WORKLOAD");
+  });
+
+  it("404s someone outside the caller's scope, and writes nothing", async () => {
+    vis.memberIdsOfTeams.mockResolvedValue([{ userId: "someone-else" }] as never);
+    await expect(WorkloadService.getCellIssues(manager, "u1", TEAM, NOW)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      WorkloadService.getCellIssues(member, "u1", { week: "2026-08-10" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(repo.openIssuesForCell).not.toHaveBeenCalled();
+  });
+
+  it("404s a team outside the caller's scope, or a person not on that team", async () => {
+    repo.findTeam.mockResolvedValue({ id: "t9", organizationId: "org-1", name: "Other" } as never);
+    await expect(
+      WorkloadService.getCellIssues(manager, "u1", { ...TEAM, teamId: "t9" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    repo.findTeam.mockResolvedValue({ id: "t1", organizationId: "org-1", name: "Payments" } as never);
+    repo.teamMembers.mockResolvedValue([user("u2", "Bo")] as never);
+    await expect(WorkloadService.getCellIssues(manager, "u1", TEAM, NOW)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("404s another organization's team even for an admin (F-1)", async () => {
+    repo.findTeam.mockResolvedValue({ id: "t1", organizationId: "org-2", name: "Payments" } as never);
+    await expect(WorkloadService.getCellIssues(admin, "u1", TEAM, NOW)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("404s a deactivated person, who is in no grid row", async () => {
+    repo.activeUsersByIds.mockResolvedValue([] as never);
+    await expect(
+      WorkloadService.getCellIssues(manager, "u1", { week: "2026-08-10" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("narrows a lead's project cell like the page, and does not audit it (BR-17)", async () => {
+    const lead: Actor = { userId: "lead-1", orgRole: "MEMBER", organizationId: "org-1" };
+    managesTeams();
+    repo.ledProjects.mockResolvedValue([{ id: "p1", key: "ALP", name: "Alpha", _count: { members: 2 } }] as never);
+    repo.personInProject.mockResolvedValue(true);
+    await WorkloadService.getCellIssues(lead, "u1", { week: "2026-08-10", projectId: "p1", sprint: "active" }, NOW);
+    expect(repo.openIssuesForCell).toHaveBeenCalledWith("u1", "org-1", { projectId: "p1", activeSprintOnly: true });
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("lists at most 50, keeping the cell's full minutes and count", async () => {
+    repo.openIssuesForCell.mockResolvedValue(
+      Array.from({ length: 60 }, (_, n) => issue(`i${n + 1}`, { estimateMinutes: 10 + n })) as never,
+    );
+    repo.loggedByIssue.mockResolvedValue([] as never);
+    const res = await WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "unscheduled" }, NOW);
+    expect(res.issueCount).toBe(60);
+    expect(res.issues).toHaveLength(50);
+    expect(res.minutes).toBe(Array.from({ length: 60 }, (_, n) => 10 + n).reduce((a, b) => a + b, 0));
+    // Most first: the largest share leads, the smallest ten are cut.
+    expect(res.issues[0]!.minutes).toBe(69);
+    expect(res.issues.at(-1)!.minutes).toBe(20);
   });
 });

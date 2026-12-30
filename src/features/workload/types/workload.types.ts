@@ -209,6 +209,38 @@ export interface WorkloadIssueDto {
   dueDate: string | null;
 }
 
+// One grid cell's issues (BR-22). `minutes` on a row is that cell's share of
+// the issue's remaining effort, from the grid's own allocation, so the rows
+// sum to the cell whenever the list isn't cut.
+export interface WorkloadCellIssueDto {
+  id: string;
+  key: string;
+  title: string;
+  status: IssueStatusDto;
+  projectId: string;
+  projectKey: string;
+  projectName: string;
+  minutes: number;
+  // Placed from sprint dates, not the issue's own (BR-15).
+  inferred: boolean;
+  dueDate: string | null;
+}
+
+/** A week column's Monday as YYYY-MM-DD, or one of the named columns. */
+export type WorkloadCellWeek = "overdue" | "later" | "unscheduled" | (string & {});
+
+export interface WorkloadCellIssuesDto {
+  userId: string;
+  week: WorkloadCellWeek;
+  // The column's header: "Dec 28–Jan 1", "Overdue", "Later", "Unscheduled".
+  label: string;
+  // The cell's minutes, equal to the grid's.
+  minutes: number;
+  // Issues with effort in the cell; `issues` holds at most 50 of them (WL-13).
+  issueCount: number;
+  issues: WorkloadCellIssueDto[];
+}
+
 // One person's own queue (Home's Workload panel, 02_home.md BR-17). Same
 // definitions as a row of the team view; no colleague is ever in it.
 export interface PersonalWorkloadDto {

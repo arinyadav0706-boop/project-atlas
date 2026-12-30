@@ -4644,6 +4644,45 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /workload/users/{userId}/issues:
+    get:
+      tags: [workload]
+      summary: The issues behind one grid cell (person × column), with each one's share of it (21_workload BR-22, WL-5)
+      description: >
+        Computed by the grid's own per-issue allocation over the same open
+        issues the grid reads for that person, so `minutes` equals the cell
+        and the listed shares sum to it when nothing is cut. Issues adding 0
+        minutes (unestimated, or logged past the estimate) are in no cell.
+        Most minutes first, then key; at most 50. Scope is the drill-in's
+        (BR-11): yourself, someone the people-visibility rule lets you see,
+        or — with projectId — a member of (or assignee in) a project you lead,
+        counting that project's work only. With teamId the team must be in
+        your scope and the person one of its active direct members. Anyone
+        else, an inactive account, or another organization's user is 404.
+        Opening someone else's cell without projectId writes MANAGEMENT_VIEW
+        (surface WORKLOAD), once per viewer, person and UTC day (ADR-0096 §4).
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+        - name: week
+          in: query
+          required: true
+          description: "A week column's Monday as YYYY-MM-DD (the date of grid.weeks[].start), or overdue, later or unscheduled. A date not among the grid's current week columns is 422."
+          schema:
+            oneOf:
+              - { type: string, format: date }
+              - { type: string, enum: [overdue, later, unscheduled] }
+        - { name: teamId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "The grid's team. Not with projectId (422)." }
+        - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "A project the caller leads (BR-17)." }
+        - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkloadCellIssues" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /timesheets/team:
     get:
       tags: [timesheets]
@@ -7998,6 +8037,32 @@ components:
         loggedMinutes: { type: integer }
         remainingMinutes: { type: integer }
         dueDate: { type: string, format: date-time, nullable: true }
+
+    WorkloadCellIssues:
+      type: object
+      description: One grid cell's issues (21_workload BR-22).
+      properties:
+        userId: { type: string }
+        week: { type: string, description: "As asked: YYYY-MM-DD, overdue, later or unscheduled." }
+        label: { type: string, description: "The column's header, e.g. Dec 28–Jan 1, Overdue." }
+        minutes: { type: integer, description: The cell's minutes, equal to the grid's. }
+        issueCount: { type: integer, description: Issues with effort in the cell; `issues` holds at most 50. }
+        issues:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              key: { type: string }
+              title: { type: string }
+              status: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+              projectId: { type: string }
+              projectKey: { type: string }
+              projectName: { type: string }
+              minutes: { type: integer, description: This cell's share of the issue's remaining effort. }
+              inferred: { type: boolean, description: Placed from sprint dates (BR-15). }
+              dueDate: { type: string, format: date-time, nullable: true }
 
     PersonalWorkload:
       type: object
