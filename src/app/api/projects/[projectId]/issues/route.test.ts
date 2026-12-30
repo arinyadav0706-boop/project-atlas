@@ -70,6 +70,18 @@ describe("GET /projects/:id/issues", () => {
     });
   });
 
+  it("passes Recently resolved through (04_issues BR-17a)", async () => {
+    actorMock.mockResolvedValue(actor);
+    svc.list.mockResolvedValue(emptyPage as never);
+    const res = await GET(new NextRequest(`${URL_BASE}?sort=RESOLVED_DESC`), params);
+    expect(res.status).toBe(200);
+    expect(svc.list).toHaveBeenCalledWith(
+      actor,
+      "proj-1",
+      expect.objectContaining({ sort: "RESOLVED_DESC" }),
+    );
+  });
+
   it("an unknown sort falls back to the default rather than failing", async () => {
     actorMock.mockResolvedValue(actor);
     svc.list.mockResolvedValue(emptyPage as never);

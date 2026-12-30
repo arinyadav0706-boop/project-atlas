@@ -243,7 +243,7 @@ export function completedWhere(
  * looking at. Global discovery is the ⌘K palette's job (ADR-0021), which uses
  * the FTS indexes.
  */
-function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
+export function searchWhere(search: string | undefined): Prisma.IssueWhereInput[] {
   if (!search) return [];
   const inTitle: Prisma.IssueWhereInput = { title: insensitiveContains(search) };
   const text = search.trim().toUpperCase();
@@ -281,6 +281,10 @@ export function issueOrderBy(sort: ProjectIssueSortDto): Prisma.IssueOrderByWith
       return [{ dueDate: { sort: "asc", nulls: "last" } }, { id: "asc" }];
     case "DUE_DATE_DESC":
       return [{ dueDate: { sort: "desc", nulls: "last" } }, { id: "asc" }];
+    // Open issues have no resolution yet; they follow the finished ones rather
+    // than lead, which is what descending nulls would do (BR-17).
+    case "RESOLVED_DESC":
+      return [{ resolvedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }];
     // `priority` is a Postgres enum declared LOWEST→HIGHEST, so "desc" is
     // most-urgent-first. Named by what the reader wants, not by the sort word.
     case "PRIORITY_DESC":

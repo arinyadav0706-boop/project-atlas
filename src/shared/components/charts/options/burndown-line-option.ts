@@ -2,7 +2,8 @@
 // The kit's first `line` chart, built to §5 of the visualisation doc — an
 // ideal/actual pair, dots on every data point, a today marker, and a real
 // zero-based axis. Pure and unit-tested.
-import type { EChartsOption } from "../echarts-core";
+import type { EChartsOption, LineSeriesOption } from "../echarts-core";
+import { CONTAIN_AXIS_LABELS } from "../grid-bounds";
 import { fade, toneColor, type ChartTheme } from "../chart-theme";
 
 export type BurndownAxisUnit = "points" | "issues" | "hours";
@@ -118,7 +119,7 @@ export function burndownLineOption(
   return {
     animationDuration: 700,
     animationEasing: "cubicOut",
-    grid: { left: 4, right: 16, top: 34, bottom: 2, containLabel: true },
+    grid: { left: 4, right: 16, top: 34, bottom: 2, ...CONTAIN_AXIS_LABELS },
     xAxis: {
       type: "category",
       boundaryGap: false,
@@ -286,6 +287,6 @@ export function burndownLineOption(
             },
           ]
         : []),
-    ],
+    ] satisfies LineSeriesOption[],
   };
 }

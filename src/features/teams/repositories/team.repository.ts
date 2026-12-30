@@ -1,4 +1,7 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
+import { insensitiveContains } from "@/shared/lib/insensitive-equals";
+import { TEAM_CHILD_NAMES } from "@/features/teams/types/team.types";
 
 // Prisma is imported ONLY in *.repository.ts files (Feature Architecture §4).
 // RBAC, hierarchy/cycle checks, and audit live in the service.
@@ -7,19 +10,74 @@ const memberUserSelect = {
   select: { id: true, name: true, email: true, avatarUrl: true },
 } as const;
 
+// What a row of the admin list shows (20_teams BR-12).
+const listRowSelect = {
+  id: true,
+  name: true,
+  parentTeamId: true,
+  manager: { select: { id: true, name: true, avatarUrl: true } },
+  parentTeam: { select: { name: true } },
+  _count: { select: { memberships: true } },
+} as const;
+
+// A search of the list: the team's name or its manager's, `%` and `_`
+// literal (SEC-7).
+function searchWhere(organizationId: string, q: string): Prisma.TeamWhereInput {
+  return {
+    organizationId,
+    deletedAt: null,
+    OR: [{ name: insensitiveContains(q) }, { manager: { name: insensitiveContains(q) } }],
+  };
+}
+
 export const TeamRepository = {
-  listByOrg(organizationId: string) {
+  // The page's teams with what their rows show; the tree itself is drawn
+  // from `hierarchyRows` (BR-12).
+  listRowsByIds(organizationId: string, ids: string[]) {
     return prisma.team.findMany({
-      where: { organizationId, deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        parentTeamId: true,
-        manager: { select: { id: true, name: true, avatarUrl: true } },
-        parentTeam: { select: { name: true } },
-        _count: { select: { memberships: true } },
+      where: { id: { in: ids }, organizationId, deletedAt: null },
+      select: listRowSelect,
+    });
+  },
+
+  searchCount(organizationId: string, q: string) {
+    return prisma.team.count({ where: searchWhere(organizationId, q) });
+  },
+
+  searchPage(organizationId: string, q: string, page: { skip: number; take: number }) {
+    return prisma.team.findMany({
+      where: searchWhere(organizationId, q),
+      select: listRowSelect,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: page.skip,
+      take: page.take,
+    });
+  },
+
+  // The Parent team picker's page by name, without the excluded subtree
+  // (BR-4); the caller asks for one more than it shows to learn of more.
+  parentOptionPage(organizationId: string, page: { q?: string; excludeIds: string[]; take: number }) {
+    return prisma.team.findMany({
+      where: {
+        organizationId,
+        deletedAt: null,
+        ...(page.excludeIds.length > 0 ? { id: { notIn: page.excludeIds } } : {}),
+        ...(page.q ? { name: insensitiveContains(page.q) } : {}),
       },
-      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: page.take,
+    });
+  },
+
+  // These ids, as far as they are live teams of the organization outside the
+  // excluded subtree: the chosen parent, named past the picker's page.
+  parentOptionsByIds(organizationId: string, ids: string[], excludeIds: string[]) {
+    const allowed = ids.filter((id) => !excludeIds.includes(id));
+    return prisma.team.findMany({
+      where: { id: { in: allowed }, organizationId, deletedAt: null },
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
     });
   },
 
@@ -42,12 +100,18 @@ export const TeamRepository = {
     return prisma.team.findFirst({
       where: { id, deletedAt: null },
       select: {
-        id: true,
-        name: true,
+        ...listRowSelect,
         managerId: true,
-        parentTeamId: true,
         // By name: the panel shows the first 10 (Stitch 24f).
         memberships: { select: { user: memberUserSelect }, orderBy: { user: { name: "asc" } } },
+        // The delete sentence's sub-teams (BR-6).
+        childTeams: {
+          where: { deletedAt: null },
+          select: { name: true },
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+          take: TEAM_CHILD_NAMES,
+        },
+        _count: { select: { memberships: true, childTeams: { where: { deletedAt: null } } } },
       },
     });
   },

@@ -18,12 +18,11 @@ import type { TeamListItemDto } from "@/features/teams/types/team.types";
 // Stitch 24g: what deleting this team does, in its own words (20_teams BR-6).
 export function DeleteTeamDialog({
   team,
-  teams,
   onClose,
   onDeleted,
 }: {
+  /** As the list or the panel read it: its sub-teams come with it (BR-12). */
   team: TeamListItemDto | null;
-  teams: TeamListItemDto[];
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -72,7 +71,7 @@ export function DeleteTeamDialog({
           </DialogTitle>
         </div>
         <DialogDescription className="mb-6 mt-0 text-sm leading-[1.55] text-[#5F6672] dark:text-muted-foreground">
-          {team ? deleteConsequence(team, teams) : ""}
+          {team ? deleteConsequence(team) : ""}
         </DialogDescription>
         <div className="flex items-center justify-end gap-2.5">
           <DialogClose

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  allowedMovesOf,
   allowedStatuses,
   applyRowEdit,
   mergeSaved,
@@ -49,6 +50,30 @@ describe("allowedStatuses (30_workflow BR-6)", () => {
 
   it("offers the current status and its allowed moves, in workflow order", () => {
     expect(allowedStatuses("todo", [TODO, DOING, DONE], { todo: ["doing"], doing: ["done"] })).toEqual([TODO, DOING]);
+  });
+});
+
+describe("allowedMovesOf (30_workflow BR-6, BR-10)", () => {
+  it("is null when the project doesn't enforce transitions", () => {
+    expect(
+      allowedMovesOf({ statuses: [TODO, DOING], transitions: [{ fromStatusId: "todo", toStatusId: "doing" }], enforceTransitions: false }),
+    ).toBeNull();
+  });
+
+  it("lists each status's moves, and none for a status with no transitions", () => {
+    expect(
+      allowedMovesOf({
+        statuses: [TODO, DOING, DONE],
+        transitions: [
+          { fromStatusId: "todo", toStatusId: "doing" },
+          { fromStatusId: "doing", toStatusId: "done" },
+          { fromStatusId: "doing", toStatusId: "todo" },
+          // A transition from a status that's gone is ignored, not a crash.
+          { fromStatusId: "gone", toStatusId: "todo" },
+        ],
+        enforceTransitions: true,
+      }),
+    ).toEqual({ todo: ["doing"], doing: ["done", "todo"], done: [] });
   });
 });
 

@@ -34,7 +34,7 @@ vi.mock("@/features/dashboards/repositories/dashboard.repository", () => ({
 }));
 vi.mock("@/features/saved-views/repositories/saved-view.repository", () => ({
   SavedViewRepository: {
-    listViews: vi.fn(),
+    findVisibleByIds: vi.fn(),
     memberProjectIds: vi.fn(),
     allProjectIds: vi.fn(),
     countActiveProjects: vi.fn(),
@@ -101,7 +101,7 @@ beforeEach(() => {
   repo.groupIssues.mockResolvedValue([] as never);
   repo.listIssues.mockResolvedValue([] as never);
   repo.usersByIds.mockResolvedValue([] as never);
-  views.listViews.mockResolvedValue([] as never);
+  views.findVisibleByIds.mockResolvedValue([] as never);
   views.memberProjectIds.mockResolvedValue([
     { projectId: "p1" },
     { projectId: "p2" },
@@ -172,7 +172,7 @@ describe("a card whose filter reads every active project", () => {
     repo.findById.mockResolvedValue(
       dashboard({ widgets: [widget({ savedViewId: "v1", savedView: { id: "v1", name: "Finished" } })] }) as never,
     );
-    views.listViews.mockResolvedValue([
+    views.findVisibleByIds.mockResolvedValue([
       { id: "v1", name: "Finished", filter: { scope: "all", status: "DONE" }, visibility: "PRIVATE", ownerId: "u1", owner: { id: "u1", name: "Me" }, sort: "UPDATED_DESC" },
     ] as never);
     await DashboardService.data(member, "d1");
@@ -212,7 +212,7 @@ describe("a widget pointing at a saved view", () => {
         widgets: [widget({ savedViewId: "v1", savedView: { id: "v1", name: "Bugs" } })],
       }) as never,
     );
-    views.listViews.mockResolvedValue([
+    views.findVisibleByIds.mockResolvedValue([
       { id: "v1", name: "Bugs", filter: { type: "BUG" }, visibility: "SHARED", ownerId: "other", owner: { id: "other", name: "O" }, sort: "UPDATED_DESC" },
     ] as never);
 
@@ -227,7 +227,7 @@ describe("a widget pointing at a saved view", () => {
     repo.findById.mockResolvedValue(
       dashboard({ widgets: [widget({ savedViewId: "gone" })] }) as never,
     );
-    views.listViews.mockResolvedValue([] as never);
+    views.findVisibleByIds.mockResolvedValue([] as never);
 
     const [data] = await DashboardService.data(member, "d1");
     expect(data).toMatchObject({ kind: "unavailable" });
@@ -388,7 +388,7 @@ describe("list sort", () => {
     repo.findById.mockResolvedValue(
       dashboard({ widgets: [widget({ type: "LIST", savedViewId: "v1" })] }) as never,
     );
-    views.listViews.mockResolvedValue([
+    views.findVisibleByIds.mockResolvedValue([
       { id: "v1", name: "Due", filter: {}, sort: "DUE_DATE_ASC", visibility: "PRIVATE", ownerId: "u1", owner: { id: "u1", name: "Me" } },
     ] as never);
     await DashboardService.data(member, "d1");

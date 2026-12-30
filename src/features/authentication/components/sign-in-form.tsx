@@ -96,7 +96,7 @@ function PasswordForm({ refused }: { refused: boolean }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     const parsed = credentialsSchema.safeParse(
       Object.fromEntries(new FormData(event.currentTarget)),
     );

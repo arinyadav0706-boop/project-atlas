@@ -1,6 +1,6 @@
 # Module 20 — Teams & Hierarchy
 
-**Status:** v1.3 (V2 Epic 2; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21; person picker 2026-12-27; active-only BR-11 2026-12-28) · **ADRs:** 0031 (org/team model), 0032 (manager
+**Status:** v1.4 (V2 Epic 2; paged list and parent picker BR-12 2026-12-30; Stitch 20, module 15, 2026-12-16; Stitch 24, module 21; person picker 2026-12-27; active-only BR-11 2026-12-28) · **ADRs:** 0031 (org/team model), 0032 (manager
 visibility), 0074 (My team, Stitch 20), 0080 (Admin Teams, Stitch 24), 0101 (people directory and person picker) · **Enables:** Workload (Epic 3), team reports (Epic 4).
 
 ## Overview
@@ -53,17 +53,39 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
   (03_projects BR-6). Saving a team whose existing manager was deactivated later
   still works: the manager is only checked when it changes. Existing membership
   rows of people deactivated later are kept (BR-8).
+- **BR-12** (FILT-31, 2026-12-30): **Admin Teams reads a page, not every
+  team.** The server draws the tree from the lean hierarchy rows (id, name,
+  parent) and returns only the page's rows, each with its depth and whether it
+  has sub-teams; manager, member count and parent name are read for those
+  rows alone. A page counts tree rows, so a sub-team always sits under its
+  parent (on the page before it if the page breaks there) and nothing is
+  orphaned; a collapsed team's descendants are left out of the count, so
+  collapsing a parent pulls the next rows up. A search reads matching teams
+  flat, by name or manager's name, `%` and `_` literal (SEC-7), with how many
+  match. The **Parent team** field is a searchable picker over
+  `GET /admin/teams/parent-options`: a first page of 50 by name, searched on
+  the server past it, the current parent named after it; the server leaves
+  out the team and everything under it (BR-4), so a cut list can't offer
+  them. The delete sentence (BR-6) comes with the row: its sub-teams' first
+  10 names and how many there are. `?team=<id>` (BR-9) reads that team by id,
+  whichever page it is on.
 
 ## Database (ADR-0031, DB design §2.19)
 - `Team { id, organizationId, name, managerId?, parentTeamId?, +audit, deletedAt }`
 - `TeamMembership { id, teamId, userId, +audit }` — `unique(userId)`.
 
 ## API
-- `GET  /api/admin/teams` — teams with manager (id, name, `avatarUrl`) and
-  member counts (MANAGE_TEAMS).
+- `GET  /api/admin/teams?q=&page=&pageSize=&collapsed=` — a page of the
+  tree (or of a search's matches): `{ rows, total, page, pageSize, teamCount }`,
+  each row `{ team, depth, hasChildren }`; a team carries its manager (id,
+  name, `avatarUrl`), parent name, member count and sub-team names (BR-12;
+  MANAGE_TEAMS).
+- `GET  /api/admin/teams/parent-options?teamId=&q=&take=&ids=` — the Parent
+  team picker's page `{ items, hasMore }`, without `teamId`'s subtree (BR-4,
+  BR-12; MANAGE_TEAMS).
 - `POST /api/admin/teams` — create.
-- `GET/PATCH/DELETE /api/admin/teams/{teamId}` — detail / rename+manager+parent /
-  soft-delete.
+- `GET/PATCH/DELETE /api/admin/teams/{teamId}` — detail (the list row's fields
+  and the members) / rename+manager+parent / soft-delete.
 - `POST /api/admin/teams/{teamId}/members` — add a user (moves if already teamed).
 - `DELETE /api/admin/teams/{teamId}/members/{userId}` — remove.
 - `GET /api/teams/my` — the caller's reports (managed users), for "My Team".
@@ -81,13 +103,16 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
       · MEMBERS (direct members) · ⋯ (Edit team, Delete team).
     - Under it: "Showing 1–8 of 8", round page buttons, 10/25/50 per page,
       and "A person belongs to at most one team. Adding them to another team
-      moves them."
+      moves them." Each page, search and collapse is read from the server
+      (BR-12); the list dims while the next answer is on its way.
   - **The side panel (24f), for both Edit team and + New team:**
     - Name.
     - Manager: the chosen person (avatar, name, ×) or "No manager"; a click
       opens the person picker (ADR-0101) in a popover, people listed at once.
-    - Parent team: hides the team itself and everything under it — "Platform
-      and the teams under it can't be picked."
+    - Parent team: the chosen team (or "No parent team"); a click opens a
+      popover with "Search teams" and the list ("No parent team" first), "Type
+      to find more" under a cut list. It hides the team itself and everything
+      under it — "Platform and the teams under it can't be picked." (BR-12)
     - Members (edit only):
       - a count pill;
       - an "Add member" button that opens the person picker in a popover,
@@ -125,6 +150,10 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 - My team shows name, email and team per report; search narrows by name or
   email; the team chips appear only when reports span two or more teams.
 - Deleting a team re-parents its children and detaches members; audit recorded.
+- Given more teams than a page, the tree shows each sub-team under its parent
+  and "Showing 1–25 of N"; a search finds a team on any page; the Parent team
+  picker finds a team past its first 50 by typing and never lists the team
+  being edited or one under it (BR-12).
 - In the panel, opening Manager or + Add member lists people without typing;
   typing narrows by name or email; a member of this team is disabled; picking a
   person in another team adds them with "<name> moved from <team>" (BR-10).
@@ -132,6 +161,12 @@ Inspired by Asana (Teams) + Jira. Admin-managed; managers get a read-only
 ## Validation
 - `name`: 1…80, trimmed. `managerId`/`parentTeamId`: cuid or null, same org.
   `userId` (membership): cuid, same org. Parent cycle rejected server-side.
+- `TeamListQuery` (`GET /admin/teams`, BR-12): `q` (optional, trimmed, at most
+  80, no NUL), `page` (≥ 1, default 1; past the last page reads the last),
+  `pageSize` (1–100, default 25), `collapsed` (optional, comma-separated team
+  ids, at most 200). `TeamParentOptionsQuery`: `teamId` (optional, the team
+  being edited), `q` as above, `take` (1–100, default 50), `ids` (optional,
+  comma-separated, at most 20). Anything else is a 422.
 
 ## Future Scope
 Multi-team membership (drop the unique), team-scoped project defaults, capacity

@@ -99,7 +99,7 @@ function SaveViewForm({
   const valid = trimmed.length > 0 && trimmed.length <= MAX_VIEW_NAME_LENGTH;
   const unchanged = editing !== null && trimmed === editing.name && visibility === editing.visibility;
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     if (!valid || busy || unchanged) return;
     setBusy(true);

@@ -34,6 +34,8 @@ export const issueCardSelect = {
   dueDate: true,
   // The list's optional Start column (04_issues BR-20).
   startDate: true,
+  // …and its optional Resolved column (BR-17).
+  resolvedAt: true,
   updatedAt: true,
   version: true,
   assignee: { select: { id: true, name: true, avatarUrl: true } },

@@ -55,6 +55,7 @@ inside it will ever complain.**
 npm test               # unit + RBAC + API contract (no infra needed)
 npm run typecheck      # tsc --noEmit
 npm run lint
+npm run lint:deprecated  # + @typescript-eslint/no-deprecated, type-aware: minutes, not seconds (UPG-11)
 
 # Schema/migration drift — needs an empty shadow database:
 export SHADOW_DATABASE_URL="postgresql://postgres@localhost:5433/eagles_shadow?schema=public"

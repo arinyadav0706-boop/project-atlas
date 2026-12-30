@@ -1,7 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { UserAvatar } from "@/shared/components/ui/avatar";
@@ -24,9 +23,10 @@ import {
   LIST_CARD,
   SearchPill,
 } from "@/features/admin/components/admin-parts";
-import { teamInitials, treeRows, type TreeRow } from "@/features/teams/lib/team-tree";
+import { teamInitials } from "@/features/teams/lib/team-tree";
+import { useTeamPage } from "@/features/teams/hooks/use-team-page";
 import type { PanelTarget } from "./team-panel";
-import type { TeamListItemDto } from "@/features/teams/types/team.types";
+import type { TeamListItemDto, TeamPageDto, TeamTreeRowDto } from "@/features/teams/types/team.types";
 import { usePreloadPersonPicker } from "@/features/people/components/lazy-person-picker";
 
 const MUTED = "text-[#5F6672] dark:text-muted-foreground";
@@ -40,22 +40,31 @@ const TeamPanel = lazy(() => loadPanel().then((m) => ({ default: m.TeamPanel }))
 const DeleteTeamDialog = lazy(() => loadDelete().then((m) => ({ default: m.DeleteTeamDialog })));
 
 // Stitch 24e: the teams as a tree, + New team and the 24f panel, 24g confirm.
+// Each page, search and collapse is read from the server (20_teams BR-12).
 export function TeamsView({
-  teams,
-  initialTeamId = null,
+  initial,
+  initialTeam = null,
 }: {
-  teams: TeamListItemDto[];
+  /** The first page, rendered on the server. */
+  initial: TeamPageDto;
   /** `?team=<id>` — an audit row's link opens that team (13_admin BR-2a). */
-  initialTeamId?: string | null;
+  initialTeam?: TeamListItemDto | null;
 }) {
-  const router = useRouter();
   usePreloadPersonPicker();
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(initial.pageSize);
+  // A change re-reads the page on show, so counts and names stay true.
+  const [reload, setReload] = useState(0);
+  const refresh = () => setReload((n) => n + 1);
+  const { data, stale, failed, retry } = useTeamPage(
+    initial,
+    { q: query, page, pageSize, collapsed: [...collapsed] },
+    reload,
+  );
   const [panel, setPanel] = useState<PanelTarget | null>(
-    initialTeamId && teams.some((t) => t.id === initialTeamId) ? { mode: "edit", teamId: initialTeamId } : null,
+    initialTeam ? { mode: "edit", teamId: initialTeam.id } : null,
   );
   const [deleting, setDeleting] = useState<TeamListItemDto | null>(null);
   const panelMounted = useOpenedOnce(panel !== null);
@@ -63,21 +72,19 @@ export function TeamsView({
   useEffect(() => preloadWhenIdle(loadPanel), []);
   useEffect(() => preloadWhenIdle(loadDelete), []);
 
-  // A search shows the matches flat; otherwise the tree.
-  const rows: TreeRow<TeamListItemDto>[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return treeRows(teams, collapsed);
-    return teams
-      .filter((t) => t.name.toLowerCase().includes(q) || t.manager?.name.toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((team) => ({ team, depth: 0, hasChildren: false }));
-  }, [teams, collapsed, query]);
-
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const current = Math.min(page, pages);
-  const shown = rows.slice((current - 1) * pageSize, current * pageSize);
-  const from = rows.length === 0 ? 0 : (current - 1) * pageSize + 1;
-  const to = Math.min(rows.length, current * pageSize);
+  // A search shows the matches flat; otherwise the tree, drawn on the server.
+  const shown = data.rows;
+  const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const current = data.page;
+  const from = data.total === 0 ? 0 : (current - 1) * data.pageSize + 1;
+  const to = Math.min(data.total, current * data.pageSize);
+  const typed = query.trim();
+  // The panel opens at once on a team the list holds; any other is read by id.
+  const known =
+    panel?.mode === "edit"
+      ? (shown.find((r) => r.team.id === panel.teamId)?.team ??
+        (initialTeam?.id === panel.teamId ? initialTeam : null))
+      : null;
 
   function toggle(id: string) {
     setCollapsed((prev) => {
@@ -103,7 +110,7 @@ export function TeamsView({
             inputClassName="h-9"
           />
           <CountPill className="flex h-7 items-center px-3 text-xs">
-            {teams.length} {teams.length === 1 ? "team" : "teams"}
+            {data.teamCount} {data.teamCount === 1 ? "team" : "teams"}
           </CountPill>
         </div>
         <button type="button" className={cn(ADMIN_PRIMARY, "h-9")} onClick={() => setPanel({ mode: "create" })}>
@@ -111,8 +118,16 @@ export function TeamsView({
         </button>
       </div>
 
-      <div className={LIST_CARD}>
-        {teams.length === 0 ? (
+      <div className={cn(LIST_CARD, stale && "opacity-60")} aria-busy={stale || undefined}>
+        {failed && (
+          <p role="alert" className={cn("border-b border-[#E8EAED] px-5 py-3 text-[13px] dark:border-border", MUTED)}>
+            Couldn&apos;t load the teams.{" "}
+            <button type="button" onClick={retry} className="font-semibold underline">
+              Try again
+            </button>
+          </p>
+        )}
+        {data.teamCount === 0 ? (
           <p className={cn("px-5 py-12 text-center text-[13px]", MUTED)}>
             No teams yet. Create one to give people a manager and a place in the organization.
           </p>
@@ -140,7 +155,7 @@ export function TeamsView({
               {shown.length === 0 ? (
                 <tr>
                   <td colSpan={5} className={cn("h-28 text-center text-[13px]", MUTED)}>
-                    No teams match &ldquo;{query.trim()}&rdquo;.
+                    {typed ? <>No teams match &ldquo;{typed}&rdquo;.</> : "No teams on this page."}
                   </td>
                 </tr>
               ) : (
@@ -167,7 +182,7 @@ export function TeamsView({
           pages={pages}
           from={from}
           to={to}
-          total={rows.length}
+          total={data.total}
           pageSize={pageSize}
           onPage={setPage}
           onPageSize={(s) => {
@@ -188,11 +203,11 @@ export function TeamsView({
         <Suspense fallback={null}>
           <TeamPanel
             target={panel}
-            teams={teams}
+            known={known}
             onClose={() => setPanel(null)}
             onTarget={setPanel}
             onDelete={(team) => setDeleting(team)}
-            onChanged={() => router.refresh()}
+            onChanged={refresh}
           />
         </Suspense>
       )}
@@ -200,12 +215,11 @@ export function TeamsView({
         <Suspense fallback={null}>
           <DeleteTeamDialog
             team={deleting}
-            teams={teams}
             onClose={() => setDeleting(null)}
             onDeleted={() => {
               setDeleting(null);
               setPanel(null);
-              router.refresh();
+              refresh();
             }}
           />
         </Suspense>
@@ -223,7 +237,7 @@ function TeamRow({
   onDelete,
   onOpenTeam,
 }: {
-  row: TreeRow<TeamListItemDto>;
+  row: TeamTreeRowDto;
   index: number;
   open: boolean;
   onToggle: () => void;

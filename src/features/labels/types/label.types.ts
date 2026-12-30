@@ -26,3 +26,22 @@ export interface LabelListDto {
   // Whether the viewer may rename/recolor/delete labels (BR-2).
   canManage: boolean;
 }
+
+// Project Settings → Labels (17_labels BR-10, FILT-32): a management table,
+// paged on the server like Admin → Users.
+export const LABEL_TABLE_SIZES = [10, 25, 50] as const;
+export const LABEL_TABLE_SIZE = 10;
+
+export interface LabelTableDto {
+  /** One page, by name. */
+  items: LabelDto[];
+  /** How many labels match `q`. */
+  total: number;
+  /** The page read: past the last reads the last. */
+  page: number;
+  pageSize: number;
+  /** The words the page answers ("" for none). */
+  q: string;
+  canCreate: boolean;
+  canManage: boolean;
+}

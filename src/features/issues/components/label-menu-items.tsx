@@ -17,12 +17,15 @@ export function LabelMenuItems({
   selectedIds,
   onToggle,
   listClassName,
+  emptyText,
 }: {
-  /** The page the server rendered, the filter's labels after it. */
-  initial: { items: LabelOption[]; hasMore: boolean };
+  /** The page the server rendered, the filter's labels after it; read on open without one. */
+  initial?: { items: LabelOption[]; hasMore: boolean };
   selectedIds: readonly string[];
   onToggle: (label: LabelOption) => void;
   listClassName?: string;
+  /** Said when the organization has no labels at all. */
+  emptyText?: string;
 }) {
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
@@ -66,6 +69,9 @@ export function LabelMenuItems({
           >
             Couldn&apos;t load labels. Try again
           </button>
+        )}
+        {emptyText && search.status === "ready" && search.items.length === 0 && !search.settledQuery && (
+          <p className="px-2 py-1.5 text-[12px] text-muted-foreground">{emptyText}</p>
         )}
         {search.status === "ready" && search.items.length === 0 && search.settledQuery && (
           <p className="px-2 py-1.5 text-[12px] text-muted-foreground">

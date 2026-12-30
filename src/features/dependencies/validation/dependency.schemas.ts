@@ -42,3 +42,22 @@ export const createLinkSchema = z
   });
 
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
+
+/** BR-14 — the link row's search: a page, not a list to scroll. */
+export const LINK_CANDIDATES_TAKE = 20;
+export const LINK_CANDIDATES_MAX = 50;
+/** Below this the field asks nothing: one letter matches half the organisation. */
+export const LINK_SEARCH_MIN_CHARS = 2;
+
+export const linkCandidatesQuerySchema = z.object({
+  // Postgres refuses a NUL byte in text (22021); a bad request, not a 500.
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((q) => !q.includes("\u0000"), "Search can't contain a NUL character.")
+    .optional(),
+  take: z.coerce.number().int().min(1).max(LINK_CANDIDATES_MAX).default(LINK_CANDIDATES_TAKE),
+});
+
+export type LinkCandidatesQuery = z.infer<typeof linkCandidatesQuerySchema>;

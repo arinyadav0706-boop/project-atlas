@@ -53,23 +53,37 @@ describe("selfAndDescendants", () => {
 });
 
 describe("deleteConsequence", () => {
+  const D = (memberCount: number, childTeamNames: string[] = [], parentTeamName: string | null = null, childTeamCount = childTeamNames.length) => ({
+    memberCount,
+    childTeamNames,
+    childTeamCount,
+    parentTeamName,
+  });
+
   it("moves sub-teams to the top level and names the members (Stitch 24g)", () => {
-    expect(deleteConsequence(teams[1]!, teams)).toBe(
+    expect(deleteConsequence(D(6, ["Billing API", "Mobile App", "Platform"]))).toBe(
       "Billing API, Mobile App and Platform move to the top level. Its 6 members leave the team but stay in the organization.",
     );
   });
 
   it("moves sub-teams under the parent when there is one", () => {
-    expect(deleteConsequence(teams[2]!, teams)).toBe(
+    expect(deleteConsequence(D(24, ["Edge"], "Engineering"))).toBe(
       "Edge moves under Engineering. Its 24 members leave the team but stay in the organization.",
     );
   });
 
-  it("says so when there are no members, and uses the singular", () => {
-    expect(deleteConsequence(T("x", "X", null, 0), teams)).toBe("It has no members.");
-    expect(deleteConsequence(T("x", "X", null, 1), teams)).toBe(
-      "Its 1 member leaves the team but stays in the organization.",
+  it("counts the sub-teams past the names it was given (BR-12)", () => {
+    expect(deleteConsequence(D(0, ["A", "B"], "Root", 3))).toBe(
+      "A, B and 1 more team move under Root. It has no members.",
     );
+    expect(deleteConsequence(D(0, ["A"], null, 13))).toBe(
+      "A and 12 more teams move to the top level. It has no members.",
+    );
+  });
+
+  it("says so when there are no members, and uses the singular", () => {
+    expect(deleteConsequence(D(0))).toBe("It has no members.");
+    expect(deleteConsequence(D(1))).toBe("Its 1 member leaves the team but stays in the organization.");
   });
 });
 

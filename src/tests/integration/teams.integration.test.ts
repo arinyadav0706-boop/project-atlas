@@ -34,7 +34,7 @@ describe("CRUD + membership", () => {
     const team = await TeamService.create(s.adminActor, { name: "Platform", managerId: s.mgr.id });
     await TeamService.addMember(s.adminActor, team.id, s.u1.id);
 
-    const list = await TeamService.list(s.adminActor);
+    const list = (await TeamService.page(s.adminActor)).rows.map((r) => r.team);
     expect(list).toHaveLength(1);
     expect(list[0]!.memberCount).toBe(1);
     expect(list[0]!.manager?.id).toBe(s.mgr.id);
@@ -94,7 +94,7 @@ describe("Stitch 24 data (ADR-0080)", () => {
     await TeamService.addMember(s.adminActor, a.id, s.u1.id);
     await TeamService.addMember(s.adminActor, b.id, s.admin.id);
 
-    const alpha = (await TeamService.list(s.adminActor)).find((t) => t.id === a.id);
+    const alpha = (await TeamService.page(s.adminActor)).rows.find((r) => r.team.id === a.id)?.team;
     expect(alpha?.manager).toEqual({ id: s.mgr.id, name: "mgr", avatarUrl: "https://x/m.png" });
     expect((await TeamService.getDetail(s.adminActor, a.id)).members.map((m) => m.name)).toEqual(["u1", "u2"]);
 
@@ -163,7 +163,7 @@ describe("delete re-parents children and detaches members", () => {
     const membership = await prisma.teamMembership.findFirst({ where: { userId: s.u1.id } });
     expect(membership).toBeNull();
     // team soft-deleted (not in list)
-    expect((await TeamService.list(s.adminActor)).map((t) => t.id)).not.toContain(mid.id);
+    expect((await TeamService.page(s.adminActor)).rows.map((r) => r.team.id)).not.toContain(mid.id);
   });
 });
 

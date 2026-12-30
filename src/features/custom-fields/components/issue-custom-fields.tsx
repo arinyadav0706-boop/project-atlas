@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { DetailRow } from "@/features/issues/components/detail/detail-row";
 import { CustomFieldControl } from "@/features/custom-fields/components/custom-field-control";
 import type {
+  CustomFieldMemberDto,
   CustomFieldValueDto,
   IssueCustomFieldDto,
 } from "@/features/custom-fields/types/custom-field.types";
@@ -20,6 +21,7 @@ import type {
 export function IssueCustomFields({
   issueId,
   initial,
+  members,
   canEdit,
   variant = "stack",
 }: {
@@ -27,6 +29,8 @@ export function IssueCustomFields({
   variant?: "stack" | "rows";
   issueId: string;
   initial: IssueCustomFieldDto[];
+  /** The issue's project members, for USER fields (BR-9a). */
+  members: readonly CustomFieldMemberDto[];
   canEdit: boolean;
 }) {
   const [fields, setFields] = useState(initial);
@@ -66,6 +70,7 @@ export function IssueCustomFields({
               <div className={cn("min-w-0", saving === field.fieldId && "opacity-60")}>
                 <CustomFieldControl
                   field={field}
+                  members={members}
                   disabled={!canEdit || saving === field.fieldId}
                   onCommit={(value) => commit(field.fieldId, value)}
                 />
@@ -112,6 +117,7 @@ export function IssueCustomFields({
             <div className={cn(saving === field.fieldId && "opacity-60")}>
               <CustomFieldControl
                 field={field}
+                members={members}
                 disabled={!canEdit || saving === field.fieldId}
                 onCommit={(value) => commit(field.fieldId, value)}
               />

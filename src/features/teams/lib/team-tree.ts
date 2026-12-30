@@ -1,5 +1,6 @@
 // The Teams list as a tree (Stitch 24e, ADR-0080), drawn from parentTeamId.
-// Presentation only: the hierarchy rules live in TeamService.
+// Pure, so TeamService draws the page's rows with it (20_teams BR-12) and the
+// rules it backs are tested without a database.
 
 export interface TreeTeam {
   id: string;
@@ -67,22 +68,23 @@ function listOf(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** Stitch 24g's sentence: what deleting a team does (20_teams BR-6). */
-export function deleteConsequence(
-  team: TreeTeam & { memberCount: number },
-  teams: TreeTeam[],
-): string {
-  const children = teams
-    .filter((t) => t.parentTeamId === team.id)
-    .map((t) => t.name)
-    .sort((a, b) => a.localeCompare(b));
-  const parent = team.parentTeamId ? teams.find((t) => t.id === team.parentTeamId) : undefined;
+/**
+ * Stitch 24g's sentence: what deleting a team does (20_teams BR-6). The
+ * sub-teams come with the team (BR-12): the first few by name and how many.
+ */
+export function deleteConsequence(team: {
+  parentTeamName: string | null;
+  memberCount: number;
+  childTeamNames: string[];
+  childTeamCount: number;
+}): string {
   const parts: string[] = [];
-  if (children.length > 0) {
-    const verb = children.length === 1 ? "moves" : "move";
-    parts.push(
-      `${listOf(children)} ${verb} ${parent ? `under ${parent.name}` : "to the top level"}.`,
-    );
+  const count = Math.max(team.childTeamCount, team.childTeamNames.length);
+  if (count > 0) {
+    const rest = count - team.childTeamNames.length;
+    const names = rest > 0 ? [...team.childTeamNames, `${rest} more ${rest === 1 ? "team" : "teams"}`] : team.childTeamNames;
+    const verb = count === 1 ? "moves" : "move";
+    parts.push(`${listOf(names)} ${verb} ${team.parentTeamName ? `under ${team.parentTeamName}` : "to the top level"}.`);
   }
   const n = team.memberCount;
   parts.push(

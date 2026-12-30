@@ -5,13 +5,15 @@ import {
   requireMutationActor,
 } from "@/features/authentication/services/actor.service";
 import { TeamService } from "@/features/teams/services/team.service";
-import { createTeamSchema } from "@/features/teams/validation/team.schemas";
+import { createTeamSchema, teamListQuerySchema } from "@/features/teams/validation/team.schemas";
 
-// GET /api/admin/teams — teams with manager + member counts (MANAGE_TEAMS).
-export async function GET() {
+// GET /api/admin/teams?q=&page=&pageSize=&collapsed= — a page of the teams
+// tree, or of a search's matches (20_teams BR-12, MANAGE_TEAMS).
+export async function GET(request: NextRequest) {
   return handleRoute(async () => {
     const actor = await requireActor();
-    return NextResponse.json(await TeamService.list(actor));
+    const query = teamListQuerySchema.parse(Object.fromEntries(request.nextUrl.searchParams));
+    return NextResponse.json(await TeamService.page(actor, query));
   });
 }
 

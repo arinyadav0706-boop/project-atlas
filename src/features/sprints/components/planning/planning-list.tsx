@@ -1,6 +1,6 @@
 "use client";
 
-import { useDroppable } from "@dnd-kit/core";
+import { useDroppable, type DraggableSyntheticListeners } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/shared/lib/utils";
@@ -12,6 +12,7 @@ import {
   IssueRow,
   type GroupState,
 } from "@/features/issues/components/issue-group";
+import { RowEditingProvider } from "@/features/issues/components/issue-row-cells";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
 import type { ListId } from "./list-ids";
 
@@ -26,6 +27,30 @@ import type { ListId } from "./list-ids";
 let lastDragEnd = 0;
 export function markDragEnd() {
   lastDragEnd = Date.now();
+}
+
+/**
+ * A press that belongs to an editable cell (FILT-15): on the cell itself, or
+ * inside its menu, which is portalled out of the row in the DOM but still
+ * bubbles through it in React. It opens the cell; it must not start a drag.
+ */
+export function pressIsCells(event: React.SyntheticEvent): boolean {
+  const target = event.target as Node;
+  if (!(event.currentTarget as Node).contains(target)) return true;
+  return target instanceof Element && target.closest("[data-row-edit]") !== null;
+}
+
+/** dnd-kit's activators (pointer down, key down), skipping the cells' presses. */
+function outsideCells(listeners: DraggableSyntheticListeners): DraggableSyntheticListeners {
+  if (!listeners) return listeners;
+  return Object.fromEntries(
+    Object.entries(listeners).map(([name, handler]) => [
+      name,
+      (event: React.SyntheticEvent) => {
+        if (!pressIsCells(event)) handler(event);
+      },
+    ]),
+  );
 }
 
 function SortableIssueRow({
@@ -51,7 +76,7 @@ function SortableIssueRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      {...(draggable ? { ...attributes, ...listeners } : {})}
+      {...(draggable ? { ...attributes, ...outsideCells(listeners) } : {})}
       // Not a button: the row holds a link and a checkbox of its own.
       role={draggable ? "listitem" : undefined}
       aria-roledescription={draggable ? "Draggable issue" : undefined}
@@ -85,11 +110,13 @@ function SortableIssueRow({
   );
 }
 
-/** The card the pointer carries while dragging. */
+/** The card the pointer carries while dragging: a picture, so no controls. */
 export function DragRow({ item, thisYear }: { item: IssueListItemDto; thisYear: number }) {
   return (
     <div className="rotate-[0.6deg] cursor-grabbing overflow-hidden rounded-[8px] border border-brand bg-surface shadow-[0_12px_32px_rgba(16,24,40,0.18)]">
-      <IssueRow item={item} selectable={false} selected={false} onSelect={() => {}} thisYear={thisYear} look="backlog" />
+      <RowEditingProvider value={null}>
+        <IssueRow item={item} selectable={false} selected={false} onSelect={() => {}} thisYear={thisYear} look="backlog" />
+      </RowEditingProvider>
     </div>
   );
 }

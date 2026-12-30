@@ -3,7 +3,11 @@ import type { Actor } from "@/shared/types/actor";
 
 vi.mock("@/features/teams/repositories/team.repository", () => ({
   TeamRepository: {
-    listByOrg: vi.fn(),
+    listRowsByIds: vi.fn(),
+    searchCount: vi.fn(),
+    searchPage: vi.fn(),
+    parentOptionPage: vi.fn(),
+    parentOptionsByIds: vi.fn(),
     hierarchyRows: vi.fn(),
     findById: vi.fn(),
     findDetail: vi.fn(),
@@ -138,19 +142,88 @@ describe("getMyTeam", () => {
   });
 });
 
-describe("Stitch 24 picker and list data (ADR-0080)", () => {
-  it("lists the manager's avatar", async () => {
-    repo.listByOrg.mockResolvedValue([
-      {
-        id: "t1",
-        name: "Platform",
-        parentTeamId: null,
-        manager: { id: "m1", name: "Rahul", avatarUrl: "https://x/a.png" },
-        parentTeam: null,
-        _count: { memberships: 4 },
-      },
+describe("Admin Teams' page (20_teams BR-12, FILT-31)", () => {
+  const lean = [
+    { id: "eng", name: "Engineering", parentTeamId: null, managerId: null },
+    { id: "plat", name: "Platform", parentTeamId: "eng", managerId: null },
+    { id: "bill", name: "Billing", parentTeamId: "eng", managerId: null },
+    { id: "ops", name: "Ops", parentTeamId: null, managerId: null },
+  ];
+  const row = (id: string, name: string, parentTeamId: string | null = null) => ({
+    id,
+    name,
+    parentTeamId,
+    manager: id === "eng" ? { id: "m1", name: "Rahul", avatarUrl: "https://x/a.png" } : null,
+    parentTeam: parentTeamId ? { name: "Engineering" } : null,
+    _count: { memberships: 4 },
+  });
+
+  beforeEach(() => {
+    repo.hierarchyRows.mockResolvedValue(lean as never);
+    const all = [row("eng", "Engineering"), row("plat", "Platform", "eng"), row("bill", "Billing", "eng"), row("ops", "Ops")];
+    repo.listRowsByIds.mockImplementation(((_org: string, ids: string[]) =>
+      Promise.resolve(all.filter((r) => ids.includes(r.id)))) as never);
+  });
+
+  it("forbids a non-admin", async () => {
+    await expect(TeamService.page(member)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(TeamService.parentOptions(member)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("slices the tree's rows and reads only the page's teams", async () => {
+    const page = await TeamService.page(admin, { page: 2, pageSize: 2 });
+    expect(page.rows.map((r) => [r.team.name, r.depth])).toEqual([
+      ["Platform", 1],
+      ["Ops", 0],
+    ]);
+    expect(page).toMatchObject({ total: 4, page: 2, pageSize: 2, teamCount: 4 });
+    expect(repo.listRowsByIds).toHaveBeenCalledWith("org-1", ["plat", "ops"]);
+    expect(repo.searchPage).not.toHaveBeenCalled();
+  });
+
+  it("names the manager's avatar and each team's sub-teams (BR-6)", async () => {
+    const [eng] = (await TeamService.page(admin)).rows;
+    expect(eng?.team.manager).toEqual({ id: "m1", name: "Rahul", avatarUrl: "https://x/a.png" });
+    expect(eng?.team).toMatchObject({ childTeamNames: ["Billing", "Platform"], childTeamCount: 2, memberCount: 4 });
+    expect(eng?.hasChildren).toBe(true);
+  });
+
+  it("drops a team deleted between the two reads instead of failing", async () => {
+    repo.listRowsByIds.mockResolvedValue([row("eng", "Engineering")] as never);
+    const page = await TeamService.page(admin, { collapsed: ["eng"] });
+    expect(page.rows.map((r) => r.team.id)).toEqual(["eng"]);
+    expect(page.total).toBe(2);
+  });
+
+  it("searches flat, skipping to the clamped page", async () => {
+    repo.searchCount.mockResolvedValue(3);
+    repo.searchPage.mockResolvedValue([row("ops", "Ops")] as never);
+    const page = await TeamService.page(admin, { q: "o", page: 9, pageSize: 2 });
+    expect(repo.searchPage).toHaveBeenCalledWith("org-1", "o", { skip: 2, take: 2 });
+    expect(page).toMatchObject({ total: 3, page: 2 });
+    expect(page.rows).toEqual([expect.objectContaining({ depth: 0, hasChildren: false })]);
+  });
+
+  it("asks for the parent picker's page without the team's subtree, the chosen parent after it", async () => {
+    repo.parentOptionPage.mockResolvedValue([
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+      { id: "c", name: "C" },
     ] as never);
-    const [row] = await TeamService.list(admin);
-    expect(row?.manager).toEqual({ id: "m1", name: "Rahul", avatarUrl: "https://x/a.png" });
+    repo.parentOptionsByIds.mockResolvedValue([{ id: "z", name: "Z" }, { id: "a", name: "A" }] as never);
+    const page = await TeamService.parentOptions(admin, { teamId: "eng", take: 2, ids: ["z", "a"] });
+    const call = repo.parentOptionPage.mock.calls[0]![1];
+    expect([...call.excludeIds].sort()).toEqual(["bill", "eng", "plat"]);
+    expect(call.take).toBe(3);
+    expect(repo.parentOptionsByIds).toHaveBeenCalledWith("org-1", ["z", "a"], call.excludeIds);
+    expect(page).toEqual({ items: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "z", name: "Z" }], hasMore: true });
+  });
+
+  it("excludes nothing for a new team and skips the hierarchy read", async () => {
+    repo.parentOptionPage.mockResolvedValue([] as never);
+    await TeamService.parentOptions(admin, {});
+    expect(repo.hierarchyRows).not.toHaveBeenCalled();
+    expect(repo.parentOptionPage).toHaveBeenCalledWith("org-1", { q: undefined, excludeIds: [], take: 51 });
+    expect(repo.parentOptionsByIds).not.toHaveBeenCalled();
   });
 });

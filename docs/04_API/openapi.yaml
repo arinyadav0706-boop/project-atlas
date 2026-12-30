@@ -306,16 +306,62 @@ paths:
   /admin/teams:
     get:
       tags: [admin]
-      summary: Teams with manager and direct member count, by name (MANAGE_TEAMS; 20_teams)
+      summary: A page of the teams tree, or of a search's matches (MANAGE_TEAMS; 20_teams BR-12)
+      description: >
+        Without `q`, the organization's live teams as a tree: depth-first,
+        siblings by name, each sub-team right after its parent; the teams under
+        a `collapsed` id are left out. The page counts these rows, so a
+        sub-team never appears without its parent before it (FILT-31). With
+        `q`, the teams whose name or manager's name contains `q`, flat, by
+        name (`depth` 0, `hasChildren` false). `total` counts the rows either
+        way; `teamCount` counts every live team. A `page` past the last reads
+        the last, and `page` says which was read.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 80 }
+          description: >
+            Case-insensitive match on any part of the team's or its manager's
+            name; trimmed, empty = the tree. `%`, `_` and `\` match themselves
+            (SEC-7). A NUL character is refused with 422.
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: collapsed
+          in: query
+          required: false
+          schema: { type: string }
+          description: Comma-separated ids of teams whose sub-teams are hidden; at most 200. Ignored with `q`.
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/TeamListItem" }
+                type: object
+                required: [rows, total, page, pageSize, teamCount]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [team, depth, hasChildren]
+                      properties:
+                        team: { $ref: "#/components/schemas/TeamListItem" }
+                        depth: { type: integer, description: 0 for a top-level team (or any search match) }
+                        hasChildren: { type: boolean, description: It has live sub-teams (always false in a search) }
+                  total: { type: integer, description: Rows in the tree as collapsed, or matches of `q` }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+                  teamCount: { type: integer, description: Every live team in the organization }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [admin]
       summary: Create a team (MANAGE_TEAMS)
@@ -336,6 +382,58 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /admin/teams/parent-options:
+    get:
+      tags: [admin]
+      summary: The Parent team picker's page, without the team's own subtree (MANAGE_TEAMS; 20_teams BR-4, BR-12)
+      description: >
+        Live teams by name for the team panel's Parent team picker. `teamId`
+        (the team being edited) and every team under it are never listed,
+        so the picker can't offer a cycle (BR-4); the PATCH still refuses
+        one. `hasMore` says the page was cut at `take`; the picker then
+        searches with `q`. Each id in `ids` that may be listed and isn't on
+        the page follows it, by name, so the current parent is named.
+      parameters:
+        - name: teamId
+          in: query
+          required: false
+          schema: { type: string }
+          description: The team being edited; omitted for a new team.
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 80 }
+          description: Case-insensitive match on any part of the name; `%`, `_` and `\` match themselves (SEC-7). A NUL character is refused with 422.
+        - name: take
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: ids
+          in: query
+          required: false
+          schema: { type: string }
+          description: Comma-separated team ids to name even past the page; at most 20.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                  hasMore: { type: boolean, description: More teams match than `take`; the asked-for `ids` aren't counted. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /admin/teams/{teamId}:
     parameters:
       - name: teamId
@@ -344,7 +442,7 @@ paths:
         schema: { type: string }
     get:
       tags: [admin]
-      summary: One team with its members, by name (MANAGE_TEAMS)
+      summary: One team, as its list row, with its members by name (MANAGE_TEAMS)
       responses:
         "200":
           description: OK
@@ -1244,7 +1342,7 @@ paths:
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
-        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
+        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC, RESOLVED_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). RESOLVED_DESC is `resolvedAt` newest first with open issues last, `id` ascending breaking ties (BR-17a); this project list only, not the cross-project list or saved views (FILT-35). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -2014,6 +2112,39 @@ paths:
             Jira stores cycles happily; a loop is unschedulable by definition,
             and every consumer of this table would otherwise need its own guard.
         "422": { description: Self-link, or an issue outside the caller's organisation }
+
+  /issues/{issueId}/links/candidates:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: Issues this one could link to — the link row's search
+      description: >
+        27_dependencies BR-14 (DEP-3). The Issues list's match (22_saved_views
+        BR-15): a key-shaped `q` ("VWP-42") finds keys starting with it, a
+        plain number finds that issue number in every project, anything else
+        is a title substring; `%`, `_` and `\` are literal (SEC-7). Scoped to
+        the projects the caller can see (the BR-6 scope, decided server-side),
+        never this issue itself, nor deleted issues or projects. An exact key
+        match comes first, then newest updated. `linked` says how each row is
+        already linked to this issue, from this end; linking it the same way
+        again is the existing 409. Fewer than 2 characters returns no items.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 }, description: "A key, an issue number or title words. A NUL is a 422." }
+        - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/LinkCandidate" } }
+                  hasMore: { type: boolean, description: More match than `take`; the picker says "Type to find more". }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "`q` over 100 characters or holding a NUL, or `take` out of range" }
 
   /issue-links/{linkId}:
     delete:
@@ -3618,7 +3749,11 @@ paths:
         `take`; the dialog then searches with `q` instead of filtering its own
         list. `total` is how many views match `q`. `names` names the ids in
         these views' filters, as `filterNames` does for the page (BR-14c), so a
-        view opened from the dialog shows named chips.
+        view opened from the dialog shows named chips. Each id in `ids` that
+        the caller may open and that isn't on the page follows it, by name,
+        so a picker (dashboards' saved-view field) names its chosen view
+        (FILT-32); other ids are ignored, and neither `hasMore` nor `total`
+        counts them.
       parameters:
         - name: q
           in: query
@@ -3632,6 +3767,11 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: ids
+          in: query
+          required: false
+          schema: { type: string }
+          description: Comma-separated view ids to name even past the page; at most 20, duplicates ignored.
       responses:
         "200":
           description: OK
@@ -5721,7 +5861,7 @@ components:
 
     TeamListItem:
       type: object
-      required: [id, name, manager, parentTeamId, parentTeamName, memberCount]
+      required: [id, name, manager, parentTeamId, parentTeamName, memberCount, childTeamNames, childTeamCount]
       properties:
         id: { type: string }
         name: { type: string }
@@ -5739,26 +5879,31 @@ components:
         parentTeamId: { type: string, nullable: true }
         parentTeamName: { type: string, nullable: true }
         memberCount: { type: integer, description: Direct members only. }
+        childTeamNames:
+          type: array
+          items: { type: string }
+          description: The first 10 live sub-teams by name, for the delete sentence (BR-6, BR-12).
+        childTeamCount: { type: integer, description: Every live sub-team. }
 
     TeamDetail:
-      type: object
-      required: [id, name, managerId, parentTeamId, members]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        managerId: { type: string, nullable: true }
-        parentTeamId: { type: string, nullable: true }
-        members:
-          type: array
-          description: Ordered by name (ADR-0080).
-          items:
-            type: object
-            required: [userId, name, email, avatarUrl]
-            properties:
-              userId: { type: string }
-              name: { type: string }
-              email: { type: string }
-              avatarUrl: { type: string, nullable: true }
+      description: The list row's fields (TeamListItem) plus `managerId` and the members.
+      allOf:
+        - $ref: "#/components/schemas/TeamListItem"
+        - type: object
+          required: [managerId, members]
+          properties:
+            managerId: { type: string, nullable: true }
+            members:
+              type: array
+              description: Ordered by name (ADR-0080).
+              items:
+                type: object
+                required: [userId, name, email, avatarUrl]
+                properties:
+                  userId: { type: string }
+                  name: { type: string }
+                  email: { type: string }
+                  avatarUrl: { type: string, nullable: true }
 
     TeamWrite:
       type: object
@@ -6709,6 +6854,31 @@ components:
             projectId: { type: string }
             projectKey: { type: string }
 
+    LinkCandidate:
+      type: object
+      description: One row of the link row's search (27_dependencies BR-14) — what the row draws.
+      required: [id, key, title, type, projectId, projectKey, projectName, workflowStatus, linked]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        type: { $ref: "#/components/schemas/IssueType" }
+        projectId: { type: string }
+        projectKey: { type: string }
+        projectName: { type: string }
+        workflowStatus:
+          type: object
+          required: [name, color]
+          properties:
+            name: { type: string }
+            color: { type: string }
+        linked:
+          type: array
+          description: The relations this issue already has with the row, read from this issue (as IssueLink.relation). Empty when not linked.
+          items:
+            type: string
+            enum: [BLOCKS, IS_BLOCKED_BY, RELATES_TO, DUPLICATES, IS_DUPLICATED_BY]
+
     ChecklistItemCreate:
       type: object
       required: [text]
@@ -7212,6 +7382,7 @@ components:
         dueDate: { type: string, format: date-time, nullable: true }
         dueOverdue: { type: boolean, description: "Open, and due before today on the organization's clock (ADR-0095). Due today is not overdue." }
         startDate: { type: string, format: date, nullable: true, description: "The planned start; the Issues page's optional Start column (04_issues BR-20)." }
+        resolvedAt: { type: string, format: date-time, nullable: true, description: "When the issue last entered Done; null while open (04_issues BR-17, ADR-0088). Shown as the organization's day: the Issues page's optional Resolved column and \"Resolved <day>\" on the issue page and drawer (BR-17a)." }
         epicId: { type: string, nullable: true }
         epicKey: { type: string, description: Present when the issue has an epic. }
         epicTitle: { type: string, description: Present when the issue has an epic. }

@@ -19,6 +19,23 @@ describe("the Issues page's URL state (04_issues BR-10, BR-19, BR-20)", () => {
     expect(issueListSearch({ filter: {}, sort: "UPDATED_DESC", group: "status", showStart: true })).toContain("cols=start");
   });
 
+  it("keeps the Resolved column beside the Start one, and still reads an older cols=start link (BR-17a)", () => {
+    const both = issueListSearch({
+      filter: {},
+      sort: "RESOLVED_DESC",
+      group: "status",
+      showStart: true,
+      showResolved: true,
+    });
+    const back = readListQuery(new URLSearchParams(both.slice(1)));
+    expect(back).toMatchObject({ sort: "RESOLVED_DESC", showStart: true, showResolved: true });
+    const resolvedOnly = readListQuery(new URLSearchParams("cols=resolved"));
+    expect(resolvedOnly.showResolved).toBe(true);
+    expect(resolvedOnly.showStart).toBeUndefined();
+    expect(readListQuery(new URLSearchParams("cols=start")).showResolved).toBeUndefined();
+    expect(issueListSearch({ filter: {}, sort: "RANK", group: "status" })).not.toContain("cols");
+  });
+
   it("writes due today, by assignee, as one link", () => {
     const search = issueListSearch({ filter: { due: "TODAY", openOnly: true }, sort: "UPDATED_DESC", group: "assignee" });
     const back = readListQuery(new URLSearchParams(search.slice(1)));

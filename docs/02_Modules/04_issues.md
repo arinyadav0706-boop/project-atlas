@@ -99,7 +99,7 @@ and Sprint are all views over `Issue`.
   - "View all" narrows the page to that status.
   Filters (type, status, assignee, priority, labels, epic, sprint, blocked,
   due, completed (BR-17), search) and the sort (Rank by default, or updated, created, due,
-  priority, key) live in the URL, so a filtered list can be shared and Back
+  priority, key, recently resolved — BR-17a) live in the URL, so a filtered list can be shared and Back
   restores it. A column header row (Type · Key · Title · Status · Priority ·
   Assignee · Due) sits above the groups; no story-points column. Rows can be
   selected for bulk edit and bulk delete (23_bulk_edit BR-15) by anyone who can
@@ -263,6 +263,19 @@ and Sprint are all views over `Issue`.
     a status category change and a status delete (30_workflow BR-2a), all
     through one rule (`features/issues/lib/resolution.ts`).
   - It is non-null exactly when the status category is `DONE`.
+- BR-17a (the resolution date is visible, FILT-3, 2026-12-30): the issue page's
+  created/updated card and the drawer's Details show **Resolved <day>** while
+  `resolvedAt` is set ("Dec 21", with the year when it isn't this one). The day
+  is the organization's (ADR-0095) — the day `completedFrom`/`completedTo` and
+  Home's Completed count it on — not the reader's. The project Issues page has
+  an optional **Resolved** column (the ⋯ menu's "Show resolved date", kept in
+  the link with the Start column as `cols=start,resolved`; an older
+  `cols=start` link still reads) and a **Recently resolved** sort
+  (`RESOLVED_DESC`): `resolvedAt` newest first, open issues (no resolution)
+  after every resolved one, `id` ascending breaking ties, so the keyset cursor
+  and the previous/next arrows walk it like the due-date sorts (BR-14). It is
+  not offered on the cross-project list, saved views or dashboards yet (22_saved_views
+  BR-6, FILT-35).
 - BR-18 (completed between days, audit H-14): the issue filter takes
   `completedFrom` and `completedTo`, days on the organization's clock (ADR-0095:
   the instants from the first day's 00:00 to the last day's 24:00 in its zone),
@@ -305,8 +318,21 @@ and Sprint are all views over `Issue`.
   week (the browser's day, FILT-13); the cross-project More filters panel has
   the two day inputs.
 - BR-21 (inline edit on the list — Asana's default table, V2 Epic 6): on the
-  project Issues page a member or lead edits status, assignee, priority and
-  due date in the row.
+  project Issues page, the Backlog's rows (Stitch 08, 06_backlog BR-14) and the
+  cross-project table at `/issues` (Stitch 13, 22_saved_views BR-2d) a member
+  or lead edits status, assignee, priority and due date in the row (FILT-15,
+  2026-12-30, for the last two).
+  - Who may edit is the server's answer, per row. The project Issues page and
+    the Backlog ask the project once: ACTIVE, and the caller a LEAD or MEMBER
+    (an org admin counts as a lead). On `/issues` rows span projects with
+    different roles, so each row carries the list's own `readOnly` mark
+    (22_saved_views BR-2c): a VIEWER's or non-member's row draws values, not
+    controls.
+  - A row's menus are its own project's: the status menu that project's
+    workflow moves, the assignee menu that project's members. `/issues` reads
+    them (`GET /projects/{id}/statuses`, `GET /projects/{id}/members`) the
+    first time a cell of that project is hovered, focused or opened, once per
+    project; the menu says "Loading…" until they arrive.
   - Each cell opens the issue page's own menu (StatusItems, AssigneeItems,
     PriorityItems) or the browser's date picker, and sends the issue page's
     own write with the row's version: `POST /issues/{id}/transition`,
@@ -320,6 +346,9 @@ and Sprint are all views over `Issue`.
   - Every cell is a button: Tab reaches it, Enter or Space opens it, the menu
     takes the arrows, Escape returns focus. A click on a cell or its menu
     never opens the row.
+  - On the Backlog a press on a cell, or in its menu, never starts a drag, and
+    a drag never opens a cell: the click a drop ends with is swallowed, and
+    the card the pointer carries has no controls.
 - BR-22 (no team, RP-22, amended 2026-12-28): the issue filter takes
   `noTeam=true`, the issues Delivery's rollup counts under No team: assigned
   to someone who is not an active account in a live team (22_saved_views
@@ -345,7 +374,7 @@ BR-17; migration `20261227120000_issue_resolved_at`, ADR-0088).
 `due=TODAY`, `startFrom`/`startTo` — BR-19, BR-20 — and
 `completedFrom`/`completedTo` — BR-18 — and `noTeam` — BR-22; the POST takes `sprintId`,
 `labelIds`, `componentIds` — BR-12 — and `startDate` — BR-20; list rows
-carry `startDate`),
+carry `startDate` and `resolvedAt` — BR-17a; `sort=RESOLVED_DESC` — BR-17a),
 `GET/PATCH/DELETE /issues/{issueId}` (the PATCH takes `reporterId` — BR-16), `GET /issues/{issueId}/activity`
 (BR-13), `GET /projects/{projectId}/issues/neighbours` (BR-14),
 `GET /projects/{projectId}/issues/drawer?key=` (BR-15: the drawer's one read,
@@ -388,8 +417,9 @@ After the "+ Filter" pill come the Due today, Overdue and Due this week
 toggles (BR-19); on the right, "Due today by assignee", Group (Status,
 Assignee, Priority, None) and Sort. An assignee group's header is the person's
 avatar and name, a priority group's the priority mark. Status, priority,
-assignee and due date edit in place (BR-21); the ⋯ menu adds an optional
-Start column (BR-20).
+assignee and due date edit in place (BR-21), as they do on the Backlog's rows
+and the cross-project table; the ⋯ menu adds an optional Start column (BR-20)
+and an optional Resolved column after Due (BR-17a).
 
 **Create issue dialog (v1.2, Stitch 12, 12b, 12c):** a 680px dialog opened from
 the project header, a group's "Create issue" row, the top bar's "+ Create" and
@@ -414,7 +444,7 @@ description, checklist, subtasks table, linked issues, development, attachments,
 Comments · Activity · Time tabs) and a 320px sidebar with Details (status,
 assignee, reporter, priority, sprint, epic, labels, components, start and due
 dates, custom fields), Time tracking (estimate, logged, remaining and a bar,
-"Log time") and the created and updated lines. The top row has the breadcrumb,
+"Log time") and the created, resolved (while Done, BR-17a) and updated lines. The top row has the breadcrumb,
 the previous and next arrows with "3 of N" (BR-14), copy link and the ⋯ menu.
 The drawer is 640px with the same header actions plus "Open full page" and
 close, a row of status, assignee, priority, sprint and due date controls, and
@@ -475,6 +505,14 @@ all development", is its own page (34_code_integration BR-16).
 - Given `completedFrom=2026-12-21&completedTo=2026-12-27`, then the list holds
   exactly the issues whose `resolvedAt` falls on those days, and no open issue
   (BR-17).
+- Given an issue finished at 20:00 UTC on Dec 21 in an organization on
+  Asia/Kolkata, then the issue page and the drawer say "Resolved Dec 22", and
+  with "Show resolved date" on, its row's Resolved column says "Dec 22"; once it
+  is reopened, neither shows a resolution (BR-17a).
+- Given a project list sorted by Recently resolved with 60 issues of which 30
+  are open, then page one starts with the latest finished, every resolved
+  issue comes before every open one, and paging 25 at a time visits every row
+  exactly once (BR-17a).
 - Given open issues due today for Asha (2), Ravi (1) and nobody (1), when "Due
   today by assignee" is pressed, then the page shows Asha 2, Ravi 1, then
   Unassigned 1, and an issue due tomorrow or one done today is not listed.
@@ -488,6 +526,14 @@ all development", is its own page (34_code_integration BR-16).
   version, workflow), then the row shows the old value and a toast says why.
 - Given a viewer, then the list's cells are values, not buttons, and the API
   refuses their write.
+- Given a member on the Backlog, when they change a row's status or due date
+  in place, then the row changes where it is, no drag starts, and a reload
+  shows it saved; a press-and-drag that starts on the row (not a cell) still
+  reorders (FILT-15).
+- Given `/issues` listing one project the caller is a MEMBER of and one they
+  are a VIEWER of, then the member project's rows edit in place, the
+  assignee menu lists only that project's members, the status menu only its
+  workflow's moves, and the viewer project's rows are values (FILT-15).
 - Given the list grouped by priority (or by assignee), when the issue page's
   next arrow is pressed from the first row, then it visits every row once in
   the order the page draws them, group by group, and "N of M" counts up by

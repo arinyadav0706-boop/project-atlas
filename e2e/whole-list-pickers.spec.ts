@@ -72,3 +72,107 @@ test("the view panel counts every view, and View all finds them", async ({ page 
     for (const id of ids) await page.request.delete(`/api/saved-views/${id}`);
   }
 });
+
+// FILT-32: Settings → Labels pages on the server (17_labels BR-10), the
+// automation builder's label menu searches (BR-9), and dashboards' saved-view
+// field is a searched picker (25_dashboards, 22_saved_views BR-16a).
+
+test("Settings → Labels reads a page with a count, the next page and a search from the server", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signInAs(page, DEMO_USERS.lead);
+  const projectId = await createProject(page, `Labels table ${Date.now()}`);
+  const tag = Date.now().toString(36);
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < 11; i++) {
+      ids.push((await made(page, "/api/labels", { name: `tb-${tag}-${String(i).padStart(2, "0")}`, color: "#2563EB" })).id);
+    }
+    const main = page.locator("#main");
+    // Our 11 alone, through the URL's words: a page of 10 and a count.
+    await page.goto(`/projects/${projectId}/settings/labels?q=tb-${tag}`);
+    await expect(main.getByText("Showing 1–10 of 11")).toBeVisible({ timeout: 15000 });
+    await expect(main.getByRole("link", { name: `tb-${tag}-10`, exact: true })).toHaveCount(0);
+
+    await main.getByRole("navigation", { name: "Labels pages" }).getByRole("button", { name: "Next page" }).click();
+    await page.waitForURL(/page=2/);
+    await expect(main.getByRole("link", { name: `tb-${tag}-10`, exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(main.getByText("Showing 11–11 of 11")).toBeVisible();
+
+    // Typing searches the server after a pause, from the first page.
+    await main.getByRole("searchbox", { name: "Filter labels" }).fill(`tb-${tag}-03`);
+    await page.waitForURL(new RegExp(`q=tb-${tag}-03`));
+    await expect(main.getByRole("link", { name: `tb-${tag}-03`, exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(main.getByRole("link", { name: `tb-${tag}-04`, exact: true })).toHaveCount(0);
+  } finally {
+    for (const id of ids) await page.request.delete(`/api/labels/${id}`);
+  }
+});
+
+test("the automation builder's Has label menu finds a label past its first page and names it", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signInAs(page, DEMO_USERS.lead);
+  const projectId = await createProject(page, `Rule labels ${Date.now()}`);
+  const tag = Date.now().toString(36);
+  const ids: string[] = [];
+  try {
+    // 51 of ours guarantees more labels than one page.
+    for (let i = 0; i < 51; i++) {
+      ids.push((await made(page, "/api/labels", { name: `zr-${tag}-${String(i).padStart(2, "0")}`, color: "#2563EB" })).id);
+    }
+    await page.goto(`/projects/${projectId}/settings/automations`);
+    const main = page.locator("#main");
+    await main.getByRole("button", { name: "+ New rule" }).click();
+    const dialog = page.getByRole("dialog", { name: "New rule" });
+    await dialog.getByLabel("Rule name").fill(`Label rule ${tag}`);
+    await dialog.getByRole("button", { name: "+ Add condition" }).click();
+    await dialog.getByRole("combobox", { name: "Condition" }).selectOption("HAS_LABEL");
+    await expect(dialog.getByText("Pick at least one value for “Has label”.")).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Add a label" }).click();
+    await expect(page.getByText("Type to find more")).toBeVisible({ timeout: 15000 });
+    const last = `zr-${tag}-50`;
+    await page.getByRole("textbox", { name: "Find a label" }).fill(last);
+    await page.getByRole("menuitemcheckbox", { name: last, exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog.getByRole("button", { name: `Remove ${last}`, exact: true })).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Create rule" }).click();
+    await expect(dialog).toBeHidden();
+    // The saved rule's sentence names the label it was given.
+    await expect(main.getByRole("list", { name: "Rules" }).getByText(last)).toBeVisible({ timeout: 15000 });
+    await page.reload();
+    await expect(main.getByRole("list", { name: "Rules" }).getByText(last)).toBeVisible({ timeout: 15000 });
+  } finally {
+    for (const id of ids) await page.request.delete(`/api/labels/${id}`);
+  }
+});
+
+test("a dashboard card picks its saved view from a searched list, and edit names it", async ({ page }) => {
+  await signInAs(page, DEMO_USERS.lead);
+  const tag = Date.now().toString(36);
+  const view = await made(page, "/api/saved-views", { name: `Picker view ${tag}`, filter: { type: "BUG" } });
+  const dashboard = await made(page, "/api/dashboards", { name: `Picker board ${tag}` });
+  try {
+    await page.goto(`/dashboards?d=${dashboard.id}`);
+    await page.getByRole("switch", { name: "Edit" }).click();
+    await page.getByRole("button", { name: /Add card/ }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Add card" });
+    await dialog.getByLabel("Title", { exact: true }).fill(`From view ${tag}`);
+    await dialog.getByRole("radio", { name: /^Use a saved view/ }).click();
+
+    await dialog.getByRole("button", { name: "Saved view", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search views" }).fill(`Picker view ${tag}`);
+    await page.getByRole("listbox", { name: "Saved views" }).getByRole("option", { name: `Picker view ${tag}`, exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Saved view", exact: true })).toHaveText(`Picker view ${tag}`);
+    await dialog.getByRole("button", { name: "Add card", exact: true }).click();
+    await expect(page.getByText(`saved view: Picker view ${tag}`).first()).toBeVisible({ timeout: 15000 });
+
+    // Reopened, the card's view is named (read by id past any page).
+    await page.getByRole("button", { name: `Edit From view ${tag}`, exact: true }).click();
+    const edit = page.getByRole("dialog", { name: "Edit card" });
+    await expect(edit.getByRole("button", { name: "Saved view", exact: true })).toHaveText(`Picker view ${tag}`, { timeout: 15000 });
+  } finally {
+    await page.request.delete(`/api/dashboards/${dashboard.id}`);
+    await page.request.delete(`/api/saved-views/${view.id}`);
+  }
+});

@@ -206,6 +206,12 @@ export default async function IssueDetailPage(props: {
                   variant="rows"
                   issueId={issue.id}
                   initial={customFields}
+                  members={members.map((m) => ({
+                    userId: m.userId,
+                    name: m.name,
+                    avatarUrl: m.avatarUrl,
+                    email: m.email,
+                  }))}
                   canEdit={issue.canEdit}
                 />
               )
@@ -217,7 +223,9 @@ export default async function IssueDetailPage(props: {
             key="meta"
             createdAt={issue.createdAt}
             updatedAt={issue.updatedAt}
+            resolvedAt={issue.resolvedAt ?? null}
             reporterName={issue.reporter?.name ?? null}
+            thisYear={new Date().getUTCFullYear()}
           />
         }
       />

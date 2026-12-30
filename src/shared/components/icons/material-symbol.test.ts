@@ -89,7 +89,7 @@ describe("Material Symbols (PERF-18)", () => {
       const visit = (node: ts.Node) => {
         if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text.endsWith("material-symbols.generated")) {
           const bindings = node.importClause?.namedBindings;
-          const ok = node.importClause?.isTypeOnly || (bindings && ts.isNamespaceImport(bindings) && bindings.name.text === "ms");
+          const ok = node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword || (bindings && ts.isNamespaceImport(bindings) && bindings.name.text === "ms");
           if (!ok) misuse.push(`${file}: import it as \`import * as ms\``);
           return;
         }
