@@ -125,6 +125,41 @@ describe("GET /saved-views (BR-16a, FILT-29)", () => {
     expect((await read(me, "?take=101")).status).toBe(422);
     expect((await read(me, `?q=${"x".repeat(81)}`)).status).toBe(422);
     expect((await read(me, "?q=a%00b")).status).toBe(422);
+    const tooMany = Array.from({ length: 21 }, (_, i) => `id${i}`).join(",");
+    expect((await read(me, `?ids=${tooMany}`)).status).toBe(422);
+  });
+
+  it("names the asked-for ids after the page, only views the caller may open (FILT-32)", async () => {
+    const { person } = await seedOrg("sv6");
+    const me = await person("Me");
+    const priya = await person("Priya");
+    const [, , late] = await views(me, [{ name: "alpha" }, { name: "bravo" }, { name: "zulu" }]);
+    const [privateTheirs] = await views(priya, [{ name: "priya private" }]);
+    const [sharedTheirs] = await views(priya, [{ name: "priya shared", visibility: "SHARED" }]);
+    const stranger = await (await seedOrg("sv6x")).person("Stranger");
+    const [foreign] = await views(stranger, [{ name: "foreign", visibility: "SHARED" }]);
+
+    const page = await read(me, `?take=1&ids=${late!.id},${privateTheirs!.id},${foreign!.id}`);
+    expect(page.status).toBe(200);
+    // The chosen view follows the page; another's private view and another
+    // organization's are not named, and neither count is touched.
+    expect(names(page.body)).toEqual(["alpha", "zulu"]);
+    expect(page.body).toMatchObject({ hasMore: true, total: 4 });
+
+    // An id already on the page isn't listed twice; a search still names it.
+    expect(names((await read(me, `?ids=${sharedTheirs!.id}`)).body)).toEqual(["alpha", "bravo", "priya shared", "zulu"]);
+    expect(names((await read(me, `?q=alp&ids=${late!.id}`)).body)).toEqual(["alpha", "zulu"]);
+  });
+
+  it("reads a dashboard's views by id, as far as the caller may open them (FILT-32)", async () => {
+    const { person } = await seedOrg("sv7");
+    const me = await person("Me");
+    const priya = await person("Priya");
+    const [mine] = await views(me, [{ name: "mine" }]);
+    const [theirs] = await views(priya, [{ name: "theirs" }]);
+    const found = await SavedViewService.visibleByIds(me, [mine!.id, theirs!.id, "no-such-view"]);
+    expect(found.map((v) => v.name)).toEqual(["mine"]);
+    expect(await SavedViewService.visibleByIds(me, [])).toEqual([]);
   });
 });
 

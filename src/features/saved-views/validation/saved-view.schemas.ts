@@ -6,6 +6,7 @@ import {
   MAX_VIEW_NAME_LENGTH,
   SAVED_VIEW_GROUPS,
   SAVED_VIEW_PAGE_MAX,
+  SAVED_VIEW_IDS_MAX,
   SAVED_VIEW_PAGE_SIZE,
 } from "@/features/saved-views/types/saved-view.types";
 
@@ -42,6 +43,13 @@ export const savedViewListQuerySchema = z.object({
     .refine((q) => !q.includes("\u0000"), "Search can't contain a NUL character.")
     .optional(),
   take: z.coerce.number().int().min(1).max(SAVED_VIEW_PAGE_MAX).default(SAVED_VIEW_PAGE_SIZE),
+  // Comma-separated: a picker's chosen view, named past the page (FILT-32).
+  ids: z
+    .string()
+    .max(SAVED_VIEW_IDS_MAX * 64)
+    .transform((raw) => [...new Set(raw.split(",").map((id) => id.trim()).filter(Boolean))])
+    .pipe(z.array(z.string().max(64)).max(SAVED_VIEW_IDS_MAX))
+    .optional(),
 });
 
 export type SavedViewListQuery = z.infer<typeof savedViewListQuerySchema>;

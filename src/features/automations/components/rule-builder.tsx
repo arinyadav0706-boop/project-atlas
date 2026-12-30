@@ -25,7 +25,13 @@ import {
 import { SentencePill } from "@/features/automations/components/rule-sentence";
 import { STATUS_CATEGORIES, type WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 import { CATEGORY_LABEL } from "@/features/workflow/lib/defaults";
-import type { LabelDto } from "@/features/labels/types/label.types";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/shared/components/ui/dropdown-menu";
+import { LabelMenuItems } from "@/features/issues/components/label-menu-items";
+import type { LabelOption } from "@/features/labels/hooks/use-label-search";
 import {
   AUTOMATION_TRIGGERS,
   type AutomationAction,
@@ -54,7 +60,12 @@ import {
 export interface BuilderOptions {
   statuses: WorkflowStatusDto[];
   members: { userId: string; name: string }[];
-  labels: LabelDto[];
+  /**
+   * Names of the labels the rules use, read by id, and of any picked here: the
+   * label list itself is searched as it opens (17_labels BR-9, FILT-32).
+   */
+  labelNames: Readonly<Record<string, string>>;
+  nameLabel: (label: LabelOption) => void;
 }
 
 const TRIGGER_LABEL: Record<AutomationTriggerDto, string> = {
@@ -100,7 +111,8 @@ function blankCondition(kind: AutomationConditionKind, o: BuilderOptions): Autom
     case "ASSIGNEE_IS":
       return { kind, userIds: [null] };
     case "HAS_LABEL":
-      return { kind, labelIds: o.labels[0] ? [o.labels[0].id] : [] };
+      // Nothing chosen yet: the menu reads the labels once it opens.
+      return { kind, labelIds: [] };
   }
 }
 
@@ -138,6 +150,71 @@ function FieldSelect({
   );
 }
 
+function ValueChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#E8EAED] bg-surface py-0.5 pl-2 pr-1 text-xs font-medium text-[#0B0D12] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150 dark:border-border dark:text-foreground">
+      {label}
+      <button
+        type="button"
+        aria-label={`Remove ${label}`}
+        onClick={onRemove}
+        className="rounded-full text-[#5F6672] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:text-foreground"
+      >
+        <MaterialSymbol name={ms.close} size={14} />
+      </button>
+    </span>
+  );
+}
+
+/**
+ * "Has label"'s chips and its "Add a label" menu: the organization's labels,
+ * a first page with "Find a label" once it was cut (17_labels BR-9).
+ */
+function LabelChips({
+  selected,
+  options,
+  onChange,
+}: {
+  selected: string[];
+  options: BuilderOptions;
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {selected.map((id) => (
+        <ValueChip
+          key={id}
+          label={options.labelNames[id] ?? "Unknown"}
+          onRemove={() => onChange(selected.filter((v) => v !== id))}
+        />
+      ))}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Add a label"
+            className="inline-flex h-6 items-center gap-0.5 rounded-lg border border-dashed border-[#E8EAED] bg-surface pl-2 pr-1 text-xs font-medium text-[#5F6672] hover:bg-[#F1F3F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-border dark:text-muted-foreground dark:hover:bg-muted"
+          >
+            {selected.length === 0 ? "Choose a label" : "+ Add"}
+            <MaterialSymbol name={ms.keyboard_arrow_down} size={14} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-64">
+          <LabelMenuItems
+            selectedIds={selected}
+            onToggle={(label) => {
+              options.nameLabel(label);
+              onChange(selected.includes(label.id) ? selected.filter((v) => v !== label.id) : [...selected, label.id]);
+            }}
+            listClassName="max-h-64 overflow-y-auto"
+            emptyText="This organisation has no labels yet. Add some in Labels first."
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  );
+}
+
 /** The value a condition matches, as removable chips plus an "Add" picker. */
 function ValueChips<T extends string | null>({
   noun,
@@ -154,25 +231,13 @@ function ValueChips<T extends string | null>({
   const remaining = options.filter((o) => !selected.includes(o.value));
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {selected.map((value) => {
-        const label = options.find((o) => o.value === value)?.label ?? "Unknown";
-        return (
-          <span
-            key={key(value)}
-            className="inline-flex items-center gap-1 rounded-full border border-[#E8EAED] bg-surface py-0.5 pl-2 pr-1 text-xs font-medium text-[#0B0D12] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150 dark:border-border dark:text-foreground"
-          >
-            {label}
-            <button
-              type="button"
-              aria-label={`Remove ${label}`}
-              onClick={() => onChange(selected.filter((v) => v !== value))}
-              className="rounded-full text-[#5F6672] hover:text-[#0B0D12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:text-muted-foreground dark:hover:text-foreground"
-            >
-              <MaterialSymbol name={ms.close} size={14} />
-            </button>
-          </span>
-        );
-      })}
+      {selected.map((value) => (
+        <ValueChip
+          key={key(value)}
+          label={options.find((o) => o.value === value)?.label ?? "Unknown"}
+          onRemove={() => onChange(selected.filter((v) => v !== value))}
+        />
+      ))}
       {remaining.length > 0 && (
         <FieldSelect
           aria-label={`Add a ${noun}`}
@@ -274,19 +339,13 @@ function ConditionRow({
             onChange={(userIds) => onChange({ ...condition, userIds })}
           />
         )}
-        {condition.kind === "HAS_LABEL" &&
-          (options.labels.length === 0 ? (
-            <span className={cn("text-xs", MUTED)}>
-              This organisation has no labels yet. Add some in Labels first.
-            </span>
-          ) : (
-            <ValueChips
-              noun="label"
-              options={options.labels.map((l) => ({ value: l.id, label: l.name }))}
-              selected={condition.labelIds}
-              onChange={(labelIds) => onChange({ ...condition, labelIds })}
-            />
-          ))}
+        {condition.kind === "HAS_LABEL" && (
+          <LabelChips
+            selected={condition.labelIds}
+            options={options}
+            onChange={(labelIds) => onChange({ ...condition, labelIds })}
+          />
+        )}
       </div>
       <button
         type="button"
@@ -553,7 +612,7 @@ export function RuleBuilder({
     () => ({
       statuses: Object.fromEntries(options.statuses.map((s) => [s.id, s.name])),
       users: Object.fromEntries(options.members.map((m) => [m.userId, m.name])),
-      labels: Object.fromEntries(options.labels.map((l) => [l.id, l.name])),
+      labels: options.labelNames,
     }),
     [options],
   );

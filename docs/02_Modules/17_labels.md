@@ -51,8 +51,20 @@ filter for it is reliable — the property free-text tags can't guarantee.
   exactly what was typed, so the pickers never offer to create a label that
   exists (BR-3). Enter acts only on a list that answers the words typed now
   (ADR-0101 §2); a label picked from a search stays named on its chip. The
-  Settings → Labels table, the settings nav's count and the automation rule
-  builder still read every label (FILT-32).
+  automation rule builder's "Has label" condition picks the same way
+  (FILT-32, 2026-12-30): its "Add a label" menu reads the first page, with a
+  "Find a label" field once it was cut, and the rule list and builder name a
+  rule's labels from a by-id read of the labels the project's rules use
+  (31_automations).
+- **BR-10 (the Settings table pages on the server — FILT-32, 2026-12-30)**:
+  Project Settings → Labels is a management table, so it stays a list of
+  every label rather than a picker, but it reads one page at a time, as Admin
+  → Users and Admin → Teams do: `?q=&page=&pageSize=` in the URL (10 per page
+  by default; 10/25/50), "Showing 1–10 of N" from a count, and "Filter
+  labels…" searches the server by name (debounced, `%` and `_` literal —
+  SEC-7). A label added or renamed here stays on the page it was made on
+  until the page or the search changes, so it never disappears into another
+  page while you look at it. The settings nav's label count is a count query.
 
 ## Data
 
@@ -83,7 +95,8 @@ index over live rows.
   query side is already plumbed (`BoardFilter.labelIds`).
 - **Management** in Project Settings → Labels (`/projects/{id}/settings/labels`,
   Stitch 22d, ADR-0078): a colour button, "New label name" and Add label for
-  anyone (BR-1); "Filter labels…" above 5; a table of chips (the colour at 12%,
+  anyone (BR-1); "Filter labels…" above 5 (searched on the server, BR-10); a
+  page of chips with "Showing 1–10 of N" under it (BR-10) (the colour at 12%,
   its dot, the name) with edit/delete gated by BR-2. Editing is inline: the name
   plus six swatches and a custom-colour picker, ✓ / ✕. (Moves to Admin when that
   module lands.)
@@ -101,12 +114,20 @@ index over live rows.
   more", and typing a later label's name finds it; given a filter already set
   to that label, then its chip names it. Given fewer labels, then the pickers
   look and behave as before (BR-9).
+- Given more than 10 labels, Settings → Labels shows the first 10 by name and
+  "Showing 1–10 of N"; the next page and "Filter labels…" read the server; a
+  label just added shows on the page it was added from (BR-10).
+- Given more than 50 labels, the automation builder's "Add a label" menu finds
+  a later label by typing, and a saved rule's sentence names it (BR-9).
 
 ## Validation
 
 `LabelListQuery` (`GET /api/labels`, BR-9): `q` (optional, trimmed, at most
 50 characters, no NUL), `take` (1–100, default 50), `ids` (optional,
 comma-separated, at most 50, duplicates ignored); anything else is a 422.
+`LabelTableQuery` (the Settings page's URL, BR-10): `q` (as above), `page`
+(≥ 1, past the last reads the last), `pageSize` (10, 25 or 50); a value that
+fails reads the default rather than an error page.
 
 ## Future Scope (deferred — ADR-0018, backlog)
 

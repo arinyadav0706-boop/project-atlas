@@ -59,6 +59,12 @@ describe("GET /saved-views's query (BR-16a, FILT-29)", () => {
     expect(savedViewListQuerySchema.safeParse({ take: "0" }).success).toBe(false);
     expect(savedViewListQuerySchema.safeParse({ take: "101" }).success).toBe(false);
   });
+
+  it("reads the chosen ids once each, at most 20 (FILT-32)", () => {
+    expect(savedViewListQuerySchema.parse({ ids: "a, b,,a" })).toEqual({ take: 50, ids: ["a", "b"] });
+    const many = Array.from({ length: 21 }, (_, i) => `v${i}`).join(",");
+    expect(savedViewListQuerySchema.safeParse({ ids: many }).success).toBe(false);
+  });
 });
 
 // The project Issues page's Recently resolved sort is not storable yet: the

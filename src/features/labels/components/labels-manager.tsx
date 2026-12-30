@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
-import { usePagination } from "@/shared/hooks/use-pagination";
+import { SEARCH_DEBOUNCE_MS } from "@/features/people/lib/person-picker";
 import { cn } from "@/shared/lib/utils";
 import {
   CardHeader,
@@ -20,7 +20,12 @@ import {
   SettingsCard,
   TABLE_HEAD,
 } from "@/shared/components/settings/settings-parts";
-import type { LabelDto, LabelListDto } from "@/features/labels/types/label.types";
+import {
+  LABEL_TABLE_SIZE,
+  LABEL_TABLE_SIZES,
+  type LabelDto,
+  type LabelTableDto,
+} from "@/features/labels/types/label.types";
 
 // Project → Settings → Labels, drawn as Stitch 22d. Labels are org-wide
 // (17_labels.md), so a rename here renames them everywhere — the subtitle says so.
@@ -38,19 +43,59 @@ const SWATCHES: { name: string; hex: string }[] = [
   { name: "Green", hex: "#40C057" },
 ];
 
-const PAGE = 10;
-
-// `initial` is every label, read on the server (LabelService.list): GET /labels
-// is a picker's page (BR-9), and this table lists the whole set (FILT-32).
-export function LabelsManager({ initial, projectId }: { initial: LabelListDto; projectId?: string }) {
+// `initial` is one page of every label, read on the server for the URL's
+// `?q=&page=&pageSize=` (17_labels BR-10, FILT-32): a management table pages
+// like Admin → Users, where a picker reads GET /labels (BR-9).
+export function LabelsManager({ initial, projectId }: { initial: LabelTableDto; projectId?: string }) {
   // The settings nav counts labels; refresh it after a create or delete (audit S-1).
   const router = useRouter();
-  const [items, setItems] = useState<LabelDto[]>(initial.items);
+  const pathname = usePathname();
+  const [navigating, startTransition] = useTransition();
   const { canCreate, canManage } = initial;
   const [name, setName] = useState("");
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [busy, setBusy] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initial.q);
+
+  // Labels added or renamed here stay on this page, after its rows if the
+  // server now sorts them elsewhere, until the page or the words change: a
+  // label you just made doesn't vanish into page 3. During render, not in an
+  // effect, so the first frame of a new page is already clean (UPG-1).
+  const pageKey = `${initial.q}|${initial.page}|${initial.pageSize}`;
+  const [pinned, setPinned] = useState<{ key: string; labels: LabelDto[] }>({ key: pageKey, labels: [] });
+  if (pinned.key !== pageKey) setPinned({ key: pageKey, labels: [] });
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const pin = (label: LabelDto) =>
+    setPinned((p) => ({ key: p.key, labels: [...p.labels.filter((l) => l.id !== label.id), label] }));
+
+  const pinnedById = new Map(pinned.labels.map((l) => [l.id, l]));
+  const onPage = new Set(initial.items.map((l) => l.id));
+  const rows = [
+    ...initial.items.map((l) => pinnedById.get(l.id) ?? l),
+    ...pinned.labels.filter((l) => !onPage.has(l.id)),
+  ].filter((l) => !removed.has(l.id));
+
+  function go(next: { q?: string; page?: number; pageSize?: number }, replace = false) {
+    const sp = new URLSearchParams();
+    const q = (next.q ?? initial.q).trim();
+    const size = next.pageSize ?? initial.pageSize;
+    const page = next.page ?? 1;
+    if (q) sp.set("q", q);
+    if (page > 1) sp.set("page", String(page));
+    if (size !== LABEL_TABLE_SIZE) sp.set("pageSize", String(size));
+    const qs = sp.toString();
+    const url = qs ? `${pathname}?${qs}` : pathname;
+    startTransition(() => (replace ? router.replace(url, { scroll: false }) : router.push(url, { scroll: false })));
+  }
+
+  // Typing searches the server after a pause, from the first page.
+  useEffect(() => {
+    if (search.trim() === initial.q) return;
+    const timer = window.setTimeout(() => go({ q: search }, true), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+    // `go` reads the page it was rendered for; only the words start a search.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   async function create() {
     const trimmed = name.trim();
@@ -61,7 +106,7 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
         method: "POST",
         body: { name: trimmed, color },
       });
-      setItems((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      pin(created);
       router.refresh();
       setName("");
       setColor(DEFAULT_COLOR);
@@ -78,7 +123,7 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
   async function remove(id: string): Promise<boolean> {
     try {
       await apiRequest(`/api/labels/${id}`, { method: "DELETE" });
-      setItems((prev) => prev.filter((l) => l.id !== id));
+      setRemoved((prev) => new Set(prev).add(id));
       router.refresh();
       return true;
     } catch (error) {
@@ -94,19 +139,13 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
       : `/issues?${new URLSearchParams({ labelIds: id }).toString()}`;
 
   function onSaved(updated: LabelDto) {
-    setItems((prev) =>
-      prev.map((l) => (l.id === updated.id ? updated : l)).sort((a, b) => a.name.localeCompare(b.name)),
-    );
+    pin(updated);
+    router.refresh();
   }
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((l) => l.name.toLowerCase().includes(q));
-  }, [items, search]);
-
-  const { paginatedItems, currentPage, totalPages, pageSize, startIndex, endIndex, setPage, setPageSize } =
-    usePagination({ items: filtered, initialPageSize: PAGE, itemLabel: "labels", resetDeps: [search] });
+  const pages = Math.max(1, Math.ceil(initial.total / initial.pageSize));
+  const from = initial.total === 0 ? 0 : (initial.page - 1) * initial.pageSize + 1;
+  const to = Math.min(initial.total, initial.page * initial.pageSize);
 
   return (
     <SettingsCard>
@@ -152,7 +191,7 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
             </div>
           )}
 
-          {items.length > 5 && (
+          {(initial.total > 5 || initial.q !== "" || search !== "") && (
             <div className="relative mb-4 flex w-[280px] max-w-full items-center">
               <MaterialSymbol name={ms.search} size={16} className={cn("pointer-events-none absolute left-3", MUTED)} />
               <input
@@ -166,12 +205,15 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
             </div>
           )}
 
-          {filtered.length === 0 ? (
+          {rows.length === 0 ? (
             <p className={cn("rounded-xl border border-dashed border-[#E8EAED] px-4 py-8 text-center text-xs dark:border-border", MUTED)}>
-              {items.length === 0 ? "No labels yet." : "No matching labels found."}
+              {initial.q === "" ? "No labels yet." : "No matching labels found."}
             </p>
           ) : (
-            <table className="w-full border-collapse">
+            <table
+              className={cn("w-full border-collapse", navigating && "opacity-60")}
+              aria-busy={navigating || undefined}
+            >
               <thead>
                 <tr className="border-b border-[#E8EAED] dark:border-border">
                   <th className={cn(TABLE_HEAD, "px-1 py-2 text-left")}>Label</th>
@@ -181,7 +223,7 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
                 </tr>
               </thead>
               <tbody>
-                {paginatedItems.map((label) => (
+                {rows.map((label) => (
                   <LabelRow
                     key={label.id}
                     label={label}
@@ -195,19 +237,19 @@ export function LabelsManager({ initial, projectId }: { initial: LabelListDto; p
             </table>
           )}
 
-          {filtered.length > PAGE && (
+          {initial.total > LABEL_TABLE_SIZE && (
             <PillPagination
               label="Labels pages"
               noun="Labels"
-              page={currentPage}
-              pages={totalPages}
-              from={startIndex + 1}
-              to={endIndex}
-              total={filtered.length}
-              pageSize={pageSize}
-              onPage={setPage}
-              onPageSize={setPageSize}
-              sizes={[10, 25, 50]}
+              page={initial.page}
+              pages={pages}
+              from={from}
+              to={to}
+              total={initial.total}
+              pageSize={initial.pageSize}
+              onPage={(page) => go({ page })}
+              onPageSize={(pageSize) => go({ pageSize })}
+              sizes={[...LABEL_TABLE_SIZES]}
               className="mt-4 min-h-0 px-0 py-0 text-xs"
             />
           )}

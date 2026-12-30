@@ -100,7 +100,9 @@ test("a label or component opens its issues, and deleting one asks first (S-2, S
   await main.getByRole("link", { name: label }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/issues\\?labelIds=[^&]+&group=none`));
 
-  await page.goto(`/projects/${projectId}/settings/labels`);
+  // The table pages on the server (17_labels BR-10): the label's own words
+  // put it on the page, however many labels the organization has.
+  await page.goto(`/projects/${projectId}/settings/labels?q=${label}`);
   await main.getByRole("button", { name: `Delete ${label}` }).click();
   const confirmLabel = page.getByRole("dialog", { name: `Delete the label “${label}”?` });
   await expect(confirmLabel.getByText("in every project")).toBeVisible();

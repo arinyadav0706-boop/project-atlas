@@ -46,6 +46,8 @@ export interface FilterNamesDto {
 // workspace reads them without loading zod (PERF-26).
 export const SAVED_VIEW_PAGE_SIZE = 50;
 export const SAVED_VIEW_PAGE_MAX = 100;
+/** Ids GET /saved-views names past its page (FILT-32). */
+export const SAVED_VIEW_IDS_MAX = 20;
 
 export interface SavedViewDto {
   id: string;

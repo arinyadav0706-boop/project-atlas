@@ -24,7 +24,7 @@ import {
   IssueFilterBar,
   type ProjectOption,
 } from "@/features/saved-views/components/issue-filter-bar";
-import type { SavedViewDto } from "@/features/saved-views/types/saved-view.types";
+import { SavedViewPicker } from "@/features/saved-views/components/saved-view-picker";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { ISSUE_SORTS, type IssueSortDto } from "@/features/issues/types/issue-sort.types";
 import { SORT_PHRASE } from "@/features/dashboards/lib/describe-widget";
@@ -135,7 +135,6 @@ export function WidgetDialog({
   cardCount,
   projects,
   currentUserId,
-  savedViews,
   filterableFields,
   deliveryChoices,
   onSave,
@@ -149,7 +148,6 @@ export function WidgetDialog({
   cardCount: number;
   projects: ProjectOption[];
   currentUserId: string;
-  savedViews: SavedViewDto[];
   filterableFields: CustomFieldDefinitionDto[];
   deliveryChoices: DeliveryChoices;
   onSave: (draft: WidgetDraft) => void;
@@ -397,36 +395,18 @@ export function WidgetDialog({
 
             <div className="mt-2.5">
               {source === "view" ? (
-                savedViews.length === 0 ? (
-                  <p className="rounded-2xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
-                    You have no saved views yet. Save one from the Issues page, or
-                    build a filter here instead.
-                  </p>
-                ) : (
-                  <Select
-                    value={draft.savedViewId ?? ""}
-                    onValueChange={(v) => patch({ savedViewId: v })}
-                  >
-                    <SelectTrigger aria-label="Saved view" className={SELECT_FIELD}>
-                      <SelectValue placeholder="Choose a view…" />
-                      <Chevron />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {savedViews.map((v) => (
-                        <SelectItem key={v.id} value={v.id}>
-                          <span className="flex items-center gap-2">
-                            {v.name}
-                            {v.visibility === "SHARED" && (
-                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                Shared
-                              </span>
-                            )}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )
+                // Searched on the server, the card's view named (FILT-32).
+                <SavedViewPicker
+                  value={draft.savedViewId ?? null}
+                  onChange={(savedViewId) => patch({ savedViewId })}
+                  triggerClassName={PILL_FIELD}
+                  empty={
+                    <p className="rounded-2xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+                      You have no saved views yet. Save one from the Issues page, or
+                      build a filter here instead.
+                    </p>
+                  }
+                />
               ) : (
                 <div className="space-y-3">
                   <IssueFilterBar

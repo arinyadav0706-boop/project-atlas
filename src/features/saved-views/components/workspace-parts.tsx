@@ -16,20 +16,16 @@ import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 import { cn } from "@/shared/lib/utils";
 import { VIEW_ICON, viewIcon } from "@/features/saved-views/lib/view-icon";
 import { apiRequest } from "@/shared/lib/api-client";
-import { matchByName, searchIsCurrent, searchParams, type SearchPage } from "@/shared/lib/paged-search";
+import { matchByName, searchIsCurrent, type SearchPage } from "@/shared/lib/paged-search";
+import { savedViewsUrl } from "@/features/saved-views/lib/saved-view-search";
 import { usePagedSearch } from "@/shared/hooks/use-paged-search";
 import {
   MAX_VIEW_NAME_LENGTH,
-  SAVED_VIEW_PAGE_SIZE,
   type FilterNamesDto,
   type SavedViewDto,
   type SavedViewListDto,
 } from "@/features/saved-views/types/saved-view.types";
 
-/** `/api/saved-views?…` for the View all dialog (BR-16a). */
-export function savedViewsUrl(params: { q?: string; take?: number } = {}): string {
-  return `/api/saved-views${searchParams(params, SAVED_VIEW_PAGE_SIZE)}`;
-}
 
 // The smaller pieces of Stitch 13: the header, the table footer, the 13c
 // empty result and warnings, and the two dialogs a view needs.

@@ -44,7 +44,7 @@ import {
 } from "@/features/automations/components/rule-sentence";
 import { RunLog } from "@/features/automations/components/run-log";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
-import type { LabelDto } from "@/features/labels/types/label.types";
+import type { LabelOption } from "@/features/labels/hooks/use-label-search";
 
 // Project → Settings → Automations (31_automations.md §6), drawn as Stitch 23:
 // the rule list, with the run log (23c) in the card's place when opened.
@@ -65,7 +65,8 @@ export function AutomationsManager({
   members: { userId: string; name: string }[];
   initial: AutomationsDto;
   statuses: WorkflowStatusDto[];
-  labels: LabelDto[];
+  /** The labels the rules use, read by id (17_labels BR-9, FILT-32). */
+  labels: LabelOption[];
 }) {
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -80,17 +81,27 @@ export function AutomationsManager({
   // One clock for every row's "10:18 / Mon 15:02", read once.
   const [now] = useState(() => Date.now());
 
+  // The rules' labels by id, plus each one picked in the builder, so a saved
+  // rule's sentence names a label from past the menu's first page.
+  const [labelNames, setLabelNames] = useState<Readonly<Record<string, string>>>(() =>
+    Object.fromEntries(labels.map((l) => [l.id, l.name])),
+  );
+  const nameLabel = useCallback(
+    (label: LabelOption) =>
+      setLabelNames((prev) => (prev[label.id] === label.name ? prev : { ...prev, [label.id]: label.name })),
+    [],
+  );
   const options: BuilderOptions = useMemo(
-    () => ({ statuses, members, labels }),
-    [statuses, members, labels],
+    () => ({ statuses, members, labelNames, nameLabel }),
+    [statuses, members, labelNames, nameLabel],
   );
   const names: NameBook = useMemo(
     () => ({
       statuses: Object.fromEntries(statuses.map((s) => [s.id, s.name])),
       users: Object.fromEntries(members.map((m) => [m.userId, m.name])),
-      labels: Object.fromEntries(labels.map((l) => [l.id, l.name])),
+      labels: labelNames,
     }),
-    [statuses, members, labels],
+    [statuses, members, labelNames],
   );
 
   const load = useCallback(async () => {

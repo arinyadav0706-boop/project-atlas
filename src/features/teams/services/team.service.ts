@@ -5,13 +5,23 @@ import { AuditAction } from "@/features/admin/audit/audit-actions";
 import { AuditLogService } from "@/features/admin/services/audit-log.service";
 import { TeamRepository } from "@/features/teams/repositories/team.repository";
 import { PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
-import type {
-  MyTeamDto,
-  TeamDetailDto,
-  TeamListItemDto,
+import { selfAndDescendants, treeRows } from "@/features/teams/lib/team-tree";
+import {
+  TEAM_CHILD_NAMES,
+  TEAM_OPTION_PAGE_SIZE,
+  TEAM_PAGE_SIZE,
+  type MyTeamDto,
+  type TeamDetailDto,
+  type TeamListItemDto,
+  type TeamOptionDto,
+  type TeamOptionPageDto,
+  type TeamPageDto,
+  type TeamTreeRowDto,
 } from "@/features/teams/types/team.types";
 import type {
   CreateTeamInput,
+  TeamListQuery,
+  TeamParentOptionsQuery,
   UpdateTeamInput,
 } from "@/features/teams/validation/team.schemas";
 
@@ -33,6 +43,44 @@ function wouldCycle(teamId: string, parentId: string, rows: HierRow[]): boolean 
     cur = parentOf.get(cur) ?? null;
   }
   return false;
+}
+
+type ListRow = Awaited<ReturnType<typeof TeamRepository.listRowsByIds>>[number];
+type SubTeams = { names: string[]; count: number };
+
+// Each team's live sub-teams by name, from the lean rows already in hand.
+function subTeamsOf(rows: { id: string; name: string; parentTeamId: string | null }[]): Map<string, SubTeams> {
+  const names = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!r.parentTeamId) continue;
+    const list = names.get(r.parentTeamId) ?? [];
+    list.push(r.name);
+    names.set(r.parentTeamId, list);
+  }
+  const out = new Map<string, SubTeams>();
+  for (const [id, list] of names) {
+    list.sort((a, b) => a.localeCompare(b));
+    out.set(id, { names: list.slice(0, TEAM_CHILD_NAMES), count: list.length });
+  }
+  return out;
+}
+
+function toListItem(t: ListRow, sub: SubTeams | undefined): TeamListItemDto {
+  return {
+    id: t.id,
+    name: t.name,
+    manager: t.manager ? { id: t.manager.id, name: t.manager.name, avatarUrl: t.manager.avatarUrl } : null,
+    parentTeamId: t.parentTeamId,
+    parentTeamName: t.parentTeam?.name ?? null,
+    memberCount: t._count.memberships,
+    childTeamNames: sub?.names ?? [],
+    childTeamCount: sub?.count ?? 0,
+  };
+}
+
+// A page past the last reads the last, as a deletion can leave one behind.
+function clampPage(page: number, total: number, pageSize: number): number {
+  return Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / pageSize)));
 }
 
 async function assertInOrg(id: string, organizationId: string, label: string): Promise<void> {
@@ -63,19 +111,67 @@ export const TeamService = {
     return out;
   },
 
-  async list(actor: Actor): Promise<TeamListItemDto[]> {
+  // Admin Teams' page (20_teams BR-12, FILT-31). The tree is drawn from the
+  // lean hierarchy rows, so a page never strands a sub-team away from its
+  // parent; only the page's rows read their manager, parent and counts.
+  async page(actor: Actor, query: Partial<TeamListQuery> = {}): Promise<TeamPageDto> {
     requireCapability(actor, AdminCapability.MANAGE_TEAMS);
-    const rows = await TeamRepository.listByOrg(actor.organizationId);
-    return rows.map((t) => ({
-      id: t.id,
-      name: t.name,
-      manager: t.manager
-        ? { id: t.manager.id, name: t.manager.name, avatarUrl: t.manager.avatarUrl }
-        : null,
-      parentTeamId: t.parentTeamId,
-      parentTeamName: t.parentTeam?.name ?? null,
-      memberCount: t._count.memberships,
-    }));
+    const pageSize = query.pageSize ?? TEAM_PAGE_SIZE;
+    const q = query.q || undefined;
+    const lean = await TeamRepository.hierarchyRows(actor.organizationId);
+    const subTeams = subTeamsOf(lean);
+
+    if (q) {
+      const total = await TeamRepository.searchCount(actor.organizationId, q);
+      const page = clampPage(query.page ?? 1, total, pageSize);
+      const found = await TeamRepository.searchPage(actor.organizationId, q, {
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      });
+      const rows = found.map((t) => ({ team: toListItem(t, subTeams.get(t.id)), depth: 0, hasChildren: false }));
+      return { rows, total, page, pageSize, teamCount: lean.length };
+    }
+
+    const tree = treeRows(lean, new Set(query.collapsed ?? []));
+    const page = clampPage(query.page ?? 1, tree.length, pageSize);
+    const slice = tree.slice((page - 1) * pageSize, page * pageSize);
+    const found = await TeamRepository.listRowsByIds(
+      actor.organizationId,
+      slice.map((r) => r.team.id),
+    );
+    const byId = new Map(found.map((t) => [t.id, t]));
+    // A team deleted between the two reads drops out of the page.
+    const rows: TeamTreeRowDto[] = slice.flatMap((r) => {
+      const t = byId.get(r.team.id);
+      return t ? [{ team: toListItem(t, subTeams.get(t.id)), depth: r.depth, hasChildren: r.hasChildren }] : [];
+    });
+    return { rows, total: tree.length, page, pageSize, teamCount: lean.length };
+  },
+
+  // The Parent team picker (BR-4, BR-12): the team being edited and every
+  // team under it are left out on the server, so a cut page can't offer a
+  // cycle. `ids` names the chosen parent past the page.
+  async parentOptions(actor: Actor, query: Partial<TeamParentOptionsQuery> = {}): Promise<TeamOptionPageDto> {
+    requireCapability(actor, AdminCapability.MANAGE_TEAMS);
+    const take = query.take ?? TEAM_OPTION_PAGE_SIZE;
+    const exclude = query.teamId
+      ? [...selfAndDescendants(query.teamId, await TeamRepository.hierarchyRows(actor.organizationId))]
+      : [];
+    const ids = query.ids ?? [];
+    const [rows, chosen] = await Promise.all([
+      TeamRepository.parentOptionPage(actor.organizationId, { q: query.q || undefined, excludeIds: exclude, take: take + 1 }),
+      ids.length > 0
+        ? TeamRepository.parentOptionsByIds(actor.organizationId, ids, exclude)
+        : Promise.resolve([]),
+    ]);
+    const items: TeamOptionDto[] = rows.slice(0, take);
+    const shown = new Set(items.map((t) => t.id));
+    for (const t of chosen) {
+      if (shown.has(t.id)) continue;
+      shown.add(t.id);
+      items.push(t);
+    }
+    return { items, hasMore: rows.length > take };
   },
 
   // Nav gate — no capability needed; anyone can manage a team via managerId.
@@ -89,10 +185,11 @@ export const TeamService = {
     const detail = await TeamRepository.findDetail(teamId);
     if (!detail) throw new NotFoundError("Team not found.");
     return {
-      id: detail.id,
-      name: detail.name,
+      ...toListItem(detail, {
+        names: detail.childTeams.map((c) => c.name),
+        count: detail._count.childTeams,
+      }),
       managerId: detail.managerId,
-      parentTeamId: detail.parentTeamId,
       members: detail.memberships.map((m) => ({
         userId: m.user.id,
         name: m.user.name,

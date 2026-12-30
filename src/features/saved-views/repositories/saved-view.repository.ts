@@ -350,11 +350,13 @@ export const SavedViewRepository = {
     return { sprints, teams, issues, labels, components, people };
   },
 
-  listViews(organizationId: string, userId: string) {
+  // These views, as far as the caller may open them (BR-4): a picker's
+  // chosen view, and the views a dashboard's cards name (FILT-32).
+  findVisibleByIds(organizationId: string, userId: string, ids: string[]) {
     return prisma.savedView.findMany({
-      where: visibleViewsWhere(organizationId, userId, {}),
+      where: { ...visibleViewsWhere(organizationId, userId, {}), id: { in: ids } },
       select: viewSelect,
-      orderBy: [{ name: "asc" }],
+      orderBy: [{ name: "asc" }, { id: "asc" }],
     });
   },
 
