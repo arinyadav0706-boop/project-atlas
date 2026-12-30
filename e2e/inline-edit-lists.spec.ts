@@ -11,6 +11,11 @@ function stampKey(prefix: string): string {
   return (prefix + Date.now().toString(36).toUpperCase()).slice(0, 10);
 }
 
+// The Backlog region's rows, not the sidebar's nav items (also list items).
+function backlogRows(page: Page) {
+  return page.getByRole("region", { name: "Backlog", exact: true }).getByRole("listitem");
+}
+
 async function seedIssue(page: Page, projectId: string, data: Record<string, unknown>): Promise<void> {
   const res = await page.request.post(`/api/projects/${projectId}/issues`, {
     data: { type: "TASK", priority: "MEDIUM", ...data },
@@ -46,7 +51,7 @@ test("Backlog rows edit in place from the keyboard, and a press on a cell never 
   await expect(page.getByRole("menu")).toBeVisible();
   await page.getByRole("menuitem", { name: /In Progress/ }).click();
   await expect(page.getByRole("button", { name: `${key}-1 status: In Progress`, exact: true })).toBeVisible();
-  await expect(page.getByRole("listitem").first()).toContainText(`${key}-1`);
+  await expect(backlogRows(page).first()).toContainText(`${key}-1`);
 
   // The due date clears with its ×.
   await page.getByRole("button", { name: `${key}-1 due date: 2030-01-15`, exact: true }).hover();
@@ -58,7 +63,7 @@ test("Backlog rows edit in place from the keyboard, and a press on a cell never 
   await expect(page.getByRole("button", { name: `${key}-1 priority: high`, exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("button", { name: `${key}-1 status: In Progress`, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: `${key}-1 due date: none`, exact: true })).toBeVisible();
-  await expect(page.getByRole("listitem").first()).toContainText(`${key}-1`);
+  await expect(backlogRows(page).first()).toContainText(`${key}-1`);
 });
 
 test("a VIEWER sees Backlog values, not controls", async ({ page }) => {
