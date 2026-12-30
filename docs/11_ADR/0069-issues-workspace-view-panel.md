@@ -125,7 +125,9 @@ A row opens the issue page; the drawer stays on project pages (UI-61).
 - Opening `/issues` runs up to 14 capped counts besides the list. Each is an
   indexed count with `take` at the cap (BR-9a); they run in parallel and do not
   hold up the list. If that proves slow at 500 people, counts can move to the
-  client after first paint (logged as SV-2).
+  client after first paint (logged as SV-2). Measured 2026-12-30 at 500k issues: 14
+  counts take 76–94 ms (132–173 ms before ADR-0104), off the list's path;
+  SV-2 closed with no change.
 - Removing the numbered pages changes several browser tests; they move to
   Previous and Next.
 - One migration: an enum value. Nothing to backfill.

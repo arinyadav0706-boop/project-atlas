@@ -7,6 +7,7 @@ import {
   projectScopeWhere,
   type IssueQueryScope,
 } from "@/features/issues/repositories/issue-filter.repository";
+import { countIssuesUpTo } from "@/features/issues/repositories/issue-where-sql.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import {
   DEFAULT_PAGE_SIZE,
@@ -205,13 +206,13 @@ export const SavedViewRepository = {
    * clause is a count that disagrees with its own list the first time a filter
    * grows a case. One builder, two queries.
    *
-   * `take` on a Prisma `count` is not decoration — it compiles to
-   * `SELECT COUNT(*) FROM (SELECT id FROM issues WHERE … LIMIT $1) AS sub`,
-   * verified against Postgres 16 with query logging on. So the database stops
-   * at the cap instead of counting five million rows, and no row is
-   * transferred. Fetching ids and measuring the array would have been the
-   * other way to bound it, and it moves 10,000 cuids over the wire to learn
-   * one integer.
+   * Bounded at `cap + 1` so the service can tell "exactly at the cap" from
+   * "more than the cap" — the difference between "10,000" and "10,000+". The
+   * database stops at the bound instead of counting five million rows, and no
+   * row is transferred. Not Prisma's `count({ take })`: it orders the
+   * subquery by id, which under a dense title search cost ~200 ms where the
+   * unordered count costs ~50 ms (PERF-36, ADR-0104). The where is still
+   * `issueFilterWhere`'s, translated, not rewritten.
    */
   countIssues(
     scope: IssueQueryScope,
@@ -219,12 +220,7 @@ export const SavedViewRepository = {
     cap: number,
     customFields: ResolvedPredicate[] = [],
   ) {
-    return prisma.issue.count({
-      where: issueFilterWhere(scope, filter, customFields),
-      // cap + 1 so the service can tell "exactly at the cap" from "more than
-      // the cap" — the difference between "10,000" and "10,000+".
-      take: cap + 1,
-    });
+    return countIssuesUpTo(issueFilterWhere(scope, filter, customFields), cap + 1);
   },
 
   /**
