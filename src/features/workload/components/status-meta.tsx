@@ -2,6 +2,8 @@ import { Activity, Coffee, Scale, Smile } from "lucide-react";
 import { formatDuration } from "@/features/time-tracking/lib/duration";
 import { LIGHT_WEEKS, OVERLOADED_WEEKS } from "@/features/workload/lib/capacity";
 import type { ChartTone } from "@/shared/components/charts";
+import { cn } from "@/shared/lib/utils";
+import type { IssueStatusDto } from "@/features/issues/types/issue.types";
 import type { WorkloadRowDto, WorkloadStatus } from "@/features/workload/types/workload.types";
 
 // The page's vocabulary, defined once.
@@ -128,4 +130,29 @@ export function weeksLabel(row: WorkloadRowDto): string {
 
 export function countByStatus(rows: WorkloadRowDto[], status: WorkloadStatus): number {
   return rows.reduce((n, r) => n + (r.status === status ? 1 : 0), 0);
+}
+
+// Stitch 19's own status pills. Blue and violet words on their tints take
+// the -ink shade at 11px (UI-48); Stitch draws no Done, so it follows suit.
+export const STATUS_PILL: Record<IssueStatusDto, { label: string; tone: string }> = {
+  TODO: { label: "To do", tone: "bg-muted text-muted-foreground" },
+  IN_PROGRESS: { label: "In progress", tone: "bg-cat-blue-tint text-cat-blue-ink" },
+  IN_REVIEW: { label: "In review", tone: "bg-[#F1EDFB] text-cat-violet-ink dark:bg-cat-violet-tint" },
+  DONE: { label: "Done", tone: "bg-success-tint text-success-ink" },
+};
+
+// Jira's provenance mark: effort placed from sprint dates, not the issue's own
+// (BR-15). Shared by the grid and a cell's issue list.
+export function SprintBadge({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-3.5 items-center justify-center rounded border border-[#CBD5E1] bg-surface text-[9px] font-bold text-foreground-soft dark:border-border-strong",
+        className,
+      )}
+    >
+      S
+    </span>
+  );
 }

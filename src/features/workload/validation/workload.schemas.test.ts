@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  workloadCellQuerySchema,
   workloadQueryFromSearchParams,
   workloadQuerySchema,
   workloadUserParamsSchema,
@@ -75,5 +76,26 @@ describe("scope and filter (21_workload §7)", () => {
       sprint: "active",
     });
     expect(workloadQueryFromSearchParams({ teamId: "x".repeat(65) })).toEqual({});
+  });
+});
+
+describe("a grid cell's query (21_workload BR-22)", () => {
+  it("takes a Monday's date or a named column, with the page's narrowing", () => {
+    expect(workloadCellQuerySchema.parse({ week: "2026-12-28", teamId: "t1", sprint: "active" })).toEqual({
+      week: "2026-12-28",
+      teamId: "t1",
+      sprint: "active",
+    });
+    for (const week of ["overdue", "later", "unscheduled"]) {
+      expect(workloadCellQuerySchema.safeParse({ week }).success).toBe(true);
+    }
+  });
+
+  it("refuses a missing or malformed week, and a team with a project", () => {
+    expect(workloadCellQuerySchema.safeParse({}).success).toBe(false);
+    expect(workloadCellQuerySchema.safeParse({ week: "next" }).success).toBe(false);
+    expect(workloadCellQuerySchema.safeParse({ week: "2026-12-28T00:00:00.000Z" }).success).toBe(false);
+    expect(workloadCellQuerySchema.safeParse({ week: "2026-13-01" }).success).toBe(false);
+    expect(workloadCellQuerySchema.safeParse({ week: "later", teamId: "t1", projectId: "p1" }).success).toBe(false);
   });
 });

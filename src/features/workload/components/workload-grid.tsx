@@ -1,10 +1,13 @@
+import type { ReactNode } from "react";
 import { formatDuration } from "@/features/time-tracking/lib/duration";
 import { initialsOf, stableTinted } from "@/shared/lib/stable-colour";
 import { cn } from "@/shared/lib/utils";
 import { formatCapacityPercent } from "@/features/workload/lib/capacity";
-import { CARD } from "@/features/workload/components/status-meta";
+import { CARD, SprintBadge } from "@/features/workload/components/status-meta";
+import { CellIssuesPopover } from "@/features/workload/components/cell-issues-popover";
 import type {
   WorkingWeekDto,
+  WorkloadCellWeek,
   WorkloadGridCellDto,
   WorkloadGridDto,
   WorkloadGridRowDto,
@@ -31,33 +34,62 @@ function ramp(percent: number): string {
 function Dash({ label }: { label: string }) {
   return (
     <td className="text-center text-[13px] text-[#9AA0A6] dark:text-hint">
-      <span className="sr-only">{label}: nothing</span>
+      <span className="sr-only">{label}: nothing planned</span>
       <span aria-hidden>—</span>
     </td>
   );
 }
 
-function SprintBadge({ className }: { className?: string }) {
+/** Which person and column a cell is, so it can open its issues (BR-22). */
+interface CellTarget {
+  userId: string;
+  personName: string;
+  week: WorkloadCellWeek;
+  columnLabel: string;
+  /** The grid's scope and filter, carried to the cell's read. */
+  query: string;
+  personHref: string;
+}
+
+/**
+ * A non-zero cell is a button that lists the issues behind it (BR-22); a zero
+ * cell stays a dash, with nothing to open.
+ */
+function OpenableCell({
+  target,
+  label,
+  children,
+}: {
+  target: CellTarget;
+  label: string;
+  children: ReactNode;
+}) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-3.5 items-center justify-center rounded border border-[#CBD5E1] bg-surface text-[9px] font-bold text-foreground-soft dark:border-border-strong",
-        className,
-      )}
-    >
-      S
-    </span>
+    <td className="p-1.5">
+      <CellIssuesPopover
+        userId={target.userId}
+        personName={target.personName}
+        week={target.week}
+        columnLabel={target.columnLabel}
+        query={target.query}
+        personHref={target.personHref}
+        accessibleName={label}
+      >
+        {children}
+      </CellIssuesPopover>
+    </td>
   );
 }
 
 function Cell({
   cell,
   label,
+  target,
   basis = "of a week",
 }: {
   cell: WorkloadGridCellDto;
   label: string;
+  target: CellTarget;
   /** What the percentage is of, for a screen reader. */
   basis?: string;
 }) {
@@ -66,8 +98,13 @@ function Cell({
   // zero capacity is flagged even though it has no percentage to compare.
   const over = cell.overCapacity;
   const percent = formatCapacityPercent(cell.minutes, cell.percentOfCapacity, over);
+  const spoken =
+    `${label}: ${formatDuration(cell.minutes)}, ` +
+    (cell.percentOfCapacity === null ? "no working days left" : `${percent} ${basis}`) +
+    (cell.inferred ? ", placed from sprint dates" : "") +
+    (over ? ", over capacity" : "");
   return (
-    <td className="p-1.5">
+    <OpenableCell target={target} label={spoken}>
       <div
         className={cn(
           "relative flex h-11 flex-col items-center justify-center rounded-[10px]",
@@ -77,12 +114,6 @@ function Cell({
           over && "border-2 border-[#E8706E]",
         )}
       >
-        <span className="sr-only">
-          {label}: {formatDuration(cell.minutes)},{" "}
-          {cell.percentOfCapacity === null ? "no working days left" : `${percent} ${basis}`}
-          {cell.inferred ? ", placed from sprint dates" : ""}
-          {over ? ", over capacity" : ""}
-        </span>
         {/* Provenance, straight from Jira: a number placed from sprint dates
             rather than the issue's own is visibly a guess. */}
         {cell.inferred && <SprintBadge className="absolute right-1 top-1" />}
@@ -99,7 +130,7 @@ function Cell({
           {percent}
         </span>
       </div>
-    </td>
+    </OpenableCell>
   );
 }
 
@@ -115,9 +146,14 @@ function hoursOrDash(minutes: number): string {
 export function WorkloadGrid({
   grid,
   workingWeek,
+  query,
+  personHref,
 }: {
   grid: WorkloadGridDto;
   workingWeek: WorkingWeekDto;
+  /** The page's scope and filter, as every Workload link carries them. */
+  query: string;
+  personHref: (userId: string) => string;
 }) {
   const sum = (pick: (row: WorkloadGridRowDto) => number) =>
     grid.rows.reduce((total, row) => total + pick(row), 0);
@@ -188,7 +224,16 @@ export function WorkloadGrid({
             </tr>
           </thead>
           <tbody>
-            {grid.rows.map((row) => (
+            {grid.rows.map((row) => {
+              const target = (week: WorkloadCellWeek, columnLabel: string): CellTarget => ({
+                userId: row.userId,
+                personName: row.name,
+                week,
+                columnLabel,
+                query,
+                personHref: personHref(row.userId),
+              });
+              return (
               <tr key={row.userId} className="h-16 border-b border-muted">
                 <th scope="row" className="sticky left-0 z-10 bg-surface px-3 text-left font-normal">
                   <span className="flex items-center gap-2.5">
@@ -204,32 +249,41 @@ export function WorkloadGrid({
                     <span className="truncate text-[13px] font-medium text-foreground">{row.name}</span>
                   </span>
                 </th>
-                {grid.hasOverdue && <Cell cell={row.overdue} label={`${row.name}, overdue`} />}
+                {grid.hasOverdue && (
+                  <Cell cell={row.overdue} label={`${row.name}, overdue`} target={target("overdue", "Overdue")} />
+                )}
                 {row.weeks.map((cell, i) => (
                   <Cell
                     key={grid.weeks[i]!.start}
                     cell={cell}
                     label={`${row.name}, ${grid.weeks[i]!.label}`}
+                    target={target(grid.weeks[i]!.start.slice(0, 10), grid.weeks[i]!.label)}
                     basis={grid.weeks[i]!.isCurrent ? "of the working days left this week" : "of a week"}
                   />
                 ))}
-                {grid.hasLater && <Cell cell={row.later} label={`${row.name}, later`} />}
+                {grid.hasLater && (
+                  <Cell cell={row.later} label={`${row.name}, later`} target={target("later", "Later")} />
+                )}
                 {/* Undated work has no period to be a percentage of, so it
                     stays a plain number rather than implying a rate. */}
                 {row.unscheduledMinutes === 0 ? (
                   <Dash label={`${row.name}, unscheduled`} />
                 ) : (
-                  <td className="p-1.5">
+                  <OpenableCell
+                    target={target("unscheduled", "Unscheduled")}
+                    label={`${row.name}, unscheduled: ${formatDuration(row.unscheduledMinutes)}`}
+                  >
                     <div className="flex h-11 items-center justify-center rounded-[10px] bg-muted text-[13px] font-bold text-foreground">
                       {formatDuration(row.unscheduledMinutes)}
                     </div>
-                  </td>
+                  </OpenableCell>
                 )}
                 <td className="px-3 text-right text-[13px] font-bold text-foreground">
                   {hoursOrDash(row.totalMinutes)}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="h-11 bg-surface-sunken text-[13px] font-bold text-foreground">

@@ -43,6 +43,15 @@ const AGGREGATION_SELECT = {
   sprint: { select: { id: true, startDate: true, endDate: true } },
 } as const;
 
+// A grid cell's list (BR-22) reads the grid's columns, so it places each issue
+// exactly as the grid did, plus what a row shows.
+const CELL_SELECT = {
+  ...AGGREGATION_SELECT,
+  key: true,
+  title: true,
+  status: true,
+} as const;
+
 const PERSON_SELECT = { id: true, name: true, email: true, avatarUrl: true } as const;
 
 export const WorkloadRepository = {
@@ -171,6 +180,15 @@ export const WorkloadRepository = {
     return prisma.issue.findMany({
       where: { assigneeId: { in: userIds }, ...openWhere(organizationId, narrowing) },
       select: AGGREGATION_SELECT,
+    });
+  },
+
+  // One person's open issues for a grid cell (BR-22): the grid's own read for
+  // that person — same `openWhere`, same narrowing — with the row's columns.
+  openIssuesForCell(userId: string, organizationId: string, narrowing: OpenWorkNarrowing = {}) {
+    return prisma.issue.findMany({
+      where: { assigneeId: userId, ...openWhere(organizationId, narrowing) },
+      select: CELL_SELECT,
     });
   },
 

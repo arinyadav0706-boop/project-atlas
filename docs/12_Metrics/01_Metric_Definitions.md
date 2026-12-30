@@ -119,6 +119,11 @@ These terms mean exactly this, everywhere:
   undefined ("no days left") and any minutes in it are **over capacity**.
   `overCapacity = minutes > capacity` for every cell, decided before any
   rounding.
+- **A grid cell's issues** (21_workload BR-22, WL-5): each listed issue's
+  `minutes` is its share of that one cell, from the same per-issue
+  allocation the grid sums (`lib/allocation.ts`): `Σ shares = cell`. An issue
+  is listed in every cell its effort spreads into, with that cell's share
+  there, and in no cell when it adds 0 minutes (unestimated or overrun).
 - **Excludes:** Done issues, soft-deleted issues and work logs, deactivated
   accounts, issues in archived projects, and issues in other organizations.
 - **Deliberately not counted:** unestimated issues contribute **no** effort, so
@@ -135,7 +140,8 @@ These terms mean exactly this, everywhere:
   (21_workload BR-21).
 - **Where:** `src/features/workload/services/workload.service.ts`,
   `lib/capacity.ts` · **Spec:** `docs/02_Modules/21_workload.md` · **ADR-0034**
-- **Tested:** `workload.service.test.ts`, `workload.integration.test.ts`
+- **Tested:** `workload.service.test.ts`, `allocation.test.ts`, `workload.integration.test.ts`,
+  `workload-cell.integration.test.ts` (the cell oracle)
 
 ### 3. Velocity (committed vs completed, ADR-0091)
 

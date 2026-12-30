@@ -12,6 +12,7 @@ import {
   CARD,
   SECTION_ORDER,
   STATUS_META,
+  STATUS_PILL,
   hours,
   rowCaption,
   weeksLabel,
@@ -20,7 +21,7 @@ import { WorkloadDetailShell } from "@/features/workload/components/workload-det
 import { personUnestimatedHref } from "@/features/workload/lib/workload-links";
 import { workloadQuery, withWorkloadQuery } from "@/features/workload/lib/workload-query";
 import { PillPagination } from "@/shared/components/ui/pill-pagination";
-import type { IssuePriorityDto, IssueStatusDto } from "@/features/issues/types/issue.types";
+import type { IssuePriorityDto } from "@/features/issues/types/issue.types";
 import type {
   WorkloadIssueDto,
   WorkloadRowDto,
@@ -32,15 +33,6 @@ const DEFAULT_PAGE_SIZE = 25;
 // KEY · TITLE · PROJECT · STATUS · PRIORITY, as Stitch 19 sizes them, then
 // ESTIMATE · LOGGED · REMAINING (BR-20) at the width Stitch gives REMAINING.
 const ISSUE_COLS = "grid-cols-[100px_1fr_90px_120px_110px_80px_80px_100px]";
-
-// Stitch 19's own status pills. Blue and violet words on their tints take
-// the -ink shade at 11px (UI-48); Stitch draws no Done, so it follows suit.
-const STATUS_PILL: Record<IssueStatusDto, { label: string; tone: string }> = {
-  TODO: { label: "To do", tone: "bg-muted text-muted-foreground" },
-  IN_PROGRESS: { label: "In progress", tone: "bg-cat-blue-tint text-cat-blue-ink" },
-  IN_REVIEW: { label: "In review", tone: "bg-[#F1EDFB] text-cat-violet-ink dark:bg-cat-violet-tint" },
-  DONE: { label: "Done", tone: "bg-success-tint text-success-ink" },
-};
 
 // Stitch 19's priority: a 15px arrow in its own colour beside a plain label.
 // Stitch draws High, Medium and Low; the doubles extend the same two colours.

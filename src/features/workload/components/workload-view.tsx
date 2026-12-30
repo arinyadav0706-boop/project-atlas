@@ -170,7 +170,7 @@ export function WorkloadView({ initial }: { initial: WorkloadDto }) {
           }
         />
       ) : mode === "grid" ? (
-        <WorkloadGrid grid={data.grid} workingWeek={data.workingWeek} />
+        <WorkloadGrid grid={data.grid} workingWeek={data.workingWeek} query={query} personHref={personHref} />
       ) : (
         // Left: the shape of the team. Right: the visuals that need width —
         // a per-person axis, and project bars whose per-person segments are
