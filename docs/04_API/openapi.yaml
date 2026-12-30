@@ -2015,6 +2015,39 @@ paths:
             and every consumer of this table would otherwise need its own guard.
         "422": { description: Self-link, or an issue outside the caller's organisation }
 
+  /issues/{issueId}/links/candidates:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: Issues this one could link to — the link row's search
+      description: >
+        27_dependencies BR-14 (DEP-3). The Issues list's match (22_saved_views
+        BR-15): a key-shaped `q` ("VWP-42") finds keys starting with it, a
+        plain number finds that issue number in every project, anything else
+        is a title substring; `%`, `_` and `\` are literal (SEC-7). Scoped to
+        the projects the caller can see (the BR-6 scope, decided server-side),
+        never this issue itself, nor deleted issues or projects. An exact key
+        match comes first, then newest updated. `linked` says how each row is
+        already linked to this issue, from this end; linking it the same way
+        again is the existing 409. Fewer than 2 characters returns no items.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 }, description: "A key, an issue number or title words. A NUL is a 422." }
+        - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/LinkCandidate" } }
+                  hasMore: { type: boolean, description: More match than `take`; the picker says "Type to find more". }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "`q` over 100 characters or holding a NUL, or `take` out of range" }
+
   /issue-links/{linkId}:
     delete:
       tags: [issues]
@@ -6708,6 +6741,31 @@ components:
             priority: { $ref: "#/components/schemas/IssuePriority" }
             projectId: { type: string }
             projectKey: { type: string }
+
+    LinkCandidate:
+      type: object
+      description: One row of the link row's search (27_dependencies BR-14) — what the row draws.
+      required: [id, key, title, type, projectId, projectKey, projectName, workflowStatus, linked]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        type: { $ref: "#/components/schemas/IssueType" }
+        projectId: { type: string }
+        projectKey: { type: string }
+        projectName: { type: string }
+        workflowStatus:
+          type: object
+          required: [name, color]
+          properties:
+            name: { type: string }
+            color: { type: string }
+        linked:
+          type: array
+          description: The relations this issue already has with the row, read from this issue (as IssueLink.relation). Empty when not linked.
+          items:
+            type: string
+            enum: [BLOCKS, IS_BLOCKED_BY, RELATES_TO, DUPLICATES, IS_DUPLICATED_BY]
 
     ChecklistItemCreate:
       type: object

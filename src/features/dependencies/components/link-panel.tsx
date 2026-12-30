@@ -8,8 +8,6 @@ import { useIssueSurface } from "@/features/issues/components/detail/issue-surfa
 import { EyeOff, X } from "lucide-react";
 import { toast } from "@/shared/lib/toast";
 import { apiRequest } from "@/shared/lib/api-client";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -37,6 +35,7 @@ import {
   type IssueLinkDto,
   type LinkRelationDto,
 } from "@/features/dependencies/types/dependency.types";
+import { LinkIssueSearch, type LinkTarget } from "@/features/dependencies/components/link-issue-search";
 
 // Linked issues (27_dependencies.md §5).
 //
@@ -69,7 +68,6 @@ export function LinkPanel({
   const drawer = useIssueSurface() === "drawer";
   const [adding, setAdding] = useState(false);
   const [relation, setRelation] = useState<LinkRelationDto>("IS_BLOCKED_BY");
-  const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
@@ -81,17 +79,15 @@ export function LinkPanel({
     }
   }, []);
 
-  async function add() {
-    const typed = key.trim();
-    if (!typed || saving) return;
+  async function add(target: LinkTarget) {
+    if (saving) return;
     const option = ADD_OPTIONS.find((o) => o.relation === relation)!;
     setSaving(true);
     try {
       await apiRequest(`/api/issues/${issueId}/links`, {
         method: "POST",
-        body: { type: option.type, direction: option.direction, targetKey: typed },
+        body: { type: option.type, direction: option.direction, ...target },
       });
-      setKey("");
       setAdding(false);
       void refresh();
     } catch (error) {
@@ -244,27 +240,16 @@ export function LinkPanel({
               ))}
             </SelectContent>
           </Select>
-          <Input
-            autoFocus
-            value={key}
-            // A key, not a search box: people know the key of the thing that is
-            // blocking them, and typing "VWP-42" is faster than any picker.
-            // A cross-project search is the follow-up (backlog DEP-3).
-            placeholder="Issue key, e.g. VWP-42"
-            aria-label="Issue key to link"
-            className="w-52"
-            onChange={(e) => setKey(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void add();
-              if (e.key === "Escape") setAdding(false);
-            }}
+          {/* People usually know the key of what blocks them, so a typed key
+              still links at once; words search every project they can see
+              (BR-14, DEP-3). */}
+          <LinkIssueSearch
+            issueId={issueId}
+            relation={relation}
+            saving={saving}
+            onLink={(target) => void add(target)}
+            onCancel={() => setAdding(false)}
           />
-          <Button size="sm" onClick={add} loading={saving} disabled={!key.trim()}>
-            Link
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={saving}>
-            Cancel
-          </Button>
         </div>
       )}
     </section>
