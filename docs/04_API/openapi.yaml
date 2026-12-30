@@ -1244,7 +1244,7 @@ paths:
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
-        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
+        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC, RESOLVED_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). RESOLVED_DESC is `resolvedAt` newest first with open issues last, `id` ascending breaking ties (BR-17a); this project list only, not the cross-project list or saved views (FILT-35). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -7270,6 +7270,7 @@ components:
         dueDate: { type: string, format: date-time, nullable: true }
         dueOverdue: { type: boolean, description: "Open, and due before today on the organization's clock (ADR-0095). Due today is not overdue." }
         startDate: { type: string, format: date, nullable: true, description: "The planned start; the Issues page's optional Start column (04_issues BR-20)." }
+        resolvedAt: { type: string, format: date-time, nullable: true, description: "When the issue last entered Done; null while open (04_issues BR-17, ADR-0088). Shown as the organization's day: the Issues page's optional Resolved column and \"Resolved <day>\" on the issue page and drawer (BR-17a)." }
         epicId: { type: string, nullable: true }
         epicKey: { type: string, description: Present when the issue has an epic. }
         epicTitle: { type: string, description: Present when the issue has an epic. }

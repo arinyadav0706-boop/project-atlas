@@ -99,7 +99,7 @@ and Sprint are all views over `Issue`.
   - "View all" narrows the page to that status.
   Filters (type, status, assignee, priority, labels, epic, sprint, blocked,
   due, completed (BR-17), search) and the sort (Rank by default, or updated, created, due,
-  priority, key) live in the URL, so a filtered list can be shared and Back
+  priority, key, recently resolved — BR-17a) live in the URL, so a filtered list can be shared and Back
   restores it. A column header row (Type · Key · Title · Status · Priority ·
   Assignee · Due) sits above the groups; no story-points column. Rows can be
   selected for bulk edit and bulk delete (23_bulk_edit BR-15) by anyone who can
@@ -263,6 +263,19 @@ and Sprint are all views over `Issue`.
     a status category change and a status delete (30_workflow BR-2a), all
     through one rule (`features/issues/lib/resolution.ts`).
   - It is non-null exactly when the status category is `DONE`.
+- BR-17a (the resolution date is visible, FILT-3, 2026-12-30): the issue page's
+  created/updated card and the drawer's Details show **Resolved <day>** while
+  `resolvedAt` is set ("Dec 21", with the year when it isn't this one). The day
+  is the organization's (ADR-0095) — the day `completedFrom`/`completedTo` and
+  Home's Completed count it on — not the reader's. The project Issues page has
+  an optional **Resolved** column (the ⋯ menu's "Show resolved date", kept in
+  the link with the Start column as `cols=start,resolved`; an older
+  `cols=start` link still reads) and a **Recently resolved** sort
+  (`RESOLVED_DESC`): `resolvedAt` newest first, open issues (no resolution)
+  after every resolved one, `id` ascending breaking ties, so the keyset cursor
+  and the previous/next arrows walk it like the due-date sorts (BR-14). It is
+  not offered on the cross-project list, saved views or dashboards yet (22_saved_views
+  BR-6, FILT-35).
 - BR-18 (completed between days, audit H-14): the issue filter takes
   `completedFrom` and `completedTo`, days on the organization's clock (ADR-0095:
   the instants from the first day's 00:00 to the last day's 24:00 in its zone),
@@ -361,7 +374,7 @@ BR-17; migration `20261227120000_issue_resolved_at`, ADR-0088).
 `due=TODAY`, `startFrom`/`startTo` — BR-19, BR-20 — and
 `completedFrom`/`completedTo` — BR-18 — and `noTeam` — BR-22; the POST takes `sprintId`,
 `labelIds`, `componentIds` — BR-12 — and `startDate` — BR-20; list rows
-carry `startDate`),
+carry `startDate` and `resolvedAt` — BR-17a; `sort=RESOLVED_DESC` — BR-17a),
 `GET/PATCH/DELETE /issues/{issueId}` (the PATCH takes `reporterId` — BR-16), `GET /issues/{issueId}/activity`
 (BR-13), `GET /projects/{projectId}/issues/neighbours` (BR-14),
 `GET /projects/{projectId}/issues/drawer?key=` (BR-15: the drawer's one read,
@@ -405,7 +418,8 @@ toggles (BR-19); on the right, "Due today by assignee", Group (Status,
 Assignee, Priority, None) and Sort. An assignee group's header is the person's
 avatar and name, a priority group's the priority mark. Status, priority,
 assignee and due date edit in place (BR-21), as they do on the Backlog's rows
-and the cross-project table; the ⋯ menu adds an optional Start column (BR-20).
+and the cross-project table; the ⋯ menu adds an optional Start column (BR-20)
+and an optional Resolved column after Due (BR-17a).
 
 **Create issue dialog (v1.2, Stitch 12, 12b, 12c):** a 680px dialog opened from
 the project header, a group's "Create issue" row, the top bar's "+ Create" and
@@ -430,7 +444,7 @@ description, checklist, subtasks table, linked issues, development, attachments,
 Comments · Activity · Time tabs) and a 320px sidebar with Details (status,
 assignee, reporter, priority, sprint, epic, labels, components, start and due
 dates, custom fields), Time tracking (estimate, logged, remaining and a bar,
-"Log time") and the created and updated lines. The top row has the breadcrumb,
+"Log time") and the created, resolved (while Done, BR-17a) and updated lines. The top row has the breadcrumb,
 the previous and next arrows with "3 of N" (BR-14), copy link and the ⋯ menu.
 The drawer is 640px with the same header actions plus "Open full page" and
 close, a row of status, assignee, priority, sprint and due date controls, and
@@ -491,6 +505,14 @@ all development", is its own page (34_code_integration BR-16).
 - Given `completedFrom=2026-12-21&completedTo=2026-12-27`, then the list holds
   exactly the issues whose `resolvedAt` falls on those days, and no open issue
   (BR-17).
+- Given an issue finished at 20:00 UTC on Dec 21 in an organization on
+  Asia/Kolkata, then the issue page and the drawer say "Resolved Dec 22", and
+  with "Show resolved date" on, its row's Resolved column says "Dec 22"; once it
+  is reopened, neither shows a resolution (BR-17a).
+- Given a project list sorted by Recently resolved with 60 issues of which 30
+  are open, then page one starts with the latest finished, every resolved
+  issue comes before every open one, and paging 25 at a time visits every row
+  exactly once (BR-17a).
 - Given open issues due today for Asha (2), Ravi (1) and nobody (1), when "Due
   today by assignee" is pressed, then the page shows Asha 2, Ravi 1, then
   Unassigned 1, and an issue due tomorrow or one done today is not listed.

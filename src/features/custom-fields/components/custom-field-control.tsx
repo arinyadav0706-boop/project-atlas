@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Check, ExternalLink } from "lucide-react";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Input } from "@/shared/components/ui/input";
@@ -13,6 +13,7 @@ import {
 } from "@/shared/components/ui/select";
 import { cn } from "@/shared/lib/utils";
 import type {
+  CustomFieldMemberDto,
   CustomFieldValueDto,
   IssueCustomFieldDto,
 } from "@/features/custom-fields/types/custom-field.types";
@@ -25,12 +26,21 @@ import type {
 // for and waiting would make them feel broken.
 const CLEAR = "__clear__";
 
+// Its own chunk: the picker is the Create dialog's, which the issue page does
+// not otherwise load, and most projects have no USER field (PERF-16).
+const UserFieldPicker = lazy(() =>
+  import("./user-field-picker").then((m) => ({ default: m.UserFieldPicker })),
+);
+
 export function CustomFieldControl({
   field,
+  members,
   disabled,
   onCommit,
 }: {
   field: IssueCustomFieldDto;
+  /** The issue's project members: who a USER field may name (BR-9). */
+  members: readonly CustomFieldMemberDto[];
   disabled: boolean;
   onCommit: (value: CustomFieldValueDto) => void;
 }) {
@@ -92,15 +102,24 @@ export function CustomFieldControl({
     case "MULTI_SELECT":
       return <MultiSelect field={field} disabled={disabled} onCommit={onCommit} />;
 
-    case "USER":
-      // Read-only for now: a people picker needs the project's member list,
-      // which this component is not given. The value still displays, so a
-      // field set through the API is not invisible.
-      return field.user ? (
+    case "USER": {
+      const name = field.user ? (
         <span className="text-[13px] text-foreground">{field.user.name}</span>
       ) : (
         <span className="text-[13px] text-muted-foreground">—</span>
       );
+      // Until the picker's code arrives, the value still reads.
+      return (
+        <Suspense fallback={name}>
+          <UserFieldPicker
+            field={field}
+            members={members}
+            disabled={disabled}
+            onCommit={onCommit}
+          />
+        </Suspense>
+      );
+    }
   }
 }
 

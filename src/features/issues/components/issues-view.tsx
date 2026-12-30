@@ -24,6 +24,7 @@ import { SORT_LABEL } from "./issue-list-parts";
 import { groupHeading } from "./group-heading";
 import { RowEditingProvider, type RowEditing } from "./issue-row-cells";
 import { useRowEdits } from "@/features/issues/hooks/use-row-edits";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import { PROJECT_ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import {
@@ -357,6 +358,8 @@ export function IssuesView({
   );
   const membersOf = useCallback(() => members, [members]);
   const { pending, onEdit } = useRowEdits({ replaceItem, membersOf, generation });
+  // The Resolved column's day is the organization's (BR-17a).
+  const timeZone = useOrgTimeZone();
   const rowOptions = useMemo(
     () => ({ statuses: data.statuses, allowedMoves, members }),
     [data.statuses, allowedMoves, members],
@@ -367,6 +370,7 @@ export function IssuesView({
     pending,
     onEdit: (item, edit) => void onEdit(item, edit),
     showStart: query.showStart === true,
+    showResolved: query.showResolved === true ? { timeZone } : undefined,
   };
 
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -556,6 +560,12 @@ export function IssuesView({
                   >
                     Show start date
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={query.showResolved === true}
+                    onCheckedChange={(on) => navigate({ ...query, showResolved: on || undefined })}
+                  >
+                    Show resolved date
+                  </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -610,7 +620,11 @@ export function IssuesView({
             <RowEditingProvider value={editing}>
             <div className="overflow-x-auto">
               <div className="min-w-[880px]">
-                <ColumnHeader selectable={selectable} showStart={query.showStart === true} />
+                <ColumnHeader
+                  selectable={selectable}
+                  showStart={query.showStart === true}
+                  showResolved={query.showResolved === true}
+                />
                 {shown.map(({ group, status, heading }, index) => {
                   const key = keyOf(group);
                   const state = groups[key];

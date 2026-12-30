@@ -25,6 +25,7 @@ reporting on custom fields are explicitly out (ADR-0042 §6, backlog CF-2).
 | BR-7 | At most 30 fields enabled per project. A form with more is not a form. |
 | BR-8 | Setting a value requires the same permission as editing the issue: project `MEMBER` or above, and the project must not be archived. |
 | BR-9 | Values are validated against the field's type, server-side. A `NUMBER` rejects text; a `SELECT` rejects an option id belonging to another field; a `USER` rejects someone who is not a member of that issue's project; a `URL` accepts only `http`/`https`. |
+| BR-9a | A `USER` field is set with a people picker over **that issue's project members** — the only people BR-9 accepts — on the issue page, the drawer and Create (CF-4, 2026-12-30). It searches name and email as you type, works from the keyboard (↓/↑ to move, Enter to pick, Esc to close) and offers "Nobody" first to clear the value. It is the Create dialog's member picker, the same one Create's Assignee uses, not the organization-directory `PersonPicker` (ADR-0101 §3 keeps project-member choices on the project's members; UX-29). A value naming someone who has since left the project still shows their name; the server refuses it only if it is set again. |
 | BR-10 | Clearing a value deletes the value row rather than storing an empty one, so "unset" has exactly one representation. |
 | BR-11 | `required` is enforced when an issue is **created** in a project where the field is enabled. It is not enforced on edit and does not retroactively invalidate existing issues (ADR-0042 §4). |
 | BR-12 | Deleting a definition is a soft delete. Value rows are retained; the field disappears from every project and issue. |
@@ -141,6 +142,10 @@ a third write per value for no gain at this size.
 - **Issue detail** — enabled fields render in the metadata rail beneath the
   built-in ones, each with the control its type implies, saved on blur/change.
   A missing required value is marked (BR-11) rather than blocking the save.
+  A `USER` field is a 32px box showing the person's avatar and name (or "—");
+  it opens the member picker (BR-9a) and saves on pick. Its code loads apart
+  from the page, only when the project has a `USER` field; until then the
+  name shows as text. A viewer sees the box disabled, like every other field.
 
 ## 6. Acceptance Criteria
 
@@ -156,6 +161,10 @@ a third write per value for no gain at this size.
 8. Clearing a value removes the row (BR-10).
 9. A VIEWER cannot set a value (403).
 10. Enabling a 31st field for a project is a 422 (BR-7).
+11. Given a `USER` field on an issue, when a member opens it on the issue page
+    or the drawer, types part of a member's name and presses ↓ then Enter, then
+    the field shows that person, and a reload shows it saved; "Nobody" clears
+    it; someone outside the project is not offered (BR-9a).
 
 ## 7. Validation
 

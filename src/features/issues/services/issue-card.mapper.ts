@@ -30,6 +30,7 @@ export interface IssueCardRow {
   storyPoints: number | null;
   dueDate: Date | null;
   startDate?: Date | null;
+  resolvedAt?: Date | null;
   updatedAt: Date;
   version: number;
   assignee: { id: string; name: string; avatarUrl: string | null } | null;
@@ -66,6 +67,7 @@ export function toIssueCardDto(row: IssueCardRow, today: Date): IssueListItemDto
     dueDate: row.dueDate?.toISOString() ?? null,
     dueOverdue: isOverdue(row.dueDate, row.status === "DONE", today),
     startDate: row.startDate ? toDayString(row.startDate) : null,
+    resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     assignee: row.assignee,
