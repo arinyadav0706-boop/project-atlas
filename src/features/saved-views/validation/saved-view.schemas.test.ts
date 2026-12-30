@@ -60,3 +60,14 @@ describe("GET /saved-views's query (BR-16a, FILT-29)", () => {
     expect(savedViewListQuerySchema.safeParse({ take: "101" }).success).toBe(false);
   });
 });
+
+// The project Issues page's Recently resolved sort is not storable yet: the
+// `SavedViewSort` enum has no such value, so a save would reach Postgres and
+// fail there (22_saved_views BR-6, FILT-35).
+describe("a saved view's sort", () => {
+  it("refuses RESOLVED_DESC with a 422-shaped error rather than a database one", () => {
+    expect(createSavedViewSchema.safeParse({ name: "X", filter: {}, sort: "RESOLVED_DESC" }).success).toBe(false);
+    expect(updateSavedViewSchema.safeParse({ sort: "RESOLVED_DESC" }).success).toBe(false);
+    expect(createSavedViewSchema.parse({ name: "X", filter: {}, sort: "DUE_DATE_DESC" }).sort).toBe("DUE_DATE_DESC");
+  });
+});

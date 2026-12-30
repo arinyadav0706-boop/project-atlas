@@ -70,6 +70,17 @@ export interface IssueCustomFieldDto {
   user: { id: string; name: string; avatarUrl: string | null } | null;
 }
 
+/**
+ * Who a USER field may name: the issue's project members (BR-9). Structural,
+ * so the page's member list and the drawer's lighter one both fit.
+ */
+export interface CustomFieldMemberDto {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  email?: string;
+}
+
 /** The project settings view: what is on, what is available. */
 export interface ProjectCustomFieldsDto {
   enabled: CustomFieldDefinitionDto[];

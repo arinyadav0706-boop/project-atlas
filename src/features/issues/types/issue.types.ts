@@ -75,6 +75,11 @@ export interface IssueListItemDto {
   /** `YYYY-MM-DD`; the list's optional Start column (04_issues BR-20). */
   startDate?: string | null;
   /**
+   * When the issue last entered Done (BR-17), an instant; null while open.
+   * The day it shows as is the organization's (`resolvedDay`).
+   */
+  resolvedAt?: string | null;
+  /**
    * The owning project's name — Home's My work Project column. Optional like
    * the date: only the cross-project surfaces need it, and inside a project
    * every row would repeat the page title.

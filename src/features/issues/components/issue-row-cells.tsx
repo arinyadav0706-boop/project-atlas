@@ -36,6 +36,9 @@ export interface RowEditing {
   onEdit: (item: IssueListItemDto, edit: RowEdit) => void;
   /** The optional Start column (BR-20). */
   showStart: boolean;
+  /** The optional Resolved column (BR-17), its day on `timeZone`'s clock. */
+  showResolved: boolean;
+  timeZone: string;
 }
 
 const RowEditingContext = createContext<RowEditing | null>(null);

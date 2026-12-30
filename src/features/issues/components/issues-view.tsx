@@ -414,6 +414,8 @@ export function IssuesView({
     pending,
     onEdit: (item, edit) => void onEdit(item, edit),
     showStart: query.showStart === true,
+    showResolved: query.showResolved === true,
+    timeZone,
   };
 
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -603,6 +605,12 @@ export function IssuesView({
                   >
                     Show start date
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={query.showResolved === true}
+                    onCheckedChange={(on) => navigate({ ...query, showResolved: on || undefined })}
+                  >
+                    Show resolved date
+                  </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -657,7 +665,11 @@ export function IssuesView({
             <RowEditingProvider value={editing}>
             <div className="overflow-x-auto">
               <div className="min-w-[880px]">
-                <ColumnHeader selectable={selectable} showStart={query.showStart === true} />
+                <ColumnHeader
+                  selectable={selectable}
+                  showStart={query.showStart === true}
+                  showResolved={query.showResolved === true}
+                />
                 {shown.map(({ group, status, heading }, index) => {
                   const key = keyOf(group);
                   const state = groups[key];

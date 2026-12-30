@@ -30,7 +30,7 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-3 | `projectIds` naming a project the viewer cannot see is **silently dropped**, not an error. A shared view must open for everyone it was shared with, showing each person their own slice. |
 | BR-4 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). No other level exists in V1. |
 | BR-5 | Only the owner or an org `ADMIN` may rename, edit, or delete a view. Sharing does not confer write. |
-| BR-6 | A view stores a filter, a sort and a grouping (BR-21). Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). |
+| BR-6 | A view stores a filter, a sort and a grouping (BR-21). Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). **Recently resolved** (`RESOLVED_DESC`, 04_issues BR-17a) is a project Issues page sort only: a view stores its sort in the `SavedViewSort` enum, which has no such value, so the cross-project list, a saved view and a dashboard LIST widget don't offer it yet (FILT-35, a migration — ask first). |
 | BR-7 | The stored filter is validated with the same schema as the query string, on write and on read. Unknown keys are stripped. |
 | BR-8 | A stored filter that fails validation resolves to the empty filter, and the view renders with a visible warning. It must never 500 — a rotted view still has to open so its owner can fix it. |
 | BR-9 | Results are keyset-paginated with the same page cap as every other list (`DEFAULT_PAGE_SIZE` 50, `MAX_PAGE_SIZE` 100). A cross-project query is not exempt. |

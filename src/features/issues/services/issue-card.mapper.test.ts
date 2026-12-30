@@ -101,6 +101,17 @@ describe("what a card says about dates and subtasks", () => {
   });
 });
 
+describe("the resolution date (04_issues BR-17a)", () => {
+  it("is the instant while done and null while open, and the select asks for it", () => {
+    const at = new Date("2026-12-21T20:00:00.000Z");
+    expect(toIssueCardDto(row({ status: "DONE", resolvedAt: at }), NOW).resolvedAt).toBe(
+      "2026-12-21T20:00:00.000Z",
+    );
+    expect(toIssueCardDto(row({ resolvedAt: null }), NOW).resolvedAt).toBeNull();
+    expect(issueCardSelect).toHaveProperty("resolvedAt", true);
+  });
+});
+
 describe("issueCardSelect is the single source of the card's shape", () => {
   it("asks for the chip relations, so no surface can silently omit them", () => {
     expect(issueCardSelect).toHaveProperty("labels");
