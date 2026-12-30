@@ -67,6 +67,12 @@ graph TB
   drag-and-drop with the fractional `rank` reordering (ADR-0009) from
   `docs/04_API/openapi.yaml` `PATCH /issues/{id}/rank`, animated per
   `01_UI_Design_Principles.md §4`.
+- **Inline row edit** (04_issues BR-21): on every issue table — the project
+  Issues page, the Backlog's rows and the cross-project `/issues` table —
+  Status, Priority, Assignee and Due are buttons that open the issue page's
+  own menus, for rows the caller may edit (decided by the server, per row).
+  Optimistic, rolled back with a toast; the row stays put until the next
+  read; on the Backlog a press on a cell never starts a drag (FILT-15).
 - **Destructive actions** (delete issue, remove member, close sprint) use
   the toast+Undo pattern from `01_UI_Design_Principles.md §5`, never a
   blocking native `confirm()` dialog.

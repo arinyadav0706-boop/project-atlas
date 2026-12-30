@@ -368,10 +368,11 @@ test("a click anywhere on a row opens its issue, and the checkbox still only sel
   const row = page
     .getByRole("row")
     .filter({ has: page.getByRole("checkbox", { name: `Select ${key}`, exact: true }) });
-  // The status pill's cell has no control of its own: a click there lands on
-  // the row's link, which covers the row (so it's the row that is clicked).
+  // The project's cell has no control of its own (status, priority, assignee
+  // and due are buttons now, FILT-15): a click there lands on the row's link,
+  // which covers the row (so it's the row that is clicked).
   const rowBox = (await row.boundingBox())!;
-  const cellBox = (await row.getByRole("cell").nth(5).boundingBox())!;
+  const cellBox = (await row.getByRole("cell").nth(4).boundingBox())!;
   await row.click({ position: { x: cellBox.x - rowBox.x + 4, y: rowBox.height / 2 } });
   await page.waitForURL(/\/projects\/[^/]+\/issues\/[^/?#]+/, { timeout: 20000 });
   await expect(page.getByText(key, { exact: true }).first()).toBeVisible({ timeout: 20000 });

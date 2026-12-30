@@ -10,6 +10,7 @@ import { SavedViewService } from "@/features/saved-views/services/saved-view.ser
 import { IssuesView, type IssueListData } from "@/features/issues/components/issues-view";
 import type { IssueListQuery } from "@/features/issues/lib/issue-list-url";
 import { readListQuery } from "@/features/issues/lib/issue-list-query";
+import { allowedMovesOf } from "@/features/issues/lib/row-edit";
 import { loadPageData } from "@/shared/lib/load-page-data";
 import { PAGE_SIZE_OPTIONS } from "@/shared/lib/pagination";
 
@@ -104,11 +105,7 @@ export default async function ProjectIssuesPage(props: {
         : Promise.resolve(null),
     ]),
   );
-  let allowedMoves: Record<string, string[]> | null = null;
-  if (workflow.enforceTransitions) {
-    allowedMoves = Object.fromEntries(workflow.statuses.map((s) => [s.id, [] as string[]]));
-    for (const t of workflow.transitions) allowedMoves[t.fromStatusId]?.push(t.toStatusId);
-  }
+  const allowedMoves = allowedMovesOf(workflow);
   const canWrite =
     project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER");
 

@@ -6,6 +6,8 @@ import { IssueService } from "@/features/issues/services/issue.service";
 import { ProjectService } from "@/features/projects/services/project.service";
 import { LabelService } from "@/features/labels/services/label.service";
 import { ComponentService } from "@/features/components/services/component.service";
+import { WorkflowService } from "@/features/workflow/services/workflow.service";
+import { allowedMovesOf } from "@/features/issues/lib/row-edit";
 import { SprintPlanningView } from "@/features/sprints/components/sprint-planning-view";
 import { readBacklogQuery } from "@/features/backlog/lib/backlog-query";
 import { loadPageData } from "@/shared/lib/load-page-data";
@@ -34,7 +36,7 @@ export default async function ProjectBacklogPage(props: {
   }
   const query = readBacklogQuery(search);
 
-  const [project, panel, backlog, epics, members, labels, components] = await loadPageData(() =>
+  const [project, panel, backlog, epics, members, labels, components, workflow] = await loadPageData(() =>
     Promise.all([
       ProjectService.get(actor, params.projectId),
       SprintService.getPanel(actor, params.projectId, query.filter),
@@ -53,6 +55,9 @@ export default async function ProjectBacklogPage(props: {
       // The filter's labels named even past the first page (FILT-29).
       LabelService.page(actor, { ids: query.filter.labelIds ?? [] }),
       ComponentService.list(actor, params.projectId),
+      // Inline edit's status menu offers only the moves the workflow allows
+      // (FILT-15, 30_workflow BR-6); the server still checks each one.
+      WorkflowService.get(actor, params.projectId),
     ]),
   );
 
@@ -75,6 +80,12 @@ export default async function ProjectBacklogPage(props: {
         epicSearchProjectId: epics.hasMore ? params.projectId : undefined,
         // Open sprints, for the bulk bar's Move to sprint.
         sprints: panel.sprints.map((s) => ({ id: s.sprint.id, name: s.sprint.name, status: s.sprint.status })),
+      }}
+      rowEdit={{
+        // Who may edit a row, exactly as the project Issues page decides it.
+        canEdit: project.status === "ACTIVE" && (project.myRole === "LEAD" || project.myRole === "MEMBER"),
+        statuses: workflow.statuses,
+        allowedMoves: allowedMovesOf(workflow),
       }}
       thisYear={new Date().getFullYear()}
     />

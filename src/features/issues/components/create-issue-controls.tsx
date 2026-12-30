@@ -340,6 +340,8 @@ export function Picker({
   onSearch,
   stale = false,
   footer,
+  triggerClassName,
+  triggerLabel,
 }: {
   id?: string;
   value: string | null;
@@ -366,6 +368,10 @@ export function Picker({
   stale?: boolean;
   /** Under the options, e.g. "Type to find more". */
   footer?: React.ReactNode;
+  /** Resizes the 40px box, e.g. to an issue rail's 32px rows. */
+  triggerClassName?: string;
+  /** The box's accessible name where no `<label htmlFor>` names it. */
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -396,7 +402,8 @@ export function Picker({
           id={id}
           type="button"
           disabled={disabled}
-          className={cn(BOX, invalid && BOX_INVALID)}
+          aria-label={triggerLabel}
+          className={cn(BOX, invalid && BOX_INVALID, triggerClassName)}
         >
           {chosen ? (
             (display ?? (

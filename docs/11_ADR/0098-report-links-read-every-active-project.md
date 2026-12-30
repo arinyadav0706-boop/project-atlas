@@ -95,6 +95,7 @@ can't select it, and select-all and shift-ranges skip it. The server is the
 boundary, unchanged: `IssueService.update` and `transition` refuse a non-member
 with 403, and bulk edit fails such a row with no change. The cross-project
 table has no inline edit (FILT-15); when it gets one it must honour `readOnly`.
+(2026-12-30: it has one now, and does: 22_saved_views BR-2d.)
 
 ### 5. Performance
 

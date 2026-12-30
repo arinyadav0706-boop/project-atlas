@@ -27,10 +27,14 @@ export interface IssueListQuery {
   group: IssueGrouping;
   /** The optional Start column (BR-20), kept in the link like the rest. */
   showStart?: boolean;
+  /** The optional Resolved column (BR-17), the same way. */
+  showResolved?: boolean;
 }
 
 export function readListExtras(q: URLSearchParams): Omit<IssueListQuery, "filter"> {
   const sort = q.get("sort");
+  // `cols=start,resolved`; an older link's `cols=start` reads the same way.
+  const cols = new Set((q.get("cols") ?? "").split(",").map((c) => c.trim()));
   return {
     statusId: q.get("statusId")?.trim() || undefined,
     // Unknown values fall back rather than fail: a stale link still opens.
@@ -40,7 +44,8 @@ export function readListExtras(q: URLSearchParams): Omit<IssueListQuery, "filter
     group: (ISSUE_GROUPINGS as readonly string[]).includes(q.get("group") ?? "")
       ? (q.get("group") as IssueGrouping)
       : "status",
-    ...(q.get("cols") === "start" ? { showStart: true } : {}),
+    ...(cols.has("start") ? { showStart: true } : {}),
+    ...(cols.has("resolved") ? { showResolved: true } : {}),
   };
 }
 
@@ -54,7 +59,8 @@ export function issueListSearch(query: IssueListQuery): string {
   if (query.statusId) q.set("statusId", query.statusId);
   if (query.sort !== DEFAULT_PROJECT_ISSUE_SORT) q.set("sort", query.sort);
   if (query.group !== "status") q.set("group", query.group);
-  if (query.showStart) q.set("cols", "start");
+  const cols = [query.showStart && "start", query.showResolved && "resolved"].filter(Boolean);
+  if (cols.length > 0) q.set("cols", cols.join(","));
   const text = q.toString();
   return text ? `?${text}` : "";
 }

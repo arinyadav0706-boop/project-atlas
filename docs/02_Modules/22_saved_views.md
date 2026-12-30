@@ -27,10 +27,11 @@ not bulk actions (a separate V2 module), not charts (Dashboards).
 | BR-2a | **A manager's person or team filter reaches their people's projects** (ADR-0096 §3). When the filter names a person the viewer may see by the people-visibility rule (their report, at any depth; not themselves), or a team in the viewer's managed scope, the projects in scope also include every **active** project that person — or that team's direct members — works in: a live project membership, or live work assigned to them there. The assignee or team term still narrows the rows to that work; `projectIds` still narrows; the general, unfiltered list stays BR-2. The view panel's counts use the same reach (BR-16), and so do dashboard cards, through the same code (`SavedViewService.listScopes`; 25_dashboards BR-3/BR-14, DSH-24, 2026-12-28). Opening a report's work this way is audited `MANAGEMENT_VIEW` (ADR-0096 §4), on a group's further pages too; a group page whose key the filter's own assignee or priority term excludes is empty, so a key can't swap the person after the scope was computed from them (amended 2026-12-28). Why only this case: 03_projects BR-7 already lets everyone read every active project, so BR-2 is a lens over "my projects", not a security boundary; widening everyone's default list was not asked for, while a manager's link to a report's work must count what Workload counts. An org admin's scope is already every active project, so nothing changes for them. |
 | BR-2b | **A report's link reads every active project** (ADR-0098, RP-21). A filter with `scope=all` reads every **ACTIVE** project in the viewer's organization — the reach 03_projects BR-7 gives everyone, and the set Delivery counts — instead of BR-2's. Cross-project reports put it on their links (Delivery: every link that opens `/issues`), so a list holds exactly what its number counted, for a member of every project or of none. It shows as a chip, **"All active projects"**, whose × returns to BR-2. A saved view keeps it in its filter; the panel's counts (BR-16), the total (BR-9a) and chip names (BR-14c) read the same scope. Archived projects never come in. Without it, the daily list stays BR-2. The query reads this set — and an org admin's BR-2 set — through a join on `projects(organizationId, status, deletedAt)`, not a list of every project id (FILT-22, 2026-12-29); `projectIds` still narrows it. |
 | BR-2c | **Reading is not writing** (ADR-0098 §4). A row in a project the viewer isn't a LEAD or MEMBER of (not a member, or a VIEWER) is `readOnly`: its checkbox is disabled ("View only: you're not a member of …"), and select-all and shift-ranges skip it. The server still refuses the write: 403 on an edit or move, a failed row in a bulk edit. |
+| BR-2d | **Rows edit in place** (04_issues BR-21, FILT-15, 2026-12-30). Status, priority, assignee and due date are the project Issues page's cells: the same menus, the same writes (transition, issue PATCH, schedule), optimistic with a rollback and a toast, the same keyboard. A row edits only if it isn't `readOnly` (BR-2c), so a VIEWER's or non-member's row draws values; the server refuses the write either way. Each row's menus are its own project's: the status menu offers that project's workflow moves from the row's status, the assignee menu that project's members. They are read (`GET /projects/{id}/statuses`, `GET /projects/{id}/members`) the first time a cell of that project is hovered, focused or opened, once per project per visit. An edited row stays where it is, in its group and position, until the list is next read. No API change. |
 | BR-3 | `projectIds` naming a project the viewer cannot see is **silently dropped**, not an error. A shared view must open for everyone it was shared with, showing each person their own slice. |
 | BR-4 | Visibility is `PRIVATE` (owner only) or `SHARED` (all active org members, read-only). No other level exists in V1. |
 | BR-5 | Only the owner or an org `ADMIN` may rename, edit, or delete a view. Sharing does not confer write. |
-| BR-6 | A view stores a filter, a sort and a grouping (BR-21). Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). |
+| BR-6 | A view stores a filter, a sort and a grouping (BR-21). Sorts: created, updated, due date, priority, key — each asc/desc (key desc added in v2.0, ADR-0069 §6). Default: updated desc. Keys compare as text (SV-3). **Recently resolved** (`RESOLVED_DESC`, 04_issues BR-17a) is a project Issues page sort only: a view stores its sort in the `SavedViewSort` enum, which has no such value, so the cross-project list, a saved view and a dashboard LIST widget don't offer it yet (FILT-35, a migration — ask first). |
 | BR-7 | The stored filter is validated with the same schema as the query string, on write and on read. Unknown keys are stripped. |
 | BR-8 | A stored filter that fails validation resolves to the empty filter, and the view renders with a visible warning. It must never 500 — a rotted view still has to open so its owner can fix it. |
 | BR-9 | Results are keyset-paginated with the same page cap as every other list (`DEFAULT_PAGE_SIZE` 50, `MAX_PAGE_SIZE` 100). A cross-project query is not exempt. |
@@ -138,6 +139,8 @@ Route `/issues`, top-level in the sidebar. Built to Stitch 13, 13b and 13c
   40 projects", 40 being the projects in scope (PERF-28, 12_Metrics §16).
 - **Table**: checkbox · Type · Key · Title (+ Blocked) · Project · Status ·
   Priority · Assignee · Due. No story points. A row opens the issue page.
+  Status, Priority, Assignee and Due edit in place on rows the caller may edit
+  (BR-2d); a click on one of them, or its menu, never opens the row.
 - **Footer**: "Showing 1–50 of 312", Rows per page (25, 50, 100), Previous and
   Next. No page numbers (keyset paging, BR-9).
 - **Save dialog (13b)**: name with a count of 80, the duplicate-name error under
@@ -206,6 +209,10 @@ link that was shipped without.
 25. With more than 10,000 matches over several projects the count line reads
     "10,000+ issues · up to N projects" and no per-project count runs; at or
     under the cap it is the exact count, as before (PERF-28).
+26. A member of project A and a VIEWER of project B: A's rows edit status,
+    priority, assignee and due date in place, the assignee menu lists only A's
+    members and the status menu only A's workflow moves; B's rows show values,
+    not buttons; a refused write puts the row back with a toast (BR-2d).
 
 ## 7. Validation
 

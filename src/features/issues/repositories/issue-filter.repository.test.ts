@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
+import {
+  issueFilterWhere,
+  issueOrderBy,
+  reverseOrderBy,
+} from "@/features/issues/repositories/issue-filter.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 
 const scope = { projectIds: ["p1", "p2"] };
@@ -222,5 +226,21 @@ describe("noTeam", () => {
     const where = issueFilterWhere(scope, { noTeam: true, teamId: "t1" });
     expect(where.AND).toBeUndefined();
     expect(where.assignee).toMatchObject({ teamMemberships: { some: { teamId: "t1" } } });
+  });
+});
+
+describe("Recently resolved (04_issues BR-17a)", () => {
+  it("puts the latest finish first, open issues last, and breaks ties by id", () => {
+    expect(issueOrderBy("RESOLVED_DESC")).toEqual([
+      { resolvedAt: { sort: "desc", nulls: "last" } },
+      { id: "asc" },
+    ]);
+  });
+
+  it("walks backwards with the open issues first, so the arrows read it from the end", () => {
+    expect(reverseOrderBy(issueOrderBy("RESOLVED_DESC"))).toEqual([
+      { resolvedAt: { sort: "asc", nulls: "first" } },
+      { id: "desc" },
+    ]);
   });
 });

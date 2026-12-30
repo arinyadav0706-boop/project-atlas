@@ -22,6 +22,7 @@ import {
 } from "./issue-list-parts";
 import { AssigneeCell, DueCell, PriorityCell, StatusCell, useRowEditing } from "./issue-row-cells";
 import type { IssueListItemDto } from "@/features/issues/types/issue.types";
+import { resolvedDay } from "@/features/issues/lib/resolved-day";
 import { ChecklistProgressChip } from "@/features/checklists/components/checklist-progress-chip";
 import type { WorkflowStatusDto } from "@/features/workflow/types/workflow.types";
 
@@ -67,11 +68,14 @@ export function ColumnHeader({
   selected,
   onSelect,
   showStart = false,
+  showResolved = false,
 }: {
   selectable: boolean;
   look?: Exclude<IssueListLook, "board">;
   /** The Issues page's optional Start column (04_issues BR-20). */
   showStart?: boolean;
+  /** …and its optional Resolved column (BR-17). */
+  showResolved?: boolean;
   /** The backlog's select-all circle (Stitch 08) acts on these rows. */
   rows?: readonly IssueListItemDto[];
   selected?: ReadonlySet<string>;
@@ -113,6 +117,7 @@ export function ColumnHeader({
         <div className="w-6 whitespace-nowrap text-center">Assignee</div>
         {showStart && <div className="w-14 whitespace-nowrap text-right">Start</div>}
         <div className="w-14 whitespace-nowrap text-right">Due</div>
+        {showResolved && <div className="min-w-[72px] whitespace-nowrap text-right">Resolved</div>}
       </div>
     </div>
   );
@@ -606,8 +611,20 @@ export function IssueRow({
   );
 
   const due = item.dueDate ? formatDue(item.dueDate, thisYear) : "—";
-  // The Issues page edits in place (BR-21); elsewhere the row is read-only.
+  // The Issues page and the Backlog edit in place (BR-21, FILT-15); with no
+  // provider (the drag overlay) the row is read-only.
   const editing = useRowEditing();
+  const backlogPill = (
+    <span
+      className={cn(
+        "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 align-middle text-xs font-medium",
+        statusPillClass(item.workflowStatus?.color ?? "slate"),
+      )}
+      title={item.workflowStatus?.name}
+    >
+      {item.workflowStatus?.name ?? item.status}
+    </span>
+  );
   const statusPill = (
     <span
       className={cn(
@@ -650,30 +667,44 @@ export function IssueRow({
             {title}
             {chips}
           </div>
-          <div className={COL.status}>
-            <span
-              className={cn(
-                "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 align-middle text-xs font-medium",
-                statusPillClass(item.workflowStatus?.color ?? "slate"),
-              )}
-              title={item.workflowStatus?.name}
-            >
-              {item.workflowStatus?.name ?? item.status}
-            </span>
-          </div>
-          <div className={COL.priority}>
-            <PriorityMark priority={item.priority} look="backlog" />
-          </div>
-          <div className={COL.assignee}>{assignee}</div>
-          <span
-            className={cn(
-              COL.due,
-              item.dueOverdue ? "font-medium text-danger-text" : "text-muted-foreground",
-            )}
-            title={item.dueOverdue ? "Overdue" : undefined}
-          >
-            {due}
-          </span>
+          {editing ? (
+            // FILT-15: the Backlog edits in place too, in Stitch 08's type.
+            <>
+              <div className={COL.status}>
+                <StatusCell item={item} editing={editing} pill={backlogPill} className="max-w-full" />
+              </div>
+              <div className={COL.priority}>
+                <PriorityCell
+                  item={item}
+                  editing={editing}
+                  mark={<PriorityMark priority={item.priority} look="backlog" />}
+                />
+              </div>
+              <div className={COL.assignee}>
+                <AssigneeCell item={item} editing={editing} face={assignee} />
+              </div>
+              <div className={COL.due}>
+                <DueCell item={item} editing={editing} thisYear={thisYear} look="backlog" />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={COL.status}>{backlogPill}</div>
+              <div className={COL.priority}>
+                <PriorityMark priority={item.priority} look="backlog" />
+              </div>
+              <div className={COL.assignee}>{assignee}</div>
+              <span
+                className={cn(
+                  COL.due,
+                  item.dueOverdue ? "font-medium text-danger-text" : "text-muted-foreground",
+                )}
+                title={item.dueOverdue ? "Overdue" : undefined}
+              >
+                {due}
+              </span>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -700,6 +731,9 @@ export function IssueRow({
                   </span>
                 )}
                 <DueCell item={item} editing={editing} thisYear={thisYear} />
+                {editing.showResolved && (
+                  <ResolvedCell item={item} timeZone={editing.showResolved.timeZone} thisYear={thisYear} />
+                )}
               </>
             ) : (
               <>
@@ -724,6 +758,24 @@ export function IssueRow({
 }
 
 /** Stitch 08's round select box, used by the backlog's header. */
+/** The org's day it was finished on (BR-17); "—" while open. */
+function ResolvedCell({
+  item,
+  timeZone,
+  thisYear,
+}: {
+  item: IssueListItemDto;
+  timeZone: string;
+  thisYear: number;
+}) {
+  const day = resolvedDay(item.resolvedAt, timeZone);
+  return (
+    <span className="min-w-[72px] whitespace-nowrap text-right">
+      {day ? formatDue(day, thisYear) : "—"}
+    </span>
+  );
+}
+
 function SelectCircle({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
   return (
     <button

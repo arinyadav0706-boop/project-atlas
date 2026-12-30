@@ -30,8 +30,11 @@ import {
   Picker,
   ReporterItems,
   canHaveEpic,
+  formatDay,
   useIssueWrites,
 } from "@/features/issues/components/detail/issue-fields";
+import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
+import { resolvedDay } from "@/features/issues/lib/resolved-day";
 import { IssueDescription } from "@/features/issues/components/issue-description";
 import { IssueClassification } from "@/features/issues/components/issue-classification";
 import { SubtaskPanel } from "@/features/issues/components/subtask-panel";
@@ -390,6 +393,8 @@ function MetaColumn({
 }) {
   const { issue } = data;
   const { locked, canEdit, patch, setDay } = useIssueWrites(issue);
+  // The organization's day (BR-17), as the Completed filter counts it.
+  const resolved = resolvedDay(issue.resolvedAt, useOrgTimeZone());
 
   return (
     <aside
@@ -456,6 +461,7 @@ function MetaColumn({
             variant="rows"
             issueId={issue.id}
             initial={data.customFields}
+            members={data.members}
             canEdit={issue.canEdit}
           />
         )}
@@ -464,6 +470,11 @@ function MetaColumn({
             {CREATED.format(new Date(issue.createdAt))}
           </span>
         </DetailRow>
+        {resolved && (
+          <DetailRow label="Resolved">
+            <span className="text-[13px] text-muted-foreground">{formatDay(resolved, thisYear)}</span>
+          </DetailRow>
+        )}
         <DetailRow label="Updated">
           <span className="text-[13px] text-muted-foreground">
             {relativeTime(issue.updatedAt)}

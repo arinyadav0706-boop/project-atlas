@@ -1342,7 +1342,7 @@ paths:
         - { in: query, name: subtask, schema: { type: string, enum: [only, exclude] } }
         - { in: query, name: parentId, schema: { type: string } }
         - { in: query, name: search, schema: { type: string, maxLength: 100 }, description: "Words in the title, or an issue key (22_saved_views BR-15)." }
-        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
+        - { in: query, name: sort, schema: { type: string, enum: [RANK, UPDATED_DESC, UPDATED_ASC, CREATED_DESC, CREATED_ASC, DUE_DATE_ASC, DUE_DATE_DESC, PRIORITY_DESC, PRIORITY_ASC, KEY_ASC, KEY_DESC, RESOLVED_DESC], default: RANK }, description: "RANK is the team's own order (BR-7). RESOLVED_DESC is `resolvedAt` newest first with open issues last, `id` ascending breaking ties (BR-17a); this project list only, not the cross-project list or saved views (FILT-35). An unknown value falls back to RANK rather than failing, so a stale link still opens." }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -2112,6 +2112,39 @@ paths:
             Jira stores cycles happily; a loop is unschedulable by definition,
             and every consumer of this table would otherwise need its own guard.
         "422": { description: Self-link, or an issue outside the caller's organisation }
+
+  /issues/{issueId}/links/candidates:
+    parameters:
+      - $ref: "#/components/parameters/IssueIdParam"
+    get:
+      tags: [issues]
+      summary: Issues this one could link to — the link row's search
+      description: >
+        27_dependencies BR-14 (DEP-3). The Issues list's match (22_saved_views
+        BR-15): a key-shaped `q` ("VWP-42") finds keys starting with it, a
+        plain number finds that issue number in every project, anything else
+        is a title substring; `%`, `_` and `\` are literal (SEC-7). Scoped to
+        the projects the caller can see (the BR-6 scope, decided server-side),
+        never this issue itself, nor deleted issues or projects. An exact key
+        match comes first, then newest updated. `linked` says how each row is
+        already linked to this issue, from this end; linking it the same way
+        again is the existing 409. Fewer than 2 characters returns no items.
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 }, description: "A key, an issue number or title words. A NUL is a 422." }
+        - { in: query, name: take, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/LinkCandidate" } }
+                  hasMore: { type: boolean, description: More match than `take`; the picker says "Type to find more". }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "`q` over 100 characters or holding a NUL, or `take` out of range" }
 
   /issue-links/{linkId}:
     delete:
@@ -6821,6 +6854,31 @@ components:
             projectId: { type: string }
             projectKey: { type: string }
 
+    LinkCandidate:
+      type: object
+      description: One row of the link row's search (27_dependencies BR-14) — what the row draws.
+      required: [id, key, title, type, projectId, projectKey, projectName, workflowStatus, linked]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        title: { type: string }
+        type: { $ref: "#/components/schemas/IssueType" }
+        projectId: { type: string }
+        projectKey: { type: string }
+        projectName: { type: string }
+        workflowStatus:
+          type: object
+          required: [name, color]
+          properties:
+            name: { type: string }
+            color: { type: string }
+        linked:
+          type: array
+          description: The relations this issue already has with the row, read from this issue (as IssueLink.relation). Empty when not linked.
+          items:
+            type: string
+            enum: [BLOCKS, IS_BLOCKED_BY, RELATES_TO, DUPLICATES, IS_DUPLICATED_BY]
+
     ChecklistItemCreate:
       type: object
       required: [text]
@@ -7324,6 +7382,7 @@ components:
         dueDate: { type: string, format: date-time, nullable: true }
         dueOverdue: { type: boolean, description: "Open, and due before today on the organization's clock (ADR-0095). Due today is not overdue." }
         startDate: { type: string, format: date, nullable: true, description: "The planned start; the Issues page's optional Start column (04_issues BR-20)." }
+        resolvedAt: { type: string, format: date-time, nullable: true, description: "When the issue last entered Done; null while open (04_issues BR-17, ADR-0088). Shown as the organization's day: the Issues page's optional Resolved column and \"Resolved <day>\" on the issue page and drawer (BR-17a)." }
         epicId: { type: string, nullable: true }
         epicKey: { type: string, description: Present when the issue has an epic. }
         epicTitle: { type: string, description: Present when the issue has an epic. }
