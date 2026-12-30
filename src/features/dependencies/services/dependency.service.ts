@@ -12,15 +12,24 @@ import { IssueRepository } from "@/features/issues/repositories/issue.repository
 import { SavedViewService } from "@/features/saved-views/services/saved-view.service";
 import { NotificationService } from "@/features/notifications/services/notification.service";
 import { DependencyRepository } from "@/features/dependencies/repositories/dependency.repository";
-import { MAX_LINKS_PER_ISSUE } from "@/features/dependencies/validation/dependency.schemas";
-import type { CreateLinkInput } from "@/features/dependencies/validation/dependency.schemas";
+import {
+  LINK_SEARCH_MIN_CHARS,
+  MAX_LINKS_PER_ISSUE,
+} from "@/features/dependencies/validation/dependency.schemas";
+import type {
+  CreateLinkInput,
+  LinkCandidatesQuery,
+} from "@/features/dependencies/validation/dependency.schemas";
+import { looksLikeIssueKey } from "@/features/dependencies/lib/link-picker";
 import type {
   IssueLinkDto,
+  LinkCandidatesDto,
   IssueLinksDto,
   IssueLinkTypeDto,
   LinkRelationDto,
   LinkedIssueDto,
 } from "@/features/dependencies/types/dependency.types";
+import { RELATION_ORDER } from "@/features/dependencies/types/dependency.types";
 
 // Business rules: docs/02_Modules/27_dependencies.md (ADR-0046).
 //
@@ -73,6 +82,58 @@ export const DependencyService = {
       openBlockerKeys: links
         .filter((l) => l.blocking)
         .map((l) => (l.issue.restricted ? "a restricted issue" : l.issue.key)),
+    };
+  },
+
+  /**
+   * Issues this one could link to, for the link row's search (BR-14, DEP-3).
+   *
+   * Scoped to the viewer's projects here, not in the client: the picker must
+   * never name an issue the panel would then render as restricted (BR-6).
+   * The ⌘K palette is org-wide (ADR-0021 §3); this deliberately is not.
+   */
+  async candidates(actor: Actor, issueId: string, query: LinkCandidatesQuery): Promise<LinkCandidatesDto> {
+    const issue = await IssueRepository.findProjectId(issueId);
+    if (!issue) throw new NotFoundError("Issue not found.");
+    await this.assertCanView(actor, issue.projectId);
+
+    const q = query.q?.trim() ?? "";
+    if (q.length < LINK_SEARCH_MIN_CHARS) return { items: [], hasMore: false };
+    const projectIds = await this.visibleProjectIds(actor);
+    if (projectIds.length === 0) return { items: [], hasMore: false };
+
+    const scope = { organizationId: actor.organizationId, projectIds, excludeId: issueId };
+    const [rows, exact, links] = await Promise.all([
+      // One past the page, to know whether it was cut.
+      DependencyRepository.searchCandidates({ ...scope, search: q, take: query.take + 1 }),
+      looksLikeIssueKey(q) ? DependencyRepository.findCandidateByKey({ ...scope, key: q }) : null,
+      DependencyRepository.listForIssue(issueId),
+    ]);
+
+    // Someone who typed a whole key wants that issue, not the newest of the
+    // ten keys it is a prefix of.
+    const ordered = exact ? [exact, ...rows.filter((r) => r.id !== exact.id)] : rows;
+
+    const linked = new Map<string, LinkRelationDto[]>();
+    for (const row of links) {
+      const isSource = row.sourceId === issueId;
+      const otherId = isSource ? row.targetId : row.sourceId;
+      linked.set(otherId, [...(linked.get(otherId) ?? []), relationFor(row.type, isSource)]);
+    }
+
+    return {
+      items: ordered.slice(0, query.take).map((row) => ({
+        id: row.id,
+        key: row.key,
+        title: row.title,
+        type: row.type,
+        projectId: row.projectId,
+        projectKey: row.project.key,
+        projectName: row.project.name,
+        workflowStatus: row.workflowStatus,
+        linked: RELATION_ORDER.filter((r) => linked.get(row.id)?.includes(r)),
+      })),
+      hasMore: ordered.length > query.take,
     };
   },
 

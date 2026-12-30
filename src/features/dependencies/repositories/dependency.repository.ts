@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db";
+import { searchWhere } from "@/features/issues/repositories/issue-filter.repository";
 import { MAX_CYCLE_NODES } from "@/features/dependencies/validation/dependency.schemas";
 import type { IssueLinkTypeDto } from "@/features/dependencies/types/dependency.types";
 
@@ -19,6 +20,34 @@ const endpointSelect = {
   project: { select: { key: true } },
   assignee: { select: { id: true, name: true, avatarUrl: true } },
 } as const;
+
+/** What a row of the link row's search draws (BR-14). */
+const candidateSelect = {
+  id: true,
+  key: true,
+  title: true,
+  type: true,
+  projectId: true,
+  project: { select: { key: true, name: true } },
+  workflowStatus: { select: { name: true, color: true } },
+} as const;
+
+interface CandidateScope {
+  organizationId: string;
+  /** The projects the viewer can see; the service decides them. */
+  projectIds: string[];
+  /** The issue being linked from: never a candidate for itself (BR-4). */
+  excludeId: string;
+}
+
+function candidateWhere(scope: CandidateScope) {
+  return {
+    id: { not: scope.excludeId },
+    deletedAt: null,
+    projectId: { in: scope.projectIds },
+    project: { organizationId: scope.organizationId, deletedAt: null },
+  };
+}
 
 const linkSelect = {
   id: true,
@@ -205,6 +234,28 @@ export const DependencyRepository = {
     return prisma.issue.findMany({
       where: { id: { in: ids } },
       select: { id: true, key: true },
+    });
+  },
+
+  /**
+   * The link row's search (BR-14): the Issues list's own match (22_saved_views
+   * BR-15, SEC-7 escaped, served by the title trigram index of ADR-0102),
+   * inside the projects given, newest updated first with `id` breaking ties.
+   */
+  searchCandidates(scope: CandidateScope & { search: string; take: number }) {
+    return prisma.issue.findMany({
+      where: { AND: [candidateWhere(scope), ...searchWhere(scope.search)] },
+      select: candidateSelect,
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      take: scope.take,
+    });
+  },
+
+  /** The issue a typed key names exactly, inside the same scope — listed first. */
+  findCandidateByKey(scope: CandidateScope & { key: string }) {
+    return prisma.issue.findFirst({
+      where: { ...candidateWhere(scope), key: scope.key.toUpperCase() },
+      select: candidateSelect,
     });
   },
 

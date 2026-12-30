@@ -81,3 +81,23 @@ export interface IssueLinksDto {
    */
   openBlockerKeys: string[];
 }
+
+/** One row of the link row's search (BR-14): what the row draws, nothing more. */
+export interface LinkCandidateDto {
+  id: string;
+  key: string;
+  title: string;
+  type: IssueTypeDto;
+  projectId: string;
+  projectKey: string;
+  projectName: string;
+  workflowStatus: { name: string; color: string };
+  /** How it is already linked to the issue being viewed, read from that issue. */
+  linked: LinkRelationDto[];
+}
+
+export interface LinkCandidatesDto {
+  items: LinkCandidateDto[];
+  /** More matched than were returned: "Type to find more". */
+  hasMore: boolean;
+}
