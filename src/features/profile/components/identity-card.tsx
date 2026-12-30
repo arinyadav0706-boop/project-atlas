@@ -252,7 +252,7 @@ function NameForm({
   const error = nameError(schema, name);
   const canSave = name.trim() !== savedName && !error;
 
-  async function onSubmit(event: React.FormEvent) {
+  async function onSubmit(event: React.SubmitEvent) {
     event.preventDefault();
     if (!canSave || saving) return;
     const loaded = schema ?? (await profileSchemas.load()).updateProfileSchema;

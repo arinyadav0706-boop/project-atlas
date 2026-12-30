@@ -6,7 +6,7 @@
 // ragged columns is exactly what the eye reads as sloppy. The caller renders
 // the legend in the DOM beside the canvas, where a grid aligns it, and the
 // canvas is left doing the one thing only a canvas can do: draw the ring.
-import type { EChartsOption } from "../echarts-core";
+import type { EChartsOption, PieSeriesOption } from "../echarts-core";
 import { toneColor, type ChartTheme, type ChartTone } from "../chart-theme";
 import { percentOf } from "../geometry";
 
@@ -82,7 +82,7 @@ export function ringDonutOption(
           };
         }),
       },
-    ],
+    ] satisfies PieSeriesOption[],
   };
 }
 

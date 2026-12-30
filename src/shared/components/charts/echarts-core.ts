@@ -42,6 +42,11 @@ echarts.use([
 
 export { echarts };
 export type { EChartsOption } from "echarts";
+// Per-series types, so a builder can pin each series to its own type rather than
+// the union of every series ECharts knows. Against the union, `itemStyle`,
+// `label` and `emphasis` resolve to custom series' deprecated copies and
+// `@typescript-eslint/no-deprecated` flags them (UPG-11).
+export type { BarSeriesOption, GridComponentOption, LineSeriesOption, PieSeriesOption } from "echarts";
 
 // ECharts' own colour parser. Exported so `chart-theme.ts` can be tested
 // against the exact code path ECharts uses internally rather than a

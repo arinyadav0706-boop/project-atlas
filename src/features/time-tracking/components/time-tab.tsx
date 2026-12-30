@@ -6,9 +6,9 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
   type RefObject,
+  type SubmitEvent,
 } from "react";
 import { Loader2 } from "lucide-react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
@@ -237,7 +237,7 @@ function LogForm({
     setErrors({});
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
     const parsedMinutes = parseDuration(duration);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { MaterialSymbol } from "@/shared/components/icons/material-symbol";
 import * as ms from "@/shared/components/icons/material-symbols.generated";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
@@ -43,7 +43,7 @@ export function EstimateEditor({
     setOpen(next);
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
     const total = toMinutes(hours, mins);

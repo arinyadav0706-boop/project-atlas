@@ -3,6 +3,7 @@
 // reading, a zero-based axis, and a gap, never a zero, for a week with
 // nothing measured. The legend is DOM, on the card. Pure and tested.
 import type { EChartsOption } from "../echarts-core";
+import { CONTAIN_AXIS_LABELS } from "../grid-bounds";
 import { fade, type ChartTheme } from "../chart-theme";
 
 export interface CycleTrendWeek {
@@ -48,7 +49,7 @@ export function cycleTrendOption(weeks: CycleTrendWeek[], theme: ChartTheme): EC
   return {
     animationDuration: 500,
     animationEasing: "cubicOut",
-    grid: { left: 4, right: 12, top: 24, bottom: 2, containLabel: true },
+    grid: { left: 4, right: 12, top: 24, bottom: 2, ...CONTAIN_AXIS_LABELS },
     xAxis: {
       type: "category",
       data: weeks.map((w) => w.label),

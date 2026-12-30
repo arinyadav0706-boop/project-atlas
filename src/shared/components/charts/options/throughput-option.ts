@@ -2,7 +2,8 @@
 // 05_UI/03 §5: a zero baseline, gridlines, a value on every bar (a genuine
 // zero reads "0"), and a dashed average. The week still running is drawn
 // lighter and labelled "so far", and never sets the average. Pure and tested.
-import type { EChartsOption } from "../echarts-core";
+import type { BarSeriesOption, EChartsOption } from "../echarts-core";
+import { CONTAIN_AXIS_LABELS } from "../grid-bounds";
 import { fade, type ChartTheme } from "../chart-theme";
 import { velocityBarFill } from "./velocity-option";
 
@@ -61,7 +62,7 @@ export function throughputOption(
       right: showsAverage && !compact ? AVERAGE_GUTTER : 12,
       top: 28,
       bottom: 2,
-      containLabel: true,
+      ...CONTAIN_AXIS_LABELS,
     },
     xAxis: {
       type: "category",
@@ -144,7 +145,7 @@ export function throughputOption(
             }
           : {}),
       },
-    ],
+    ] satisfies BarSeriesOption[],
   };
 }
 

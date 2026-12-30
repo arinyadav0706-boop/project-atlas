@@ -5,7 +5,8 @@
 // This is what the CSS mini-bars could not do: those were scaled to a fixed
 // 2-week width with no ticks, so "how full is this" was unreadable and two
 // people could not be compared across status groups.
-import type { EChartsOption } from "../echarts-core";
+import type { BarSeriesOption, EChartsOption } from "../echarts-core";
+import { CONTAIN_AXIS_LABELS } from "../grid-bounds";
 import { toneColor, type ChartTheme, type ChartTone } from "../chart-theme";
 
 export interface CapacityBar {
@@ -57,7 +58,7 @@ export function capacityBarsOption(
   return {
     // `top` reserves the strip the threshold chips sit in; without it they are
     // clipped by the top edge of the canvas.
-    grid: { left: 4, right: 82, top: 22, bottom: 24, containLabel: true },
+    grid: { left: 4, right: 82, top: 22, bottom: 24, ...CONTAIN_AXIS_LABELS },
     xAxis: {
       type: "value",
       min: 0,
@@ -156,7 +157,7 @@ export function capacityBarsOption(
           data: references.map((r) => ({ xAxis: r.weeks, name: r.label })),
         },
       },
-    ],
+    ] satisfies BarSeriesOption[],
   };
 }
 

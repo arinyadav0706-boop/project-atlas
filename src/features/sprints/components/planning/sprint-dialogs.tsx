@@ -247,7 +247,7 @@ export function CreateSprintDialog({
     }
   }
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     if (!name.trim()) return;
     setSubmitting(true);
@@ -348,7 +348,7 @@ export function EditSprintDialog({
   }
   const dateError = start && end && end <= start ? "End date must be after the start date." : undefined;
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     if (!name.trim() || dateError) return;
     setSubmitting(true);
@@ -537,7 +537,7 @@ export function StartSprintDialog({
   const ends = end && !dateError ? daysUntil(fromDayInput(end)) : null;
   const canSubmit = !blocked && !dateError && Boolean(start && end && name.trim()) && issues > 0;
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     if (!canSubmit) return;
     setSubmitting(true);
