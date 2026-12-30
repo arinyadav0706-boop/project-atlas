@@ -100,6 +100,16 @@ These standards are enforced by ESLint/Prettier/TS config (Phase 3) and by
 - ESLint config extends `next/core-web-vitals` + `@typescript-eslint`
   strict rules; CI fails the build on lint errors (see
   `docs/06_Infrastructure/`).
+- Deprecated APIs are caught by `npm run lint:deprecated`
+  (`eslint.deprecated.config.mjs`: the normal rules plus
+  `@typescript-eslint/no-deprecated`). It needs type-aware linting, which takes
+  minutes on the whole repo, so it is its own script rather than part of
+  `npm run lint`. In CI it belongs in a separate job beside `lint-and-test`, so
+  the fast checks aren't held up; that job isn't wired yet (backlog UPG-13).
+  Run it before a dependency upgrade lands and when you touch React, ECharts or
+  zod types. ECharts flags `itemStyle`/`label`/`emphasis` on any series literal
+  left typed as the union of every series; pin the array with
+  `satisfies BarSeriesOption[]` (or Line/Pie) instead.
 
 ## 11. Dependency versions (ADR-0039)
 

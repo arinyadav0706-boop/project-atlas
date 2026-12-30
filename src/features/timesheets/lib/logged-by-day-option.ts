@@ -1,4 +1,5 @@
-import type { EChartsOption } from "@/shared/components/charts/echarts-core";
+import type { BarSeriesOption, EChartsOption, LineSeriesOption } from "@/shared/components/charts/echarts-core";
+import { CONTAIN_AXIS_LABELS } from "@/shared/components/charts/grid-bounds";
 import type { ChartTheme } from "@/shared/components/charts/chart-theme";
 import type { SeriesPoint } from "@/features/timesheets/lib/time-report";
 import { hoursLabel } from "@/features/timesheets/lib/format";
@@ -26,7 +27,7 @@ export function loggedByDayOption(
 ): EChartsOption {
   const cyan = theme.palette[5] ?? theme.review;
   return {
-    grid: { left: 4, right: 8, top: 12, bottom: 4, containLabel: true },
+    grid: { left: 4, right: 8, top: 12, bottom: 4, ...CONTAIN_AXIS_LABELS },
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
@@ -86,7 +87,7 @@ export function loggedByDayOption(
         data: points.map((p) => (p.expectedMinutes > 0 ? toHours(p.expectedMinutes) : null)),
         z: 3,
       },
-    ],
+    ] satisfies (BarSeriesOption | LineSeriesOption)[],
   };
 }
 

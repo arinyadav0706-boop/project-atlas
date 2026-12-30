@@ -4,7 +4,8 @@
 //   * value labels on the bars, not only in a tooltip
 //   * issue counts under the axis, readable on touch
 //   * a dashed average line
-import type { EChartsOption } from "../echarts-core";
+import type { BarSeriesOption, EChartsOption } from "../echarts-core";
+import { CONTAIN_AXIS_LABELS } from "../grid-bounds";
 import { fade, type ChartTheme } from "../chart-theme";
 import { mean } from "../geometry";
 
@@ -68,7 +69,7 @@ export function velocityOption(
       right: showsAverage && !compact ? AVERAGE_GUTTER : 12,
       top: 40,
       bottom: 2,
-      containLabel: true,
+      ...CONTAIN_AXIS_LABELS,
     },
     xAxis: {
       type: "category",
@@ -218,7 +219,7 @@ export function velocityOption(
             },
           ]
         : []),
-    ],
+    ] satisfies BarSeriesOption[],
   };
 }
 

@@ -1,4 +1,5 @@
-import type { EChartsOption } from "@/shared/components/charts/echarts-core";
+import type { BarSeriesOption, EChartsOption } from "@/shared/components/charts/echarts-core";
+import { CONTAIN_AXIS_LABELS } from "@/shared/components/charts/grid-bounds";
 import { toneColor, type ChartTheme, type ChartTone } from "@/shared/components/charts/chart-theme";
 
 // Horizontal bars for a labelled breakdown (ADR-0036 kit, used by dashboards).
@@ -25,7 +26,7 @@ export function categoryBarsOption(bars: CategoryBar[], theme: ChartTheme): ECha
   const ordered = [...bars].reverse();
 
   return {
-    grid: { left: 4, right: 56, top: 4, bottom: 4, containLabel: true },
+    grid: { left: 4, right: 56, top: 4, bottom: 4, ...CONTAIN_AXIS_LABELS },
     xAxis: {
       type: "value",
       show: false,
@@ -66,7 +67,7 @@ export function categoryBarsOption(bars: CategoryBar[], theme: ChartTheme): ECha
           fontSize: 11,
         },
       },
-    ],
+    ] satisfies BarSeriesOption[],
   };
 }
 

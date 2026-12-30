@@ -66,7 +66,7 @@ export function AddMemberDialog({
 
   // One request per person, in turn, through the unchanged add endpoint, so
   // each still gets every server check and its own audit row (UX-30).
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     if (picked.length === 0) return;
     setSubmitting(true);

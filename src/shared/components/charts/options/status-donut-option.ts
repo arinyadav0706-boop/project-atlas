@@ -1,5 +1,5 @@
 // Pure ECharts option builder for the status breakdown donut (ADR-0036 rule 3).
-import type { EChartsOption } from "../echarts-core";
+import type { EChartsOption, PieSeriesOption } from "../echarts-core";
 import { toneColor, type ChartTheme, type ChartTone } from "../chart-theme";
 import { percentOf } from "../geometry";
 
@@ -61,7 +61,7 @@ export function statusDonutOption(
           };
         }),
       },
-    ],
+    ] satisfies PieSeriesOption[],
   };
 }
 

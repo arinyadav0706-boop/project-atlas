@@ -8,6 +8,7 @@
     "vercel-build": "prisma generate && prisma migrate deploy && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
+    "lint:deprecated": "eslint -c eslint.deprecated.config.mjs .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "postinstall": "prisma generate",
