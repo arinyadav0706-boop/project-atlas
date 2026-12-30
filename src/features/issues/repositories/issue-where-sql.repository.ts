@@ -5,8 +5,8 @@ import { utc } from "@/shared/lib/sql-time.repository";
 // The `where` that `issueFilterWhere` builds, spelled as SQL, for the one read
 // Prisma can't express cheaply: a capped count (PERF-36, ADR-0104). Prisma
 // compiles `count({ take })` with `ORDER BY id` inside the LIMITed subquery, so
-// under a dense title search Postgres must fetch and sort every match before
-// it can stop at the cap.
+// under a dense title search Postgres walks the primary key and filters every
+// row it passes instead of reading the matches off the trigram index.
 //
 // This is NOT a second filter builder. It reads the Prisma where that
 // `issueFilterWhere` produced and translates Prisma's own operators, so what a

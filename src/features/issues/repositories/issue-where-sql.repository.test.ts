@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Prisma } from "@prisma/client";
 import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
 import { issueWhereSql } from "@/features/issues/repositories/issue-where-sql.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
@@ -8,6 +7,9 @@ import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 // SQL selects the same rows is the oracle integration test's job
 // (issue-capped-count.integration.test.ts); this pins what is translated and,
 // as important, what is refused.
+
+// The Prisma where type, without importing Prisma outside a repository.
+type Where = Parameters<typeof issueWhereSql>[0];
 
 const scope = { projectIds: ["p1", "p2"] };
 const sqlOf = (filter: IssueFilter, s: Parameters<typeof issueFilterWhere>[0] = scope) =>
@@ -115,9 +117,9 @@ describe("issueWhereSql — the SQL", () => {
 });
 
 describe("issueWhereSql — refuses what it doesn't know", () => {
-  const refused: [string, Prisma.IssueWhereInput][] = [
+  const refused: [string, Where][] = [
     ["an unknown column", { storyPoints: 3 }],
-    ["an unknown operator", { title: { search: "x" } }],
+    ["an unknown operator", { title: { search: "x" } } as unknown as Where],
     ["`not` with a value on a nullable column (Prisma keeps NULLs there)", { assigneeId: { not: "u1" } }],
     ["a nested `not`", { status: { not: { in: ["DONE"] } } }],
     ["NOT", { NOT: { status: "DONE" } }],

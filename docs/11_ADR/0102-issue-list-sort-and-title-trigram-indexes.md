@@ -62,3 +62,5 @@ extension.
   The cheaper "count only under the cap" variant PERF-27 sketches stays a
   follow-up if measurements call for it (PERF-28). Done 2026-12-29: it runs
   only under the count cap (ADR-0099 amendment of that date).
+- 2026-12-30: the capped count did not reach the trigram index while Prisma
+  ordered it by id; it now runs unordered and does (ADR-0104, PERF-36).

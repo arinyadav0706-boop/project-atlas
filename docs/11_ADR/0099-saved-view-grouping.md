@@ -204,4 +204,5 @@ rounds alternating old and new code, machine load average 14–31:
 
 The flat search is unchanged: its ~200 ms is the capped count itself, which
 Prisma compiles with an `ORDER BY id` inside the `LIMIT`ed subquery; a
-hand-written count without it measured 54 ms (PERF-36).
+hand-written count without it measured 54 ms (PERF-36). Done 2026-12-30: the count runs without the order, its where translated from
+`issueFilterWhere`'s (ADR-0104); the flat search's count is 32–49 ms.
