@@ -23,18 +23,9 @@ import { ChoiceMenu, IssueFilterRow, type FilterOptions } from "./issue-filter-r
 import { SORT_LABEL } from "./issue-list-parts";
 import { groupHeading } from "./group-heading";
 import { RowEditingProvider, type RowEditing } from "./issue-row-cells";
-import {
-  applyRowEdit,
-  mergeSaved,
-  rowEditIsNoop,
-  rowEditProblem,
-  rowEditRequest,
-  type RowEdit,
-} from "@/features/issues/lib/row-edit";
+import { useRowEdits } from "@/features/issues/hooks/use-row-edits";
 import { PROJECT_ISSUE_SORTS } from "@/features/issues/types/issue-sort.types";
 import { IssueBulkBar } from "./issue-bulk-bar";
-import { zonedToday } from "@/shared/lib/org-day";
-import { useOrgTimeZone } from "@/shared/hooks/use-org-today";
 import {
   issueListSearch,
   isNarrowed,
@@ -228,8 +219,6 @@ export function IssuesView({
     }, SEARCH_DELAY_MS);
   };
 
-  // Overdue on the organization's clock (ADR-0095), as the server computes it.
-  const timeZone = useOrgTimeZone();
   // Collapsed groups: Done-category ones start closed (BR-10) unless the page
   // was narrowed to exactly that status.
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
@@ -351,11 +340,7 @@ export function IssuesView({
     });
   }, []);
 
-  // Inline edit (BR-21): the row changes at once, the write follows, and a
-  // refusal puts the row back and says why. One write per row at a time, so a
-  // second edit never races the first's version. The row stays where it is
-  // until the list is next loaded, so it doesn't jump from under the pointer.
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  // Inline edit (BR-21): see useRowEdits.
   const replaceItem = useCallback(
     (id: string, next: (item: IssueListItemDto) => IssueListItemDto) =>
       setGroups((all) =>
@@ -370,47 +355,15 @@ export function IssuesView({
       ),
     [],
   );
-  const onEdit = useCallback(
-    async (item: IssueListItemDto, edit: RowEdit) => {
-      if (pending.has(item.id) || rowEditIsNoop(item, edit)) return;
-      const problem = rowEditProblem(item, edit);
-      if (problem) {
-        toast.error(problem);
-        return;
-      }
-      // BR-8: warn, never refuse, exactly as the issue page does.
-      if (edit.field === "status" && edit.to.category === "DONE" && (item.blockedBy ?? 0) > 0) {
-        const ok = window.confirm(`${item.key} is still blocked by ${item.blockedBy} open ${item.blockedBy === 1 ? "issue" : "issues"}.\n\nMark it done anyway?`);
-        if (!ok) return;
-      }
-      const mine = generation.current;
-      replaceItem(item.id, () => applyRowEdit(item, edit, members, zonedToday(timeZone)));
-      setPending((prev) => new Set(prev).add(item.id));
-      const request = rowEditRequest(item, edit);
-      try {
-        const saved = await apiRequest<Partial<IssueListItemDto> & { version: number }>(request.path, {
-          method: request.method,
-          body: request.body,
-        });
-        if (generation.current === mine) replaceItem(item.id, (current) => mergeSaved(current, saved, zonedToday(timeZone)));
-      } catch (error) {
-        if (generation.current === mine) replaceItem(item.id, () => item);
-        toast.error(error instanceof Error ? error.message : "Couldn't save that change.");
-      } finally {
-        setPending((prev) => {
-          const next = new Set(prev);
-          next.delete(item.id);
-          return next;
-        });
-      }
-    },
-    [members, pending, replaceItem, timeZone],
+  const membersOf = useCallback(() => members, [members]);
+  const { pending, onEdit } = useRowEdits({ replaceItem, membersOf, generation });
+  const rowOptions = useMemo(
+    () => ({ statuses: data.statuses, allowedMoves, members }),
+    [data.statuses, allowedMoves, members],
   );
   const editing: RowEditing = {
-    canEdit: canWrite,
-    statuses: data.statuses,
-    allowedMoves,
-    members,
+    canEdit: () => canWrite,
+    optionsFor: () => rowOptions,
     pending,
     onEdit: (item, edit) => void onEdit(item, edit),
     showStart: query.showStart === true,
