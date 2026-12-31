@@ -36,21 +36,39 @@ export const workloadUserQuerySchema = z.object({
 
 // A grid cell's issues (BR-22): the page's narrowing, plus which column. A
 // date's being one of the grid's current weeks is the service's check — only
-// it knows the organization's today.
+// it knows the organization's today. `total` is the Total column (BR-23).
+const cellFields = {
+  week: z.union([z.enum(["overdue", "later", "unscheduled", "total"]), z.iso.date()]),
+  teamId: id.optional(),
+  projectId: id.optional(),
+  sprint: sprint.optional(),
+  // Opaque keyset cursor (WL-13); its contents are the service's to read.
+  cursor: z.string().min(1).max(200).optional(),
+};
+
 export const workloadCellQuerySchema = z
-  .object({
-    week: z.union([z.enum(["overdue", "later", "unscheduled"]), z.iso.date()]),
-    teamId: id.optional(),
-    projectId: id.optional(),
-    sprint: sprint.optional(),
-  })
+  .object(cellFields)
   .refine((q) => !(q.teamId && q.projectId), {
     error: "Choose a team or a project, not both.",
     path: ["projectId"],
   });
 
+// A Total-row figure's issues (BR-23): the grid's people are the scope's, so
+// the scope must be named — the page always knows which one it is showing.
+export const workloadColumnQuerySchema = z
+  .object(cellFields)
+  .refine((q) => !(q.teamId && q.projectId), {
+    error: "Choose a team or a project, not both.",
+    path: ["projectId"],
+  })
+  .refine((q) => Boolean(q.teamId || q.projectId), {
+    error: "Choose a team or a project.",
+    path: ["teamId"],
+  });
+
 export type WorkloadQuery = z.infer<typeof workloadQuerySchema>;
 export type WorkloadCellQuery = z.infer<typeof workloadCellQuerySchema>;
+export type WorkloadColumnQuery = z.infer<typeof workloadColumnQuerySchema>;
 export type WorkloadUserQuery = z.infer<typeof workloadUserQuerySchema>;
 
 /**

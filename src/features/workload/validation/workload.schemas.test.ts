@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   workloadCellQuerySchema,
+  workloadColumnQuerySchema,
   workloadQueryFromSearchParams,
   workloadQuerySchema,
   workloadUserParamsSchema,
@@ -86,7 +87,7 @@ describe("a grid cell's query (21_workload BR-22)", () => {
       teamId: "t1",
       sprint: "active",
     });
-    for (const week of ["overdue", "later", "unscheduled"]) {
+    for (const week of ["overdue", "later", "unscheduled", "total"]) {
       expect(workloadCellQuerySchema.safeParse({ week }).success).toBe(true);
     }
   });
@@ -97,5 +98,24 @@ describe("a grid cell's query (21_workload BR-22)", () => {
     expect(workloadCellQuerySchema.safeParse({ week: "2026-12-28T00:00:00.000Z" }).success).toBe(false);
     expect(workloadCellQuerySchema.safeParse({ week: "2026-13-01" }).success).toBe(false);
     expect(workloadCellQuerySchema.safeParse({ week: "later", teamId: "t1", projectId: "p1" }).success).toBe(false);
+  });
+});
+
+describe("paging and the Total row's query (21_workload BR-22, BR-23)", () => {
+  it("takes an opaque cursor, bounded", () => {
+    expect(workloadCellQuerySchema.parse({ week: "total", cursor: "abc" })).toEqual({ week: "total", cursor: "abc" });
+    expect(workloadCellQuerySchema.safeParse({ week: "total", cursor: "" }).success).toBe(false);
+    expect(workloadCellQuerySchema.safeParse({ week: "total", cursor: "x".repeat(201) }).success).toBe(false);
+  });
+
+  it("needs exactly one of a team and a project for a Total-row list", () => {
+    expect(workloadColumnQuerySchema.parse({ week: "2026-12-28", teamId: "t1" })).toEqual({
+      week: "2026-12-28",
+      teamId: "t1",
+    });
+    expect(workloadColumnQuerySchema.safeParse({ week: "total", projectId: "p1", sprint: "active" }).success).toBe(true);
+    expect(workloadColumnQuerySchema.safeParse({ week: "total" }).success).toBe(false);
+    expect(workloadColumnQuerySchema.safeParse({ week: "total", teamId: "t1", projectId: "p1" }).success).toBe(false);
+    expect(workloadColumnQuerySchema.safeParse({ week: "soon", teamId: "t1" }).success).toBe(false);
   });
 });

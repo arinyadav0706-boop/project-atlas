@@ -13,6 +13,8 @@ vi.mock("@/features/workload/repositories/workload.repository", () => ({
     teamMembers: vi.fn(),
     openIssuesForUsers: vi.fn(),
     openIssuesForCell: vi.fn(),
+    openColumnIssuesForUsers: vi.fn(),
+    openColumnIssuesInProject: vi.fn(),
     loggedByIssue: vi.fn(),
     openIssuesForUserDetailed: vi.fn(),
     openEstimatesForUser: vi.fn(),
@@ -1124,17 +1126,144 @@ describe("a grid cell's issues (BR-22)", () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
-  it("lists at most 50, keeping the cell's full minutes and count", async () => {
+  it("pages 50 at a time, keeping the cell's full minutes and count on every page (WL-13)", async () => {
     repo.openIssuesForCell.mockResolvedValue(
       Array.from({ length: 60 }, (_, n) => issue(`i${n + 1}`, { estimateMinutes: 10 + n })) as never,
     );
     repo.loggedByIssue.mockResolvedValue([] as never);
+    const all = Array.from({ length: 60 }, (_, n) => 10 + n).reduce((a, b) => a + b, 0);
     const res = await WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "unscheduled" }, NOW);
     expect(res.issueCount).toBe(60);
     expect(res.issues).toHaveLength(50);
-    expect(res.minutes).toBe(Array.from({ length: 60 }, (_, n) => 10 + n).reduce((a, b) => a + b, 0));
-    // Most first: the largest share leads, the smallest ten are cut.
+    expect(res.minutes).toBe(all);
+    // Most first: the largest share leads; the smallest ten are the next page.
     expect(res.issues[0]!.minutes).toBe(69);
     expect(res.issues.at(-1)!.minutes).toBe(20);
+    expect(res.nextCursor).toEqual(expect.any(String));
+
+    const next = await WorkloadService.getCellIssues(
+      manager,
+      "u1",
+      { ...TEAM, week: "unscheduled", cursor: res.nextCursor! },
+      NOW,
+    );
+    expect(next).toMatchObject({ issueCount: 60, minutes: all, nextCursor: null });
+    expect(next.issues.map((i) => i.minutes)).toEqual([19, 18, 17, 16, 15, 14, 13, 12, 11, 10]);
+  });
+
+  it("refuses a cursor it didn't mint, before auditing or reading", async () => {
+    await expect(
+      WorkloadService.getCellIssues(manager, "u1", { ...TEAM, cursor: "nonsense" }, NOW),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(repo.openIssuesForCell).not.toHaveBeenCalled();
+  });
+
+  it("lists a person's Total as every issue with its whole remaining, summing to the row (BR-23)", async () => {
+    const res = await WorkloadService.getCellIssues(manager, "u1", { ...TEAM, week: "total" }, NOW);
+    expect(res.issues.map((i) => [i.key, i.minutes])).toEqual([
+      ["A-1", 1200],
+      ["A-2", 700],
+      ["A-3", 300],
+      ["A-6", 90],
+    ]);
+    expect(res.label).toBe("Total");
+    const grid = (await WorkloadService.getWorkload(manager, { teamId: "t1" }, NOW)).grid;
+    expect(res.minutes).toBe(grid.rows.find((r) => r.userId === "u1")!.totalMinutes);
+    // A person-level read: audited like the cell.
+    expect(audit.record).toHaveBeenCalledWith(manager, "u1", "WORKLOAD");
+  });
+});
+
+describe("a Total-row figure's issues (BR-23)", () => {
+  // Same Thursday and horizon as the cells above.
+  const NOW = new Date("2026-08-06T09:00:00.000Z");
+  const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const issue = (id: string, assignee: { id: string; name: string }, over: Record<string, unknown>) => ({
+    id,
+    key: `A-${id.slice(1)}`,
+    title: `Issue ${id}`,
+    status: "TODO",
+    assigneeId: assignee.id,
+    assignee,
+    estimateMinutes: null,
+    storyPoints: null,
+    dueDate: null,
+    sprint: null,
+    project: ALPHA,
+    ...over,
+  });
+  const ANA = { id: "u1", name: "Ana" };
+  const BO = { id: "u2", name: "Bo" };
+  const ISSUES = [
+    issue("i1", ANA, { estimateMinutes: 1200, dueDate: utc("2026-08-21") }),
+    issue("i2", BO, { estimateMinutes: 700, dueDate: utc("2026-08-14") }),
+    issue("i3", BO, { estimateMinutes: 90 }),
+  ];
+
+  beforeEach(() => {
+    repo.findTeam.mockResolvedValue({ id: "t1", organizationId: "org-1", name: "Payments" } as never);
+    repo.teamMembers.mockResolvedValue([user("u1", "Ana"), user("u2", "Bo")] as never);
+    repo.openColumnIssuesForUsers.mockResolvedValue(ISSUES as never);
+    repo.openIssuesForUsers.mockResolvedValue(ISSUES as never);
+  });
+
+  it("lists one column across the team's people, each naming its assignee, summing to the Total row", async () => {
+    const res = await WorkloadService.getColumnIssues(manager, { week: "2026-08-10", teamId: "t1" }, NOW);
+    expect(res.issues.map((i) => [i.key, i.assigneeName, i.minutes])).toEqual([
+      ["A-1", "Ana", 500],
+      ["A-2", "Bo", 500],
+    ]);
+    expect(res).toMatchObject({ label: "Aug 10–14", minutes: 1000, issueCount: 2, nextCursor: null });
+    expect(repo.openColumnIssuesForUsers).toHaveBeenCalledWith(["u1", "u2"], "org-1", { activeSprintOnly: false });
+
+    const grid = (await WorkloadService.getWorkload(manager, { teamId: "t1" }, NOW)).grid;
+    expect(res.minutes).toBe(grid.rows.reduce((sum, r) => sum + r.weeks[1]!.minutes, 0));
+    const everyone = await WorkloadService.getColumnIssues(manager, { week: "total", teamId: "t1" }, NOW);
+    expect(everyone.minutes).toBe(grid.rows.reduce((sum, r) => sum + r.totalMinutes, 0));
+  });
+
+  it("is a roll-up: it writes no MANAGEMENT_VIEW (ADR-0096 §4)", async () => {
+    await WorkloadService.getColumnIssues(manager, { week: "total", teamId: "t1" }, NOW);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("404s a team outside the caller's scope or organization, and a member's own team", async () => {
+    repo.findTeam.mockResolvedValue({ id: "t9", organizationId: "org-1", name: "Other" } as never);
+    await expect(
+      WorkloadService.getColumnIssues(manager, { week: "total", teamId: "t9" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    repo.findTeam.mockResolvedValue({ id: "t1", organizationId: "org-2", name: "Payments" } as never);
+    await expect(
+      WorkloadService.getColumnIssues(admin, { week: "total", teamId: "t1" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    repo.findTeam.mockResolvedValue({ id: "t1", organizationId: "org-1", name: "Payments" } as never);
+    managesTeams();
+    await expect(
+      WorkloadService.getColumnIssues(member, { week: "total", teamId: "t1" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.openColumnIssuesForUsers).not.toHaveBeenCalled();
+  });
+
+  it("reads a lead's project like its grid, and 404s a project they don't lead (BR-17)", async () => {
+    const lead: Actor = { userId: "lead-1", orgRole: "MEMBER", organizationId: "org-1" };
+    managesTeams();
+    repo.ledProjects.mockResolvedValue([{ id: "p1", key: "ALP", name: "Alpha", _count: { members: 2 } }] as never);
+    repo.openColumnIssuesInProject.mockResolvedValue(ISSUES as never);
+    const res = await WorkloadService.getColumnIssues(lead, { week: "unscheduled", projectId: "p1", sprint: "active" }, NOW);
+    expect(repo.openColumnIssuesInProject).toHaveBeenCalledWith("p1", "org-1", true);
+    expect(res.issues.map((i) => [i.key, i.assigneeId, i.minutes])).toEqual([["A-3", "u2", 90]]);
+    await expect(
+      WorkloadService.getColumnIssues(lead, { week: "total", projectId: "p2" }, NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("refuses to answer for no scope at all, and a week off the grid", async () => {
+    await expect(WorkloadService.getColumnIssues(admin, { week: "total" }, NOW)).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      WorkloadService.getColumnIssues(manager, { week: "2026-07-27", teamId: "t1" }, NOW),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(repo.openColumnIssuesForUsers).not.toHaveBeenCalled();
   });
 });

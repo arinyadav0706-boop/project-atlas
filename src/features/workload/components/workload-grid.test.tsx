@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type {
   WorkingWeekDto,
   WorkloadCellIssuesDto,
+  WorkloadColumnIssuesDto,
   WorkloadGridCellDto,
   WorkloadGridDto,
 } from "@/features/workload/types/workload.types";
@@ -58,6 +59,7 @@ const LIST: WorkloadCellIssuesDto = {
   label: "Dec 28–Jan 1",
   minutes: 960,
   issueCount: 2,
+  nextCursor: null,
   issues: [
     {
       id: "i1", key: "EAG-12", title: "Fix the login loop", status: "IN_PROGRESS",
@@ -157,5 +159,99 @@ describe("WorkloadGrid cells (BR-22)", () => {
     api.mockRejectedValueOnce(new Error("That week is no longer on the grid."));
     await user.click(weekCell());
     expect(await screen.findByText("That week is no longer on the grid.")).toBeTruthy();
+  });
+});
+
+// The totals open their lists too (BR-23), and every list pages behind
+// "Show more" (WL-13).
+describe("WorkloadGrid totals and paging (BR-23, WL-13)", () => {
+  const ROLLUP: WorkloadColumnIssuesDto = {
+    week: "2026-12-28",
+    label: "Dec 28–Jan 1",
+    minutes: 960,
+    issueCount: 2,
+    nextCursor: null,
+    issues: LIST.issues.map((i, n) => ({ ...i, assigneeId: `u${n + 1}`, assigneeName: n === 0 ? "Ana Rao" : "Bo Chen" })),
+  };
+
+  it("opens a person's Total as their list, with their drill-in link", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValueOnce({ ...LIST, week: "total", label: "Total", minutes: 1050 } as never);
+    renderGrid();
+    await user.click(screen.getByRole("button", { name: "Ana Rao, total: 17h 30m" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ana Rao, Total" });
+    expect(api).toHaveBeenCalledWith("/api/workload/users/u1/issues?teamId=t1&week=total");
+    expect(within(dialog).getByRole("link", { name: "All their open work →" })).toBeTruthy();
+  });
+
+  it("opens a Total-row figure across people, each row naming its assignee, with no person link", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValueOnce(ROLLUP as never);
+    renderGrid();
+    const total = screen.getByRole("button", { name: "Total, Dec 28–Jan 1: 16h" });
+    total.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Total, Dec 28–Jan 1" });
+    expect(api).toHaveBeenCalledWith("/api/workload/issues?teamId=t1&week=2026-12-28");
+    const links = within(within(dialog).getByRole("list", { name: "Issues in this cell" })).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
+      "EAG-12 Fix the login loop, Ana Rao, EAGLES, In progress, 10h",
+      "OPS-3 Rotate keys, Bo Chen, Operations, To do, 6h, placed from sprint dates",
+    ]);
+    expect(within(links[1]!).getByTitle("Bo Chen").textContent).toBe("BC");
+    expect(within(dialog).queryByRole("link", { name: "All their open work →" })).toBeNull();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(total);
+  });
+
+  it("opens the grand total for everyone, and leaves a zero total a dash", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValueOnce({ ...ROLLUP, week: "total", label: "Total", minutes: 1050 } as never);
+    renderGrid();
+    expect(screen.queryByRole("button", { name: /^Total, Jan 4–8/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Everyone, total: 17h 30m" }));
+    await screen.findByRole("dialog", { name: "Everyone, Total" });
+    expect(api).toHaveBeenCalledWith("/api/workload/issues?teamId=t1&week=total");
+  });
+
+  it("appends the next page on Show more, then hides it on the last page", async () => {
+    const user = userEvent.setup();
+    const issue = (n: number) => ({ ...LIST.issues[0]!, id: `i${n}`, key: `EAG-${n}`, title: `Task ${n}`, minutes: 10 });
+    api
+      .mockResolvedValueOnce({ ...LIST, issueCount: 3, minutes: 30, issues: [issue(1), issue(2)], nextCursor: "c2" } as never)
+      .mockResolvedValueOnce({ ...LIST, issueCount: 3, minutes: 30, issues: [issue(3)], nextCursor: null } as never);
+    renderGrid();
+    await user.click(weekCell());
+    const dialog = await screen.findByRole("dialog", { name: "Ana Rao, Dec 28–Jan 1" });
+    const list = await within(dialog).findByRole("list", { name: "Issues in this cell" });
+    expect(within(list).getAllByRole("link")).toHaveLength(2);
+    expect(within(dialog).getByText("Showing 2 of 3")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(3));
+    expect(api).toHaveBeenLastCalledWith("/api/workload/users/u1/issues?teamId=t1&week=2026-12-28&cursor=c2");
+    expect(within(list).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "/projects/p1/issues/i1",
+      "/projects/p1/issues/i2",
+      "/projects/p1/issues/i3",
+    ]);
+    expect(within(dialog).queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(within(dialog).queryByText(/^Showing/)).toBeNull();
+    expect(within(dialog).getByText("30m · 3 issues")).toBeTruthy();
+  });
+
+  it("keeps the rows it has when the next page fails, and says so", async () => {
+    const user = userEvent.setup();
+    api
+      .mockResolvedValueOnce({ ...LIST, issueCount: 3, nextCursor: "c2" } as never)
+      .mockRejectedValueOnce(new Error("This list has changed. Close it and open it again."));
+    renderGrid();
+    await user.click(weekCell());
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: "Show more" }));
+    expect(await within(dialog).findByText("This list has changed. Close it and open it again.")).toBeTruthy();
+    expect(within(within(dialog).getByRole("list")).getAllByRole("link")).toHaveLength(2);
   });
 });

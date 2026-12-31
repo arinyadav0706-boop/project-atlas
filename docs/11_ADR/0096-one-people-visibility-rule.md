@@ -67,7 +67,8 @@ gains or loses anything by this change except where §3 says so.
 | Surface | Manager chain | Org-wide | Approver | Audited (§4) |
 |---|---|---|---|---|
 | Workload — team list, grid, project balance | teams they manage + descendants | `MANAGE_TEAMS` (org admins) → every team | — | no (roll-up) |
-| Workload — person drill-in, and a grid cell's issues (21 BR-22, 2026-12-30) | yes | `MANAGE_TEAMS` | — | **yes** `WORKLOAD` |
+| Workload — person drill-in, and a grid cell's issues or a person's Total (21 BR-22, BR-23) | yes | `MANAGE_TEAMS` | — | **yes** `WORKLOAD` |
+| Workload — a Total-row figure's issues, across the grid's people (21 BR-23, 2026-12-31) | teams they manage + descendants | `MANAGE_TEAMS` → every team | — | no (roll-up, like the issue list filtered to a team) |
 | Workload — a lead's project view and its drill-in (21 BR-17)‡ | — | — | — | no (project-granted) |
 | Home — Completed by assignee | reports' bars (+ own) | `MANAGE_TEAMS` → every bar | — | no (roll-up) |
 | Home — Team timesheets | reports | none — managers only (02_home BR-24) | — | no (roll-up) |

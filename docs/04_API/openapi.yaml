@@ -4647,13 +4647,17 @@ paths:
   /workload/users/{userId}/issues:
     get:
       tags: [workload]
-      summary: The issues behind one grid cell (person × column), with each one's share of it (21_workload BR-22, WL-5)
+      summary: The issues behind one grid cell (person × column) or a person's Total, with each one's share of it (21_workload BR-22, BR-23, WL-5, WL-12)
       description: >
         Computed by the grid's own per-issue allocation over the same open
         issues the grid reads for that person, so `minutes` equals the cell
-        and the listed shares sum to it when nothing is cut. Issues adding 0
+        and the shares across every page sum to it. Issues adding 0
         minutes (unestimated, or logged past the estimate) are in no cell.
-        Most minutes first, then key; at most 50. Scope is the drill-in's
+        week=total is the person's Total column: every issue in any of their
+        columns, each with its whole remaining effort, summing to the row's
+        totalMinutes. Most minutes first, then key, then id; 50 a page,
+        keyset-paged by `cursor` (WL-13). `minutes` and `issueCount` are the
+        whole cell's on every page. Scope is the drill-in's
         (BR-11): yourself, someone the people-visibility rule lets you see,
         or — with projectId — a member of (or assignee in) a project you lead,
         counting that project's work only. With teamId the team must be in
@@ -4666,20 +4670,58 @@ paths:
         - name: week
           in: query
           required: true
-          description: "A week column's Monday as YYYY-MM-DD (the date of grid.weeks[].start), or overdue, later or unscheduled. A date not among the grid's current week columns is 422."
+          description: "A week column's Monday as YYYY-MM-DD (the date of grid.weeks[].start), overdue, later, unscheduled, or total (the person's Total, BR-23). A date not among the grid's current week columns is 422."
           schema:
             oneOf:
               - { type: string, format: date }
-              - { type: string, enum: [overdue, later, unscheduled] }
+              - { type: string, enum: [overdue, later, unscheduled, total] }
         - { name: teamId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "The grid's team. Not with projectId (422)." }
         - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "A project the caller leads (BR-17)." }
         - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page. One that can't be read is 422." }
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkloadCellIssues" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /workload/issues:
+    get:
+      tags: [workload]
+      summary: The issues behind one Total-row figure, across the grid's people (21_workload BR-23, WL-12)
+      description: >
+        A column of the By week grid summed over every person in it: a team's
+        active direct members (BR-7), or the people of a project the caller
+        leads, counting that project's work only (BR-17). The same per-issue
+        allocation as the cell read, so `minutes` equals the Total row's
+        figure for the column (the grand total for week=total) and the shares
+        across every page sum to it. Each issue names its assignee. Same
+        order and paging as the cell read. Exactly one of teamId or
+        projectId (422 otherwise); a team outside the caller's scope (BR-8),
+        a project they don't lead, or another organization's is 404. A team
+        roll-up, so it writes no MANAGEMENT_VIEW (ADR-0096 §4, RBAC-10).
+      parameters:
+        - name: week
+          in: query
+          required: true
+          description: "As on the cell read: a week column's Monday, overdue, later, unscheduled, or total (every column)."
+          schema:
+            oneOf:
+              - { type: string, format: date }
+              - { type: string, enum: [overdue, later, unscheduled, total] }
+        - { name: teamId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "The grid's team. Exactly one of teamId and projectId." }
+        - { name: projectId, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 64 }, description: "A project the caller leads (BR-17)." }
+        - { name: sprint, in: query, required: false, schema: { type: string, enum: [active] } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Opaque; `nextCursor` of the previous page. One that can't be read is 422." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkloadColumnIssues" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
@@ -8040,13 +8082,15 @@ components:
 
     WorkloadCellIssues:
       type: object
-      description: One grid cell's issues (21_workload BR-22).
+      description: One grid cell's issues, or a person's Total (21_workload BR-22, BR-23).
+      required: [userId, week, label, minutes, issueCount, issues, nextCursor]
       properties:
         userId: { type: string }
-        week: { type: string, description: "As asked: YYYY-MM-DD, overdue, later or unscheduled." }
-        label: { type: string, description: "The column's header, e.g. Dec 28–Jan 1, Overdue." }
-        minutes: { type: integer, description: The cell's minutes, equal to the grid's. }
-        issueCount: { type: integer, description: Issues with effort in the cell; `issues` holds at most 50. }
+        week: { type: string, description: "As asked: YYYY-MM-DD, overdue, later, unscheduled or total." }
+        label: { type: string, description: "The column's header, e.g. Dec 28–Jan 1, Overdue, Total." }
+        minutes: { type: integer, description: "The cell's minutes, equal to the grid's, on every page." }
+        issueCount: { type: integer, description: "Issues with effort in the cell, on every page; `issues` is one page of them." }
+        nextCursor: { type: string, nullable: true, description: The next page's cursor; null on the last page. }
         issues:
           type: array
           maxItems: 50
@@ -8062,6 +8106,35 @@ components:
               projectName: { type: string }
               minutes: { type: integer, description: This cell's share of the issue's remaining effort. }
               inferred: { type: boolean, description: Placed from sprint dates (BR-15). }
+              dueDate: { type: string, format: date-time, nullable: true }
+
+    WorkloadColumnIssues:
+      type: object
+      description: One Total-row figure's issues, across the grid's people (21_workload BR-23).
+      required: [week, label, minutes, issueCount, issues, nextCursor]
+      properties:
+        week: { type: string, description: "As asked: YYYY-MM-DD, overdue, later, unscheduled or total." }
+        label: { type: string }
+        minutes: { type: integer, description: "The Total row's figure for the column (the grand total for total), on every page." }
+        issueCount: { type: integer }
+        nextCursor: { type: string, nullable: true }
+        issues:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              key: { type: string }
+              title: { type: string }
+              status: { type: string, enum: [TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+              projectId: { type: string }
+              projectKey: { type: string }
+              projectName: { type: string }
+              assigneeId: { type: string }
+              assigneeName: { type: string }
+              minutes: { type: integer, description: The column's share of the issue's remaining effort. }
+              inferred: { type: boolean }
               dueDate: { type: string, format: date-time, nullable: true }
 
     PersonalWorkload:
