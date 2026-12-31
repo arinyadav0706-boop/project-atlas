@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/lib/db";
 import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
+import { countIssuesUpTo } from "@/features/issues/repositories/issue-where-sql.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 
@@ -97,19 +98,20 @@ export const CalendarRepository = {
     });
   },
 
-  /** The panel's true size (BR-17). `take: cap + 1` bounds the work. */
+  /**
+   * The panel's true size (BR-17), counted no further than `cap + 1`. Not
+   * Prisma's `count({ take })`: its implicit `ORDER BY id` sorted every
+   * undated issue of a big project before the cap applied (PERF-37, ADR-0104).
+   */
   countUnscheduled(
     projectId: string,
     filter: IssueFilter,
     predicates: ResolvedPredicate[],
     cap: number,
   ) {
-    return prisma.issue.count({
-      where: {
-        ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
-        dueDate: null,
-      },
-      take: cap + 1,
-    });
+    return countIssuesUpTo(
+      { ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates), dueDate: null },
+      cap + 1,
+    );
   },
 };

@@ -94,3 +94,37 @@ falls on.
   cap (search + open: 146–229 → 79–116 ms); under budget, not pursued.
 - Other `count({ take })` sites (calendar, timeline, people search) carry
   the same implicit order; logged as PERF-37 rather than changed here.
+
+## Amendment (2026-12-31): the calendar and Timeline counts too (PERF-37)
+
+The same implicit order sat under three per-project counts. Measured on
+80,000 issues (one project of 50,000, twenty of 1,500), Prisma's plan there
+was not a primary-key walk but a sort of every match by `id` before the
+`LIMIT`: on the 50,000-issue project the calendar panel's true size went
+48–52 → 6 ms, the Timeline's dated total 110–112 → 3–4 ms and its undated
+total 47 → 6 ms (median of 9 alternating runs, two rounds); with Open, 35 →
+11, 91 → 5 and 33 → 8 ms. A 1,500-issue project was already 2–4 ms.
+
+`CalendarRepository.countUnscheduled` and
+`TimelineRepository.countByScheduled` now call `countIssuesUpTo` with the
+where they already built: `issueFilterWhere` plus a `dueDate` term the
+translation knows (`null`, `{ not: null }`). Same fallback, so a relation or
+custom-field filter keeps Prisma's count. The oracle test runs both against
+the old Prisma count for the 760 filter combinations, five projects and two
+caps.
+
+Left on Prisma, by decision rather than gap:
+
+- `TimelineRepository.countRolledUpEpics` filters on the `children`
+  relation. Teaching the translation `some` on a self-relation is a larger
+  surface for 6–12 ms over 1,000 undated epics (its sort covers the epics,
+  not the project).
+- `SearchRepository.countPeople` counts `users` through a
+  `projectMemberships` relation. It does walk `users_pkey`, but 1–6 ms at
+  5,000 people, ten times the organization.
+- Capped `findMany` reads with an explicit order (Timeline, calendar) keep
+  it: the order decides which rows show. The ones without (Home's sparkline
+  points, two timesheet reads) are over one person's or one queue's rows.
+
+The Timeline's epic roll-up `groupBy` (about 100 ms on the same fixture)
+is a different shape: it scans every dated issue in the table. PERF-38.
