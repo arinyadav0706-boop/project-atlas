@@ -1,7 +1,11 @@
 import { orgToday } from "@/shared/lib/org-day.server";
 import type { Actor } from "@/shared/types/actor";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
-import { OrgWide, PeopleVisibility } from "@/features/authorization/services/people-visibility.service";
+import {
+  OrgWide,
+  PeopleVisibility,
+  type PeopleScope,
+} from "@/features/authorization/services/people-visibility.service";
 import { ManagementViewAudit } from "@/features/authorization/services/management-view-audit.service";
 import { WorkloadRepository } from "@/features/workload/repositories/workload.repository";
 import {
@@ -15,6 +19,7 @@ import {
   type WorkingWeek,
 } from "@/features/workload/lib/capacity";
 import { allocateIssue, minutesIn, type GridColumn } from "@/features/workload/lib/allocation";
+import { decodeCellCursor, pageAfter, sortShares } from "@/features/workload/lib/cell-page";
 import {
   addUtcDays,
   buildHorizon,
@@ -37,10 +42,13 @@ import type {
   WorkloadRowDto,
   WorkloadTotalsDto,
   WorkingWeekDto,
+  WorkloadCellIssueDto,
   WorkloadCellIssuesDto,
+  WorkloadColumnIssuesDto,
 } from "@/features/workload/types/workload.types";
 import type {
   WorkloadCellQuery,
+  WorkloadColumnQuery,
   WorkloadUserQuery,
 } from "@/features/workload/validation/workload.schemas";
 
@@ -49,8 +57,6 @@ import type {
 // (BR-8).
 
 const DRILL_IN_LIMIT = 50;
-// The same bound for one cell's list (BR-22); past it, WL-13.
-const CELL_LIST_LIMIT = 50;
 // A safety bound on one person's open issues, for totalling (Home, which says
 // when the totals are a floor) and for ranking (the drill-in).
 const PERSON_QUEUE_CAP = 500;
@@ -171,7 +177,12 @@ function weekColumns(now: Date, week: WorkingWeek) {
   });
 }
 
-const NAMED_COLUMNS = { overdue: "Overdue", later: "Later", unscheduled: "Unscheduled" } as const;
+const NAMED_COLUMNS = {
+  overdue: "Overdue",
+  later: "Later",
+  unscheduled: "Unscheduled",
+  total: "Total",
+} as const;
 
 // Which grid column a cell's `week` names, against the grid as it is today. A
 // Monday that has scrolled off (a page left open over a weekend) is refused
@@ -181,7 +192,7 @@ function gridColumn(
   horizon: Date[],
   daysPerWeek: number,
 ): { column: GridColumn; label: string } {
-  if (week === "overdue" || week === "later" || week === "unscheduled") {
+  if (week === "overdue" || week === "later" || week === "unscheduled" || week === "total") {
     return { column: { kind: week }, label: NAMED_COLUMNS[week] };
   }
   const index = horizon.findIndex((start) => start.toISOString().slice(0, 10) === week);
@@ -482,6 +493,85 @@ async function aggregatePeople(
   };
 }
 
+// What a cell's or total's list reads per issue: the grid's columns plus a row.
+interface ListedIssue extends DatedIssue {
+  id: string;
+  key: string;
+  title: string;
+  status: WorkloadCellIssueDto["status"];
+  estimateMinutes: number | null;
+  project: { id: string; key: string; name: string };
+}
+
+// The column and the page a list asks for, checked before anything is read
+// or audited: a week that has left the grid or a cursor nobody minted is a
+// 422 that touches no data.
+function listRequest(query: WorkloadCellQuery, now: Date, daysPerWeek: number) {
+  const horizon = buildHorizon(now, HORIZON_WEEKS);
+  const { column, label } = gridColumn(query.week, horizon, daysPerWeek);
+  const after = query.cursor ? decodeCellCursor(query.cursor) : null;
+  if (query.cursor && !after) {
+    throw new ValidationError("This list has changed. Close it and open it again.");
+  }
+  return { horizon, column, label, after };
+}
+
+// Places each issue by the grid's own allocation and keeps its share of one
+// column (BR-22, BR-23), then takes one page. The totals are over every
+// placed issue, so `minutes` and `issueCount` are the cell's on any page.
+async function placeAndPage<I extends ListedIssue>(
+  issues: I[],
+  column: GridColumn,
+  horizon: Date[],
+  now: Date,
+  daysPerWeek: number,
+  after: ReturnType<typeof decodeCellCursor>,
+) {
+  const grouped = issues.length ? await WorkloadRepository.loggedByIssue(issues.map((i) => i.id)) : [];
+  const loggedByIssue = new Map(grouped.map((g) => [g.issueId, g._sum.minutes ?? 0]));
+  const placed = sortShares(
+    issues.flatMap((issue) => {
+      const remaining = remainingMinutes(issue.estimateMinutes, loggedByIssue.get(issue.id) ?? 0);
+      // As in the grid: no minutes, nothing to place (BR-4, BR-1).
+      if (remaining === 0) return [];
+      const a = allocateIssue(issue, remaining, horizon, now, daysPerWeek);
+      const minutes = minutesIn(a, column);
+      return minutes > 0 ? [{ issue, minutes, inferred: a.inferred }] : [];
+    }),
+  );
+  const { page, nextCursor } = pageAfter(placed, after);
+  return {
+    minutes: placed.reduce((sum, p) => sum + p.minutes, 0),
+    issueCount: placed.length,
+    page,
+    nextCursor,
+  };
+}
+
+function toCellIssue({ issue, minutes, inferred }: { issue: ListedIssue; minutes: number; inferred: boolean }): WorkloadCellIssueDto {
+  return {
+    id: issue.id,
+    key: issue.key,
+    title: issue.title,
+    status: issue.status,
+    projectId: issue.project.id,
+    projectKey: issue.project.key,
+    projectName: issue.project.name,
+    minutes,
+    inferred,
+    dueDate: issue.dueDate ? issue.dueDate.toISOString() : null,
+  };
+}
+
+// A team the caller may open on Workload (BR-8, BR-9): in their organization
+// and their scope. Anything else is indistinguishable from no team at all.
+async function assertTeamInScope(actor: Actor, teamId: string, scope: PeopleScope): Promise<void> {
+  const team = await WorkloadRepository.findTeam(teamId);
+  if (!team || team.organizationId !== actor.organizationId || (!scope.orgWide && !scope.teamIds.has(team.id))) {
+    throw new NotFoundError("Team not found.");
+  }
+}
+
 export const WorkloadService = {
   // `now` is injectable so the grid's week boundaries are testable; production
   // callers never pass it. `parts: "rows"` (HOME-32) is the same answer with
@@ -723,10 +813,11 @@ export const WorkloadService = {
       });
   },
 
-  // A grid cell's issues (BR-22): the person's open issues the grid read, each
-  // placed by the grid's own allocation, kept where it put minutes in this
-  // column. Same scope and audit as the drill-in (BR-11); `now` is
-  // injectable for the same reason as getWorkload's.
+  // A grid cell's issues (BR-22), or a person's Total (BR-23): the person's
+  // open issues the grid read, each placed by the grid's own allocation, kept
+  // where it put minutes in this column, one page at a time (WL-13). Same
+  // scope and audit as the drill-in (BR-11); `now` is injectable for the same
+  // reason as getWorkload's.
   async getCellIssues(
     actor: Actor,
     userId: string,
@@ -737,54 +828,81 @@ export const WorkloadService = {
       workingWeekFor(actor.organizationId),
       orgToday(actor.organizationId, clock),
     ]);
-    const horizon = buildHorizon(now, HORIZON_WEEKS);
-    const { column, label } = gridColumn(query.week, horizon, week.daysPerWeek);
+    const { horizon, column, label, after } = listRequest(query, now, week.daysPerWeek);
 
     await this.assertCanSeeCell(actor, userId, query);
     // The drill-in's read, so the drill-in's row (ADR-0096 §4); written before
-    // anything is read, and not for a lead's project (BR-11).
+    // anything is read, on every page as the issue list's group pages do (the
+    // day's dedupe keeps it one row), and not for a lead's project (BR-11).
     if (!query.projectId) await ManagementViewAudit.record(actor, userId, "WORKLOAD");
 
     const issues = await WorkloadRepository.openIssuesForCell(userId, actor.organizationId, {
       projectId: query.projectId,
       activeSprintOnly: query.sprint === "active",
     });
-    const grouped = issues.length ? await WorkloadRepository.loggedByIssue(issues.map((i) => i.id)) : [];
-    const loggedByIssue = new Map(grouped.map((g) => [g.issueId, g._sum.minutes ?? 0]));
-
-    const placed = issues
-      .flatMap((issue) => {
-        const remaining = remainingMinutes(issue.estimateMinutes, loggedByIssue.get(issue.id) ?? 0);
-        // As in the grid: no minutes, nothing to place (BR-4, BR-1).
-        if (remaining === 0) return [];
-        const a = allocateIssue(issue, remaining, horizon, now, week.daysPerWeek);
-        const minutes = minutesIn(a, column);
-        return minutes > 0 ? [{ issue, minutes, inferred: a.inferred }] : [];
-      })
-      .sort(
-        (a, b) =>
-          b.minutes - a.minutes ||
-          a.issue.key.localeCompare(b.issue.key, undefined, { numeric: true }),
-      );
+    const res = await placeAndPage(issues, column, horizon, now, week.daysPerWeek, after);
 
     return {
       userId,
       week: query.week,
       label,
-      minutes: placed.reduce((sum, p) => sum + p.minutes, 0),
-      issueCount: placed.length,
-      issues: placed.slice(0, CELL_LIST_LIMIT).map(({ issue, minutes, inferred }) => ({
-        id: issue.id,
-        key: issue.key,
-        title: issue.title,
-        status: issue.status,
-        projectId: issue.project.id,
-        projectKey: issue.project.key,
-        projectName: issue.project.name,
-        minutes,
-        inferred,
-        dueDate: issue.dueDate ? issue.dueDate.toISOString() : null,
-      })),
+      minutes: res.minutes,
+      issueCount: res.issueCount,
+      issues: res.page.map(toCellIssue),
+      nextCursor: res.nextCursor,
+    };
+  },
+
+  // A Total-row figure's issues (BR-23): one column across every person of
+  // the grid — a team's active direct members, or a lead's project's people
+  // counting that project's work — read by the grid's own queries. A team
+  // roll-up like the grid itself, so no MANAGEMENT_VIEW (ADR-0096 §4): a
+  // single person's work is opened, and audited, from their own row.
+  async getColumnIssues(
+    actor: Actor,
+    query: WorkloadColumnQuery,
+    clock: Date = new Date(),
+  ): Promise<WorkloadColumnIssuesDto> {
+    const [week, now] = await Promise.all([
+      workingWeekFor(actor.organizationId),
+      orgToday(actor.organizationId, clock),
+    ]);
+    const { horizon, column, label, after } = listRequest(query, now, week.daysPerWeek);
+    const activeSprintOnly = query.sprint === "active";
+
+    let issues;
+    if (query.projectId) {
+      const led = await ledProjectsFor(actor);
+      if (!led.some((p) => p.id === query.projectId)) throw new NotFoundError("Project not found.");
+      issues = await WorkloadRepository.openColumnIssuesInProject(query.projectId, actor.organizationId, activeSprintOnly);
+    } else if (query.teamId) {
+      await assertTeamInScope(actor, query.teamId, await PeopleVisibility.scope(actor, OrgWide.WORK));
+      const members = await WorkloadRepository.teamMembers(query.teamId);
+      issues = members.length
+        ? await WorkloadRepository.openColumnIssuesForUsers(
+            members.map((m) => m.user.id),
+            actor.organizationId,
+            { activeSprintOnly },
+          )
+        : [];
+    } else {
+      // The schema requires one; kept so a direct caller can't read "everyone".
+      throw new ValidationError("Choose a team or a project.");
+    }
+
+    const res = await placeAndPage(issues, column, horizon, now, week.daysPerWeek, after);
+    return {
+      week: query.week,
+      label,
+      minutes: res.minutes,
+      issueCount: res.issueCount,
+      issues: res.page.flatMap((p) =>
+        // Both reads require an assignee; the column is nullable.
+        p.issue.assignee
+          ? [{ ...toCellIssue(p), assigneeId: p.issue.assignee.id, assigneeName: p.issue.assignee.name }]
+          : [],
+      ),
+      nextCursor: res.nextCursor,
     };
   },
 
@@ -801,15 +919,8 @@ export const WorkloadService = {
         throw new NotFoundError("Person not found.");
       }
       if (query.teamId) {
-        const team = await WorkloadRepository.findTeam(query.teamId);
-        if (
-          !team ||
-          team.organizationId !== actor.organizationId ||
-          (!scope.orgWide && !scope.teamIds.has(team.id))
-        ) {
-          throw new NotFoundError("Team not found.");
-        }
-        const members = await WorkloadRepository.teamMembers(team.id);
+        await assertTeamInScope(actor, query.teamId, scope);
+        const members = await WorkloadRepository.teamMembers(query.teamId);
         if (!members.some((m) => m.user.id === userId)) throw new NotFoundError("Person not found.");
         return;
       }

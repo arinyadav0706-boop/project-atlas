@@ -124,6 +124,12 @@ These terms mean exactly this, everywhere:
   allocation the grid sums (`lib/allocation.ts`): `Σ shares = cell`. An issue
   is listed in every cell its effort spreads into, with that cell's share
   there, and in no cell when it adds 0 minutes (unestimated or overrun).
+  **The totals** (BR-23, WL-12) use the same allocation: a person's Total
+  lists each issue with the sum of its column shares (its whole remaining,
+  BR-14), `Σ = totalMinutes`; a Total-row figure lists the column's shares
+  across every person of the grid, `Σ = Σ` of that column's cells. Paged 50
+  at a time (WL-13); `minutes` and the issue count are always the whole
+  cell's, never the page's.
 - **Excludes:** Done issues, soft-deleted issues and work logs, deactivated
   accounts, issues in archived projects, and issues in other organizations.
 - **Deliberately not counted:** unestimated issues contribute **no** effort, so

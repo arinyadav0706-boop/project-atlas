@@ -77,4 +77,11 @@ describe("minutesIn", () => {
   it("reads 0 for a week past the allocation", () => {
     expect(minutesIn(a, { kind: "week", index: 9 })).toBe(0);
   });
+
+  it("reads the Total column as every column summed (BR-23)", () => {
+    expect(minutesIn(a, { kind: "total" })).toBe(28);
+    // And for a real allocation that is the issue's whole remaining (BR-14).
+    const spread = allocateIssue({ dueDate: utc("2026-10-30"), sprint: null }, 6000, HORIZON, NOW, 5);
+    expect(minutesIn(spread, { kind: "total" })).toBe(6000);
+  });
 });

@@ -26,7 +26,9 @@ export type GridColumn =
   | { kind: "overdue" }
   | { kind: "week"; index: number }
   | { kind: "later" }
-  | { kind: "unscheduled" };
+  | { kind: "unscheduled" }
+  // The Total column (BR-23): every column at once.
+  | { kind: "total" };
 
 export function allocateIssue(
   issue: DatedIssue,
@@ -73,5 +75,14 @@ export function minutesIn(allocation: IssueAllocation, column: GridColumn): numb
       return allocation.later;
     case "unscheduled":
       return allocation.unscheduled;
+    case "total":
+      // Summed from the columns rather than taken as `remaining`, so the Total
+      // list adds up to what the grid's cells add up to (BR-14).
+      return (
+        allocation.overdue +
+        allocation.weeks.reduce((sum, m) => sum + m, 0) +
+        allocation.later +
+        allocation.unscheduled
+      );
   }
 }

@@ -52,7 +52,32 @@ const CELL_SELECT = {
   status: true,
 } as const;
 
+// A Total-row figure's list (BR-23) spans people, so each row names whose.
+const COLUMN_SELECT = {
+  ...CELL_SELECT,
+  assignee: { select: { id: true, name: true } },
+} as const;
+
 const PERSON_SELECT = { id: true, name: true, email: true, avatarUrl: true } as const;
+
+// The two scopes' issue reads, shared by the grid and the Total-row list
+// (BR-23) so the list can't count different work from the row it opens.
+function usersWhere(userIds: string[], organizationId: string, narrowing: OpenWorkNarrowing): Prisma.IssueWhereInput {
+  return { assigneeId: { in: userIds }, ...openWhere(organizationId, narrowing) };
+}
+
+// Deactivated assignees are out, as they are from a team (12_Metrics §2).
+function assignedInProjectWhere(
+  projectId: string,
+  organizationId: string,
+  activeSprintOnly: boolean,
+): Prisma.IssueWhereInput {
+  return {
+    assigneeId: { not: null },
+    assignee: ACTIVE_ACCOUNT,
+    ...openWhere(organizationId, { projectId, activeSprintOnly }),
+  };
+}
 
 export const WorkloadRepository = {
   // The org's working week — the basis of every capacity figure (ADR-0034).
@@ -178,8 +203,17 @@ export const WorkloadRepository = {
   // the organization (BR-3), optionally narrowed (BR-18).
   openIssuesForUsers(userIds: string[], organizationId: string, narrowing: OpenWorkNarrowing = {}) {
     return prisma.issue.findMany({
-      where: { assigneeId: { in: userIds }, ...openWhere(organizationId, narrowing) },
+      where: usersWhere(userIds, organizationId, narrowing),
       select: AGGREGATION_SELECT,
+    });
+  },
+
+  // A team's Total-row list (BR-23): the team grid's read, with the rows'
+  // columns and each issue's assignee.
+  openColumnIssuesForUsers(userIds: string[], organizationId: string, narrowing: OpenWorkNarrowing = {}) {
+    return prisma.issue.findMany({
+      where: usersWhere(userIds, organizationId, narrowing),
+      select: COLUMN_SELECT,
     });
   },
 
@@ -193,15 +227,18 @@ export const WorkloadRepository = {
   },
 
   // Every assigned open issue in one project, for a lead's view (BR-17).
-  // Deactivated assignees are out, as they are from a team (12_Metrics §2).
   openAssignedIssuesInProject(projectId: string, organizationId: string, activeSprintOnly = false) {
     return prisma.issue.findMany({
-      where: {
-        assigneeId: { not: null },
-        assignee: ACTIVE_ACCOUNT,
-        ...openWhere(organizationId, { projectId, activeSprintOnly }),
-      },
+      where: assignedInProjectWhere(projectId, organizationId, activeSprintOnly),
       select: AGGREGATION_SELECT,
+    });
+  },
+
+  // A lead's project's Total-row list (BR-23): the same read as its grid.
+  openColumnIssuesInProject(projectId: string, organizationId: string, activeSprintOnly = false) {
+    return prisma.issue.findMany({
+      where: assignedInProjectWhere(projectId, organizationId, activeSprintOnly),
+      select: COLUMN_SELECT,
     });
   },
 

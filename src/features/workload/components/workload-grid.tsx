@@ -5,6 +5,7 @@ import { cn } from "@/shared/lib/utils";
 import { formatCapacityPercent } from "@/features/workload/lib/capacity";
 import { CARD, SprintBadge } from "@/features/workload/components/status-meta";
 import { CellIssuesPopover } from "@/features/workload/components/cell-issues-popover";
+import { withWorkloadQuery } from "@/features/workload/lib/workload-query";
 import type {
   WorkingWeekDto,
   WorkloadCellWeek,
@@ -40,15 +41,11 @@ function Dash({ label }: { label: string }) {
   );
 }
 
-/** Which person and column a cell is, so it can open its issues (BR-22). */
+/** What a cell or total opens (BR-22, BR-23): its read, its title, and for a person their drill-in. */
 interface CellTarget {
-  userId: string;
-  personName: string;
-  week: WorkloadCellWeek;
-  columnLabel: string;
-  /** The grid's scope and filter, carried to the cell's read. */
-  query: string;
-  personHref: string;
+  url: string;
+  heading: [who: string, column: string];
+  personHref?: string;
 }
 
 /**
@@ -67,15 +64,50 @@ function OpenableCell({
   return (
     <td className="p-1.5">
       <CellIssuesPopover
-        userId={target.userId}
-        personName={target.personName}
-        week={target.week}
-        columnLabel={target.columnLabel}
-        query={target.query}
+        url={target.url}
+        heading={target.heading}
         personHref={target.personHref}
         accessibleName={label}
       >
         {children}
+      </CellIssuesPopover>
+    </td>
+  );
+}
+
+/**
+ * A total opens the same kind of list as a cell (BR-23): a person's Total
+ * their whole queue, a Total-row figure its column across everyone. A zero
+ * total stays a dash.
+ */
+function TotalCell({
+  minutes,
+  label,
+  target,
+  align,
+}: {
+  minutes: number;
+  label: string;
+  target: CellTarget;
+  align: "center" | "right";
+}) {
+  if (minutes === 0) {
+    return (
+      <td className={cn("text-[13px] font-bold text-foreground", align === "right" ? "px-3 text-right" : "text-center")}>
+        —
+      </td>
+    );
+  }
+  return (
+    <td className="px-1 text-[13px] font-bold text-foreground">
+      <CellIssuesPopover
+        url={target.url}
+        heading={target.heading}
+        personHref={target.personHref}
+        accessibleName={`${label}: ${formatDuration(minutes)}`}
+        className={cn("whitespace-nowrap px-1.5 py-1.5", align === "right" ? "text-right" : "text-center")}
+      >
+        {formatDuration(minutes)}
       </CellIssuesPopover>
     </td>
   );
@@ -139,10 +171,6 @@ function daysLeft(capacityMinutes: number, minutesPerDay: number): string {
   return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
-function hoursOrDash(minutes: number): string {
-  return minutes === 0 ? "—" : formatDuration(minutes);
-}
-
 export function WorkloadGrid({
   grid,
   workingWeek,
@@ -158,6 +186,12 @@ export function WorkloadGrid({
   const sum = (pick: (row: WorkloadGridRowDto) => number) =>
     grid.rows.reduce((total, row) => total + pick(row), 0);
   const head = "px-1.5 text-center";
+  // A Total-row figure's list spans the grid's people (BR-23), by the scope
+  // and filter the grid was read with.
+  const columnTarget = (week: WorkloadCellWeek, columnLabel: string, who = "Total"): CellTarget => ({
+    url: withWorkloadQuery("/api/workload/issues", query, { week }),
+    heading: [who, columnLabel],
+  });
 
   return (
     <section aria-labelledby="demand-by-week" className={cn(CARD, "p-5")}>
@@ -226,11 +260,8 @@ export function WorkloadGrid({
           <tbody>
             {grid.rows.map((row) => {
               const target = (week: WorkloadCellWeek, columnLabel: string): CellTarget => ({
-                userId: row.userId,
-                personName: row.name,
-                week,
-                columnLabel,
-                query,
+                url: withWorkloadQuery(`/api/workload/users/${encodeURIComponent(row.userId)}/issues`, query, { week }),
+                heading: [row.name, columnLabel],
                 personHref: personHref(row.userId),
               });
               return (
@@ -278,9 +309,12 @@ export function WorkloadGrid({
                     </div>
                   </OpenableCell>
                 )}
-                <td className="px-3 text-right text-[13px] font-bold text-foreground">
-                  {hoursOrDash(row.totalMinutes)}
-                </td>
+                <TotalCell
+                  minutes={row.totalMinutes}
+                  label={`${row.name}, total`}
+                  target={target("total", "Total")}
+                  align="right"
+                />
               </tr>
               );
             })}
@@ -290,15 +324,43 @@ export function WorkloadGrid({
               <th scope="row" className="sticky left-0 z-10 bg-surface-sunken px-3 text-left">
                 Total
               </th>
-              {grid.hasOverdue && <td className="text-center">{hoursOrDash(sum((r) => r.overdue.minutes))}</td>}
+              {grid.hasOverdue && (
+                <TotalCell
+                  minutes={sum((r) => r.overdue.minutes)}
+                  label="Total, overdue"
+                  target={columnTarget("overdue", "Overdue")}
+                  align="center"
+                />
+              )}
               {grid.weeks.map((w, i) => (
-                <td key={w.start} className="text-center">
-                  {hoursOrDash(sum((r) => r.weeks[i]?.minutes ?? 0))}
-                </td>
+                <TotalCell
+                  key={w.start}
+                  minutes={sum((r) => r.weeks[i]?.minutes ?? 0)}
+                  label={`Total, ${w.label}`}
+                  target={columnTarget(w.start.slice(0, 10), w.label)}
+                  align="center"
+                />
               ))}
-              {grid.hasLater && <td className="text-center">{hoursOrDash(sum((r) => r.later.minutes))}</td>}
-              <td className="text-center">{hoursOrDash(sum((r) => r.unscheduledMinutes))}</td>
-              <td className="px-3 text-right">{hoursOrDash(sum((r) => r.totalMinutes))}</td>
+              {grid.hasLater && (
+                <TotalCell
+                  minutes={sum((r) => r.later.minutes)}
+                  label="Total, later"
+                  target={columnTarget("later", "Later")}
+                  align="center"
+                />
+              )}
+              <TotalCell
+                minutes={sum((r) => r.unscheduledMinutes)}
+                label="Total, unscheduled"
+                target={columnTarget("unscheduled", "Unscheduled")}
+                align="center"
+              />
+              <TotalCell
+                minutes={sum((r) => r.totalMinutes)}
+                label="Everyone, total"
+                target={columnTarget("total", "Total", "Everyone")}
+                align="right"
+              />
             </tr>
           </tfoot>
         </table>

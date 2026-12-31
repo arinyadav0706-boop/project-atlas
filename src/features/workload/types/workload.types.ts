@@ -211,7 +211,7 @@ export interface WorkloadIssueDto {
 
 // One grid cell's issues (BR-22). `minutes` on a row is that cell's share of
 // the issue's remaining effort, from the grid's own allocation, so the rows
-// sum to the cell whenever the list isn't cut.
+// of every page together sum to the cell.
 export interface WorkloadCellIssueDto {
   id: string;
   key: string;
@@ -226,18 +226,30 @@ export interface WorkloadCellIssueDto {
   dueDate: string | null;
 }
 
-/** A week column's Monday as YYYY-MM-DD, or one of the named columns. */
-export type WorkloadCellWeek = "overdue" | "later" | "unscheduled" | (string & {});
+// A Total-row figure spans the grid's people (BR-23), so each row says whose.
+export interface WorkloadColumnIssueDto extends WorkloadCellIssueDto {
+  assigneeId: string;
+  assigneeName: string;
+}
 
-export interface WorkloadCellIssuesDto {
-  userId: string;
+/** A week column's Monday as YYYY-MM-DD, one of the named columns, or the Total column. */
+export type WorkloadCellWeek = "overdue" | "later" | "unscheduled" | "total" | (string & {});
+
+export interface WorkloadColumnIssuesDto {
   week: WorkloadCellWeek;
-  // The column's header: "Dec 28–Jan 1", "Overdue", "Later", "Unscheduled".
+  // The column's header: "Dec 28–Jan 1", "Overdue", "Later", "Unscheduled", "Total".
   label: string;
-  // The cell's minutes, equal to the grid's.
+  // The whole cell's minutes, equal to the grid's, on every page.
   minutes: number;
-  // Issues with effort in the cell; `issues` holds at most 50 of them (WL-13).
+  // Issues with effort in the cell, on every page; `issues` is one page (WL-13).
   issueCount: number;
+  issues: WorkloadColumnIssueDto[];
+  // The next page's cursor; null on the last page.
+  nextCursor: string | null;
+}
+
+export interface WorkloadCellIssuesDto extends Omit<WorkloadColumnIssuesDto, "issues"> {
+  userId: string;
   issues: WorkloadCellIssueDto[];
 }
 

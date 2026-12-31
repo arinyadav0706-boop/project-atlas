@@ -1,6 +1,6 @@
 # 21 — Workload
 
-**Version:** 3.2 · **Status:** Implemented (V2 Epic 3); Stitch 18–19 (module 14, 2026-12-16) · **ADR:** ADR-0034, ADR-0073
+**Version:** 3.3 · **Status:** Implemented (V2 Epic 3); Stitch 18–19 (module 14, 2026-12-16) · **ADR:** ADR-0034, ADR-0073
 (model), ADR-0032 (manager visibility), ADR-0030 (time tracking), ADR-0036
 (charts)
 
@@ -21,6 +21,13 @@ project filter, and now says why.
 **v3.2 (2026-12-30, WL-5)** — a grid cell opens the issues behind its number
 (BR-22): one new read, `GET /api/workload/users/{userId}/issues?week=…`,
 under BR-11's scope check and audit, placed by the grid's own allocation. No
+schema change.
+
+**v3.3 (2026-12-31, WL-12, WL-13)** — the Total column, the Total row and the
+grand total open their issues too (BR-23): `week=total` on the cell read, and
+one new roll-up read, `GET /api/workload/issues`, for a column across the
+grid's people. Every list pages 50 at a time behind "Show more", on a keyset
+cursor, with the cell's full minutes and count on every page (BR-22). No
 schema change.
 
 ## 1. Overview
@@ -73,7 +80,8 @@ a project lead's view, BR-17), and like the team list it is not audited
 | BR-19 | **Unassigned work is visible.** Open issues with no assignee are nobody's load, so they appear in no row; the page states their count — "14 open issues in these 3 projects have no assignee" — with a link to the Issues list filtered to them (`projectIds=…&unassigned=true&openOnly=true`). *These projects* are the ones the team has open work in (Project balance), capped at the 50 with the most remaining effort (the Issues filter's own bound), or the lead's project. The Active sprints filter applies to it as to everything else. |
 | BR-20 | **Estimated vs logged, and points.** Per person, and on the drill-in: `estimated = Σ estimate` and `logged = Σ logged` over their **open estimated** issues — time logged on an unestimated issue has no estimate to compare with and is left out of both, so the pair is like for like. `remaining` is not `estimated − logged`: an overrun issue contributes 0 to remaining (BR-1) but its whole log to `logged`. `points = Σ storyPoints` over their open issues (`null` counts 0, 12_Metrics); the team total is the sum. Shown on All people and the drill-in, and the team's points under the Open issues tile. |
 | BR-21 | **Has room names everyone with room.** The Has room list holds `IDLE` people first (nothing open — the most room), then `LIGHT` people with the least remaining first. Idle people used to be counted in Team mix but never named, so an all-idle team read "Nobody has spare capacity right now". When the list really is empty it says "Everyone has at least half a week queued." |
-| BR-22 | **A grid cell lists what it counts** (WL-5, 2026-12-30). Selecting a person's non-zero cell in the By week grid — Overdue, a week column, Later or Unscheduled — lists exactly the issues whose effort the cell holds, each with **that cell's share** of its remaining effort, most first, then by key. It is computed by the grid's own per-issue allocation (`lib/allocation.ts`, the same function `placeIssue` sums), over the same open issues the grid read for that person under the same scope and filter (a team, or a lead's project, and Active sprints), so the shares always sum to the cell (an oracle integration test pins this, weeks split by due date and by sprint dates included). An issue contributing 0 minutes — unestimated (BR-4), or logged past its estimate (BR-1) — is in no cell and is not listed. At most 50 issues are listed; the response carries the cell's full `minutes` and `issueCount` so a longer list says how many it left out (WL-13). **Scope:** BR-11's check (`canViewUserWork`, or for a lead's project BR-17's), and with `teamId` the team must be in the caller's scope and the person one of its active direct members; the person must be an active account, as every grid row is. Anything else is a 404. **Audit:** opening someone else's cell through the team path is the same person-level read as the drill-in and writes the same `MANAGEMENT_VIEW` (`surface: WORKLOAD`, once per viewer, person and UTC day, ADR-0096 §4) before any issue is read; through a lead's project it writes nothing (BR-11). `week` names a column of the grid as it is *now* (the org's today, BR-13b); a week no longer on it — a page left open over a Monday — is a 422 asking for a reload, never a list for a different column. |
+| BR-22 | **A grid cell lists what it counts** (WL-5, 2026-12-30). Selecting a person's non-zero cell in the By week grid — Overdue, a week column, Later or Unscheduled — lists exactly the issues whose effort the cell holds, each with **that cell's share** of its remaining effort, most first, then by key. It is computed by the grid's own per-issue allocation (`lib/allocation.ts`, the same function `placeIssue` sums), over the same open issues the grid read for that person under the same scope and filter (a team, or a lead's project, and Active sprints), so the shares always sum to the cell (an oracle integration test pins this, weeks split by due date and by sprint dates included). An issue contributing 0 minutes — unestimated (BR-4), or logged past its estimate (BR-1) — is in no cell and is not listed. **Paging** (WL-13, 2026-12-31): 50 issues a page, in that order; `nextCursor` (opaque, a keyset on the last row's minutes, key and id — ADR-0083, no OFFSET) fetches the next 50, and is null on the last page. Every page carries the cell's full `minutes` and `issueCount`, so "Showing 50 of 63" is exact; across the pages every issue appears exactly once while nothing changes underneath. A malformed cursor is a 422. **Scope:** BR-11's check (`canViewUserWork`, or for a lead's project BR-17's), and with `teamId` the team must be in the caller's scope and the person one of its active direct members; the person must be an active account, as every grid row is. Anything else is a 404. **Audit:** opening someone else's cell through the team path is the same person-level read as the drill-in and writes the same `MANAGEMENT_VIEW` (`surface: WORKLOAD`, once per viewer, person and UTC day, ADR-0096 §4) before any issue is read; through a lead's project it writes nothing (BR-11). `week` names a column of the grid as it is *now* (the org's today, BR-13b); a week no longer on it — a page left open over a Monday — is a 422 asking for a reload, never a list for a different column. |
+| BR-23 | **The totals list what they count** (WL-12, 2026-12-31). Each total in the By week grid opens a list on BR-22's terms — the same allocation, order and paging — so the shares sum to the total. **A person's Total** (`week=total` on the cell read) lists every issue in any of their columns, each with its whole remaining effort (the sum of its column shares, BR-14), summing to `totalMinutes`; it is a read of one person's work, so it has BR-22's scope check and writes the drill-in's `MANAGEMENT_VIEW` on the team path. **A column's Total** (the Total row) and **the grand total** (`week=total`) list the issues in that column across **every person of the grid** — the team's active direct members (BR-7), or a lead's project's people counting that project's work only (BR-17) — each row naming its assignee, summing to the Total row's figure. **Scope:** exactly one of `teamId` (a team in the caller's scope, BR-8) or `projectId` (a project they lead, BR-17); anything else is a 404, both or neither a 422. **Audit:** none. It is a team roll-up, like the grid itself and the issue list filtered to a team (ADR-0096 §2 and §4, RBAC-10): one row per member per open would bury the log, and a single person's work is opened, and audited, from their own row. |
 
 ## 3. Database
 
@@ -100,7 +108,8 @@ workload cannot function without it.
 |---|---|---|
 | `GET` | `/api/workload?teamId=<id>` · `?projectId=<id>` · `&sprint=active` | Scope (selectable teams, and projects the caller leads) + the selected scope's rows and totals. `teamId` and `projectId` are mutually exclusive (422 when both); both omitted → the largest team in scope, else the largest led project (BR-12, BR-17). `sprint=active` → BR-18. |
 | `GET` | `/api/workload/users/{userId}?projectId=&sprint=active` | That person's open issues (drill-in), scope-checked, narrowed like the page it came from (BR-11). |
-| `GET` | `/api/workload/users/{userId}/issues?week=<YYYY-MM-DD\|overdue\|later\|unscheduled>&teamId=\|projectId=&sprint=active` | The issues behind one grid cell, with each one's share of it (BR-22). `week` is a week column's Monday (`grid.weeks[].start`'s date) or one of the three named columns. `teamId` and `projectId` are mutually exclusive (422). Same scope and audit as the drill-in. |
+| `GET` | `/api/workload/users/{userId}/issues?week=<YYYY-MM-DD\|overdue\|later\|unscheduled>&teamId=\|projectId=&sprint=active` | The issues behind one grid cell, with each one's share of it (BR-22). `week` is a week column's Monday (`grid.weeks[].start`'s date), one of the three named columns, or `total` for the person's Total (BR-23). `teamId` and `projectId` are mutually exclusive (422). `cursor` = the previous page's `nextCursor`. Same scope and audit as the drill-in. |
+| `GET` | `/api/workload/issues?week=<YYYY-MM-DD\|overdue\|later\|unscheduled\|total>&teamId=\|projectId=&sprint=active&cursor=` | The issues behind one Total-row figure, across the grid's people (BR-23). Exactly one of `teamId` / `projectId` (422 otherwise). A roll-up: not audited. |
 
 `WorkloadDto`:
 
@@ -170,7 +179,8 @@ workload cannot function without it.
   "week": "2026-12-28",          // as asked: a Monday, or overdue | later | unscheduled
   "label": "Dec 28–Jan 1",       // the column's header ("Overdue", "Later", "Unscheduled")
   "minutes": 1920,               // === the grid cell's minutes
-  "issueCount": 3,               // issues with effort in the cell; `issues` holds at most 50
+  "issueCount": 3,               // issues with effort in the cell; `issues` is one page of at most 50
+  "nextCursor": null,            // the next page's cursor, null on the last (BR-22)
   "issues": [{
     "id": "…", "key": "EAG-12", "title": "…", "status": "IN_PROGRESS",
     "projectId": "…", "projectKey": "EAG", "projectName": "EAGLES Platform",
@@ -180,6 +190,13 @@ workload cannot function without it.
   }]
 }
 ```
+
+With `week=total`, `label` is `"Total"`, `minutes` equals the row's
+`totalMinutes`, and each issue's `minutes` is its whole remaining effort.
+
+`WorkloadColumnIssuesDto` (BR-23) is the same without `userId`, and each issue
+also carries `"assigneeId"` and `"assigneeName"`; `minutes` equals the Total
+row's figure for that column (or the grand total for `week=total`).
 
 ## 5. UI
 
@@ -362,11 +379,17 @@ list above) stays the default and answers *who is overloaded*; "By week" answers
   anchored to the cell, in the calendar's "+N more" popover style: a header
   with the person, the column and "16h · 3 issues", then one row per issue —
   key, title, project chip, status pill, that cell's hours and the `S` mark
-  when sprint dates placed it — each row a link to the issue. A list cut at
-  50 says "Showing 50 of 63", and every list ends with "All their open work →"
-  to the person's drill-in (`/workload/people?person=`). Escape or the close
-  button closes it and focus returns to the cell. The Total column and the
-  Total row stay plain numbers (WL-12).
+  when sprint dates placed it — each row a link to the issue. A list longer
+  than a page says "Showing 50 of 63" beside a **Show more** button that
+  appends the next 50 (WL-13), and every person's list ends with "All their
+  open work →" to the person's drill-in (`/workload/people?person=`). Escape
+  or the close button closes it and focus returns to the cell.
+- **The totals open too** (BR-23). A person's non-zero Total is a button
+  ("Ana Rao, total: 17h 30m") opening "Ana Rao · Total". Each non-zero figure
+  in the Total row is a button ("Total, Dec 28–Jan 1: 40h") opening
+  "Total · Dec 28–Jan 1", and the grand total ("Everyone, total: 120h") opens
+  "Everyone · Total"; their rows add the assignee's initials (the name on
+  hover and to a screen reader) before the hours. A zero total stays a dash.
 
 ## 6. Acceptance Criteria
 
@@ -439,13 +462,29 @@ list above) stays the default and answers *who is overloaded*; "By week" answers
     lead's project cell, writes none (BR-22).
 36. A zero cell is not a button; a non-zero cell opens on Enter, closes on
     Escape, and returns focus to itself (BR-22).
+37. For several people and every column, a person's Total list sums to their
+    `totalMinutes`, and a column's Total-row list sums to that column's
+    Total-row figure; the grand total's list sums to the grand total (BR-23).
+38. A Total-row list for a team outside the caller's scope, a project they
+    don't lead, or another organization's team is 404; with neither or both
+    of `teamId` / `projectId` it is 422. Opening it writes no
+    `MANAGEMENT_VIEW`; a manager's read of a report's Total writes the
+    drill-in's one row (BR-23).
+39. A cell or total with more than 50 issues pages: following `nextCursor`
+    to the end returns every issue exactly once, in order, and every page
+    carries the same `minutes` and `issueCount` (BR-22).
+40. "Show more" appends the next page under the first and disappears on the
+    last (BR-22).
 
 ## 7. Validation
 
 `teamId`, `projectId` and `userId` are validated by Zod at the route boundary
 as **opaque bounded strings** (1–64 chars); `sprint` accepts only `active`;
 `teamId` with `projectId` is a 422. The cell list's `week` is required and is
-either an ISO date (`YYYY-MM-DD`) or `overdue` / `later` / `unscheduled`;
+either an ISO date (`YYYY-MM-DD`) or `overdue` / `later` / `unscheduled` /
+`total`; `cursor` is an opaque string of at most 200 characters, and one the
+service cannot read is a 422. The Total-row list takes the same keys and
+needs exactly one of `teamId` / `projectId` (422);
 whether that date is one of the grid's week columns is the service's check
 (422, BR-22), since only it knows the org's today. The pages read the same keys leniently (a
 malformed value is dropped rather than failing the page). Ids are deliberately *not* `.cuid()`, which would
@@ -464,8 +503,6 @@ cannot make every capacity figure meaningless.
 - `Issue.startDate`, which activates rule 1 of the scheduling chain and lets
   effort spread across an explicit range. Backlog **WL-4**, owned by the
   Gantt/Timeline module.
-- Opening the grid's Total column and Total row the way a person's cell
-  opens (BR-22). Backlog **WL-12**.
 - A configurable date source, as Jira's plan settings offer — the chain is
   already an ordered list, so this is configuration rather than a rewrite.
 - Due date as a *deadline constraint*: warn when sprint-derived scheduling
