@@ -1,8 +1,7 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
-import { addDays, startOfDay } from "@/shared/lib/day";
 import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
-import { countIssuesUpTo } from "@/features/issues/repositories/issue-where-sql.repository";
+import { countIssuesUpTo, issueWhereSql } from "@/features/issues/repositories/issue-where-sql.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 
@@ -31,8 +30,16 @@ const rowSelect = {
 } as const;
 
 // A child an epic's roll-up spans (BR-6): live, with a due date. Any type and
-// any project, as the epic's own page counts its children.
+// any project, as the epic's own page counts its children. `epicRollUps`
+// spells the same two terms in SQL.
 const liveDatedChild = { deletedAt: null, dueDate: { not: null } } satisfies Prisma.IssueWhereInput;
+
+/** One undated epic's roll-up, in the shape Prisma's `groupBy` gave it. */
+export interface EpicRollUp {
+  epicId: string;
+  _min: { startDate: Date | null; dueDate: Date | null };
+  _max: { dueDate: Date | null };
+}
 
 /**
  * Epics carrying no due date of their own — the ONLY ones the roll-up is for
@@ -151,34 +158,58 @@ export const TimelineRepository = {
    * database collation promises to match; bringing every epic tied on the
    * boundary day keeps the service's cut exactly what it was when it saw
    * every epic.
+   *
+   * Raw SQL driven from the epics (PERF-38, ADR-0047 amendment): a `LATERAL`
+   * per epic reads its children off `issues_epicId_idx`, so the work is the
+   * project's epics and their children. Prisma's `groupBy` joined the epics
+   * against a seq scan of every live dated issue in the table, because
+   * children may sit in any project (BR-6), and the boundary-day ties were a
+   * second such read; here one window does both. The epics come from the
+   * filter's translation (`issueWhereSql`) or, for a filter it doesn't know,
+   * from Prisma by id: what a filter means stays in `issueFilterWhere`.
+   * `date_trunc` on a `timestamp` (UTC wall clock) column is the UTC day
+   * `startOfDay` gives, whatever the session's zone (RP-26).
    */
   async epicRollUps(
     projectId: string,
     filter: IssueFilter,
     predicates: ResolvedPredicate[],
     take: number,
-  ) {
-    const where: Prisma.IssueWhereInput = {
-      ...liveDatedChild,
-      epic: { is: undatedEpicWhere(projectId, filter, predicates) },
-    };
-    const query = {
-      by: ["epicId"],
-      where,
-      _min: { startDate: true, dueDate: true },
-      _max: { dueDate: true },
-      orderBy: [{ _max: { dueDate: "asc" } }, { epicId: "asc" }],
-    } satisfies Prisma.IssueGroupByArgs;
-    const first = await prisma.issue.groupBy({ ...query, take });
-    const last = first.at(-1)?._max.dueDate;
-    if (first.length < take || !last) return first;
-    const day = startOfDay(last);
-    const ties = await prisma.issue.groupBy({
-      ...query,
-      having: { dueDate: { _max: { gte: day, lt: addDays(day, 1) } } },
-    });
-    const seen = new Set(first.map((g) => g.epicId));
-    return [...first, ...ties.filter((g) => !seen.has(g.epicId))];
+  ): Promise<EpicRollUp[]> {
+    const where = undatedEpicWhere(projectId, filter, predicates);
+    const translated = issueWhereSql(where);
+    let epics: Prisma.Sql;
+    if (translated) {
+      epics = Prisma.sql`SELECT "issues"."id" FROM "issues" WHERE ${translated}`;
+    } else {
+      const ids = (await prisma.issue.findMany({ where, select: { id: true } })).map((e) => e.id);
+      if (ids.length === 0) return [];
+      epics = Prisma.sql`SELECT "id" FROM unnest(${ids}::text[]) AS "u"("id")`;
+    }
+    const rows = await prisma.$queryRaw<
+      { epicId: string; minStart: Date | null; minDue: Date | null; maxDue: Date | null }[]
+    >`
+      WITH "epics" AS (${epics}),
+      "rolled" AS (
+        SELECT "e"."id" AS "epicId", "r"."minStart", "r"."minDue", "r"."maxDue",
+               ROW_NUMBER() OVER (ORDER BY "r"."maxDue", "e"."id") AS "n"
+        FROM "epics" AS "e"
+        CROSS JOIN LATERAL (
+          SELECT MIN("c"."startDate") AS "minStart", MIN("c"."dueDate") AS "minDue", MAX("c"."dueDate") AS "maxDue"
+          FROM "issues" AS "c"
+          WHERE "c"."epicId" = "e"."id" AND "c"."deletedAt" IS NULL AND "c"."dueDate" IS NOT NULL
+        ) AS "r"
+        WHERE "r"."maxDue" IS NOT NULL
+      )
+      SELECT "epicId", "minStart", "minDue", "maxDue" FROM "rolled"
+      WHERE "n" <= ${take}
+         OR date_trunc('day', "maxDue") = (SELECT date_trunc('day', "maxDue") FROM "rolled" WHERE "n" = ${take})
+      ORDER BY "n"`;
+    return rows.map((r) => ({
+      epicId: r.epicId,
+      _min: { startDate: r.minStart, dueDate: r.minDue },
+      _max: { dueDate: r.maxDue },
+    }));
   },
 
   /**

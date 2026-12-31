@@ -69,8 +69,20 @@ date, to the latest due date, as days) and reads whole rows only for those
 epics. A capped count of rolled-up epics feeds BR-17's totals, and the tray
 asks which of its own epics have a dated child. Same bars, tray and totals as
 the old read, which rolled up every undated epic in JavaScript; proven against
-it in `timeline-rollup.integration.test.ts`. The children read has no
-`epicId` index to use (PERF-35).
+it in `timeline-rollup.integration.test.ts`.
+
+**The roll-up is read from the epics** (PERF-38, 2026-12-31). The grouped
+read joined the undated epics against a scan of every live dated issue in the
+table, since children may sit in any project (BR-6), and ran twice (the cut,
+then the boundary-day ties). It is now one raw SQL statement in
+`TimelineRepository.epicRollUps`: the epics that match the filter (through
+`issueWhereSql`, or by id from Prisma for a filter that translation doesn't
+know), a `LATERAL` per epic over `issues_epicId_idx` for its live dated
+children, and a window that keeps the first 201 plus every epic due on the
+201st's day (`date_trunc('day', …)` on the UTC column, zone-free per RP-26).
+The work grows with the project's epics and their children, not with the
+table. Same results as the `groupBy`, which `timeline-rollup.integration.test.ts`
+keeps as its oracle for every cut on a fixture of boundary-day ties.
 
 ## 4. API
 
