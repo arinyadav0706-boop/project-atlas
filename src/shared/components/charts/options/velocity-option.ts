@@ -117,7 +117,13 @@ export function velocityOption(
       {
         type: "bar",
         name: "Story points",
-        data: sprints.map((s) => s.points),
+        // The hover fill rides on each bar: ECharts resolves a colour callback
+        // for the resting style only, so a callback in `emphasis` reached the
+        // renderer as a function, not a colour (UX-33).
+        data: sprints.map((s, dataIndex) => ({
+          value: s.points,
+          emphasis: { itemStyle: { color: fill({ dataIndex }) } },
+        })),
         itemStyle: { color: fill, borderRadius: [8, 8, 0, 0] },
         // Stated explicitly rather than left to ECharts' default, which derives
         // the hover fill by lifting the base colour — and silently yields no
@@ -125,7 +131,6 @@ export function velocityOption(
         // to disappear on hover.
         emphasis: {
           itemStyle: {
-            color: fill,
             shadowBlur: 10,
             shadowColor: fade(theme.accent, 0.35),
           },

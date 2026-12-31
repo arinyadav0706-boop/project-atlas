@@ -43,10 +43,12 @@ describe("velocityOption — axis rules", () => {
   });
 });
 
+const values = (data: { value: number }[]) => data.map((d) => d.value);
+
 describe("velocityOption — the data itself", () => {
   it("plots one bar per sprint, in the order given", () => {
     const option = asAny(velocityOption(sprints, theme));
-    expect(option.series[0].data).toEqual([34, 21, 0]);
+    expect(values(option.series[0].data)).toEqual([34, 21, 0]);
     expect(option.xAxis.data).toEqual(sprints.map((s) => s.name));
   });
 
@@ -70,7 +72,7 @@ describe("velocityOption — the data itself", () => {
 
   it("labels a genuine zero sprint as 0 rather than hiding it", () => {
     const option = asAny(velocityOption(sprints, theme));
-    expect(option.series[0].data[2]).toBe(0);
+    expect(option.series[0].data[2].value).toBe(0);
     expect(option.series[0].label.formatter({ dataIndex: 1, value: 0 })).toBe("0");
   });
 });
@@ -113,27 +115,32 @@ describe("velocityOption — theming (no hex anywhere)", () => {
 // parse, so the hovered bar vanished. See chart-theme.test.ts for the root
 // cause; this asserts the belt-and-braces half of the fix.
 describe("velocityOption — hover can never blank a bar", () => {
+  // Each bar carries its own hover fill: ECharts resolves a colour callback for
+  // the resting style only, never inside `emphasis` (UX-33).
+  const hover = (option: ReturnType<typeof asAny>, i: number) => option.series[0].data[i].emphasis.itemStyle.color;
+
   it("states the emphasis fill explicitly instead of letting ECharts derive it", () => {
     const option = asAny(velocityOption(sprints, theme));
-    expect(option.series[0].emphasis.itemStyle.color({ dataIndex: 2 })).toEqual(
-      velocityBarFill(theme, true),
-    );
+    expect(hover(option, 2)).toEqual(velocityBarFill(theme, true));
   });
 
-  it("keeps the emphasis fill identical to the resting fill", () => {
+  it("keeps the emphasis fill identical to the resting fill, as a value not a callback", () => {
     const option = asAny(velocityOption(sprints, theme));
-    expect(option.series[0].emphasis.itemStyle.color).toBe(option.series[0].itemStyle.color);
-    expect(option.series[0].itemStyle.color({ dataIndex: 0 })).toEqual(velocityBarFill(theme, false));
+    expect(option.series[0].emphasis.itemStyle.color).toBeUndefined();
+    sprints.forEach((_, i) => {
+      expect(typeof hover(option, i)).not.toBe("function");
+      expect(hover(option, i)).toEqual(option.series[0].itemStyle.color({ dataIndex: i }));
+    });
+    expect(hover(option, 0)).toEqual(velocityBarFill(theme, false));
   });
 
   it("follows a custom theme into emphasis too", () => {
     const custom = { ...theme, accent: "hsl(9, 8%, 7%)" };
     const option = asAny(velocityOption(sprints, custom));
-    expect(option.series[0].emphasis.itemStyle.color({ dataIndex: 2 }).colorStops[0].color).toBe(
-      "hsl(9, 8%, 7%)",
-    );
+    expect(hover(option, 2).colorStops[0].color).toBe("hsl(9, 8%, 7%)");
   });
 });
+
 
 describe("velocityOption — the average label is readable", () => {
   it("sits on a filled violet pill rather than bare over the plot area", () => {

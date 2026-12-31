@@ -25,7 +25,13 @@ describe("throughputOption", () => {
 
   it("plots one bar per week with a value on every bar, a zero included (rules 3, 6)", () => {
     const option = asAny(throughputOption(weeks, theme));
-    expect(option.series[0].data).toEqual([10, 0, 3]);
+    expect(option.series[0].data.map((d: { value: number }) => d.value)).toEqual([10, 0, 3]);
+    // UX-33: each bar's hover fill is a colour, the same as its resting fill.
+    option.series[0].data.forEach((d: { emphasis: { itemStyle: { color: unknown } } }, i: number) => {
+      expect(typeof d.emphasis.itemStyle.color).not.toBe("function");
+      expect(d.emphasis.itemStyle.color).toEqual(option.series[0].itemStyle.color({ dataIndex: i }));
+    });
+    expect(option.series[0].emphasis.itemStyle.color).toBeUndefined();
     expect(option.series[0].label.show).toBe(true);
   });
 

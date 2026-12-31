@@ -106,10 +106,14 @@ export function throughputOption(
       {
         type: "bar",
         name: "Issues finished",
-        data: weeks.map((w) => w.completed),
+        // Each bar states its hover fill, so a bar can never vanish on hover and
+        // ECharts gets a colour, not a callback (see velocity-option, UX-33).
+        data: weeks.map((w, dataIndex) => ({
+          value: w.completed,
+          emphasis: { itemStyle: { color: fill({ dataIndex }) } },
+        })),
         itemStyle: { color: fill, borderRadius: [6, 6, 0, 0] },
-        // Stated, so a bar can never vanish on hover (see velocity-option).
-        emphasis: { itemStyle: { color: fill, shadowBlur: 10, shadowColor: fade(theme.accent, 0.35) } },
+        emphasis: { itemStyle: { shadowBlur: 10, shadowColor: fade(theme.accent, 0.35) } },
         barMaxWidth: 36,
         label: {
           show: true,
