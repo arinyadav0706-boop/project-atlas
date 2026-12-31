@@ -199,3 +199,37 @@ BR-6's roll-up of undated epics, and the 200-row cut by due date that it
 feeds, now run in the database (grouped min/max over live dated children,
 ordered and limited there) instead of over every undated epic in JavaScript.
 Same bars, tray and totals. Details in ADR-0070's amendment of the same date.
+
+## Amendment — 2026-12-31: the roll-up is read from the epics (PERF-38)
+
+Prisma's `groupBy` over "children whose epic is one of this project's
+undated epics" compiled to a hash join of those epics against a seq scan of
+every live dated issue in the table (children may sit in any project, BR-6),
+then ran again for the boundary-day ties. `TimelineRepository.epicRollUps` is
+now one raw SQL statement driven from the epics: the filter's epics (via
+`issueWhereSql`; a filter it doesn't translate fetches their ids through
+Prisma and passes them as an array), a `LATERAL` aggregate per epic that
+reads its live dated children off `issues_epicId_idx` (ADR-0103), and a
+`ROW_NUMBER()` window keeping the first `take` plus every epic whose rolled-up
+due date falls on the same UTC day as the `take`-th. No `Date` is passed;
+`date_trunc` on the `timestamp` column is the UTC day whatever the session
+zone (RP-26). An `"epicId" = ANY($ids)` form was tried first: the planner
+still chose the seq scan.
+
+Measured on 80,000 issues (one project of 50,000 with 970 undated epics,
+twenty of 1,500), median of 9 alternating runs, two rounds: unfiltered
+102–105 → 17–18 ms, Open 76–77 → 12 ms, a label filter (the by-id path) 27–28
+→ 7 ms, a 1,500-issue project 2 → 1 ms. With 80,000 unrelated dated issues
+added in another project the old read moved to a parallel seq scan of all
+134,299 dated rows (60 ms); the new one stayed at 18 ms. Results are
+identical: the PERF-31 oracle test still passes, and a new one compares the
+old `groupBy` (both reads) with the new statement for every cut from 1 to 62
+on a fixture of boundary-day ties (00:00, midday and 23:59:59.999 children,
+children in another project, deleted and undated ones), three filters, two
+projects and three session zones.
+
+A partial covering index `issues(epicId) INCLUDE (startDate, dueDate) WHERE
+deletedAt IS NULL AND dueDate IS NOT NULL` turns the per-epic read into an
+index-only scan (in-database 20 → 12 ms on the same fixture, 4 MB). Not
+added: Prisma 5 can't declare a partial index (ADR-0103), and 8 ms does not
+pay for a fourth `epicId`-shaped index on every issue write.

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/shared/lib/db";
+import { addDays, startOfDay } from "@/shared/lib/day";
 import { TimelineService } from "@/features/timeline/services/timeline.service";
 import { TimelineRepository } from "@/features/timeline/repositories/timeline.repository";
 import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
@@ -10,6 +11,7 @@ import { withOrgToday } from "@/shared/lib/org-day.server";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { Actor } from "@/shared/types/actor";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
+import { inEachSessionZone } from "./helpers/session-zone";
 
 // PERF-31: the undated-epic roll-up moved from JavaScript (every undated epic
 // and every dated child read, rolled up, then cut at 200) into the database
@@ -257,5 +259,159 @@ describe("Timeline undated-epic roll-up in SQL (PERF-31)", () => {
     const boundary = days[MAX_ROWS]!;
     expect(days.slice(MAX_ROWS + 1).every((d) => d === boundary)).toBe(true);
     expect(groups.length).toBeLessThan(320);
+  });
+});
+
+// PERF-38: `epicRollUps` became raw SQL driven from the epics (a LATERAL per
+// epic over `issues_epicId_idx`, the boundary-day ties folded into the same
+// statement). The Prisma groupBy it replaced, both reads, is the oracle here,
+// on a fixture built to put many epics on the boundary day: children due at
+// 00:00, midday and 23:59:59.999, children in another project (BR-6),
+// deleted and undated children, and epics that must not roll up at all.
+
+/** `epicRollUps` as it was before PERF-38. */
+async function groupByOracle(projectId: string, filter: IssueFilter, take: number) {
+  const where = {
+    deletedAt: null,
+    dueDate: { not: null },
+    epic: { is: { ...issueFilterWhere({ projectIds: [projectId] }, filter, []), type: "EPIC" as const, dueDate: null } },
+  };
+  const first = await prisma.issue.groupBy({
+    by: ["epicId"],
+    where,
+    _min: { startDate: true, dueDate: true },
+    _max: { dueDate: true },
+    orderBy: [{ _max: { dueDate: "asc" } }, { epicId: "asc" }],
+    take,
+  });
+  const last = first.at(-1)?._max.dueDate;
+  if (first.length < take || !last) return first;
+  const day = startOfDay(last);
+  const ties = await prisma.issue.groupBy({
+    by: ["epicId"],
+    where,
+    _min: { startDate: true, dueDate: true },
+    _max: { dueDate: true },
+    orderBy: [{ _max: { dueDate: "asc" } }, { epicId: "asc" }],
+    having: { dueDate: { _max: { gte: day, lt: addDays(day, 1) } } },
+  });
+  const seen = new Set(first.map((g) => g.epicId));
+  return [...first, ...ties.filter((g) => !seen.has(g.epicId))];
+}
+
+type Grouped = {
+  epicId: string | null;
+  _min: { startDate: Date | null; dueDate: Date | null };
+  _max: { dueDate: Date | null };
+};
+const flat = (gs: Grouped[]) =>
+  gs.map((g) => [g.epicId, g._min.startDate?.toISOString() ?? null, g._min.dueDate?.toISOString() ?? null, g._max.dueDate?.toISOString() ?? null]);
+
+describe("Timeline roll-up read from the epics, boundary-day ties (PERF-38)", () => {
+  let tiesProject: string;
+  let otherProject: string;
+  let labelId: string;
+  const ROLLED = 60;
+
+  beforeAll(async () => {
+    const lead = await prisma.user.create({
+      data: { organizationId, email: "lead-ti@x.com", name: "lead ti", orgRole: "MEMBER" },
+    });
+    tiesProject = (await createProjectWithStatuses({ data: { organizationId, key: "TI", name: "Ties" } })).id;
+    otherProject = (await createProjectWithStatuses({ data: { organizationId, key: "TO", name: "Ties other" } })).id;
+    labelId = (await prisma.label.create({ data: { organizationId, name: "ties", color: "#000" } })).id;
+    const status = { [tiesProject]: await statusFor(tiesProject, "TODO"), [otherProject]: await statusFor(otherProject, "TODO") };
+
+    let n = 0;
+    type Fields = { type: "EPIC" | "TASK"; epicId?: string; dueDate?: Date | null; startDate?: Date | null; deletedAt?: Date | null };
+    const rows: (Fields & { id: string; projectId: string; key: string; title: string; rank: string; statusId: string })[] = [];
+    const add = (projectId: string, r: Fields): string => {
+      const id = randomUUID();
+      n += 1;
+      rows.push({
+        ...r,
+        id,
+        projectId,
+        key: `${projectId === tiesProject ? "TI" : "TO"}-${n}`,
+        title: `tie ${n}`,
+        rank: `t${String(n).padStart(6, "0")}`,
+        statusId: status[projectId]!,
+      });
+      return id;
+    };
+    // Five days, three instants each: the 23:59:59.999 child is the last
+    // moment of its day and must tie with that day's midnight, not the next.
+    const instant = (d: number, k: number) => {
+      const day = Date.UTC(2026, 9, 1) + d * 86_400_000;
+      return new Date(k === 0 ? day : k === 1 ? day + 12 * 3_600_000 : day + 86_400_000 - 1);
+    };
+    const labelled: string[] = [];
+    for (let i = 0; i < ROLLED; i++) {
+      const epic = add(tiesProject, { type: "EPIC" });
+      if (i % 3 === 0) labelled.push(epic);
+      const kids = 1 + rand(3);
+      for (let k = 0; k < kids; k++) {
+        const d = rand(5);
+        add(tiesProject, { type: "TASK", epicId: epic, dueDate: instant(d, rand(3)), startDate: rand(2) ? instant(d - rand(4), 0) : null });
+      }
+      // BR-6: a child in another project counts, and here it is the latest.
+      if (i % 4 === 0) add(otherProject, { type: "TASK", epicId: epic, dueDate: instant(4, rand(3)), startDate: instant(-3, 0) });
+      if (i % 5 === 0) add(tiesProject, { type: "TASK", epicId: epic, dueDate: instant(9, 0), startDate: instant(-9, 0), deletedAt: new Date() });
+      if (i % 6 === 0) add(tiesProject, { type: "TASK", epicId: epic, startDate: instant(-8, 0) });
+    }
+    // Never rolled up for this project: nothing live and dated to span; an
+    // epic with dates of its own; a deleted epic; another project's epic
+    // whose children sit here.
+    add(tiesProject, { type: "EPIC" });
+    const onlyDeleted = add(tiesProject, { type: "EPIC" });
+    add(tiesProject, { type: "TASK", epicId: onlyDeleted, dueDate: instant(0, 0), deletedAt: new Date() });
+    const dated = add(tiesProject, { type: "EPIC", dueDate: instant(2, 0) });
+    add(tiesProject, { type: "TASK", epicId: dated, dueDate: instant(0, 0) });
+    const deletedEpic = add(tiesProject, { type: "EPIC", deletedAt: new Date() });
+    add(tiesProject, { type: "TASK", epicId: deletedEpic, dueDate: instant(0, 0) });
+    const foreign = add(otherProject, { type: "EPIC" });
+    add(tiesProject, { type: "TASK", epicId: foreign, dueDate: instant(1, 1) });
+
+    await prisma.issue.createMany({
+      data: rows.map((r) => ({ ...r, status: "TODO" as const, priority: "MEDIUM" as const, reporterId: lead.id })),
+    });
+    await prisma.issueLabel.createMany({ data: labelled.map((issueId) => ({ issueId, labelId })) });
+  }, 60_000);
+
+  it("returns exactly the groupBy's roll-ups, cut and ties for every take, filter and session zone", async () => {
+    const filters: [string, IssueFilter][] = [
+      ["no filter", {}],
+      ["open only", { openOnly: true }],
+      // Outside `issueWhereSql`, so the epics come from Prisma by id.
+      ["a label", { labelIds: [labelId] }],
+    ];
+    await inEachSessionZone(async (zone) => {
+      for (const [name, applied] of filters) {
+        const filter = await withOrgToday(organizationId, applied);
+        for (const projectId of [tiesProject, otherProject]) {
+          for (let take = 1; take <= ROLLED + 2; take++) {
+            const expected = flat(await groupByOracle(projectId, filter, take));
+            const actual = flat(await TimelineRepository.epicRollUps(projectId, filter, [], take));
+            expect(actual, `${zone} ${name} ${projectId === tiesProject ? "TI" : "TO"} take ${take}`).toEqual(expected);
+          }
+        }
+      }
+    });
+  }, 120_000);
+
+  it("is a real test: cuts land inside a day, ties are added, and the other project's children count", async () => {
+    const filter = await withOrgToday(organizationId, {});
+    const all = await groupByOracle(tiesProject, filter, ROLLED + 10);
+    expect(all.length).toBe(ROLLED);
+    let tiedCuts = 0;
+    for (let take = 1; take < ROLLED; take++) {
+      if ((await groupByOracle(tiesProject, filter, take)).length > take) tiedCuts += 1;
+    }
+    expect(tiedCuts).toBeGreaterThan(ROLLED / 2);
+    const lastMoments = all.filter((g) => g._max.dueDate!.getUTCHours() === 23);
+    expect(lastMoments.length).toBeGreaterThan(0);
+    // The other project's epic rolls up from a child in this one, and only there.
+    const other = await TimelineRepository.epicRollUps(otherProject, filter, [], 10);
+    expect(other).toHaveLength(1);
   });
 });
