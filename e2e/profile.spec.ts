@@ -124,7 +124,13 @@ test("Access lists the projects, the role in each, and links to them", async ({ 
   // Her role in the organization, which is not her role in a project.
   await expect(access.getByText("Member", { exact: true }).first()).toBeVisible();
 
+  // The list pages 25 at a time by name, and other specs' projects can push the
+  // demo project past the first page: step through until it's there.
   const row = access.getByRole("row", { name: /EAGLES Demo/ });
+  const next = access.getByRole("button", { name: "Next page" });
+  for (let i = 0; i < 20 && !(await row.isVisible()) && (await next.isVisible()) && (await next.isEnabled()); i++) {
+    await next.click();
+  }
   await expect(row.getByText("Lead", { exact: true })).toBeVisible();
   await row.getByRole("link").click();
   await expect(page).toHaveURL(/\/projects\/[^/]+\/issues/, { timeout: 15000 });
