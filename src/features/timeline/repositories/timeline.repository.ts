@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/lib/db";
 import { addDays, startOfDay } from "@/shared/lib/day";
 import { issueFilterWhere } from "@/features/issues/repositories/issue-filter.repository";
+import { countIssuesUpTo } from "@/features/issues/repositories/issue-where-sql.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import type { ResolvedPredicate } from "@/features/custom-fields/lib/field-predicate";
 
@@ -114,8 +115,10 @@ export const TimelineRepository = {
   /**
    * True totals for "200 of 236" and "Unscheduled 12" (BR-17).
    *
-   * `take: cap + 1` bounds the work on a huge project; the service clamps the
-   * result to the cap, which is what the response promises.
+   * Counting stops at `cap + 1`, which bounds the work on a huge project; the
+   * service clamps the result to the cap, which is what the response promises.
+   * Through `countIssuesUpTo`, not Prisma's `count({ take })`, whose implicit
+   * `ORDER BY id` sorted every match before the cap applied (PERF-37).
    */
   countByScheduled(
     projectId: string,
@@ -124,13 +127,13 @@ export const TimelineRepository = {
     scheduled: boolean,
     cap: number,
   ) {
-    return prisma.issue.count({
-      where: {
+    return countIssuesUpTo(
+      {
         ...issueFilterWhere({ projectIds: [projectId] }, filter, predicates),
         dueDate: scheduled ? { not: null } : null,
       },
-      take: cap + 1,
-    });
+      cap + 1,
+    );
   },
 
   /**
@@ -181,6 +184,9 @@ export const TimelineRepository = {
   /**
    * How many undated epics roll up at all, for "200 of N" (BR-17). Bounded
    * like `countByScheduled`; the service clamps the sum to the same cap.
+   * Left on Prisma's `count({ take })`: the `children` relation is outside
+   * what `issueWhereSql` translates, and the set is a project's undated epics,
+   * measured at 6–12 ms for 1,000 of them (PERF-37, ADR-0104).
    */
   countRolledUpEpics(
     projectId: string,

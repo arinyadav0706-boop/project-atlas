@@ -3,6 +3,8 @@ import { prisma } from "@/shared/lib/db";
 import { issueFilterWhere, type IssueQueryScope } from "@/features/issues/repositories/issue-filter.repository";
 import { countIssuesUpTo, issueWhereSql } from "@/features/issues/repositories/issue-where-sql.repository";
 import { SavedViewRepository } from "@/features/saved-views/repositories/saved-view.repository";
+import { CalendarRepository } from "@/features/calendar/repositories/calendar.repository";
+import { TimelineRepository } from "@/features/timeline/repositories/timeline.repository";
 import type { IssueFilter } from "@/features/issues/types/issue-filter.types";
 import { createProjectWithStatuses, statusFor } from "./helpers/workflow";
 import { inEachSessionZone } from "./helpers/session-zone";
@@ -19,6 +21,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const at = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 let scopes: IssueQueryScope[] = [];
+// Every project the fixture fills, live or not: the calendar and timeline
+// counts are per project and don't check its status themselves.
+let projectIds: string[] = [];
 let ids: { users: string[]; sprint: string; epic: string; parent: string; label: string; team: string } = {
   users: [],
   sprint: "",
@@ -106,6 +111,7 @@ async function world() {
     { projectIds: [live[0]!.id, archived.id, deleted.id] },
     { projectIds: [] },
   ];
+  projectIds = projects.map((p) => p.id);
   ids = { users: users.map((u) => u.id), sprint: sprint.id, epic: epic.id, parent: parent.id, label: label.id, team: team.id };
 }
 
@@ -211,5 +217,66 @@ describe("the capped count against Prisma's (PERF-36)", () => {
       }
     }
     expect(await SavedViewRepository.countIssues(scopes[0]!, withClock({}), 5)).toBe(6);
+  });
+});
+
+describe("the calendar and timeline capped counts against Prisma's (PERF-37)", () => {
+  // The oracle is each repository's old body: Prisma's `count({ take })` over
+  // the same where.
+  const unscheduled = (projectId: string, f: IssueFilter) => ({
+    ...issueFilterWhere({ projectIds: [projectId] }, withClock(f)),
+    dueDate: null,
+  });
+  const scheduled = (projectId: string, f: IssueFilter) => ({
+    ...issueFilterWhere({ projectIds: [projectId] }, withClock(f)),
+    dueDate: { not: null },
+  });
+
+  it("translates their wheres for every combination of the handled filters", () => {
+    for (const f of combinations()) {
+      expect(issueWhereSql(unscheduled(projectIds[0]!, f))).not.toBeNull();
+      expect(issueWhereSql(scheduled(projectIds[0]!, f))).not.toBeNull();
+    }
+  });
+
+  it("is identical for every combination, project and cap", async () => {
+    const all = combinations();
+    const mismatches: string[] = [];
+    let nonZero = 0;
+    for (const projectId of projectIds) {
+      for (const f of all) {
+        for (const cap of [3, 10_000]) {
+          const [calendar, dated, undated, wantUndated, wantDated] = await Promise.all([
+            CalendarRepository.countUnscheduled(projectId, withClock(f), [], cap),
+            TimelineRepository.countByScheduled(projectId, withClock(f), [], true, cap),
+            TimelineRepository.countByScheduled(projectId, withClock(f), [], false, cap),
+            prisma.issue.count({ where: unscheduled(projectId, f), take: cap + 1 }),
+            prisma.issue.count({ where: scheduled(projectId, f), take: cap + 1 }),
+          ]);
+          if (wantUndated > 0) nonZero += 1;
+          if (wantDated > 0) nonZero += 1;
+          const tag = `${projectId} ${JSON.stringify(f)} cap ${cap}`;
+          if (calendar !== wantUndated) mismatches.push(`calendar ${tag}: ${calendar} ≠ ${wantUndated}`);
+          if (undated !== wantUndated) mismatches.push(`timeline undated ${tag}: ${undated} ≠ ${wantUndated}`);
+          if (dated !== wantDated) mismatches.push(`timeline dated ${tag}: ${dated} ≠ ${wantDated}`);
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+    expect(nonZero).toBeGreaterThan(all.length);
+  }, 240_000);
+
+  it("answers cap + 1 past the cap, and keeps Prisma's count for a relation filter", async () => {
+    const alpha = projectIds[0]!;
+    expect(await TimelineRepository.countByScheduled(alpha, withClock({}), [], true, 2)).toBe(3);
+    expect(await CalendarRepository.countUnscheduled(alpha, withClock({}), [], 0)).toBe(1);
+    const labelled: IssueFilter = { labelIds: [ids.label] };
+    expect(issueWhereSql(unscheduled(alpha, labelled))).toBeNull();
+    expect(await CalendarRepository.countUnscheduled(alpha, withClock(labelled), [], 10_000)).toBe(
+      await prisma.issue.count({ where: unscheduled(alpha, labelled), take: 10_001 }),
+    );
+    expect(await TimelineRepository.countByScheduled(alpha, withClock(labelled), [], true, 10_000)).toBe(
+      await prisma.issue.count({ where: scheduled(alpha, labelled), take: 10_001 }),
+    );
   });
 });
